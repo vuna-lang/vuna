@@ -730,6 +730,11 @@ baseMutExport : List ExportEntry
 baseMutExport =
   [ExportEntry { kind = "type", public = "mut", target = "Base.Effect.MutOp.mut", parent = "" }]
 
+-- | 内部 `st` 作用域状态标签效应（`Base.Effect.St`）的导出补齐。
+baseStExport : List ExportEntry
+baseStExport =
+  [ExportEntry { kind = "type", public = "st", target = "Base.Effect.St.st", parent = "" }]
+
 computeExports : List Module -> String -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
 computeExports modules prefix imports decls extraExports extraReexports =
   let
@@ -737,6 +742,7 @@ computeExports modules prefix imports decls extraExports extraReexports =
     builtinEntries =
       if prefix == "Prelude.Io" then preludeIoExport
       else if prefix == "Base.Effect.MutOp" then baseMutExport
+      else if prefix == "Base.Effect.St" then baseStExport
       else []
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
       \es => OkC (dedupeExportEntries (append es builtinEntries))

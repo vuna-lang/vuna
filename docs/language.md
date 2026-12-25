@@ -10,10 +10,10 @@
   入口自动安装编译器内部默认实现把剩余标准效应转成 `{io}`；用户 handler 可先拦截，纯子句
   处理后的结果类型是 `() ->{} a`。入口执行是 lowering 的隐藏边界，源码没有通用行擦除或
   `runMain`；普通用户面只有标准效应声明与 handler，io 原语与默认实现不可见。
-  `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `final ctl`）及 sender；
-  效应行可直接写 effect 名（`{console}`、`{state Int}`），零参操作声明写作
+  `effect name s`（显式 kind 写 `effect name (s : Type)`）声明 effect 与操作（`fun` / `ctl` /
+  `final ctl`）及 sender；效应行可直接写 effect 名（`{console}`、`{state Int}`），零参操作声明写作
   `ctl op : () -> R`。effect 声明的参数、闭合分类（可 handler 的 `EffectHandled` / 只占行标签的
-  `EffectLabelOnly`，后者仅编译器内部用于 `io` 与 `mut`）与操作元数据贯穿模块接口和精化；
+  `EffectLabelOnly`，后者仅编译器内部用于 `io` 与 `mut` / `st`）与操作元数据贯穿模块接口和精化；
   行标签直接由 effect 身份加参数构成。handler `handle` / `handler` 统一接受 `fun` / `ctl` / `final ctl`
   子句头，子句直接写小写操作名（`ctl print s k -> ...`），并与声明 op kind 交叉校验；
   handler 的 `return` / op 子句与续延共享残余效应行。效应续延是一次性的（one-shot），
@@ -29,7 +29,8 @@
   零参箭头行（`{r : Row} ->{F | r} B`）的体同样按 direct style 检查；局部无签名 λ 也会按体
   推断结果类型与箭头效应行，局部 `let` 绑定会把未解的类型与效应行元变量泛化成隐式参数。
   箭头行条目支持本地可变效应（如 `{mut | r}`）、参数化 effect（如 `{state Int}`）、也允许直接
-  跟在隐式 Pi binder 后（如 `{r : Row} ->{F | r} B`）。
+  跟在隐式 Pi binder 后（如 `{r : Row} ->{F | r} B`）。内部 `st s` 是编译器注入的 label-only
+  效应标签，参数保留在行 key 中；其公开作用域入口随 Base 迁移提供。
 - **纯度**：`() ->{} a` 是纯效应函数（与 `() -> a` 等价），普通纯计算不写 `()`；动作入口由
   入口执行，源码不暴露 `runPure`。本地可变状态用 `mut` 空效应，由 `with*` 局部作用域关闭，
   不引入 `io`。

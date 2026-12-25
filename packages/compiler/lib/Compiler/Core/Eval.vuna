@@ -885,6 +885,17 @@ lastMaybe (x :: rest) =
     [] => Just x
     _ => lastMaybe rest
 
+-- | 擦除隐式类型 binder 的 λ：`st` scope helper 的参数是 `{s : Type} -> ...`，
+-- Core 值层丢掉擦除 binder 才能得到真正的动作 thunk。
+dropErasedLams : Int -> LangNames -> Value -> Value
+dropErasedLams fuel ln v =
+  if fuel <= 0 then
+    v
+  else
+    case v of
+      VLam@{ rig, clo, .. } => if rigIsErased rig then dropErasedLams (fuel - 1) ln (applyClosure ln clo (VType levelZero)) else v
+      _ => v
+
 export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value
 primReduce defs sols fuel g sp =
   let
@@ -905,6 +916,17 @@ primReduce defs sols fuel g sp =
     case lastMaybe sp of
       Just arg =>
         case force defs sols (fuel - 1) arg of
+          VLam@{ clo, .. } => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
+          _ => Nothing
+      Nothing => Nothing
+  else if g == stScopeName then
+    case lastMaybe sp of
+      Just arg => Just (dropErasedLams 16 ln (force defs sols (fuel - 1) arg))
+      Nothing => Nothing
+  else if g == stScopePureName then
+    case lastMaybe sp of
+      Just arg =>
+        case dropErasedLams 16 ln (force defs sols (fuel - 1) arg) of
           VLam@{ clo, .. } => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
           _ => Nothing
       Nothing => Nothing

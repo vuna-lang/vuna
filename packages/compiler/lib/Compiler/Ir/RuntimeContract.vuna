@@ -70,7 +70,6 @@ irRtBridgedNames =
     "strConcatMany",
     "strSubstTemplate",
     "arrayFromList",
-    "@vuna@prim_marrFromList",
     "arrayToList",
     "@vuna@io@readDir",
     "@vuna@io@runIn",
@@ -115,8 +114,6 @@ irRtMayRaise (RtC RtArraySet) = True
 irRtMayRaise (RtC RtArrayInsertAt) = True
 irRtMayRaise (RtC RtArrayRemoveAt) = True
 irRtMayRaise (RtC RtArrayMake) = True
-irRtMayRaise (RtC RtPrimMarrGet) = True
-irRtMayRaise (RtC RtPrimMarrSet) = True
 irRtMayRaise (RtC RtFail) = True
 irRtMayRaise (RtC RtAssert) = True
 irRtMayRaise (RtC RtTodo) = True

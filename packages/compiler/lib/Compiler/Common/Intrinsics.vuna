@@ -25,11 +25,18 @@ import Compiler.Common.LangItem
 -- ---------------------------------------------------------------
 -- 签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）
 -- ---------------------------------------------------------------
--- | 内建签名里的行引用：空行、外层 `{r : Row}` 绑定的行变量，或一个具体效应标签族。
+-- | 行标签的类型层参数：内建签名只引用外层隐式类型 binder。
+export data BuiltinRowArg(..) : Type where
+  BRowArgVar : String -> BuiltinRowArg
+
+-- | 内建签名里的行引用：空行、外层行变量、效应标签（身份 + 类型参数）加可选行尾。
 export data BuiltinRow(..) : Type where
   BRowEmpty : BuiltinRow
   BRowVar : String -> BuiltinRow
-  BRowLang : LangItem -> BuiltinRow
+  BRowLabel : LangItem -> List BuiltinRowArg -> BuiltinRow -> BuiltinRow
+
+export closedLabelRow : LangItem -> BuiltinRow
+closedLabelRow li = BRowLabel li [] BRowEmpty
 
 -- | 单一箭头构造子的 binder 类别：显式值参数 / 隐式 Type / 隐式 Nat / 隐式 Row。
 export data BuiltinBinderKind(..) : Type where
@@ -57,12 +64,8 @@ export data BuiltinTy(..) : Type where
   IArray : BuiltinTy -> BuiltinTy
   -- `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
   ICell : BuiltinTy -> BuiltinTy
-  -- `@vuna@MArray a`：私有定长原地数组类型（源码写不出）。
-  IMArray : BuiltinTy -> BuiltinTy
   -- `@vuna@MDynArray a`：私有可变长容器类型（源码写不出）。
   IMDynArray : BuiltinTy -> BuiltinTy
-  -- `@vuna@MBuffer`：私有变长字节缓冲类型（源码写不出）。
-  IMBuffer : BuiltinTy
   -- `Float` primitive 类型的签名形状。
   IFloat : BuiltinTy
   -- `IGlobal` 引用一个全局类型名。
@@ -144,9 +147,7 @@ typeIntrinsicArities ln =
   [
     TypeIntrinsic (arrayTypeName ln) 1,
     TypeIntrinsic cellTypeName 1,
-    TypeIntrinsic marrayTypeName 1,
-    TypeIntrinsic mdynArrayTypeName 1,
-    TypeIntrinsic mbufferTypeName 0
+    TypeIntrinsic mdynArrayTypeName 1
   ]
 
 -- | 名字对应的内建类型构造子 arity；不是内建类型构造子时返回 `-1`。
@@ -389,6 +390,8 @@ mainEntryDefName = "@vuna@main_entry"
 export entryRunName : String
 entryRunName = "@vuna@entry@run"
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.4): 旧 mut helper / 旧 mut 原语与契约 fallback 保留到包含
+-- st helper 的锚点发布并钉住后，迁移 Base 并删除（见 TODO.md）。
 -- | 本地 `mut` 作用域收口 helper：把 `() ->{mut | r} a` 收成 `() ->{ | r} a`。
 -- 只供 Base 的 `withMut*` 作用域入口在源码迁移后使用；入口不暴露。
 export mutScopeName : String
@@ -397,6 +400,14 @@ mutScopeName = "@vuna@scope@mut"
 -- | `mut` 纯端点：执行 `() ->{mut} a` 并收成 `a`（只允许 mut 行）。
 export mutScopePureName : String
 mutScopePureName = "@vuna@scope@mutPure"
+
+-- | `st s` 作用域收口 helper：绑定全新作用域参数 `s`，只关闭匹配的 `st s`。
+export stScopeName : String
+stScopeName = "@vuna@scope@st"
+
+-- | `st s` 纯端点：只关闭匹配的 `st s` 并收成值。
+export stScopePureName : String
+stScopePureName = "@vuna@scope@stPure"
 
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
@@ -549,34 +560,38 @@ mutOpName ln = langItemValue ln LiMutOpName
 
 -- | 本地可变状态行引用（规范标签族）。
 export mutRowRef : BuiltinRow
-mutRowRef = BRowLang LiMutOpName
+mutRowRef = closedLabelRow LiMutOpName
+
+-- | 作用域状态行引用：`st s`（`s` 必须由外层隐式类型 binder 绑定）。
+export stRowRef : BuiltinRow
+stRowRef = BRowLabel LiStName [BRowArgVar "s"] BRowEmpty
 
 
 -- | 内建 io 能力行引用（规范标签族）：原语分别挂到对应能力效应。
 export consoleRowRef : BuiltinRow
-consoleRowRef = BRowLang LiEffectConsoleTag
+consoleRowRef = closedLabelRow LiEffectConsoleTag
 
 export fsRowRef : BuiltinRow
-fsRowRef = BRowLang LiEffectFsTag
+fsRowRef = closedLabelRow LiEffectFsTag
 
 export clockRowRef : BuiltinRow
-clockRowRef = BRowLang LiEffectClockTag
+clockRowRef = closedLabelRow LiEffectClockTag
 
 export envRowRef : BuiltinRow
-envRowRef = BRowLang LiEffectEnvTag
+envRowRef = closedLabelRow LiEffectEnvTag
 
 export processRowRef : BuiltinRow
-processRowRef = BRowLang LiEffectProcessTag
+processRowRef = closedLabelRow LiEffectProcessTag
 
 export stdinRowRef : BuiltinRow
-stdinRowRef = BRowLang LiEffectStdinTag
+stdinRowRef = closedLabelRow LiEffectStdinTag
 
 export ttyRowRef : BuiltinRow
-ttyRowRef = BRowLang LiEffectTtyTag
+ttyRowRef = closedLabelRow LiEffectTtyTag
 
 -- | 编译器内部 io 标记行引用：所有隐藏宿主原语直接挂在这个内部标签上。
 export ioRowRef : BuiltinRow
-ioRowRef = BRowLang LiEffectIoTag
+ioRowRef = closedLabelRow LiEffectIoTag
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : LangNames -> List String
@@ -1048,24 +1063,12 @@ effIntrinsics : List Intrinsic
 -- 带内建效应行的宿主原语（Clock/Env/Process/Stdin）。
 -- MutRef 的私有单元原语：类型 `@vuna@Cell a` 不对用户开放，
 -- 只能由精化器在 `withMutRef` 作用域里合成引用。
--- MutArray 的私有原地数组原语：类型 `@vuna@MArray a` 不对用户开放，
--- 只能由精化器在 `withMutArray` 作用域里合成数组。`marrSet` 是唯一原地写的入口
--- （不可变 `arraySet` 是 copy-on-write，不能复用）；`marrFromArray` / `marrToArray`
--- 是可变存储与不可变 `Array` 之间的双向拷贝（各复制一次，不共享底层数组）。
--- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
     Intrinsic RtEffTimeUs (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IUnit, cod = IInt }) OpNone True IRtUnitArrow,
     Intrinsic RtPrimMrefNew (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefRead (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefWrite (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IVar "a"), cod = IInt }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrNew (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IMArray (IVar "a")) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrGet (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IInt, cod = (IVar "a") }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrSet (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrLen (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IMArray (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrFromList (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IList (IVar "a")), cod = (IMArray (IVar "a")) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrFromArray (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IArray (IVar "a")), cod = (IMArray (IVar "a")) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMarrToArray (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IMArray (IVar "a")), cod = (IArray (IVar "a")) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNew (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynGet (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IInt, cod = (IVar "a") }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynSet (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
@@ -1073,18 +1076,16 @@ effIntrinsics =
     Intrinsic RtPrimDynLen (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynClear (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynToArray (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = (IMDynArray (IVar "a")), cod = (IArray (IVar "a")) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufNew (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IMBuffer }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufAppend (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IMBuffer, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IStr, cod = IInt }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufAppendChar (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IMBuffer, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IInt, cod = IInt }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufLen (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IInt }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufClear (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IInt }) OpNone False IRtDirect,
-    Intrinsic RtPrimMbufToString (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IStr }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionAppend (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IMBuffer, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IStr, cod = IMBuffer }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionAppendChar (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IMBuffer, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IInt, cod = IMBuffer }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionClear (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IMBuffer }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionNew (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IMBuffer }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionFinish (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IStr }) OpNone False IRtDirect,
-    Intrinsic RtPrimRegionRelease (IArrow@{ name = "_", implicit = False, kind = BBValue, row = mutRowRef, dom = IMBuffer, cod = IInt }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefReadSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefWriteSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynGetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IVar "a") }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynSetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynPushSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynLenSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynClearSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynToArraySt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = (IArray (IVar "a")) }) }) }) OpNone False IRtDirect,
     Intrinsic RtIoPrint (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IStr, cod = IInt }) OpNone False IRtDirect,
     Intrinsic RtPrimEffEprint (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IStr, cod = IInt }) OpNone False IRtDirect,
     Intrinsic RtIoReadFileRange (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IInt, cod = (IIoResult IStr) }) }) }) OpNone False IRtDirect,
@@ -1214,7 +1215,7 @@ isIoLangItem _ = False
 rowRefHasIo : BuiltinRow -> Bool
 rowRefHasIo BRowEmpty = False
 rowRefHasIo (BRowVar _) = False
-rowRefHasIo (BRowLang li) = isIoLangItem li
+rowRefHasIo (BRowLabel li _ tail) = isIoLangItem li || rowRefHasIo tail
 
 -- | 签名是否落到 io 效应（宿主原语的唯一判据）。
 typeHasIoAction : BuiltinTy -> Bool

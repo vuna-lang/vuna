@@ -93,10 +93,9 @@ export data IrRtContractSym(..) : Type where
   RtPrimMrefNew : IrRtContractSym
   RtPrimMrefRead : IrRtContractSym
   RtPrimMrefWrite : IrRtContractSym
-  RtPrimMarrNew : IrRtContractSym
-  RtPrimMarrGet : IrRtContractSym
-  RtPrimMarrSet : IrRtContractSym
-  RtPrimMarrLen : IrRtContractSym
+  RtPrimMrefNewSt : IrRtContractSym
+  RtPrimMrefReadSt : IrRtContractSym
+  RtPrimMrefWriteSt : IrRtContractSym
   RtPrimDynNew : IrRtContractSym
   RtPrimDynGet : IrRtContractSym
   RtPrimDynSet : IrRtContractSym
@@ -104,18 +103,13 @@ export data IrRtContractSym(..) : Type where
   RtPrimDynLen : IrRtContractSym
   RtPrimDynClear : IrRtContractSym
   RtPrimDynToArray : IrRtContractSym
-  RtPrimMbufNew : IrRtContractSym
-  RtPrimMbufAppend : IrRtContractSym
-  RtPrimMbufAppendChar : IrRtContractSym
-  RtPrimMbufLen : IrRtContractSym
-  RtPrimMbufClear : IrRtContractSym
-  RtPrimMbufToString : IrRtContractSym
-  RtPrimRegionAppend : IrRtContractSym
-  RtPrimRegionAppendChar : IrRtContractSym
-  RtPrimRegionClear : IrRtContractSym
-  RtPrimRegionNew : IrRtContractSym
-  RtPrimRegionFinish : IrRtContractSym
-  RtPrimRegionRelease : IrRtContractSym
+  RtPrimDynNewSt : IrRtContractSym
+  RtPrimDynGetSt : IrRtContractSym
+  RtPrimDynSetSt : IrRtContractSym
+  RtPrimDynPushSt : IrRtContractSym
+  RtPrimDynLenSt : IrRtContractSym
+  RtPrimDynClearSt : IrRtContractSym
+  RtPrimDynToArraySt : IrRtContractSym
   RtIoPrint : IrRtContractSym
   RtPrimEffEprint : IrRtContractSym
   RtIoFileExists : IrRtContractSym
@@ -159,9 +153,6 @@ export data IrRtContractSym(..) : Type where
   RtStrConcatMany : IrRtContractSym
   RtStrSubstTemplate : IrRtContractSym
   RtArrayFromList : IrRtContractSym
-  RtPrimMarrFromList : IrRtContractSym
-  RtPrimMarrFromArray : IrRtContractSym
-  RtPrimMarrToArray : IrRtContractSym
   RtArrayToList : IrRtContractSym
   RtIoReadDir : IrRtContractSym
   RtIoRunIn : IrRtContractSym
@@ -268,10 +259,9 @@ irRtContractSymText RtEffTimeUs = "effTimeUs"
 irRtContractSymText RtPrimMrefNew = "@vuna@prim_mrefNew"
 irRtContractSymText RtPrimMrefRead = "@vuna@prim_mrefRead"
 irRtContractSymText RtPrimMrefWrite = "@vuna@prim_mrefWrite"
-irRtContractSymText RtPrimMarrNew = "@vuna@prim_marrNew"
-irRtContractSymText RtPrimMarrGet = "@vuna@prim_marrGet"
-irRtContractSymText RtPrimMarrSet = "@vuna@prim_marrSet"
-irRtContractSymText RtPrimMarrLen = "@vuna@prim_marrLen"
+irRtContractSymText RtPrimMrefNewSt = "@vuna@prim_mrefNewSt"
+irRtContractSymText RtPrimMrefReadSt = "@vuna@prim_mrefReadSt"
+irRtContractSymText RtPrimMrefWriteSt = "@vuna@prim_mrefWriteSt"
 irRtContractSymText RtPrimDynNew = "@vuna@prim_dynNew"
 irRtContractSymText RtPrimDynGet = "@vuna@prim_dynGet"
 irRtContractSymText RtPrimDynSet = "@vuna@prim_dynSet"
@@ -279,18 +269,13 @@ irRtContractSymText RtPrimDynPush = "@vuna@prim_dynPush"
 irRtContractSymText RtPrimDynLen = "@vuna@prim_dynLen"
 irRtContractSymText RtPrimDynClear = "@vuna@prim_dynClear"
 irRtContractSymText RtPrimDynToArray = "@vuna@prim_dynToArray"
-irRtContractSymText RtPrimMbufNew = "@vuna@prim_mbufNew"
-irRtContractSymText RtPrimMbufAppend = "@vuna@prim_mbufAppend"
-irRtContractSymText RtPrimMbufAppendChar = "@vuna@prim_mbufAppendChar"
-irRtContractSymText RtPrimMbufLen = "@vuna@prim_mbufLen"
-irRtContractSymText RtPrimMbufClear = "@vuna@prim_mbufClear"
-irRtContractSymText RtPrimMbufToString = "@vuna@prim_mbufToString"
-irRtContractSymText RtPrimRegionAppend = "@vuna@prim_regionAppend"
-irRtContractSymText RtPrimRegionAppendChar = "@vuna@prim_regionAppendChar"
-irRtContractSymText RtPrimRegionClear = "@vuna@prim_regionClear"
-irRtContractSymText RtPrimRegionNew = "@vuna@prim_regionNew"
-irRtContractSymText RtPrimRegionFinish = "@vuna@prim_regionFinish"
-irRtContractSymText RtPrimRegionRelease = "@vuna@prim_regionRelease"
+irRtContractSymText RtPrimDynNewSt = "@vuna@prim_dynNewSt"
+irRtContractSymText RtPrimDynGetSt = "@vuna@prim_dynGetSt"
+irRtContractSymText RtPrimDynSetSt = "@vuna@prim_dynSetSt"
+irRtContractSymText RtPrimDynPushSt = "@vuna@prim_dynPushSt"
+irRtContractSymText RtPrimDynLenSt = "@vuna@prim_dynLenSt"
+irRtContractSymText RtPrimDynClearSt = "@vuna@prim_dynClearSt"
+irRtContractSymText RtPrimDynToArraySt = "@vuna@prim_dynToArraySt"
 irRtContractSymText RtIoPrint = "@vuna@io@print"
 irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
 irRtContractSymText RtIoFileExists = "@vuna@io@fileExists"
@@ -333,9 +318,6 @@ irRtContractSymText RtStrPack = "strPack"
 irRtContractSymText RtStrConcatMany = "strConcatMany"
 irRtContractSymText RtStrSubstTemplate = "strSubstTemplate"
 irRtContractSymText RtArrayFromList = "arrayFromList"
-irRtContractSymText RtPrimMarrFromList = "@vuna@prim_marrFromList"
-irRtContractSymText RtPrimMarrFromArray = "@vuna@prim_marrFromArray"
-irRtContractSymText RtPrimMarrToArray = "@vuna@prim_marrToArray"
 irRtContractSymText RtArrayToList = "arrayToList"
 irRtContractSymText RtIoReadDir = "@vuna@io@readDir"
 irRtContractSymText RtIoRunIn = "@vuna@io@runIn"
@@ -446,10 +428,9 @@ rtTargetSupportOf RtEffTimeUs = RtSupportAll
 rtTargetSupportOf RtPrimMrefNew = RtSupportAll
 rtTargetSupportOf RtPrimMrefRead = RtSupportAll
 rtTargetSupportOf RtPrimMrefWrite = RtSupportAll
-rtTargetSupportOf RtPrimMarrNew = RtSupportAll
-rtTargetSupportOf RtPrimMarrGet = RtSupportAll
-rtTargetSupportOf RtPrimMarrSet = RtSupportAll
-rtTargetSupportOf RtPrimMarrLen = RtSupportAll
+rtTargetSupportOf RtPrimMrefNewSt = RtSupportAll
+rtTargetSupportOf RtPrimMrefReadSt = RtSupportAll
+rtTargetSupportOf RtPrimMrefWriteSt = RtSupportAll
 rtTargetSupportOf RtPrimDynNew = RtSupportAll
 rtTargetSupportOf RtPrimDynGet = RtSupportAll
 rtTargetSupportOf RtPrimDynSet = RtSupportAll
@@ -457,18 +438,13 @@ rtTargetSupportOf RtPrimDynPush = RtSupportAll
 rtTargetSupportOf RtPrimDynLen = RtSupportAll
 rtTargetSupportOf RtPrimDynClear = RtSupportAll
 rtTargetSupportOf RtPrimDynToArray = RtSupportAll
-rtTargetSupportOf RtPrimMbufNew = RtSupportAll
-rtTargetSupportOf RtPrimMbufAppend = RtSupportAll
-rtTargetSupportOf RtPrimMbufAppendChar = RtSupportAll
-rtTargetSupportOf RtPrimMbufLen = RtSupportAll
-rtTargetSupportOf RtPrimMbufClear = RtSupportAll
-rtTargetSupportOf RtPrimMbufToString = RtSupportAll
-rtTargetSupportOf RtPrimRegionAppend = RtSupportAll
-rtTargetSupportOf RtPrimRegionAppendChar = RtSupportAll
-rtTargetSupportOf RtPrimRegionClear = RtSupportAll
-rtTargetSupportOf RtPrimRegionNew = RtSupportAll
-rtTargetSupportOf RtPrimRegionFinish = RtSupportAll
-rtTargetSupportOf RtPrimRegionRelease = RtSupportAll
+rtTargetSupportOf RtPrimDynNewSt = RtSupportAll
+rtTargetSupportOf RtPrimDynGetSt = RtSupportAll
+rtTargetSupportOf RtPrimDynSetSt = RtSupportAll
+rtTargetSupportOf RtPrimDynPushSt = RtSupportAll
+rtTargetSupportOf RtPrimDynLenSt = RtSupportAll
+rtTargetSupportOf RtPrimDynClearSt = RtSupportAll
+rtTargetSupportOf RtPrimDynToArraySt = RtSupportAll
 rtTargetSupportOf RtIoPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll
 rtTargetSupportOf RtIoFileExists = RtSupportAll
@@ -511,9 +487,6 @@ rtTargetSupportOf RtStrPack = RtSupportAll
 rtTargetSupportOf RtStrConcatMany = RtSupportAll
 rtTargetSupportOf RtStrSubstTemplate = RtSupportAll
 rtTargetSupportOf RtArrayFromList = RtSupportAll
-rtTargetSupportOf RtPrimMarrFromList = RtSupportAll
-rtTargetSupportOf RtPrimMarrFromArray = RtSupportAll
-rtTargetSupportOf RtPrimMarrToArray = RtSupportAll
 rtTargetSupportOf RtArrayToList = RtSupportAll
 rtTargetSupportOf RtIoReadDir = RtSupportAll
 rtTargetSupportOf RtIoRunIn = RtSupportAll
