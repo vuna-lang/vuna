@@ -161,6 +161,7 @@ restoreDefLocsSpansUnit mi =
     cp2 =
       CachedProgram
         (cachedDatas cp)
+        (cachedEffects cp)
         (map (restoreDefLocsSpansDef mi.euDefLocs) (cachedDefs cp))
         (cachedGlobals cp)
         (cachedInsts cp)
@@ -292,7 +293,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 25 (unified arrows)"
+ifaceHashVersion = "vuna-iface-hash 26 (effect metadata)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希
@@ -365,9 +366,12 @@ hashDefs names ds =
 hashOpaque : List String -> String
 hashOpaque names = payloadDigest $ encTop (encList encStr) $ sortByText (\n => n) names
 
--- 数据族 + 构造子 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
+-- 数据族 + 构造子 / effect 元数据 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
 hashDatas : List DtData -> String
 hashDatas ds = payloadDigest $ encTop (encList encDtData) $ sortByText (\d => dtDataName d) ds
+
+hashEffects : List DtEffect -> String
+hashEffects es = payloadDigest $ encTop (encList encDtEffect) $ sortByText (\e => dtEffectName e) es
 
 hashInsts : List DtInst -> String
 hashInsts is = payloadDigest $ encTop (encList encDtInstSem) $ sortByText dtInstKey is
@@ -427,13 +431,14 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
     re = hashFamilies familyDecls
     ex = hashExports exports
     da = hashDatas (cachedDatas cp)
+    ef = hashEffects (cachedEffects cp)
     gl = hashGlobals (cachedGlobals cp)
     inst = hashInsts (cachedInsts cp)
     cl = hashClasses (cachedClasses cp)
     op = hashOpaque (cachedOpaqueOf cp)
     defsIface = hashDefs opaqueNames (cachedDefs cp)
   in digestParts
-    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, defsIface, gl, inst, cl, ex, op]
+    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, ef, defsIface, gl, inst, cl, ex, op]
 
 
 -- ---------------------------------------------------------------
@@ -526,6 +531,7 @@ ownerIndexOf meta prog =
 record ProgParts where
   ppSols : HashMap Int Value
   ppDatas : HashMap String (List DtData)
+  ppEffects : HashMap String (List DtEffect)
   ppDefs : HashMap String (List DtDef)
   ppGlobals : HashMap String (List (String, Term))
   ppInsts : HashMap String (List DtInst)
@@ -558,6 +564,7 @@ progPartsOf oi prog =
   ProgParts
     (HashMap.fromList (dtProgSols prog))
     (partitionByOwner (\d => moduleOwnerOf oi (dtDataName d)) (dtProgDatas prog))
+    (partitionByOwner (\e => moduleOwnerOf oi (dtEffectName e)) (dtProgEffects prog))
     (partitionByOwner (\d => moduleOwnerOf oi (dtDefName d)) (dtProgDefs prog))
     (partitionByOwner (\p => moduleOwnerOf oi (firstOf p)) (dtProgGlobals prog))
     (partitionByOwner (\i => moduleOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
@@ -576,12 +583,12 @@ moduleViewHashes builtins clean modules prog name =
     parts = progPartsOf oi prog
     ds = bucketOf name parts.ppDatas
     defs0 = bucketOf name parts.ppDefs
-    defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
+    defs = (freezeCachedProgram name (CachedProgram [] [] defs0 [] [] [] [])).cachedDefs
     gs = bucketOf name parts.ppGlobals
     is = bucketOf name parts.ppInsts
     cs = bucketOf name parts.ppClasses
   in if memName name (map moduleNameOf modules) then
-    Just [hashDatas ds, hashDefs [] defs, hashGlobals gs, hashInsts is, hashClasses cs]
+    Just [hashDatas ds, hashEffects (bucketOf name parts.ppEffects), hashDefs [] defs, hashGlobals gs, hashInsts is, hashClasses cs]
   else
     Nothing
 
@@ -592,7 +599,7 @@ moduleDefParts builtins clean modules prog name =
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
     oi = ownerIndexOf (splitMetaOf declModules []) prog
     defs0 = bucketOf name (progPartsOf oi prog).ppDefs
-    defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
+    defs = (freezeCachedProgram name (CachedProgram [] [] defs0 [] [] [] [])).cachedDefs
   in if memName name (map moduleNameOf modules) then Just (map partOfDef defs) else Nothing
 
 -- | 定义 → (名字, 类型编码, 体编码)。
@@ -613,11 +620,12 @@ cpOfModule : ArgRigs -> ProgParts -> DtProgram -> String -> List String -> Cache
 cpOfModule rigs parts prog mod opaqueNames =
   let
     datas = bucketOf mod parts.ppDatas
+    effects = bucketOf mod parts.ppEffects
     defs = bucketOf mod parts.ppDefs
     globals = bucketOf mod parts.ppGlobals
     insts = bucketOf mod parts.ppInsts
     classes = bucketOf mod parts.ppClasses
-    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog) []
+    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog) [] effects
   in withCachedOpaque
     opaqueNames
     (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))

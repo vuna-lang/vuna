@@ -1,7 +1,7 @@
 -- | 可变长元素容器：句柄是普通值，长度在运行时（`Nat` 下标 + 越界 trap）。
 --
 -- `push` 原地追加，容量不足时按倍数增长；`size` 是已用长度，`clear` 保留容量。
--- 分配与读写要求 `MutOp :: r`，`withMutDynArray` 在结束时关闭标记。
+-- 分配与读写要求 `mut :: r`，`withMutDynArray` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 
 import Base.Effect.MutOp

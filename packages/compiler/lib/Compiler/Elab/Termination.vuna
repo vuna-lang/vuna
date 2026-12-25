@@ -467,7 +467,7 @@ dfunNames (d :: rest) =
     DAxiom _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
     DClass _ _ _ _ _ => dfunNames rest
-    DEffect _ _ _ _ => dfunNames rest
+    DEffect _ _ _ _ _ => dfunNames rest
 
 
 -- | 精化后路径：`ownDecls` 由 `Termination.ElabInput` 从 `DtProgram` 构造（调用名已规范、

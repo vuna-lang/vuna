@@ -1,0 +1,98 @@
+-- | 精化 effect 声明为 `DtEffect` 元数据：参数、闭合分类、每个 op 的名字 / kind /
+-- 序号 / 派生构造子 / 参数类型 / 结果类型。元数据是 effect 的唯一语义来源；
+-- 派生数据族只提供构造子视图，不被用来反推 effect 身份。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Elab.Types
+import Compiler.Elab.Meta
+import Compiler.Elab.Term
+import Compiler.Common.Intrinsics
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
+
+effectParamCtx : List String -> Ctx
+effectParamCtx params = effectParamCtxGo emptyCtx params
+
+effectParamCtxGo : Ctx -> List String -> Ctx
+effectParamCtxGo ctx [] = ctx
+effectParamCtxGo ctx (p :: rest) = effectParamCtxGo (ctxBind p (TType levelZero) ctx) rest
+
+checkOpTypes : List (String, Term) -> Ctx -> Ec -> List Expr -> Check (List Term, Ec)
+checkOpTypes _ _ ec [] = OkC ([], ec)
+checkOpTypes globals ctx ec (tyExpr :: rest) =
+  Compiler.Common.Check.bind (checkType globals ctx ec tyExpr) (
+      \p =>
+        case p of
+          (tyTerm, _lvl, ec1) =>
+            let
+              tyZ = zonkTerm ec1 (ctxDepth ctx) tyTerm
+            in Compiler.Common.Check.bind (checkOpTypes globals ctx ec1 rest) (
+                \q => OkC (tyZ :: firstOf q, secondOf q)
+              )
+    )
+
+elabEffectOps : List (String, Term) -> Ctx -> Ec -> String -> Int -> List EffOp -> Check (List DtEffOp, Ec)
+elabEffectOps _ _ ec _ _ [] = OkC ([], ec)
+elabEffectOps globals ctx ec effectCanon index (op :: rest) =
+  let
+    parts = effectOpArgsResult op
+    argExprs = firstOf parts
+    resExpr = secondOf parts
+  in Compiler.Common.Check.bind (checkOpTypes globals ctx ec argExprs) (
+      \pa =>
+        case pa of
+          (argTerms, ec1) =>
+            Compiler.Common.Check.bind (checkOpTypes globals ctx ec1 [resExpr]) (
+              \pr =>
+                case pr of
+                  (resTerms, ec2) =>
+                    let
+                      resTerm =
+                        case resTerms of
+                          [r] => r
+                          _ => TGlobal "Prelude.Unit.Unit"
+                      opMeta =
+                        DtEffOp
+                          (effOpName op)
+                          (effOpKind op)
+                          index
+                          (effectOpCtorName effectCanon index)
+                          argTerms
+                          resTerm
+                    in Compiler.Common.Check.bind (elabEffectOps globals ctx ec2 effectCanon (index + 1) rest) (
+                        \q => OkC (opMeta :: firstOf q, secondOf q)
+                      )
+            )
+    )
+
+elabEffectDecls : List (String, Term) -> Ec -> List Decl -> Check Ec
+elabEffectDecls _ ec [] = OkC ec
+elabEffectDecls globals ec (d :: rest) =
+  case d of
+    DEffect ename params cls ops _ref =>
+      let
+        ctx = effectParamCtx params
+        kindTerm =
+          case dtDataLookupEc ec ename of
+            Just dd => dtDataKind dd
+            Nothing => TType levelZero
+      in Compiler.Common.Check.bind (elabEffectOps globals ctx ec ename 0 ops) (
+          \p =>
+            let
+              meta =
+                DtEffect
+                  ename
+                  cls
+                  (map (\pname => (pname, TType levelZero)) params)
+                  kindTerm
+                  (firstOf p)
+            in elabEffectDecls globals (ecAddEffect (secondOf p) meta) rest
+        )
+    _ => elabEffectDecls globals ec rest
+
+-- | 扫描声明表里的 DEffect，建立 Ec 的 effect 元数据表。
+export elabEffectsMeta : List (String, Term) -> Ec -> List Decl -> Check Ec
+elabEffectsMeta globals ec decls = elabEffectDecls globals ec decls

@@ -262,39 +262,10 @@ builtinEffectOf BkTty =
 export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
 builtinEffectTag ln kind = langItemValue ln (builtinEffectOf kind).beTag
 
--- | 效应内部族名（公共效应名是它的类型别名；行标签归约后得到内部族 canonical 名）。
-effectInternalFamilyName : String -> String
-effectInternalFamilyName name = "Vuna__effect__" ++ name
-
-prefixOfDotted : String -> String
-prefixOfDotted s =
-  let
-    n = strLength s
-    i = lastDotIdx s 0 n (0 - 1)
-  in if i < 0 then "" else strSubstring 0 i s
-
-lastDotIdx : String -> Int -> Int -> Int -> Int
-lastDotIdx s i n found =
-  if i >= n then found else lastDotIdx s (i + 1) n (if strAt s i == 46 then i else found)
-
-lastSegOfDotted : String -> String
-lastSegOfDotted s =
-  let
-    n = strLength s
-    i = lastDotIdx s 0 n (0 - 1)
-  in if i < 0 then s else strSubstring (i + 1) (n - (i + 1)) s
-
-builtinEffectInternalTag : LangNames -> BuiltinEffectKind -> String
-builtinEffectInternalTag ln kind =
-  let
-    tag = builtinEffectTag ln kind
-    p = prefixOfDotted tag
-    h = effectInternalFamilyName (lastSegOfDotted tag)
-  in if p == "" then h else "${p}.${h}"
-
+-- 行标签身份直接是 effect 规范名（不再有内部族前缀 / 别名）。
 builtinEffectTagMatches : LangNames -> BuiltinEffectKind -> String -> Bool
 builtinEffectTagMatches ln kind tag =
-  tag == builtinEffectTag ln kind || tag == builtinEffectInternalTag ln kind
+  tag == builtinEffectTag ln kind
 
 -- | 行标签 → 家族；标签来自源码 / IR，文本查询是 ABI 边界。
 export builtinKindOfTag : LangNames -> String -> Maybe BuiltinEffectKind
@@ -572,7 +543,7 @@ sigmaFstName ln = langItemValue ln LiSigmaFstName
 export sigmaSndName : LangNames -> String
 sigmaSndName ln = langItemValue ln LiSigmaSndName
 
--- | 本地可变状态效应族 `Base.Effect.MutOp.MutOp`。
+-- | 本地可变状态纯标签效应 `Base.Effect.MutOp.mut`。
 export mutOpName : LangNames -> String
 mutOpName ln = langItemValue ln LiMutOpName
 

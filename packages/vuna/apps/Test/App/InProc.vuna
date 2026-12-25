@@ -186,7 +186,7 @@ pathExistsFileEff path =
 --
 -- `checkFileSessionedTracked` 额外报告是否命中会话：回归用例要求覆盖会话面时用它，
 -- 因为全量回退会给出同样诊断、把「会话漏报」的回归掩盖掉。
-export checkFileSessionedTracked : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, MutOp} (Bool, Check (List Diagnostic))
+export checkFileSessionedTracked : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, mut} (Bool, Check (List Diagnostic))
 checkFileSessionedTracked sess base source =
   let
     probed = sessionCheckSample sess base source
@@ -201,7 +201,7 @@ checkFileSessionedTracked sess base source =
           Nothing => (True, OkC sample.csDiags)
 
 -- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
-export checkFileSessioned : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, MutOp} (Check (List Diagnostic))
+export checkFileSessioned : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, mut} (Check (List Diagnostic))
 checkFileSessioned sess base source =
   let
     tracked = checkFileSessionedTracked sess base source
@@ -209,7 +209,7 @@ checkFileSessioned sess base source =
 
 -- | 会话优先的 interp：增量会话命中就用求值展示文本，返回 `Nothing` 时退回全量
 -- `interpFile`。
-export interpFileSessioned : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, MutOp} (Check String)
+export interpFileSessioned : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, mut} (Check String)
 interpFileSessioned sess base source =
   let
     probed = sessionEvalSample sess base source

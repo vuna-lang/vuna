@@ -217,7 +217,7 @@ declExprs (DClass _ params supers methods _) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
   append (append ctxE [head]) (concatMap declExprs methods)
-declExprs (DEffect _ _ ops _) = map effOpType ops
+declExprs (DEffect _ _ _cls ops _) = map effOpType ops
 
 export declPats : Decl -> List Pat
 declPats (DFun _ pats _ _) = pats
@@ -226,7 +226,7 @@ declPats (DFamily _ _ _ _ _ _ _ _ _) = []
 declPats (DAxiom _ _ _ _) = []
 declPats (DSig _ _ _ _) = []
 declPats (DClass _ _ _ _ _) = []
-declPats (DEffect _ _ _ _) = []
+declPats (DEffect _ _ _ _ _) = []
 
 -- ---------------------------------------------------------------
 -- 只读折叠（工作队列，不做非结构递归）
@@ -551,8 +551,8 @@ mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
   Compiler.Common.Check.bind
     (mapExprList ef ctxE)
     (\ctx2 => Compiler.Common.Check.bind (ef head) (\head2 => Compiler.Common.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
-mapDeclWith ef pf df tf (DEffect ename params ops sp) =
-  Compiler.Common.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect ename params ops2 sp))
+mapDeclWith ef pf df tf (DEffect ename params cls ops sp) =
+  Compiler.Common.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect ename params cls ops2 sp))
 
 -- | 逐条映射 operation 的类型表达式。
 mapEffOps : (Expr -> Check Expr) -> List EffOp -> Check (List EffOp)

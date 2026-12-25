@@ -44,6 +44,9 @@ modulePrefixOfName name = prefixOfName name
 -- ---------------------------------------------------------------
 -- 归属表：声明名 / 实例名 / 方法投影名 → 模块；data / 字典 data → 模块
 -- ---------------------------------------------------------------
+ownerMangle : String -> String -> String
+ownerMangle prefix name = if prefix == "" then name else "${prefix}.${name}"
+
 export splitDeclNames : List Decl -> List String
 splitDeclNames [] = []
 splitDeclNames (d :: rest) =
@@ -55,16 +58,16 @@ splitDeclNames (d :: rest) =
     -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
     DAxiom _ _ _ _ => splitDeclNames rest
     DInstance _ _ _ _ => splitDeclNames rest
-    -- `effect` 展开前声明出的名字：op 族与 sender 都归属本模块。
-    DEffect ename _params ops _sp =>
-      append (effectFamilyName ename :: map effOpName ops) (splitDeclNames rest)
+    -- `effect` 身份（类型 / 派生族名）与 sender 都归属本模块。
+    DEffect ename _params _cls ops _sp =>
+      append (ename :: map (\op => ownerMangle (prefixOfName ename) (effOpName op)) ops) (splitDeclNames rest)
 
 splitDataNames : List Decl -> List String
 splitDataNames [] = []
 splitDataNames (d :: rest) =
   case d of
     DFamily name _params _kind _form _derivings _viaField _lin _ _sp => name :: splitDataNames rest
-    DEffect ename _params _ops _sp => effectFamilyName ename :: splitDataNames rest
+    DEffect ename _params _cls _ops _sp => ename :: splitDataNames rest
     -- 其余声明都不是 data 族。
     DAxiom _ _ _ _ => splitDataNames rest
     DSig _ _ _ _ => splitDataNames rest

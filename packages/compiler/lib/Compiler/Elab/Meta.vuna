@@ -285,7 +285,7 @@ collectSigsInto ln banned builtinBanned paramKinds seen acc (d :: rest) =
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
     DInstance _ctxE _head _methods _sp =>
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DEffect _name _params _ops _sp => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
+    DEffect _name _params _cls _ops _sp => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
 
 collectSigOne : LangNames -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty sp rest =
@@ -316,7 +316,7 @@ collectDataDecls (d :: rest) acc =
     DFun _ _ _ _ => collectDataDecls rest acc
     DClass _ _ _ _ _ => collectDataDecls rest acc
     DInstance _ _ _ _ => collectDataDecls rest acc
-    DEffect _ _ _ _ => collectDataDecls rest acc
+    DEffect _ _ _ _ _ => collectDataDecls rest acc
 
 -- 绑到实际族上。
 export dataNamesOf : List Decl -> List String
@@ -329,7 +329,7 @@ dataNamesOf (d :: rest) =
     DFun _ _ _ _ => dataNamesOf rest
     DClass _ _ _ _ _ => dataNamesOf rest
     DInstance _ _ _ _ => dataNamesOf rest
-    DEffect _ _ _ _ => dataNamesOf rest
+    DEffect _ _ _ _ _ => dataNamesOf rest
 
 export nonEmpty : List a -> Bool
 nonEmpty [] = False
@@ -386,6 +386,39 @@ dtCtorLookup name (d :: rest) =
 -- （`ecAddData` 插入新族的构造子），因此未命中即「不是构造子」，不需要回落线性扫。
 export dtCtorLookupEc : Ec -> String -> Maybe DtCtor
 dtCtorLookupEc ec name = HashMap.lookup name (ecCtorTbl ec)
+
+-- | 按操作构造子规范名找 effect + op 元数据（直接扫 DtEffect 表，不借派生 data 形状）。
+export effectOpOfCtor : Ec -> String -> Maybe (DtEffect, DtEffOp)
+effectOpOfCtor ec ctor = findEffectOpOfCtor ctor (ecEffects ec)
+
+findEffectOpOfCtor : String -> List DtEffect -> Maybe (DtEffect, DtEffOp)
+findEffectOpOfCtor _ [] = Nothing
+findEffectOpOfCtor ctor (eff :: rest) =
+  case findEffOpCtor ctor eff.dtEffectOps of
+    Just op => Just (eff, op)
+    Nothing => findEffectOpOfCtor ctor rest
+
+findEffOpCtor : String -> List DtEffOp -> Maybe DtEffOp
+findEffOpCtor _ [] = Nothing
+findEffOpCtor ctor (op :: rest) = if op.dtEffOpCtor == ctor then Just op else findEffOpCtor ctor rest
+
+export effectOpByName : Ec -> String -> String -> Maybe DtEffOp
+effectOpByName ec effectName opName =
+  case dtEffectLookupEc ec effectName of
+    Nothing => Nothing
+    Just eff => findEffOpName opName (dtEffectOps eff)
+
+findEffOpName : String -> List DtEffOp -> Maybe DtEffOp
+findEffOpName _ [] = Nothing
+findEffOpName name (op :: rest) = if op.dtEffOpName == name then Just op else findEffOpName name rest
+
+export effectOpKindText : EffectOpKind -> String
+effectOpKindText EffOpFun = "fun"
+effectOpKindText EffOpCtl = "ctl"
+effectOpKindText EffOpFinalCtl = "finalctl"
+
+export clauseKindTextOfOp : EffectOpKind -> String
+clauseKindTextOfOp = effectOpKindText
 
 -- ---------------------------------------------------------------
 -- Elab 侧的**显式命名空间查询**

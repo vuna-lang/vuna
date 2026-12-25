@@ -55,14 +55,17 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 独立的 `mut` 空效应，由编译器内部局部作用域 helper 在 `with*` 边界关闭。`console` / `clock` /
 `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
-`ctl op : () -> R`。编译器用闭合标准效应集合识别这些标签，在入口对 `main` 行里剩余的标准
-效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；入口执行由 lowering 的
-隐藏边界完成，源码没有通用的行擦除函数。内部默认实现与 io 原语由编译器注入的内部运行时
-提供，源码不暴露默认 handler 或 io 原语。用户 handler 先行消去自己的
+`ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /
+参数类型 / 结果类型）贯穿 Loader、模块导出、接口与精化环境；元数据显式区分可 handler 的
+`EffectHandled` 与只占行标签的 `EffectLabelOnly`（`io` 与过渡期 `mut`，无 sender / handler /
+evidence），行标签直接由 effect 身份加参数构成。编译器用闭合标准效应集合识别这些标签，在
+入口对 `main` 行里剩余的标准效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；
+入口执行由 lowering 的隐藏边界完成，源码没有通用的行擦除函数。内部默认实现与 io 原语由
+编译器注入的内部运行时提供，源码不暴露默认 handler 或 io 原语。用户 handler 先行消去自己的
 标签：纯子句得到 `() ->{} a`，真实子句留下 `{io}`。handler `handle` / `handler` 统一接受
 `fun` / `ctl` / `final ctl`，声明 op kind 与子句 kind 交叉校验；效应续延是一次性的，native
-只保留 direct lowering。实例 tag 与 `mask @tag` 机制已删除。行标签、行删除与行拼接以编译器
-内部身份表示；用户面只有标准效应声明与 handler。
+只保留 direct lowering。实例 tag 与 `mask @tag` 机制已删除。行删除与行拼接以编译器内部
+身份表示；用户面只有标准效应声明与 handler。
 native 运行时带单线程 fiber 调度器与 GC。
 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
 Base/Test 表面只写箭头行。Core λ 槽（`LamSlot`）携带必选角色 `LamOrigin` 与可选类型注记；

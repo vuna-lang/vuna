@@ -902,54 +902,15 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 -- 变量解析顺序：局部上下文 → 本程序的数据构造子 → 全局签名。构造子必须排在全局之前：
 -- 本程序数据构造子（canonical Bool 的 `Prelude.Bool.True/False` 精化成 `TBool`）先于全局签名。
 -- ---------------------------------------------------------------
--- effect 操作族与实例选择
+-- effect 操作与 handler（直接读 DtEffect 元数据）
 -- ---------------------------------------------------------------
--- 族约定：op 族 `M.XxxOp : <params…> -> Type -> Type`（最后一个是结果索引）；标签 =
--- `EffLabel (<M.Xxx> <params…>)`（按 kind 的显式参数个数 k 补洞）；key = op 族规范名。
--- 用户面只通过 `effect` 生成的 sender 发起操作；带 tag 实例的 sender 调用由 Elab
--- 直接降级到 `Prelude.Vuna__performEffect`。
-data PerfFamily : Type where
-  PerfFamily : String -> String -> String -> PerfFamily
-
--- 短名：效应内部族名去掉编译器保留前缀得到公共效应名。
-effectShortOfFamily : String -> String
-effectShortOfFamily last =
-  if startsWith "Vuna__effect__" last then
-    strSubstring 14 (strLength last - 14) last
-  else last
-
-perfShortOf : String -> Maybe String
-perfShortOf last = Just (effectShortOfFamily last)
-
-handlerCanonicalOfFamily : String -> String
-handlerCanonicalOfFamily famCanon =
-  let
-    p = prefixOfName famCanon
-    h = effectHandlerName (effectShortOfFamily (lastSeg famCanon))
-  in if p == "" then h else "${p}.${h}"
-
-perfFamilyOfCanonical : String -> Maybe PerfFamily
-perfFamilyOfCanonical canon =
-  case perfShortOf (lastSeg canon) of
-    Just short => Just (PerfFamily canon (prefixOfName canon) short)
-    Nothing => Nothing
-
--- op 的类型值必须是全局效应族的应用（如 `Prelude.console`、状态效应族）；
--- 族参数允许是中性 spine，族名取 spine head。
-perfFamilyOfValue : Ec -> Value -> Maybe PerfFamily
-perfFamilyOfValue ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g _) => perfFamilyOfCanonical g
-    _ => Nothing
+-- effect 的身份 = 规范名；行标签 = `EffLabel (<effect> <params…>)`；操作由元数据里的
+-- 序号 / 参数类型 / 结果类型描述，派生构造子只服务 opH 类型检查与运行期载体。
+-- 用户面只通过 `effect` 派生的 sender 发起操作；sender 降级到内部 performEffect 原语。
 
 -- ---------------------------------------------------------------
--- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
--- `ELam [o, k] (ECase (EVar o) alts)` 的合成形态；族由 alts 的构造子推出来。
--- 两个降级目标（顺序 = base 侧签名）：
---   单一降级目标 `handleEffect`：行条目带 tag 时用 `EffTagged`，默认实例用 `EffLabel`；
---   结果行删除被处理条目（行集合语义）。
--- 两版都按 `<Op> : <params…> -> Type -> Type` 推族参数个数（State/Reader k = 1；
--- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
+-- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。
+-- ---------------------------------------------------------------
 handleOperand : Expr -> Maybe (Expr, Expr, Expr)
 handleOperand expr =
   case expr of
@@ -959,8 +920,7 @@ handleOperand expr =
         _ => Nothing
     _ => Nothing
 
--- | 一等 handler 值糖标记（在 `handle` 之前分派）：
---   `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`。
+-- | 一等 handler 值糖标记：`handler` 值 → `\comp -> @vuna@handle comp ret opH`。
 handlerValueOperand : Expr -> Maybe Expr
 handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
   case classify name of
@@ -975,56 +935,43 @@ handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
     _ => Nothing
 handlerValueOperand _ = Nothing
 
--- | op 子句构造子 → op 族：Loader 已把 pattern 里的构造子名解析成规范名或 over 名。
-handleClauseFamily : Ec -> String -> Span -> Check String
-handleClauseFamily ec cname sp =
+-- | 解析 handler 子句里的 op 构造子（重载候选按期望消歧；这里无期望，取唯一 target）。
+resolveHandleCtor : Ec -> String -> Span -> Check String
+resolveHandleCtor ec cname sp =
   case classify cname of
-    Just (RsOverCtor short targets) =>
-      Compiler.Common.Check.bind
-        (resolveOverCtor ec sp Nothing short targets)
-        (\canon => handleFamilyOfCtor ec canon sp)
-    _ => handleFamilyOfCtor ec cname sp
+    Just (RsOverCtor short targets) => resolveOverCtor ec sp Nothing short targets
+    _ => OkC cname
 
--- | 构造子规范名 → op 族（查 dt 构造子表）。
+-- | op 构造子 → effect 规范名（只查 DtEffect 元数据，不剥名字前缀）。
 handleFamilyOfCtor : Ec -> String -> Span -> Check String
 handleFamilyOfCtor ec cname sp =
-  case ctorFamilyNameOf ec cname of
-    Just fam => OkC fam
+  case effectOpOfCtor ec cname of
+    Just p => OkC (firstOf p).dtEffectName
     Nothing => tcErr1 sp (UnknownName cname) cname
 
--- | op 子句 pattern → op 族。
 handleClauseFamilyOfPat : Ec -> Pat -> Check String
-handleClauseFamilyOfPat ec (PCon cname _ psp) = handleClauseFamily ec (cname) (nodeRefSpan psp)
+handleClauseFamilyOfPat ec (PCon cname _ psp) =
+  Compiler.Common.Check.bind (resolveHandleCtor ec cname (nodeRefSpan psp)) (\resolved => handleFamilyOfCtor ec resolved (nodeRefSpan psp))
 handleClauseFamilyOfPat ec _ = icInternal "handle mirror case pattern is not a constructor"
 
--- | 从 handle 的合成 case 分支推出 op 族（用于降级；跨族已由 handler 记录校验拒绝）。
 handleFirstClauseFamily : Ec -> List (Pat, Expr) -> Check String
 handleFirstClauseFamily ec [] = icInternal "handle marker has no operation clause"
 handleFirstClauseFamily ec ((pat, _) :: _) = handleClauseFamilyOfPat ec pat
 
 -- ---------------------------------------------------------------
--- per-op handler 记录校验
+-- per-op handler 子句校验（缺失 / 未知 / 重复 / kind）
 -- ---------------------------------------------------------------
--- `effect` 生成的 handler 记录每 op 一个字段；handler 子句统一按记录字段校验
--- （缺失 / 未知 / 重复 / 字段类型），通过后再走既有 `opH + case` 降级与运行时路径。
--- 没有记录的手工 data op 族不再支持 `handle` 子句语法。
 data ProvidedClause : Type where
-  ProvidedClause : String -> Span -> String -> String -> Expr -> ProvidedClause
-
-providedNameOf : ProvidedClause -> String
-providedNameOf (ProvidedClause n _ _ _ _) = n
-
-providedSpanOf : ProvidedClause -> Span
-providedSpanOf (ProvidedClause _ sp _ _ _) = sp
+  ProvidedClause : String -> Span -> String -> ProvidedClause
 
 providedCtorOf : ProvidedClause -> String
-providedCtorOf (ProvidedClause _ _ c _ _) = c
+providedCtorOf (ProvidedClause c _ _) = c
+
+providedSpanOf : ProvidedClause -> Span
+providedSpanOf (ProvidedClause _ sp _) = sp
 
 providedKindOf : ProvidedClause -> String
-providedKindOf (ProvidedClause _ _ _ k _) = k
-
-providedExprOf : ProvidedClause -> Expr
-providedExprOf (ProvidedClause _ _ _ _ e) = e
+providedKindOf (ProvidedClause _ _ k) = k
 
 thirdLambdaBinder : List (String, Span) -> Maybe (String, Span)
 thirdLambdaBinder (_ :: _ :: third :: _) = Just third
@@ -1035,42 +982,10 @@ firstClauseFamilyOfAlts ec [] = Nothing
 firstClauseFamilyOfAlts ec (alt :: rest) =
   case alt.altPat of
     PCon cname _ _ =>
-      case dtCtorLookupEc ec cname of
-        Just ctor => Just (dtCtorFamily ctor)
+      case effectOpOfCtor ec cname of
+        Just p => Just (firstOf p).dtEffectName
         Nothing => Nothing
     _ => Nothing
-
--- | 一个 op 实参在合成字段 λ 里的 binder 名；落在内部命名空间，避免捕获子句体自由变量。
-providedArgBinderName : Int -> String
-providedArgBinderName i = "@vuna@handle@arg" ++ strFromInt i
-
-argBinders : List Pat -> Int -> List (String, Pat)
-argBinders [] _ = []
-argBinders (p :: rest) i = (providedArgBinderName i, p) :: argBinders rest (i + 1)
-
-wrapArgCases : Span -> List (String, Pat) -> Expr -> Expr
-wrapArgCases _ [] body = body
-wrapArgCases sp ((binder, pat) :: rest) body =
-  let
-    ref = detachedNodeRef sp
-  in ECase (EVar binder ref) [Alt pat (wrapArgCases sp rest body) ref] ref
-
--- | 声明种类对应的 handler 记录字段表达式形状：
--- `fun` / `final ctl` 不暴露 `k`；`ctl` 显式带续延形参。
-providedFieldLamNoK : List Pat -> Span -> Expr -> Expr
-providedFieldLamNoK [] _ body = body
-providedFieldLamNoK args sp body =
-  let
-    binders = argBinders args 0
-    lamParams = map (\b => (firstOf b, spanEmpty)) binders
-  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
-
-providedFieldLam : String -> List Pat -> Span -> Expr -> Expr
-providedFieldLam kName args sp body =
-  let
-    binders = argBinders args 0
-    lamParams = append (map (\b => (firstOf b, spanEmpty)) binders) [(kName, spanEmpty)]
-  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
 
 clauseMarkerOf : Expr -> Maybe (String, Expr)
 clauseMarkerOf (EApp (EVar name _) [inner] _) =
@@ -1079,8 +994,7 @@ clauseMarkerOf (EApp (EVar name _) [inner] _) =
     _ => Nothing
 clauseMarkerOf _ = Nothing
 
--- | 从合成 op λ 的子句体里取出种类与用户写出的体：
--- `fun` 在运行时被公共续延包成 `k (marker body)`；`ctl`/`final ctl` 直接是 `marker body`。
+-- | 从合成 op λ 的子句体里取出种类与用户写出的体。
 extractClauseMarker : String -> Expr -> Maybe (String, Expr)
 extractClauseMarker kName body =
   case clauseMarkerOf body of
@@ -1091,30 +1005,13 @@ extractClauseMarker kName body =
           if n == kName then clauseMarkerOf inner else Nothing
         _ => Nothing
 
-clauseFieldExpr : String -> String -> List Pat -> Span -> Expr -> Expr
-clauseFieldExpr kind kName args sp body =
-  case kind of
-    "fun" => providedFieldLamNoK args sp body
-    "ctl" => providedFieldLam kName args sp body
-    _ => providedFieldLamNoK args sp body
-
 providedClauseOfAlt : Ec -> String -> Alt -> Maybe ProvidedClause
 providedClauseOfAlt ec kName alt =
   case alt.altPat of
-    PCon cname args psp =>
-      case ctorFamilyNameOf ec cname of
+    PCon cname _ psp =>
+      case extractClauseMarker kName alt.altBody of
         Nothing => Nothing
-        Just ctorFam =>
-          let
-            fieldName = effectHandlerFieldName (lastSeg ctorFam) (lastSeg cname)
-          in case extractClauseMarker kName alt.altBody of
-               Nothing => Nothing
-               Just p =>
-                 let
-                   kind = firstOf p
-                   rawBody = secondOf p
-                   fieldExpr = clauseFieldExpr kind kName args (nodeRefSpan psp) rawBody
-                 in Just (ProvidedClause fieldName (nodeRefSpan psp) cname kind fieldExpr)
+        Just p => Just (ProvidedClause cname (nodeRefSpan psp) (firstOf p))
     _ => Nothing
 
 providedClausesOfAlts : Ec -> String -> List Alt -> Maybe (List ProvidedClause)
@@ -1129,93 +1026,65 @@ providedClausesOfAlts ec kName alts =
             Nothing => Nothing
             Just cs => Just (c :: cs)
 
-providedForField : String -> List ProvidedClause -> List ProvidedClause
-providedForField fieldName clauses =
-  case clauses of
-    [] => []
-    c :: rest =>
-      if providedNameOf c == fieldName then
-        c :: providedForField fieldName rest
-      else
-        providedForField fieldName rest
+findEffOpByCtor : String -> List DtEffOp -> Maybe DtEffOp
+findEffOpByCtor _ [] = Nothing
+findEffOpByCtor ctor (op :: rest) =
+  if op.dtEffOpCtor == ctor then Just op else findEffOpByCtor ctor rest
 
-recordFieldExprs : List DtFieldMeta -> List ProvidedClause -> Span -> Check (List Expr)
-recordFieldExprs [] _ _ = OkC []
-recordFieldExprs (fm :: rest) clauses sp =
-  case providedForField fm.dtFieldName clauses of
-    [] => tcErr1 sp (RecordMissingField fm.dtFieldName) fm.dtFieldName
-    c :: [] =>
-      Compiler.Common.Check.bind (recordFieldExprs rest clauses sp) (
-          \more => OkC (providedExprOf c :: more)
-        )
-    _ :: second :: _ => tcErr0 (providedSpanOf second) RecordDuplicateField
+kindMatches : EffectOpKind -> String -> Bool
+kindMatches EffOpFun k = k == "fun"
+kindMatches EffOpCtl k = k == "ctl"
+kindMatches EffOpFinalCtl k = k == "finalctl"
 
-checkUnknownProvided : List String -> List ProvidedClause -> Check Unit
-checkUnknownProvided fieldNames clauses =
+checkClauseKinds : List DtEffOp -> List ProvidedClause -> Check Unit
+checkClauseKinds ops clauses =
   case clauses of
     [] => OkC MkUnit
     c :: rest =>
-      if memName (providedNameOf c) fieldNames then
-        checkUnknownProvided fieldNames rest
-      else
-        tcErr1 (providedSpanOf c) (RecordUnknownField (providedNameOf c)) (providedNameOf c)
-
-lastParamName : List (String, Rig) -> String
-lastParamName [] = ""
-lastParamName [(n, _)] = n
-lastParamName (_ :: rest) = lastParamName rest
-
-ctorIndexByName : String -> List DtCtor -> Maybe Int
-ctorIndexByName cname ctors = ctorIndexGo 0 (lastSeg cname) ctors
-
-ctorIndexGo : Int -> String -> List DtCtor -> Maybe Int
-ctorIndexGo _ _ [] = Nothing
-ctorIndexGo i short (c :: rest) =
-  if lastSeg (dtCtorName c) == short then Just i else ctorIndexGo (i + 1) short rest
-
-kindCharName : Int -> Maybe String
-kindCharName c =
-  if c == 102 then
-    Just "fun"
-  else if c == 99 then
-    Just "ctl"
-  else if c == 120 then
-    Just "finalctl"
-  else
-    Nothing
-
--- | 从生成的 handler 记录参数名里的种类串取 op 的声明 kind（顺序与 op 族构造子一致）。
-declaredClauseKindOf : Ec -> String -> String -> String -> Maybe String
-declaredClauseKindOf ec famCanon handlerName cname =
-  case dtDataLookupEc ec famCanon of
-    Nothing => Nothing
-    Just opdd =>
-      case ctorIndexByName cname (dtDataCtors opdd) of
-        Nothing => Nothing
-        Just idx =>
-          case dtDataLookupEc ec handlerName of
-            Nothing => Nothing
-            Just rdd =>
-              let
-                pname = lastParamName (dtDataParams rdd)
-                parts = split "__kind__" pname
-              in case parts of
-                   [_, tags] =>
-                     if idx < strLength tags then kindCharName (strAt tags idx) else Nothing
-                   _ => Nothing
-
-checkClauseKinds : Ec -> String -> String -> List ProvidedClause -> Check Unit
-checkClauseKinds ec famCanon handlerName clauses =
-  case clauses of
-    [] => OkC MkUnit
-    c :: rest =>
-      case declaredClauseKindOf ec famCanon handlerName (providedCtorOf c) of
-        Nothing => checkClauseKinds ec famCanon handlerName rest
-        Just declared =>
-          if declared == providedKindOf c then
-            checkClauseKinds ec famCanon handlerName rest
+      case findEffOpByCtor (providedCtorOf c) ops of
+        Nothing => checkClauseKinds ops rest
+        Just op =>
+          if kindMatches op.dtEffOpKind (providedKindOf c) then
+            checkClauseKinds ops rest
           else
-            tcErr3 (providedSpanOf c) (EffectClauseKindMismatch (lastSeg (providedCtorOf c)) declared (providedKindOf c)) (lastSeg (providedCtorOf c)) declared (providedKindOf c)
+            tcErr3 (providedSpanOf c) (EffectClauseKindMismatch op.dtEffOpName (clauseKindTextOfOp op.dtEffOpKind) (providedKindOf c)) op.dtEffOpName (clauseKindTextOfOp op.dtEffOpKind) (providedKindOf c)
+
+checkUnknownProvided : List DtEffOp -> List ProvidedClause -> Check Unit
+checkUnknownProvided ops clauses =
+  case clauses of
+    [] => OkC MkUnit
+    c :: rest =>
+      case findEffOpByCtor (providedCtorOf c) ops of
+        Just _ => checkUnknownProvided ops rest
+        Nothing =>
+          let
+            label = lastSeg (providedCtorOf c)
+          in tcErr1 (providedSpanOf c) (RecordUnknownField label) label
+
+checkDuplicateProvided : List String -> List ProvidedClause -> Check Unit
+checkDuplicateProvided _ [] = OkC MkUnit
+checkDuplicateProvided seen (c :: rest) =
+  let
+    ctor = providedCtorOf c
+  in if memName ctor seen then
+       tcErr0 (providedSpanOf c) RecordDuplicateField
+     else
+       checkDuplicateProvided (ctor :: seen) rest
+
+checkMissingProvided : List DtEffOp -> List ProvidedClause -> Span -> Check Unit
+checkMissingProvided [] _ _ = OkC MkUnit
+checkMissingProvided (op :: rest) clauses sp =
+  let
+    found = anyProvidedCtor op.dtEffOpCtor clauses
+  in if found then
+       checkMissingProvided rest clauses sp
+     else
+       tcErr1 sp (RecordMissingField op.dtEffOpName) op.dtEffOpName
+
+anyProvidedCtor : String -> List ProvidedClause -> Bool
+anyProvidedCtor _ [] = False
+anyProvidedCtor ctor (c :: rest) =
+  if providedCtorOf c == ctor then True else anyProvidedCtor ctor rest
 
 validatePerOpHandlerFuel : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Expr -> Check Unit
 validatePerOpHandlerFuel fuel globals ctx ec sp opH =
@@ -1232,76 +1101,46 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
             in case firstClauseFamilyOfAlts ec alts of
                  Nothing => OkC MkUnit
                  Just famCanon =>
-                   let
-                     handlerName = handlerCanonicalOfFamily famCanon
-                   in case dtDataLookupEc ec handlerName of
-                        Nothing => tcErr1 sp (UnknownRecord handlerName) handlerName
-                        Just rdd =>
-                          if not (dtDataIsRecord rdd) then
-                            tcErr1 sp (UnknownRecord handlerName) handlerName
-                          else
-                            case providedClausesOfAlts ec kName alts of
-                              Nothing => OkC MkUnit
-                              Just clauses =>
-                                let
-                                  fieldMetas = dtDataFields rdd
-                                  fieldNames = map dtFieldName fieldMetas
-                                in Compiler.Common.Check.bind (checkUnknownProvided fieldNames clauses) (
-                                    \_ =>
-                                      Compiler.Common.Check.bind (checkClauseKinds ec famCanon handlerName clauses) (
-                                        \_ => Compiler.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
-                                          \_ => OkC MkUnit
-                                        )
-                                      )
-                                  )
+                   case dtEffectLookupEc ec famCanon of
+                     Nothing => tcErr1 sp (EffResFamilyMissing famCanon) famCanon
+                     Just eff =>
+                       if isLabelOnlyEffect eff then
+                         tcErr1 sp (EffectIoUnhandleable famCanon) famCanon
+                       else
+                         case providedClausesOfAlts ec kName alts of
+                           Nothing => OkC MkUnit
+                           Just clauses =>
+                             Compiler.Common.Check.bind (checkUnknownProvided eff.dtEffectOps clauses) (
+                                 \_ => Compiler.Common.Check.bind (checkDuplicateProvided [] clauses) (
+                                   \_ => Compiler.Common.Check.bind (checkClauseKinds eff.dtEffectOps clauses) (
+                                     \_ => checkMissingProvided eff.dtEffectOps clauses sp
+                                   )
+                                 )
+                               )
       _ => OkC MkUnit
 
--- | op 族 kind 的显式参数个数（链尾必须是 `Type`，且每个显式参数的域必须是宇宙）：
--- `ConsoleOp : Type -> Type` → 0，`StateOp s : Type -> Type` → 1；`BadOp : Row -> Type -> Type`
--- 的 `Row` 域被拒（Nothing）。显式宇宙域 Pi 的个数减去末尾的结果索引箭头。
-handleOpArity : Term -> Maybe Int
-handleOpArity kind =
-  case countOpArrows kind of
-    Just n => if n >= 1 then Just (n - 1) else Nothing
-    Nothing => Nothing
+isLabelOnlyEffect : DtEffect -> Bool
+isLabelOnlyEffect eff =
+  case eff.dtEffectClass of
+    EffectLabelOnly => True
+    EffectHandled => False
 
-countOpArrows : Term -> Maybe Int
-countOpArrows (TPi name implicit rig _row dom cod) =
-  if implicit then
-    countOpArrows cod
-  else if isUniverseTerm dom then
-    case countOpArrows cod of
-      Just n => Just (n + 1)
-      Nothing => Nothing
-  else
-    Nothing
-countOpArrows (TType _) = Just 0
-countOpArrows _ = Nothing
-
--- | 宇宙域判定（op 族显式参数的域必须是 `Type`）。
-isUniverseTerm : Term -> Bool
-isUniverseTerm (TType _) = True
-isUniverseTerm _ = False
-
--- | op 族参数（洞）：`?p1 … ?pk`。
+-- | handle 的效应签名包装值：`sigFn (\i => <Effect> ?p1 … ?pk i)`。
 handleHoleArgs : Int -> NodeRef -> List Expr
 handleHoleArgs k sp = if k <= 0 then Nil else (::) (EVar ("_") sp) (handleHoleArgs (k - 1) sp)
 
--- | op 类型值：`<Op> ?p1 … ?pk`。
 handleOpArg : String -> Int -> NodeRef -> Expr
 handleOpArg canon k sp =
-  if k <= 0 then EVar (canon) sp else EApp (EVar (canon) sp) (handleHoleArgs k sp) sp
+  if k <= 0 then EVar canon sp else EApp (EVar canon sp) (handleHoleArgs k sp) sp
 
--- | 效应签名包装值：`sigFn (\i => <Op> ?p1 … ?pk i)`。必须用 λ 现场解族参数
--- （`StateOp s` 的 `s` 由 `o` 的类型定），不能直接传多态族名。
 handleSigArg : LangNames -> String -> Int -> NodeRef -> Expr
 handleSigArg ln canon k sp =
   EApp
     (EVar (effSigFnName ln) sp)
-    [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
+    [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar handleSigBinderName sp] sp) sp]
     sp
 
--- | `handle` 降级调用：走 `handleEffect`。
+-- | `handle` 降级调用：走 `handleEffect`（key = effect 规范身份）。
 handleCall : LangNames -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
 handleCall ln canon k comp ret opH sp =
   let
@@ -1309,32 +1148,14 @@ handleCall ln canon k comp ret opH sp =
     common = [EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH]
   in EApp (EVar (effHandleEffectName ln) sp) common sp
 
--- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
-handleOpKind : List (String, Term) -> Ec -> String -> Maybe Term
-handleOpKind globals ec canon =
-  case dtDataLookupEc ec canon of
-    Just dd => Just (dtDataKind dd)
-    Nothing => globalsLookup canon globals ec
-
 -- | ret 实参：无 return 子句的哨兵换成恒等 λ，其余原样。
 handleRetArg : Expr -> Expr
 handleRetArg (EVar nm rsp) =
-  case classify (nm) of
+  case classify nm of
     Just RsHandleNoRet =>
-      ELam [(handleRetBinderName, spanEmpty)] (EVar (handleRetBinderName) rsp) rsp
+      ELam [(handleRetBinderName, spanEmpty)] (EVar handleRetBinderName rsp) rsp
     _ => EVar nm rsp
 handleRetArg e = e
-
--- | 族形状校验：op 族 kind 必须是 `<params…> -> Type -> Type`，返回显式参数个数
--- （不含末尾的结果索引箭头）。形状不符按找不到结果族报 `TC_EffResFamilyMissing`。
-opFamilyArityOf : List (String, Term) -> Ec -> String -> Span -> Check Int
-opFamilyArityOf globals ec canon sp =
-  case handleOpKind globals ec canon of
-    Nothing => tcErr1 sp (EffResFamilyMissing canon) canon
-    Just opKind =>
-      case handleOpArity opKind of
-        Nothing => tcErr1 sp (EffResFamilyMissing canon) canon
-        Just k => OkC k
 
 -- | 去掉 parser 写在子句体上的种类标记（校验完成后，统一 opH / 续延协议只看原表达式）。
 stripClauseMarkers : Int -> Expr -> Check Expr
@@ -1359,17 +1180,14 @@ handleCallExprWith globals ec expr sp =
         ELam (_ :: _ :: _) (ECase _ alts _) _ =>
           Compiler.Common.Check.bind (handleFirstClauseFamily ec (altsToPairs alts)) (
               \fam =>
-                if fam == langItemValue (ecLangOf ec) LiEffectIoTag then
-                  tcErr1 (nodeRefSpan sp) (EffectIoUnhandleable fam) fam
-                else
-                  case perfFamilyOfCanonical fam of
-                    Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
-                    Just (PerfFamily canon _ _) =>
-                      Compiler.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (
-                        \k =>
-                          Compiler.Common.Check.bind (stripClauseMarkers 100000 opH) (
-                            \opH2 => OkC (handleCall (ecLangOf ec) canon k comp ret opH2 sp)
-                          )
+                case dtEffectLookupEc ec fam of
+                  Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
+                  Just eff =>
+                    if isLabelOnlyEffect eff then
+                      tcErr1 (nodeRefSpan sp) (EffectIoUnhandleable fam) fam
+                    else
+                      Compiler.Common.Check.bind (stripClauseMarkers 100000 opH) (
+                        \opH2 => OkC (handleCall (ecLangOf ec) eff.dtEffectName (length eff.dtEffectParams) comp ret opH2 sp)
                       )
             )
         _ => icInternal "malformed handle marker"
@@ -4840,44 +4658,11 @@ bareLabelParts ec v =
         Nothing
     _ => Nothing
 
-uncapitalizeFirst : String -> String
-uncapitalizeFirst s =
-  if strLength s <= 0 then
-    s
-  else
-    let
-      c = strAt s 0
-    in if c >= 65 && c <= 90 then
-         strPack ((c + 32) :: strUnpack (strSubstring 1 (strLength s - 1) s))
-       else
-         s
-
--- | op 族名（`ConsoleOp` / `StateOp`）展示为 effect 名（`console` / `state`）；
--- 参数化族带实参时按 `state Nat` 形式展示。非 `Op` 后缀保留原标签文本。
-effectLabelTextOf : Ec -> Value -> String
-effectLabelTextOf ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      let
-        short = shortGlobalName g
-        n = strLength short
-      in if n > 2 && endsWith "Op" short then
-           lowercaseFirst (strSubstring 0 (n - 2) short) ++ labelArgsSuffix (spineValues sp)
-         else
-           rowLabelText ec v
-    _ => rowLabelText ec v
-
-lowercaseFirst : String -> String
-lowercaseFirst = uncapitalizeFirst
-
-labelArgsSuffix : List Value -> String
-labelArgsSuffix [] = ""
-labelArgsSuffix (a :: rest) = " " ++ showValueAt 6 a ++ labelArgsSuffix rest
-
+-- | 行条目标签文本：`EffLabel (<effect> <params…>)` 展示为 `effect params`。
 rowEntryTextOf : Ec -> Value -> String
 rowEntryTextOf ec label =
   case bareLabelParts ec label of
-    Just e => effectLabelTextOf ec e
+    Just e => rowLabelText ec e
     Nothing => rowLabelText ec label
 
 -- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。

@@ -121,8 +121,8 @@ declValueNames d =
     -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Lowering 拒绝）。
     DAxiom name _ty _ _sp => [name]
     DInstance _ctxE _head _methods _sp => []
-    -- `effect` 的 sender 是值命名空间条目；op 族名与构造子不进值表。
-    DEffect _ename _params ops _sp => map effOpName ops
+    -- `effect` 的 sender 是值命名空间条目；操作构造子不进值表。
+    DEffect _ename _params _cls ops _sp => map effOpName ops
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
     DFamily _ _ _ _ _ _ _ _ _ => []
     DClass _ _ _ _ _ => []
@@ -149,24 +149,28 @@ ctorCandsOf (d :: rest) =
     DFun _ _ _ _ => ctorCandsOf rest
     DClass _ _ _ _ _ => ctorCandsOf rest
     DInstance _ _ _ _ => ctorCandsOf rest
-    DEffect ename _params ops _sp =>
+    DEffect ename _params _cls ops _sp =>
       append
-        (append
-          (map (\op => (effOpName op, "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops)
-          (map (\op => (effectCtorName (effOpName op), "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops))
+        (effectCtorCands ename 0 ops)
         (ctorCandsOf rest)
 
--- | 构造子候选及其内部操作别名：`Vuna__op__foo` 额外提供小写 `foo` 供 handler 子句解析。
+-- | effect 操作名候选：handler 子句的小写操作名指向同一 effect 身份 + op 序号派生的
+-- 构造子（构造子短名本身由派生 DFamily 贡献，避免重复候选）。
+effectCtorCands : String -> Int -> List EffOp -> List (String, String)
+effectCtorCands _ _ [] = []
+effectCtorCands ename i (op :: rest) =
+  let
+    ctor = effectOpCtorShortIn ename i
+    rel = "${ename}.${ctor}"
+  in (effOpName op, rel) :: effectCtorCands ename (i + 1) rest
+
+-- | 构造子候选（data/record）。
 ctorCandFor : String -> Ctor -> List (String, String)
 ctorCandFor dname c =
   let
     cname = ctorName c
     rel = "${dname}.${cname}"
-  in (cname, rel)
-    :: (if startsWith "Vuna__op__" cname then
-          [(strSubstring 10 (strLength cname - 10) cname, rel)]
-        else
-          [])
+  in [(cname, rel)]
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；
@@ -413,7 +417,21 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DEffect _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DEffect dname _params _cls ops _sp =>
+      if mangle mname dname == famTarget && effectOpCtorShortAt base dname ops then
+        Just (ctorCanonical mname dname base)
+      else
+        ctorTargetInDecls mname famTarget base rest
+
+effectOpCtorShortAt : String -> String -> List EffOp -> Bool
+effectOpCtorShortAt base effectShort ops =
+  let
+    count = length ops
+  in effectOpCtorShortAtGo base effectShort count 0
+
+effectOpCtorShortAtGo : String -> String -> Int -> Int -> Bool
+effectOpCtorShortAtGo base effectShort count i =
+  if i >= count then False else if base == effectOpCtorShortIn effectShort i then True else effectOpCtorShortAtGo base effectShort count (i + 1)
 
 -- | 构造子列表里是否有该短名。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -1678,6 +1696,12 @@ resolveCtorSpec ln modules label prefix ns imports dname (Ctor ctor ty arity lab
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveCtorDecl label prefix dname ctor))
     (\c2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity labels r)))
 
+resolveEffectOp : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> EffOp -> Check EffOp
+resolveEffectOp ln modules label prefix ns imports params op =
+  Compiler.Common.Check.bind
+    (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports params (effOpType op))
+    (\ty2 => OkC (EffOp (effOpKind op) (effOpName op) ty2 (effOpRef op)))
+
 resolveDecl : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl ln modules label prefix ns imports d =
   case d of
@@ -1736,7 +1760,13 @@ resolveDecl ln modules label prefix ns imports d =
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
-    DEffect _ _ _ _sp => icInternal "effect declaration reached resolution without expansion"
+    DEffect ename params cls ops sp =>
+      Compiler.Common.Check.bind
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix ename))
+        (\en =>
+          Compiler.Common.Check.bind
+            (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports params op) ops))
+            (\ops2 => OkC (DEffect en params cls ops2 sp)))
     DFun name pats body sp =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
