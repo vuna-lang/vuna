@@ -39,7 +39,7 @@ import Compiler.Common.Diagnostic
 import Compiler.Common.Diagnostic.Render
 import Compiler.Frontend.Manifest
 import Compiler.Driver.CheckPolicy
-import Compiler.Common.MutRef
+import Base.Container.MutRef
 import Base.Effect.St
 import Base.Data.List as List
 import Base.Effect.Process as EffProcess

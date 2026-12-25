@@ -15,7 +15,6 @@ modules = [
   "Compiler.Common.EnvVar",
   "Compiler.Common.ErrorCatalog.Usage",
   "Compiler.Common.Loc",
-  "Compiler.Common.MutRef",
   "Compiler.Common.SkipDir",
   "Compiler.Common.Store",
   "Compiler.Common.Version",

@@ -50,7 +50,7 @@ import Apps.Tool.Changed.Compute
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Case as TChanged
 import Apps.Tool.Changed.Trace as TTrace
-import Compiler.Common.MutRef as MutRef
+import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
