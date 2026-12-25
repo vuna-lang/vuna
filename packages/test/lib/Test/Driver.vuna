@@ -160,7 +160,7 @@ jobValueOf j = j.jobValue
 
 -- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
 export runIO : {r : Row} -> Env -> Driver ->{console, fs, clock, env, EffProcess.process | r} (List CaseResult)
-runIO env d = runIOWith (\_, _ => pure MkUnit) env d
+runIO env d = runIOWith (\_, _ => MkUnit) env d
 
 -- | 标准效果行的执行并逐条回调；允许调用方附加残余效应行。
 export runIOWith : {r : Row} -> (Int -> CaseResult ->{console, fs, clock, env, EffProcess.process | r} Unit) -> Env -> Driver ->{console, fs, clock, env, EffProcess.process | r} (List CaseResult)

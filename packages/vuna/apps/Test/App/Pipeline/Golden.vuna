@@ -39,19 +39,20 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     wantCheckA = wantCheck && not interpOnly
   in let
     start = TEnv.hostClockNow
-    expectedText = fmap Action.trimNewlines (Action.readText expected)
+    expectedRaw = Action.readText expected
+    expectedText = Action.trimNewlines expectedRaw
     interpR =
       if wantInterpA then
         Action.interpSession env source
       else
-        pure (Judge.skippedCheck "interp off")
+        (Judge.skippedCheck "interp off")
     checkR = if wantCheckA then Action.checkSessionOnly env source else (OkC [])
     staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     compileR =
       if wantCompileA then
         Action.compile source staging
       else
-        pure (Judge.skippedCheck "compile off")
+        (Judge.skippedCheck "compile off")
     compileOk = Judge.checkPassed compileR
     buildDir = if wantCompileA && compileOk then Build.buildCacheDir env staging else staging
     built =
@@ -63,7 +64,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
             in (syncCode, buildR)
           )
       else
-        pure (0, failedProc)
+        (0, failedProc)
     syncCode = firstOf built
     buildR = secondOf built
     runOk = wantRunA && wantCompileA && compileOk && buildR.procExit == 0
@@ -71,7 +72,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
       if runOk then
         Action.runMerged env "${caseName}-run" env.envCwd timeout ["${buildDir}/prog"]
       else
-        pure failedProc
+        failedProc
     end = TEnv.hostClockNow
     runText = Action.trimNewlines (Action.combinedOut runR)
     stages =
@@ -117,7 +118,8 @@ runBuilt : VEnv.Env -> Int -> String -> String -> String ->{console, fs, env, cl
 runBuilt env timeout caseName dir expected =
   let
     out = "${dir}/native"
-    expectedText = fmap Action.trimNewlines (Action.readText expected)
+    expectedRaw = Action.readText expected
+    expectedText = Action.trimNewlines expectedRaw
     build =
       Action.runMerged
         env
@@ -126,7 +128,7 @@ runBuilt env timeout caseName dir expected =
         timeout
         (VEnv.withCaseEnv env dir False [] [env.envCompiler, "build", "--out", out, dir])
   in if build.procExit /= 0 then
-      pure [TObserve.namedStage "build" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
+      [TObserve.namedStage "build" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
       let
         run = Action.runMerged env "${caseName}-run" dir timeout (VEnv.withCaseEnv env dir False [] ["${out}/bin/p"])

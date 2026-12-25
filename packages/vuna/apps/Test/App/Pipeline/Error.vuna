@@ -35,12 +35,12 @@ errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile 
       if wantCompile && wantCheck then
         compileFresh env source caseName
       else
-        pure (Judge.skippedCheck "compile off")
+        (Judge.skippedCheck "compile off")
     hasOutDir =
       if wantCompile && wantCheck then
         Action.pathExists (Action.uniqueOutDir env caseName)
       else
-        pure False
+        False
     end = TEnv.hostClockNow
     errExpected = Diag.expectHasErrorOf expectedR
     stages =
@@ -86,7 +86,7 @@ compileDiags (OkC (_, ds)) =
 blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 blessIfAny env diagPath r =
   case Diag.diagsOfCheck r of
-    [] => pure MkUnit
+    [] => MkUnit
     ds =>
       let
         _ = Action.writeText diagPath "${Diag.blessDiagText env diagPath ds}\n"

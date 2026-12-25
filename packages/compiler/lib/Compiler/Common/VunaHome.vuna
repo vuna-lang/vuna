@@ -26,7 +26,7 @@ vunaHomeEff =
 searchHome : Int -> String ->{fs, env} (Maybe String)
 searchHome fuel dir =
   if fuel <= 0 then
-    pure Nothing
+    Nothing
   else
     let
       found = fileExists "${dir}/${layoutRelPath}"

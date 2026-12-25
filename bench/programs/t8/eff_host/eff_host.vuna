@@ -8,7 +8,7 @@ effect tick
   fun tock : Int -> Int
 
 loop : Nat ->{appConsole} Int
-loop 0 = pure 0
+loop 0 = 0
 loop (Succ m) =
   let
     _ = log "x"

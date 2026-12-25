@@ -100,7 +100,7 @@ checkScopesAnyPackage s = s.csLib || s.csApp
 export checkPackage : Bool -> Bool -> CheckScopes -> Package ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
 checkPackage release wantWarnings scopes pkg =
   if not (checkScopesAnyPackage scopes) then
-    pure (OkC [])
+    (OkC [])
   else
     let
       memo0 = unitMemoDefault
@@ -128,12 +128,12 @@ checkPackageLibAt memo ctx pkg =
 export checkPackageInMemo : MutRef UnitMemo -> Bool -> Bool -> CheckScopes -> Package ->{fs, clock, env, EffProcess.process, MutOp} (Check (List Diagnostic))
 checkPackageInMemo memo release wantWarnings scopes pkg =
   if not (checkScopesAnyPackage scopes) then
-    pure (OkC [])
+    (OkC [])
   else
     let
       ctxR = packageAppContext pkg
     in case ctxR of
-        ErrC e => pure (ErrC e)
+        ErrC e => (ErrC e)
         OkC ctx0 =>
           let
             ctx = contextWithRelease release ctx0
@@ -169,7 +169,7 @@ checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
   let
     entriesR = packageAppEntries pkg
   in case entriesR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC entries =>
         let
           selectedEntries = filterAppEntries scopes.csAppName entries
@@ -191,39 +191,39 @@ checkPackageTargets memo raw fuel wantWarnings ctx libTarget appModuleTarget ent
   let
     libR = checkMaybeTarget memo raw fuel wantWarnings ctx libTarget
   in case libR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC libDs =>
         let
           appModR = checkMaybeTarget memo raw fuel wantWarnings ctx appModuleTarget
         in case appModR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC appModDs =>
               let
                 entryR = checkTargetList memo raw fuel wantWarnings ctx entryTargets
               in case entryR of
-                  ErrC e => pure (ErrC e)
-                  OkC entryDs => pure (OkC (append libDs (append appModDs entryDs)))
+                  ErrC e => (ErrC e)
+                  OkC entryDs => (OkC (append libDs (append appModDs entryDs)))
 
 checkMaybeTarget : MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> Maybe CheckTarget ->{fs, clock, env, EffProcess.process, MutOp} (Check (List Diagnostic))
-checkMaybeTarget _ _ _ _ _ Nothing = pure (OkC [])
+checkMaybeTarget _ _ _ _ _ Nothing = (OkC [])
 checkMaybeTarget memo raw fuel wantWarnings ctx (Just target) =
   case checkUncachedAt memo raw fuel wantWarnings ctx target of
-    ErrC e => pure (ErrC e)
-    OkC (ds, _written) => pure (OkC ds)
+    ErrC e => (ErrC e)
+    OkC (ds, _written) => (OkC ds)
 
 checkTargetList : MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List CheckTarget ->{fs, clock, env, EffProcess.process, MutOp} (Check (List Diagnostic))
-checkTargetList _ _ _ _ _ [] = pure (OkC [])
+checkTargetList _ _ _ _ _ [] = (OkC [])
 checkTargetList memo raw fuel wantWarnings ctx (target :: rest) =
   let
     r = checkUncachedAt memo raw fuel wantWarnings ctx target
   in case r of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC (ds, _written) =>
         let
           r2 = checkTargetList memo raw fuel wantWarnings ctx rest
         in case r2 of
-            ErrC e => pure (ErrC e)
-            OkC more => pure (OkC (append ds more))
+            ErrC e => (ErrC e)
+            OkC more => (OkC (append ds more))
 
 -- 逐级创建目录（`--out a/b` 的父目录可能不存在）。
 --
@@ -235,14 +235,14 @@ ensureDirPath path = ensureDirPathFuel 256 path
 ensureDirPathFuel : Int -> String ->{fs, EffProcess.process} Int
 ensureDirPathFuel fuel path =
   if fuel <= 0 then
-    pure 0
+    0
   else if path == "" || path == "." || path == "/" then
-    pure 0
+    0
   else
     let
       exists = fileExists path
     in if exists then
-        pure 0
+        0
       else
         let
           _ = ensureDirPathFuel (fuel - 1) (parentOfPath path)
@@ -277,13 +277,13 @@ pkgTableEff ctx =
 -- | 模块根所属的包投影成闭包包身份：无 manifest 的单文件没有 `[dependencies]`，
 -- 只能按 root 找包（base）；只有单文件检查路径用它拼包表。
 adhocRootPkgs : List Root ->{fs, env, EffProcess.process} (List ClosurePkg)
-adhocRootPkgs [] = pure []
+adhocRootPkgs [] = []
 adhocRootPkgs (root :: rest) =
   let
     pkgR = loadPackage (rootPkgDir root)
     more = adhocRootPkgs rest
   in case pkgR of
-      ErrC _ => pure more
+      ErrC _ => more
       OkC pkg =>
         let
           e = packageEnvHash (packageContext pkg)
@@ -415,7 +415,7 @@ ifaceModsWithEff ctx pkgs =
             OkC layers => strFromInt (length layers)
             ErrC _ => "cycle"
         _ = log! "info" "iface-graph nodes=${strFromInt stats.gsNodes} edges=${strFromInt stats.gsEdges} ext=${strFromInt stats.gsExternal} layers=${layerText}"
-      in pure assigned
+      in assigned
 
 -- | 整根闭包的**原始**扫描结果（未补 Prelude 边、未分配地址）。root 集合由包表决定，
 -- 一次扫描覆盖本包与所有依赖包（依赖包的 roots 是它的子集）。
@@ -473,16 +473,16 @@ contextIfaceModsEff raw ctx =
 summaryClosureMods : List ClosureMod -> PackageContext ->{fs, clock, env, EffProcess.process} (List ClosureMod)
 summaryClosureMods raw ctx =
   case ctx.contextPackage of
-    Nothing => pure []
+    Nothing => []
     Just _ => contextIfaceModsEff raw ctx
 
 -- | 只给影子写用的闭包扫描：不可写影子时返回 `Nothing`，让写侧跳过并省掉这次扫描。
 shadowClosureMods : List ClosureMod -> PackageContext ->{fs, clock, env, EffProcess.process} (Maybe (List ClosureMod))
 shadowClosureMods raw ctx =
   if contextPackageName ctx == "" then
-    pure Nothing
+    Nothing
   else if not (shadowAllowed ctx) then
-    pure Nothing
+    Nothing
   else
     let
       mods = contextIfaceModsEff raw ctx
@@ -517,7 +517,7 @@ depIfacesOfWith ctx mods =
 depIfacesOfWithAt : MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod ->{fs, clock, env, EffProcess.process, MutOp} (Maybe (List ElabUnit))
 depIfacesOfWithAt memo raw fuel ctx mods =
   case ctx.contextPackage of
-    Nothing => pure Nothing
+    Nothing => Nothing
     Just _ =>
       let
         pairs = depIfacePairsEffAt memo raw fuel ctx mods
@@ -526,7 +526,7 @@ depIfacesOfWithAt memo raw fuel ctx mods =
             let
                 _ = log! "debug" "iface-reject=dep-iface-missing"
               in Nothing
-          Just ps => pure $ Just $ map secondOf ps
+          Just ps => Just $ map secondOf ps
 
 -- | 无 manifest 的单文件入口检查：按入口 import 闭包复用/回写依赖包（base）接口。
 --
@@ -596,12 +596,12 @@ adhocEntryAt memo ctx entry mods neededDeps =
         in case checked of
             -- 安全阀：接口装配报错时以全量为准（缺依赖 / 闭包不全的诊断不能冒充真实错误）。
             ErrC _ => dtCheck ctx entry
-            OkC pair => pure $ OkC $ firstOf pair
+            OkC pair => OkC $ firstOf pair
       Nothing =>
         let
           full = dtCheckEntryParts ctx entry
         in case full of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC (ws, checked) =>
               let
                 _ = writeAdhocDepIfacesEff memo ctx mods neededDeps checked
@@ -613,7 +613,7 @@ probeNeededIfaces memo ctx mods = probeNeededGo memo ctx mods []
 
 -- | `probeNeededIfaces` 的累加器。
 probeNeededGo : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env, MutOp} (Maybe (List ElabUnit))
-probeNeededGo _ _ [] acc = pure $ Just $ reverse acc
+probeNeededGo _ _ [] acc = Just $ reverse acc
 probeNeededGo memo ctx (m :: rest) acc =
   let
     mi = readElabUnitMemoEff memo ctx m
@@ -636,7 +636,7 @@ writeAdhocDepIfacesEff memo ctx mods neededDeps checked =
 
 -- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。
 writeAdhocPkgs : MutRef UnitMemo -> PackageContext -> CheckedPackage -> List ClosureMod -> List String ->{fs, clock, env, EffProcess.process, MutOp} Unit
-writeAdhocPkgs _ _ _ _ [] = pure ()
+writeAdhocPkgs _ _ _ _ [] = ()
 writeAdhocPkgs memo ctx checked allMods (p :: rest) =
   let
     pkgMods = filter (modInPkg p) allMods
@@ -694,7 +694,7 @@ distinctPkgs (m :: rest) acc =
 
 -- | 按固定路径探测一个包的精化单元：存在的读出，缺失的跳过（内部模块可能没有接口）。
 probePairs : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, MutOp} (List (ClosureMod, ElabUnit))
-probePairs memo ctx [] = pure []
+probePairs memo ctx [] = []
 probePairs memo ctx (m :: rest) =
   let
     mi = readElabUnitMemoEff memo ctx m
@@ -719,10 +719,10 @@ findDepPackage name (pkg :: rest) =
 buildDepEffAt : MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> String ->{fs, clock, env, EffProcess.process, MutOp} Bool
 buildDepEffAt memo raw fuel ctx p =
   if fuel <= 0 then
-    pure False
+    False
   else
     case findDepPackage p (depPackageList ctx) of
-      Nothing => pure False
+      Nothing => False
       Just pkg =>
         let
           _ = log! "debug" "dep-build=${p}"
@@ -739,7 +739,7 @@ depPairsOfPkgAt memo raw fuel ctx mods p =
   let
     attempt = probeRequired memo ctx mods p
   in case attempt of
-      Just pairs => pure (Just pairs)
+      Just pairs => (Just pairs)
       Nothing =>
         let
           built = buildDepEffAt memo raw fuel ctx p
@@ -760,21 +760,21 @@ probeRequired memo ctx mods p =
   in let
       present = map (\pair => modNameOf (firstOf pair)) pairs
       required = map modNameOf (exportedDepModsOf ctx p usable)
-    in pure (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
+    in (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
 
 goPkgsAt : MutRef UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ElabUnit) ->{fs, clock, env, EffProcess.process, MutOp} (Maybe (List (ClosureMod, ElabUnit)))
 goPkgsAt _ _ _ _ _ [] acc =
   if duplicatePairNames acc then
     let
         _ = log! "debug" "iface-reject=dep-module-duplicate"
-      in pure Nothing
+      in Nothing
   else
-    pure (Just acc)
+    (Just acc)
 goPkgsAt memo raw fuel ctx mods (p :: rest) acc =
   let
     pairs = depPairsOfPkgAt memo raw fuel ctx mods p
   in case pairs of
-      Nothing => pure Nothing
+      Nothing => Nothing
       Just ps => goPkgsAt memo raw fuel ctx mods rest (append acc ps)
 
 -- | 依赖包之间是否导出同名模块。同名是「依赖闭包本身有歧义」，必须回退全量让 loader 报
@@ -846,10 +846,10 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
       else
           let
             parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-          in checkAndShadowWithCleanPackage memo ctx target (Just mods) (firstOf parts) (\_ => pure (secondOf parts))
+          in checkAndShadowWithCleanPackage memo ctx target (Just mods) (firstOf parts) (\_ => (secondOf parts))
     _ = case r of
       OkC (_, _, units) => memoReleaseCheckedEff memo ctx mods units
-      ErrC _ => pure ()
+      ErrC _ => ()
     _ = memoScopeEndEff memo
   in r
 
@@ -997,7 +997,7 @@ readOneElabUnit ctx m =
         st = readElabUnitOfModEff ctx m
       in (m, st)
     else
-      pure (m, Nothing)
+      (m, Nothing)
 
 export ownCleanInfo : PackageContext ->{fs, clock, env, EffProcess.process} (Maybe (List ElabUnit))
 ownCleanInfo ctx =
@@ -1016,7 +1016,7 @@ ownCleanInfoWith ctx mods =
       -- 接口读不到的模块先算脏（源/依赖变了，或还没写过接口）。
       missing = filter (\n => not (memName n (map euNameOf cands))) ownNames
       clean = collectClean missing cands
-    in pure (if length clean == 0 then Nothing else Just clean)
+    in (if length clean == 0 then Nothing else Just clean)
 
 -- 候选（同包、接口可读）模块的接口列表。
 readElabUnits : List (ClosureMod, Maybe ElabUnit) -> List ElabUnit
@@ -1036,7 +1036,7 @@ readOneElabUnitMemo memo ctx m =
         st = readElabUnitMemoEff memo ctx m
       in (m, st)
     else
-      pure (m, Nothing)
+      (m, Nothing)
 
 -- | 带会话 memo 的干净模块判定。
 ownCleanInfoWithMemo : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, EffProcess.process, MutOp} (Maybe (List ElabUnit))
@@ -1048,7 +1048,7 @@ ownCleanInfoWithMemo memo ctx mods =
       cands = readElabUnits reads
       missing = filter (\n => not (memName n (map euNameOf cands))) ownNames
       clean = collectClean missing cands
-    in pure (if length clean == 0 then Nothing else Just clean)
+    in (if length clean == 0 then Nothing else Just clean)
 
 -- 候选接口是否重导出了某个脏模块：导出条目的定义处名以 `<mod>.` 开头。
 -- `export import` 只拷贝条目，所以链式重导出（A→B→Z）的条目目标仍指向最初的定模块，
@@ -1133,8 +1133,14 @@ ownInfoOf : ClosureMod ->{fs, env} (String, SourceInfo)
 ownInfoOf m =
   let
     abs = absolutePath m.cmPath
-    mtime = fmap (fromMaybe 0) (fileMtime abs)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize abs)
+    mtime =
+      let
+        raw = fileMtime abs
+      in fromMaybe 0 raw
+    size =
+      let
+        raw = fileSize abs
+      in natToInt (fromMaybe 0 raw)
   in (m.cmName, SourceInfo abs m.cmSrc mtime size)
 
 -- 只有「声明了导出模块的包」才写接口对象。
@@ -1179,9 +1185,9 @@ writeIfaceShadowWithClean memo ctx target checked pre clean =
 writeIfaceShadowGo : MutRef UnitMemo -> PackageContext -> CheckTarget -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{fs, clock, env, EffProcess.process, MutOp} (Check (List ElabUnit))
 writeIfaceShadowGo memo ctx target checked pre clean =
   if contextPackageName ctx == "" then
-    pure (OkC [])
+    (OkC [])
   else if not (shadowAllowed ctx) then
-    pure (OkC [])
+    (OkC [])
   else
       -- 包状态根先落定：包目录不可写时回退到用户缓存根（`StateDir.pkgStateDirAction`）。
     let
@@ -1194,7 +1200,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
         t0 = now
         mods =
           case pre of
-            Just known => pure known
+            Just known => known
             Nothing => ifaceModsEff ctx
         t1 = now
         sources = ownSourceInfos ctx mods
@@ -1268,13 +1274,13 @@ checkAndShadowWithCleanPackage memo ctx target pre clean checked =
   let
     checkedR = checked ()
   in case checkedR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC pr =>
         let
           shadow = writeIfaceShadowWithClean memo ctx target (secondOf pr) pre clean
         in case shadow of
-            ErrC e => pure (ErrC e)
-            OkC modules => pure (OkC (firstOf pr, secondOf pr, modules))
+            ErrC e => (ErrC e)
+            OkC modules => (OkC (firstOf pr, secondOf pr, modules))
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where

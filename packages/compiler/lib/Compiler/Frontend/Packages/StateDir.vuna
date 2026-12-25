@@ -61,7 +61,7 @@ pkgStateDirOfEnv pkgDir override writable cacheRoot =
 pkgDirWritableEff : String ->{fs} Bool
 pkgDirWritableEff pkgDir =
   if pkgDir == "" then
-    pure False
+    False
   else
     let
       dir = pkgStateDirOf pkgDir ""
@@ -69,7 +69,7 @@ pkgDirWritableEff pkgDir =
     in case ((@vuna@io@makeDir dir) ()) of
          IoOk _ => pkgDirProbeWrite probe
          IoExists => pkgDirProbeWrite probe
-         _ => pure False
+         _ => False
 
 pkgDirProbeWrite : String ->{fs} Bool
 pkgDirProbeWrite probe =
@@ -77,8 +77,8 @@ pkgDirProbeWrite probe =
     IoOk _ =>
       let
         _ = ((@vuna@io@removeFile probe) ())
-      in pure True
-    _ => pure False
+      in True
+    _ => False
 
 -- | 解析当前包的状态目录（不创建）。
 export pkgStateDirAction : String ->{fs, env} String
@@ -86,7 +86,7 @@ pkgStateDirAction pkgDir =
   let
     override = readEnvVar EVPkgState
   in if override /= "" then
-      pure override
+      override
     else
       let
         xdg = getEnv "XDG_CACHE_HOME"
@@ -125,14 +125,14 @@ pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 export ensureDirAction : Int -> String ->{fs} Int
 ensureDirAction fuel path =
   if fuel <= 0 then
-    pure 1
+    1
   else if path == "" || path == "." || path == "/" then
-    pure 0
+    0
   else
     let
       here = pathIsDir path
     in if here then
-        pure 0
+        0
       else
         let
           _ = ensureDirAction (fuel - 1) (parentOfPath path)

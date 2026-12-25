@@ -284,7 +284,7 @@ brokenCase id tags timeout cost matrix msg =
     (TCase.Broken msg)
     []
     100
-    (\_ => pure MkUnit)
+    (\_ => MkUnit)
     [msg]
     []
     []
@@ -298,9 +298,12 @@ readTextFile path =
   in if exists then
       let
         isDir = pathExistsDir path
-      in if isDir then (err "is a directory: ${path}") else fmap OkC (readFile path)
+      in if isDir then (err "is a directory: ${path}") else
+          let
+            content = readFile path
+          in OkC content
     else
-      pure (err "no such file: ${path}")
+      (err "no such file: ${path}")
 
 -- | 内部：包 manifest 的父目录就是 `suiteRoot`。
 suiteFileRoot : String -> String
@@ -314,7 +317,7 @@ findRepoRoot start = findRepoRootGo 12 start
 findRepoRootGo : Int -> String ->{fs} String
 findRepoRootGo fuel dir =
   if fuel <= 0 then
-    pure dir
+    dir
   else
     let
       exists = pathExistsFile "${dir}/vuna.toml"
@@ -330,7 +333,7 @@ findRepoRootUp : Int -> String ->{fs} String
 findRepoRootUp fuel dir =
   let
     parent = parentOf dir
-  in if parent == dir || parent == "" then pure dir else findRepoRootGo (fuel - 1) parent
+  in if parent == dir || parent == "" then dir else findRepoRootGo (fuel - 1) parent
 
 -- ---------------------------------------------------------------
 -- TOML 取值（类型错误显式报错，不静默回落默认）
@@ -753,8 +756,7 @@ parseWant base =
     runOut = firstExisting ["${base}.run.out"]
     runErr = firstExisting ["${base}.run.err"]
     sharedOut = firstExisting ["${base}.out"]
-  in pure
-      (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
+  in (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
 
 -- | 内部：目录型夹具的期望文件（`expected.*`）。
 dirWant : String ->{fs} FixtureWant
@@ -764,8 +766,7 @@ dirWant caseDir =
     runOut = firstExisting ["${caseDir}/expected.run.out"]
     runErr = firstExisting ["${caseDir}/expected.run.err"]
     sharedOut = firstExisting ["${caseDir}/expected.out"]
-  in pure
-      (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
+  in (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
 
 -- | 内部：0 / 1 / 多载体 → 唯一期望或显式冲突。
 chooseWant : List (FixtureSuffix, Maybe String) -> FixtureWant
@@ -796,7 +797,7 @@ foundName pair = suffixName (firstOf pair)
 
 -- | 内部：按顺序返回第一个存在的文件。
 firstExisting : List String ->{fs} (Maybe String)
-firstExisting [] = pure Nothing
+firstExisting [] = Nothing
 firstExisting (p :: rest) =
   let
     exists = pathExistsFile p
@@ -900,7 +901,7 @@ wantCase family source id want =
 
 -- | 内部：负例期望路径 `<base>.diag.json`（结构化诊断是唯一真源）。
 expectPath : String ->{fs} String
-expectPath base = pure "${base}.diag.json"
+expectPath base = "${base}.diag.json"
 
 -- | 内部：目录型 family——`entry` 配置时每个子目录一个 case；目录缺失给一个
 -- `Broken` 占位 case。
@@ -911,7 +912,7 @@ discoverDirFamily suite family entry =
   in let
     exists = pathExistsDir dir
   in if not exists then
-      pure [brokenFamilyCase family "family dir not found: ${dir}"]
+      [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
         names = readDir dir
@@ -936,7 +937,7 @@ oneDir family dir entry name =
               OkC c => [c]
           )
     else
-      pure []
+      []
 
 -- | 内部：family 模板里的 `${case_name}` 替换成 case 目录名。
 substCaseName : String -> String -> String
@@ -951,8 +952,7 @@ dirCase family caseDir source name =
     diag = "${caseDir}/expected.diag.json"
   in case family.familyKind of
     KindCheckOk =>
-      pure
-        $ OkC
+      OkC
         $ withStages (stagesOfKind family.familyKind)
         $ withExplain ["check ${source}"]
         $ mkCase
@@ -969,8 +969,7 @@ dirCase family caseDir source name =
       let
         exists = pathExistsFile diag
       in if exists then
-          pure
-            $ OkC
+          OkC
             $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["check ${source}", "expect ${diag}"]
             $ mkCase
@@ -984,15 +983,14 @@ dirCase family caseDir source name =
               100
               (\env => TCheck.checkBody env source False diag)
         else
-          pure (err "expected file not found: ${diag}")
+          (err "expected file not found: ${diag}")
     KindCheckSession =>
       let
         exists = pathExistsFile diag
       in if exists then
-          pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
+          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
         else
-          pure (err "expected file not found: ${diag}")
+          (err "expected file not found: ${diag}")
     KindAuto =>
       let
         want = dirWant caseDir
@@ -1007,7 +1005,7 @@ discoverFileFamily suite family =
   in let
     exists = pathExistsDir dir
   in if not exists then
-      pure [brokenFamilyCase family "family dir not found: ${dir}"]
+      [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
         names = readDir dir
@@ -1040,9 +1038,9 @@ oneFile : Family -> String -> String ->{fs} (List Case)
 oneFile family dir name =
   if isFixtureName name then
     if matchesExclude family name then
-      pure []
+      []
     else if includeActive family && not (matchesInclude family name) then
-      pure []
+      []
     else
       let
         source = "${dir}/${name}"
@@ -1054,7 +1052,7 @@ oneFile family dir name =
               OkC c => [c]
           )
   else
-    pure []
+    []
 
 -- | 内部：按 `kind` 选 case 形态——lint 用 `<base>.out`，fix 用 `<base>.expected`，
 -- check-error / check-session 用 `<base>.diag.json`；check-ok 无期望文件；其余走
@@ -1065,8 +1063,7 @@ fileCase family source base rel =
     id = "${family.familyOwner}/${family.familyName}/${rel}"
   in case family.familyKind of
     KindCheckOk =>
-      pure
-        $ OkC
+      OkC
         $ withStages (stagesOfKind family.familyKind)
         $ withExplain ["check ${source}"]
         $ mkCase
@@ -1084,8 +1081,7 @@ fileCase family source base rel =
         expected = expectPath base
         exists = pathExistsFile expected
       in if exists then
-          pure
-            $ OkC
+          OkC
             $ withStages (stagesOfKind family.familyKind)
             $ withExplain ["check ${source}", "expect ${expected}"]
             $ mkCase
@@ -1099,16 +1095,15 @@ fileCase family source base rel =
               100
               (\env => TCheck.checkBody env source False expected)
         else
-          pure (err "expected file not found: ${expected}")
+          (err "expected file not found: ${expected}")
     KindCheckSession =>
       let
         expected = expectPath base
         exists = pathExistsFile expected
       in if exists then
-          pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
+          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
         else
-          pure (err "expected file not found: ${expected}")
+          (err "expected file not found: ${expected}")
     KindAuto =>
       let
         want = parseWant base
@@ -1403,14 +1398,14 @@ appendManifestFamilies suite =
   let
     exists = pathExistsDir suite.suiteTestRoot
   in if not exists then
-      pure (OkC suite)
+      (OkC suite)
     else
       let
         artifacts = Discovery.discoverArtifacts suite.suiteTestRoot
         found = loadManifests suite (manifestDirsOf artifacts) []
       in case found of
-          ErrC e => pure (ErrC e)
-          OkC families => pure (OkC { suite | suiteFamilies = append suite.suiteFamilies families })
+          ErrC e => (ErrC e)
+          OkC families => (OkC { suite | suiteFamilies = append suite.suiteFamilies families })
 
 -- | 内部：manifest 目录相对包根的路径（`tests/<rel>`）。
 manifestDirsOf : List Discovery.TestArtifact -> List String
@@ -1423,19 +1418,19 @@ manifestDirsOf (artifact :: rest) =
 
 -- | 内部：逐个 manifest 读配置；没有 `[family]` 的目录（单 case）跳过。
 loadManifests : Suite -> List String -> List Family ->{fs} (Check (List Family))
-loadManifests _ [] acc = pure $ OkC $ reverse acc
+loadManifests _ [] acc = OkC $ reverse acc
 loadManifests suite (dirRel :: rest) acc =
   let
     file = "${suite.suiteRoot}/${dirRel}/case.toml"
     text = readFile file
   in case parseTomlAt file text of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC entries =>
         if not (hasFamilySection entries) then
           loadManifests suite rest acc
         else
           case parseManifestFamily suite dirRel entries of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC family => loadManifests suite rest (family :: acc)
 
 -- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 suite。
@@ -1444,10 +1439,10 @@ parsePackageTestFile path =
   let
     contents = readTextFile path
   in case contents of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC text =>
         case parseTomlAt path text of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC entries =>
             let
               dir = parentOf path
@@ -1455,7 +1450,7 @@ parsePackageTestFile path =
               repoRoot = if found == "/" || found == "" then dir else found
               defaults = workspaceTestDefaults repoRoot
             in case buildPackageTest path dir repoRoot defaults entries of
-                ErrC e => pure (ErrC e)
+                ErrC e => (ErrC e)
                 OkC suite => appendManifestFamilies suite
 
 -- | 内部：workspace 根的 `[test]` 默认值（jobs / timeout）；读不到时回落 0 / 300。
@@ -1464,14 +1459,14 @@ workspaceTestDefaults root =
   let
     exists = pathExistsFile "${root}/vuna.toml"
   in if not exists then
-      pure (0, 300)
+      (0, 300)
     else
       let
         text = readFile "${root}/vuna.toml"
       in case parseTomlAt "${root}/vuna.toml" text of
-          ErrC _ => pure (0, 300)
+          ErrC _ => (0, 300)
           OkC entries =>
-            pure (
+            (
                 case getInt ["test"] "jobs" entries of
                   OkC (Just j) =>
                     case getInt ["test"] "timeout" entries of

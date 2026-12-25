@@ -78,7 +78,7 @@ scanRootsEff mode roots pkgs =
               ScanDigest => scanRootEff ScanDigest (digestPkgFor r) r []
               ScanImports =>
                 case findClosurePkg (rootName r) pkgs of
-                  Nothing => pure []
+                  Nothing => []
                   Just pe => scanRootEff ScanImports pe r []
         ) roots
   in (concatMap (\xs => xs) per)
@@ -104,7 +104,7 @@ scanModEff mode pe root p =
       key = firstOf ka
       src = secondOf ka
     in case mode of
-      ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
+      ScanDigest => (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
       ScanImports =>
         let
           parsed = parseHeaderWithPath p raw

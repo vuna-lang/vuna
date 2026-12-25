@@ -159,20 +159,20 @@ renderSnippet sp =
       let
         isDir = isDirectory (spanFile sp)
       in if isDir then
-          pure ""
+          ""
         else
           let
             text = readFile (spanFile sp)
           in (snippetOf sp text)
     else
-      pure ""
+      ""
 
 -- | short 视图的源码片段（结构化：只读 label 的 span，不反解析消息文本）。
 -- 文件不可读/无主 span 时返回空串（与旧行为一致：静默退回无片段）。
 export renderShortSnippetEff : Diagnostic ->{fs} String
 renderShortSnippetEff d =
   case primarySpan d.diagLabels of
-    Nothing => pure ""
+    Nothing => ""
     Just sp =>
       let
         block = renderSnippet sp
@@ -201,26 +201,26 @@ isContextStyle LabelContext = True
 isContextStyle _ = False
 
 relatedBlocks : Maybe Span -> List Label ->{fs} (List String)
-relatedBlocks primary [] = pure []
+relatedBlocks primary [] = []
 relatedBlocks primary ((Label msp text style _) :: rest) =
   let
     restBlocks = relatedBlocks primary rest
   in if isPrimaryStyle style then
-      pure restBlocks
+      restBlocks
     else
       case msp of
-        Nothing => pure restBlocks
+        Nothing => restBlocks
         Just sp =>
           let
             note = if text == "" then "" else if isContextStyle style then "  = ${text}" else "  = note: ${text}"
           in if sameAsPrimary primary sp then
-            if note == "" then pure restBlocks else pure ((::) note restBlocks)
+            if note == "" then restBlocks else ((::) note restBlocks)
           else
             let
               sn = renderSnippet sp
             in let
                 block = join "\n" (filter (\x => x /= "") [sn, note])
-              in pure ((::) block restBlocks)
+              in ((::) block restBlocks)
 
 renderRelated : Maybe Span -> List Label ->{fs} String
 renderRelated primary labels =
@@ -278,7 +278,7 @@ renderHuman lang d =
     snippet =
       case primary of
         Just sp => renderSnippet sp
-        Nothing => pure ""
+        Nothing => ""
     related = renderRelated primary d.diagLabels
   in let
       labelNote = if ptext == "" then "" else "  = note: ${ptext}"
@@ -290,7 +290,7 @@ renderHuman lang d =
       helpBlock = join "\n" (map suggestionLine d.diagSuggestions)
       -- 空段不占行：`join` 对空串也会插入分隔符，整块先滤掉空段。
       block = join "\n" (filter (\x => x /= "") [headerOf lang d, snippet, related, labelNote, origLine, notes, fieldBlock, traceBlock, helpBlock, descLine])
-    in pure (trim block)
+    in (trim block)
 
 -- ---------------------------------------------------------------
 -- JSON

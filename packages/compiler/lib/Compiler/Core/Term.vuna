@@ -634,7 +634,7 @@ export data LamOrigin(..) : Type where
   LamLetBeta : LamOrigin
   -- | 零参效应动作的 thunk 体 λ（`() ->{r} a` 的 `Unit` 参数 binder）。
   LamThunk : LamOrigin
-  -- | 效应续延 λ（do bind / 直接返回动作的 λ）。
+  -- | direct-style 顺序续延 λ（顺序绑定 / 直接返回动作的 λ）。
   LamContinuation : LamOrigin
   -- | 普通值 λ（用户函数、合成续延等）。
   LamValue : LamOrigin

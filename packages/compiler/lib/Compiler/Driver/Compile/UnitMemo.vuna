@@ -465,17 +465,17 @@ obsEvictsEff evicts =
       if evicts.evLastDependent > 0 then
         obsCountEff "vuna.counter.cache.memo.evict.last_dependent" evicts.evLastDependent
       else
-        pure 0
+        0
     _ =
       if evicts.evBudget > 0 then
         obsCountEff "vuna.counter.cache.memo.evict.budget" evicts.evBudget
       else
-        pure 0
+        0
     _ =
       if evicts.evGeneration > 0 then
         obsCountEff "vuna.counter.cache.memo.evict.generation" evicts.evGeneration
       else
-        pure 0
+        0
   in ()
 
 -- | 发当前估算占用（gauge）。
@@ -578,7 +578,7 @@ memoSummaryLogEff ref =
     memo = MutRef.read ref
   in let
       _ = log! "info" "iface-memo enabled=${boolText memo.umEnabled} entries=${strFromInt (memoEntryCountOf memo)} bytes=${strFromInt memo.umBytes}"
-    in pure ()
+    in ()
 
 -- | Bool → 日志文本。
 boolText : Bool -> String

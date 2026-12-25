@@ -5,7 +5,7 @@ effect p
   fun ping : Int -> Int
 
 sum : Nat ->{p} Int
-sum 0 = pure 0
+sum 0 = 0
 sum (Succ m) =
   let
     x = ping 1

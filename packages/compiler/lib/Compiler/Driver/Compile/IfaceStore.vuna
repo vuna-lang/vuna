@@ -194,7 +194,7 @@ readElabUnitWithSizeEff ctx m =
                     Just unit => (Just unit, strLength raw)
                 )
           else
-            pure (Nothing, 0)
+            (Nothing, 0)
       )
 
 export readElabUnitOfModEff : PackageContext -> ClosureMod ->{fs, env} (Maybe ElabUnit)
@@ -226,7 +226,7 @@ readElabUnitMemoEff memo ctx m =
             let
               pair = readElabUnitWithSizeEff ctx m
             in case firstOf pair of
-                Nothing => pure Nothing
+                Nothing => Nothing
                 Just unit =>
                   let
                     _ = obsCountEff "vuna.counter.cache.memo.miss" 1
@@ -269,10 +269,10 @@ readPlannedElabUnit ctx m =
         st = readElabUnitOfModEff ctx m
       in (m.cmName, st)
     else
-      pure (m.cmName, Nothing)
+      (m.cmName, Nothing)
 
 export readElabUnitListPartialSeq : PackageContext -> List ClosureMod ->{fs, env} (List ElabUnit)
-readElabUnitListPartialSeq ctx [] = pure []
+readElabUnitListPartialSeq ctx [] = []
 readElabUnitListPartialSeq ctx (m :: rest) =
   let
     st = readElabUnitOfModEff ctx m
@@ -311,14 +311,14 @@ lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned n
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
 
 elabUnitHeadersOkEff : PackageContext -> List ClosureMod ->{fs, env} Bool
-elabUnitHeadersOkEff ctx [] = pure True
+elabUnitHeadersOkEff ctx [] = True
 elabUnitHeadersOkEff ctx (m :: rest) =
   let
     ok = elabUnitHeaderMatchesEff ctx m
   in if ok then elabUnitHeadersOkEff ctx rest else False
 
 readAllElabUnitsEff : PackageContext -> List ClosureMod ->{fs, env} (Maybe (List ElabUnit))
-readAllElabUnitsEff ctx [] = pure (Just [])
+readAllElabUnitsEff ctx [] = (Just [])
 readAllElabUnitsEff ctx (m :: rest) =
   let
     st = readElabUnitOfModEff ctx m
@@ -352,7 +352,7 @@ readElabUnitListInEff ctx mods =
 
 -- | 带会话 memo 的帧头判定：表内命中即视为可用。
 elabUnitHeadersOkMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, MutOp} Bool
-elabUnitHeadersOkMemoEff memo ctx [] = pure True
+elabUnitHeadersOkMemoEff memo ctx [] = True
 elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
   let
     ok = elabUnitHeaderMatchesMemoEff memo ctx m
@@ -360,7 +360,7 @@ elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
 
 -- | 带会话 memo 的全量读取；未命中才解码。
 readAllElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, MutOp} (Maybe (List ElabUnit))
-readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
+readAllElabUnitsMemoEff memo ctx [] = (Just [])
 readAllElabUnitsMemoEff memo ctx (m :: rest) =
   let
     st = readElabUnitMemoEff memo ctx m
@@ -385,7 +385,7 @@ readAllElabUnitsMemoEff memo ctx (m :: rest) =
 
 -- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
 readElabUnitListPartialSeqMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, MutOp} (List ElabUnit)
-readElabUnitListPartialSeqMemoEff memo ctx [] = pure []
+readElabUnitListPartialSeqMemoEff memo ctx [] = []
 readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
   let
     st = readElabUnitMemoEff memo ctx m
@@ -412,7 +412,7 @@ writeElabUnitOfModEff ctx m st =
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeElabUnits : PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env} Int
-writeElabUnits ctx _ [] = pure 0
+writeElabUnits ctx _ [] = 0
 writeElabUnits ctx mods (st :: rest) =
   case findClosureMod (euNameOf st) mods of
     Nothing => writeElabUnits ctx mods rest
@@ -439,7 +439,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
 
 -- | 带会话 memo 的批量写回。
 export writeElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env, MutOp} Int
-writeElabUnitsMemoEff memo ctx _ [] = pure 0
+writeElabUnitsMemoEff memo ctx _ [] = 0
 writeElabUnitsMemoEff memo ctx mods (st :: rest) =
   case findClosureMod (euNameOf st) mods of
     Nothing => writeElabUnitsMemoEff memo ctx mods rest

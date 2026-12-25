@@ -22,7 +22,7 @@ withinBudgetExpectation seconds start end what =
 
 -- | 记录一组断言（保持顺序）。
 export recordAll : List TExpect.Expectation ->{TestEnv} Unit
-recordAll [] = pure MkUnit
+recordAll [] = MkUnit
 recordAll (e :: rest) =
   let
     _ = TEnv.check e

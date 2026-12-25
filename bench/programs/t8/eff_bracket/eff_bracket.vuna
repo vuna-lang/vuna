@@ -5,7 +5,7 @@ effect tick
   fun tock : Int -> Int
 
 loop : Nat -> Int ->{tick} Int
-loop 0 acc = pure acc
+loop 0 acc = acc
 loop (Succ m) acc =
   let
     x = tock 1

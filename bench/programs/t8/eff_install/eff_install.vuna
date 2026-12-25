@@ -14,7 +14,7 @@ once =
   }
 
 loop : Nat -> (() ->{} Int)
-loop 0 = pure 0
+loop 0 = \_ => 0
 loop (Succ m) =
   \_ =>
     let

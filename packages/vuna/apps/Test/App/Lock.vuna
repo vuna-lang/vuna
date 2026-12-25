@@ -32,12 +32,12 @@ buildLockFuel = 3000
 export acquireBuildLock : {r : Row} -> LockOps r -> String -> Int ->{ | r} Bool
 acquireBuildLock ops dir fuel =
   if fuel <= 0 then
-    pure False
+    False
   else
     let
       ok = lockMakeDirExclusive ops "${dir}/.lock"
     in if ok then
-        pure True
+        True
       else
         let
           _ = lockSleepMicros ops 20000

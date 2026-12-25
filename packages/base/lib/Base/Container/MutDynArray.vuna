@@ -18,7 +18,7 @@ raw (MutDynArray r) = r
 
 -- | 分配一个空容器。
 export new : () ->{mut} (MutDynArray a)
-new = pure (MutDynArray (@vuna@prim_dynNew (natToInt 0)))
+new = MutDynArray (@vuna@prim_dynNew (natToInt 0))
 
 -- | 按下标读元素；越界是宿主 trap。
 export get : MutDynArray a -> Nat ->{mut} a
@@ -43,7 +43,7 @@ export size : MutDynArray a ->{mut} Nat
 size m =
   let
     n = @vuna@prim_dynLen (raw m)
-  in pure (natFromInt n)
+  in natFromInt n
 
 -- | 清空内容（容量保留）。
 export clear : MutDynArray a ->{mut} Unit
@@ -63,7 +63,7 @@ toList m =
 toListFrom : MutDynArray a -> Int -> Int -> List a ->{mut} (List a)
 toListFrom m i k acc =
   if k <= 0 then
-    pure (reverse acc)
+    reverse acc
   else
     let
       x = get m (natFromInt i)

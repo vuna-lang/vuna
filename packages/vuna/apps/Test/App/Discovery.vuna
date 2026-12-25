@@ -41,12 +41,12 @@ walk dir rel moduleOk fuel =
     let
       hasCase = fileExists "${dir}/case.toml"
     in if hasCase then
-        pure [TaManifest rel]
+        [TaManifest rel]
       else
         let
           hasPkg = fileExists "${dir}/vuna.toml"
         in if hasPkg && rel /= "" && not (isCasesContext rel) then
-            pure []
+            []
           else
             let
               names = readDir dir
@@ -54,7 +54,7 @@ walk dir rel moduleOk fuel =
 
 -- | 内部：逐个条目判断目录 / 模块 case。
 visitAll : String -> String -> Bool -> Int -> List String ->{fs} (List TestArtifact)
-visitAll _ _ _ _ [] = pure []
+visitAll _ _ _ _ [] = []
 visitAll dir rel moduleOk fuel (name :: rest) =
   if fuel <= 0 then
     fuelExhausted "test discovery"
@@ -70,7 +70,7 @@ visit dir rel moduleOk fuel name =
   if fuel <= 0 then
     fuelExhausted "test discovery"
   else if startsWith "." name then
-    pure []
+    []
   else
     let
       rel2 = if rel == "" then name else "${rel}/${name}"
@@ -84,7 +84,7 @@ visit dir rel moduleOk fuel name =
           text = readFile path
         in (if hasCaseExport text then [TaModule rel2] else [])
       else
-        pure []
+        []
 
 -- | 内部：`cases/` 是 suite case 的共享包上下文，不是嵌套夹具包。
 isCasesContext : String -> Bool

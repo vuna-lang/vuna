@@ -51,7 +51,7 @@ runCaseModule caseKey casePrefix cases =
             _ = prepareInnerResults total
             results = runProjectMixedOn (\_, r => innerSink r) effective env project
           in if exitCode effective results == 0 then
-              pure ""
+              ""
             else
               let
                 _ = eprint (renderPretty results ++ "\n")
@@ -79,7 +79,7 @@ bundleEntryOf which ((key, prefix, cases) :: rest) =
 
 -- | `--explain`：按顺序列 inner case。
 printInnerCases : String -> List Case ->{console} Unit
-printInnerCases prefix [] = pure MkUnit
+printInnerCases prefix [] = MkUnit
 printInnerCases prefix (c :: rest) =
   let
     _ = printInnerCase prefix c
@@ -98,7 +98,7 @@ prepareInnerResults total =
   let
     path = readTestEnvVar TEVCaseResults
   in if path == "" then
-      pure MkUnit
+      MkUnit
     else
       let
         _ = writeFileAtomic path ""
@@ -111,7 +111,7 @@ innerSink r =
   let
     path = readTestEnvVar TEVCaseResults
   in if path == "" then
-      pure MkUnit
+      MkUnit
     else
       let
         exists = fileExists path

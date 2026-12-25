@@ -17,7 +17,8 @@ bootstrapBody env timeout caseName source expected =
   let
     outdir = Action.uniqueOutDir env caseName
     ifaceDir = "${outdir}-iface"
-    expectedText = fmap Action.trimNewlines (Action.readText expected)
+    expectedRaw = Action.readText expected
+    expectedText = Action.trimNewlines expectedRaw
     _ = Action.removeTree outdir
     _ = Action.removeTree ifaceDir
     _ = Action.ensureDir ifaceDir
@@ -37,7 +38,7 @@ bootstrapBody env timeout caseName source expected =
               run = Action.runMerged env "${caseName}-run" env.envCwd timeout ["${outdir}/prog"]
             in [TObserve.namedStage "bootstrap run" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
           else
-            pure [TObserve.namedStage "bootstrap build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
+            [TObserve.namedStage "bootstrap build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
       else
-        pure [TObserve.namedStage "bootstrap compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]
+        [TObserve.namedStage "bootstrap compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]
   in Judge.recordAll (TObserve.stagesExpectations stages)

@@ -72,12 +72,12 @@ checkFile path =
   let
     ctxR = contextForFile path
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx =>
         let
           mode = dtFileCheckModeOfPath ctx path
         in case mode of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC FcmModule =>
               let
                 checked = dtCheckModuleFile ctx path
@@ -104,12 +104,12 @@ modulesForFile path =
   let
     ctxR = contextForFile path
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx =>
         let
           mode = dtFileCheckModeOfPath ctx path
         in case mode of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC FcmModule =>
               let
                 text = readFile path
@@ -135,13 +135,13 @@ checkPackageAt dir =
   let
     pkgR = loadPackage dir
   in case pkgR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC pkg =>
         let
           checked = checkPackage False True checkScopesLibApp pkg
         in case checked of
-            ErrC e => pure (ErrC e)
-            OkC ws => pure $ OkC $ packageShown pkg ws
+            ErrC e => (ErrC e)
+            OkC ws => OkC $ packageShown pkg ws
 
 -- | 目录是否为包目录（含 `vuna.toml`）；`vuna elab <dir>` 与 `vuna elab <file>`
 -- 的分派依据。
@@ -150,7 +150,7 @@ isPackageDir path =
   let
     isDir = pathExistsDirAction path
   in if not isDir then
-      pure False
+      False
     else
       let
         hasManifest = pathExistsFileEff "${path}/vuna.toml"
@@ -169,7 +169,7 @@ pathExistsFileEff path =
   let
     exists = fileExists path
   in if not exists then
-      pure False
+      False
     else
       let
         isDir = isDirectory path
@@ -197,8 +197,8 @@ checkFileSessionedTracked sess base source =
         in (False, full)
       Just sample =>
         case sample.csErr of
-          Just e => pure (True, ErrC e)
-          Nothing => pure (True, OkC sample.csDiags)
+          Just e => (True, ErrC e)
+          Nothing => (True, OkC sample.csDiags)
 
 -- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
 export checkFileSessioned : MutRef Session -> String -> String ->{fs, env, EffProcess.process, clock, MutOp} (Check (List Diagnostic))
@@ -217,8 +217,8 @@ interpFileSessioned sess base source =
       Nothing => interpFile source
       Just sample =>
         case sample.esErr of
-          Just e => pure (ErrC e)
-          Nothing => pure (OkC sample.esText)
+          Just e => (ErrC e)
+          Nothing => (OkC sample.esText)
 
 -- ---------------------------------------------------------------
 -- interp
@@ -229,7 +229,7 @@ interpFile path =
   let
     ctxR = contextForFile path
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx => dtEvalFile ctx path
 
 -- ---------------------------------------------------------------
@@ -243,7 +243,7 @@ compileFile path outDir =
   let
     ctxR = contextForFile path
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx => writeNativeOut ctx path outDir "prog"
 
 -- | 包目录 compile（`vuna build --emit-only --out <outDir> <dir>`）：先要求可执行包（入口文件存在），
@@ -253,18 +253,18 @@ compilePackageAt dir outDir =
   let
     pkgR = loadPackage dir
   in case pkgR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC pkg =>
         let
           appsR = packageAppEntries pkg
         in case appsR of
-            ErrC e => pure (ErrC e)
-            OkC [] => pure (err "package ${packageName pkg} has no app entry")
+            ErrC e => (ErrC e)
+            OkC [] => (err "package ${packageName pkg} has no app entry")
             OkC (app :: _) =>
               let
                 ctxR = packageAppContext pkg
               in case ctxR of
-                  ErrC e => pure (ErrC e)
+                  ErrC e => (ErrC e)
                   OkC ctx => writeNativeOut ctx app.appEntryPath outDir "prog"
 
 -- | 内部：native codegen + `build.sh`，返回文件数。
@@ -277,4 +277,4 @@ writeNativeOut ctx entry outDir name =
         let
           _ = removeTree outDir
         in (ErrC e)
-      OkC n => pure (OkC (n, []))
+      OkC n => (OkC (n, []))

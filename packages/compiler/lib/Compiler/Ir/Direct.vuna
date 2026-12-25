@@ -1,15 +1,15 @@
 -- Compiler.Ir.Direct：动作的直接风格化（IR→IR pass）。
 --
--- 动作在 IR 里就是 thunk λ（`\u -> body`，角色 `IrLamDelay`）。Lowering 的字典展开把 `>>=`
--- 变成 `\e k -> \u -> let a = e in let b = k (a u) in b u`；一次 bind 链因此每段一个 thunk。
--- 本 pass 只识别这个 bind 形状，把「运行一个动作」的语义下沉成一个 token 传递：
+-- 动作在 IR 里就是 thunk λ（`\u -> body`，角色 `IrLamDelay`）。direct-style 顺序 `let`
+-- 由 `Elab.DirectTerm.wrapChain` 落成 `\u -> (k (e u)) u`，一次顺序步骤因此一段一个 thunk。
+-- 本 pass 只识别这个顺序 thunk 形状，把「运行一个动作」的语义下沉成一个 token 传递：
 --
 --   run (\u -> body) t = body[u := t]
 --   run (let x = e in a)     t = let x = e in run a t
 --   run (case … )            t = 同结构，各分支 run
 --   run (k (a t))            t = 继续对 k 的结果做同样的事
 --
--- 于是一条 do 链合成一个 `\u -> let … in …`，不再每段分配 thunk。
+-- 于是一条 direct-style 顺序链合成一个 `\u -> let … in …`，不再每段分配 thunk。
 -- run 位置的动作函数调用（含尾递归）走 `__direct` 双发射。
 -- 不做通用 β/内联；不改变惰性边界（所有合并都发生在同一个外层 thunk 内）。
 -- binder 名在 def 末尾统一按 id 唯一化，避免融合后同名遮蔽。
@@ -263,9 +263,8 @@ applyCont (IrLam [v] _ body) arg =
   in IrLet [v2] arg (substIr v (IrVar v2) body)
 applyCont k arg = IrApp Nothing k arg
 
--- | 识别 bind 形状：
---   1. `(\\e k -> (\\u -> let a = e in let b = k (a u) in b u)) E K`（旧字典实例展开）；
---   2. `\\u -> (k (e u)) u`（Elab 直接构造的 `effBindWithCont`）。
+-- | 识别 direct-style 顺序 thunk 形状：
+--   `\\u -> (k (e u)) u`（`Elab.DirectTerm.wrapChain` 构造）。
 --   动作值就是 thunk λ，Lowering 已把动作边界降成显式 thunk/应用。
 matchBind : (String -> Maybe Int) -> Int -> Ir -> Maybe Ir
 matchBind eff fuel ir =
@@ -273,17 +272,6 @@ matchBind eff fuel ir =
     Nothing
   else
     case ir of
-      IrApp _ (IrApp _ (IrLam [e, k] _ (IrLam [u] thunkSpec bindBody)) eAct) kAct =>
-        if irLamIsThunk thunkSpec then
-          case bindBody of
-            IrLet [a] (IrVar e1) (IrLet [b] (IrApp _ (IrVar k1) (IrApp _ (IrVar a1) (IrVar u1))) (IrApp _ (IrVar b1) (IrVar u2))) =>
-              if sameBinderId e e1 && sameBinderId k k1 && sameBinderId a a1 && sameBinderId u u1 && sameBinderId b b1 && sameBinderId u u2 then
-                Just (fuse eff fuel eAct kAct u)
-              else
-                Nothing
-            _ => Nothing
-        else
-          Nothing
       IrLam [u] thunkSpec (IrApp _ (IrApp _ kAct (IrApp _ eAct (IrVar u1))) (IrVar u2)) =>
         if irLamIsThunk thunkSpec && sameBinderId u u1 && sameBinderId u u2 then
           Just (fuse eff fuel eAct kAct u)

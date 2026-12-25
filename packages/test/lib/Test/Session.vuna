@@ -36,11 +36,11 @@ resizePty sid cols rows = childResize sid cols rows
 export readUntil : Int -> Int -> Int -> (String -> Bool) -> String ->{console, fs, env, clock, EffProcess.process} String
 readUntil fuel sid timeoutMicros done acc =
   if fuel <= 0 || done acc then
-    pure acc
+    acc
   else
     let
       chunk = readBytes sid 4096 timeoutMicros
     in case chunk of
         ChildData text => readUntil (fuel - 1) sid timeoutMicros done (acc ++ text)
-        ChildEof => pure acc
+        ChildEof => acc
         ChildTimeout => readUntil (fuel - 1) sid timeoutMicros done acc

@@ -49,14 +49,14 @@ computeChanged root base =
   let
     nodesR = loadNodes root
   in case nodesR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC nodes =>
         let
           _ = makeDir "${root}/.ci"
           diffOut = "${root}/.ci/vuna-changed-diff.txt"
           code = childRunIn root ["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-changed", base, diffOut]
         in if code /= 0 then
-            pure (err "git diff failed (base=${base})")
+            (err "git diff failed (base=${base})")
           else
             let
               text = readFile diffOut
@@ -127,7 +127,7 @@ parseStatusLine line =
 
 -- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
 classifyAll : String -> String -> List PkgNode -> List (String, String) ->{fs, env, EffProcess.process} (List FileChange)
-classifyAll _ _ _ [] = pure []
+classifyAll _ _ _ [] = []
 classifyAll root base nodes (entry :: rest) =
   let
     change = classifyEntry root base nodes entry
@@ -153,10 +153,10 @@ refineKind root base status kind path =
       oldR = gitShow root base path oldOut
       newR = readNew root path
     in case (oldR, newR) of
-        (Just oldText, Just newText) => if sameCode oldText newText then pure CDocs else pure kind
-        _ => pure kind
+        (Just oldText, Just newText) => if sameCode oldText newText then CDocs else kind
+        _ => kind
   else
-    pure kind
+    kind
 
 -- | 内部：哪些类别需要在 `.vuna` 上做注释-only 细化。
 isCodeKind : ChangeKind -> Bool
@@ -173,7 +173,7 @@ gitShow root base path out =
         text = readFile out
       in (Just text)
     else
-      pure Nothing
+      Nothing
 
 -- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
 readNew : String -> String ->{fs} (Maybe String)
@@ -186,7 +186,7 @@ readNew root path =
         text = readFile abs
       in (Just text)
     else
-      pure Nothing
+      Nothing
 
 -- | 某类别下的包名（去重）。
 export pkgsWith : ChangeKind -> List FileChange -> List String

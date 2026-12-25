@@ -49,13 +49,13 @@ readText path =
       let
         isDir = isDirectory path
       in if isDir then
-          pure (err "is a directory: ${path}")
+          (err "is a directory: ${path}")
         else
           let
             content = readFile path
           in (OkC content)
     else
-      pure (err "no such file: ${path}")
+      (err "no such file: ${path}")
 
 -- | 要求路径存在（文件或目录均可）。
 export requireExists : String ->{fs} (Check Int)
@@ -74,7 +74,7 @@ requireDirectory path =
         isDir = isDirectory path
       in (if isDir then OkC 0 else err "not a directory: ${path}")
     else
-      pure (err "no such directory: ${path}")
+      (err "no such directory: ${path}")
 
 -- ---------------------------------------------------------------
 -- 目录创建（makeDir 只建一层）
@@ -123,14 +123,14 @@ ensureDirPath path = ensureDirPathGo (strLength path + 2) path
 ensureDirPathGo : Int -> String ->{fs} Int
 ensureDirPathGo fuel path =
   if fuel <= 0 then
-    pure 1
+    1
   else if path == "" || path == "." || path == "/" then
-    pure 0
+    0
   else
     let
       safe = pathExistsDirSafe path
     in if safe then
-        pure 0
+        0
       else
         let
           _ = ensureDirPathGo (fuel - 1) (parentOf path)

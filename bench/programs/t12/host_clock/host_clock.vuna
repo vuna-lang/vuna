@@ -3,7 +3,7 @@
 
 
 loop : Nat -> Int ->{clock} Int
-loop 0 acc = pure acc
+loop 0 acc = acc
 loop (Succ m) acc =
   let
     _ = now

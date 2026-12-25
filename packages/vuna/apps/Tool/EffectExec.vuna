@@ -78,14 +78,13 @@ export tempBase : Int ->{env} String
 tempBase _ =
   let
     env = getEnv "TMPDIR"
-  in pure
-      (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
+  in (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
 
 -- | 内部：从 `base-fuel` 往下找第一个不存在的目录名；`fuel` 用完就退回 `base`。
 export freshTempDir : Int -> String ->{fs} String
 freshTempDir fuel base =
   if fuel <= 0 then
-    pure base
+    base
   else
     let
       exists = fileExists "${base}-${fuel}"
@@ -95,7 +94,7 @@ freshTempDir fuel base =
 effectDeps : PackageContext ->{env} (List (String, String))
 effectDeps ctx =
   case contextRoots ctx of
-    [] => pure []
+    [] => []
     roots =>
       if contextPackageName ctx == "" then
         mapEff effectDep roots

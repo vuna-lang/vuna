@@ -73,7 +73,7 @@ sessionCheckBody env source diagPath =
 blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 blessIfAny env diagPath r =
   case Diag.diagsOfCheck r of
-    [] => pure MkUnit
+    [] => MkUnit
     ds =>
       let
         _ = Action.writeText diagPath "${Diag.blessDiagText env diagPath ds}\n"

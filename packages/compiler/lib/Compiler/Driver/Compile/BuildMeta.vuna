@@ -92,7 +92,7 @@ contextSources ctx entry =
 dependencyHashes : PackageContext ->{fs} (List (String, Int))
 dependencyHashes ctx =
   case contextAllRoots ctx of
-    [] => pure []
+    [] => []
     _ :: deps =>
       let
         pairs =
@@ -172,7 +172,7 @@ depRootIdentityEff root =
 export depIdentitiesEff : PackageContext ->{fs, env, EffProcess.process} (List (String, String))
 depIdentitiesEff ctx =
   case contextAllRoots ctx of
-    [] => pure []
+    [] => []
     _ :: deps => mapEff depRootIdentityEff deps
 
 export depIdentitiesHash : List (String, String) -> String
@@ -231,4 +231,4 @@ metaUpToDate outDir ctx entry binPath opt debug =
           expected = buildMetaText ctx entry True opt debug
         in (raw == expected)
       else
-        pure False
+        False

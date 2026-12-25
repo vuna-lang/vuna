@@ -111,10 +111,10 @@ ancestorChain fuel stop dir =
 
 -- | 内部：逐个目录加载 `.gitignore`，但跳过链尾的扫描根本身。
 loadChain : List String -> String -> IgnoreContext ->{fs} IgnoreContext
-loadChain [] _ ctx = pure ctx
+loadChain [] _ ctx = ctx
 loadChain (dir :: rest) ignoreRoot ctx =
   if rest == [] then
-    pure ctx
+    ctx
   else
     let
       ctx2 = loadIgnoreFile dir (relUnder ignoreRoot dir) ctx
@@ -124,16 +124,16 @@ loadChain (dir :: rest) ignoreRoot ctx =
 findGitRoot : Int -> String ->{fs} (Maybe String)
 findGitRoot fuel dir =
   if fuel <= 0 then
-    pure Nothing
+    Nothing
   else
     let
       found = fileExists "${dir}/.git"
     in if found then
-        pure (Just dir)
+        (Just dir)
       else
         let
           parent = parentOfPath dir
-        in if parent == dir then pure Nothing else findGitRoot (fuel - 1) parent
+        in if parent == dir then Nothing else findGitRoot (fuel - 1) parent
 
 -- | 读取 `dir/.gitignore` 并把规则追加到上下文；`base` 是 `dir` 相对 [ignoreRoot] 的路径。
 export loadIgnoreFile : String -> String -> IgnoreContext ->{fs} IgnoreContext
@@ -146,13 +146,13 @@ loadIgnoreFile dir base ctx =
       let
         isDir = isDirectory path
       in if isDir then
-          pure ctx
+          ctx
         else
           let
             text = readFile path
           in IgnoreContext ctx.ignoreRoot ctx.ignorePrefix $ append ctx.ignoreRules $ parseGitignore base text
     else
-      pure ctx
+      ctx
 
 -- | 内部：`base` 是 git 根，`dir` 在其之下；返回相对路径（base 为 `.` 时去掉 `./`）。
 relUnder : String -> String -> String

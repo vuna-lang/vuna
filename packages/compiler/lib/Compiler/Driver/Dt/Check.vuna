@@ -150,12 +150,12 @@ dtFileCheckModeOfPath ctx path =
     absolute = absolutePath path
     appEntryR = contextAppEntryOfPath ctx absolute
   in case appEntryR of
-      ErrC e => pure (ErrC e)
-      OkC (Just _) => pure (OkC FcmEntry)
+      ErrC e => (ErrC e)
+      OkC (Just _) => (OkC FcmEntry)
       OkC Nothing =>
         case moduleIdentityOfPath (contextScanRoots ctx) absolute of
-          NamedModule _ _ => pure (OkC FcmModule)
-          AnonymousModule => pure (OkC FcmEntry)
+          NamedModule _ _ => (OkC FcmModule)
+          AnonymousModule => (OkC FcmEntry)
 
 -- | 按库模块检查单个文件（调用方已确认是路径推导出的具名模块）。
 export dtCheckModuleFile : PackageContext -> String ->{fs, env, EffProcess.process} (Check (List Diagnostic))
@@ -504,11 +504,11 @@ dtCheckSourceChecked mode ctx label source =
   let
     projectR = loadModuleSourceWithPreloaded mode ctx label source []
   in case projectR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC project =>
         let
           _ = obsMarkEff "vuna.resolve"
-        in dtCheckPartsWithProgram (contextPackageName ctx) [] (\_ => pure (resolveProjectWith (contextRelease ctx) project))
+        in dtCheckPartsWithProgram (contextPackageName ctx) [] (\_ => (resolveProjectWith (contextRelease ctx) project))
 
 export dtCheckTargetIncrementalParts : PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{fs, env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =

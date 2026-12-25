@@ -66,7 +66,7 @@ dtLoadParts ctx target =
         TargetModules names => loadProjectModulesWithPreloaded ctx names []
         TargetAppModules names => loadProjectAppModulesWithPreloaded ctx names []
   in case projectR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC project =>
         let
           -- 与接口预置路径同一口径：只保留入口 import 闭包里的模块。装载时注入的内建
@@ -97,7 +97,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
         TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
         TargetAppModules names => loadProjectAppModulesWithPreloaded ctx names preloaded
   in case projectR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC project =>
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
@@ -118,7 +118,7 @@ dtLoadTargetPartsWithIfaces ctx target ifaces =
         TargetModules names => loadProjectModulesWithPreloaded ctx names preloaded
         TargetAppModules names => loadProjectAppModulesWithPreloaded ctx names preloaded
   in case projectR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC project =>
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
