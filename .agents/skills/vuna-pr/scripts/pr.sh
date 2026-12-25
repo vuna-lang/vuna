@@ -16,8 +16,8 @@
 #   12 有 merge commit 或 WIP/fixup!/squash! 提交
 #   13 相对 origin/main 没有提交
 #   14 push 失败
-#   15 创建 PR 失败
-#   17 标题或正文不符合规范
+#   15 创建或更新 PR 失败
+#   17 标题或正文不符合规范（含缺少 issue 联动且未声明 --no-issue）
 set -euo pipefail
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -28,9 +28,12 @@ usage() {
 usage: pr.sh <command> [args]
 
   open [--title T] [--body-file F | --body TEXT]
+       [--issue N]... [--no-issue]
        [--draft] [--no-wait]
        [--wait-timeout S] [--dry-run] [--json] [--no-fetch]
                              校验 -> push -> 建 PR -> 守候（默认阻塞，全绿后自动入队）
+                             正文须含 Closes/Refs #N；--issue N 自动补 Closes #N，
+                             无关联 issue 时用 --no-issue 显式声明
                              --dry-run 不触网，只打印计划
                              --json 与 --no-wait 一起用，输出单行结果
   wait [<pr|branch>] [timeout] [interval]
@@ -77,6 +80,8 @@ esac
 title=""
 body_file=""
 body=""
+issues=()
+no_issue=false
 draft=false
 wait_mode=true
 wait_timeout=1800
@@ -97,6 +102,16 @@ while [ $# -gt 0 ]; do
     --body)
       body="${2:?--body 需要参数}"
       shift 2
+      ;;
+    --issue)
+      issue="${2:?--issue 需要参数}"
+      require_number "$issue"
+      issues+=("$issue")
+      shift 2
+      ;;
+    --no-issue)
+      no_issue=true
+      shift
       ;;
     --draft)
       draft=true
@@ -132,6 +147,7 @@ done
 
 require_number "$wait_timeout"
 [ -z "$body_file" ] || [ -z "$body" ] || die 2 "--body-file 与 --body 只能给一个"
+[ "$no_issue" = false ] || [ "${#issues[@]}" -eq 0 ] || die 2 "--issue 与 --no-issue 不能同时使用"
 [ "$json" = false ] || [ "$wait_mode" = false ] || die 2 "--json 需要与 --no-wait 一起用"
 
 # 之后会 cd 到仓库根；相对路径按调用时的目录解析。
@@ -186,6 +202,31 @@ ensure_tmp() {
   [ -n "$tmp_dir" ] || tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/pr-sh.XXXXXX")
 }
 
+# 给正文补齐 --issue 对应的 Closes #N；已有同号关闭关键字时不重复追加。
+normalize_issue_links() {
+  local src="$1" dst="$2" added=false n
+  cp "$src" "$dst"
+  if [ "${#issues[@]}" -gt 0 ]; then
+    for n in "${issues[@]}"; do
+      if ! grep -qiE "(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]+#${n}([^0-9]|$)" "$dst"; then
+        if [ "$added" = false ]; then
+          printf '\n' >>"$dst"
+          added=true
+        fi
+        printf 'Closes #%s\n' "$n" >>"$dst"
+      fi
+    done
+  fi
+}
+
+# 正文必须关联 issue（Closes/Fixes/Resolves 或 Refs），除非显式 --no-issue。
+validate_issue_links() {
+  local file="$1"
+  [ "$no_issue" = false ] || return 0
+  grep -qiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[[:space:]]+#[0-9]+([^0-9]|$)' "$file" ||
+    die 17 "正文缺少 issue 联动：完整完成写 Closes #N，部分完成写 Refs #N；无关联 issue 用 --no-issue，或用 --issue N 自动补 Closes"
+}
+
 if [ -n "$body_file" ]; then
   [ -f "$body_file" ] || die 17 "找不到正文文件: $body_file"
   body_path=$(cd "$(dirname -- "$body_file")" && pwd -P)/$(basename -- "$body_file")
@@ -197,6 +238,11 @@ else
   die 17 "缺少正文：用 --body-file <file> 或 --body <text>"
 fi
 [ -s "$body_path" ] || die 17 "正文为空: $body_path"
+
+ensure_tmp
+normalized_body="$tmp_dir/body-final.md"
+normalize_issue_links "$body_path" "$normalized_body"
+validate_issue_links "$normalized_body"
 
 # 已存在同 head 的 open PR 时复用，重试不会重复创建。
 pr=""
@@ -212,6 +258,15 @@ if [ "$dry_run" = false ]; then
     pr=${existing%% *}
     url=${existing#* }
     echo "pr.sh: 分支 $branch 已有 open PR #$pr，复用" >&2
+    remote_before="$tmp_dir/remote-body.md"
+    remote_after="$tmp_dir/remote-body-final.md"
+    gh pr view "$pr" --json body --jq .body >"$remote_before" || die 15 "读取 PR #$pr 正文失败"
+    normalize_issue_links "$remote_before" "$remote_after"
+    validate_issue_links "$remote_after"
+    if ! cmp -s "$remote_before" "$remote_after"; then
+      gh pr edit "$pr" --body-file "$remote_after" >/dev/null || die 15 "更新 PR #$pr 正文失败"
+      echo "pr.sh: 已为 PR #$pr 补充 issue 联动" >&2
+    fi
   fi
 fi
 
@@ -225,6 +280,11 @@ if [ "$dry_run" = true ]; then
   echo "  branch: $branch（相对 origin/main 有 $ahead 个提交）"
   echo "  title: $title"
   echo "  body: $body_path"
+  if [ "${#issues[@]}" -gt 0 ]; then
+    echo "  issue: $(printf 'Closes #%s ' "${issues[@]}")"
+  elif [ "$no_issue" = true ]; then
+    echo "  issue: --no-issue"
+  fi
   echo "  push: git push -u origin HEAD"
   echo "  create: gh pr create --base main --head $branch --title '<title>' --body-file <body>$([ "$draft" = true ] && echo ' --draft')"
   echo "  wait: $([ "$wait_mode" = true ] && echo "全绿后入队并守候 ${wait_timeout}s" || echo '跳过')"
@@ -236,7 +296,7 @@ fi
 git push -u origin HEAD || die 14 "git push 失败：先处理分支状态（脚本不 force push）"
 
 if [ -z "$pr" ]; then
-  create_args=(--base main --head "$branch" --title "$title" --body-file "$body_path")
+  create_args=(--base main --head "$branch" --title "$title" --body-file "$normalized_body")
   [ "$draft" = false ] || create_args+=(--draft)
   url=$(gh pr create "${create_args[@]}") || die 15 "gh pr create 失败"
   pr=${url##*/}
