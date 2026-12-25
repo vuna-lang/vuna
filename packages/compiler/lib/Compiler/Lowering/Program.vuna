@@ -518,6 +518,33 @@ scopeMutArgOf t =
         Nothing
     _ => Nothing
 
+-- | `@vuna@scope@st e`：作用域 `st s` 行收口；擦除的参数 λ 在 lowering 中消失，
+-- 运行时就是同一动作 thunk。
+scopeStArgOf : Term -> Maybe Term
+scopeStArgOf t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == stScopeName then
+        case filter runtimeArg args of
+          [e] => Just (firstOf e)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | `@vuna@scope@stPure e`：`st` 纯端点，把动作 thunk 应用到 Unit 并收成值。
+stPureArgOf : Term -> Maybe Term
+stPureArgOf t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == stScopePureName then
+        case filter runtimeArg args of
+          [e] => Just (firstOf e)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
 -- | `@vuna@scope@mutPure e`：mut 纯端点，把动作 thunk 应用到 Unit 并收成值。
 mutPureArgOf : Term -> Maybe Term
 mutPureArgOf t =
@@ -542,21 +569,30 @@ lowerAppFuel fuel env st binders f a rig sp =
     case scopeMutArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
       Just action => lowerTermFuel (fuel - 1) env st binders action
       Nothing =>
-        case mutPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-          Just action =>
-            Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
-                \p =>
-                  let
-                    unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
-                    actionIr = firstOf p
-                  in OkC
-                    (IrApp
-                      (justAppTy (appTyOfIr actionIr))
-                      (IrCast (Just IrTyOpaque) (Just IrTyOpaque) actionIr)
-                      unitIr,
-                      secondOf p)
-              )
-          Nothing => lowerAppRegular fuel env st binders f a rig sp
+        case scopeStArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+          Just action => lowerTermFuel (fuel - 1) env st binders action
+          Nothing =>
+            case mutPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+              Just action => lowerPureEndpoint fuel env st binders action
+              Nothing =>
+                case stPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+                  Just action => lowerPureEndpoint fuel env st binders action
+                  Nothing => lowerAppRegular fuel env st binders f a rig sp
+
+lowerPureEndpoint : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerPureEndpoint fuel env st binders action =
+  Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
+      \p =>
+        let
+          unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
+          actionIr = firstOf p
+        in OkC
+          (IrApp
+            (justAppTy (appTyOfIr actionIr))
+            (IrCast (Just IrTyOpaque) (Just IrTyOpaque) actionIr)
+            unitIr,
+            secondOf p)
+    )
 
 -- | 普通应用路径（在隐藏 helper 展开之后）。
 lowerAppRegular : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
@@ -1856,19 +1892,24 @@ ivarBound env (IList e) = ivarBound env e
 ivarBound env (IArray e) = ivarBound env e
 ivarBound env (IVec n a) = ivarBound env n && ivarBound env a
 ivarBound env (ICell e) = ivarBound env e
-ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
-ivarBound env IMBuffer = True
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
 ivarBound env (IArrow@{ name = n, implicit, kind, row, dom = a, cod = b }) =
   ivarBoundRow env row && ivarBound env a && ivarBound (if implicit then n :: env else env) b
 ivarBound env (IVar n) = memName n env
 
+ivarBoundRowArg : List String -> BuiltinRowArg -> Bool
+ivarBoundRowArg env (BRowArgVar n) = memName n env
+
+ivarBoundRowArgs : List String -> List BuiltinRowArg -> Bool
+ivarBoundRowArgs env [] = True
+ivarBoundRowArgs env (a :: rest) = ivarBoundRowArg env a && ivarBoundRowArgs env rest
+
 ivarBoundRow : List String -> BuiltinRow -> Bool
 ivarBoundRow env BRowEmpty = True
 ivarBoundRow env (BRowVar n) = memName n env
-ivarBoundRow env (BRowLang _) = True
+ivarBoundRow env (BRowLabel _ args tail) = ivarBoundRowArgs env args && ivarBoundRow env tail
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =

@@ -84,15 +84,30 @@ indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo n
 indexOfName : String -> List String -> Maybe Int
 indexOfName name env = indexOfNameGo name env 0
 
--- 行引用 → Core 行项：空行 / 外层隐式行 binder 变量 / 契约项解析出的单标签行。
+-- 行标签参数 → Core 类型项（当前只引用外层隐式类型 binder）。
+builtinRowArgTerm : List String -> BuiltinRowArg -> Term
+builtinRowArgTerm env (BRowArgVar name) =
+  case indexOfName name env of
+    Just i => TVar name i spanEmpty
+    Nothing => TGlobal name
+
+-- 行引用 → Core 行项：空行 / 外层隐式行 binder 变量 / 生效标签（身份 + 参数）加行尾。
 builtinRowTerm : LangNames -> List String -> BuiltinRow -> Term
 builtinRowTerm ln env BRowEmpty = TCon (effRowNilCtor ln) []
 builtinRowTerm ln env (BRowVar rowName) =
   case indexOfName rowName env of
     Just i => TVar rowName i spanEmpty
     Nothing => TGlobal rowName
-builtinRowTerm ln env (BRowLang li) =
-  TCon (effRowConsCtor ln) [(TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln li), rig = Rig0, span = spanEmpty }, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
+builtinRowTerm ln env (BRowLabel li args tail) =
+  let
+    effectTerm =
+      foldl
+        (\acc, arg => TApp@{ fn = acc, arg = builtinRowArgTerm env arg, rig = Rig0, span = spanEmpty })
+        (TGlobal (langItemValue ln li))
+        args
+    labelTerm = TApp@{ fn = TGlobal (effLabelName ln), arg = effectTerm, rig = Rig0, span = spanEmpty }
+    tailTerm = builtinRowTerm ln env tail
+  in TCon (effRowConsCtor ln) [(labelTerm, Rig0), (tailTerm, Rig0)]
 
 ityToTerm : LangNames -> BuiltinTy -> Term
 ityToTerm ln ty = ityToTermEnv ln [] ty
@@ -135,11 +150,8 @@ ityToTermEnv ln env (IVec n a) =
     span = spanEmpty
   }
 ityToTermEnv ln env (ICell elem) = TApp@{ fn = TGlobal cellTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
-ityToTermEnv ln env (IMArray elem) =
-  TApp@{ fn = TGlobal marrayTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMDynArray elem) =
   TApp@{ fn = TGlobal mdynArrayTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
-ityToTermEnv ln env IMBuffer = TGlobal mbufferTypeName
 
 -- ---------------------------------------------------------------
 -- 内建 globals / 名字名单
@@ -252,12 +264,49 @@ mutScopePureType ln =
     cod = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = mutAction, cod = TVar "a" 1 spanEmpty }
   }
 
+-- | `@vuna@scope@st` 的签名形状：
+-- `{r} -> {b} -> ({s : Type} -> () ->{st s | r} b) -> (() ->{r} b)`。
+stScopeTypeTerm : BuiltinTy
+stScopeTypeTerm =
+  IArrow@{
+    name = "r", implicit = True, kind = BBRow, row = BRowEmpty, dom = IRow,
+    cod = IArrow@{
+      name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
+      cod = IArrow@{
+        name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
+        dom = IArrow@{
+          name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
+          cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel LiStName [BRowArgVar "s"] (BRowVar "r"), dom = IUnit, cod = (IVar "b") }
+        },
+        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowVar "r", dom = IUnit, cod = (IVar "b") }
+      }
+    }
+  }
+
+-- | `@vuna@scope@stPure` 的签名形状：
+-- `{b} -> ({s : Type} -> () ->{st s} b) -> b`。
+stScopePureTypeTerm : BuiltinTy
+stScopePureTypeTerm =
+  IArrow@{
+    name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
+    cod = IArrow@{
+      name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
+      dom = IArrow@{
+        name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
+        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel LiStName [BRowArgVar "s"] BRowEmpty, dom = IUnit, cod = (IVar "b") }
+      },
+      cod = (IVar "b")
+    }
+  }
+
 export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
   append
     [
       (mutScopeName, mutScopeType ln),
-      (mutScopePureName, mutScopePureType ln)
+      (mutScopePureName, mutScopePureType ln),
+      (stScopeName, ityToTerm ln stScopeTypeTerm),
+      (stScopePureName, ityToTerm ln stScopePureTypeTerm)
     ]
     (rowHelperGlobals ln)
 

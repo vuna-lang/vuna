@@ -24,12 +24,21 @@ import Compiler.Lowering.Context
 -- ---------------------------------------------------------------
 -- 条目 key：默认实例取规范效应族全局名，带 tag 实例取 `族名@tag`；裸标记（mut /
 -- 与能力标签）取全局名。无法识别的条目 / 尾保留为 opaque / tail，不静默丢弃。
+argKeyTerm : Term -> String
+argKeyTerm (TVar name idx _) = "$" ++ name ++ "#" ++ strFromInt idx
+argKeyTerm (TMeta m) = "?" ++ strFromInt m
+argKeyTerm t = showTerm t
+
+labelWithArgsKey : String -> List String -> String
+labelWithArgsKey head args =
+  if args == [] then head else head ++ "[" ++ join ";" args ++ "]"
+
 familyKeyTerm : Term -> Maybe String
 familyKeyTerm t =
   let p = flattenAnnotApp t
   in case firstOf p of
-       TGlobal g => Just g
-       TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
+       TGlobal g => Just (labelWithArgsKey g (map argKeyTerm (secondOf p)))
+       TVar name idx _ => Just (labelWithArgsKey ("$" ++ name ++ "#" ++ strFromInt idx) (map argKeyTerm (secondOf p)))
        TMeta _ => Nothing
        _ => Nothing
 
@@ -91,11 +100,17 @@ renderIrRowTermFuel ln fuel defs row =
 export renderIrRowTerm : LangNames -> HashMap String Term -> Term -> IrRow
 renderIrRowTerm ln defs row = renderIrRowTermFuel ln 256 defs row
 
+argKeyValue : Value -> String
+argKeyValue (VNeutral (NVar name lvl [])) = "$" ++ name ++ "#" ++ strFromInt lvl
+argKeyValue (VNeutral (NGlobal g [])) = g
+argKeyValue (VMeta m []) = "?" ++ strFromInt m
+argKeyValue v = showValueAt 0 v
+
 familyKeyValue : Value -> Maybe String
 familyKeyValue v =
   case v of
-    VNeutral (NGlobal g _sp) => Just g
-    VNeutral (NVar name lvl _) => Just ("$" ++ name ++ "#" ++ strFromInt lvl)
+    VNeutral (NGlobal g sp) => Just (labelWithArgsKey g (map (\p => argKeyValue (firstOf p)) sp))
+    VNeutral (NVar name lvl sp) => Just (labelWithArgsKey ("$" ++ name ++ "#" ++ strFromInt lvl) (map (\p => argKeyValue (firstOf p)) sp))
     _ => Nothing
 
 rowEntryKeyValue : LangNames -> Value -> Maybe String
@@ -216,17 +231,9 @@ renderTyIntrinsicWith ln render g args =
     case args of
       [a] => Just $ IrTyRef $ render a
       _ => Nothing
-  else if g == marrayTypeName then
-    case args of
-      [a] => Just $ IrTyArray $ render a
-      _ => Nothing
   else if g == mdynArrayTypeName then
     case args of
       [a] => Just (IrTyRef IrTyOpaque)
-      _ => Nothing
-  else if g == mbufferTypeName then
-    case args of
-      [] => Just (IrTyRef IrTyOpaque)
       _ => Nothing
   else
     Nothing
@@ -513,20 +520,9 @@ annotHeadTy fuel dflt env binders g args =
           Nothing => Nothing
           Just t => Just (IrTyRef t)
       _ => dflt
-  else if g == marrayTypeName then
-    case args of
-      [a] =>
-        case annotTyOfFuel (fuel - 1) dflt env binders a of
-          Nothing => Nothing
-          Just t => Just (IrTyArray t)
-      _ => dflt
   else if g == mdynArrayTypeName then
     case args of
       [a] => Just (IrTyRef IrTyOpaque)
-      _ => dflt
-  else if g == mbufferTypeName then
-    case args of
-      [] => Just (IrTyRef IrTyOpaque)
       _ => dflt
   else if g == structTypeName (lwLangOf env) then
     case args of

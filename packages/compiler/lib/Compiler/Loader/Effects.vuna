@@ -4,8 +4,8 @@
 --   * 每个操作一个 sender（`fun` / `ctl` / `final ctl` 都按效果函数处理）。
 -- 派生视图不保留独立身份：精化器识别 effect / handler 只读 DtEffect 元数据。
 --
--- 注入：`Prelude` 的内部行标签类型、`Prelude.Io.io` 与 `Base.Effect.MutOp.mut`
--- 由编译器以 `EffectLabelOnly` 元数据产生（普通源码不可声明该形态）。
+-- 注入：`Prelude` 的内部行标签类型、`Prelude.Io.io`、`Base.Effect.MutOp.mut` 与
+-- `Base.Effect.St.st` 由编译器以 `EffectLabelOnly` 元数据产生（普通源码不可声明该形态）。
 
 import Base
 import Compiler.Common.Check
@@ -26,13 +26,17 @@ expandEffects prefix decls =
           else expanded
         withIo =
           if prefix == "Prelude.Io" && not (hasDeclNamed "io" decls) then
-            append withRowLabel (labelOnlyEffectDecls prefix "io" (detachedNodeRef spanEmpty))
+            append withRowLabel (labelOnlyEffectDecls prefix "io" [] (detachedNodeRef spanEmpty))
           else withRowLabel
         withMut =
           if prefix == "Base.Effect.MutOp" && not (hasDeclNamed "mut" decls) then
-            append withIo (labelOnlyEffectDecls prefix "mut" (detachedNodeRef spanEmpty))
+            append withIo (labelOnlyEffectDecls prefix "mut" [] (detachedNodeRef spanEmpty))
           else withIo
-      in OkC withMut)
+        withSt =
+          if prefix == "Base.Effect.St" && not (hasDeclNamed "st" decls) then
+            append withMut (labelOnlyEffectDecls prefix "st" ["s"] (detachedNodeRef spanEmpty))
+          else withMut
+      in OkC withSt)
 
 hasDeclNamed : String -> List Decl -> Bool
 hasDeclNamed name decls =
@@ -57,13 +61,13 @@ hiddenRowLabelDecl ref =
     kind = mkArrow fnKind (EVar "Type" r) r
   in DFamily@{ name = "Vuna__row__label", params = [], kind, form = FamilyVariants DataPlain [] DataFull, derivings = [], viaField = False, lin = False, mkind = Nothing, ref = r }
 
--- | 编译器内部纯标签效应（io / mut）：只有身份与行标签，没有操作 / sender；
+-- | 编译器内部纯标签效应（io / mut / st）：只有身份与行标签，没有操作 / sender；
 -- 同样附带从元数据派生的空构造子族作为类型身份视图。
-labelOnlyEffectDecls : String -> String -> NodeRef -> List Decl
-labelOnlyEffectDecls prefix name ref =
+labelOnlyEffectDecls : String -> String -> List String -> NodeRef -> List Decl
+labelOnlyEffectDecls prefix name params ref =
   append
-    [DEffect@{ name, params = [], cls = EffectLabelOnly, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
-    (derivedEffectDecls prefix name [] [] ref)
+    [DEffect@{ name, params, cls = EffectLabelOnly, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
+    (derivedEffectDecls prefix name params [] ref)
 
 expandEffectsGo : String -> List Decl -> Check (List Decl)
 expandEffectsGo prefix [] = OkC []

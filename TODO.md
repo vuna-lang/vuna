@@ -11,3 +11,12 @@
   允许版本：v0.1.1-alpha.2；移除条件：发布并钉住不再要求该源码声明的锚点（下一条
   `scripts/release/pin-bootstrap.sh`）；验收：删除这三个源码声明后 `scripts/gate.sh pr`
   通过。
+
+## v0.1.1-alpha.4
+
+- 编译器为 `st` 迁移保留旧 `mut` 原语（`@vuna@prim_mref*` / `@vuna@prim_dyn*` 旧签名）、
+  旧 `@vuna@scope@mut*` helper 与 `LiMutOpName` 契约 fallback；新 `st` 原语与 `st` helper
+  先行落地，供下一跳锚点检查迁移后的 Base。允许版本：v0.1.1-alpha.4；移除条件：发布并钉住
+  包含 `st` / `@vuna@scope@st` 的锚点后，迁移 Base / compiler / test / vuna apps 并删除旧
+  `mut` 路径与 `Base.Effect.MutOp` / `Base.Container.Scope`；验收：删除旧路径后 `scripts/gate.sh pr`
+  通过。

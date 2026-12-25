@@ -32,6 +32,7 @@ modules = [
   "Base.Data.Vec",
   "Base.Effect",
   "Base.Effect.MutOp",
+  "Base.Effect.St",
   "Base.Effect.Process",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",

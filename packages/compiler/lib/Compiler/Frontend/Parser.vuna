@@ -1916,20 +1916,48 @@ parseClass st ds =
 -- | effect 声明：`effect <name> [params]` + 缩进操作块（`fun` / `ctl` / `final ctl`）。
 parseEffect : PState -> DeclStart -> Check (Decl, PState)
 parseEffect st ds =
-  Compiler.Common.Check.bind
+  let line = posLine ds.declStartPos
+  in Compiler.Common.Check.bind
     (expectKw st "effect")
-    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect@{ name, params, cls = EffectHandled, ops, ref = declRefAt st ds st4 }, st4)))))
+    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) line st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect@{ name, params, cls = EffectHandled, ops, ref = declRefAt st ds st4 }, st4)))))
 
--- | 类型参数：`effect ask(a)` / `effect state(s : Type)`；Loader 展开为参数化 op 族与
--- 隐式类型参数。每个参数可带 `: Type`（也允许 `(a b : Type)` 同域多名字）。
-parseEffectParams : Int -> PState -> Check (List String, PState)
-parseEffectParams fuel st =
+-- | 类型参数：空格风格 `effect state s`，显式 binder 写 `effect state (s : Type)`；
+-- 也兼容旧写法 `effect ask(a)`。裸参数只消费声明同一行的标识符，避免吞掉缩进操作块。
+parseEffectParams : Int -> Int -> PState -> Check (List String, PState)
+parseEffectParams fuel line st =
   if atSym st "(" then
-    Compiler.Common.Check.bind
-      (expectSym st "(")
-      (\st1 => Compiler.Common.Check.step (parseEffectParamList (fuel - 1) st1 []) (\params, st2 => Compiler.Common.Check.bind (expectSym st2 ")") (\st3 => OkC (params, st3))))
+    parseEffectParamParens fuel st []
   else
-    OkC ([], st)
+    Compiler.Common.Check.step (parseEffectBareParams fuel line st []) (
+        \bare, st1 =>
+          if atSym st1 "(" then
+            Compiler.Common.Check.step (parseEffectParamParens (fuel - 1) st1 []) (
+                \more, st2 => OkC (append bare more, st2)
+              )
+          else
+            OkC (bare, st1)
+      )
+
+parseEffectBareParams : Int -> Int -> PState -> List String -> Check (List String, PState)
+parseEffectBareParams fuel line st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent _) p =>
+        if posLine p == line then
+          Compiler.Common.Check.step (expectDottedIdent st) (
+              \name, st1 => parseEffectBareParams (fuel - 1) line st1 (name :: acc)
+            )
+        else
+          OkC (reverse acc, st)
+      _ => OkC (reverse acc, st)
+
+parseEffectParamParens : Int -> PState -> List String -> Check (List String, PState)
+parseEffectParamParens fuel st acc =
+  Compiler.Common.Check.bind
+    (expectSym st "(")
+    (\st1 => Compiler.Common.Check.step (parseEffectParamList (fuel - 1) st1 acc) (\params, st2 => Compiler.Common.Check.bind (expectSym st2 ")") (\st3 => OkC (params, st3))))
 
 parseEffectParamList : Int -> PState -> List String -> Check (List String, PState)
 parseEffectParamList fuel st acc =

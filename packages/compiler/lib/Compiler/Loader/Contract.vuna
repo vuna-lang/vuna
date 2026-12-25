@@ -177,6 +177,7 @@ resolveLangNames modules =
       lnSigmaFstName = resolveItem modules LiSigmaFstName,
       lnSigmaSndName = resolveItem modules LiSigmaSndName,
       lnMutOpName = resolveItem modules LiMutOpName,
+      lnStName = resolveItem modules LiStName,
       lnIntTypeName = resolveItem modules LiIntTypeName,
       lnStrTypeName = resolveItem modules LiStrTypeName,
       lnFloatTypeName = resolveItem modules LiFloatTypeName,

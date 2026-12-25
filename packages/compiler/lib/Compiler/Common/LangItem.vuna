@@ -32,6 +32,7 @@ export data LangItem(..) : Type where
   LiSigmaFstName : LangItem
   LiSigmaSndName : LangItem
   LiMutOpName : LangItem
+  LiStName : LangItem
   LiIntTypeName : LangItem
   LiStrTypeName : LangItem
   LiFloatTypeName : LangItem
@@ -146,6 +147,7 @@ contractSpec LiSigmaCtorName = ContractSpec "Prelude" "Sigma" "MkSigma" CkCtor
 contractSpec LiSigmaFstName = ContractSpec "Prelude" "" "fst" CkVal
 contractSpec LiSigmaSndName = ContractSpec "Prelude" "" "snd" CkVal
 contractSpec LiMutOpName = ContractSpec "Base.Effect.MutOp" "" "mut" CkType
+contractSpec LiStName = ContractSpec "Base.Effect.St" "" "st" CkType
 contractSpec LiIntTypeName = ContractSpec "Prelude" "" "Int" CkType
 contractSpec LiStrTypeName = ContractSpec "Prelude" "" "String" CkType
 contractSpec LiFloatTypeName = ContractSpec "Prelude" "" "Float" CkType
@@ -220,6 +222,7 @@ contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
 -- | 源码面移除 `EffLabel` 后，编译器内部行标签的固定身份（由 Loader 注入到 Prelude）。
 export fallbackContractSpec : LangItem -> Maybe ContractSpec
 fallbackContractSpec LiActionLabelName = Just (ContractSpec "" "" "Prelude.Vuna__row__label" CkFixed)
+fallbackContractSpec LiMutOpName = Just (ContractSpec "" "" "Base.Effect.MutOp.mut" CkFixed)
 fallbackContractSpec _ = Nothing
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
@@ -247,6 +250,7 @@ export record LangNames(..) where
   lnSigmaFstName : String
   lnSigmaSndName : String
   lnMutOpName : String
+  lnStName : String
   lnIntTypeName : String
   lnStrTypeName : String
   lnFloatTypeName : String
@@ -340,6 +344,7 @@ langItemValue ln LiSigmaCtorName = lnSigmaCtorName ln
 langItemValue ln LiSigmaFstName = lnSigmaFstName ln
 langItemValue ln LiSigmaSndName = lnSigmaSndName ln
 langItemValue ln LiMutOpName = lnMutOpName ln
+langItemValue ln LiStName = lnStName ln
 langItemValue ln LiIntTypeName = lnIntTypeName ln
 langItemValue ln LiStrTypeName = lnStrTypeName ln
 langItemValue ln LiFloatTypeName = lnFloatTypeName ln
@@ -436,6 +441,7 @@ neutralLangNames =
       lnSigmaFstName = "",
       lnSigmaSndName = "",
       lnMutOpName = "",
+      lnStName = "",
       lnIntTypeName = "",
       lnStrTypeName = "",
       lnFloatTypeName = "",
