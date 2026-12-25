@@ -18,6 +18,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Ir.Analysis
+import Compiler.Ir.Arity as Arity
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Synthetic
@@ -509,7 +510,7 @@ rewriteResumeEv unitFam k fuel e =
       IrFloatLit _ => Just (e, 0)
       IrApp _ _ _ =>
         case resumeArgEv k e of
-          Just v => Just (IrLam [Synthetic.unitArrowBinderOf unitFam] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) v, 1)
+          Just v => Just (IrLam [Synthetic.unitArrowBinderOf unitFam] (mkIrLamSpec (Just IrTyOpaque)) v, 1)
           Nothing =>
             case e of
               IrApp ty f a =>
@@ -1518,7 +1519,7 @@ runtimePlanOf plan =
   HandlerPlan plan.hpLang plan.hpKey plan.hpClauses (fieldBindersFor 0 plan.hpClauses) plan.hpAnswer True plan.hpSafe
 
 clauseFieldClosure : EvidenceClause -> Ir
-clauseFieldClosure c = IrLam c.ecBinders (mkIrLamSpec IrLamValue (Just IrTyOpaque)) c.ecExpr
+clauseFieldClosure c = IrLam c.ecBinders (mkIrLamSpec (Just IrTyOpaque)) c.ecExpr
 
 nthBinderEv : Int -> List IrBinder -> Maybe IrBinder
 nthBinderEv i xs =
@@ -1573,7 +1574,7 @@ extendCloneBody ar caps body =
   if lenIr caps == 0 then
     Just body
   else if ar == 0 then
-    Just (IrLam caps (mkIrLamSpec IrLamValue (Just IrTyOpaque)) body)
+    Just (IrLam caps (mkIrLamSpec (Just IrTyOpaque)) body)
   else
     case body of
       IrLam bs rt inner =>
@@ -1715,7 +1716,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
-                           in Just (IrLam bs (mkIrLamSpec IrLamValue (Just resTyAnnot)) call, st2)
+                           in Just (IrLam bs (mkIrLamSpec (Just resTyAnnot)) call, st2)
 
 mapIdxBs : (Int -> IrTy -> IrBinder) -> List IrTy -> List IrBinder
 mapIdxBs f xs = mapIdxBsGo f 0 xs
@@ -2163,19 +2164,19 @@ cloneDef defs plan fuel target cloneName st =
                        others = filter (\n => n /= cloneName) globals
                        depsMapped = map (\n => if n == target then cloneName else n) (irDefDeps d)
                        deps2 = dedupeStr (append depsMapped globals)
-                       newArity = irDefArity d + lenIr freshCaps
                        newTy = addCaptureArrows (irDefArity d) (map captureTyOf freshCaps) (irDefTy d)
-                       newDef =
+                       rawNew =
                          IrDef@{
                            name = cloneName,
-                           arity = newArity,
+                           arity = 0,
                            deps = deps2,
                            ty = newTy,
-                           body = (splitDefBodyIr body3),
+                           body = IrDefBody [] Nothing body3,
                            recOk = (irDefRecValueOk d),
                            initGuard = (irDefInitGuard d),
                            span = (irDefSpan d)
                          }
+                       newDef = Arity.normalizeDef rawNew
                        st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones) st2.essNextId
                      in if mentionsBlockingHandler plan2.hpLang plan2.hpKey (64 + 8 * irSize body3) body3 then
                           Nothing
@@ -2912,59 +2913,19 @@ rebuildGroups origNames newDefs clones groups =
     [] => []
     g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
 
--- | 入口io handler 物化成普通定义：把入口的 入口执行边界包住 handler 与 main 写成 IR，
---   后续 Evidence / DirectEffect 才能看见 handler 安装点与具体 `comp`。只处理单个
---   io handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
-record EntryMat where
-  emEntry : Maybe IrEntry
-  emGroup : Maybe IrGroup
-
-freshEntryName : List String -> String
-freshEntryName used =
-  if memStr "@vuna@entry_handled" used then "@vuna@entry_handled_2" else "@vuna@entry_handled"
-
-materializeEntry : Maybe IrEntry -> List String -> EntryMat
-materializeEntry entry used =
-  case entry of
-    Nothing => EntryMat Nothing Nothing
-    Just e =>
-      let
-        handlers = irEntryHandlersOf e
-      in case handlers of
-           h :: [] =>
-             if irEntryIsActionOf e then
-               let
-                 name = freshEntryName used
-                 mainExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal h) (IrGlobal (irEntryMainOf e))
-                 fullExpr =
-                   case irEntryRunOf e of
-                     Just rm => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal rm) mainExpr
-                     Nothing => mainExpr
-                 deps = dedupeStr (irGlobalsOf fullExpr)
-                 def = IrDef@{ name, arity = 0, deps, ty = (Just IrTyOpaque), body = (IrDefBody [] (Just IrTyOpaque) fullExpr), recOk = False, initGuard = False, span = Nothing }
-                 entry2 = IrEntry (irEntryShowOf e) name (irEntryIsActionOf e) Nothing [] (irEntryRowTagsOf e)
-               in EntryMat (Just entry2) (Just (IrGroup False [def]))
-             else
-               EntryMat (Just e) Nothing
-           _ => EntryMat (Just e) Nothing
-
 -- | 对整个单元跑切片并保持原 SCC 分组；clone 放到目标定义所在组。
+-- 动作入口的 handler 安装与 Unit 应用已经在零参入口壳中物化为普通 IR 调用，
+-- 这里不再额外造入口定义，直接让 Evidence / DirectEffect 消费壳内的安装点。
 export evidenceUnit : LangNames -> IrUnit -> IrUnit
 evidenceUnit ln u =
   let
-    origDefs0 = concatMap irGroupDefs u.irUnitGroups
-    em = materializeEntry u.irUnitEntry (map irDefName origDefs0)
-    groupsIn =
-      case em.emGroup of
-        Just g => append u.irUnitGroups [g]
-        Nothing => u.irUnitGroups
-    origDefs = concatMap irGroupDefs groupsIn
+    origDefs = concatMap irGroupDefs u.irUnitGroups
     origNames = map irDefName origDefs
     safeFams = safeDataFamilies u.irUnitTyDecls
     newDefs = evidenceDefsWith ln safeFams origDefs
     clones = filterDefsNotIn origNames newDefs
-    groups2 = rebuildGroups origNames newDefs clones groupsIn
-  in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs em.emEntry
+    groups2 = rebuildGroups origNames newDefs clones u.irUnitGroups
+  in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs u.irUnitEntry
 
 filterDefsNotIn : List String -> List IrDef -> List IrDef
 filterDefsNotIn origNames defs =

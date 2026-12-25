@@ -110,7 +110,6 @@ dispatchEntry e =
     (dispatch (dispatchFuelOfBody e.irEntryShow) e.irEntryShow)
     e.irEntryMain
     e.irEntryIsAction
-    e.irEntryRunMain
     e.irEntryHandlers
     e.irEntryRowTags
 

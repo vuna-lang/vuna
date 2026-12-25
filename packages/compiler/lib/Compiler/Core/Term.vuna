@@ -654,9 +654,9 @@ metaAt _ _ _ = False
 -- λ 类型槽：必选语义角色 + binder 类型 + 结果类型
 -- ---------------------------------------------------------------
 --
--- 角色是闭合集合：Lowering 据此决定 IR λ 的角色（`IrLamRole`），下游 pass 按角色
--- 识别语义。binderTy / resultTy 是可缺注记，只服务代码生成与诊断；
--- 注记精度变化不得改变任何 pass 的控制流。
+-- 角色是 Core / Elab 侧的构造来源标记；IR 不再携带 λ 角色，定义 arity 与调用约定
+-- 由 Lowering / `Ir.Arity` 按尾部运行时 λ 统一决定。binderTy / resultTy 是可缺注记，
+-- 只服务代码生成与诊断；注记精度变化不得改变任何 pass 的控制流。
 export data LamOrigin(..) : Type where
   -- | 顶层定义参数（含生成的定义参数 / 字典 binder）。
   LamDefParam : LamOrigin

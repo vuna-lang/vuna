@@ -1,36 +1,31 @@
--- Compiler.Ir.Arity：定义体尾部值 λ 吸收（arity 规范化）。
+-- Compiler.Ir.Arity：定义体尾部运行时 λ 吸收（arity 规范化）。
 --
--- 顶层定义的运行时 arity 由 `IrDefBody.defParams` 唯一决定。Lowering 只拆出
--- 顶层定义形参链；定义体直接返回的普通值 λ（例如 `mk k = \x => ...`）在进入
--- 下游优化前统一吸收为定义的额外运行时参数：
+-- 顶层定义的运行时 arity 由 `IrDefBody.defParams` 唯一决定。定义体根部连续的
+-- 运行时 λ（显式形参、返回的函数 λ、效应定义展开出的 Unit λ）统一吸收为定义参数：
 --
 --   def f x1..xn = \y1..ym -> body
 --     ==> def f x1..xn y1..ym = body
 --
--- 这样调用点、内联、特化与静态部分应用始终看到真实的饱和 arity，不会因为语法上
--- 多了一层返回 λ 就退化成「调用后分配闭包」。
+-- 这样调用点、内联、特化、静态部分应用与入口始终看到真实的饱和 arity，不再按
+-- binder 类型（例如 canonical `Unit`）、定义语法或 λ 角色区分调用约定。
 --
 -- 边界：
---   * 只吸收定义体根部连续的 `IrLamValue`，不穿过 `let` / `if` / `case`；
---   * 擦除 binder 不进入运行时参数表（IR λ 正常已不含擦除占位，这里仍防御性过滤）；
---   * 零参效应动作边界（域的运行时类型是 canonical `Unit` 族）保持现状：吸收在
---     Unit binder 之前停止，动作定义继续由调用方显式应用 Unit，不在本次改动中
---     统一成 arity 1；
+--   * 只吸收定义体根部连续的 `IrLam`，不穿过 `let` / `if` / `case`；
+--   * 擦除 binder 不进入运行时参数表；
 --   * 吸收后 `arity` 重新由 `defParams` 长度派生，`defResultTy` 跟随最后一层被吸收
 --     λ 的体结果类型。
 --
--- 边界：只 import `Ir.Model` 与 `Ir.Analysis`，不碰 Core / 后端。
+-- 边界：只 import `Ir.Model`，不碰 Core / 后端。
 
 import Base
 import Base.Data.List as List
 import Compiler.Ir.Model
-import Compiler.Ir.Analysis as Analysis
 
--- | 规范化单个定义：吸收根部可吸收的值 λ，并把 arity 对齐到参数表长度。
-export normalizeDef : String -> IrDef -> IrDef
-normalizeDef unitFam (IrDef@{ name, deps, ty, body, recOk, initGuard, span, .. }) =
+-- | 规范化单个定义：吸收根部连续的运行时 λ，并把 arity 对齐到参数表长度。
+export normalizeDef : IrDef -> IrDef
+normalizeDef (IrDef@{ name, deps, ty, body, recOk, initGuard, span, .. }) =
   let
-    body2 = normalizeBody unitFam body
+    body2 = normalizeBody body
   in IrDef@{
        name,
        arity = listLength body2.defParams,
@@ -43,57 +38,27 @@ normalizeDef unitFam (IrDef@{ name, deps, ty, body, recOk, initGuard, span, .. }
      }
 
 -- | 规范化一组定义（保序）。
-export normalizeDefs : String -> List IrDef -> List IrDef
-normalizeDefs unitFam defs = map (\d => normalizeDef unitFam d) defs
+export normalizeDefs : List IrDef -> List IrDef
+normalizeDefs defs = map normalizeDef defs
 
--- | 规范化定义体：反复吸收根部的值 λ 前缀。
-normalizeBody : String -> IrDefBody -> IrDefBody
-normalizeBody unitFam body = normalizeBodyGo unitFam body.defParams body.defResultTy body.defExpr
+-- | 规范化定义体：反复吸收根部的运行时 λ 前缀。
+normalizeBody : IrDefBody -> IrDefBody
+normalizeBody body = normalizeBodyGo body.defParams body.defResultTy body.defExpr
 
-normalizeBodyGo : String -> List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
-normalizeBodyGo unitFam params resultTy expr =
+normalizeBodyGo : List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
+normalizeBodyGo params resultTy expr =
   case expr of
     IrLam bs spec inner =>
-      if spec.irLamRole == IrLamValue then
-        let
-          runtimeBs = filter keepRuntimeBinder bs
-          split = splitBeforeUnit unitFam runtimeBs
-          absorbBs = firstOf split
-          restBs = secondOf split
-        in if isEmptyList absorbBs then
-            IrDefBody params resultTy expr
-          else if isEmptyList restBs then
-            normalizeBodyGo unitFam (append params absorbBs) spec.irLamResultTy inner
-          else
-            let
-              expr2 = IrLam restBs spec inner
-            in IrDefBody (append params absorbBs) (irResultTyOf expr2) expr2
-      else
-        IrDefBody params resultTy expr
+      let
+        runtimeBs = filter keepRuntimeBinder bs
+      in if isEmptyList runtimeBs then
+           normalizeBodyGo params resultTy inner
+         else
+           normalizeBodyGo (append params runtimeBs) spec.irLamResultTy inner
     _ => IrDefBody params resultTy expr
-
--- | 把运行时 binder 表切成「Unit 动作边界之前的前缀」与「从第一个 Unit binder
---   开始的后缀」。没有 Unit binder 时后缀为空。
-splitBeforeUnit : String -> List IrBinder -> (List IrBinder, List IrBinder)
-splitBeforeUnit unitFam bs =
-  case bs of
-    [] => ([], [])
-    b :: rest =>
-      if isUnitBinder unitFam b then
-        ([], bs)
-      else
-        let
-          p = splitBeforeUnit unitFam rest
-        in (b :: firstOf p, secondOf p)
 
 keepRuntimeBinder : IrBinder -> Bool
 keepRuntimeBinder b = not b.irBinderErased
-
-isUnitBinder : String -> IrBinder -> Bool
-isUnitBinder unitFam b =
-  case b.irBinderTy of
-    Just ty => Analysis.isUnitTy unitFam ty
-    Nothing => False
 
 listLength : List a -> Int
 listLength [] = 0
