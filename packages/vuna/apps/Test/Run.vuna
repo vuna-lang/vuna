@@ -1485,7 +1485,10 @@ fixtureEntryOf dir familyDir entry name =
 
 -- | 内部：family 模板里的 `${case_name}` 替换成 case 目录名。
 substName : String -> String -> String
-substName name text = join name (split "\${case_name}" text : List String)
+substName name text =
+  let
+    parts = (split "\${case_name}" text : List String)
+  in join name parts
 
 -- | 内部：一个 family 声明的目录里应被 case 认领的夹具（相对路径）；目录不存在给空列表。
 familyFixtures : String -> Family ->{fs} (List String)

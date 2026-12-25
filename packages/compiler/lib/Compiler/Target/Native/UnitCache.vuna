@@ -17,7 +17,10 @@ export record NativeUnitCache(..) where
 
 -- | 模块 key（`A.B`）→ native 文件路径（`A/B.s`），与 `Native.Render.fileOfKey` 同口径。
 export nativeFileOfKey : String -> String
-nativeFileOfKey key = join "/" (split "." key) ++ ".s"
+nativeFileOfKey key =
+  let
+    parts = (split "." key : List String)
+  in join "/" parts ++ ".s"
 
 -- | 静态闭包编码。
 encClosure : NativeClosure -> List String -> List String

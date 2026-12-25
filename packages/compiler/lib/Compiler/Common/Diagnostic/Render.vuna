@@ -148,7 +148,10 @@ snippetOf sp text =
     numberRow = padLeft width lineNumber ++ " | " ++ display
     caretRow =
       repeatSpace (width + 1) ++ "|" ++ repeatSpace (start + 1) ++ repeat (natFromInt carets) "^"
-  in join "\n" ["  --> ${showSpanLoc sp}", gutter, numberRow, caretRow]
+  in
+    let
+      lines = (["  --> ${showSpanLoc sp}", gutter, numberRow, caretRow] : List String)
+    in join "\n" lines
 
 -- 文件可读才渲染片段（失败静默退回无片段）。
 renderSnippet : Span ->{fs} String
@@ -413,9 +416,9 @@ jsonAbsent (Just r) = ",\"absent\":${jsonStr (absentName r)}"
 
 jsonDiag : String -> Diagnostic -> String
 jsonDiag lang d =
-  join
-    ""
-    ["{\"code\":${jsonStr d.diagCode}", ",\"severity\":${jsonStr (severityName d.diagSeverity)}", ",\"phase\":${jsonStr (phaseName d.diagPhase)}", ",\"category\":${jsonStr (categoryName d.diagCategory)}", ",\"message\":${jsonStr d.diagMessage}${localizedJsonField lang d}", ",\"labels\":[${join "," (map jsonLabel d.diagLabels)}]", ",\"fields\":[${join "," (map jsonField d.diagFields)}]", ",\"trace\":[${join "," (map jsonTrace d.diagTrace)}]", ",\"notes\":[${join "," (map jsonStr d.diagNotes)}]", ",\"suggestions\":[${join "," (map jsonSuggestion d.diagSuggestions)}]", ",\"origin\":${originJson d.diagOrigin}", ",\"internal\":${if d.diagInternal then "true" else "false"}", ",\"ice\":${maybeJsonIce d.diagIce}${jsonAbsent d.diagAbsent}}"]
+  let
+    parts = (["{\"code\":${jsonStr d.diagCode}", ",\"severity\":${jsonStr (severityName d.diagSeverity)}", ",\"phase\":${jsonStr (phaseName d.diagPhase)}", ",\"category\":${jsonStr (categoryName d.diagCategory)}", ",\"message\":${jsonStr d.diagMessage}${localizedJsonField lang d}", ",\"labels\":[${join "," (map jsonLabel d.diagLabels)}]", ",\"fields\":[${join "," (map jsonField d.diagFields)}]", ",\"trace\":[${join "," (map jsonTrace d.diagTrace)}]", ",\"notes\":[${join "," (map jsonStr d.diagNotes)}]", ",\"suggestions\":[${join "," (map jsonSuggestion d.diagSuggestions)}]", ",\"origin\":${originJson d.diagOrigin}", ",\"internal\":${if d.diagInternal then "true" else "false"}", ",\"ice\":${maybeJsonIce d.diagIce}${jsonAbsent d.diagAbsent}}"] : List String)
+  in join "" parts
 
 export renderJson : String -> Diagnostic -> String
 renderJson lang d = jsonDiag lang d

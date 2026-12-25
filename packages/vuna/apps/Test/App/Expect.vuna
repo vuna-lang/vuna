@@ -34,7 +34,11 @@ expandPlaceholders root base text = replaceText "<BASE>" base (replaceText "<ROO
 -- | 内部：把 `haystack` 里所有 `needle` 替换成 `replacement`（空 `needle` 原样返回）。
 replaceText : String -> String -> String -> String
 replaceText needle replacement haystack =
-  if byteLength needle == 0 then haystack else join replacement (split needle haystack : List String)
+  if byteLength needle == 0 then haystack
+  else
+    let
+      parts = (split needle haystack : List String)
+    in join replacement parts
 
 -- | 唯一归一规则；两侧共用，因此期望与实际直接可比：
 -- `<test 根>/` 前缀剥掉；base 路径记 `base/lib/...`（不随 checkout 变化，入库可复现）；

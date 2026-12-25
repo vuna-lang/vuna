@@ -5425,8 +5425,10 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
     factsText = join "" (concatMap (\pf => map factText pf) ownFacts)
     flags = append allocFlags recFlags
     flagText = join "" (map (\x => x ++ ",") flags)
-  in digestHex
-    (digestOfString (join "" [keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText]))
+  in
+    let
+      parts = ([keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText] : List String)
+    in digestHex (digestOfString (join "" parts))
 
 -- | 一个定义的摘要（键里只留定长摘要，不拼整段编码文本）。
 defDigestOf : IrDef -> String

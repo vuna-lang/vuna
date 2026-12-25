@@ -947,7 +947,11 @@ oneDir family dir entry name =
 -- | 内部：family 模板里的 `${case_name}` 替换成 case 目录名。
 substCaseName : String -> String -> String
 substCaseName name text =
-  if byteLength "\${case_name}" == 0 then text else join name (split "\${case_name}" text : List String)
+  if byteLength "\${case_name}" == 0 then text
+  else
+    let
+      parts = (split "\${case_name}" text : List String)
+    in join name parts
 
 -- | 内部：目录型 case——期望文件固定为 `expected.*`，kind 决定比对方式。
 dirCase : {s : Type} -> Family -> String -> String -> String ->{fs} (Check (Case s))
