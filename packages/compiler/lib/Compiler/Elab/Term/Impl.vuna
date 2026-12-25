@@ -986,7 +986,7 @@ handleOpArg canon k sp =
 handleSigArg : LangNames -> String -> Int -> NodeRef -> Expr
 handleSigArg ln canon k sp =
   EApp
-    (EVar (effSigFnName ln) sp)
+    (EVar effSigFnName sp)
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar handleSigBinderName sp] sp) sp]
     sp
 
@@ -996,7 +996,7 @@ handleCall ln canon k comp ret opH sp =
   let
     key = canon
     common = [EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH]
-  in EApp (EVar (effHandleEffectName ln) sp) common sp
+  in EApp (EVar effHandleEffectName sp) common sp
 
 -- | ret 实参：无 return 子句的哨兵换成恒等 λ，其余原样。
 handleRetArg : Expr -> Expr

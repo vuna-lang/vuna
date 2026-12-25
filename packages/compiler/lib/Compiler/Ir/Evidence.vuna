@@ -797,7 +797,7 @@ record PerformArgs where
 -- key、keyId、op 排列。
 performArgsOf : LangNames -> String -> List Ir -> Maybe PerformArgs
 performArgsOf ln name args =
-  if name == effPerformEffectName ln then
+  if name == effPerformEffectName then
     case args of
       k :: _id :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
@@ -1100,7 +1100,7 @@ anyMentionsHandledAltM ln key fuel (Just a) = mentionsHandledPerform ln key (fue
 
 isAnyHandlerName : LangNames -> String -> Bool
 isAnyHandlerName ln name =
-  isEffectHandleName ln name
+  isEffectHandleName name
     || startsWith "Prelude.handle" name
 
 handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
@@ -2286,7 +2286,7 @@ record HandlerCall where
 
 handlerCallOf : LangNames -> String -> List Ir -> Maybe HandlerCall
 handlerCallOf ln name args =
-  if isEffectHandleName ln name then
+  if isEffectHandleName name then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail =>
         Just (HandlerCall key comp ret opH trail)

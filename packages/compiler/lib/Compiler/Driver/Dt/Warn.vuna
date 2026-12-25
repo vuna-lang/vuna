@@ -143,7 +143,7 @@ unusedWarns ctx mods instSyms datas defs =
     pub = pkgExportedNamesOf ctx mods
     fieldTbl = HashMap.fromList (map recordFieldNamesOf datas)
     selectors = concatMap selectorNamesOf datas
-    keepTbl = HashMap.ofNames $ append pub $ append instSyms $ append (runtimeContractNames (resolveLangNames mods)) selectors
+    keepTbl = HashMap.ofNames $ append pub $ append instSyms $ append (runtimeContractNames) selectors
   in warnUnusedDefsKeeping fieldTbl (\n => HashMap.member n keepTbl) own
 
 -- | 一条 data 的「构造子名 → 字段名表」；非 record 的字段表为空。

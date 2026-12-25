@@ -98,12 +98,12 @@ builtinRowTerm ln env (BRowVar rowName) =
   case indexOfName rowName env of
     Just i => TVar rowName i spanEmpty
     Nothing => TGlobal rowName
-builtinRowTerm ln env (BRowLabel li args tail) =
+builtinRowTerm ln env (BRowLabel label args tail) =
   let
     effectTerm =
       foldl
         (\acc, arg => TApp@{ fn = acc, arg = builtinRowArgTerm env arg, rig = Rig0, span = spanEmpty })
-        (TGlobal (langItemValue ln li))
+        (TGlobal (builtinRowLabelName ln label))
         args
     labelTerm = TApp@{ fn = TGlobal (effLabelName ln), arg = effectTerm, rig = Rig0, span = spanEmpty }
     tailTerm = builtinRowTerm ln env tail
@@ -234,7 +234,7 @@ stScopeTypeTerm =
         name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
         dom = IArrow@{
           name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
-          cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel LiStName [BRowArgVar "s"] (BRowVar "r"), dom = IUnit, cod = (IVar "b") }
+          cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] (BRowVar "r"), dom = IUnit, cod = (IVar "b") }
         },
         cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowVar "r", dom = IUnit, cod = (IVar "b") }
       }
@@ -251,7 +251,7 @@ stScopePureTypeTerm =
       name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
       dom = IArrow@{
         name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
-        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel LiStName [BRowArgVar "s"] BRowEmpty, dom = IUnit, cod = (IVar "b") }
+        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] BRowEmpty, dom = IUnit, cod = (IVar "b") }
       },
       cod = (IVar "b")
     }

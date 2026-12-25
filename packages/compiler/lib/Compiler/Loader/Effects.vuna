@@ -140,10 +140,10 @@ senderDecls prefix effectName params indexedOp =
     ctor = ctorApp (effectOpCtorShortIn effectName index) argNames r
     key = canonicalName prefix effectName
     sigBody = EApp (applyParamsExpr (EVar effectName r) params r) [EVar handleSigBinderName r] r
-    sigExpr = EApp (EVar (reservedText (RsMacroRef "Prelude.Vuna__sigFn")) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
+    sigExpr = EApp (EVar (reservedText (RsMacroRef effSigFnName)) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
     body =
       EApp
-        (EVar (reservedText (RsMacroRef "Prelude.Vuna__performEffect")) r)
+        (EVar (reservedText (RsMacroRef effPerformEffectName)) r)
         [EStr key r, EApp (EVar dispatchIdIntrinsicName r) [EStr key r] r, sigExpr, ctor]
         r
   in [DSig@{ name = effOpName op, ctx = [], ty = sigTy, ref = r }, DFun@{ name = effOpName op, pats, body, ref = r }]

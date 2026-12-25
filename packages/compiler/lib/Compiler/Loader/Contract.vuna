@@ -32,7 +32,6 @@ topKindMatches : ContractKind -> String -> Bool
 topKindMatches CkType kind = kind == "type"
 topKindMatches CkVal kind = kind == "val"
 topKindMatches CkCtor kind = kind == "ctor"
-topKindMatches CkFixed _ = False
 
 findMemberEntry : List ExportEntry -> String -> String -> ContractKind -> Maybe ExportEntry
 findMemberEntry [] _ _ _ = Nothing
@@ -46,7 +45,6 @@ memberKindMatches : ContractKind -> String -> Bool
 memberKindMatches CkCtor kind = kind == "ctor"
 memberKindMatches CkVal kind = kind == "val" || kind == "ctor"
 memberKindMatches CkType kind = kind == "type"
-memberKindMatches CkFixed _ = False
 
 resolveFromEntries : List ExportEntry -> ContractSpec -> String -> Maybe String
 resolveFromEntries entries spec fallback =
@@ -101,18 +99,12 @@ resolveFromModuleOrInternal modules spec =
         Just target => target
         Nothing => ""
 
-resolveSpec : List Module -> ContractSpec -> String
-resolveSpec modules spec =
-  case csKind spec of
-    CkFixed => csName spec
-    _ => resolveFromModuleOrInternal modules spec
-
 export resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
-  case resolveSpec modules (contractSpec item) of
+  case resolveFromModuleOrInternal modules (contractSpec item) of
     "" =>
-      case fallbackContractSpec item of
-        Just fallback => resolveSpec modules fallback
+      case fallbackContractName item of
+        Just fallback => fallback
         Nothing => ""
     target => target
 
@@ -120,15 +112,12 @@ missingContractOfItem : List Module -> LangItem -> Bool
 missingContractOfItem modules item =
   let
     spec = contractSpec item
-  in case csKind spec of
-       CkFixed => False
-       _ =>
-         if resolveItem modules item /= "" then
-           False
-         else
-           case findModule modules (csModule spec) of
-             Nothing => False
-             Just _ => True
+  in if resolveItem modules item /= "" then
+       False
+     else
+       case findModule modules (csModule spec) of
+         Nothing => False
+         Just _ => True
 
 firstMissingContract : List Module -> List LangItem -> Maybe LangItem
 firstMissingContract modules [] = Nothing
