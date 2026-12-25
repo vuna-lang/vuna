@@ -34,7 +34,7 @@ dtEvalFile ctx entry =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in Compiler.Common.Check.bind (elabProgramWithBuiltin (resolveLangNames resolved.rpModules) ctx resolved.rpEntryMain decls) evalDtMain
+            in Compiler.Common.Check.bind (elabProgramWithBuiltin resolved.rpLangNames ctx resolved.rpEntryMain decls) evalDtMain
       )
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。

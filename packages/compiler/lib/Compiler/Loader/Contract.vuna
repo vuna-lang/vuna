@@ -130,15 +130,16 @@ firstMissingContract modules (entry :: rest) =
   else
     firstMissingContract modules rest
 
--- | 校验所有库级契约项都能从已加载模块的公开导出表解析；缺失是显式编译期错误。
-export checkLangContracts : List Module -> Check Int
-checkLangContracts modules =
+-- | 校验并解析所有库级契约项；缺失是显式编译期错误。加载期只调用一次，结果随
+-- `ResolvedProject` 往下游传递，不在各阶段重复解析导出表。
+export resolveLangContracts : List Module -> Check LangNames
+resolveLangContracts modules =
   case firstMissingContract modules contractEntries of
-    Nothing => OkC 0
+    Nothing => OkC (resolveLangNames modules)
     Just spec =>
       ldErr2 (MissingContract (csModule spec) (csName spec)) (csModule spec) (csName spec)
 
--- | 从已加载模块表解析全部契约项。缺失项由 `checkLangContracts` 在加载期报错。
+-- | 从已加载模块表解析全部契约项。缺失项由 `resolveLangContracts` 在加载期报错。
 -- 构造经 `langNamesFrom` 按各闭集合逐项求值，不依赖字段顺序。
 export resolveLangNames : List Module -> LangNames
 resolveLangNames modules =
