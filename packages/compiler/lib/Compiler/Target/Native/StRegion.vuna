@@ -19,10 +19,25 @@ import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 
--- | 栈上 `MutDynArray` 的内联快路径容量（元素个数）。超过后由运行时 `dyn_grow`
---   从当前 fiber 的局部 region 扩容，不再分配 GC 堆对象。
-export stackDynCapacity : Int
-stackDynCapacity = 2048
+-- | 栈上 `MutDynArray` 的默认内联容量（元素个数）。`requestedCap` 为 0（`new ()`）
+--   时使用该值；容量不足后由运行时 `dyn_grow` 从当前 fiber 的局部 region 扩容。
+export stackDynDefaultCapacity : Int
+stackDynDefaultCapacity = 64
+
+-- | 栈上 `MutDynArray` 的最大内联容量（元素个数）。请求容量超过该值时，
+--   `genStackDynNew` 直接从局部 region 分配初始块，不在帧里预留内联缓冲。
+export stackDynMaxInlineCapacity : Int
+stackDynMaxInlineCapacity = 2048
+
+-- | 按分配点请求容量确定内联栈缓冲容量（单一策略来源）。
+export inlineDynCapacity : Int -> Int
+inlineDynCapacity requestedCap =
+  if requestedCap <= 0 then
+    stackDynDefaultCapacity
+  else if requestedCap > stackDynMaxInlineCapacity then
+    stackDynMaxInlineCapacity
+  else
+    requestedCap
 
 -- | 定义体 / lambda 体内是否出现栈分配标记（决定是否禁掉该函数的尾调用：栈槽在
 --   拆帧后失效，尾调用必须走普通调用并在返回后保住当前帧）。

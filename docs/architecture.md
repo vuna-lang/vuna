@@ -63,10 +63,11 @@ canonical target，不硬编码库内路径；解析结果在加载期生成并�
 编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutDynArray s a`
 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
 Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后对非递归函数内可证明不逃逸的
-分配改走当前帧栈槽（`MutDynArray` 自带内联栈缓冲，超出后从当前 `st` 作用域的每 fiber 局部
-region bump 扩容，作用域退出恢复检查点并归还整页物理页），其余路径保持 GC 堆原语。活跃
-region `[regionBase, regionTop)` 与活跃栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部
-region 不产生 GC 分配；栈槽与 region 随作用域 / 帧释放。
+分配改走当前帧栈槽（`MutDynArray` 按分配点容量带内联栈缓冲，超出后从当前 `st` 作用域的
+每 fiber 局部 region bump 扩容，作用域退出恢复检查点并归还整页物理页；同层 `st` 作用域
+之间复用栈槽号），其余路径保持 GC 堆原语。活跃 region `[regionBase, regionTop)` 与活跃
+栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配；栈槽与 region
+随作用域 / 帧释放。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /
