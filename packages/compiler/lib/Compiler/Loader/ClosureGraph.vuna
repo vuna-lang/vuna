@@ -37,6 +37,45 @@ export record ClosureMod(..) where
 deriving (Selectors)
 
 -- ---------------------------------------------------------------
+-- 闭包模块图
+-- ---------------------------------------------------------------
+-- | 模块闭包图：保留输入顺序并提供按名的 O(1) 查找（同名首个匹配）。
+-- 构造子与内部布局不导出。
+export data ModuleGraph : Type where
+  MkModuleGraph : Sequence.Sequence ClosureMod -> NameIndex.NameIndex ClosureMod -> ModuleGraph
+
+-- | 从任意可折叠的闭包模块序列建图，保留首次出现的同名模块。
+export moduleGraphOf : Foldable t => t ClosureMod -> ModuleGraph
+moduleGraphOf mods =
+  let
+    ordered = fold (\m, acc => (m :: acc : List ClosureMod)) ([] : List ClosureMod) mods
+    idx = List.foldl graphIndexInsert NameIndex.empty ordered
+  in MkModuleGraph (Sequence.fromFoldable ordered) idx
+
+graphIndexInsert : NameIndex.NameIndex ClosureMod -> ClosureMod -> NameIndex.NameIndex ClosureMod
+graphIndexInsert acc m = NameIndex.insertIfAbsent m.cmName m acc
+
+-- | 按模块名查找，O(1) 期望。
+export lookupModuleGraph : String -> ModuleGraph -> Maybe ClosureMod
+lookupModuleGraph name (MkModuleGraph _ idx) = NameIndex.lookup name idx
+
+-- | 模块名是否存在，O(1) 期望。
+export memberModuleGraph : String -> ModuleGraph -> Bool
+memberModuleGraph name (MkModuleGraph _ idx) = NameIndex.member name idx
+
+-- | 模块个数。
+export moduleGraphSize : ModuleGraph -> Nat
+moduleGraphSize (MkModuleGraph order _) = Sequence.size order
+
+-- | 按输入顺序从左到右折叠，O(n)。
+export foldModuleGraph : (b -> ClosureMod -> b) -> b -> ModuleGraph -> b
+foldModuleGraph f acc (MkModuleGraph order _) = Sequence.foldl f acc order
+
+-- | 按输入顺序展开为序列，O(1)（共享底层序列）。
+export moduleGraphSequence : ModuleGraph -> Sequence.Sequence ClosureMod
+moduleGraphSequence (MkModuleGraph order _) = order
+
+-- ---------------------------------------------------------------
 -- 内部索引与工作栈
 -- ---------------------------------------------------------------
 -- | 按名字建首次匹配索引（与线性 findByName 的首个匹配语义一致）。

@@ -124,7 +124,7 @@ ensureIfacesForSource ctx mods table label source =
     ownName = firstOf header
     probed = map firstOf table
     missing = filter (\n => n /= ownName && NameSet.member n needed && not (memName n probed)) neededOrdered
-    table2 = fillIfaces ctx mods table missing
+    table2 = fillIfaces ctx (moduleGraphOf mods) table missing
     pkgName = contextPackageName ctx
     chosen = filter (pickIface needed ownName) table2
     depIfaces = mapMaybe secondOf (filter (isDepIfaceOf pkgName) chosen)
@@ -132,20 +132,15 @@ ensureIfacesForSource ctx mods table label source =
   in (table2, (depIfaces, cleanIfaces))
 
 -- | 内部：逐个探测缺失模块的接口（头不匹配 / 没有接口也记 `Nothing`，避免下个文件重探）。
-fillIfaces : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String ->{fs, env} (List (String, Maybe ElabUnit))
+fillIfaces : PackageContext -> ModuleGraph -> List (String, Maybe ElabUnit) -> List String ->{fs, env} (List (String, Maybe ElabUnit))
 fillIfaces _ _ table [] = table
-fillIfaces ctx mods table (name :: rest) =
-  case findIfaceMod name mods of
-    Nothing => fillIfaces ctx mods ((name, Nothing) :: table) rest
+fillIfaces ctx graph table (name :: rest) =
+  case lookupModuleGraph name graph of
+    Nothing => fillIfaces ctx graph ((name, Nothing) :: table) rest
     Just m =>
       let
         probed = readPlannedElabUnit ctx m
-      in fillIfaces ctx mods ((name, secondOf probed) :: table) rest
-
--- | 内部：按模块名在闭包里找模块。
-findIfaceMod : String -> List ClosureMod -> Maybe ClosureMod
-findIfaceMod _ [] = Nothing
-findIfaceMod name (m :: rest) = if modNameOf m == name then Just m else findIfaceMod name rest
+      in fillIfaces ctx graph ((name, secondOf probed) :: table) rest
 
 -- | 内部：接口表的筛选谓词（闭包内 + 不是被检查文件自己）。
 pickIface : NameSet.NameSet -> String -> (String, Maybe ElabUnit) -> Bool
@@ -402,7 +397,7 @@ writeElabUnitGuarded ctx st =
   else
     let
       mods = ifaceModsEff ctx
-    in case findClosureMod (euNameOf st) mods of
+    in case lookupModuleGraph (euNameOf st) (moduleGraphOf mods) of
         Nothing => 0
         Just m => writeElabUnitOfModEff ctx m st
 

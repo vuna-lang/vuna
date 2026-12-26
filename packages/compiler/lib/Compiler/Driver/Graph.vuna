@@ -24,20 +24,22 @@ export record GraphNode(..) where
 
 -- | 模块接口节点：key 是接口地址，依赖是**自身源摘要节点** + 每个 import 的接口地址；
 -- 闭包外的名字保留成 `ext:<name>` 哨兵（不阻塞调度，但观测里能看出缺口）。
-export ifaceNodesOf : List ClosureMod -> List GraphNode
-ifaceNodesOf mods = map (ifaceNodeOf mods) mods
+export ifaceNodesOf : ModuleGraph -> List GraphNode
+ifaceNodesOf graph =
+  List.reverse (foldModuleGraph (\acc, m => ifaceNodeOf graph m :: acc) [] graph)
 
-ifaceNodeOf : List ClosureMod -> ClosureMod -> GraphNode
-ifaceNodeOf mods m =
+ifaceNodeOf : ModuleGraph -> ClosureMod -> GraphNode
+ifaceNodeOf graph m =
   GraphNode
     m.cmAddr
     NodeIface
-    (sourceKeyOf m :: map (ifaceDepKey mods) m.cmImports)
+    (sourceKeyOf m :: map (ifaceDepKey graph) m.cmImports)
     (1 + length m.cmImports)
 
 -- | 源摘要节点：key 由包身份 + 模块名 + 62-bit 内容键决定；接口节点依赖它。
-export sourceNodesOf : List ClosureMod -> List GraphNode
-sourceNodesOf mods = map sourceNodeOf mods
+export sourceNodesOf : ModuleGraph -> List GraphNode
+sourceNodesOf graph =
+  List.reverse (foldModuleGraph (\acc, m => sourceNodeOf m :: acc) [] graph)
 
 sourceNodeOf : ClosureMod -> GraphNode
 sourceNodeOf m = GraphNode (sourceKeyOf m) NodeSource [] 1
@@ -46,18 +48,14 @@ export sourceKeyOf : ClosureMod -> String
 sourceKeyOf m = addrOf ["source", m.cmPkgKey, m.cmName, strFromInt m.cmKey]
 
 -- | 源节点 + 接口节点的完整两级图。
-export ifaceGraphOf : List ClosureMod -> List GraphNode
-ifaceGraphOf mods = append (sourceNodesOf mods) (ifaceNodesOf mods)
+export ifaceGraphOf : ModuleGraph -> List GraphNode
+ifaceGraphOf graph = append (sourceNodesOf graph) (ifaceNodesOf graph)
 
-ifaceDepKey : List ClosureMod -> String -> String
-ifaceDepKey mods name =
-  case findMod mods name of
+ifaceDepKey : ModuleGraph -> String -> String
+ifaceDepKey graph name =
+  case lookupModuleGraph name graph of
     Just m => m.cmAddr
     Nothing => "ext:${name}"
-
-findMod : List ClosureMod -> String -> Maybe ClosureMod
-findMod [] _ = Nothing
-findMod (m :: rest) name = if m.cmName == name then Just m else findMod rest name
 
 -- | 接口节点的依赖方（「谁依赖我」）：每项是接口节点 key 与依赖它的接口节点 key 列表。
 -- 源摘要与 `ext:` 边不产生依赖方；没有依赖方的节点仍出现在结果里（空列表）。
