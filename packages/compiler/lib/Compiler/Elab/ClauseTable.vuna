@@ -1,0 +1,37 @@
+-- | 终止性 / 覆盖分析共用的函数名 → 子句表。内部布局与构造子不导出。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+import Compiler.Frontend.Ast
+
+export newtype ClauseTable : Type where
+  MkClauseTable : NameIndex.NameIndex (List (List Pat, Expr)) -> ClauseTable
+
+-- | 空子句表。
+export emptyClauseTable : ClauseTable
+emptyClauseTable = MkClauseTable NameIndex.empty
+
+-- | 同名覆盖插入。
+export clauseTableInsert : String -> List (List Pat, Expr) -> ClauseTable -> ClauseTable
+clauseTableInsert name clauses (MkClauseTable idx) =
+  MkClauseTable (NameIndex.insert name clauses idx)
+
+-- | 查表；缺失返回 Nothing。
+export clauseTableLookup : String -> ClauseTable -> Maybe (List (List Pat, Expr))
+clauseTableLookup name (MkClauseTable idx) = NameIndex.lookup name idx
+
+-- | 查表；缺失按空子句表处理（与旧的 `clausesOfDefTbl` 一致）。
+export clauseTableClauses : String -> ClauseTable -> List (List Pat, Expr)
+clauseTableClauses name tbl =
+  case clauseTableLookup name tbl of
+    Just cls => cls
+    Nothing => []
+
+-- | 成员判定。
+export clauseTableMember : String -> ClauseTable -> Bool
+clauseTableMember name (MkClauseTable idx) = NameIndex.member name idx
+
+-- | 从 (名字, 子句列表) 构造；同名保留首个（与 `HashMap.fromList` 同义）。
+export clauseTableFromList : List (String, List (List Pat, Expr)) -> ClauseTable
+clauseTableFromList entries = MkClauseTable (NameIndex.fromFoldable entries)
