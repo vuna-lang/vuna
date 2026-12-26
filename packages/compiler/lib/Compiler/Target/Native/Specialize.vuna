@@ -13,7 +13,7 @@
 -- 边界：只 import Base 与 `Ir.Model` / `Ir.Analysis`；不 import 编译器阶段与任何后端。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -188,10 +188,10 @@ tyKey1 (IrTyArrow row d c) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 d)
 -- ---------------------------------------------------------------
 -- | 一个实参是不是「静态已知的闭合函数值」，是则返回它的结构指纹（克隆去重用）。
 --   指纹见 `irKey`：同一个值（含克隆里被复制的同一份）指纹相同，结构不同则指纹不同。
-fnKeyOf : HashMap String IrDef -> Ir -> Maybe String
+fnKeyOf : NameIndex.NameIndex IrDef -> Ir -> Maybe String
 fnKeyOf tbl ir =
   case ir of
-    IrGlobal n => if HashMap.member n tbl then Just (irKey ir) else Nothing
+    IrGlobal n => if NameIndex.member n tbl then Just (irKey ir) else Nothing
     IrRt _s => Just (irKey ir)
     IrLam bs _ body => if isEmptyList (freeVarsIn (idsOf bs) body) then Just (irKey ir) else Nothing
     -- 已知顶层定义的**部分应用**（`mk k`）：把形参换成它之后，体里对形参的饱和应用
@@ -231,9 +231,9 @@ fnKeyOf tbl ir =
     IrConcatMany _ => Nothing
 
 -- | 顶层定义在 lowering 后的运行时 binder 数（部分应用判定用）。
-partialArity : HashMap String IrDef -> String -> Maybe Int
+partialArity : NameIndex.NameIndex IrDef -> String -> Maybe Int
 partialArity tbl n =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Just d =>
       let
         bs = runtimeBindersOf (irDefParams d)
@@ -309,14 +309,14 @@ runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
 -- | 定义名 -> 定义，首次出现者胜（与线性查找同义）；整轮只建一次表。
-defTblOf : List IrDef -> HashMap String IrDef
+defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
   foldl (
       \tbl, d =>
         let
           name = irDefName d
-        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
-    ) (HashMap.fromList []) defs
+        in if NameIndex.member name tbl then tbl else NameIndex.insert name d tbl
+    ) NameIndex.empty defs
 
 -- ---------------------------------------------------------------
 -- 形参：函数类型 + 在体里被当 head 应用
@@ -458,7 +458,7 @@ memStr x (y :: rest) = if x == y then True else memStr x rest
 -- ---------------------------------------------------------------
 record Sp where
   -- | 当前定义视图：已处理定义的体已就地更新，克隆创建时立即登记。
-  spTbl : HashMap String IrDef
+  spTbl : NameIndex.NameIndex IrDef
   -- | 已处理定义名（逆序）；最终按此顺序输出。
   spOrder : List String
   -- | 本轮新克隆、尚未处理的定义（按创建顺序）。
@@ -488,13 +488,13 @@ perDefBudget : Int
 perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
-firstSpecializable : List String -> HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
+firstSpecializable : List String -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
 firstSpecializable dictFams tbl rbs inner args =
   case firstSpecGo dictFams tbl rbs inner args of
     Just (b, a) => Just (indexOfBinder b rbs, b.irBinderId, a)
     Nothing => Nothing
 
-firstSpecGo : List String -> HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
+firstSpecGo : List String -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
 firstSpecGo _ _ [] _ _ = Nothing
 firstSpecGo _ _ _ _ [] = Nothing
 firstSpecGo dictFams tbl (b :: brest) inner (a :: arest) =
@@ -513,9 +513,9 @@ firstSpecGo dictFams tbl (b :: brest) inner (a :: arest) =
     Nothing => firstSpecGo dictFams tbl brest inner arest
 
 -- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是字典族构造子。
-isDictGlobalArg : List String -> HashMap String IrDef -> Ir -> Bool
+isDictGlobalArg : List String -> NameIndex.NameIndex IrDef -> Ir -> Bool
 isDictGlobalArg dictFams tbl (IrGlobal n) =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Just d =>
       case irDefBody d of
         Just body =>
@@ -548,7 +548,7 @@ indexOfId b (x :: rest) acc =
 -- | 处理一个调用点：能特化就返回克隆名与新状态。
 specializeCall : Sp -> String -> List Ir -> Maybe (String, Int, Sp)
 specializeCall st name args =
-  case HashMap.lookup name st.spTbl of
+  case NameIndex.lookup name st.spTbl of
     Nothing => Nothing
     Just d =>
       case d of
@@ -582,7 +582,7 @@ specializeCall st name args =
                            cloneArity = length (runtimeBindersOf bs) - 1
                            cloneDeps = depsWithBody (irDefDeps d) body2
                            clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 (irDefUnit d), recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
-                           st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
+                           st1 = { st | spTbl = NameIndex.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
                          in Just (cn, pos, st1)
 
 lookupClone : String -> List (String, String) -> Maybe String
@@ -745,7 +745,7 @@ drain fuel st (d :: rest) =
           st1 = secondOf p
           d2 = replaceDefBody d (firstOf p)
           pending = st1.spPending
-          st2 = { st1 | spTbl = HashMap.insert name d2 st1.spTbl, spOrder = name :: st1.spOrder, spPending = [] }
+          st2 = { st1 | spTbl = NameIndex.insert name d2 st1.spTbl, spOrder = name :: st1.spOrder, spPending = [] }
         in drain (fuel - 1) st2 (append rest pending)
 
 -- | 代入 / 改写会把新的 `IrGlobal`（字典 CAF、实例方法、克隆本身）带进体里；
@@ -763,7 +763,7 @@ finishSp st = orderDefs st (reverse st.spOrder)
 orderDefs : Sp -> List String -> List IrDef
 orderDefs _ [] = []
 orderDefs st (n :: rest) =
-  case HashMap.lookup n st.spTbl of
+  case NameIndex.lookup n st.spTbl of
     Just d => d :: orderDefs st rest
     Nothing => orderDefs st rest
 

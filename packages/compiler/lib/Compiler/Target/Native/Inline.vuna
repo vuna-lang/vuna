@@ -22,7 +22,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.Model
@@ -51,9 +51,9 @@ record Inl where
   inlNext : Int
   inlOut : List IrDef
   -- 被调方的静态事实：每个调用点只查表，不再线性扫定义表 + 重走被调方的体。
-  inlDefs : HashMap String IrDef
-  inlArity : HashMap String Int
-  inlOk : HashMap String Bool
+  inlDefs : NameIndex.NameIndex IrDef
+  inlArity : NameIndex.NameIndex Int
+  inlOk : NameIndex.NameIndex Bool
   -- 归因计数（`VUNA_OBS=3` 时打一条 counter）：节点访问量、调用点尝试与命中。
   inlNodes : Int
   inlHits : Int
@@ -66,11 +66,11 @@ record Inl where
 export inlineDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineDefs recNames defs =
   let
-    tbl = HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+    tbl = NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
     arities =
-      HashMap.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) (HashMap.fromList [])
+      NameIndex.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) NameIndex.empty
     oks =
-      HashMap.insertAll (map (\d => (irDefName d, inlinableBodyOfDef d)) defs) (HashMap.fromList [])
+      NameIndex.insertAll (map (\d => (irDefName d, inlinableBodyOfDef d)) defs) NameIndex.empty
     st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 recNames 10000 [] tbl arities oks 0 0 0) defs
     _ = obsCountAt 3 "native.inline.nodes" st.inlNodes
     _ = obsCountAt 3 "native.inline.hits" st.inlHits
@@ -354,9 +354,9 @@ tryInline _defs name args st =
   else if st.inlUsed >= inlineBudget then
     Nothing
   else
-    case HashMap.lookup name st.inlOk of
+    case NameIndex.lookup name st.inlOk of
       Just True =>
-        case HashMap.lookup name st.inlDefs of
+        case NameIndex.lookup name st.inlDefs of
           Just (IrDef@{ body, .. }) =>
             let
               rbs = runtimeBindersOf body.defParams
@@ -412,11 +412,11 @@ anyHasLamAltM (Just a) = hasLam a.irAltBody
 -- | 实参可以是平凡值、可重复求值的标量表达式、**同作用域内**的已知定义部分应用
 --   （`mk k`），或小标量 lambda。内联会把形参换成实参表达式；部分应用与 lambda 都留在
 --   调用方作用域里，不涉及捕获。
-allInlinableArg : HashMap String Int -> List Ir -> Bool
+allInlinableArg : NameIndex.NameIndex Int -> List Ir -> Bool
 allInlinableArg _ [] = True
 allInlinableArg tbl (a :: rest) = if inlinableArg tbl a then allInlinableArg tbl rest else False
 
-inlinableArg : HashMap String Int -> Ir -> Bool
+inlinableArg : NameIndex.NameIndex Int -> Ir -> Bool
 inlinableArg tbl (IrRtApp sym args) =
   (memStr (irRtSymText sym) scalarArgSyms || (isDivLike (irRtSymText sym) && divisorSafe args))
     && allInlinableArg tbl args
@@ -453,16 +453,16 @@ appArgs : Ir -> List Ir
 appArgs (IrApp _ f a) = a :: appArgs f
 appArgs _ = []
 
-defRuntimeArity : HashMap String Int -> String -> Maybe Int
+defRuntimeArity : NameIndex.NameIndex Int -> String -> Maybe Int
 defRuntimeArity tbl n =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Just ar => if ar >= 0 then Just ar else Nothing
     Nothing => Nothing
 
 -- | 定义表 → 运行时 arity 表（`-1` = 不是 lambda 体）。
-arityTblOf : List IrDef -> HashMap String Int
+arityTblOf : List IrDef -> NameIndex.NameIndex Int
 arityTblOf defs =
-  HashMap.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) (HashMap.fromList [])
+  NameIndex.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) NameIndex.empty
 
 -- | 可以安全重复求值的标量运行时符号。除法 / 取模只收「除数是非零字面量」的形状
 --   （其余形状会在运行时 trap，重复求值就改变了失败点的位置）。
@@ -692,14 +692,14 @@ isEmptyList [] = True
 isEmptyList (_ :: _) = False
 
 -- | 定义名 -> 定义，首次出现者胜（与线性查找同义）；一遍只建一次表。
-defTblOf : List IrDef -> HashMap String IrDef
+defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
   foldl (
       \tbl, d =>
         let
           name = irDefName d
-        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
-    ) (HashMap.fromList []) defs
+        in if NameIndex.member name tbl then tbl else NameIndex.insert name d tbl
+    ) NameIndex.empty defs
 
 memInt : Int -> List Int -> Bool
 memInt _ [] = False
@@ -726,7 +726,7 @@ record TInl where
   tiChanged : Bool
   tiOut : List IrDef
   -- | 定义名 -> 定义（尾内联的调用点查表）。
-  tiTbl : HashMap String IrDef
+  tiTbl : NameIndex.NameIndex IrDef
 
 export inlineTailDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineTailDefs recNames defs =
@@ -740,7 +740,7 @@ inlineTailDefs recNames defs =
         defs
   in (reverse st.tiOut, st.tiChanged)
 
-tailInlineOne : List String -> List (String, Int) -> HashMap String Int -> List IrDef -> TInl -> IrDef -> TInl
+tailInlineOne : List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> TInl -> IrDef -> TInl
 tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
   if not (memStr nm recNames) then
     { st | tiOut = IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span } :: st.tiOut }
@@ -751,7 +751,7 @@ tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, dep
     in { (secondOf p) | tiOut = d2 :: (secondOf p).tiOut }
 
 -- | 只沿尾位置递归：`IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
-tailRw : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Ir -> TInl -> (Ir, TInl)
+tailRw : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Ir -> TInl -> (Ir, TInl)
 tailRw fuel recNames order arities defs current meIdx ir st =
   if fuel <= 0 then
     (ir, st)
@@ -816,14 +816,14 @@ tailRw fuel recNames order arities defs current meIdx ir st =
         let p = tailRw (fuel - 1) recNames order arities defs current meIdx inner st
         in (IrAllocPlaced place (firstOf p), secondOf p)
 
-tailRwAltM : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
+tailRwAltM : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
 tailRwAltM _ _ _ _ _ _ _ Nothing st = (Nothing, st)
 tailRwAltM fuel recNames order arities defs current meIdx (Just alt) st =
   let
     p = tailRw fuel recNames order arities defs current meIdx alt.irAltBody st
   in (Just (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p)), secondOf p)
 
-tailRwAlts : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> List IrAlt -> TInl -> (List IrAlt, TInl)
+tailRwAlts : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> List IrAlt -> TInl -> (List IrAlt, TInl)
 tailRwAlts _ _ _ _ _ _ _ [] st = ([], st)
 tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
   let
@@ -831,12 +831,12 @@ tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
     pr = tailRwAlts fuel recNames order arities defs current meIdx rest (secondOf pa)
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf pa) :: firstOf pr, secondOf pr)
 
-tryTailInline : HashMap String Int -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
+tryTailInline : NameIndex.NameIndex Int -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
 tryTailInline arities _current name args st =
   if st.tiUsed >= tailInlineBudget then
     Nothing
   else
-    case HashMap.lookup name st.tiTbl of
+    case NameIndex.lookup name st.tiTbl of
       Nothing => Nothing
       Just (IrDef@{ body, initGuard = guard, .. }) =>
         if guard then
@@ -1587,7 +1587,7 @@ usesOutsideAltM id (Just (IrAlt _ _ body)) = usesOutsideLams id body
 export mergeTailIfs : List IrDef -> List IrDef
 mergeTailIfs defs = firstOf (mergeDefsGo (arityTblOf defs) defs 0)
 
-mergeDefsGo : HashMap String Int -> List IrDef -> Int -> (List IrDef, Int)
+mergeDefsGo : NameIndex.NameIndex Int -> List IrDef -> Int -> (List IrDef, Int)
 mergeDefsGo arities [] n = ([], n)
 mergeDefsGo arities (d :: rest) n =
   let
@@ -1595,13 +1595,13 @@ mergeDefsGo arities (d :: rest) n =
     q = mergeDefsGo arities rest (secondOf p)
   in (firstOf p :: firstOf q, secondOf q)
 
-mergeTailDef : HashMap String Int -> IrDef -> Int -> (IrDef, Int)
+mergeTailDef : NameIndex.NameIndex Int -> IrDef -> Int -> (IrDef, Int)
 mergeTailDef arities (IrDef@{ name = n, arity = a, deps, ty, body, recOk, initGuard = guard, span }) k =
   let
     p = mergeTailIr arities body.defExpr k
   in (IrDef@{ name = n, arity = a, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit), recOk, initGuard = guard, span }, secondOf p)
 
-mergeTailIr : HashMap String Int -> Ir -> Int -> (Ir, Int)
+mergeTailIr : NameIndex.NameIndex Int -> Ir -> Int -> (Ir, Int)
 mergeTailIr arities (IrLam bs rt inner) k =
   let
     p = mergeTailIr arities inner k
@@ -1618,15 +1618,15 @@ mergeTailIr _ ir k = (ir, k)
 
 -- | 尾位置上的调用形状：`IrApp` 任意应用，或零参 `IrGlobal` 调用（与旧尾标记
 --   pass 的覆盖一致）；其余 `IrGlobal` 是函数值而非调用，不能丢条件合并。
-isTailCallBranch : HashMap String Int -> Ir -> Bool
+isTailCallBranch : NameIndex.NameIndex Int -> Ir -> Bool
 isTailCallBranch _ (IrApp _ _ _) = True
 isTailCallBranch arities (IrGlobal g) =
-  case HashMap.lookup g arities of
+  case NameIndex.lookup g arities of
     Just 0 => True
     _ => False
 isTailCallBranch _ _ = False
 
-tryMergeTail : HashMap String Int -> Ir -> Ir -> Ir -> Int -> Maybe (Ir, Int)
+tryMergeTail : NameIndex.NameIndex Int -> Ir -> Ir -> Ir -> Int -> Maybe (Ir, Int)
 tryMergeTail arities c t e k =
   if isTailCallBranch arities t && isTailCallBranch arities e then
     case Analysis.flattenApp t of
