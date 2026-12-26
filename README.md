@@ -10,22 +10,24 @@ vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本
 ## 上手
 
 ```console
-nix develop                         # 开发 shell：stage0-vuna + native cc + 格式化
-nix run .# -- --version              # 默认 package 是 bootstrap.lock 钉住的 stage0 vuna
-scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
+nix develop                              # 开发 shell：stage0-vuna + native cc + 格式化
+nix develop -c stage0-vuna test <包目录> # 本地快速验证：stage0 跑包内测试
+nix run .# -- --version                  # 默认 package 是 bootstrap.lock 钉住的 stage0 vuna
+scripts/gate.sh local                    # 本地门禁：stage0 检查整个仓库
 ```
 
 ## 门禁
 
-| 场景 | 命令                                     | 要求                                                 |
-| ---- | ---------------------------------------- | ---------------------------------------------------- |
-| 本地 | `scripts/gate.sh local`                  | stage0（`bootstrap.lock` 锚点）`elab .` 通过         |
-| PR   | `scripts/gate.sh pr`（CI 自动）          | stage0→stage1→stage2，stage0 与 stage2 `elab .` 通过 |
-| 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `elab .` 通过            |
+| 场景 | 命令                                     | 要求                                                                             |
+| ---- | ---------------------------------------- | -------------------------------------------------------------------------------- |
+| 本地 | `scripts/gate.sh local`                  | stage0（`bootstrap.lock` 锚点）`elab .` 通过                                     |
+| PR   | `scripts/gate.sh pr`（CI 自动）          | stage0 测试与 stage0 / stage2 `elab .` 通过；stage2 经 stage0→stage1→stage2 构建 |
+| 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `elab .` 通过                                        |
 
-日常开发按目标行为验证后以本地门禁为准：能由类型保证的不写测试；类型保证不了的用所属包
-`vuna test` 单元测试；端到端暂时由自举链覆盖，不维护常驻冒烟目录。正负语料仅作短期过渡，
-需注明去向与删除条件（见 `docs/tooling.md`）。
+本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），不用 stage1 验证；
+收尾以本地门禁为准。能由类型保证的不写测试；类型保证不了的用所属包 `vuna test` 单元测试；
+端到端暂时由自举链覆盖，不维护常驻冒烟目录。正负语料仅作短期过渡，需注明去向与删除条件
+（见 `docs/tooling.md`）。
 PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历史。
 
 ## 目录

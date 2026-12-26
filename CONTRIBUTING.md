@@ -6,10 +6,10 @@
 nix develop
 # 在副 worktree 内
 git switch -c <type>/<slug> origin/main
-# 改代码；按需运行目标命令或 vuna test
+# 改代码；本地快速验证：nix develop -c stage0-vuna test <包目录>
 scripts/gate.sh local
 git rebase -i origin/main
-# 开 PR；CI 跑 scripts/gate.sh pr（stage0 与 stage2 check）
+# 开 PR；CI 并行跑 stage0 check / stage0-test / stage2 check
 ```
 
 - 提交信息：`type(scope): 中文描述`，一次提交做一件事。

@@ -54,7 +54,8 @@ Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `te
 # 本地：stage0 检查全仓
 scripts/gate.sh local
 
-# PR：stage0 → stage1 → stage2 构建，stage0 与 stage2 分别检查全仓（CI 并行跑 stage0 / stage2 job，verify / gate 聚合）
+# PR：stage0 检查 + stage0 测试 + stage0 → stage1 → stage2 构建 + stage2 检查
+# （CI 并行跑 stage0 / stage0-test / stage2 job，verify / gate 聚合）
 scripts/gate.sh pr
 
 # 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过
@@ -66,7 +67,8 @@ scripts/release/bootstrap.sh bootstrap
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物由
   release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
 - 全仓本地 / PR 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
-- 验证优先级：类型优先；类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链
+- 本地开发循环的快速验证用 stage0：`nix develop -c stage0-vuna test <包目录>`，不用 stage1
+  验证。验证优先级：类型优先；类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链
   覆盖，不设常驻冒烟目录。过渡语料规则见 `docs/tooling.md`。
 - 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
 - 格式化：`nix fmt`（treefmt，覆盖 nix / toml / shell / json / md / py）。

@@ -19,7 +19,8 @@
   含 `case.toml` 的夹具子树），不按包成员或入口/模块筛选。每个文件按最近 manifest 与
   `lib/`/`apps/`/`tests/`/匿名位置选择依赖上下文与检查模式；`[export].modules` 只决定跨包
   import 可见性，不是 `elab` 检查面。
-- 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；
+- 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；本地开发循环
+  的快速验证用 stage0 跑包内测试：`nix develop -c stage0-vuna test <包目录>`（不用 stage1 验证）。
   `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
 - 调试：
   - 运行时错误默认向 stderr 写首行 `vuna: runtime error: <原因>`（稳定契约），随后输出
@@ -36,9 +37,11 @@
   关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
   分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。
-- 测试：类型优先；类型保证不了的用所属包 `tests/` 下的 `vuna test` 单元测试。端到端暂时由
-  自举链覆盖，不设常驻冒烟目录。正负语料只作为短期过渡态，放在所属包 `tests/cases/`，仅用于
-  新旧语法兼容、新老编译器兼容、bug 修复验证或类型保证落地前的快速修复；写入时必须在
+- 测试：类型优先；类型保证不了的用所属包 `tests/` 下的 `vuna test` 单元测试。本地与 PR 都用
+  stage0 跑测试：本地用 `nix develop -c stage0-vuna test <包目录>`，PR 的 `verify / stage0-test`
+  跑 `test --all`。端到端暂时由自举链覆盖，不设常驻冒烟目录。正负语料只作为短期过渡态，
+  放在所属包 `tests/cases/`，仅用于新旧语法兼容、新老编译器兼容、bug 修复验证或类型保证
+  落地前的快速修复；写入时必须在
   `case.toml`（`#`）或 `.vuna`（`--`）注释里写明
   `CORPUS-TRANSITIONAL purpose=… destination=… remove-when=…`，条件触发时在同一改动里改成
   类型保证或单元测试，或删除。与版本 / 锚点绑定的兼容语料同时登记 `TODO.md`。
