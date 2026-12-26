@@ -10,8 +10,8 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
@@ -782,29 +782,29 @@ checkPlace decls scopes place =
 -- ---------------------------------------------------------------
 -- 目的地分配调用点校验
 -- ---------------------------------------------------------------
-defTblOfAlloc : List IrDef -> HashMap String IrDef
+defTblOfAlloc : List IrDef -> NameIndex.NameIndex IrDef
 defTblOfAlloc defs =
-  HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+  NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
 
 runtimeBindersOfAlloc : List IrBinder -> List IrBinder
 runtimeBindersOfAlloc [] = []
 runtimeBindersOfAlloc (b :: rest) =
   if b.irBinderErased then runtimeBindersOfAlloc rest else b :: runtimeBindersOfAlloc rest
 
-runtimeArityOfAllocDef : HashMap String IrDef -> String -> Int
+runtimeArityOfAllocDef : NameIndex.NameIndex IrDef -> String -> Int
 runtimeArityOfAllocDef tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just d => length (runtimeBindersOfAlloc (irDefParams d))
     Nothing => -1
 
 checkDestCallSiteDefs : List IrDef -> Check Int
 checkDestCallSiteDefs defs =
   let
-    destDefs = Alloc.destinationDefNames defs
+    destDefs = Alloc.destinationDefNameSet defs
     tbl = defTblOfAlloc defs
   in checkDestCallSiteDefsGo destDefs tbl defs
 
-checkDestCallSiteDefsGo : List String -> HashMap String IrDef -> List IrDef -> Check Int
+checkDestCallSiteDefsGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrDef -> Check Int
 checkDestCallSiteDefsGo _ _ [] = OkC 0
 checkDestCallSiteDefsGo destDefs tbl (d :: rest) =
   let body = (irDefBodyParts d).defExpr in
@@ -812,7 +812,7 @@ checkDestCallSiteDefsGo destDefs tbl (d :: rest) =
     (checkDestCallSites destDefs tbl (64 + 8 * irSize body) False body)
     (\_ => checkDestCallSiteDefsGo destDefs tbl rest)
 
-checkDestCallSites : List String -> HashMap String IrDef -> Int -> Bool -> Ir -> Check Int
+checkDestCallSites : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Int -> Bool -> Ir -> Check Int
 checkDestCallSites destDefs tbl fuel inScope ir =
   if fuel <= 0 then
     icInternal "destination call-site validation fuel exhausted"
@@ -825,7 +825,7 @@ checkDestCallSites destDefs tbl fuel inScope ir =
           args = secondOf p
         in case head of
              IrGlobal name =>
-               if memDest name destDefs then
+               if NameSet.member name destDefs then
                  if not inScope then
                    icInternal "destination function `${name}` called outside an enclosing scope"
                  else if length args /= runtimeArityOfAllocDef tbl name then
@@ -841,7 +841,7 @@ checkDestCallSites destDefs tbl fuel inScope ir =
                  (checkDestCallSites destDefs tbl (fuel - 1) inScope head)
                  (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope args)
       IrGlobal name =>
-        if memDest name destDefs then
+        if NameSet.member name destDefs then
           icInternal "destination function `${name}` referenced as a value"
         else
           OkC 0
@@ -852,7 +852,7 @@ checkDestCallSites destDefs tbl fuel inScope ir =
       _ =>
         checkDestCallList destDefs tbl (fuel - 1) inScope (irChildren ir)
 
-checkDestCallList : List String -> HashMap String IrDef -> Int -> Bool -> List Ir -> Check Int
+checkDestCallList : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Int -> Bool -> List Ir -> Check Int
 checkDestCallList _ _ fuel _ [] = OkC 0
 checkDestCallList destDefs tbl fuel inScope (x :: rest) =
   if fuel <= 0 then
@@ -862,6 +862,3 @@ checkDestCallList destDefs tbl fuel inScope (x :: rest) =
       (checkDestCallSites destDefs tbl (fuel - 1) inScope x)
       (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope rest)
 
-memDest : String -> List String -> Bool
-memDest _ [] = False
-memDest x (y :: rest) = if x == y then True else memDest x rest
