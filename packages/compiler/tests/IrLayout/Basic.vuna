@@ -1,0 +1,377 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Ir.Model
+import Compiler.Ir.Layout as Layout
+import Compiler.Ir.Kinds as Kinds
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+pointDecl : IrTyDecl
+pointDecl =
+  IrRecordDecl@{
+    name = "Point",
+    arity = 2,
+    fields = [(0, "x"), (1, "y")],
+    tys = [IrTyInt, IrTyInt]
+  }
+
+pointTy : IrTy
+pointTy = IrTyData "Point" []
+
+nominalPointDecl : IrTyDecl
+nominalPointDecl = IrUnboxedDecl "NominalPoint" 0 pointTy
+
+nominalPointTy : IrTy
+nominalPointTy = IrTyData "NominalPoint" []
+
+ageDecl : IrTyDecl
+ageDecl = IrUnboxedDecl "Age" 0 IrTyInt
+
+ageTy : IrTy
+ageTy = IrTyData "Age" []
+
+wrapDecl : IrTyDecl
+wrapDecl = IrUnboxedDecl "Wrap" 1 (IrTyVar 0)
+
+innerDecl : IrTyDecl
+innerDecl =
+  IrRecordDecl@{
+    name = "Inner",
+    arity = 2,
+    fields = [(0, "name"), (1, "n")],
+    tys = [IrTyStr, IrTyInt]
+  }
+
+innerTy : IrTy
+innerTy = IrTyData "Inner" []
+
+outerDecl : IrTyDecl
+outerDecl =
+  IrRecordDecl@{
+    name = "Outer",
+    arity = 2,
+    fields = [(0, "inner"), (1, "flag")],
+    tys = [innerTy, IrTyBool]
+  }
+
+outerTy : IrTy
+outerTy = IrTyData "Outer" []
+
+pairDecl : IrTyDecl
+pairDecl =
+  IrRecordDecl@{
+    name = "Pair",
+    arity = 2,
+    fields = [(0, "fst"), (1, "snd")],
+    tys = [IrTyVar 0, IrTyVar 1]
+  }
+
+hasFnDecl : IrTyDecl
+hasFnDecl =
+  IrRecordDecl@{
+    name = "HasFn",
+    arity = 1,
+    fields = [(0, "fn")],
+    tys = [IrTyArrow emptyIrRow IrTyInt IrTyInt]
+  }
+
+hasBoxDecl : IrTyDecl
+hasBoxDecl =
+  IrRecordDecl@{
+    name = "HasBox",
+    arity = 1,
+    fields = [(0, "box")],
+    tys = [IrTyBoxed]
+  }
+
+hasOpaqueDecl : IrTyDecl
+hasOpaqueDecl =
+  IrRecordDecl@{
+    name = "HasOpaque",
+    arity = 1,
+    fields = [(0, "opaque")],
+    tys = [IrTyOpaque]
+  }
+
+emptyDecl : IrTyDecl
+emptyDecl =
+  IrRecordDecl@{
+    name = "Empty",
+    arity = 0,
+    fields = [],
+    tys = []
+  }
+
+recDecl : IrTyDecl
+recDecl =
+  IrRecordDecl@{
+    name = "Rec",
+    arity = 1,
+    fields = [(0, "next")],
+    tys = [IrTyData "Rec" []]
+  }
+
+variantDecl : IrTyDecl
+variantDecl = IrVariantDecl "Choice" 0 [("A", []), ("B", [IrTyInt])]
+
+isScalarElem : Layout.IrElemLayout -> Bool
+isScalarElem Layout.IrElemScalar = True
+isScalarElem _ = False
+
+isPtrElem : Layout.IrElemLayout -> Bool
+isPtrElem Layout.IrElemPtr = True
+isPtrElem _ = False
+
+fallbackOf : Layout.IrElemLayout -> Maybe Layout.IrLayoutFallback
+fallbackOf (Layout.IrElemFallback r) = Just r
+fallbackOf _ = Nothing
+
+inlineOf : Layout.IrElemLayout -> Maybe Layout.IrProductLayout
+inlineOf (Layout.IrElemInline p) = Just p
+inlineOf _ = Nothing
+
+isFieldNestedReason : Layout.IrLayoutFallback -> Int -> Layout.IrLayoutFallback -> Bool
+isFieldNestedReason (Layout.IrFallbackField i r) wantIndex wantReason =
+  i == wantIndex && sameFallback r wantReason
+isFieldNestedReason _ _ _ = False
+
+sameFallback : Layout.IrLayoutFallback -> Layout.IrLayoutFallback -> Bool
+sameFallback Layout.IrFallbackMissing Layout.IrFallbackMissing = True
+sameFallback Layout.IrFallbackTypeVar Layout.IrFallbackTypeVar = True
+sameFallback Layout.IrFallbackOpaque Layout.IrFallbackOpaque = True
+sameFallback Layout.IrFallbackErased Layout.IrFallbackErased = True
+sameFallback Layout.IrFallbackClosureField Layout.IrFallbackClosureField = True
+sameFallback Layout.IrFallbackRecursive Layout.IrFallbackRecursive = True
+sameFallback Layout.IrFallbackDepth Layout.IrFallbackDepth = True
+sameFallback Layout.IrFallbackEmptyProduct Layout.IrFallbackEmptyProduct = True
+sameFallback Layout.IrFallbackUnknownFamily Layout.IrFallbackUnknownFamily = True
+sameFallback (Layout.IrFallbackField i r) (Layout.IrFallbackField j s) =
+  i == j && sameFallback r s
+sameFallback _ _ = False
+
+-- | @name primitive-and-pointer
+export case_primitive_pointer : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_primitive_pointer () =
+  let
+    decls = ([pointDecl, ageDecl] : List IrTyDecl)
+    intL = Layout.irTyLayoutOf decls (Just IrTyInt)
+    boolL = Layout.irTyLayoutOf decls (Just IrTyBool)
+    strL = Layout.irTyLayoutOf decls (Just IrTyStr)
+    floatL = Layout.irTyLayoutOf decls (Just IrTyFloat)
+    arrL = Layout.irTyLayoutOf decls (Just (IrTyArray IrTyInt))
+    refL = Layout.irTyLayoutOf decls (Just (IrTyRef IrTyInt))
+    fnL = Layout.irTyLayoutOf decls (Just (IrTyArrow emptyIrRow IrTyInt IrTyInt))
+    boxedL = Layout.irTyLayoutOf decls (Just IrTyBoxed)
+    varL = Layout.irTyLayoutOf decls (Just (IrTyVar 0))
+    opaqueL = Layout.irTyLayoutOf decls (Just IrTyOpaque)
+    missingL = Layout.irTyLayoutOf decls Nothing
+    ageL = Layout.irTyLayoutOf decls (Just ageTy)
+    _ = checkCase "int-scalar" (isScalarElem intL.irTyElemLayout && Layout.irElemSize intL.irTyElemLayout == 8 && Layout.irElemLeaf intL.irTyElemLayout) "Int is an 8-byte scalar"
+    _ = checkCase "bool-scalar" (isScalarElem boolL.irTyElemLayout && Layout.irElemLeaf boolL.irTyElemLayout) "Bool is scalar"
+    _ = checkCase "ptr-classes" (isPtrElem strL.irTyElemLayout && isPtrElem floatL.irTyElemLayout && isPtrElem arrL.irTyElemLayout && isPtrElem refL.irTyElemLayout && isPtrElem fnL.irTyElemLayout && isPtrElem boxedL.irTyElemLayout) "pointer classes are pointer words"
+    _ = checkCase "ptr-not-leaf" (not (Layout.irElemLeaf strL.irTyElemLayout) && Layout.irElemPtrOffsets strL.irTyElemLayout == ([0] : List Int)) "pointer slots expose ptr map"
+    _ = checkCase "newtype-scalar" (isScalarElem ageL.irTyElemLayout && ageL.irTyValueClass == Layout.IrVInt) "newtype scalar is transparent"
+    _ = checkCase "unknown-reasons" (fallbackReasonsOk varL missingL opaqueL) "unknowns keep explicit fallback reasons"
+  in MkUnit
+
+fallbackReasonsOk : Layout.IrTyLayout -> Layout.IrTyLayout -> Layout.IrTyLayout -> Bool
+fallbackReasonsOk varL missingL opaqueL =
+  case fallbackOf varL.irTyElemLayout of
+    Just r1 => case fallbackOf missingL.irTyElemLayout of
+      Just r2 => case fallbackOf opaqueL.irTyElemLayout of
+        Just r3 =>
+          sameFallback r1 Layout.IrFallbackTypeVar
+            && sameFallback r2 Layout.IrFallbackMissing
+            && sameFallback r3 Layout.IrFallbackOpaque
+        Nothing => False
+      Nothing => False
+    Nothing => False
+
+-- | @name closed-product-layout
+export case_closed_product : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closed_product () =
+  let
+    decls = ([pointDecl, nominalPointDecl] : List IrTyDecl)
+    l = Layout.irTyLayoutOf decls (Just pointTy)
+    nl = Layout.irTyLayoutOf decls (Just nominalPointTy)
+    p = inlineOf l.irTyElemLayout
+    _ = checkCase "point-value-class" (l.irTyValueClass == Layout.IrVProduct) "record standalone value is boxed pointer class"
+    _ = checkCase "point-inline" (isPointProduct p) "Point has inline product layout"
+    _ = checkCase "nominal-transparent"
+        (case inlineOf nl.irTyElemLayout of
+           Just np => isPointProduct (Just np) && np.irProductFamily == "Point"
+           Nothing => False)
+        "nominal record resolves transparently to Struct product"
+    _ = checkCase "boxed-offsets" (Layout.irBoxedRecordFieldOffset 0 == 0 && Layout.irBoxedRecordFieldOffset 1 == 8 && Layout.irBoxedVariantFieldOffset 0 == 8) "boxed object offsets come from layout module"
+    _ = checkCase "well-formed" (Layout.irElemWellFormed l.irTyElemLayout) "computed product geometry is well-formed"
+  in MkUnit
+
+isPointProduct : Maybe Layout.IrProductLayout -> Bool
+isPointProduct Nothing = False
+isPointProduct (Just p) =
+  p.irProductFamily == "Point"
+    && p.irProductSize == 16
+    && p.irProductAlign == 8
+    && p.irProductStride == 16
+    && p.irProductLeaf
+    && p.irProductPtrOffsets == ([] : List Int)
+    && fieldOffsetsOk p.irProductFields
+
+fieldOffsetsOk : List Layout.IrFieldLayout -> Bool
+fieldOffsetsOk [] = False
+fieldOffsetsOk (f :: rest) =
+  case rest of
+    [] => f.irFieldName == "y" && f.irFieldIndex == 1 && f.irFieldOffset == 8
+    _ => f.irFieldName == "x" && f.irFieldIndex == 0 && f.irFieldOffset == 0 && fieldOffsetsOk rest
+
+-- | @name mixed-and-nested-product
+export case_mixed_nested : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_mixed_nested () =
+  let
+    decls = ([pointDecl, innerDecl, outerDecl, pairDecl] : List IrTyDecl)
+    innerL = Layout.irTyLayoutOf decls (Just innerTy)
+    outerL = Layout.irTyLayoutOf decls (Just outerTy)
+    pairTy = IrTyData "Pair" [IrTyInt, IrTyData "Pair" [IrTyInt, IrTyInt]]
+    pairL = Layout.irTyLayoutOf decls (Just pairTy)
+    _ = checkCase "mixed" (isInnerLayout innerL.irTyElemLayout) "mixed scalar+pointer product has ptr slot"
+    _ = checkCase "nested" (isOuterLayout outerL.irTyElemLayout) "nested inline product flattens offsets and ptr map"
+    _ = checkCase "fusion-direct" (Layout.irElemFieldOffset outerL.irTyElemLayout "flag" == Just 16) "field fusion offset"
+    _ = checkCase "fusion-nested" (Layout.irElemFieldPathOffset outerL.irTyElemLayout ["inner", "n"] == Just 8) "nested path fusion offset"
+    _ = checkCase "same-family-nested-not-recursive" (isInlineOk pairL.irTyElemLayout) "finite nesting of same generic family is not a cycle"
+    _ = checkCase "boundary" (isBoundaryInline outerL.irTyElemLayout && isBoundaryWord (Layout.irElemLayoutOfTy decls (Just IrTyInt))) "boundary contract categories"
+  in MkUnit
+
+isInnerLayout : Layout.IrElemLayout -> Bool
+isInnerLayout e =
+  case inlineOf e of
+    Nothing => False
+    Just p =>
+      p.irProductSize == 16
+        && p.irProductStride == 16
+        && not p.irProductLeaf
+        && p.irProductPtrOffsets == ([0] : List Int)
+
+isOuterLayout : Layout.IrElemLayout -> Bool
+isOuterLayout e =
+  case inlineOf e of
+    Nothing => False
+    Just p =>
+      p.irProductSize == 24
+        && p.irProductStride == 24
+        && not p.irProductLeaf
+        && p.irProductPtrOffsets == ([0] : List Int)
+        && fieldOffsetsPairOk p.irProductFields
+
+fieldOffsetsPairOk : List Layout.IrFieldLayout -> Bool
+fieldOffsetsPairOk (a :: b :: []) =
+  a.irFieldName == "inner"
+    && a.irFieldOffset == 0
+    && b.irFieldName == "flag"
+    && b.irFieldOffset == 16
+fieldOffsetsPairOk _ = False
+
+isInlineOk : Layout.IrElemLayout -> Bool
+isInlineOk e = case inlineOf e of
+  Just p => p.irProductSize == 24 && p.irProductPtrOffsets == ([] : List Int) && p.irProductLeaf && Layout.irElemWellFormed e
+  Nothing => False
+
+isBoundaryInline : Layout.IrElemLayout -> Bool
+isBoundaryInline e =
+  case Layout.irElemBoundary e of
+    Layout.IrBoundaryInline _ => True
+    _ => False
+
+isBoundaryWord : Layout.IrElemLayout -> Bool
+isBoundaryWord e =
+  case Layout.irElemBoundary e of
+    Layout.IrBoundaryWord => True
+    _ => False
+
+-- | @name explicit-fallbacks
+export case_fallbacks : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_fallbacks () =
+  let
+    decls = ([pointDecl, wrapDecl, hasFnDecl, hasBoxDecl, hasOpaqueDecl, emptyDecl, recDecl, variantDecl] : List IrTyDecl)
+    wrapStr = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [IrTyStr]))
+    wrapProduct = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [pointTy]))
+    wrapVar = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [IrTyVar 0]))
+    fnL = Layout.irTyLayoutOf decls (Just (IrTyData "HasFn" []))
+    boxL = Layout.irTyLayoutOf decls (Just (IrTyData "HasBox" []))
+    opaqueL = Layout.irTyLayoutOf decls (Just (IrTyData "HasOpaque" []))
+    emptyL = Layout.irTyLayoutOf decls (Just (IrTyData "Empty" []))
+    recL = Layout.irTyLayoutOf decls (Just (IrTyData "Rec" []))
+    variantL = Layout.irTyLayoutOf decls (Just (IrTyData "Choice" []))
+    _ = checkCase "wrap-str" (isPtrElem wrapStr.irTyElemLayout && wrapStr.irTyValueClass == Layout.IrVStr) "generic transparent wrapper instantiates pointer"
+    _ = checkCase "wrap-product" (isPointProduct (inlineOf wrapProduct.irTyElemLayout) || isTransparentWrapProduct wrapProduct.irTyElemLayout) "generic transparent wrapper instantiates product"
+    _ = checkCase "wrap-var" (case fallbackOf wrapVar.irTyElemLayout of
+      Just r => sameFallback r Layout.IrFallbackTypeVar
+      Nothing => False) "unresolved generic type falls back explicitly"
+    _ = checkCase "closure-field" (hasNestedReason fnL.irTyElemLayout 0 Layout.IrFallbackClosureField) "closure field rejects inline"
+    _ = checkCase "boxed-field" (hasNestedReason boxL.irTyElemLayout 0 Layout.IrFallbackErased) "erased field rejects inline"
+    _ = checkCase "opaque-field" (hasNestedReason opaqueL.irTyElemLayout 0 Layout.IrFallbackOpaque) "opaque field rejects inline"
+    _ = checkCase "empty-product" (case fallbackOf emptyL.irTyElemLayout of
+      Just r => sameFallback r Layout.IrFallbackEmptyProduct
+      Nothing => False) "empty product falls back"
+    _ = checkCase "recursive-product" (hasNestedReason recL.irTyElemLayout 0 Layout.IrFallbackRecursive) "recursive product falls back explicitly"
+    _ = checkCase "variant-pointer" (isPtrElem variantL.irTyElemLayout && variantL.irTyValueClass == Layout.IrVVariant) "variant stays pointer class"
+    _ = checkCase "fallback-boundary" (isBoundaryFallback fnL.irTyElemLayout) "fallback has explicit boundary"
+  in MkUnit
+
+isTransparentWrapProduct : Layout.IrElemLayout -> Bool
+isTransparentWrapProduct (Layout.IrElemInline p) = p.irProductFamily == "Point"
+isTransparentWrapProduct _ = False
+
+hasNestedReason : Layout.IrElemLayout -> Int -> Layout.IrLayoutFallback -> Bool
+hasNestedReason e idx reason =
+  case fallbackOf e of
+    Just r => isFieldNestedReason r idx reason
+    Nothing => False
+
+isBoundaryFallback : Layout.IrElemLayout -> Bool
+isBoundaryFallback e =
+  case Layout.irElemBoundary e of
+    Layout.IrBoundaryFallback _ => True
+    _ => False
+
+kindCode : Kinds.IrKind -> Int
+kindCode Kinds.KInt = 0
+kindCode Kinds.KFloat = 1
+kindCode Kinds.KBool = 2
+kindCode Kinds.KStr = 3
+kindCode Kinds.KRef = 4
+kindCode Kinds.KOpaque = 5
+kindCode Kinds.KMissing = 6
+kindCode Kinds.KVar = 7
+kindCode Kinds.KSymbol = 8
+
+sameKindAs : Kinds.IrKind -> Kinds.IrKind -> Bool
+sameKindAs actual expected = kindCode actual == kindCode expected
+
+-- | @name kinds-projection
+export case_kinds : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_kinds () =
+  let
+    decls = ([pointDecl, ageDecl, variantDecl] : List IrTyDecl)
+    _ = checkCase "int" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyInt)) Kinds.KInt) "Int kind"
+    _ = checkCase "float" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyFloat)) Kinds.KFloat) "Float kind preserved"
+    _ = checkCase "age" (sameKindAs (Kinds.irKindOfTy decls (Just ageTy)) Kinds.KInt) "unboxed newtype projects field kind"
+    _ = checkCase "record" (sameKindAs (Kinds.irKindOfTy decls (Just pointTy)) Kinds.KRef) "record standalone value is pointer kind"
+    _ = checkCase "variant" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyData "Choice" []))) Kinds.KRef) "variant kind"
+    _ = checkCase "var" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyVar 0))) Kinds.KVar) "var kind"
+    _ = checkCase "opaque" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyOpaque)) Kinds.KOpaque) "opaque kind"
+    _ = checkCase "missing" (sameKindAs (Kinds.irKindOfTy decls Nothing) Kinds.KMissing) "missing kind"
+  in MkUnit
+
+-- | @name geometry-validation
+export case_geometry_validation : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_geometry_validation () =
+  let
+    badField = Layout.IrFieldLayout "x" 0 4 IrTyInt Layout.IrElemScalar
+    badProduct = Layout.IrProductLayout "Bad" [badField] 8 8 8 [] True
+    _ = checkCase "reject-unaligned" (not (Layout.irElemWellFormed (Layout.IrElemInline badProduct))) "misaligned field offset rejected"
+    _ = checkCase "accept-fallback" (Layout.irElemWellFormed (Layout.IrElemFallback Layout.IrFallbackClosureField)) "fallback is explicit valid layout"
+  in MkUnit
