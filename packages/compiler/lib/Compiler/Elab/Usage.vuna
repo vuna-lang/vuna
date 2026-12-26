@@ -11,7 +11,6 @@
 -- 类型级定义的 body 是类型，不参与用量检查（由 `isTypeLayerSignature` 判定）。
 
 import Base
-import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import qualified Base.Data.Vec as Vec
 import Compiler.Common.Check

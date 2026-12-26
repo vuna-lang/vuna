@@ -20,7 +20,7 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.RuntimeSym
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
@@ -1204,9 +1204,9 @@ typeHasIoAction (IArrow@{ row, cod, .. }) = rowRefHasIo row || typeHasIoAction c
 typeHasIoAction _ = False
 
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。
-intrinsicTbl : HashMap String Intrinsic
+intrinsicTbl : NameIndex.NameIndex Intrinsic
 intrinsicTbl =
-  HashMap.insertAll (map (\i => (intrinsicName i, i)) allIntrinsics) (HashMap.fromList [])
+  NameIndex.insertAll (map (\i => (intrinsicName i, i)) allIntrinsics) NameIndex.empty
 
 -- | Prelude `io` 原语层公开声明名 → 隐藏宿主叶子。
 -- 普通用户不能命名这些 Prelude 名（Loader 只对第一方包放行），源码层签名在
@@ -1254,21 +1254,21 @@ ioPrimitiveAliasPairs =
     ("Prelude.Internal.Io.ioWait", "@vuna@io@wait")
   ]
 
-ioPrimitiveAliasTbl : HashMap String String
+ioPrimitiveAliasTbl : NameIndex.NameIndex String
 ioPrimitiveAliasTbl =
-  HashMap.insertAll (map (\p => (firstOf p, secondOf p)) ioPrimitiveAliasPairs) (HashMap.fromList [])
+  NameIndex.insertAll (map (\p => (firstOf p, secondOf p)) ioPrimitiveAliasPairs) NameIndex.empty
 
 isIoPrimitiveAliasName : String -> Bool
-isIoPrimitiveAliasName name = HashMap.member name ioPrimitiveAliasTbl
+isIoPrimitiveAliasName name = NameIndex.member name ioPrimitiveAliasTbl
 
--- | 按名字查内建声明（内部用 `HashMap` 表）；内部 `bi_*` 名也能查到。
+-- | 按名字查内建声明（内部用名字索引）；内部 `bi_*` 名也能查到。
 export findIntrinsic : String -> Maybe Intrinsic
 findIntrinsic name =
-  case HashMap.lookup name intrinsicTbl of
+  case NameIndex.lookup name intrinsicTbl of
     Just i => Just i
     Nothing =>
-      case HashMap.lookup name ioPrimitiveAliasTbl of
-        Just hidden => HashMap.lookup hidden intrinsicTbl
+      case NameIndex.lookup name ioPrimitiveAliasTbl of
+        Just hidden => NameIndex.lookup hidden intrinsicTbl
         Nothing => Nothing
 
 -- | 名字是否是**对用户源码可见**的内建（内部 `bi_*` 返回 `False`）。

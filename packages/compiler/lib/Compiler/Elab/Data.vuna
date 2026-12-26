@@ -2,7 +2,6 @@
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
 
 import Base
-import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Core.Term

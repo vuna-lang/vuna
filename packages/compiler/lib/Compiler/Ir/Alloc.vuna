@@ -8,7 +8,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Scope as Scope
@@ -40,9 +40,9 @@ anyTrue : List Bool -> Bool
 anyTrue [] = False
 anyTrue (b :: rest) = b || anyTrue rest
 
-defTblOf : List IrDef -> HashMap String IrDef
+defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
-  HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+  NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
 
 -- ---------------------------------------------------------------
 -- 构造子是否产生普通对象分配
@@ -126,7 +126,7 @@ taintBindersByTys decls tys tainted (b :: rest) =
 -- 污点检查：跟踪被跟踪指针的使用是否逃出作用域
 -- ---------------------------------------------------------------
 -- 返回 (所有使用安全, 表达式结果是否仍携带该指针)。
-checkExpr : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> Ir -> (Bool, Bool)
+checkExpr : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> Ir -> (Bool, Bool)
 checkExpr decls tbl fuel visited tainted ir =
   if fuel <= 0 then
     (False, False)
@@ -198,7 +198,7 @@ projScalar : List IrTyDecl -> Maybe IrTy -> Bool
 projScalar decls (Just ty) = isScalarTy decls ty
 projScalar _ Nothing = False
 
-checkApp : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> Ir -> (Bool, Bool)
+checkApp : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> Ir -> (Bool, Bool)
 checkApp decls tbl fuel visited tainted ir =
   let
     p = flattenAppQ ir
@@ -215,7 +215,7 @@ checkApp decls tbl fuel visited tainted ir =
            in if secondOf pa then
                 (False, False)
               else
-                case HashMap.lookup name tbl of
+                case NameIndex.lookup name tbl of
                   Nothing => (False, False)
                   Just d =>
                     let
@@ -245,12 +245,12 @@ flattenAppTyped (IrApp ty f a) =
   let p = flattenAppTyped f in (firstOf p, append (secondOf p) [(ty, a)])
 flattenAppTyped x = (x, [])
 
-paramTaintsOk : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> String -> Int -> List Bool -> Bool
+paramTaintsOk : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> String -> Int -> List Bool -> Bool
 paramTaintsOk decls tbl _ _ _ _ [] = True
 paramTaintsOk decls tbl fuel visited name i (t :: rest) =
   (not t || paramSafe decls tbl fuel visited name i) && paramTaintsOk decls tbl fuel visited name (i + 1) rest
 
-paramSafe : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> String -> Int -> Bool
+paramSafe : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> String -> Int -> Bool
 paramSafe decls tbl fuel visited name idx =
   if fuel <= 0 then
     False
@@ -260,7 +260,7 @@ paramSafe decls tbl fuel visited name idx =
     in if memStr key visited then
          False
        else
-         case HashMap.lookup name tbl of
+         case NameIndex.lookup name tbl of
            Nothing => False
            Just d =>
              let rbs = runtimeBindersOf (irDefParams d) in
@@ -283,30 +283,30 @@ usesTainted fuel tainted ir =
       IrVar b => memInt b.irBinderId tainted
       _ => anyTrue (map (usesTainted (fuel - 1) tainted) (irChildren ir))
 
-checkList : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> List Ir -> (Bool, Bool)
+checkList : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> List Ir -> (Bool, Bool)
 checkList decls tbl fuel visited tainted xs =
   checkListGo decls tbl fuel visited tainted xs True False
 
-checkListGo : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> List Ir -> Bool -> Bool -> (Bool, Bool)
+checkListGo : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> List Ir -> Bool -> Bool -> (Bool, Bool)
 checkListGo _ _ _ _ _ [] safe taint = (safe, taint)
 checkListGo decls tbl fuel visited tainted (x :: rest) safe taint =
   let
     p = checkExpr decls tbl (fuel - 1) visited tainted x
   in checkListGo decls tbl (fuel - 1) visited tainted rest (safe && firstOf p) (taint || secondOf p)
 
-allTaints : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> List Ir -> List Bool
+allTaints : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> List Ir -> List Bool
 allTaints _ _ _ _ _ [] = []
 allTaints decls tbl fuel visited tainted (x :: rest) =
   secondOf (checkExpr decls tbl fuel visited tainted x) :: allTaints decls tbl fuel visited tainted rest
 
-checkFields : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> List (String, Ir) -> (Bool, Bool)
+checkFields : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> List (String, Ir) -> (Bool, Bool)
 checkFields _ _ _ _ _ [] = (True, False)
 checkFields decls tbl fuel visited tainted (p :: rest) =
   let a = checkExpr decls tbl (fuel - 1) visited tainted (secondOf p) in
   let b = checkFields decls tbl (fuel - 1) visited tainted rest in
   (firstOf a && firstOf b, secondOf a || secondOf b)
 
-checkAlts : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
+checkAlts : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
 checkAlts _ _ _ _ _ _ _ [] = (True, False)
 checkAlts decls tbl fuel visited tainted scrutTy scrutTainted (alt :: rest) =
   let
@@ -315,7 +315,7 @@ checkAlts decls tbl fuel visited tainted scrutTy scrutTainted (alt :: rest) =
     pr = checkAlts decls tbl (fuel - 1) visited tainted scrutTy scrutTainted rest
   in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
 
-checkAltM : List IrTyDecl -> HashMap String IrDef -> Int -> List String -> List Int -> Maybe IrAlt -> (Bool, Bool)
+checkAltM : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> List String -> List Int -> Maybe IrAlt -> (Bool, Bool)
 checkAltM _ _ _ _ _ Nothing = (True, False)
 checkAltM decls tbl fuel visited tainted (Just alt) =
   checkExpr decls tbl (fuel - 1) visited tainted alt.irAltBody
@@ -325,7 +325,7 @@ checkAltM decls tbl fuel visited tainted (Just alt) =
 -- ---------------------------------------------------------------
 record PlanCtx where
   pcDecls : List IrTyDecl
-  pcTbl : HashMap String IrDef
+  pcTbl : NameIndex.NameIndex IrDef
   pcScope : Maybe Int
   pcAllow : Bool
 
@@ -492,12 +492,12 @@ planCallParts fuel ctx name idx (part :: rest) =
 -- ---------------------------------------------------------------
 -- 作用域标记与定义入口
 -- ---------------------------------------------------------------
-planDefBody : List IrTyDecl -> HashMap String IrDef -> Ir -> Ir
+planDefBody : List IrTyDecl -> NameIndex.NameIndex IrDef -> Ir -> Ir
 planDefBody decls tbl body =
   let ctx = PlanCtx decls tbl Nothing False in
   planExpr (96 + 12 * irSize body) ctx body
 
-planDef : List IrTyDecl -> HashMap String IrDef -> IrDef -> IrDef
+planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> IrDef -> IrDef
 planDef decls tbl (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     expr = planDefBody decls tbl body.defExpr
