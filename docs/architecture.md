@@ -157,3 +157,7 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 默认 devShell 提供上一版钉住的 `stage0-vuna` 与工具链；当前源码的 `vuna` 由
 `scripts/dev/dev-loop.sh` / `nix build .#src-vuna` 按需构建。
+
+所有权、借用、内联可变存储与非 GC 生命周期的设计契约见 `docs/ownership.md`。`Ir.Layout` 同时
+提供旧 boxed 路径与 flat 内联查询（含 tag + 最大 payload 的 sum 布局与构造子指针图）；普通
+record/data/闭包的全局单字值 ABI 与数组 packed 表示本阶段不变。
