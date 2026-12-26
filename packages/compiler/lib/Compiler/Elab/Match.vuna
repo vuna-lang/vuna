@@ -16,6 +16,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Elab.Coverage
 import Compiler.Common.ErrorCatalog
@@ -388,7 +389,7 @@ ctorColumn ln table clauses pos restParams fbSp fuel =
 familyOfCtor : List (String, Bool, List (String, Int)) -> String -> Maybe (Bool, List (String, Int))
 familyOfCtor [] ctor = Nothing
 familyOfCtor ((famName, judged, entries) :: rest) ctor =
-  if memName ctor (map firstOf entries) then Just (judged, entries) else familyOfCtor rest ctor
+  if NameSet.member ctor (NameSet.fromFoldable (map firstOf entries)) then Just (judged, entries) else familyOfCtor rest ctor
 
 familyOfHead : LangNames -> List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
 familyOfHead ln table h =
@@ -411,16 +412,15 @@ overloadFamily ln table h =
         Just e =>
           case e of
             (_nm, _j, ctors) =>
-              if anyIn (map firstOf ctors) targets then
+              if anyIn (NameSet.fromFoldable (map firstOf ctors)) targets then
                 Just ctors
               else
                 uniqueTargetFamily table targets
         Nothing => uniqueTargetFamily table targets
 
-anyIn : List String -> List String -> Bool
-anyIn [] _ = False
-anyIn (_ :: _) [] = False
-anyIn names (t :: rest) = if memName t names then True else anyIn names rest
+anyIn : NameSet.NameSet -> List String -> Bool
+anyIn _ [] = False
+anyIn names (t :: rest) = if NameSet.member t names then True else anyIn names rest
 
 uniqueTargetFamily : List (String, Bool, List (String, Int)) -> List String -> Maybe (List (String, Int))
 uniqueTargetFamily table targets = uniqueTargetFamilyGo table targets Nothing
@@ -614,7 +614,7 @@ renameExprF fuel oldName newName e =
       EInt n sp => EInt n sp
       EStr s sp => EStr s sp
       EFloat raw sp => EFloat raw sp
-      ELam names body sp => ELam names (renameExprUnlessF (fuel - 1) oldName newName (map firstOf names) body) sp
+      ELam names body sp => ELam names (renameExprUnlessF (fuel - 1) oldName newName (NameSet.fromFoldable (map firstOf names)) body) sp
       EApp fn args sp => EApp (renameExprF (fuel - 1) oldName newName fn) (map (renameExprF (fuel - 1) oldName newName) args) sp
       EArrow@{ name = nm, implicit, qty, row, dom, cod, ref = sp } =>
         EArrow@{
@@ -623,13 +623,13 @@ renameExprF fuel oldName newName e =
           qty,
           row = (case row of
                    Nothing => Nothing
-                   Just r => Just (renameExprUnlessF (fuel - 1) oldName newName [nm] r)),
+                   Just r => Just (renameExprUnlessF (fuel - 1) oldName newName (NameSet.insert nm NameSet.empty) r)),
           dom = renameExprF (fuel - 1) oldName newName dom,
-          cod = renameExprUnlessF (fuel - 1) oldName newName [nm] cod,
+          cod = renameExprUnlessF (fuel - 1) oldName newName (NameSet.insert nm NameSet.empty) cod,
           ref = sp
         }
       ECtorFieldGroup fields cod sp => ECtorFieldGroup (map (renameFieldValueF (fuel - 1) oldName newName) fields) (renameExprF (fuel - 1) oldName newName cod) sp
-      ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds = map (renameBindF (fuel - 1) oldName newName) binds, body = renameExprUnlessF (fuel - 1) oldName newName (bindNames binds) body, rec = rec_, ref = sp }
+      ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds = map (renameBindF (fuel - 1) oldName newName) binds, body = renameExprUnlessF (fuel - 1) oldName newName (NameSet.fromFoldable (bindNames binds)) body, rec = rec_, ref = sp }
       ECase scrut alts sp => ECase (renameExprF (fuel - 1) oldName newName scrut) (map (renameAltF (fuel - 1) oldName newName) alts) sp
       EIf@{ cond = c, thenBranch = t, elseBranch = e2, ref = sp } => EIf@{ cond = renameExprF (fuel - 1) oldName newName c, thenBranch = renameExprF (fuel - 1) oldName newName t, elseBranch = renameExprF (fuel - 1) oldName newName e2, ref = sp }
       EField b f sp => EField (renameExprF (fuel - 1) oldName newName b) f sp
@@ -649,9 +649,9 @@ renameInterpPartsF fuel oldName newName (p :: rest) =
       IPHole (renameExprF (fuel - 1) oldName newName e)
         :: renameInterpPartsF (fuel - 1) oldName newName rest
 
-renameExprUnlessF : Int -> String -> String -> List String -> Expr -> Expr
+renameExprUnlessF : Int -> String -> String -> NameSet.NameSet -> Expr -> Expr
 renameExprUnlessF fuel oldName newName names body =
-  if memName oldName names then body else renameExprF (fuel - 1) oldName newName body
+  if NameSet.member oldName names then body else renameExprF (fuel - 1) oldName newName body
 
 renameBindF : Int -> String -> String -> Binding -> Binding
 renameBindF fuel oldName newName b =
@@ -678,7 +678,7 @@ renameLocalClauseF fuel oldName newName clause =
         (fuel - 1)
         oldName
         newName
-        (concatMap patNamesOf clause.lcPats)
+        (NameSet.fromFoldable (concatMap patNamesOf clause.lcPats))
         clause.lcBody
   }
 
@@ -699,7 +699,7 @@ patNamesOf (PRecord rn fields sp) = concatMap (\f => patNamesOf (secondOf f)) fi
 renameAltF : Int -> String -> String -> Alt -> Alt
 renameAltF fuel oldName newName alt =
   { alt
-    | altBody = renameExprUnlessF (fuel - 1) oldName newName (patNamesOf alt.altPat) alt.altBody
+    | altBody = renameExprUnlessF (fuel - 1) oldName newName (NameSet.fromFoldable (patNamesOf alt.altPat)) alt.altBody
   }
 
 -- 该列出现构造子：每个构造子一组。
@@ -727,7 +727,8 @@ matrixHeads : LangNames -> List (List Pat, Expr) -> List String
 matrixHeads ln clauses =
   let
     heads = ctorHeads clauses
-  in if memName (natZeroCtor ln) heads || memName (natSuccCtor ln) heads then
+    headSet = NameSet.fromFoldable heads
+  in if NameSet.member (natZeroCtor ln) headSet || NameSet.member (natSuccCtor ln) headSet then
     nubNames $ append heads $ natPatHeads ln clauses
   else
     heads

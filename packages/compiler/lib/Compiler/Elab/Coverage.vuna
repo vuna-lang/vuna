@@ -33,6 +33,7 @@ import Base
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast
@@ -270,21 +271,32 @@ sentinelCtorIn ctors h =
 
 -- | 重载标记的候选 target 里属于本族的那一个；没有则无法在本族内规范化。
 firstTargetIn : List (String, Int) -> List String -> Maybe String
-firstTargetIn ctors [] = Nothing
-firstTargetIn ctors (t :: rest) =
-  if memName t (map firstOf ctors) then Just t else firstTargetIn ctors rest
+firstTargetIn ctors targets =
+  let names = NameSet.fromFoldable (map firstOf ctors)
+  in firstTargetInGo names targets
+
+firstTargetInGo : NameSet.NameSet -> List String -> Maybe String
+firstTargetInGo names [] = Nothing
+firstTargetInGo names (t :: rest) =
+  if NameSet.member t names then Just t else firstTargetInGo names rest
 
 findShortCtor : List (String, Int) -> List String -> Maybe String
-findShortCtor [] shorts = Nothing
-findShortCtor (p :: rest) shorts =
-  if memName (ctorShortName (firstOf p)) shorts then Just (firstOf p) else findShortCtor rest shorts
+findShortCtor ctors shorts =
+  let shortSet = NameSet.fromFoldable shorts
+  in findShortCtorGo ctors shortSet
+
+findShortCtorGo : List (String, Int) -> NameSet.NameSet -> Maybe String
+findShortCtorGo [] shorts = Nothing
+findShortCtorGo (p :: rest) shorts =
+  if NameSet.member (ctorShortName (firstOf p)) shorts then Just (firstOf p) else findShortCtorGo rest shorts
 
 -- 构造子尝试顺序：本列没出现的在前（见证更具体），已出现的在后。
 orderedCtors : List (String, Int) -> List String -> List (String, Int)
 orderedCtors ctors heads =
-  append
-    (filter (\e => not (memName (firstOf e) heads)) ctors)
-    (filter (\e => memName (firstOf e) heads) ctors)
+  let headSet = NameSet.fromFoldable heads
+  in append
+    (filter (\e => not (NameSet.member (firstOf e) headSet)) ctors)
+    (filter (\e => NameSet.member (firstOf e) headSet) ctors)
 
 takePats : Int -> List Pat -> List Pat
 takePats n xs =
@@ -469,15 +481,15 @@ clauseCoverRootReach ln ctors reachable table fuel rows qsRest =
   case ctorHeadsOf rows of
     [] => clauseCover ln table fuel (defaultRows rows) qsRest
     heads =>
-      case filterReachable reachable ctors of
+      case filterReachable (NameSet.fromFoldable reachable) ctors of
         [] => CoverUnknown
         liveCtors =>
           clauseCoverCtorsGo ln table fuel (orderedCtors liveCtors heads) rows qsRest CoverProved
 
-filterReachable : List String -> List (String, Int) -> List (String, Int)
+filterReachable : NameSet.NameSet -> List (String, Int) -> List (String, Int)
 filterReachable reachable [] = []
 filterReachable reachable (e :: rest) =
-  if memName (firstOf e) reachable then
+  if NameSet.member (firstOf e) reachable then
     e :: filterReachable reachable rest
   else
     filterReachable reachable rest
