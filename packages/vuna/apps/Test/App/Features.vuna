@@ -6,11 +6,12 @@
 
 import Base
 import Base.Data.List as List
-import qualified Test.Schedule as Schedule
+import qualified Compiler.Common.NameSet as NameSet
+import qualified Apps.Test.App.CostTable as CostTable
 
 -- | 解析 `id<TAB><ms>` 耗时表；格式不对的行跳过。
-export parseCosts : String -> List (String, Int)
-parseCosts text = mapMaybe parseCostLine (lines text)
+export parseCosts : String -> CostTable.CostTable
+parseCosts text = CostTable.costTableFromPairs (mapMaybe parseCostLine (lines text))
 
 -- | 内部：一行耗时；第二个字段不是数字时按 100（与 runner 的 `parseCostLine` 一致）。
 parseCostLine : String -> Maybe (String, Int)
@@ -36,17 +37,19 @@ parseDigits (c :: rest) acc seen =
 
 -- | 耗时表里的 stale 选择器（case 已删除）：`owner/family/` 只要还有 case 落在该前缀下
 -- 就不算 stale，精确 id 按存在性判断。
-export staleCostIds : List (String, Int) -> List String -> List String
+export staleCostIds : CostTable.CostTable -> List String -> List String
 staleCostIds costs names =
-  map firstOf (filter (\pair => not (costSelectorLive names (firstOf pair))) costs)
+  let
+    nameSet = NameSet.fromFoldable names
+  in map firstOf (filter (\pair => not (costSelectorLive nameSet names (firstOf pair))) (CostTable.costTableToPairs costs))
 
 -- | 内部：耗时表的 selector 是否仍有用例（family 前缀 / 精确 id 两种形态）。
-costSelectorLive : List String -> String -> Bool
-costSelectorLive names selector =
+costSelectorLive : NameSet.NameSet -> List String -> String -> Bool
+costSelectorLive nameSet names selector =
   if endsWith "/" selector then
     anyOf (\id => startsWith selector id) names
   else
-    memName selector names
+    NameSet.member selector nameSet
 
 -- | 内部：谓词在列表上是否存在命中。
 anyOf : (a -> Bool) -> List a -> Bool
@@ -54,5 +57,5 @@ anyOf _ [] = False
 anyOf pred (x :: rest) = if pred x then True else anyOf pred rest
 
 -- | 耗时表未覆盖的 case：既没有精确行，也没有所属 family 的默认值。
-export unweightedCases : List (String, Int) -> List String -> List String
-unweightedCases costs names = filter (\id => not (isJust (Schedule.lookupCost costs id))) names
+export unweightedCases : CostTable.CostTable -> List String -> List String
+unweightedCases costs names = filter (\id => not (isJust (CostTable.lookupCost costs id))) names

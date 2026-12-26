@@ -10,6 +10,7 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Diagnostic
 import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Matrix as Matrix
@@ -33,7 +34,7 @@ matrixLayerOf = Matrix.layerOf
 export goldenBody : {s : Type} -> VEnv.Env -> MutRef s Session -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 goldenBody env sess timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
-    inInterpCompile = memName caseName env.envInterpCompile
+    inInterpCompile = NameSet.member caseName env.envInterpCompile
     wantInterpA = wantInterp && env.envExec /= "compile" && not inInterpCompile
     wantCompileA =
       if env.envVerifyCompile then wantCompile else if wantInterpA then False else wantCompile
