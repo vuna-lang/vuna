@@ -2630,6 +2630,16 @@ genFloatLit st bits =
 nativeFuelOfBody : Ir -> Int
 nativeFuelOfBody body = 64 + 16 * irSize body
 
+-- | 函数体 / 闭包体根的代码生成结果；结果位置只能经 `genBody` 进入。
+record BodyCode where
+  bcInstrs : List Instr
+  bcSt : FGen
+
+-- | 结果位置根入口（定义体与真正生成闭包函数的 λ 体）：结果可以被尾跳。
+genBody : Int -> FGen -> Ir -> NRes BodyCode
+genBody fuel st ir =
+  nbind (genExprAt fuel st True ir) (\p => NOk (BodyCode (firstOf p) (secondOf p)))
+
 -- | 值位置生成：结果留在 `rax`，任何调用都正常返回。
 genExpr : Int -> FGen -> Ir -> NRes (List Instr, FGen)
 genExpr fuel st ir = genExprAt fuel st False ir
@@ -4318,11 +4328,11 @@ genLamValue fuel st isTail bs body =
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
               \bp =>
-                nbind (genExprAt (fuel - 1) (secondOf bp) True body) (
+                nbind (genBody (fuel - 1) (secondOf bp) body) (
                     \q =>
                       let
-                        stF = secondOf q
-                        lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
+                        stF = q.bcSt
+                        lamBody = append (firstOf cp) $ append (firstOf bp) $ q.bcInstrs
                         lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
                         frame = firstOf lamRegs
                         lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
@@ -5185,13 +5195,13 @@ loopAlignLimit = 16
 alignSmallLoop : List Instr -> List Instr
 alignSmallLoop body = if length body <= loopAlignLimit then [(IOp (IAlign 4))] else []
 
-genLoopBody : Int -> FGen -> Ir -> String -> LocalLabel -> NRes (List Instr, FGen)
+genLoopBody : Int -> FGen -> Ir -> String -> LocalLabel -> NRes BodyCode
 genLoopBody fuel st inner name loopLabel =
   case loopRotateOf name inner of
-    Nothing => genExprAt fuel st True inner
+    Nothing => genBody fuel st inner
     Just rot =>
       case condBranch st rot.lrCond of
-        Nothing => genExprAt fuel st True inner
+        Nothing => genBody fuel st inner
         Just cb =>
           let
             lbP = freshLabel st
@@ -5202,20 +5212,22 @@ genLoopBody fuel st inner name loopLabel =
             st2 = secondOf lcP
             bodySt =
               if rot.lrBodyIsElse then withElse st2 st rot.lrCond else withThen st2 rot.lrCond
-          in nbind (genExprAt (fuel - 1) bodySt True rot.lrBody) (
+          in nbind (genBody (fuel - 1) bodySt rot.lrBody) (
               \pb =>
                 let
                   bodyInstrs =
-                    case dropLastSelfJump loopLabel (firstOf pb) of
+                    case dropLastSelfJump loopLabel pb.bcInstrs of
                       Just is => is
-                      Nothing => firstOf pb
-                  exitBase = { (secondOf pb) | fgRanges = st.fgRanges }
+                      Nothing => pb.bcInstrs
+                  pbSt = pb.bcSt
+                  exitBase = { pbSt | fgRanges = st.fgRanges }
                   exitSt = if rot.lrBodyIsElse then withThen exitBase rot.lrCond else withElse exitBase st rot.lrCond
-                in nbind (genExprAt (fuel - 1) exitSt True rot.lrExit) (
+                in nbind (genBody (fuel - 1) exitSt rot.lrExit) (
                     \pe =>
                       let
-                        body = append [(IOp (IJmp lc))] $ append (alignSmallLoop bodyInstrs) $ append [(IOp (ILabel lb))] $ append bodyInstrs $ append [(IOp (ILabel lc))] $ append (firstOf cb) $ append [(IOp (IJcc (secondOf cb) lb))] $ firstOf pe
-                      in NOk (body, { (secondOf pe) | fgRanges = st.fgRanges })
+                        body = append [(IOp (IJmp lc))] $ append (alignSmallLoop bodyInstrs) $ append [(IOp (ILabel lb))] $ append bodyInstrs $ append [(IOp (ILabel lc))] $ append (firstOf cb) $ append [(IOp (IJcc (secondOf cb) lb))] $ pe.bcInstrs
+                        peSt = pe.bcSt
+                      in NOk (BodyCode body { peSt | fgRanges = st.fgRanges })
                   )
             )
 
@@ -5287,11 +5299,11 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
         nameSuffix
         0 []
   in if arity == 0 then
-    nbind (genExprAt (nativeFuelOfBody body) st0 True body) (
+    nbind (genBody (nativeFuelOfBody body) st0 body) (
         \p =>
           let
-            st1 = secondOf p
-            promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole $ firstOf p
+            st1 = p.bcSt
+            promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole p.bcInstrs
             frame = firstOf promoted
             core = secondOf promoted
             raw = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup core
@@ -5367,26 +5379,26 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
               stLoop = { stC | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = paramSlots, fgSelfBinds = rbs, fgTmc = tmcCtx, fgHeap = heapCtx, fgHeapCalls = [] }
               bodyGen =
                 case tmcCtx of
-                  Just _ => genExprAt (nativeFuelOfBody body) stLoop True body
+                  Just _ => genBody (nativeFuelOfBody body) stLoop body
                   Nothing =>
                     case heapCtx of
-                      Just _ => genExprAt (nativeFuelOfBody body) stLoop True body
+                      Just _ => genBody (nativeFuelOfBody body) stLoop body
                       Nothing => genLoopBody (nativeFuelOfBody body) stLoop body name loopLabel
             in nbind bodyGen (
                 \q =>
                   let
-                    st1 = secondOf q
+                    st1 = q.bcSt
                     ownSlots = natToInt st1.fgFrame.frSlots
                   in case heapCtx of
                        Just hctx =>
                          let
-                           liveM = liveOutsAtCalls (firstOf q)
+                           liveM = liveOutsAtCalls q.bcInstrs
                            calls = enrichHeapCalls ownSlots liveM st1.fgHeapCalls
                            totalSlots =
                              case padSlotsM of
                                Just n => if n > ownSlots then n else ownSlots
                                Nothing => ownSlots
-                         in nbind (heapExpandInstrs hctx calls (firstOf q)) (
+                         in nbind (heapExpandInstrs hctx calls q.bcInstrs) (
                              \expanded =>
                                let
                                  bodyAll = append (firstOf bp) $ append (heapInitInstrs hidden) $ append (alignSmallLoop expanded) $ append [(IOp (ILabel loopLabel))] $ append expanded (heapReturnInstrs hctx)
@@ -5406,9 +5418,9 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
                                Just ctx =>
                                  let
                                    fin = tmcFinalizeInstrs st1 ctx
-                                 in (append (firstOf q) (firstOf fin), secondOf fin)
-                               Nothing => (firstOf q, st1)
-                           body0 = append (firstOf bp) $ append (tmcZeroInstrs tmcCtx) $ append (alignSmallLoop (firstOf q)) $ append [(IOp (ILabel loopLabel))] bodyInstrs
+                                 in (append q.bcInstrs (firstOf fin), secondOf fin)
+                               Nothing => (q.bcInstrs, st1)
+                           body0 = append (firstOf bp) $ append (tmcZeroInstrs tmcCtx) $ append (alignSmallLoop q.bcInstrs) $ append [(IOp (ILabel loopLabel))] bodyInstrs
                            -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
                            bodySpill = spillReloadFloatRegs stF.fgFrame.frSpills body0
                            promoted = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole bodySpill
