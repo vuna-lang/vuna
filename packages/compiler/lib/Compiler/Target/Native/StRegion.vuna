@@ -524,6 +524,113 @@ checkBinderSafe tbl binderId body =
   in firstOf r && not (secondOf r)
 
 -- ---------------------------------------------------------------
+-- MutRef 标量替换判定
+-- ---------------------------------------------------------------
+-- | 句柄引用是否是直接 binder 变量（允许擦除 cast 包裹）。
+isMrefBinderVar : Int -> Ir -> Bool
+isMrefBinderVar id (IrVar b) = b.irBinderId == id
+isMrefBinderVar id (IrCast _ _ inner) = isMrefBinderVar id inner
+isMrefBinderVar _ _ = False
+
+-- | 把 `IrRtApp` / `IrApp (IrRt sym)` 规范化成「运行时符号 + 实参」。
+rtAppPartsOf : Ir -> Maybe (IrRtSym, List Ir)
+rtAppPartsOf (IrRtApp sym args) = Just (sym, args)
+rtAppPartsOf ir@(IrApp _ _ _) =
+  let
+    p = Analysis.flattenApp ir
+    head = firstOf p
+    args = secondOf p
+  in case head of
+      IrRt sym => Just (sym, args)
+      _ => Nothing
+rtAppPartsOf _ = Nothing
+
+scalarArgsOk : Int -> Int -> List Ir -> Bool
+scalarArgsOk _ _ [] = True
+scalarArgsOk fuel id (x :: rest) =
+  scalarExprOk (fuel - 1) id x && scalarArgsOk (fuel - 1) id rest
+
+scalarRtAppOk : Int -> Int -> IrRtSym -> List Ir -> Bool
+scalarRtAppOk fuel id sym args =
+  case sym of
+    RtC RtPrimMrefReadSt =>
+      case args of
+        [cell] => isMrefBinderVar id cell
+        _ => False
+    RtC RtPrimMrefWriteSt =>
+      case args of
+        [cell, val] => isMrefBinderVar id cell && scalarExprOk (fuel - 1) id val
+        _ => False
+    _ => scalarArgsOk fuel id args
+
+scalarAltOk : Int -> Int -> IrAlt -> Bool
+scalarAltOk fuel id alt = scalarExprOk (fuel - 1) id alt.irAltBody
+
+scalarAltsOk : Int -> Int -> List IrAlt -> Bool
+scalarAltsOk _ _ [] = True
+scalarAltsOk fuel id (a :: rest) = scalarAltOk (fuel - 1) id a && scalarAltsOk (fuel - 1) id rest
+
+scalarAltMOk : Int -> Int -> Maybe IrAlt -> Bool
+scalarAltMOk _ _ Nothing = True
+scalarAltMOk fuel id (Just a) = scalarAltOk fuel id a
+
+scalarFieldsOk : Int -> Int -> List (String, Ir) -> Bool
+scalarFieldsOk _ _ [] = True
+scalarFieldsOk fuel id (p :: rest) =
+  scalarExprOk (fuel - 1) id (secondOf p) && scalarFieldsOk (fuel - 1) id rest
+
+scalarNamedOk : Int -> Int -> List Ir -> Bool
+scalarNamedOk _ _ [] = True
+scalarNamedOk fuel id (x :: rest) =
+  scalarExprOk (fuel - 1) id x && scalarNamedOk (fuel - 1) id rest
+
+-- | 不逃逸的句柄 binder 能否在同一函数内标量替换：所有出现都只能是
+--   `mrefReadSt` / `mrefWriteSt` 的单元实参（写值里可以继续有读/写），不能进闭包、
+--   别名 let、构造子或其它调用实参。
+scalarExprOk : Int -> Int -> Ir -> Bool
+scalarExprOk fuel id ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrVar b => b.irBinderId /= id
+      IrGlobal _ => True
+      IrRt _ => True
+      IrInt _ => True
+      IrStr _ => True
+      IrBool _ => True
+      IrFloatLit _ => True
+      IrCast _ _ inner => scalarExprOk (fuel - 1) id inner
+      IrRtApp sym args => scalarRtAppOk (fuel - 1) id sym args
+      IrApp _ _ _ =>
+        case rtAppPartsOf ir of
+          Just (sym, args) => scalarRtAppOk (fuel - 1) id sym args
+          Nothing =>
+            case ir of
+              IrApp _ f a => scalarExprOk (fuel - 1) id f && scalarExprOk (fuel - 1) id a
+              _ => False
+      IrLam _ _ body => not (usesTainted (fuel - 1) [id] body)
+      IrLet _ scrut body => scalarExprOk (fuel - 1) id scrut && scalarExprOk (fuel - 1) id body
+      IrIf c t e => scalarExprOk (fuel - 1) id c && scalarExprOk (fuel - 1) id t && scalarExprOk (fuel - 1) id e
+      IrCase@{ scrut, alts, .. } =>
+        scalarExprOk (fuel - 1) id scrut && scalarAltsOk (fuel - 1) id alts
+      IrNatCase@{ scrut, zero, succ, catch, .. } =>
+        scalarExprOk (fuel - 1) id scrut
+          && scalarAltMOk (fuel - 1) id zero
+          && scalarAltMOk (fuel - 1) id succ
+          && scalarAltMOk (fuel - 1) id catch
+      IrCtor@{ args, .. } => scalarNamedOk (fuel - 1) id args
+      IrProj@{ base, .. } => scalarExprOk (fuel - 1) id base
+      IrRecUpd@{ base, fields, .. } =>
+        scalarExprOk (fuel - 1) id base && scalarFieldsOk (fuel - 1) id fields
+      IrConcatMany parts => scalarNamedOk (fuel - 1) id parts
+
+-- | 该 `MutRef` binder 的 let body 是否满足标量替换条件。
+export mrefScalarizable : Int -> Ir -> Bool
+mrefScalarizable binderId body =
+  scalarExprOk (128 + 8 * irSize body) binderId body
+
+-- ---------------------------------------------------------------
 -- 分配点重写
 -- ---------------------------------------------------------------
 data AllocSite : Type where
