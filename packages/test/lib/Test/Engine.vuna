@@ -394,22 +394,17 @@ listEmpty : List a -> Bool
 listEmpty [] = True
 listEmpty _ = False
 
--- | 内部：任一 tag 命中。
-hasAnyTag : List String -> List String -> Bool
-hasAnyTag [] _ = False
-hasAnyTag (t :: rest) tags = if memName t tags then True else hasAnyTag rest tags
-
 -- | 内部：case 是否命中任一矩阵模式。
 matchesMatrixLabel : List String -> Case -> Bool
-matchesMatrixLabel patterns c = anyLabelPattern patterns (caseLabelsOf c)
+matchesMatrixLabel patterns c = anyLabelPattern patterns (SelectorSet.fromFoldable (caseLabelsOf c))
 
 -- | 内部：`--matrix` 模式命中标签表：`layer:<层>` 精确匹配层次标签，其余匹配 `matrix:<分类>`。
-anyLabelPattern : List String -> List String -> Bool
+anyLabelPattern : List String -> SelectorSet.SelectorSet -> Bool
 anyLabelPattern [] _ = False
 anyLabelPattern (pat :: rest) labels =
   if startsWith "layer:" pat then
-    if memName pat labels then True else anyLabelPattern rest labels
-  else if memName ("matrix:" ++ pat) labels then
+    if SelectorSet.member pat labels then True else anyLabelPattern rest labels
+  else if SelectorSet.member ("matrix:" ++ pat) labels then
     True
   else
     anyLabelPattern rest labels

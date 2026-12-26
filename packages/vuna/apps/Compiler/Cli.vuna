@@ -12,6 +12,7 @@
 
 import Base
 import Compiler.Common.EffectCompat
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Modules
@@ -222,7 +223,7 @@ flushSarif code o =
   else if o.optDiagFormat == "json" then
     if o.optWithSources then
         let
-          sources = sourcePairsEff $ reverse $ collectLabelFiles shown []
+          sources = sourcePairsEff $ NameSet.toList (collectLabelFiles shown NameSet.empty)
           _ = print (renderJsonListWithSources o.optDiagLang shown sources ++ "\n")
         in code
       else
@@ -382,22 +383,18 @@ stripWithSources ("--with-sources" :: rest) = stripWithSources rest
 stripWithSources (arg :: rest) = arg :: stripWithSources rest
 
 -- JSON 的 source 身份：收集诊断引用的文件并附内容摘要（--with-sources）。
-collectLabelFiles : List Diagnostic -> List String -> List String
+collectLabelFiles : List Diagnostic -> NameSet.NameSet -> NameSet.NameSet
 collectLabelFiles [] acc = acc
 collectLabelFiles (d :: rest) acc = collectLabelFiles rest (labelFiles d.diagLabels acc)
 
-labelFiles : List Label -> List String -> List String
+labelFiles : List Label -> NameSet.NameSet -> NameSet.NameSet
 labelFiles [] acc = acc
 labelFiles (l :: rest) acc =
   labelFiles rest (
       case l.labelSpan of
         Nothing => acc
-        Just sp => if sp.spanFile == "" || memStr sp.spanFile acc then acc else sp.spanFile :: acc
+        Just sp => if sp.spanFile == "" then acc else NameSet.insert sp.spanFile acc
     )
-
-memStr : String -> List String -> Bool
-memStr s [] = False
-memStr s (x :: rest) = if s == x then True else memStr s rest
 
 -- 源身份：文件 + 内容摘要 + 最近祖先包的包名 + 包相对路径 + 模块名。
 lastSlashGo : List Int -> Int -> Int -> Int
@@ -1597,18 +1594,18 @@ loadSuppressions (path :: rest) acc =
 
 -- | warning 诊断涉及的唯一文件表。
 warningFiles : List Diagnostic -> List String
-warningFiles ds = warningFilesGo ds []
+warningFiles ds = NameSet.toList (warningFilesGo ds NameSet.empty)
 
 -- | `warningFiles` 的累加实现。
-warningFilesGo : List Diagnostic -> List String -> List String
-warningFilesGo [] acc = reverse acc
+warningFilesGo : List Diagnostic -> NameSet.NameSet -> NameSet.NameSet
+warningFilesGo [] acc = acc
 warningFilesGo (d :: rest) acc =
   if not (isWarnCode d.diagCode) then
     warningFilesGo rest acc
   else
     case diagSpan d of
       Nothing => warningFilesGo rest acc
-      Just sp => if memName sp.spanFile acc then warningFilesGo rest acc else warningFilesGo rest (sp.spanFile :: acc)
+      Just sp => if NameSet.member sp.spanFile acc then warningFilesGo rest acc else warningFilesGo rest (NameSet.insert sp.spanFile acc)
 
 -- | 诊断的首个主 span。
 diagSpan : Diagnostic -> Maybe Span
