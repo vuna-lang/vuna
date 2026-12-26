@@ -1,0 +1,131 @@
+-- Compiler.Ir.Mut：`Mut a` 的 flat focus/更新目标解析（编译期事实）。
+--
+-- 本模块不执行更新，也不决定运行时表示；它只把“record 字段 / sum 构造子 / 位置字段”
+-- 路径解析成布局偏移与必须满足的 tag guard，供 Elab/Lowering 生成擦除式 update intent。
+-- 指针槽（`Ref`）是路径终点：目标本身可以替换，但不能继续穿过它深入。
+--
+-- 边界：只 import `Ir.Model` 与 `Ir.Layout`；不依赖 Elab/Core/后端。
+
+import Base
+import Base.Data.List
+import Compiler.Ir.Model
+import Compiler.Ir.Layout as Layout
+
+-- | 一条 focus 路径步骤：record 字段名、位置字段、或进入某个 sum 构造子。
+export data IrMutPathStep(..) : Type where
+  IrMutField : String -> IrMutPathStep
+  IrMutPos : Int -> IrMutPathStep
+  IrMutCtor : String -> IrMutPathStep
+
+-- | 解析结果的目标类别：字段位置（可写值）或 tag 位置（零字段构造子切换）。
+export data IrMutPlaceKind(..) : Type where
+  IrMutPlaceField : IrMutPlaceKind
+  IrMutPlaceTag : IrMutPlaceKind
+
+-- | 进入 sum 构造子时必须在运行期检查的 tag。
+export record IrMutTagGuard(..) where
+  irMutGuardOffset : Int
+  irMutGuardTag : Int
+
+-- | 解析后的 place：绝对偏移（相对 Mut 元素基址）、目标布局、可选字段/类型与 tag guards。
+export record IrMutPlace(..) where
+  irMutPlaceKind : IrMutPlaceKind
+  irMutPlaceOffset : Int
+  irMutPlaceElem : Layout.IrElemLayout
+  irMutPlaceField : Maybe Layout.IrFieldLayout
+  irMutPlaceTargetTy : Maybe IrTy
+  irMutPlaceGuards : List IrMutTagGuard
+
+export data IrMutPathError(..) : Type where
+  -- | 根类型不是 flat 布局，保留布局层的显式回退原因。
+  IrMutNotFlat : Layout.IrLayoutFallback -> IrMutPathError
+  IrMutExpectedComposite : IrMutPathError
+  IrMutUnknownField : String -> IrMutPathError
+  IrMutMissingPos : Int -> IrMutPathError
+  IrMutExpectedSum : IrMutPathError
+  IrMutExpectedCtor : IrMutPathError
+  IrMutUnknownCtor : String -> IrMutPathError
+  IrMutIncompleteCtor : String -> IrMutPathError
+  IrMutPointerBoundary : IrMutPathError
+
+export data IrMutPlaceResult(..) : Type where
+  IrMutPlaceOk : IrMutPlace -> IrMutPlaceResult
+  IrMutPlaceErr : IrMutPathError -> IrMutPlaceResult
+
+-- | 从根类型解析一条 focus 路径。空路径返回根 place（offset 0，无字段）。
+export irMutPlaceOfPath : List IrTyDecl -> Maybe IrTy -> List IrMutPathStep -> IrMutPlaceResult
+irMutPlaceOfPath decls mty steps =
+  case Layout.irFlatLayoutOfTy decls mty of
+    Layout.IrElemFallback r => IrMutPlaceErr (IrMutNotFlat r)
+    root => irMutWalk decls root 0 [] steps
+
+irMutWalk : List IrTyDecl -> Layout.IrElemLayout -> Int -> List IrMutTagGuard -> List IrMutPathStep -> IrMutPlaceResult
+irMutWalk decls elem base guards steps =
+  case steps of
+    [] =>
+      IrMutPlaceOk (IrMutPlace IrMutPlaceField base elem Nothing Nothing (reverse guards))
+    (IrMutCtor name :: rest) =>
+      case elem of
+        Layout.IrElemSum s =>
+          case Layout.irSumCtorByName s name of
+            Nothing => IrMutPlaceErr (IrMutUnknownCtor name)
+            Just c =>
+              if isListEmpty rest then
+                if isListEmpty c.irCtorPayload.irProductFields then
+                  IrMutPlaceOk
+                    (IrMutPlace
+                      IrMutPlaceTag
+                      (base + s.irSumTagOffset)
+                      Layout.IrElemScalar
+                      Nothing
+                      Nothing
+                      (reverse guards))
+                else
+                  IrMutPlaceErr (IrMutIncompleteCtor name)
+              else
+                let
+                  guard = IrMutTagGuard (base + s.irSumTagOffset) c.irCtorTag
+                  payloadBase = base + s.irSumPayloadOffset
+                  payloadElem = Layout.IrElemInline c.irCtorPayload
+                in irMutWalk decls payloadElem payloadBase (guard :: guards) rest
+        _ => IrMutPlaceErr IrMutExpectedSum
+    (IrMutField name :: rest) =>
+      case elem of
+        Layout.IrElemSum _ => IrMutPlaceErr IrMutExpectedCtor
+        Layout.IrElemInline _ =>
+          case Layout.irElemField elem name of
+            Nothing => IrMutPlaceErr (IrMutUnknownField name)
+            Just f => irMutAfterField decls f base guards rest
+        _ => IrMutPlaceErr IrMutExpectedComposite
+    (IrMutPos i :: rest) =>
+      case elem of
+        Layout.IrElemSum _ => IrMutPlaceErr IrMutExpectedCtor
+        Layout.IrElemInline _ =>
+          case Layout.irElemFieldAt elem i of
+            Nothing => IrMutPlaceErr (IrMutMissingPos i)
+            Just f => irMutAfterField decls f base guards rest
+        _ => IrMutPlaceErr IrMutExpectedComposite
+
+irMutAfterField : List IrTyDecl -> Layout.IrFieldLayout -> Int -> List IrMutTagGuard -> List IrMutPathStep -> IrMutPlaceResult
+irMutAfterField decls f base guards rest =
+  let
+    targetBase = base + f.irFieldOffset
+  in if isListEmpty rest then
+       IrMutPlaceOk
+         (IrMutPlace
+           IrMutPlaceField
+           targetBase
+           f.irFieldElem
+           (Just f)
+           (Just f.irFieldType)
+           (reverse guards))
+     else
+       case f.irFieldElem of
+         Layout.IrElemPtr => IrMutPlaceErr IrMutPointerBoundary
+         Layout.IrElemScalar => IrMutPlaceErr IrMutExpectedComposite
+         Layout.IrElemFallback r => IrMutPlaceErr (IrMutNotFlat r)
+         inner => irMutWalk decls inner targetBase guards rest
+
+isListEmpty : List a -> Bool
+isListEmpty [] = True
+isListEmpty _ = False

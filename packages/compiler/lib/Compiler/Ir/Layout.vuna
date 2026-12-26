@@ -313,6 +313,10 @@ irFieldAt i (f :: rest) = if i <= 0 then Just f else irFieldAt (i - 1) rest
 export irCtorFieldAt : IrCtorLayout -> Int -> Maybe IrFieldLayout
 irCtorFieldAt c i = irFieldAt i c.irCtorPayload.irProductFields
 
+export irElemFieldAt : IrElemLayout -> Int -> Maybe IrFieldLayout
+irElemFieldAt (IrElemInline p) i = irFieldAt i p.irProductFields
+irElemFieldAt _ _ = Nothing
+
 export irCtorField : IrCtorLayout -> String -> Maybe IrFieldLayout
 irCtorField c name = irFieldNamed name c.irCtorPayload.irProductFields
 
