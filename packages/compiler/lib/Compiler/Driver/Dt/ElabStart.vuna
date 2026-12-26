@@ -14,7 +14,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
 import Compiler.Elab.Types
 import Compiler.Elab.BuiltinEnv
@@ -37,16 +37,16 @@ depStartOfWith ln progs =
   let
     datas = dedupDatas (concatMap cachedDatas progs)
     dataKeys =
-      append (map dtDataName datas) (concatMap (\d => map dtCtorName (dtDataCtors d)) datas)
+      NameSet.fromFoldable (append (map dtDataName datas) (concatMap (\d => map dtCtorName (dtDataCtors d)) datas))
     defGlobals =
       filter
-        (\p => memName (firstOf p) dataKeys == False)
+        (\p => not (NameSet.member (firstOf p) dataKeys))
         (dedupGlobals $ append (builtinGlobals ln) $ concatMap cachedGlobals progs)
     globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
-    opaqueNames = map opaqueBaseName (concatMap cachedOpaqueOf progs)
+    opaqueNames = NameSet.fromFoldable (map opaqueBaseName (concatMap cachedOpaqueOf progs))
     bodies =
       filter
-        (\p => not (memName (firstOf p) opaqueNames))
+        (\p => not (NameSet.member (firstOf p) opaqueNames))
         (dedupDefBodies (concatMap cachedDefs progs))
     effects = dedupEffects $ concatMap cachedEffects progs
     ec0 = ecEmptyFor ln
@@ -66,20 +66,20 @@ dedupEffects = dedupKeepLast dtEffectName
 -- 共享声明的去重（后出现者胜、保序）
 -- ---------------------------------------------------------------
 -- 对每个元素重建 `map key rest` 再线性扫是整表 O(n²)（增量 check/build 收尾的 globals
--- 表可达上万项）。这里从右往左一次走完，用 `HashMap String Bool` 记已见名 ⇒ O(n)。
+-- 表可达上万项）。这里从右往左一次走完，用 `NameSet` 记已见名 ⇒ O(n)。
 -- 同名只保留**最后一次**出现，其余元素相对顺序不变。
 dedupKeepLast : (a -> String) -> List a -> List a
-dedupKeepLast key xs = dedupKeepLastGo key (reverse xs) (HashMap.fromList []) []
+dedupKeepLast key xs = dedupKeepLastGo key (reverse xs) NameSet.empty []
 
-dedupKeepLastGo : (a -> String) -> List a -> HashMap String Bool -> List a -> List a
+dedupKeepLastGo : (a -> String) -> List a -> NameSet.NameSet -> List a -> List a
 dedupKeepLastGo key [] seen acc = acc
 dedupKeepLastGo key (x :: rest) seen acc =
   let
     k = key x
-  in if HashMap.member k seen then
+  in if NameSet.member k seen then
     dedupKeepLastGo key rest seen acc
   else
-    dedupKeepLastGo key rest (HashMap.insert k True seen) (x :: acc)
+    dedupKeepLastGo key rest (NameSet.insert k seen) (x :: acc)
 
 -- 定义体表（delta 展开的唯一来源）：只取有体的 `DtDef`（axiom / extern 跳过）；
 -- 依赖包之间的共享声明按名字去重（后出现者胜，与 datas/insts/classes 一致）。
