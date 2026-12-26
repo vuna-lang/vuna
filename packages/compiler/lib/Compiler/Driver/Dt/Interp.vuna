@@ -87,7 +87,7 @@ evalDtMainCore program =
 -- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
 -- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的
 -- main 钩子走同一展示（Show 字典投影）。
-interpMainShow : LangNames -> TermEnv -> Sols -> Value -> Check String
+interpMainShow : LangNames -> List (String, Term) -> Sols -> Value -> Check String
 interpMainShow ln table sols mainVal =
   case normalize (termEnvOf table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [(mainVal, Rig1)] of
     -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
