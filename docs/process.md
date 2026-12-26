@@ -3,8 +3,8 @@
 ## 开发与 PR
 
 1. 在副 worktree 内从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交（主工作区只读）。
-2. 改动后先自行验证目标行为，再跑本地门禁：`scripts/gate.sh local`（stage0 检查全仓）。
-3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0` 与 `verify / stage2` 并行执行：前者用 stage0 检查全仓，后者经 stage0→stage1→stage2 构建并用 stage2 检查全仓（`verify / gate` 聚合两者结果），并把 stage1 / stage2 推送到 Cachix，发版时直接复用缓存。
+2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
+3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与 `verify / stage2` 并行执行：stage0 检查全仓，stage0-test 用 stage0 跑 `test --all`，stage2 经 stage0→stage1→stage2 构建并用 stage2 检查全仓（`verify / gate` 聚合三者结果），并把 stage1 / stage2 推送到 Cachix，发版时直接复用缓存。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定 issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或 `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
 
 提交信息：`type(scope): 中文描述`，一次提交只做一件事。

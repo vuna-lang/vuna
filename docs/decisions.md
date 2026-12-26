@@ -28,7 +28,7 @@
 - **`if` / `case` 分工**：`if` 是 Bool 专用惰性条件快速路径（保留 IR switch / 标量优化），
   `case` 是通用穷尽模式匹配；两者都保留并在各遍历点显式接线，不互相展开。
 - **自举锚点固定二进制**：`bootstrap.lock` 指向发布产物；stage2 == stage3 作为 fixed point。
-- **门禁极简**：本地 stage0 elab，PR stage0→stage1→stage2 构建后 stage0 与 stage2 elab，发版 stage2==stage3 + stage2 elab。
+- **门禁极简**：本地 stage0 elab；PR 并行跑 stage0 elab、stage0 测试与 stage0→stage1→stage2 构建后的 stage2 elab；发版 stage2==stage3 + stage2 elab。
 - **质量靠类型而非大语料**：类型优先；类型保证不了的用包内单元测试，端到端暂时由自举覆盖；
   正负语料只作有去向与删除条件的短期过渡态，不维护常驻冒烟或大规模 golden 目录。
 - **调试信息接标准工具**：默认构建不产 DWARF，`.s` 保持逐字节确定、只含相对路径；显式
