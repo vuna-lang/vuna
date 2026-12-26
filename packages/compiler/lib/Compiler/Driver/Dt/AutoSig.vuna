@@ -11,6 +11,8 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term
 import Compiler.Elab.Meta
@@ -55,32 +57,32 @@ generalizeSignature ln ty taken =
     err "自动签名的类型参数超过 8 个，请先写类型签名"
   else
     let
-      entries = buildGenMetas ln metas taken 0 ty
+      entries = buildGenMetas ln metas (NameSet.fromFoldable taken) 0 ty
       total = listLen entries
       body = substGenMetas ty entries 0 total
       sigText = showTypeSig (wrapGenMetas ln entries body)
     in if contains "?" sigText then err "自动签名的结果仍含未解元变量，请先写类型签名" else OkC sigText
 
 -- | 按元变量出现顺序分配隐式参数名与 kind。
-export buildGenMetas : LangNames -> List Int -> List String -> Int -> Term -> List GenMeta
+export buildGenMetas : LangNames -> List Int -> NameSet.NameSet -> Int -> Term -> List GenMeta
 buildGenMetas _ [] taken i ty = []
 buildGenMetas ln (m :: rest) taken i ty =
   let
     name = freshMetaName ("t" ++ strFromInt i) taken
     kind = kindOfArity ln (maxMetaArity m ty)
-  in GenMeta m name kind :: buildGenMetas ln rest (name :: taken) (i + 1) ty
+  in GenMeta m name kind :: buildGenMetas ln rest (NameSet.insert name taken) (i + 1) ty
 
 -- | 生成不与 `taken` 冲突的 `tN` 名字。
-export freshMetaName : String -> List String -> String
+export freshMetaName : String -> NameSet.NameSet -> String
 freshMetaName base taken = pickFreshName base taken (0 :: range 1 64)
 
 -- | 在 `base` / `base_1` / … 中取第一个不在 `taken` 里的名字。
-export pickFreshName : String -> List String -> List Int -> String
+export pickFreshName : String -> NameSet.NameSet -> List Int -> String
 pickFreshName base taken [] = base
 pickFreshName base taken (n :: rest) =
   let
     cand = if n == 0 then base else base ++ "_" ++ strFromInt n
-  in if memName cand taken then pickFreshName base taken rest else cand
+  in if NameSet.member cand taken then pickFreshName base taken rest else cand
 
 -- | 把第 `i` 个泛化元变量替换成对应的 de Bruijn 索引。
 --
@@ -136,8 +138,12 @@ metaIdsOfAlt (CaseAlt _ _ body) = metaIdsOf body
 
 -- | 去重并保留首次出现顺序。
 export dedupInts : List Int -> List Int
-dedupInts [] = []
-dedupInts (x :: rest) = if memMetaId x rest then dedupInts rest else (::) x (dedupInts rest)
+dedupInts xs = dedupIntsRev (reverse xs) IntSet.empty []
+
+dedupIntsRev : List Int -> IntSet.IntSet -> List Int -> List Int
+dedupIntsRev [] _ acc = acc
+dedupIntsRev (x :: rest) seen acc =
+  if IntSet.member x seen then dedupIntsRev rest seen acc else dedupIntsRev rest (IntSet.insert x seen) (x :: acc)
 
 -- | 某个元变量在类型项里被应用的最大元数（决定泛化后的 kind）。
 export maxMetaArity : Int -> Term -> Int

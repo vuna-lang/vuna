@@ -15,6 +15,7 @@ import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
 import Compiler.Common.Walk
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.CompilerId
@@ -119,7 +120,7 @@ export buildIdForEff : PackageContext ->{fs, env, EffProcess.process} String
 buildIdForEff ctx =
   let
     own = concatMapEff rootSources (ownRootsOf ctx)
-  in if memName compilerClosureModule (map firstOf own) then
+  in if NameSet.member compilerClosureModule (NameSet.fromFoldable (map firstOf own)) then
       let
         deps = depIdentitiesEff ctx
       in compilerIdOf own $ depIdentitiesHash deps

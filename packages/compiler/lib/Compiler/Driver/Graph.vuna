@@ -20,7 +20,7 @@ export data NodeKind(..) : Type where
 export record GraphNode(..) where
   gnKey : String
   gnKind : NodeKind
-  gnDeps : List String
+  gnDeps : NameSet.NameSet
   gnCost : Int
 
 -- | 模块接口节点：key 是接口地址，依赖是**自身源摘要节点** + 每个 import 的接口地址；
@@ -34,7 +34,7 @@ ifaceNodeOf graph m =
   GraphNode
     m.cmAddr
     NodeIface
-    (sourceKeyOf m :: map (ifaceDepKey graph) m.cmImports)
+    (NameSet.fromFoldable (sourceKeyOf m :: map (ifaceDepKey graph) m.cmImports))
     (1 + length m.cmImports)
 
 -- | 源摘要节点：key 由包身份 + 模块名 + 62-bit 内容键决定；接口节点依赖它。
@@ -43,7 +43,7 @@ sourceNodesOf graph =
   List.reverse (foldModuleGraph (\acc, m => sourceNodeOf m :: acc) [] graph)
 
 sourceNodeOf : ClosureMod -> GraphNode
-sourceNodeOf m = GraphNode (sourceKeyOf m) NodeSource [] 1
+sourceNodeOf m = GraphNode (sourceKeyOf m) NodeSource NameSet.empty 1
 
 export sourceKeyOf : ClosureMod -> String
 sourceKeyOf m = addrOf ["source", m.cmPkgKey, m.cmName, strFromInt m.cmKey]
@@ -80,7 +80,7 @@ dependentsOn key nodes = map gnKey (filter (dependsOn key) nodes)
 
 -- | 该节点是否是接口节点且直接依赖 key。
 dependsOn : String -> GraphNode -> Bool
-dependsOn key n = isIfaceNode n && memName key n.gnDeps
+dependsOn key n = isIfaceNode n && NameSet.member key n.gnDeps
 
 
 passNodesGo : Maybe String -> List PassSpec -> List GraphNode
@@ -88,7 +88,7 @@ passNodesGo _ [] = []
 passNodesGo prev (spec :: rest) =
   let
     key = "pass:${spec.psName}"
-  in GraphNode key (NodePass spec.psName) (prevDeps prev) 1 :: passNodesGo (Just key) rest
+  in GraphNode key (NodePass spec.psName) (NameSet.fromFoldable (prevDeps prev)) 1 :: passNodesGo (Just key) rest
 
 prevDeps : Maybe String -> List String
 prevDeps Nothing = []
@@ -96,7 +96,7 @@ prevDeps (Just key) = [key]
 
 -- | 依赖层：层内节点互不依赖，可并行；成环 / 空层显式错误（与 `ClosureGraph.topoLayers` 同口径）。
 export graphLayers : List GraphNode -> Check (List (List GraphNode))
-graphLayers nodes = topoLayers gnKey gnDeps nodes
+graphLayers nodes = topoLayers gnKey (\n => NameSet.toList n.gnDeps) nodes
 
 -- | 节点的有效性判定：`Hit` = 对象库已有可用产物；`Recompute` = 需要重算。
 -- 这是调度器与对象库之间唯一的契约；节点自身不保存状态。
@@ -141,13 +141,13 @@ graphStats nodes = GraphStats (length nodes) (sumDeps nodes) (countExternal node
 
 sumDeps : List GraphNode -> Int
 sumDeps [] = 0
-sumDeps (n :: rest) = length n.gnDeps + sumDeps rest
+sumDeps (n :: rest) = natToInt (NameSet.size n.gnDeps) + sumDeps rest
 
 countExternal : List GraphNode -> NameSet.NameSet -> Int
 countExternal [] _ = 0
 countExternal (n :: rest) seen =
   let
-    st = countExternalDeps n.gnDeps (0, seen)
+    st = countExternalDeps (NameSet.toList n.gnDeps) (0, seen)
   in firstOf st + countExternal rest (secondOf st)
 
 countExternalDeps : List String -> (Int, NameSet.NameSet) -> (Int, NameSet.NameSet)

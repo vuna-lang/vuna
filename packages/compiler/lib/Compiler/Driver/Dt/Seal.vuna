@@ -8,6 +8,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Loader.Load
 import Compiler.Loader.Modules
@@ -30,15 +31,18 @@ sealModule m =
 
 -- | 在每个 abstract 名字的 `DFun` 之后插入它的 seal 声明。
 export sealAbstractAfter : List Decl -> List String -> List Decl
-sealAbstractAfter [] names = []
-sealAbstractAfter (d :: rest) names =
+sealAbstractAfter decls names = sealAbstractAfterGo decls (NameSet.fromFoldable names)
+
+sealAbstractAfterGo : List Decl -> NameSet.NameSet -> List Decl
+sealAbstractAfterGo [] names = []
+sealAbstractAfterGo (d :: rest) names =
   case d of
     DFun@{ name = n, .. } =>
-      if memName n names then
-        (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfter rest names))
+      if NameSet.member n names then
+        (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfterGo rest names))
       else
-        (::) d (sealAbstractAfter rest names)
-    _ => (::) d (sealAbstractAfter rest names)
+        (::) d (sealAbstractAfterGo rest names)
+    _ => (::) d (sealAbstractAfterGo rest names)
 
 -- | 单个名字的 seal 声明：类型取同名 `DSig`，缺失时退回 `Type`。
 export sealDeclOf : List Decl -> String -> Decl

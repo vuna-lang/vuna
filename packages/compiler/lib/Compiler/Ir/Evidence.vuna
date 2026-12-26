@@ -23,6 +23,8 @@ import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Synthetic
 import Compiler.Common.Intrinsics
+import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
@@ -32,19 +34,12 @@ lenIr : List a -> Int
 lenIr [] = 0
 lenIr (_ :: rest) = 1 + lenIr rest
 
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = if x == y then True else memInt x rest
-
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr x (y :: rest) = if x == y then True else memStr x rest
-
 dedupeStr : List String -> List String
-dedupeStr [] = []
-dedupeStr (x :: rest) =
-  if memStr x rest then dedupeStr rest else x :: dedupeStr rest
+dedupeStr names = NameSet.toList (NameSet.fromFoldableLast names)
 
+insertBinderIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
+insertBinderIds [] set = set
+insertBinderIds (b :: rest) set = insertBinderIds rest (IntSet.insert b.irBinderId set)
 findDef : String -> List IrDef -> Maybe IrDef
 findDef _ [] = Nothing
 findDef name (d :: rest) =
@@ -107,14 +102,17 @@ allPureFields (p :: rest) = isPureExpr (secondOf p) && allPureFields rest
 -- 捕获 binder 收集（子句纯 expr 只允许值形态，无内部 binder）
 -- ---------------------------------------------------------------
 dedupeBinders : List IrBinder -> List IrBinder
-dedupeBinders [] = []
-dedupeBinders (b :: rest) =
-  if memInt b.irBinderId (binderIdsOf rest) then dedupeBinders rest else b :: dedupeBinders rest
+dedupeBinders bs = dedupeBindersRev (reverse bs) IntSet.empty []
 
-collectExprBinders : List Int -> Ir -> List IrBinder
+dedupeBindersRev : List IrBinder -> IntSet.IntSet -> List IrBinder -> List IrBinder
+dedupeBindersRev [] _ acc = acc
+dedupeBindersRev (b :: rest) seen acc =
+  if IntSet.member b.irBinderId seen then dedupeBindersRev rest seen acc else dedupeBindersRev rest (IntSet.insert b.irBinderId seen) (b :: acc)
+
+collectExprBinders : IntSet.IntSet -> Ir -> List IrBinder
 collectExprBinders excluded e =
   case e of
-    IrVar b => if memInt b.irBinderId excluded then [] else [b]
+    IrVar b => if IntSet.member b.irBinderId excluded then [] else [b]
     IrCtor@{ args, .. } => concatExprBinders excluded args
     IrProj@{ base, .. } => collectExprBinders excluded base
     IrRecUpd@{ base, fields, .. } => append (collectExprBinders excluded base) (collectFieldBinders excluded fields)
@@ -122,12 +120,12 @@ collectExprBinders excluded e =
     IrCast _ _ inner => collectExprBinders excluded inner
     _ => []
 
-concatExprBinders : List Int -> List Ir -> List IrBinder
+concatExprBinders : IntSet.IntSet -> List Ir -> List IrBinder
 concatExprBinders excluded [] = []
 concatExprBinders excluded (x :: rest) =
   append (collectExprBinders excluded x) (concatExprBinders excluded rest)
 
-collectFieldBinders : List Int -> List (String, Ir) -> List IrBinder
+collectFieldBinders : IntSet.IntSet -> List (String, Ir) -> List IrBinder
 collectFieldBinders excluded [] = []
 collectFieldBinders excluded (p :: rest) =
   append (collectExprBinders excluded (secondOf p)) (collectFieldBinders excluded rest)
@@ -149,7 +147,7 @@ record HandlerPlan where
   hpCaptures : List IrBinder
   hpAnswer : Bool
   hpRuntime : Bool
-  hpSafe : List String
+  hpSafe : NameSet.NameSet
 
 extractClause : IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
 extractClause o k alt =
@@ -170,10 +168,10 @@ extractClause o k alt =
                a :: [] =>
                  let
                    e = stripWrap a
-                   allVars = collectExprBinders [] e
-                   allIds = binderIdsOf allVars
-                   caps = collectExprBinders (binderIdsOf bs) e
-                 in if isPureExpr e && not (memInt o.irBinderId allIds) && not (memInt k.irBinderId allIds) then
+                   allVars = collectExprBinders IntSet.empty e
+                   allIds = insertBinderIds allVars IntSet.empty
+                   caps = collectExprBinders (insertBinderIds bs IntSet.empty) e
+                 in if isPureExpr e && not (IntSet.member o.irBinderId allIds) && not (IntSet.member k.irBinderId allIds) then
                       Just (EvidenceClause fam ctor bs e (dedupeBinders caps))
                     else
                       Nothing
@@ -209,7 +207,7 @@ resolveOpHLam defs fuel opH =
           Just d => resolveOpHLam defs (fuel - 1) (irDefFullBody d)
       _ => Nothing
 
-extractHandler : LangNames -> List IrDef -> List String -> String -> Bool -> Ir -> Maybe HandlerPlan
+extractHandler : LangNames -> List IrDef -> NameSet.NameSet -> String -> Bool -> Ir -> Maybe HandlerPlan
 extractHandler ln defs safe key isAnswer opH =
   case resolveOpHLam defs 4 opH of
     Nothing => Nothing
@@ -642,18 +640,18 @@ rewriteResumeAltMEv unitFam k fuel (Just a) =
     Just r => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf r)), secondOf r)
 
 -- | 自由 binder（按 binder id 排除作用域内绑定）；覆盖全部 IR 节点，不限于纯表达式。
-evFreeBinders : List Int -> Ir -> List IrBinder
+evFreeBinders : IntSet.IntSet -> Ir -> List IrBinder
 evFreeBinders bound e =
   case e of
-    IrVar b => if memInt b.irBinderId bound then [] else [b]
+    IrVar b => if IntSet.member b.irBinderId bound then [] else [b]
     IrCtor@{ args, .. } => concatMap (evFreeBinders bound) args
     IrAllocPlaced _ inner => evFreeBinders bound inner
     IrProj@{ base, .. } => evFreeBinders bound base
     IrRecUpd@{ base, fields = fs, .. } => append (evFreeBinders bound base) (evFreeBindersFields bound fs)
     IrRtApp _ args => concatMap (evFreeBinders bound) args
     IrCast _ _ inner => evFreeBinders bound inner
-    IrLet bs rhs body => append (evFreeBinders bound rhs) (evFreeBinders (append (binderIdsOf bs) bound) body)
-    IrLam bs _ body => evFreeBinders (append (binderIdsOf bs) bound) body
+    IrLet bs rhs body => append (evFreeBinders bound rhs) (evFreeBinders (insertBinderIds bs bound) body)
+    IrLam bs _ body => evFreeBinders (insertBinderIds bs bound) body
     IrApp _ f a => append (evFreeBinders bound f) (evFreeBinders bound a)
     IrIf c t el => append (evFreeBinders bound c) (append (evFreeBinders bound t) (evFreeBinders bound el))
     IrCase@{ scrut = sc, alts, .. } => append (evFreeBinders bound sc) (evFreeBindersAlts bound alts)
@@ -668,21 +666,21 @@ evFreeBinders bound e =
     IrBool _ => []
     IrFloatLit _ => []
 
-evFreeBindersFields : List Int -> List (String, Ir) -> List IrBinder
+evFreeBindersFields : IntSet.IntSet -> List (String, Ir) -> List IrBinder
 evFreeBindersFields bound [] = []
 evFreeBindersFields bound (p :: rest) =
   append (evFreeBinders bound (secondOf p)) (evFreeBindersFields bound rest)
 
-evFreeBindersAlts : List Int -> List IrAlt -> List IrBinder
+evFreeBindersAlts : IntSet.IntSet -> List IrAlt -> List IrBinder
 evFreeBindersAlts bound [] = []
 evFreeBindersAlts bound (a :: rest) =
   append
-    (evFreeBinders (append (binderIdsOf a.irAltBinders) bound) a.irAltBody)
+    (evFreeBinders (insertBinderIds a.irAltBinders bound) a.irAltBody)
     (evFreeBindersAlts bound rest)
 
-evFreeAltM : List Int -> Maybe IrAlt -> List IrBinder
+evFreeAltM : IntSet.IntSet -> Maybe IrAlt -> List IrBinder
 evFreeAltM _ Nothing = []
-evFreeAltM bound (Just a) = evFreeBinders (append (binderIdsOf a.irAltBinders) bound) a.irAltBody
+evFreeAltM bound (Just a) = evFreeBinders (insertBinderIds a.irAltBinders bound) a.irAltBody
 
 extractAnswerClause : String -> IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
 extractAnswerClause unitFam o k alt =
@@ -702,7 +700,7 @@ extractAnswerClause unitFam o k alt =
              if secondOf r == 1 && countVarEv outFuel k (firstOf r) == 0 then
                let
                  expr = firstOf r
-                 caps = evFreeBinders (binderIdsOf bs) expr
+                 caps = evFreeBinders (insertBinderIds bs IntSet.empty) expr
                in Just (EvidenceClause fam ctor bs expr (dedupeBinders caps))
              else
                Nothing
@@ -1387,7 +1385,7 @@ globalsForUnsafeAltM ln key fuel m =
       Nothing => []
       Just a => globalsForUnsafe ln key (fuel - 1) a.irAltBody
 
-refsUnsafe : LangNames -> String -> List IrDef -> Int -> List String -> List String -> Bool
+refsUnsafe : LangNames -> String -> List IrDef -> Int -> NameSet.NameSet -> List String -> Bool
 refsUnsafe ln key defs fuel visited names =
   if fuel <= 0 then
     True
@@ -1395,10 +1393,10 @@ refsUnsafe ln key defs fuel visited names =
     case names of
       [] => False
       n :: rest =>
-        if memStr n visited then
+        if NameSet.member n visited then
           refsUnsafe ln key defs (fuel - 1) visited rest
         else if isAnyHandlerName ln n then
-          refsUnsafe ln key defs (fuel - 1) (n :: visited) rest
+          refsUnsafe ln key defs (fuel - 1) (NameSet.insert n visited) rest
         else
           case findDef n defs of
             Nothing => True
@@ -1407,9 +1405,9 @@ refsUnsafe ln key defs fuel visited names =
                 True
               else
                 case irDefBody d of
-                  Nothing => refsUnsafe ln key defs (fuel - 1) (n :: visited) rest
+                  Nothing => refsUnsafe ln key defs (fuel - 1) (NameSet.insert n visited) rest
                   Just body =>
-                    refsUnsafe ln key defs (fuel - 1) (n :: visited) (append (globalsForUnsafe ln key (64 + 8 * irSize body) body) rest)
+                    refsUnsafe ln key defs (fuel - 1) (NameSet.insert n visited) (append (globalsForUnsafe ln key (64 + 8 * irSize body) body) rest)
 
 -- ---------------------------------------------------------------
 -- 目标 clone
@@ -1458,7 +1456,7 @@ record EvCtx where
   evCtxDefs : List IrDef
   evCtxSelf : String
   evCtxBody : Ir
-  evCtxSafe : List String
+  evCtxSafe : NameSet.NameSet
   evCtxWrappers : List EvWrapper
 
 -- | 只做透传、体内包含 handler 安装的包装层（如 `runConsoleHost` / `tryWith`）：
@@ -1573,25 +1571,25 @@ extendCloneBody ar caps body =
 
 -- | 单个 handler site 内的递归克隆状态：已占用名字、原定义 → clone 映射、待输出 clone。
 record EvidenceSpecState where
-  essUsed : List String
+  essUsed : NameSet.NameSet
   essMemo : List (String, String)
   essClones : List IrDef
   essNextId : Int
 
 -- | 同一 handler site 内已占用名字时，为目标/helper 分配唯一 clone 名：
 --   `g@ev`，冲突时 `g@ev2`、`g@ev3` …（多 handler site 各自独立绑定）。
-freshEvName : String -> List String -> String
+freshEvName : String -> NameSet.NameSet -> String
 freshEvName base used =
   let cand = base ++ "@ev"
-  in if memStr cand used then freshEvNameBump base used 2 (lenIr used + 2) else cand
+  in if NameSet.member cand used then freshEvNameBump base used 2 (natToInt (NameSet.size used) + 2) else cand
 
-freshEvNameBump : String -> List String -> Int -> Int -> String
+freshEvNameBump : String -> NameSet.NameSet -> Int -> Int -> String
 freshEvNameBump base used n fuel =
   if fuel <= 0 then
     base ++ "@ev" ++ strFromInt n
   else
     let cand = base ++ "@ev" ++ strFromInt n
-    in if memStr cand used then freshEvNameBump base used (n + 1) (fuel - 1) else cand
+    in if NameSet.member cand used then freshEvNameBump base used (n + 1) (fuel - 1) else cand
 
 lookupMemo : String -> List (String, String) -> Maybe String
 lookupMemo _ [] = Nothing
@@ -1606,7 +1604,7 @@ defArityOf defs n =
 
 globalUnsafe : LangNames -> String -> List IrDef -> String -> Bool
 globalUnsafe ln key defs n =
-  refsUnsafe ln key defs (lenIr defs + 8) [] [n]
+  refsUnsafe ln key defs (lenIr defs + 8) NameSet.empty [n]
 
 ensureGlobalClone : List IrDef -> HandlerPlan -> Int -> String -> EvidenceSpecState -> Maybe (String, EvidenceSpecState)
 ensureGlobalClone defs plan fuel n st =
@@ -1687,7 +1685,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                          Nothing => Nothing
                          Just resTy =>
                            let
-                             baseId = lenIr st.essUsed * 1000000 + st.essNextId
+                             baseId = natToInt (NameSet.size st.essUsed) * 1000000 + st.essNextId
                              mkBinderAtI i dom =
                                IrBinder
                                  (0 - (wrapBinderBase + baseId + i))
@@ -1948,7 +1946,7 @@ tyDeclNameOfEv (IrRecordDecl@{ name = fam, .. }) = fam
 tyDeclNameOfEv (IrUnboxedDecl fam _ _) = fam
 
 
-tySafeForDecls : List String -> IrTy -> Bool
+tySafeForDecls : NameSet.NameSet -> IrTy -> Bool
 tySafeForDecls safe ty =
   case ty of
     IrTyVar _ => True
@@ -1962,22 +1960,22 @@ tySafeForDecls safe ty =
     IrTyRef _ => False
     IrTyArrow _ _ _ => False
     IrTyData fam args =>
-      memStr fam safe && allSafeTys safe args
+      NameSet.member fam safe && allSafeTys safe args
 
-allSafeTys : List String -> List IrTy -> Bool
+allSafeTys : NameSet.NameSet -> List IrTy -> Bool
 allSafeTys safe [] = True
 allSafeTys safe (t :: rest) = tySafeForDecls safe t && allSafeTys safe rest
 
-safeDataFixEv : Int -> List IrTyDecl -> List String -> List String
+safeDataFixEv : Int -> List IrTyDecl -> NameSet.NameSet -> NameSet.NameSet
 safeDataFixEv fuel decls safe =
   if fuel <= 0 then
     safe
   else
     let
-      next = filter (\n => famSafeIn n safe decls) safe
-    in if length next == length safe then safe else safeDataFixEv (fuel - 1) decls next
+      next = NameSet.fromFoldable (filter (\n => famSafeIn n safe decls) (NameSet.toList safe))
+    in if NameSet.size next == NameSet.size safe then safe else safeDataFixEv (fuel - 1) decls next
 
-famSafeIn : String -> List String -> List IrTyDecl -> Bool
+famSafeIn : String -> NameSet.NameSet -> List IrTyDecl -> Bool
 famSafeIn n safe decls =
   case findTyDeclEv n decls of
     Nothing => False
@@ -1987,19 +1985,19 @@ findTyDeclEv : String -> List IrTyDecl -> Maybe IrTyDecl
 findTyDeclEv _ [] = Nothing
 findTyDeclEv n (d :: rest) = if tyDeclNameOfEv d == n then Just d else findTyDeclEv n rest
 
-declFieldsSafeIn : List String -> List IrTyDecl -> IrTyDecl -> Bool
+declFieldsSafeIn : NameSet.NameSet -> List IrTyDecl -> IrTyDecl -> Bool
 declFieldsSafeIn safe decls d =
   case d of
     IrVariantDecl _ _ ctors => allSafeFieldsIn safe decls (concatMap (\c => secondOf c) ctors)
     IrRecordDecl@{ tys = fs, .. } => allSafeFieldsIn safe decls fs
     IrUnboxedDecl _ _ t => tySafeDeclFieldIn safe decls t
 
-allSafeFieldsIn : List String -> List IrTyDecl -> List IrTy -> Bool
+allSafeFieldsIn : NameSet.NameSet -> List IrTyDecl -> List IrTy -> Bool
 allSafeFieldsIn safe decls [] = True
 allSafeFieldsIn safe decls (t :: rest) =
   tySafeDeclFieldIn safe decls t && allSafeFieldsIn safe decls rest
 
-tySafeDeclFieldIn : List String -> List IrTyDecl -> IrTy -> Bool
+tySafeDeclFieldIn : NameSet.NameSet -> List IrTyDecl -> IrTy -> Bool
 tySafeDeclFieldIn safe decls ty =
   case ty of
     IrTyVar _ => True
@@ -2013,25 +2011,25 @@ tySafeDeclFieldIn safe decls ty =
     IrTyRef _ => False
     IrTyArrow _ _ _ => False
     IrTyData fam args =>
-      memStr fam safe
+      NameSet.member fam safe
         && allSafeFieldsIn safe decls args
 
 -- | 从类型声明计算不含函数 / 动作 / 不透明值 / Ref 的纯数据族。
-safeDataFamilies : List IrTyDecl -> List String
+safeDataFamilies : List IrTyDecl -> NameSet.NameSet
 safeDataFamilies decls =
   let
-    allNames = map tyDeclNameOfEv decls
+    allNames = NameSet.fromFoldable (map tyDeclNameOfEv decls)
     fuel = length decls + 2
   in safeDataFixEv fuel decls allNames
 
 -- | binder 的运行时类型是否能保证不含函数 / 动作（可捕获 key 执行）。
-binderTySafe : List String -> IrBinder -> Bool
+binderTySafe : NameSet.NameSet -> IrBinder -> Bool
 binderTySafe safe b =
   case b.irBinderTy of
     Nothing => False
     Just ty => tyEffectFree safe ty
 
-tyEffectFree : List String -> IrTy -> Bool
+tyEffectFree : NameSet.NameSet -> IrTy -> Bool
 tyEffectFree safe ty =
   case ty of
     IrTyVar _ => False
@@ -2044,18 +2042,18 @@ tyEffectFree safe ty =
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
     IrTyArrow _ _ _ => False
-    IrTyData fam args => memStr fam safe && allSafeTys safe args
+    IrTyData fam args => NameSet.member fam safe && allSafeTys safe args
 
 -- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / 动作类型的引用：
 --   它可能在运行时调用未改写的回调或动作，从而绕过本次 handler 消除。
-exprHasUnsafeFree : List String -> List Int -> Int -> Ir -> Bool
+exprHasUnsafeFree : NameSet.NameSet -> IntSet.IntSet -> Int -> Ir -> Bool
 exprHasUnsafeFree safe bound fuel e =
   if fuel <= 0 then
     True
   else
     case e of
       IrVar b =>
-        if memInt b.irBinderId bound then False else not (binderTySafe safe b)
+        if IntSet.member b.irBinderId bound then False else not (binderTySafe safe b)
       IrCtor@{ args, .. } => anyUnsafeFree safe bound (fuel - 1) args
       IrAllocPlaced _ inner => exprHasUnsafeFree safe bound (fuel - 1) inner
       IrProj@{ base, .. } => exprHasUnsafeFree safe bound (fuel - 1) base
@@ -2065,9 +2063,9 @@ exprHasUnsafeFree safe bound fuel e =
       IrCast _ _ inner => exprHasUnsafeFree safe bound (fuel - 1) inner
       IrLet bs rhs body =>
         exprHasUnsafeFree safe bound (fuel - 1) rhs
-          || exprHasUnsafeFree safe (append (binderIdsOf bs) bound) (fuel - 1) body
+          || exprHasUnsafeFree safe (insertBinderIds bs bound) (fuel - 1) body
       IrLam bs _ body =>
-        exprHasUnsafeFree safe (append (binderIdsOf bs) bound) (fuel - 1) body
+        exprHasUnsafeFree safe (insertBinderIds bs bound) (fuel - 1) body
       IrApp _ f a =>
         exprHasUnsafeFree safe bound (fuel - 1) f || exprHasUnsafeFree safe bound (fuel - 1) a
       IrIf c t el =>
@@ -2086,33 +2084,33 @@ exprHasUnsafeFree safe bound fuel e =
       IrBool _ => False
       IrFloatLit _ => False
 
-anyUnsafeFree : List String -> List Int -> Int -> List Ir -> Bool
+anyUnsafeFree : NameSet.NameSet -> IntSet.IntSet -> Int -> List Ir -> Bool
 anyUnsafeFree _ _ _ [] = False
 anyUnsafeFree safe bound fuel (x :: rest) =
   exprHasUnsafeFree safe bound (fuel - 1) x || anyUnsafeFree safe bound (fuel - 1) rest
 
-anyUnsafeFreeFields : List String -> List Int -> Int -> List (String, Ir) -> Bool
+anyUnsafeFreeFields : NameSet.NameSet -> IntSet.IntSet -> Int -> List (String, Ir) -> Bool
 anyUnsafeFreeFields _ _ _ [] = False
 anyUnsafeFreeFields safe bound fuel (p :: rest) =
   exprHasUnsafeFree safe bound (fuel - 1) (secondOf p) || anyUnsafeFreeFields safe bound (fuel - 1) rest
 
-anyUnsafeFreeAlts : List String -> List Int -> Int -> List IrAlt -> Bool
+anyUnsafeFreeAlts : NameSet.NameSet -> IntSet.IntSet -> Int -> List IrAlt -> Bool
 anyUnsafeFreeAlts _ _ _ [] = False
 anyUnsafeFreeAlts safe bound fuel (a :: rest) =
-  exprHasUnsafeFree safe (append (binderIdsOf a.irAltBinders) bound) (fuel - 1) a.irAltBody
+  exprHasUnsafeFree safe (insertBinderIds a.irAltBinders bound) (fuel - 1) a.irAltBody
     || anyUnsafeFreeAlts safe bound (fuel - 1) rest
 
-anyUnsafeFreeAltM : List String -> List Int -> Int -> Maybe IrAlt -> Bool
+anyUnsafeFreeAltM : NameSet.NameSet -> IntSet.IntSet -> Int -> Maybe IrAlt -> Bool
 anyUnsafeFreeAltM _ _ _ Nothing = False
 anyUnsafeFreeAltM safe bound fuel (Just a) =
-  exprHasUnsafeFree safe (append (binderIdsOf a.irAltBinders) bound) (fuel - 1) a.irAltBody
+  exprHasUnsafeFree safe (insertBinderIds a.irAltBinders bound) (fuel - 1) a.irAltBody
 
 topLamBinders : Ir -> List IrBinder
 topLamBinders (IrLam bs _ body) = append bs (topLamBinders body)
 topLamBinders _ = []
 
 
-anyBinderUnsafe : List String -> List IrBinder -> Bool
+anyBinderUnsafe : NameSet.NameSet -> List IrBinder -> Bool
 anyBinderUnsafe safe [] = False
 anyBinderUnsafe safe (b :: rest) = not (binderTySafe safe b) || anyBinderUnsafe safe rest
 
@@ -2127,12 +2125,12 @@ cloneDef defs plan fuel target cloneName st =
     Just d =>
       let
         body = irDefFullBody d
-        pairs = makeCapturePairs (lenIr st.essUsed * 64) plan.hpCaptures
+        pairs = makeCapturePairs (natToInt (NameSet.size st.essUsed) * 64) plan.hpCaptures
         freshCaps = map (\p => secondOf p) pairs
         freshVars = map (\b => IrVar b) freshCaps
         remap = map captureRemapEntry pairs
         plan2 = remapPlan plan remap freshCaps
-        st1 = EvidenceSpecState (cloneName :: st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones st.essNextId
+        st1 = EvidenceSpecState (NameSet.insert cloneName st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones st.essNextId
       in if mentionsBlockingHandler plan.hpLang plan.hpKey (64 + 8 * irSize body) body then
            Nothing
          else case extendCloneBody (irDefArity d) freshCaps body of
@@ -2169,30 +2167,30 @@ cloneDef defs plan fuel target cloneName st =
                           Nothing
                         else if mentionsHandledPerform plan2.hpLang plan2.hpKey (64 + 8 * irSize body3) body3 then
                           Nothing
-                        else if exprHasUnsafeFree plan.hpSafe (binderIdsOf (topLamBinders body3)) (64 + 8 * irSize body3) body3 then
+                        else if exprHasUnsafeFree plan.hpSafe (insertBinderIds (topLamBinders body3) IntSet.empty) (64 + 8 * irSize body3) body3 then
                           Nothing
                         else if not (allGlobalsResolved plan defs st2.essUsed others) then
                           Nothing
                         else
                           Just (cloneName, st3)
 
-allGlobalsResolved : HandlerPlan -> List IrDef -> List String -> List String -> Bool
+allGlobalsResolved : HandlerPlan -> List IrDef -> NameSet.NameSet -> List String -> Bool
 allGlobalsResolved _ _ _ [] = True
 allGlobalsResolved plan defs cloned (n :: rest) =
-  if memStr n cloned then
+  if NameSet.member n cloned then
     allGlobalsResolved plan defs cloned rest
   else if globalUnsafe plan.hpLang plan.hpKey defs n then
     False
   else
     allGlobalsResolved plan defs cloned rest
 
-targetParamsSafe : List String -> IrDef -> Bool
+targetParamsSafe : NameSet.NameSet -> IrDef -> Bool
 targetParamsSafe safe d =
   let
     bs = runtimeBindersOf (irDefParams d)
   in not (anyBinderUnsafe safe bs)
 
-specializeTarget : List IrDef -> List String -> String -> List Ir -> HandlerPlan -> Maybe Specialized
+specializeTarget : List IrDef -> NameSet.NameSet -> String -> List Ir -> HandlerPlan -> Maybe Specialized
 specializeTarget defs used target callArgs plan =
   let
     cloneName = freshEvName target used
@@ -2232,7 +2230,7 @@ localSelfSafe ln key body comp =
 
 -- | 没有顶层直接目标时的局部消 handler：只改写 comp 内静态可解析的同 key perform；
 -- 递归自引用需满足原定义内只有这一处 handler 且同 key perform 全在 comp 内。
-tryLocalHandler : List IrDef -> List String -> String -> Ir -> HandlerPlan -> Ir -> Maybe Specialized
+tryLocalHandler : List IrDef -> NameSet.NameSet -> String -> Ir -> HandlerPlan -> Ir -> Maybe Specialized
 tryLocalHandler defs used selfName selfBody plan comp =
   let
     caps = map (\b => IrVar b) plan.hpCaptures
@@ -2253,11 +2251,11 @@ tryLocalHandler defs used selfName selfBody plan comp =
                   Nothing
                 else if mentionsHandledPerform plan.hpLang plan.hpKey outFuel comp2 then
                   Nothing
-                else if exprHasUnsafeFree plan.hpSafe [] outFuel comp2 then
+                else if exprHasUnsafeFree plan.hpSafe IntSet.empty outFuel comp2 then
                   Nothing
                 else if not (allGlobalsResolved plan defs st.essUsed (irGlobalsOf comp2)) then
                   Nothing
-                else if memStr selfName (irGlobalsOf comp) && not (localSelfSafe plan.hpLang plan.hpKey selfBody comp) then
+                else if NameSet.member selfName (NameSet.fromFoldable (irGlobalsOf comp)) && not (localSelfSafe plan.hpLang plan.hpKey selfBody comp) then
                   Nothing
                 else
                   Just (Specialized comp2 st.essClones)
@@ -2434,15 +2432,15 @@ anyDirectHandlerAltM ln fuel m =
       Nothing => False
       Just a => hasDirectHandlerCall ln (fuel - 1) a.irAltBody
 
-anyStrIn : List String -> List String -> Bool
+anyStrIn : NameSet.NameSet -> List String -> Bool
 anyStrIn _ [] = False
-anyStrIn names (x :: rest) = memStr x names || anyStrIn names rest
+anyStrIn names (x :: rest) = NameSet.member x names || anyStrIn names rest
 
 lookupEvWrapper : List EvWrapper -> String -> Maybe EvWrapper
 lookupEvWrapper [] _ = Nothing
 lookupEvWrapper (w :: rest) name = if w.ewName == name then Just w else lookupEvWrapper rest name
 
-wrapperCandidate : LangNames -> List String -> IrDef -> Maybe EvWrapper
+wrapperCandidate : LangNames -> NameSet.NameSet -> IrDef -> Maybe EvWrapper
 wrapperCandidate ln wrappedNames d =
   case d of
     IrDef@{ name, arity = ar, deps, ty, body, recOk, initGuard, span } =>
@@ -2450,20 +2448,20 @@ wrapperCandidate ln wrappedNames d =
         inner = body.defExpr
         params = runtimeBindersOf body.defParams
         fuelBound = 64 + 8 * irSize inner
-      in if memStr name wrappedNames then
+      in if NameSet.member name wrappedNames then
            Nothing
          else if irSize inner > 192 then
            Nothing
          else if not (allAtMostOnceEv fuelBound params inner) then
            Nothing
-         else if memStr name (irGlobalsOf inner) then
+         else if NameSet.member name (NameSet.fromFoldable (irGlobalsOf inner)) then
            Nothing
          else if hasDirectHandlerCall ln fuelBound inner || anyStrIn wrappedNames (irGlobalsOf inner) then
            Just (EvWrapper name params inner)
          else
            Nothing
 
-collectWrappersRound : LangNames -> List String -> List IrDef -> List EvWrapper -> List EvWrapper
+collectWrappersRound : LangNames -> NameSet.NameSet -> List IrDef -> List EvWrapper -> List EvWrapper
 collectWrappersRound _ _ [] acc = acc
 collectWrappersRound ln wrappedNames (d :: rest) acc =
   case wrapperCandidate ln wrappedNames d of
@@ -2476,14 +2474,14 @@ collectEvWrappersGo ln defs ws fuel =
     ws
   else
     let
-      names = map ewName ws
+      names = NameSet.fromFoldable (map ewName ws)
       added = collectWrappersRound ln names defs []
     in if lenIr added == 0 then ws else collectEvWrappersGo ln defs (append ws added) (fuel - 1)
 
 collectEvWrappers : LangNames -> List IrDef -> List EvWrapper
 collectEvWrappers ln defs = collectEvWrappersGo ln defs [] 8
 
-tryInlineHandlerWrapper : EvCtx -> List String -> Int -> Ir -> Maybe EvT
+tryInlineHandlerWrapper : EvCtx -> NameSet.NameSet -> Int -> Ir -> Maybe EvT
 tryInlineHandlerWrapper ctx used fuel e =
   if fuel <= 0 then
     Nothing
@@ -2550,7 +2548,7 @@ retModeOf defs unitFam ret =
             Nothing
         _ => Nothing
 
-tryBindAnswer : EvCtx -> List String -> String -> HandlerCall -> Maybe Specialized
+tryBindAnswer : EvCtx -> NameSet.NameSet -> String -> HandlerCall -> Maybe Specialized
 tryBindAnswer ctx used key hc =
   case extractHandler ctx.evCtxLang ctx.evCtxDefs ctx.evCtxSafe key True hc.hcOpH of
     Nothing => Nothing
@@ -2571,7 +2569,7 @@ tryBindAnswer ctx used key hc =
              -- `handleEffect` 的 comp 本身就是动作 thunk，handler 的最终结果就是它，不能再包一层。
              Just (Specialized sp.spIr sp.spClones)
 
-tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
+tryBindHandler : EvCtx -> NameSet.NameSet -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =
   case stripWrap hc.hcKey of
     IrStr key =>
@@ -2596,7 +2594,7 @@ tryBindHandler ctx used hc =
                           Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan hc.hcComp
     _ => Nothing
 
-trySpecializeHandler : EvCtx -> List String -> Ir -> Maybe Specialized
+trySpecializeHandler : EvCtx -> NameSet.NameSet -> Ir -> Maybe Specialized
 trySpecializeHandler ctx used e =
   let
     p = flattenApp e
@@ -2624,33 +2622,33 @@ trySpecializeHandler ctx used e =
 record EvT where
   evIr : Ir
   evClones : List IrDef
-  evUsed : List String
+  evUsed : NameSet.NameSet
 
 record EvIrListT where
   evlIrs : List Ir
   evlClones : List IrDef
-  evlUsed : List String
+  evlUsed : NameSet.NameSet
 
 record EvFieldT where
   evfFields : List (String, Ir)
   evfClones : List IrDef
-  evfUsed : List String
+  evfUsed : NameSet.NameSet
 
 record EvAltT where
   evaAlts : List IrAlt
   evaClones : List IrDef
-  evaUsed : List String
+  evaUsed : NameSet.NameSet
 
 record EvAltMT where
   evamAlt : Maybe IrAlt
   evamClones : List IrDef
-  evamUsed : List String
+  evamUsed : NameSet.NameSet
 
 record EvDefsT where
   evdDefs : List IrDef
-  evdUsed : List String
+  evdUsed : NameSet.NameSet
 
-transformIr : EvCtx -> List String -> Int -> Ir -> EvT
+transformIr : EvCtx -> NameSet.NameSet -> Int -> Ir -> EvT
 transformIr ctx used fuel e =
   if fuel <= 0 then
     EvT e [] used
@@ -2660,7 +2658,7 @@ transformIr ctx used fuel e =
         case trySpecializeHandler ctx used e of
           Just sp =>
             let
-              newUsed0 = append (map irDefName sp.spClones) used
+              newUsed0 = NameSet.append (NameSet.fromFoldable (map irDefName sp.spClones)) used
               ctx2 = EvCtx ctx.evCtxLang (append sp.spClones ctx.evCtxDefs) ctx.evCtxSelf ctx.evCtxBody ctx.evCtxSafe ctx.evCtxWrappers
               inner = transformIr ctx2 newUsed0 (fuel - 1) sp.spIr
             in EvT inner.evIr (append sp.spClones inner.evClones) inner.evUsed
@@ -2742,7 +2740,7 @@ transformIr ctx used fuel e =
       IrBool _ => EvT e [] used
       IrFloatLit _ => EvT e [] used
 
-transformIrList : EvCtx -> List String -> Int -> List Ir -> EvIrListT
+transformIrList : EvCtx -> NameSet.NameSet -> Int -> List Ir -> EvIrListT
 transformIrList ctx used fuel xs =
   if fuel <= 0 then
     EvIrListT xs [] used
@@ -2755,7 +2753,7 @@ transformIrList ctx used fuel xs =
           q = transformIrList ctx p.evUsed (fuel - 1) rest
         in EvIrListT (p.evIr :: q.evlIrs) (append p.evClones q.evlClones) q.evlUsed
 
-transformFields : EvCtx -> List String -> Int -> List (String, Ir) -> EvFieldT
+transformFields : EvCtx -> NameSet.NameSet -> Int -> List (String, Ir) -> EvFieldT
 transformFields ctx used fuel fs =
   if fuel <= 0 then
     EvFieldT fs [] used
@@ -2768,7 +2766,7 @@ transformFields ctx used fuel fs =
           r = transformFields ctx q.evUsed (fuel - 1) rest
         in EvFieldT ((firstOf p, q.evIr) :: r.evfFields) (append q.evClones r.evfClones) r.evfUsed
 
-transformAlts : EvCtx -> List String -> Int -> List IrAlt -> EvAltT
+transformAlts : EvCtx -> NameSet.NameSet -> Int -> List IrAlt -> EvAltT
 transformAlts ctx used fuel alts =
   if fuel <= 0 then
     EvAltT alts [] used
@@ -2784,7 +2782,7 @@ transformAlts ctx used fuel alts =
           (append p.evClones q.evaClones)
           q.evaUsed
 
-transformAltM : EvCtx -> List String -> Int -> Maybe IrAlt -> EvAltMT
+transformAltM : EvCtx -> NameSet.NameSet -> Int -> Maybe IrAlt -> EvAltMT
 transformAltM ctx used fuel m =
   if fuel <= 0 then
     EvAltMT m [] used
@@ -2799,7 +2797,7 @@ transformAltM ctx used fuel m =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
-transformClones : LangNames -> List EvWrapper -> List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
+transformClones : LangNames -> List EvWrapper -> NameSet.NameSet -> List IrDef -> NameSet.NameSet -> Int -> List IrDef -> EvDefsT
 transformClones ln wrappers safe defsAll used fuel clones =
   if fuel <= 0 then
     EvDefsT clones used
@@ -2815,13 +2813,13 @@ transformClones ln wrappers safe defsAll used fuel clones =
               p = transformIr ctx used (64 + 8 * irSize full) body.defExpr
               deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
               def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr body.defUnit), recOk, initGuard, span }
-              used1 = append (map irDefName p.evClones) used
+              used1 = NameSet.append (NameSet.fromFoldable (map irDefName p.evClones)) used
               cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
               defsAll2 = append cr.evdDefs defsAll
               qr = transformClones ln wrappers safe defsAll2 cr.evdUsed (fuel - 1) rest
             in EvDefsT (append (def2 :: cr.evdDefs) qr.evdDefs) qr.evdUsed
 
-transformDefsGo : LangNames -> List EvWrapper -> List String -> List IrDef -> List String -> List IrDef -> EvDefsT
+transformDefsGo : LangNames -> List EvWrapper -> NameSet.NameSet -> List IrDef -> NameSet.NameSet -> List IrDef -> EvDefsT
 transformDefsGo _ _ _ _ used [] = EvDefsT [] used
 transformDefsGo ln wrappers safe defsAll used (d :: rest) =
   case d of
@@ -2833,7 +2831,7 @@ transformDefsGo ln wrappers safe defsAll used (d :: rest) =
         p = transformIr ctx used fuel body.defExpr
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
         def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr body.defUnit), recOk, initGuard, span }
-        used1 = append (map irDefName p.evClones) used
+        used1 = NameSet.append (NameSet.fromFoldable (map irDefName p.evClones)) used
         cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
         defsAll2 = append cr.evdDefs defsAll
         q = transformDefsGo ln wrappers safe defsAll2 cr.evdUsed rest
@@ -2841,10 +2839,10 @@ transformDefsGo ln wrappers safe defsAll used (d :: rest) =
 
 
 -- | 带「不含函数 / 动作 / 不透明值」安全数据族知识的定义切片。
-export evidenceDefsWith : LangNames -> List String -> List IrDef -> List IrDef
+export evidenceDefsWith : LangNames -> NameSet.NameSet -> List IrDef -> List IrDef
 evidenceDefsWith ln safe defs =
   let
-    used = map irDefName defs
+    used = NameSet.fromFoldable (map irDefName defs)
     wrappers = collectEvWrappers ln defs
   in (transformDefsGo ln wrappers safe defs used defs).evdDefs
 
@@ -2864,10 +2862,14 @@ isEvCloneOf base cloneName =
       lp = strLength prefix
   in startsWith prefix cloneName && allDigitsFrom cloneName lp (strLength cloneName - lp + 1)
 
-cloneTargetOf : List String -> String -> Maybe String
-cloneTargetOf [] _ = Nothing
-cloneTargetOf (n :: rest) cloneName =
-  if isEvCloneOf n cloneName then Just n else cloneTargetOf rest cloneName
+cloneTargetOf : NameSet.NameSet -> String -> Maybe String
+cloneTargetOf names cloneName =
+  cloneTargetOfList (NameSet.toList names) cloneName
+
+cloneTargetOfList : List String -> String -> Maybe String
+cloneTargetOfList [] _ = Nothing
+cloneTargetOfList (n :: rest) cloneName =
+  if isEvCloneOf n cloneName then Just n else cloneTargetOfList rest cloneName
 
 collectDefsByName : List IrDef -> List String -> List IrDef
 collectDefsByName defs [] = []
@@ -2876,25 +2878,25 @@ collectDefsByName defs (n :: rest) =
     Nothing => collectDefsByName defs rest
     Just d => d :: collectDefsByName defs rest
 
-clonesForGroup : List String -> List String -> List IrDef -> List IrDef
+clonesForGroup : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
 clonesForGroup origNames members clones =
   case clones of
     [] => []
     c :: rest =>
       case cloneTargetOf origNames (irDefName c) of
         Just target =>
-          if memStr target members then c :: clonesForGroup origNames members rest else clonesForGroup origNames members rest
+          if NameSet.member target members then c :: clonesForGroup origNames members rest else clonesForGroup origNames members rest
         Nothing => clonesForGroup origNames members rest
 
-rebuildGroup : List String -> List IrDef -> List IrDef -> IrGroup -> IrGroup
+rebuildGroup : NameSet.NameSet -> List IrDef -> List IrDef -> IrGroup -> IrGroup
 rebuildGroup origNames newDefs clones g =
   let
     members = map irDefName g.irGroupDefs
     originals = collectDefsByName newDefs members
-    extra = clonesForGroup origNames members clones
+    extra = clonesForGroup origNames (NameSet.fromFoldable members) clones
   in IrGroup g.irGroupIsRec (append originals extra)
 
-rebuildGroups : List String -> List IrDef -> List IrDef -> List IrGroup -> List IrGroup
+rebuildGroups : NameSet.NameSet -> List IrDef -> List IrDef -> List IrGroup -> List IrGroup
 rebuildGroups origNames newDefs clones groups =
   case groups of
     [] => []
@@ -2907,19 +2909,19 @@ export evidenceUnit : LangNames -> IrUnit -> IrUnit
 evidenceUnit ln u =
   let
     origDefs = concatMap irGroupDefs u.irUnitGroups
-    origNames = map irDefName origDefs
+    origNames = NameSet.fromFoldable (map irDefName origDefs)
     safeFams = safeDataFamilies u.irUnitTyDecls
     newDefs = evidenceDefsWith ln safeFams origDefs
     clones = filterDefsNotIn origNames newDefs
     groups2 = rebuildGroups origNames newDefs clones u.irUnitGroups
   in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs u.irUnitEntry
 
-filterDefsNotIn : List String -> List IrDef -> List IrDef
+filterDefsNotIn : NameSet.NameSet -> List IrDef -> List IrDef
 filterDefsNotIn origNames defs =
   case defs of
     [] => []
     d :: rest =>
-      if memStr (irDefName d) origNames then filterDefsNotIn origNames rest else d :: filterDefsNotIn origNames rest
+      if NameSet.member (irDefName d) origNames then filterDefsNotIn origNames rest else d :: filterDefsNotIn origNames rest
 
 -- | 对整个程序跑切片（native 后端进入 Direct 融合前调用）。
 export evidenceProgram : LangNames -> IrProgram -> IrProgram
