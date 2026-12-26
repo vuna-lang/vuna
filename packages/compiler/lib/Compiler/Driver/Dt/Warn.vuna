@@ -11,7 +11,8 @@ import Base
 import Compiler.Frontend.Cst
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.Intrinsics
 import Compiler.Loader.Contract
@@ -26,36 +27,36 @@ import Compiler.Elab.Types
 -- 只有位置名，字段身份在 `DtData.dtDataFields`）；`keep name = True` 的定义豁免
 -- （导出面 / 生成项）。引用集合仍用**传入的全部 defs**：导出定义引用的内部 helper
 -- 不能被误报。
-export warnUnusedDefsKeeping : HashMap String (List String) -> (String -> Bool) -> List DtDef -> List Diagnostic
+export warnUnusedDefsKeeping : NameIndex.NameIndex (List String) -> (String -> Bool) -> List DtDef -> List Diagnostic
 warnUnusedDefsKeeping fieldTbl keep defs =
-  warnUnusedDefsTbl keep defs $ HashMap.ofNames $ dtDefsUsedNames fieldTbl defs []
+  warnUnusedDefsTbl keep defs $ NameSet.fromFoldable $ dtDefsUsedNames fieldTbl defs []
 
 -- | 全部定义的引用名（逆序累积；只喂给名字集合，顺序不重要）。
-dtDefsUsedNames : HashMap String (List String) -> List DtDef -> List String -> List String
+dtDefsUsedNames : NameIndex.NameIndex (List String) -> List DtDef -> List String -> List String
 dtDefsUsedNames _ [] acc = acc
 dtDefsUsedNames fieldTbl (d :: rest) acc =
   dtDefsUsedNames fieldTbl rest (dtDefUsedNames fieldTbl acc d)
 
 -- | 单个定义用到的外部名字：全局引用 + 记录字段投影，遍历一次同时收集。
-dtDefUsedNames : HashMap String (List String) -> List String -> DtDef -> List String
+dtDefUsedNames : NameIndex.NameIndex (List String) -> List String -> DtDef -> List String
 dtDefUsedNames fieldTbl acc d =
   let
     acc1 = maybeTermUsedNames fieldTbl acc (dtDefBody d)
   in foldTermPlain (usedNameAt fieldTbl) acc1 (dtDefType d)
 
-maybeTermUsedNames : HashMap String (List String) -> List String -> Maybe Term -> List String
+maybeTermUsedNames : NameIndex.NameIndex (List String) -> List String -> Maybe Term -> List String
 maybeTermUsedNames _ acc Nothing = acc
 maybeTermUsedNames fieldTbl acc (Just t) = foldTermPlain (usedNameAt fieldTbl) acc t
 
 -- | 一个项贡献的引用名（全局名 + 投影 selector 一起收集）。
-usedNameAt : HashMap String (List String) -> List String -> Term -> List String
+usedNameAt : NameIndex.NameIndex (List String) -> List String -> Term -> List String
 usedNameAt fieldTbl acc t = termGlobalNameAt (projectedFieldAt fieldTbl acc t) t
 
 -- | 记录字段投影（`TProj`）算作对其 selector 定义的使用：`p.x` 精化成不带名字的
 -- 投影原语，字段名只能从记录身份 + 字段序号还原成 `module.field`。
-projectedFieldAt : HashMap String (List String) -> List String -> Term -> List String
+projectedFieldAt : NameIndex.NameIndex (List String) -> List String -> Term -> List String
 projectedFieldAt fieldTbl acc (TProj@{ ctor, fieldCount = fieldIdx, .. }) =
-  case HashMap.lookup ctor fieldTbl of
+  case NameIndex.lookup ctor fieldTbl of
     Nothing => acc
     Just fields =>
       case fieldNameAt fields fieldIdx of
@@ -80,7 +81,7 @@ fieldNameAt (f :: rest) idx = if idx <= 0 then Just f else fieldNameAt rest (idx
 -- `used` 只用来查「这个定义名是否被别人引用」。这里若用 `memName` 线性扫全表，
 -- `UN_UnusedDefinition` 一次几千条时是 O(n²)；入口建一次名字表 ⇒ 每项 O(1)，
 -- 输出顺序不变。
-warnUnusedDefsTbl : (String -> Bool) -> List DtDef -> HashMap String Bool -> List Diagnostic
+warnUnusedDefsTbl : (String -> Bool) -> List DtDef -> NameSet.NameSet -> List Diagnostic
 warnUnusedDefsTbl keep [] usedTbl = []
 warnUnusedDefsTbl keep (d :: rest) usedTbl =
   let
@@ -88,7 +89,7 @@ warnUnusedDefsTbl keep (d :: rest) usedTbl =
     skip = keep name || lastSeg name == "main" || startsWith "_" name || startsWith "$" name
   in if skip then
     warnUnusedDefsTbl keep rest usedTbl
-  else if HashMap.member name usedTbl then
+  else if NameSet.member name usedTbl then
     warnUnusedDefsTbl keep rest usedTbl
   else
     case dtDefSpan d of
@@ -106,8 +107,8 @@ ownModuleNamesOf pkg mods = map moduleNameOf (filter (\m => modulePackageOf m ==
 packageDefsOf : String -> List Module -> List DtDef -> List DtDef
 packageDefsOf pkg mods defs =
   let
-    ownSet = HashMap.ofNames ("" :: ownModuleNamesOf pkg mods)
-  in filter (\d => HashMap.member (prefixOfName (dtDefName d)) ownSet) defs
+    ownSet = NameSet.fromFoldable ("" :: ownModuleNamesOf pkg mods)
+  in filter (\d => NameSet.member (prefixOfName (dtDefName d)) ownSet) defs
 
 -- | 本包 `[export]` 的模块面；`Nothing` = 没有导出表（等于全部模块对外）。
 pkgExportedModulesOf : PackageContext -> Maybe (List String)
@@ -125,9 +126,9 @@ pkgExportedNamesOf ctx mods =
       case pkgExportedModulesOf ctx of
         Nothing => map moduleNameOf mods
         Just names => names
-    publicSet = HashMap.ofNames publicMods
+    publicSet = NameSet.fromFoldable publicMods
     entries =
-      concatMap moduleExportsOf (filter (\m => HashMap.member (moduleNameOf m) publicSet) mods)
+      concatMap moduleExportsOf (filter (\m => NameSet.member (moduleNameOf m) publicSet) mods)
   in map exportTargetName entries
 
 exportTargetName : ExportEntry -> String
@@ -141,10 +142,10 @@ unusedWarns ctx mods instSyms datas defs =
   let
     own = packageDefsOf (contextPackageName ctx) mods defs
     pub = pkgExportedNamesOf ctx mods
-    fieldTbl = HashMap.fromList (map recordFieldNamesOf datas)
+    fieldTbl = NameIndex.fromFoldable (map recordFieldNamesOf datas)
     selectors = concatMap selectorNamesOf datas
-    keepTbl = HashMap.ofNames $ append pub $ append instSyms $ append (runtimeContractNames) selectors
-  in warnUnusedDefsKeeping fieldTbl (\n => HashMap.member n keepTbl) own
+    keepTbl = NameSet.fromFoldable $ append pub $ append instSyms $ append (runtimeContractNames) selectors
+  in warnUnusedDefsKeeping fieldTbl (\n => NameSet.member n keepTbl) own
 
 -- | 一条 data 的「构造子名 → 字段名表」；非 record 的字段表为空。
 recordFieldNamesOf : DtData -> (String, List String)
