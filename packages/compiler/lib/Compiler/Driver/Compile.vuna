@@ -4,7 +4,8 @@
 -- `build-meta.json` 的读写与同哈希跳过在本模块的 `BuildMeta` 子模块。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
@@ -174,10 +175,10 @@ checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
       OkC entries =>
         let
           selectedEntries = filterAppEntries scopes.csAppName entries
-          allEntryNames = map appEntryModule entries
+          allEntryNames = NameSet.fromFoldable (map appEntryModule entries)
           libNames = ownLibModuleNames raw pkg
           appModuleNames =
-            filter (\n => not (memName n allEntryNames)) (ownAppModuleNames raw pkg)
+            filter (\n => not (NameSet.member n allEntryNames)) (ownAppModuleNames raw pkg)
           libTarget =
             if scopes.csLib && length libNames > 0 then Just (TargetModules libNames) else Nothing
           appModuleTarget =
@@ -328,26 +329,26 @@ isSelfModOf ctx m = m.cmPkg == contextPackageName ctx
 -- 容易踩到）。改把每个 import 的 `pkgKey|源摘要` 编进地址：与遍历顺序/图规模无关，
 -- 依赖内容一变地址就变。传递变化（依赖的依赖改了导出面）由 `ownCleanInfo` 的
 -- 重导出链传播兜住。
-depSrcOf : HashMap.HashMap String String -> String -> String
+depSrcOf : NameIndex.NameIndex String -> String -> String
 depSrcOf tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just src => src
     Nothing => "ext:${name}"
 
 -- | 模块源摘要表（模块名 → `包身份|源摘要`）：地址解析用。
-srcTblOf : List ClosureMod -> HashMap.HashMap String String
-srcTblOf mods = HashMap.fromList (map srcPairOf mods)
+srcTblOf : List ClosureMod -> NameIndex.NameIndex String
+srcTblOf mods = NameIndex.fromFoldable (map srcPairOf mods)
 
 srcPairOf : ClosureMod -> (String, String)
 srcPairOf m = (modNameOf m, "${m.cmPkgKey}|${m.cmSrc}")
 
 -- | 精化单元输入摘要：包身份 / 模块名 / 自身源摘要 / 包环境 / 每个直接依赖的源摘要。
-elabUnitKeyOf : HashMap.HashMap String String -> ClosureMod -> String
+elabUnitKeyOf : NameIndex.NameIndex String -> ClosureMod -> String
 elabUnitKeyOf srcTbl m =
   addrOf
     (append ["elab-unit", elabUnitObjectCodec, m.cmPkgKey, m.cmName, m.cmSrc, m.cmPkgEnv] (map (depSrcOf srcTbl) m.cmImports))
 
-withAddr : HashMap.HashMap String String -> ClosureMod -> ClosureMod
+withAddr : NameIndex.NameIndex String -> ClosureMod -> ClosureMod
 withAddr srcTbl m =
   ClosureMod
     m.cmPkg
@@ -1030,7 +1031,8 @@ ownCleanInfoWith ctx mods =
       ownNames = map modNameOf (selfModsOf ctx mods)
       cands = readElabUnits reads
       -- 接口读不到的模块先算脏（源/依赖变了，或还没写过接口）。
-      missing = filter (\n => not (memName n (map euNameOf cands))) ownNames
+      candNames = NameSet.fromFoldable (map euNameOf cands)
+      missing = filter (\n => not (NameSet.member n candNames)) ownNames
       clean = collectClean missing cands
     in (if length clean == 0 then Nothing else Just clean)
 
@@ -1062,7 +1064,8 @@ ownCleanInfoWithMemo memo ctx mods =
   in let
       ownNames = map modNameOf (selfModsOf ctx mods)
       cands = readElabUnits reads
-      missing = filter (\n => not (memName n (map euNameOf cands))) ownNames
+      candNames = NameSet.fromFoldable (map euNameOf cands)
+      missing = filter (\n => not (NameSet.member n candNames)) ownNames
       clean = collectClean missing cands
     in (if length clean == 0 then Nothing else Just clean)
 
@@ -1224,7 +1227,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
       in let
           depTbl = map modHashPair (depModsOf ctx mods)
           own = selfModsOf ctx mods
-          cleanNames = map euNameOf clean
+          cleanNames = NameSet.fromFoldable (map euNameOf clean)
           -- 完整性判据 = 本次检查目标覆盖的本包模块。
           required = requiredOwnOf ctx target (map moduleNameOf checked.checkedModules) own
         in case elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
@@ -1238,7 +1241,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
               in let
                   unwritten = missingNamesOf required (map euNameOf modules)
                   -- 只写脏模块（干净模块的接口已在它的地址上）。
-                  toWrite = filter (\mi => not (memName (euNameOf mi) cleanNames)) modules
+                  toWrite = filter (\mi => not (NameSet.member (euNameOf mi) cleanNames)) modules
                   partialOk = contextIsTest ctx
                   -- **只写完整的导出面**：一次 check 若没覆盖包的某个导出模块（典型：入口没
                   -- import 它，且它不是入口闭包的一部分），就不写接口 —— 否则同一个地址会先后

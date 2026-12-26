@@ -9,7 +9,6 @@
 -- 包扫描 / 身份表 / 整包接口读写仍由 `Compiler.Driver.Compile` 提供，本模块只消费。
 
 import Base
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Common.Check
@@ -122,8 +121,8 @@ ensureIfacesForSource ctx mods table label source =
     needed = importClosureOf mods (secondOf header)
     neededOrdered = List.reverse (NameSet.foldl (\acc, n => n :: acc) ([] : List String) needed)
     ownName = firstOf header
-    probed = map firstOf table
-    missing = filter (\n => n /= ownName && NameSet.member n needed && not (memName n probed)) neededOrdered
+    probed = NameSet.fromFoldable (map firstOf table)
+    missing = filter (\n => n /= ownName && NameSet.member n needed && not (NameSet.member n probed)) neededOrdered
     table2 = fillIfaces ctx (moduleGraphOf mods) table missing
     pkgName = contextPackageName ctx
     chosen = filter (pickIface needed ownName) table2
