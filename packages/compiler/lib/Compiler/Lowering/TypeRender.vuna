@@ -59,7 +59,7 @@ rowEntryKeyTerm ln entry =
        TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
        _ => Nothing
 
-renderIrRowTermFuel : LangNames -> Int -> HashMap String Term -> Term -> IrRow
+renderIrRowTermFuel : LangNames -> Int -> TermEnv -> Term -> IrRow
 renderIrRowTermFuel ln fuel defs row =
   if fuel <= 0 then
     opaqueIrRow
@@ -90,14 +90,14 @@ renderIrRowTermFuel ln fuel defs row =
                    a :: b :: _ => irRowExtend (renderIrRowTermFuel ln (fuel - 1) defs a) (renderIrRowTermFuel ln (fuel - 1) defs b)
                    _ => opaqueIrRow
                else
-                 case HashMap.lookup g defs of
+                 case termEnvLookup g defs of
                    Just body => renderIrRowTermFuel ln (fuel - 1) defs body
                    Nothing => irRowOpen g
              TVar name idx _ => irRowOpen (name ++ "#" ++ strFromInt idx)
              TMeta _ => opaqueIrRow
              _ => opaqueIrRow
 
-export renderIrRowTerm : LangNames -> HashMap String Term -> Term -> IrRow
+export renderIrRowTerm : LangNames -> TermEnv -> Term -> IrRow
 renderIrRowTerm ln defs row = renderIrRowTermFuel ln 256 defs row
 
 argKeyValue : Value -> String
@@ -141,7 +141,7 @@ collectRowLabels ln (e :: rest) =
        Just k => (append [k] (firstOf r), secondOf r)
        Nothing => (append ["?"] (firstOf r), True)
 
-export renderIrRowValue : LangNames -> HashMap String Term -> Value -> IrRow
+export renderIrRowValue : LangNames -> TermEnv -> Value -> IrRow
 renderIrRowValue ln defs row =
   case rowShapeOf defs (solsEmptyWith ln) 64 row of
     Nothing => opaqueIrRow
@@ -154,7 +154,7 @@ renderIrRowValue ln defs row =
             RowOpen t => tailKeyValue t
       in IrRow (firstOf p) tail (secondOf p)
 
-renderTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
+renderTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> Value -> IrTy
 renderTyFuel ln fuel levels table defs dataTbl v =
   if fuel <= 0 then
     IrTyOpaque
@@ -186,7 +186,7 @@ reprTyIr ln name =
       _ => Nothing
 
 -- | 闭行结构记录的运行时类型：字段按 label 排序映射为布局族的运行时类型实参。
-renderStructTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
+renderStructTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> Value -> IrTy
 renderStructTyFuel ln fuel levels table defs dataTbl rowVal =
   if fuel <= 0 then
     IrTyOpaque
@@ -198,7 +198,7 @@ renderStructTyFuel ln fuel levels table defs dataTbl rowVal =
           (map (\f => renderTyFuel ln (fuel - 1) levels table defs dataTbl (structFieldType f)) fields)
       _ => IrTyOpaque
 
-renderTyGlobal : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
+renderTyGlobal : LangNames -> Int -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> String -> List Value -> IrTy
 renderTyGlobal ln fuel levels table defs dataTbl g sp =
   if g == structTypeName ln then
     case sp of
@@ -238,7 +238,7 @@ renderTyIntrinsicWith ln render g args =
   else
     Nothing
 
-renderFamilyArgs : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Int -> List Value -> List IrTy
+renderFamilyArgs : LangNames -> Int -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> List Int -> List Value -> List IrTy
 renderFamilyArgs ln fuel levels table defs dataTbl usedPats args =
   if fuel <= 0 then
     []
@@ -261,10 +261,10 @@ isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
 
-export renderPiTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+export renderPiTy : LangNames -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> Int -> Value -> IrTy
 renderPiTy ln levels table defs dataTbl lvl v = renderPiTyFuel ln 256 levels table defs dataTbl lvl v
 
-renderPiTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+renderPiTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> Int -> Value -> IrTy
 renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
   if fuel <= 0 then
     renderTyFuel ln fuel levels table defs dataTbl v
@@ -286,7 +286,7 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让
 -- 声明的 arity 超过族真实参数个数（后端渲染成未绑定的 `'a<i>`）。
-renderFieldTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
+renderFieldTy : LangNames -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
 renderFieldTy ln levels table defs dataTbl lvl (dom@(VPi@{ name, implicit, rig, row = _row, dom = d, clo })) slot =
   if implicit then
     OkC (IrTyVar slot, slot + 1)
@@ -346,7 +346,7 @@ countKeptFlags [] = 0
 countKeptFlags (k :: rest) = if k then 1 + countKeptFlags rest else countKeptFlags rest
 
 -- 构造子字段的运行时类型表（唯一真源：keep flags + 不透明 flags 与 telescope 逐位对齐）。
-ctorFieldTys : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Bool -> List Bool -> List (String, Rig) -> Int -> Value -> Int -> Check (List IrTy, Int)
+ctorFieldTys : LangNames -> List Int -> HashMap String (List Int) -> TermEnv -> HashMap String DtData -> List Bool -> List Bool -> List (String, Rig) -> Int -> Value -> Int -> Check (List IrTy, Int)
 ctorFieldTys _ levels table defs dataTbl keepFlags opaqueFlags [] lvl v slot = OkC ([], slot)
 ctorFieldTys _ levels table defs dataTbl [] (_ :: _) tele lvl v slot =
   icInternal "constructor opaque flags longer than its shape"
@@ -385,13 +385,13 @@ ctorFieldTys ln levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, 
   else
     icInternal "constructor keep flag disagrees with telescope rig"
 
-ctorArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> DtCtor -> Check Int
+ctorArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> TermEnv -> List DtData -> DtCtor -> Check Int
 ctorArityNeed ln dataTbl levels table defs datas c =
   Compiler.Common.Check.bind
     (ctorFieldTys ln levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf ln datas c) (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) (listLength levels))
     (\p => OkC (secondOf p - listLength levels))
 
-dataArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> List DtCtor -> Check Int
+dataArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> TermEnv -> List DtData -> List DtCtor -> Check Int
 dataArityNeed ln dataTbl levels table defs datas ctors =
   Compiler.Common.Check.bind
     (Compiler.Common.Check.sequence (map (ctorArityNeed ln dataTbl levels table defs datas) ctors))
@@ -591,7 +591,7 @@ annotStructFieldTerms fuel dflt env binders fields acc =
               Nothing => Nothing
               Just tys => Just tys
 
-structRowTermFields : LangNames -> Int -> HashMap String Term -> Term -> Maybe (List (String, Term))
+structRowTermFields : LangNames -> Int -> TermEnv -> Term -> Maybe (List (String, Term))
 structRowTermFields ln fuel defs rowTerm =
   if fuel <= 0 then
     Nothing
@@ -625,7 +625,7 @@ structRowTermFields ln fuel defs rowTerm =
                     Just fb => Just (append fa fb)
             _ => Nothing
         else
-          case HashMap.lookup g defs of
+          case termEnvLookup g defs of
             Just body => structRowTermFields ln (fuel - 1) defs body
             Nothing => Nothing
       TCon c cargs =>
@@ -721,7 +721,7 @@ export globalTyTermOf : LwEnv -> String -> Maybe Term
 globalTyTermOf env g =
   case HashMap.lookup g env.lwDefTbl of
     Just d => Just (dtDefType d)
-    Nothing => HashMap.lookup g env.lwGlobals
+    Nothing => termEnvLookup g env.lwGlobals
 
 -- | 全局值的运行时类型（签名级）。`IrGlobal` 与 `IrApp` 的节点类型都走这里。
 export annotGlobalTy : LwEnv -> List IrBinder -> String -> Maybe IrTy
@@ -857,18 +857,18 @@ structFieldTysOfGo n i =
 --
 -- 三族运行时表示（去装箱别名 / record / 变体）在这里判定，产出 `IrTyDecl`。
 -- record 字段表与类型参数槽在 `LwEnv` 里只算一次，声明与实参共用同一份结果。
-export tyDeclsOf : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List (String, DtCtor, Int) -> List DtData -> List DtData -> Check (List IrTyDecl)
+export tyDeclsOf : LangNames -> TermEnv -> HashMap String DtData -> HashMap String (List Int) -> List (String, DtCtor, Int) -> List DtData -> List DtData -> Check (List IrTyDecl)
 tyDeclsOf ln defs dataTbl tyParams unboxed allDatas subset =
   tyDeclsGo ln defs dataTbl tyParams allDatas unboxed subset
 
-export tyDeclsGo : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
+export tyDeclsGo : LangNames -> TermEnv -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
 tyDeclsGo _ defs dataTbl table allDatas unboxed [] = OkC []
 tyDeclsGo ln defs dataTbl table allDatas unboxed (d :: rest) =
   Compiler.Common.Check.bind
     (tyDeclOf ln defs dataTbl table allDatas unboxed d)
     (\decl => Compiler.Common.Check.bind (tyDeclsGo ln defs dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
 
-export tyDeclOf : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
+export tyDeclOf : LangNames -> TermEnv -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
 tyDeclOf ln defs dataTbl table allDatas unboxed d =
   let
     levels = lookupTyParamsIn table (dtDataName d)

@@ -156,7 +156,7 @@ cachedOfProgramWithRigs rigs tbl prog =
 -- | 整包视图的实参 rig 来源（构造子 / 数据族 / 实例 / 全局签名）。
 export argRigsOfProgram : DtProgram -> ArgRigs
 argRigsOfProgram prog =
-  argRigsOfGlobals (HashMap.fromList (dtProgGlobals prog)) (dtProgInsts prog) (dtProgDatas prog)
+  argRigsOfGlobals (termEnvOf (dtProgGlobals prog)) (dtProgInsts prog) (dtProgDatas prog)
 
 -- ---------------------------------------------------------------
 -- 读摘要前的校验：闭合 + 无 meta + 无负索引

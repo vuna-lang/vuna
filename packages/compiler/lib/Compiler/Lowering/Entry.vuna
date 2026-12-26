@@ -30,7 +30,7 @@ mainShowKindIr MainShowBool = IrRt irRtShowBool
 mainShowKindIr MainShowFloat = IrRt irRtShowFloat
 mainShowKindIr MainShowOther = IrGlobal mainShowDefName
 
-mainShowIr : LangNames -> HashMap String Term -> Term -> Ir
+mainShowIr : LangNames -> TermEnv -> Term -> Ir
 mainShowIr ln defMap tyTerm =
   let
     sols = solsEmptyWith ln
@@ -43,7 +43,7 @@ export lowerEntryOf : LangNames -> String -> List DtDef -> Check (Maybe IrEntry)
 lowerEntryOf ln entryMain defs =
   let
     defTbl = defTable defs
-    defMap = HashMap.fromList defTbl
+    defMap = termEnvOf defTbl
     sols = solsEmptyWith ln
   in if entryMain == "" then
     OkC Nothing

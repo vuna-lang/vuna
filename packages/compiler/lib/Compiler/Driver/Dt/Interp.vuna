@@ -58,9 +58,9 @@ evalDtMainCore program =
             ln = dtProgLang program
             sols = solsEmptyWith ln
             mainVal =
-              normalize (HashMap.fromList table) sols normalizeFuelBound
+              normalize (termEnvOf table) sols normalizeFuelBound
                 $ VNeutral $ NGlobal entryMain []
-          in if not (mainActionKind ln (HashMap.fromList table) sols (dtDefType mainDef) == "") then
+          in if not (mainActionKind ln (termEnvOf table) sols (dtDefType mainDef) == "") then
             cgErr0 InterpCannotExecuteEffects
           else
             case mainVal of
@@ -90,7 +90,7 @@ evalDtMainCore program =
 -- main 钩子走同一展示（Show 字典投影）。
 interpMainShow : List (String, Term) -> Sols -> Value -> Check String
 interpMainShow table sols mainVal =
-  case normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [(mainVal, Rig1)] of
+  case normalize (termEnvOf table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [(mainVal, Rig1)] of
     -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
     -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
     VStr s => OkC s
@@ -102,7 +102,7 @@ stuckText v = showValueBounded 300 6 v
 
 -- | main 的动作层类别："Action"（语义非空行的零参箭头入口）/ ""（纯 main）。
 -- 与 Elab/Lowering 共用 `Core.MainEntry` 的行分类，不读语法上的空行构造子。
-mainActionKind : LangNames -> HashMap String Term -> Sols -> Term -> String
+mainActionKind : LangNames -> TermEnv -> Sols -> Term -> String
 mainActionKind ln defs sols ty =
   case zeroArgArrowTermParts ln ty of
     Nothing => ""

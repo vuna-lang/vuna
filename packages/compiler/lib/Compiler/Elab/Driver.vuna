@@ -103,7 +103,7 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
                     (tyTerm1, ec2) =>
                       let
                         sigTy0 = zonkTerm ec2 0 tyTerm1
-                      in elabSigsGo rest ((name, sigTy0) :: globals) (ecPutGlobalsTbl ec2 $ HashMap.insert name sigTy0 $ ecGlobalsTbl ec2) ((name, sigTy0) :: acc)
+                      in elabSigsGo rest ((name, sigTy0) :: globals) (ecPutGlobalsTbl ec2 $ termEnvInsert name sigTy0 $ ecGlobalsTbl ec2) ((name, sigTy0) :: acc)
               )
     )
 
@@ -350,7 +350,7 @@ clausesOfTbl ec decls name =
 
 defAlreadyDone : String -> Ec -> Bool
 defAlreadyDone name ec =
-  case HashMap.lookup name (ecDefTbl ec) of
+  case termEnvLookup name (ecDefTbl ec) of
     Just _ => True
     Nothing => False
 
@@ -401,7 +401,7 @@ elabOneDef decls globals name tyTerm sp ec =
                               -- 正文检查读的是哈希索引：只插表，不逐定义重建 globals list
                               -- （replaceGlobalType 是 O(#globals)/定义 ⇒ 整程序 O(n²)；该 list 只在
                               -- 签名阶段与最终 DtProgram 里用，正文阶段以表为准）。
-                              ecGlobals = ecPutGlobalsTbl liftedEc $ HashMap.insert name liftedTy $ ecGlobalsTbl liftedEc
+                              ecGlobals = ecPutGlobalsTbl liftedEc $ termEnvInsert name liftedTy $ ecGlobalsTbl liftedEc
                               ecWithDef = ecAddDef ecGlobals (name, cleanTerm)
                             in OkC (DtDef@{ name, ty = liftedTy, body = cleanTerm, span = Just sp }, ecWithDef)
                     )
@@ -841,7 +841,7 @@ dtEvalExprInInfoCore ln prog expr =
             (instStoreOf insts)
             classes
             csEmpty
-            (HashMap.fromList bodies)
+            (termEnvOf bodies)
             (globalsTableOf globals)
             (solsToTbl sols)
             True
@@ -868,7 +868,7 @@ dtEvalExprInInfoCore ln prog expr =
                   -- 顶层 `force` 只解开类型头部的元变量，spine 里已解的元变量（如
                   -- `List ?97` 的元素类型）不会被递归替换；先 quote 再 zonk 才能把类型
                   -- 文本渲染成具体类型（REPL `:type` 与自动签名写回都依赖这一点）。
-                  tyText = showTypeSig $ zonkTerm ec2 0 $ quote ln 0 $ force (HashMap.fromList bodies) (ecSolsP ec2) defaultFuel ty
+                  tyText = showTypeSig $ zonkTerm ec2 0 $ quote ln 0 $ force (termEnvOf bodies) (ecSolsP ec2) defaultFuel ty
                 in case firstUnsolvedInterpGoal ec2 of
                   Just td =>
                     case firstUnsolvedInterpGoalSpan ec2 of
@@ -878,7 +878,7 @@ dtEvalExprInInfoCore ln prog expr =
                     case unsolvedFrom next (ecNext ec2) (ecSolTbl ec2) of
                       Just m => onErrDiag (\d => withMetaCreated ec2 m d) $ tcErr1 (exprSpan expr) (UnsolvedMetavarInfer (strFromInt m)) $ strFromInt m
                       Nothing =>
-                        case normalize (HashMap.fromList bodies) (ecSolsP ec2) normalizeFuelBound (eval ln [] term) of
+                        case normalize (termEnvOf bodies) (ecSolsP ec2) normalizeFuelBound (eval ln [] term) of
                           VInt n => OkC (strFromInt n, tyText)
                           v => OkC (showValueRepl datas ec2 v, tyText)
         )
@@ -1083,7 +1083,7 @@ data MainEntryShape : Type where
 
 -- | 入口类型 → 形状。零参效应箭头（语义非空行）直接是动作值；语义空行的零参箭头
 -- 是纯 Unit 函数，合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
-mainEntryShapeOf : LangNames -> HashMap String Term -> Sols -> Term -> MainEntryShape
+mainEntryShapeOf : LangNames -> TermEnv -> Sols -> Term -> MainEntryShape
 mainEntryShapeOf ln defs sols (TPi@{ implicit, row, dom, cod, .. }) =
   if implicit || not (isUnitTypeTerm ln dom) || mainHasParams cod then
     MeUnsupported
@@ -1104,7 +1104,7 @@ synthMainEntry _ Nothing defs = OkC (Nothing, defs, [])
 synthMainEntry ec (Just mainName) defs =
   let
     ln = ecLangOf ec
-    rowTbl = HashMap.fromList (matchedBodies defs)
+    rowTbl = termEnvOf (matchedBodies defs)
   in case findDefByName mainName defs of
     Nothing => OkC (Just mainName, defs, [])
     Just mainDef =>
@@ -1150,7 +1150,7 @@ synthMainShowFor ec globals mainName defs =
             Nothing => Span "" 0 0 0 0 0 0
         ty = dtDefType mainDef
         bodies = matchedBodies defs
-        inner = mainResultTerm (ecLangOf ec) (HashMap.fromList (matchedBodies defs)) (ecSolsP ec) ty
+        inner = mainResultTerm (ecLangOf ec) (termEnvOf (matchedBodies defs)) (ecSolsP ec) ty
       in if mainHasParams inner then
         mainArityErr sp inner
       else
@@ -1172,7 +1172,7 @@ synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Te
 synthMainShowInner ec globals defs bodies sp inner =
   let
     ln = ecLangOf ec
-    tyVal = force (HashMap.fromList bodies) (ecSolsP ec) defaultFuel (eval ln [] inner)
+    tyVal = force (termEnvOf bodies) (ecSolsP ec) defaultFuel (eval ln [] inner)
     _tyTerm = quote ln 0 tyVal
   in if mainShowBuiltinTy ln tyVal then OkC (defs, []) else synthMainShowGo ec globals defs sp tyVal
 
@@ -1263,11 +1263,11 @@ finishCore termAux decls entryMain core =
                                     let
                                       -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
                                       -- 换成提升后的类型（O(n)）。
-                                      defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
+                                      defsTblOut = termEnvInsertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) emptyTermEnv
                                       globalsOut =
                                         map (
                                             \g =>
-                                              case HashMap.lookup (firstOf g) defsTblOut of
+                                              case termEnvLookup (firstOf g) defsTblOut of
                                                 Just ty => (firstOf g, ty)
                                                 Nothing => g
                                           ) globals
@@ -1522,7 +1522,7 @@ elabInfoOfEc ec =
 
 -- 洞目标里的类型可能仍含已解元变量：用当前解表 force 一遍再 show。
 export zonkGoal : LangNames -> List (Int, Value) -> Value -> Value
-zonkGoal ln sols v = force (HashMap.fromList []) (solsFromListWith ln sols) defaultFuel v
+zonkGoal ln sols v = force emptyTermEnv (solsFromListWith ln sols) defaultFuel v
 
 -- 上下文条目（名字 + 类型）用于显示：类型项按快照深度用中性环境求值后 show。
 export ctxEntriesOf : LangNames -> List (String, Term) -> List (String, String)

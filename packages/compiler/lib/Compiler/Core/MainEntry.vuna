@@ -42,7 +42,7 @@ export data MainRowClass(..) : Type where
   -- | 开放行 / 非内建效应 / 无法识别的形状。
   MainRowUnhandled : MainRowClass
 
-builtinTagOfInner : LangNames -> HashMap String Term -> Sols -> Value -> Maybe String
+builtinTagOfInner : LangNames -> TermEnv -> Sols -> Value -> Maybe String
 builtinTagOfInner ln defs sols v =
   case force defs sols defaultFuel v of
     VNeutral (NGlobal g _) =>
@@ -52,7 +52,7 @@ builtinTagOfInner ln defs sols v =
         Nothing
     _ => Nothing
 
-builtinTagOfLabel : LangNames -> HashMap String Term -> Sols -> Value -> Maybe String
+builtinTagOfLabel : LangNames -> TermEnv -> Sols -> Value -> Maybe String
 builtinTagOfLabel ln defs sols label =
   case force defs sols defaultFuel label of
     VNeutral (NGlobal g sp) =>
@@ -64,7 +64,7 @@ builtinTagOfLabel ln defs sols label =
         builtinTagOfInner ln defs sols (VNeutral (NGlobal g sp))
     _ => Nothing
 
-collectBuiltinTags : LangNames -> HashMap String Term -> Sols -> List Value -> List String -> Maybe (List String)
+collectBuiltinTags : LangNames -> TermEnv -> Sols -> List Value -> List String -> Maybe (List String)
 collectBuiltinTags _ _ _ [] acc = Just (reverse acc)
 collectBuiltinTags ln defs sols (label :: rest) acc =
   case builtinTagOfLabel ln defs sols label of
@@ -72,7 +72,7 @@ collectBuiltinTags ln defs sols (label :: rest) acc =
     Just tag => collectBuiltinTags ln defs sols rest (tag :: acc)
 
 -- | 把 `main` 的零参箭头行归约后分类；不读语法上的空行构造子。
-export classifyMainRow : LangNames -> HashMap String Term -> Sols -> Term -> MainRowClass
+export classifyMainRow : LangNames -> TermEnv -> Sols -> Term -> MainRowClass
 classifyMainRow ln defs sols rowTerm =
   let
     rowV = force defs sols defaultFuel (eval ln [] rowTerm)
@@ -91,7 +91,7 @@ classifyMainRow ln defs sols rowTerm =
 
 -- | `main` 结果类型剥掉动作层后的内层类型：语义空行保持原类型，其余（动作/未知行）
 --   返回余域；调用方已先通过行检查的条目不会走到 `MainRowUnhandled` 的静默路径。
-export mainResultTerm : LangNames -> HashMap String Term -> Sols -> Term -> Term
+export mainResultTerm : LangNames -> TermEnv -> Sols -> Term -> Term
 mainResultTerm ln defs sols ty =
   case zeroArgArrowTermParts ln ty of
     Nothing => ty

@@ -245,7 +245,7 @@ applySpine ln v (p :: rest) = applySpine ln (applyValueRig ln (secondOf p) v (fi
 -- ---------------------------------------------------------------
 -- 值共享：delta 展开每次都 `eval [] body`，没有求值缓存——A/B 显示按定义记忆化
 -- 的前置安全检查比命中收益更贵（见 docs/reference/tooling/performance.md）。
-export force : HashMap String Term -> Sols -> Int -> Value -> Value
+export force : TermEnv -> Sols -> Int -> Value -> Value
 force defs sols fuel v =
   let
     ln = solsLangOf sols
@@ -345,7 +345,7 @@ force defs sols fuel v =
 -- | 行形态：把行值 force 成「条目集合 + 尾」。行是擦除索引，条目本身不在这里求值。
 -- 未知尾部保留原值（未解 meta / 刚性行变量），由调用方决定是解尾还是卡住。
 -- ---------------------------------------------------------------
-export rowShapeOf : HashMap String Term -> Sols -> Int -> Value -> Maybe RowShape
+export rowShapeOf : TermEnv -> Sols -> Int -> Value -> Maybe RowShape
 rowShapeOf defs sols fuel v =
   let
     ln = solsLangOf sols
@@ -708,7 +708,7 @@ valueListEqFuel fuel _ _ = Just False
 -- 比较前把名字 force 一次、把标签（中性 spine 的一层实参）各 force 一次：已解 meta 变
 -- 具体值，未解 meta 原样保留（随后照常卡住）。
 -- | 把标签值中性 spine 的一层实参 force 一次（已解 meta 变具体值，未解原样）。
-export forceLabelArgs : HashMap String Term -> Sols -> Int -> Value -> Value
+export forceLabelArgs : TermEnv -> Sols -> Int -> Value -> Value
 forceLabelArgs defs sols fuel v =
   case force defs sols fuel v of
     VNeutral (NGlobal g sp) => VNeutral $ NGlobal g $ map (\p => (force defs sols fuel (firstOf p), secondOf p)) sp
@@ -718,7 +718,7 @@ forceLabelArgs defs sols fuel v =
 -- 行删除：`restrict label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
 -- 尾行是未知行变量时，已知前缀里没有匹配就不归约：尾里可能还有该条目。
 -- | 行条目的结构相等。
-rowEqAt : HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
+rowEqAt : TermEnv -> Sols -> Int -> Value -> Value -> Bool
 rowEqAt defs sols fuel a b =
   let
     fa = force defs sols fuel a
@@ -732,7 +732,7 @@ rowTailValue : LangNames -> RowTail -> Value
 rowTailValue ln RowClosed = VCon (effRowNilCtor ln) []
 rowTailValue _ (RowOpen v) = v
 
-rowRestrictReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
+rowRestrictReduce : TermEnv -> Sols -> Int -> Value -> Value -> Maybe Value
 rowRestrictReduce defs sols fuel e r =
   let
     ln = solsLangOf sols
@@ -755,7 +755,7 @@ rowRestrictReduce defs sols fuel e r =
 -- 行拼接：编译器内部行代数按集合归约：
 --   extend Nil t = t；extend r Nil = r；`r` 闭时结果 = `r ∪ t`（重复条目折叠）。
 -- 右单位让嵌套动作（answer 行为 Nil 的 handler）保持原签名。
-extendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
+extendReduce : TermEnv -> Sols -> Int -> Value -> Value -> Maybe Value
 extendReduce defs sols fuel a b =
   let
     ln = solsLangOf sols
@@ -797,7 +797,7 @@ dropErasedLams fuel ln v =
       VLam@{ rig, clo, .. } => if rigIsErased rig then dropErasedLams (fuel - 1) ln (applyClosure ln clo (VType levelZero)) else v
       _ => v
 
-export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value
+export primReduce : TermEnv -> Sols -> Int -> String -> List Value -> Maybe Value
 primReduce defs sols fuel g sp =
   let
     ln = solsLangOf sols
@@ -1029,7 +1029,7 @@ evalProjFuel fuel v c tele i fi =
           Nothing => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
       _ => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
 
-normalizeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value
+normalizeFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value
 normalizeFuel fuel defs sols evalFuel v =
   let
     ln = solsLangOf sols
@@ -1060,7 +1060,7 @@ normalizeFuel fuel defs sols evalFuel v =
 
 -- case 正规化：scrutinee 归约到构造子就走该分支并继续正规化（分支体里可能还有
 -- case——嵌套模式展开出来的内层匹配就是这种形态）；否则只正规化 scrutinee、保持卡住。
-normalizeCaseFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value
+normalizeCaseFuel : Int -> TermEnv -> Sols -> Int -> Value -> List VCaseAlt -> Value
 normalizeCaseFuel fuel defs sols evalFuel scrut alts =
   let
     ln = solsLangOf sols
@@ -1077,7 +1077,7 @@ normalizeCaseFuel fuel defs sols evalFuel scrut alts =
           Nothing => VCase s2 alts
 
 -- | R3：投影正规化：base 规约到构造子后取字段并继续正规化；否则保持卡住。
-normalizeProjFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
+normalizeProjFuel : Int -> TermEnv -> Sols -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
 normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
   if fuel <= 0 then
     VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
@@ -1091,7 +1091,7 @@ normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
           Nothing => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
       v2 => VProj@{ base = v2, ctor = c, tele = tele, idx = i, fieldCount = fi }
 
-normalizeRecUpdFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+normalizeRecUpdFuel : Int -> TermEnv -> Sols -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
 normalizeRecUpdFuel fuel defs sols evalFuel v c tele idxs clo =
   let
     ln = solsLangOf sols
@@ -1104,7 +1104,7 @@ normalizeRecUpdFuel fuel defs sols evalFuel v c tele idxs clo =
       VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder ln clo args) else VRecUpd@{ base = VCon c2 args, ctor = c, tele = tele, idxs = idxs, body = clo }
       v2 => VRecUpd@{ base = v2, ctor = c, tele = tele, idxs = idxs, body = clo }
 
-normalizeNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Value
+normalizeNeutralFuel : Int -> TermEnv -> Sols -> Int -> Neutral -> Value
 normalizeNeutralFuel fuel defs sols evalFuel n =
   let
     ln = solsLangOf sols
@@ -1125,7 +1125,7 @@ normalizeNeutralFuel fuel defs sols evalFuel n =
               Just v2 => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v2
               Nothing => VNeutral (NGlobal g sp2)
 
-normalizeIfFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
+normalizeIfFuel : Int -> TermEnv -> Sols -> Int -> Value -> Closure -> Closure -> Value
 normalizeIfFuel fuel defs sols evalFuel c th el =
   let
     ln = solsLangOf sols
@@ -1680,7 +1680,7 @@ valueMetaIdsAltsFuel fuel ln depth alts =
 export normalizeFuelBound : Int
 normalizeFuelBound = 262144
 
-export normalize : HashMap String Term -> Sols -> Int -> Value -> Value
+export normalize : TermEnv -> Sols -> Int -> Value -> Value
 normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
 
 

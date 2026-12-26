@@ -64,7 +64,7 @@ axiomNamesOf [] = []
 axiomNamesOf (d :: rest) =
   if isAxiomDef d then (::) (dtDefName d) (axiomNamesOf rest) else axiomNamesOf rest
 
-isTypeLevelDef : LangNames -> HashMap String Term -> DtDef -> Bool
+isTypeLevelDef : LangNames -> TermEnv -> DtDef -> Bool
 isTypeLevelDef ln tbl d =
   isTypeLayerSignature ln $ force tbl (solsEmptyWith ln) defaultFuel $ eval ln [] $ dtDefType d
 
@@ -72,9 +72,9 @@ isTypeLevelDef ln tbl d =
 -- 都进类型级分区（没有运行时定义体，不能被 codegen 生成）；它的运行时使用由
 -- `checkNoAxiomRuntime` 报专门诊断。
 export partitionDefs : LangNames -> List (String, Term) -> List DtDef -> (List DtDef, List String)
-partitionDefs ln table defs = partitionDefsGo ln (HashMap.fromList table) defs [] []
+partitionDefs ln table defs = partitionDefsGo ln (termEnvOf table) defs [] []
 
-partitionDefsGo : LangNames -> HashMap String Term -> List DtDef -> List DtDef -> List String -> (List DtDef, List String)
+partitionDefsGo : LangNames -> TermEnv -> List DtDef -> List DtDef -> List String -> (List DtDef, List String)
 partitionDefsGo _ table [] runtime typeNames = (reverse runtime, reverse typeNames)
 partitionDefsGo ln table (d :: rest) runtime typeNames =
   if isAxiomDef d then

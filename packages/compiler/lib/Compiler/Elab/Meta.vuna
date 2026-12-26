@@ -228,7 +228,7 @@ globalLookup name ((n, ty) :: rest) = if name == n then Just ty else globalLooku
 -- 签名阶段索引为空（那些阶段总量小，线性扫可接受）；索引与 globals 不一致时以列表为准。
 export globalsLookup : String -> List (String, Term) -> Ec -> Maybe Term
 globalsLookup name globals ec =
-  case HashMap.lookup name (ecGlobalsTbl ec) of
+  case termEnvLookup name (ecGlobalsTbl ec) of
     Just ty => Just ty
     -- 表已完整（bodies 阶段）时，未命中就意味着「不是全局」：省掉线性扫全 globals
     -- 的回落（未命中的绝大多数是数据族名，如 Base.Data.List.List / String / Int）。
@@ -238,8 +238,8 @@ globalsLookup name globals ec =
 -- 值签名后追加」，因此值位置取到值签名；类型位置由 `typeHeadLookup` 走
 -- `dtDataKind`，不依赖这张表。注意 `Base.Container.HashMap.fromList` 是**先出现获胜**，用它建
 -- 这张表会让同名值定义被族 kind 盖掉——所以这里用 `insertAll`（后出现获胜）。
-export globalsTableOf : List (String, Term) -> HashMap String Term
-globalsTableOf globals = HashMap.insertAll globals (HashMap.fromList [])
+export globalsTableOf : List (String, Term) -> TermEnv
+globalsTableOf globals = termEnvInsertAll globals emptyTermEnv
 
 -- ---------------------------------------------------------------
 export memSig : Eq a => List (a, b) -> a -> Bool
@@ -1124,7 +1124,7 @@ rigOfQty implicit isTypeDom qty =
 -- `quote` 的 Value 表示不携带应用脊 / 构造子实参的 rig，所以「值 → 项」要按符号签名
 -- 把 multiplicity 还回去。四类签名按名字查：构造子 telescope、数据族参数、实例签名、
 -- 全局签名；都没有时返回空表（调用方按 `RigOmega` 处理，保持展示口径）。
-export argRigsOfGlobals : HashMap String Term -> List DtInst -> List DtData -> ArgRigs
+export argRigsOfGlobals : TermEnv -> List DtInst -> List DtData -> ArgRigs
 argRigsOfGlobals globals insts datas = ArgRigs (\g => headArgRigsOf globals insts datas g)
 
 export argRigsOfEc : Ec -> ArgRigs
@@ -1133,9 +1133,9 @@ argRigsOfEc ec = argRigsOfGlobals (ecGlobalsTbl ec) (ecInstList ec) (ecDatas ec)
 -- 全局签名是 O(1) 的主路径（含构造子 / 族名 / 实例符号的类型）；
 -- 表缺失时才回退到 datas / insts 的线性扫描。实例符号名含 `$`，源码标识符写不出来，
 -- 所以不会被同名值定义覆盖。
-headArgRigsOf : HashMap String Term -> List DtInst -> List DtData -> String -> List Rig
+headArgRigsOf : TermEnv -> List DtInst -> List DtData -> String -> List Rig
 headArgRigsOf globals insts datas g =
-  case HashMap.lookup g globals of
+  case termEnvLookup g globals of
     Just ty => piPrefixRigs ty
     Nothing =>
       case ctorTelescopeRigsIn g datas of
@@ -1318,7 +1318,7 @@ nvarOpaqueCtx ln ctx lvl =
 -- 只解元变量、不做 delta：判据必须与 codegen（看不到定义展开）保持同一视角，
 -- 否则「声明成 Obj.t、使用处却因 delta 归约没 cast」会错配。
 zonkValueOnly : Ec -> Value -> Value
-zonkValueOnly ec v = force (HashMap.fromList []) (ecSolsP ec) defaultFuel v
+zonkValueOnly ec v = force emptyTermEnv (ecSolsP ec) defaultFuel v
 
 export isOpaqueRuntimeTyIn : Ec -> Ctx -> Value -> Bool
 isOpaqueRuntimeTyIn ec ctx v =
