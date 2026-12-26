@@ -1312,46 +1312,43 @@ isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
 
-displayNatCtorName : String -> Bool
-displayNatCtorName c = displayName c == "Prelude.Nat.Zero" || displayName c == "Prelude.Nat.Succ"
-
-displayNatValue : Value -> Maybe Int
-displayNatValue (VNat n) = Just n
-displayNatValue (VInt n) = Just n
-displayNatValue (VCon c args) =
-  if displayName c == "Prelude.Nat.Zero" then
+displayNatValue : LangNames -> Value -> Maybe Int
+displayNatValue ln (VNat n) = Just n
+displayNatValue ln (VInt n) = Just n
+displayNatValue ln (VCon c args) =
+  if c == natZeroCtor ln then
     case args of
       [] => Just 0
       _ => Nothing
-  else if displayName c == "Prelude.Nat.Succ" then
+  else if c == natSuccCtor ln then
     case args of
       [a] =>
-        case displayNatValue a of
+        case displayNatValue ln a of
           Just n => Just (natSatAdd n 1)
           Nothing => Nothing
       _ => Nothing
   else
     Nothing
-displayNatValue (VNeutral (NGlobal c sp)) =
-  if displayName c == "Prelude.Nat.Zero" then
+displayNatValue ln (VNeutral (NGlobal c sp)) =
+  if c == natZeroCtor ln then
     case sp of
       [] => Just 0
       _ => Nothing
-  else if displayName c == "Prelude.Nat.Succ" then
+  else if c == natSuccCtor ln then
     case sp of
       [pa] =>
-        case displayNatValue (firstOf pa) of
+        case displayNatValue ln (firstOf pa) of
           Just n => Just (natSatAdd n 1)
           Nothing => Nothing
       _ => Nothing
   else
     Nothing
-displayNatValue _ = Nothing
+displayNatValue ln _ = Nothing
 
-export showValueAt : Int -> Value -> String
+export showValueAt : LangNames -> Int -> Value -> String
 -- 快速路径：原子值直接给名字，免掉 quote+showTerm 的递归（试探路径上的失配诊断
 -- 大多会被上层丢弃，原子值不该为此付整树 quote 的成本）。
-showValueAt depth v =
+showValueAt ln depth v =
   case v of
     -- 宇宙层级参与诊断（严格分层下 `Type 0` 与 `Type 1` 不相等，只说 "Type"
     -- 会让反例无法定位）；0 层仍显示 "Type" 以保持既有文案稳定。
@@ -1363,7 +1360,7 @@ showValueAt depth v =
     VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote neutralLangNames depth v)
     -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
     VCon c args =>
-      case displayNatValue v of
+      case displayNatValue ln v of
         Just n => strFromInt n
         Nothing => showTerm (quote neutralLangNames depth v)
     VNat n => strFromInt n
@@ -1380,8 +1377,8 @@ showValueAt depth v =
     VIf _ _ _ => showTerm (quote neutralLangNames depth v)
     VFloat _ => showTerm (quote neutralLangNames depth v)
 
-export showValue : Value -> String
-showValue v = showValueAt 0 v
+export showValue : LangNames -> Value -> String
+showValue ln v = showValueAt ln 0 v
 
 -- ---------------------------------------------------------------
 -- 有大小上限的展示（诊断截断用）
@@ -1416,8 +1413,8 @@ showBindersFuel fuel b bs =
       [] => b
       (name, _rig) :: rest => showBindersFuel (fuel - 1) (sbAppend (sbAppend b " ") name) rest
 
-showArgsFuel : Int -> Int -> ShowBuf -> List Value -> ShowBuf
-showArgsFuel fuel depth b vs =
+showArgsFuel : LangNames -> Int -> Int -> ShowBuf -> List Value -> ShowBuf
+showArgsFuel ln fuel depth b vs =
   if fuel <= 0 then
     b
   else
@@ -1426,11 +1423,11 @@ showArgsFuel fuel depth b vs =
       v :: rest =>
         let
           b1 = sbAppend b " "
-          b2 = showValueFuel (fuel - 1) depth b1 v
-        in showArgsFuel (fuel - 1) depth b2 rest
+          b2 = showValueFuel ln (fuel - 1) depth b1 v
+        in showArgsFuel ln (fuel - 1) depth b2 rest
 
-showSpineArgsFuel : Int -> Int -> ShowBuf -> List (Value, Rig) -> ShowBuf
-showSpineArgsFuel fuel depth b sp =
+showSpineArgsFuel : LangNames -> Int -> Int -> ShowBuf -> List (Value, Rig) -> ShowBuf
+showSpineArgsFuel ln fuel depth b sp =
   if fuel <= 0 then
     b
   else
@@ -1439,22 +1436,22 @@ showSpineArgsFuel fuel depth b sp =
       p :: rest =>
         let
           b1 = sbAppend b " "
-          b2 = showValueFuel (fuel - 1) depth b1 (firstOf p)
+          b2 = showValueFuel ln (fuel - 1) depth b1 (firstOf p)
           b3 = sbAppend b2 ")"
-        in showSpineArgsFuel (fuel - 1) depth b3 rest
+        in showSpineArgsFuel ln (fuel - 1) depth b3 rest
 
-showSpineFuel : Int -> Int -> ShowBuf -> String -> List (Value, Rig) -> ShowBuf
-showSpineFuel fuel depth b head sp =
+showSpineFuel : LangNames -> Int -> Int -> ShowBuf -> String -> List (Value, Rig) -> ShowBuf
+showSpineFuel ln fuel depth b head sp =
   if fuel <= 0 then
     b
   else
     let
       b1 = showParens (length sp) b
       b2 = sbAppend b1 head
-    in showSpineArgsFuel (fuel - 1) depth b2 sp
+    in showSpineArgsFuel ln (fuel - 1) depth b2 sp
 
-showAltsFuel : Int -> Int -> ShowBuf -> List VCaseAlt -> ShowBuf
-showAltsFuel fuel depth b alts =
+showAltsFuel : LangNames -> Int -> Int -> ShowBuf -> List VCaseAlt -> ShowBuf
+showAltsFuel ln fuel depth b alts =
   if fuel <= 0 then
     b
   else
@@ -1469,82 +1466,82 @@ showAltsFuel fuel depth b alts =
           b1 = sbAppend b (displayName (vCaseAltName alt))
           b2 = showBindersFuel (fuel - 1) b1 binders
           b3 = sbAppend b2 " => "
-          b4 = showValueFuel (fuel - 1) (depth + n) b3 body
+          b4 = showValueFuel ln (fuel - 1) (depth + n) b3 body
           b5 = sbAppend b4 " | "
-        in showAltsFuel (fuel - 1) depth b5 rest
+        in showAltsFuel ln (fuel - 1) depth b5 rest
 
-showNeutralFuel : Int -> Int -> ShowBuf -> Neutral -> ShowBuf
-showNeutralFuel fuel depth b n =
+showNeutralFuel : LangNames -> Int -> Int -> ShowBuf -> Neutral -> ShowBuf
+showNeutralFuel ln fuel depth b n =
   if fuel <= 0 then
     b
   else
     case n of
       NGlobal g sp =>
-        if isNilList sp then sbAppend b (displayName g) else showSpineFuel (fuel - 1) depth b (displayName g) sp
+        if isNilList sp then sbAppend b (displayName g) else showSpineFuel ln (fuel - 1) depth b (displayName g) sp
       NVar name _lvl sp =>
-        if isNilList sp then sbAppend b name else showSpineFuel (fuel - 1) depth b name sp
+        if isNilList sp then sbAppend b name else showSpineFuel ln (fuel - 1) depth b name sp
 
-showValueFuel : Int -> Int -> ShowBuf -> Value -> ShowBuf
-showValueFuel fuel depth b v =
+showValueFuel : LangNames -> Int -> Int -> ShowBuf -> Value -> ShowBuf
+showValueFuel ln fuel depth b v =
   if fuel <= 0 then
     b
   else
     case v of
       VType l => sbAppend b (if levelToInt l == 0 then "Type" else "Type ${levelToInt l}")
-      VNeutral n => showNeutralFuel (fuel - 1) depth b n
-      VMeta m sp => if isNilList sp then sbAppend b "?${m}" else showSpineFuel (fuel - 1) depth b "?${m}" sp
+      VNeutral n => showNeutralFuel ln (fuel - 1) depth b n
+      VMeta m sp => if isNilList sp then sbAppend b "?${m}" else showSpineFuel ln (fuel - 1) depth b "?${m}" sp
       VCon c args =>
-        case displayNatValue v of
+        case displayNatValue ln v of
           Just n => sbAppend b (strFromInt n)
           Nothing =>
             let
               b1 = sbAppend b "("
               b2 = sbAppend b1 (displayName c)
-              b3 = showArgsFuel (fuel - 1) depth b2 args
+              b3 = showArgsFuel ln (fuel - 1) depth b2 args
             in sbAppend b3 ")"
       VApp f a _rig =>
         let
           b1 = sbAppend b "("
-          b2 = showValueFuel (fuel - 1) depth b1 f
+          b2 = showValueFuel ln (fuel - 1) depth b1 f
           b3 = sbAppend b2 " "
-          b4 = showValueFuel (fuel - 1) depth b3 a
+          b4 = showValueFuel ln (fuel - 1) depth b3 a
         in sbAppend b4 ")"
       VPi@{ name, implicit, dom, clo, .. } =>
         let
           codVal = applyClosure neutralLangNames clo (freshVar name depth)
         in if name == "_" then
              let
-               b1 = showValueFuel (fuel - 1) depth b dom
+               b1 = showValueFuel ln (fuel - 1) depth b dom
                b2 = sbAppend b1 " -> "
-             in showValueFuel (fuel - 1) (depth + 1) b2 codVal
+             in showValueFuel ln (fuel - 1) (depth + 1) b2 codVal
            else if implicit then
              let
                b1 = sbAppend (sbAppend (sbAppend b "{") name) " : "
-               b2 = showValueFuel (fuel - 1) depth b1 dom
+               b2 = showValueFuel ln (fuel - 1) depth b1 dom
                b3 = sbAppend b2 "} -> "
-             in showValueFuel (fuel - 1) (depth + 1) b3 codVal
+             in showValueFuel ln (fuel - 1) (depth + 1) b3 codVal
            else
              let
                b1 = sbAppend (sbAppend (sbAppend b "(") name) " : "
-               b2 = showValueFuel (fuel - 1) depth b1 dom
+               b2 = showValueFuel ln (fuel - 1) depth b1 dom
                b3 = sbAppend b2 ") -> "
-             in showValueFuel (fuel - 1) (depth + 1) b3 codVal
+             in showValueFuel ln (fuel - 1) (depth + 1) b3 codVal
       VLam@{ name, clo, .. } =>
         let
           bodyVal = applyClosure neutralLangNames clo (freshVar name depth)
           b1 = sbAppend b "\\"
           b2 = sbAppend b1 name
           b3 = sbAppend b2 " => "
-        in showValueFuel (fuel - 1) (depth + 1) b3 bodyVal
+        in showValueFuel ln (fuel - 1) (depth + 1) b3 bodyVal
       VCase scrut alts =>
         let
           b1 = sbAppend b "case "
-          b2 = showValueFuel (fuel - 1) depth b1 scrut
+          b2 = showValueFuel ln (fuel - 1) depth b1 scrut
           b3 = sbAppend b2 " of "
-        in showAltsFuel (fuel - 1) depth b3 alts
+        in showAltsFuel ln (fuel - 1) depth b3 alts
       VProj@{ base, ctor = c, fieldCount = fi, .. } =>
         let
-          b1 = showValueFuel (fuel - 1) depth b base
+          b1 = showValueFuel ln (fuel - 1) depth b base
           b2 = sbAppend b1 "."
           b3 = sbAppend b2 (displayName c)
           b4 = sbAppend b3 "#"
@@ -1554,16 +1551,16 @@ showValueFuel fuel depth b v =
           n = length tele
           argVals = argValsAt tele depth 0
           bodyVal = applyClosureBinder neutralLangNames clo argVals
-          b1 = showValueFuel (fuel - 1) depth b base
+          b1 = showValueFuel ln (fuel - 1) depth b base
           b2 = sbAppend b1 " with "
           b3 = sbAppend b2 (displayName c)
           b4 = sbAppend b3 " "
-        in showValueFuel (fuel - 1) (depth + n) b4 bodyVal
+        in showValueFuel ln (fuel - 1) (depth + n) b4 bodyVal
       VProjAt base offset _fieldTy =>
         let
-          b1 = showValueFuel (fuel - 1) depth b base
+          b1 = showValueFuel ln (fuel - 1) depth b base
           b2 = sbAppend b1 ".@"
-        in showValueFuel (fuel - 1) depth b2 offset
+        in showValueFuel ln (fuel - 1) depth b2 offset
       VInt n => sbAppend b (strFromInt n)
       VNat n => sbAppend b (strFromInt n)
       VStr s => sbAppend b (showCoreString s)
@@ -1571,17 +1568,17 @@ showValueFuel fuel depth b v =
       VIf c th el =>
         let
           b1 = sbAppend b "if "
-          b2 = showValueFuel (fuel - 1) depth b1 c
+          b2 = showValueFuel ln (fuel - 1) depth b1 c
           b3 = sbAppend b2 " then "
-          b4 = showValueFuel (fuel - 1) depth b3 (evalClosure neutralLangNames th)
+          b4 = showValueFuel ln (fuel - 1) depth b3 (evalClosure neutralLangNames th)
           b5 = sbAppend b4 " else "
-        in showValueFuel (fuel - 1) depth b5 (evalClosure neutralLangNames el)
+        in showValueFuel ln (fuel - 1) depth b5 (evalClosure neutralLangNames el)
       VFloat x => sbAppend b (showFloatBits (bitsOfFloat x))
 
-export showValueBounded : Int -> Int -> Value -> String
-showValueBounded maxBytes depth v =
+export showValueBounded : LangNames -> Int -> Int -> Value -> String
+showValueBounded ln maxBytes depth v =
   let
-    buf = showValueFuel quoteFuelBound depth (ShowBuf "" (maxBytes + 1)) v
+    buf = showValueFuel ln quoteFuelBound depth (ShowBuf "" (maxBytes + 1)) v
   in if strLength buf.sbText > maxBytes then strSubstring 0 maxBytes buf.sbText ++ "…" else buf.sbText
 
 -- ---------------------------------------------------------------

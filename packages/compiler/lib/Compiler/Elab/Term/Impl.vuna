@@ -747,7 +747,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
         Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec c) (
             \pc =>
               case pc of
-                (cTerm, cTy, ec1) => if isBoolType (ecLangOf ec1) cTy then OkC (cTerm, ec1) else errAt sp "if condition must be ${displayName (boolTypeName (ecLangOf ec1))} (got ${showValueAt (ctxDepth ctx) cTy})"
+                (cTerm, cTy, ec1) => if isBoolType (ecLangOf ec1) cTy then OkC (cTerm, ec1) else errAt sp "if condition must be ${displayName (boolTypeName (ecLangOf ec1))} (got ${showValueAt (ecLangOf ec1) (ctxDepth ctx) cTy})"
           )
 
 -- 变量解析顺序：局部上下文 → 本程序的数据构造子 → 全局签名。构造子必须排在全局之前：
@@ -1367,7 +1367,7 @@ resolveOpenStructLitTail fuel globals ctx ec fields expected sp =
               tailRow = rowValueOf (ecLangOf ec1) entries
             in case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] tailRow of
                  OkC sols2 => OkC (ecPutSolsOf ec1 sols2)
-                 ErrC _ => tcErr1 sp (StructRowNotClosed (showValueAt 6 (VMeta m []))) (showValueAt 6 (VMeta m []))
+                 ErrC _ => tcErr1 sp (StructRowNotClosed (showValueAt (ecLangOf ec) 6 (VMeta m []))) (showValueAt (ecLangOf ec) 6 (VMeta m []))
         )
 
 checkStructLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> Value -> Span -> Check (Term, Ec)
@@ -1703,8 +1703,8 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                                      in OkC (TPi@{ name, implicit = True, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = (TPi@{ name = "_", implicit = False, rig = RigOmega, row = rowTerm, dom = unitTerm, cod = bodyTerm }) }, VType (levelMax domSort levelZero), ec2)
                                                  )
                                              else
-                                               let expectedSort = showValue (VType levelZero)
-                                                   actualSort = showValue (VType bodySort)
+                                               let expectedSort = showValue (ecLangOf ec) (VType levelZero)
+                                                   actualSort = showValue (ecLangOf ec) (VType bodySort)
                                                in tcTypeMismatch sp expectedSort actualSort
                                      )
                            )
@@ -1722,8 +1722,8 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                                    \_ => OkC (TPi@{ name, implicit = False, rig = piRig, row = (shift 0 (0 - 1) rowTerm), dom = domTerm, cod = bodyTerm }, VType (levelMax domSort levelZero), ec2)
                                                  )
                                              else
-                                               let expectedSort = showValue (VType levelZero)
-                                                   actualSort = showValue (VType bodySort)
+                                               let expectedSort = showValue (ecLangOf ec) (VType levelZero)
+                                                   actualSort = showValue (ecLangOf ec) (VType bodySort)
                                                in tcTypeMismatch sp expectedSort actualSort
                                      )
                            )
@@ -2206,7 +2206,7 @@ resolvePendingOffsetGoals ec ctx dom aTerm sp pending =
                   in resolvePendingOffsetGoals (ecAddOffsetGoal ec liftedGoal) ctx dom aTerm sp rest
                 _ => tcErr1 sp (StructRowNotClosed tail) tail
             StructOffsetMissing => tcErr1 sp (RecordUnknownField g.poLabel) g.poLabel
-            StructOffsetNotStruct => tcErr1 sp (StructTypeExpected (showValueAt 6 dom)) (showValueAt 6 dom)
+            StructOffsetNotStruct => tcErr1 sp (StructTypeExpected (showValueAt (ecLangOf ec) 6 dom)) (showValueAt (ecLangOf ec) 6 dom)
             StructOffsetBadRow why => tcErr1 sp (StructRowBadEntry why) why
 
 goalSpanOf : Maybe Span -> Span -> Span
@@ -4015,11 +4015,11 @@ checkByInferFuel fuel globals ctx ec expr expected =
                               Just ec2 => OkC (term, resolveDictGoals globals ec2)
                               Nothing =>
                                 case unhandledEffectLabel ec1 expected actual of
-                                  Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                                  Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
                                   Nothing =>
                                     case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
                                       Just p =>
-                                        onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
+                                        onErrDiag (\d => withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d)) $
                                           tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
                                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
@@ -4262,7 +4262,7 @@ checkTypeInferFuel fuel globals ctx ec expr =
                 forced = forceVal ec1 ty
               in case typeLevelOf forced of
                 Just lvl => OkC (term, lvl, ec1)
-                Nothing => tcErr1 (exprSpan expr) (ExpectedType (showValueAt (ctxDepth ctx) ty)) (showValueAt (ctxDepth ctx) ty)
+                Nothing => tcErr1 (exprSpan expr) (ExpectedType (showValueAt (ecLangOf ec) (ctxDepth ctx) ty)) (showValueAt (ecLangOf ec) (ctxDepth ctx) ty)
       )
 
 -- 检查方向的应用：构造子的隐式族参数/索引由期望类型反向约束（索引推断）。
@@ -4416,7 +4416,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
                                     \_ =>
                                       case convEc ec1 (ctxDepth ctx) expected resTy of
                                         OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
-                                        ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                                        ErrC _e => tcTypeMismatch sp (showValue (ecLangOf ec) expected) (showValue (ecLangOf ec) resTy)
                                   )
                         )
                 else

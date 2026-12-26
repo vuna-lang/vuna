@@ -338,7 +338,7 @@ checkSuperClasses globals ctx nCtx instName sp args (s :: rest) ec =
         let
           goal = evalCtx (ecLangOf ec) ctx (shift 0 nCtx s2)
         in case searchInstanceIn globals ctx ec goal sp of
-          ErrC e => tcErr2 sp (SuperclassNotSatisfied instName (showValue goal)) instName (showValue goal)
+          ErrC e => tcErr2 sp (SuperclassNotSatisfied instName (showValue (ecLangOf ec) goal)) instName (showValue (ecLangOf ec) goal)
           OkC (t, ec1) => checkSuperClasses globals ctx nCtx instName sp args rest ec1
     )
 
@@ -1044,7 +1044,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid m dom cspan cdepth
   else if isRigidDictArg ec dom then
     case searchInstanceIn globals ctx ec dom sp of
       -- 延迟队列跨定义累积：别的定义留下的目标原样退回，不当作本实例的 ctx 需求。
-      ErrC e => tcErr1 sp (InstanceContextMissing (showValue dom)) (showValue dom)
+      ErrC e => tcErr1 sp (InstanceContextMissing (showValue (ecLangOf ec) dom)) (showValue (ecLangOf ec) dom)
       OkC (rep, ec1) =>
         case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ecLangOf ec1) (ctxEnv CtxEnvDeclared ctx) rep) of
           OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) $ ecPutSolsOf ec1 sols2

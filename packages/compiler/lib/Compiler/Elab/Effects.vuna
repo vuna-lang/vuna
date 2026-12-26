@@ -54,7 +54,7 @@ elabEffectOps globals ctx ec effectCanon index (op :: rest) =
                       resTerm =
                         case resTerms of
                           [r] => r
-                          _ => TGlobal "Prelude.Unit.Unit"
+                          _ => TGlobal (unitTypeName (ecLangOf ec))
                       opMeta =
                         DtEffOp
                           (effOpName op)

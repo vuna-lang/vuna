@@ -137,10 +137,10 @@ classifyStructRow defs sols fuel row =
     StructNotClosed "fuel"
   else
     case rowShapeOf defs sols fuel row of
-      Nothing => StructNotClosed (showValueAt 6 row)
+      Nothing => StructNotClosed (showValueAt ln 6 row)
       Just shape =>
         case rowTail shape of
-          RowOpen t => StructNotClosed (showValueAt 6 t)
+          RowOpen t => StructNotClosed (showValueAt ln 6 t)
           RowClosed =>
             collectStructFields defs sols (fuel - 1) ln (rowEntries shape) []
 
@@ -155,7 +155,7 @@ collectStructFields defs sols fuel ln entries acc =
         let
           forced = force defs sols (fuel - 1) e
         in case structFieldEntryParts ln forced of
-          Nothing => StructBadEntry (showValueAt 6 forced)
+          Nothing => StructBadEntry (showValueAt ln 6 forced)
           Just (label, ty) =>
             case memName label (map structFieldLabel acc) of
               True => StructDuplicate label
@@ -170,13 +170,13 @@ classifyStructSpine defs sols fuel row =
     StructSpineUnresolved "fuel"
   else
     case rowShapeOf defs sols fuel row of
-      Nothing => StructSpineUnresolved (showValueAt 6 row)
+      Nothing => StructSpineUnresolved (showValueAt ln 6 row)
       Just shape =>
         case collectStructSpineEntries defs sols (fuel - 1) ln (rowEntries shape) [] of
           StructClosed fields =>
             case rowTail shape of
               RowClosed => StructSpineClosed fields
-              RowOpen t => StructSpineOpen fields (showValueAt 6 t)
+              RowOpen t => StructSpineOpen fields (showValueAt ln 6 t)
           StructNotClosed why => StructSpineUnresolved why
           StructBadEntry why => StructSpineBadEntry why
           StructDuplicate label => StructSpineDuplicate label
@@ -192,7 +192,7 @@ collectStructSpineEntries defs sols fuel ln entries acc =
         let
           forced = force defs sols (fuel - 1) e
         in case structFieldEntryParts ln forced of
-          Nothing => StructBadEntry (showValueAt 6 forced)
+          Nothing => StructBadEntry (showValueAt ln 6 forced)
           Just (label, ty) =>
             case memName label (map structFieldLabel acc) of
               True => StructDuplicate label

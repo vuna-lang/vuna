@@ -143,7 +143,7 @@ convNatChains defs sols depth a b args args2 fuel =
   in case asNat ln a of
     Just n =>
       case asNat ln b of
-        Just m => if n == m then OkC sols else mismatchAt depth a b
+        Just m => if n == m then OkC sols else mismatchAt (solsLangOf sols) depth a b
         Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
     Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
 
@@ -154,13 +154,13 @@ convNatLiteral fuel defs sols depth n other =
   let
     ln = solsLangOf sols
   in case natView ln other of
-    NatZero => if n == 0 then OkC sols else mismatchAt depth (VNat n) other
+    NatZero => if n == 0 then OkC sols else mismatchAt (solsLangOf sols) depth (VNat n) other
     NatSucc v =>
       if n <= 0 then
-        mismatchAt depth (VNat n) other
+        mismatchAt (solsLangOf sols) depth (VNat n) other
       else
         convFuel (fuel - 1) defs sols depth (VNat (n - 1)) v
-    NatStuck => mismatchAt depth (VNat n) other
+    NatStuck => mismatchAt (solsLangOf sols) depth (VNat n) other
 
 -- 中性脊形态的 Nat 判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
 convNatNeutral : Int -> TermEnv -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
@@ -170,7 +170,7 @@ convNatNeutral fuel defs sols depth n1 n2 a b =
   in case asNat ln a of
     Just x =>
       case asNat ln b of
-        Just y => if x == y then OkC sols else mismatchAt depth a b
+        Just y => if x == y then OkC sols else mismatchAt (solsLangOf sols) depth a b
         Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
     Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
 
@@ -182,7 +182,7 @@ convNatApplied fuel defs sols depth f x f2 x2 a b =
   in case asNat ln a of
     Just n =>
       case asNat ln b of
-        Just m => if n == m then OkC sols else mismatchAt depth a b
+        Just m => if n == m then OkC sols else mismatchAt (solsLangOf sols) depth a b
         Nothing =>
           Compiler.Common.Check.bind
             (convFuel (fuel - 1) defs sols depth f f2)
@@ -282,8 +282,8 @@ convBothFuel fuel defs sols depth a b =
     case a of
       VType i =>
         case b of
-          VType j => if levelEq i j then OkC sols else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VType j => if levelEq i j then OkC sols else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       -- 箭头行统一表示：`TPi` 的擦除 row 字段携带效应行，余域直接是结果类型。
       -- 两个 Pi 的效应行与余域都按定义性相等比较；空行就是纯函数，不做隐式行提升。
       VPi@{ name, implicit, row, dom, clo = cod, .. } =>
@@ -299,8 +299,8 @@ convBothFuel fuel defs sols depth a b =
                        )
                  )
             else
-              mismatchAt depth a b
-          _ => mismatchAt depth a b
+              mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VLam@{ name, clo, .. } =>
         case b of
           VLam@{ clo = clo2, .. } =>
@@ -313,61 +313,61 @@ convBothFuel fuel defs sols depth a b =
           VNeutral n2 => if isNatLikeValue ln a && isNatLikeValue ln b then convNatNeutral fuel defs sols depth n n2 a b else convNeutralFuel (fuel - 1) defs sols depth n n2 a b
           VNat m => convNatLiteral fuel defs sols depth m a
           VLam@{ name = name2, clo = clo2, .. } => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
-          VType _ => mismatchAt depth a b
-          VPi@{ .. } => mismatchAt depth a b
-          VMeta _ _ => mismatchAt depth a b
-          VApp _ _ _ => mismatchAt depth a b
-          VCon _ _ => mismatchAt depth a b
-          VCase _ _ => mismatchAt depth a b
-          VProj@{ .. } => mismatchAt depth a b
-          VRecUpd@{ .. } => mismatchAt depth a b
-          VProjAt _ _ _ => mismatchAt depth a b
-          VInt _ => mismatchAt depth a b
-          VStr _ => mismatchAt depth a b
-          VBool _ => mismatchAt depth a b
-          VIf _ _ _ => mismatchAt depth a b
-          VFloat _ => mismatchAt depth a b
+          VType _ => mismatchAt (solsLangOf sols) depth a b
+          VPi@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VMeta _ _ => mismatchAt (solsLangOf sols) depth a b
+          VApp _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VCon _ _ => mismatchAt (solsLangOf sols) depth a b
+          VCase _ _ => mismatchAt (solsLangOf sols) depth a b
+          VProj@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VRecUpd@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VProjAt _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VInt _ => mismatchAt (solsLangOf sols) depth a b
+          VStr _ => mismatchAt (solsLangOf sols) depth a b
+          VBool _ => mismatchAt (solsLangOf sols) depth a b
+          VIf _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VFloat _ => mismatchAt (solsLangOf sols) depth a b
       VInt n =>
         case b of
-          VInt m => if n == m then OkC sols else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VInt m => if n == m then OkC sols else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VNat n => convNatLiteral fuel defs sols depth n b
       VStr s =>
         case b of
-          VStr s2 => if s == s2 then OkC sols else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VStr s2 => if s == s2 then OkC sols else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VFloat s =>
         case b of
-          VFloat s2 => if s == s2 then OkC sols else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VFloat s2 => if s == s2 then OkC sols else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VBool x =>
         case b of
-          VBool y => if x == y then OkC sols else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VBool y => if x == y then OkC sols else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VCon c args =>
         case b of
-          VCon c2 args2 => if c == c2 then if isNatCtorName ln c then convNatChains defs sols depth a b args args2 fuel else if isRowCtorName ln c then convRowsFuel fuel defs sols depth a b else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
+          VCon c2 args2 => if c == c2 then if isNatCtorName ln c then convNatChains defs sols depth a b args args2 fuel else if isRowCtorName ln c then convRowsFuel fuel defs sols depth a b else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt (solsLangOf sols) depth a b
           VNat n => convNatLiteral fuel defs sols depth n a
           -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
-          VType _ => mismatchAt depth a b
-          VPi@{ .. } => mismatchAt depth a b
-          VLam@{ .. } => mismatchAt depth a b
-          VNeutral _ => mismatchAt depth a b
-          VMeta _ _ => mismatchAt depth a b
-          VApp _ _ _ => mismatchAt depth a b
-          VCase _ _ => mismatchAt depth a b
-          VProj@{ .. } => mismatchAt depth a b
-          VRecUpd@{ .. } => mismatchAt depth a b
-          VProjAt _ _ _ => mismatchAt depth a b
-          VInt _ => mismatchAt depth a b
-          VStr _ => mismatchAt depth a b
-          VBool _ => mismatchAt depth a b
-          VIf _ _ _ => mismatchAt depth a b
-          VFloat _ => mismatchAt depth a b
+          VType _ => mismatchAt (solsLangOf sols) depth a b
+          VPi@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VLam@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VNeutral _ => mismatchAt (solsLangOf sols) depth a b
+          VMeta _ _ => mismatchAt (solsLangOf sols) depth a b
+          VApp _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VCase _ _ => mismatchAt (solsLangOf sols) depth a b
+          VProj@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VRecUpd@{ .. } => mismatchAt (solsLangOf sols) depth a b
+          VProjAt _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VInt _ => mismatchAt (solsLangOf sols) depth a b
+          VStr _ => mismatchAt (solsLangOf sols) depth a b
+          VBool _ => mismatchAt (solsLangOf sols) depth a b
+          VIf _ _ _ => mismatchAt (solsLangOf sols) depth a b
+          VFloat _ => mismatchAt (solsLangOf sols) depth a b
       VProj@{ base, ctor = c, idx = i, .. } =>
         case b of
-          VProj@{ base = base2, ctor = c2, idx = i2, .. } => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
-          _ => mismatchAt depth a b
+          VProj@{ base = base2, ctor = c2, idx = i2, .. } => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VRecUpd@{ base, ctor = c, tele, idxs, body = clo } =>
         case b of
           VRecUpd@{ base = base2, ctor = c2, tele = tele2, idxs = idxs2, body = clo2 } =>
@@ -380,13 +380,13 @@ convBothFuel fuel defs sols depth a b =
                   in convFuel (fuel - 1) defs sols2 (depth + n) (applyClosureBinder ln clo args) (applyClosureBinder ln clo2 args)
               )
             else
-              mismatchAt depth a b
-          _ => mismatchAt depth a b
+              mismatchAt (solsLangOf sols) depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VProjAt base offset _fieldTy =>
         case b of
           VProjAt base2 offset2 _fieldTy2 =>
             Compiler.Common.Check.bind (convFuel (fuel - 1) defs sols depth base base2) (\sols2 => convFuel (fuel - 1) defs sols2 depth offset offset2)
-          _ => mismatchAt depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VApp f x r1 =>
         case b of
           VApp f2 x2 _ =>
@@ -394,18 +394,18 @@ convBothFuel fuel defs sols depth a b =
               convNatApplied fuel defs sols depth f x f2 x2 a b
             else
               let
-                _ = log! "debug" "vapp: ${showValue a} <> ${showValue b} | x=${showValue x} x2=${showValue x2}"
+                _ = log! "debug" "vapp: ${showValue (solsLangOf sols) a} <> ${showValue (solsLangOf sols) b} | x=${showValue (solsLangOf sols) x} x2=${showValue (solsLangOf sols) x2}"
               in Compiler.Common.Check.bind (convFuel (fuel - 1) defs sols depth f f2) (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
-          _ => mismatchAt depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VCase scrut alts =>
         case b of
           VCase scrut2 alts2 => convCasePairFuel fuel [] defs sols depth scrut alts scrut2 alts2
-          _ => mismatchAt depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
       VIf c th el =>
         case b of
           VIf c2 th2 el2 => Compiler.Common.Check.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Compiler.Common.Check.bind (convFuel (fuel - 1) defs sols2 depth (evalClosure ln th) (evalClosure ln th2)) (\sols3 => convFuel (fuel - 1) defs sols3 depth (evalClosure ln el) (evalClosure ln el2)))
-          _ => mismatchAt depth a b
-      VMeta _ _ => mismatchAt depth a b
+          _ => mismatchAt (solsLangOf sols) depth a b
+      VMeta _ _ => mismatchAt (solsLangOf sols) depth a b
 
 etaLeftFuel : Int -> TermEnv -> Sols -> Int -> Value -> String -> Closure -> Check Sols
 etaLeftFuel fuel defs sols depth a name clo =
@@ -437,12 +437,12 @@ convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
     case n1 of
       NVar _name level sp =>
         case n2 of
-          NVar _name2 level2 sp2 => if level == level2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
-          _ => mismatchAt depth v1 v2
+          NVar _name2 level2 sp2 => if level == level2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt (solsLangOf sols) depth v1 v2
+          _ => mismatchAt (solsLangOf sols) depth v1 v2
       NGlobal g sp =>
         case n2 of
-          NGlobal g2 sp2 => if g == g2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
-          _ => mismatchAt depth v1 v2
+          NGlobal g2 sp2 => if g == g2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt (solsLangOf sols) depth v1 v2
+          _ => mismatchAt (solsLangOf sols) depth v1 v2
 
 convSpinesFuel : Int -> TermEnv -> Sols -> Int -> List (Value, Rig) -> List (Value, Rig) -> Value -> Value -> Check Sols
 convSpinesFuel fuel defs sols depth [] [] v1 v2 = if fuel <= 0 then icFuel "conv" else OkC sols
@@ -454,7 +454,7 @@ convSpinesFuel fuel defs sols depth (pa :: xs) (pb :: ys) v1 v2 =
       (convFuel (fuel - 1) defs sols depth (firstOf pa) (firstOf pb))
       (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth xs ys v1 v2)
 convSpinesFuel fuel defs sols depth _ _ v1 v2 =
-  if fuel <= 0 then icFuel "conv" else mismatchAt depth v1 v2
+  if fuel <= 0 then icFuel "conv" else mismatchAt (solsLangOf sols) depth v1 v2
 
 convValueListsFuel : Int -> TermEnv -> Sols -> Int -> List Value -> List Value -> Check Sols
 convValueListsFuel fuel defs sols depth [] [] = if fuel <= 0 then icFuel "conv" else OkC sols
@@ -545,11 +545,11 @@ convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
     case tail1 of
       RowClosed =>
         case tail2 of
-          RowClosed => if isNilRowList left && isNilRowList right then OkC sols else mismatchAt depth r1 r2
-          RowOpen t2 => if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowValueOf (solsLangOf sols) left) else mismatchAt depth r1 r2
+          RowClosed => if isNilRowList left && isNilRowList right then OkC sols else mismatchAt (solsLangOf sols) depth r1 r2
+          RowOpen t2 => if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowValueOf (solsLangOf sols) left) else mismatchAt (solsLangOf sols) depth r1 r2
       RowOpen t1 =>
         case tail2 of
-          RowClosed => if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowValueOf (solsLangOf sols) right) else mismatchAt depth r1 r2
+          RowClosed => if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowValueOf (solsLangOf sols) right) else mismatchAt (solsLangOf sols) depth r1 r2
           RowOpen t2 => if isNilRowList left && isNilRowList right then convFuel (fuel - 1) defs sols depth t1 t2 else if isNilRowList left then convFuel (fuel - 1) defs sols depth t1 (rowPrepend (solsLangOf sols) right t2) else if isNilRowList right then convFuel (fuel - 1) defs sols depth t2 (rowPrepend (solsLangOf sols) left t1) else convRowTailsFreshFuel (fuel - 1) defs sols depth r1 r2 left right t1 t2
 
 -- | 两条尾都开且两边都还有剩余条目：两条尾都是未解元变量时造一个 fresh 共享尾，
@@ -564,21 +564,21 @@ convRowTailsFreshFuel fuel _defs sols depth r1 r2 left right t1 t2 =
         case t2 of
           VMeta m2 [] =>
             case solsLookup m1 sols of
-              Just _ => mismatchAt depth r1 r2
+              Just _ => mismatchAt (solsLangOf sols) depth r1 r2
               Nothing =>
                 case solsLookup m2 sols of
-                  Just _ => mismatchAt depth r1 r2
+                  Just _ => mismatchAt (solsLangOf sols) depth r1 r2
                   Nothing =>
                     if m1 == m2 then
-                      mismatchAt depth r1 r2
+                      mismatchAt (solsLangOf sols) depth r1 r2
                     else
                       let
                         p = solsFresh depth sols
                         fresh = VMeta (firstOf p) []
                         sols2 = secondOf p
                       in OkC $ solsCons m2 (rowPrepend (solsLangOf sols) left fresh) $ solsCons m1 (rowPrepend (solsLangOf sols) right fresh) sols2
-          _ => mismatchAt depth r1 r2
-      _ => mismatchAt depth r1 r2
+          _ => mismatchAt (solsLangOf sols) depth r1 r2
+      _ => mismatchAt (solsLangOf sols) depth r1 r2
 
 -- | 逐条为左侧条目找合一对象；找不到的进左剩余，最后交给尾行处理。
 convRowEntriesFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> List Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
@@ -629,10 +629,10 @@ convRowsFuel fuel defs sols depth r1 r2 =
     icFuel "row"
   else
     case rowShapeOf defs sols (fuel - 1) r1 of
-      Nothing => mismatchAt depth r1 r2
+      Nothing => mismatchAt (solsLangOf sols) depth r1 r2
       Just s1 =>
         case rowShapeOf defs sols (fuel - 1) r2 of
-          Nothing => mismatchAt depth r1 r2
+          Nothing => mismatchAt (solsLangOf sols) depth r1 r2
           Just s2 =>
             case convRowsOrderedMaybe (fuel - 1) defs sols depth (rowEntries s1) (rowEntries s2) (rowTail s1) (rowTail s2) of
               Just sols2 => OkC sols2
@@ -774,21 +774,21 @@ convBranchFuel fuel pairs defs sols depth a b =
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           VCase scrut2 alts2 => convCasePairFuel (fuel - 1) (stuckPairCons depth sols a b pairs) defs sols depth scrut alts scrut2 alts2
-          VType _ => mismatchAt depth a2 b2
-          VPi@{ .. } => mismatchAt depth a2 b2
-          VLam@{ .. } => mismatchAt depth a2 b2
-          VNeutral _ => mismatchAt depth a2 b2
-          VApp _ _ _ => mismatchAt depth a2 b2
-          VCon _ _ => mismatchAt depth a2 b2
-          VProj@{ .. } => mismatchAt depth a2 b2
-          VRecUpd@{ .. } => mismatchAt depth a2 b2
-          VProjAt _ _ _ => mismatchAt depth a2 b2
-          VInt _ => mismatchAt depth a2 b2
-          VNat _ => mismatchAt depth a2 b2
-          VStr _ => mismatchAt depth a2 b2
-          VBool _ => mismatchAt depth a2 b2
-          VIf _ _ _ => mismatchAt depth a2 b2
-          VFloat _ => mismatchAt depth a2 b2
+          VType _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VPi@{ .. } => mismatchAt (solsLangOf sols) depth a2 b2
+          VLam@{ .. } => mismatchAt (solsLangOf sols) depth a2 b2
+          VNeutral _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VApp _ _ _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VCon _ _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VProj@{ .. } => mismatchAt (solsLangOf sols) depth a2 b2
+          VRecUpd@{ .. } => mismatchAt (solsLangOf sols) depth a2 b2
+          VProjAt _ _ _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VInt _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VNat _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VStr _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VBool _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VIf _ _ _ => mismatchAt (solsLangOf sols) depth a2 b2
+          VFloat _ => mismatchAt (solsLangOf sols) depth a2 b2
       VType _ =>
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
@@ -850,12 +850,12 @@ convBranchFuel fuel pairs defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
 
-export mismatchAt : Int -> Value -> Value -> Check a
-mismatchAt depth a b =
+export mismatchAt : LangNames -> Int -> Value -> Value -> Check a
+mismatchAt ln depth a b =
   let
     _ = obsCountAt 3 "vuna.counter.conv.mismatch" 1
-    sa = showValueAt depth a
-    sb = showValueAt depth b
+    sa = showValueAt ln depth a
+    sb = showValueAt ln depth b
   in tcTypeMismatchNoLoc sa sb
 
 -- ---------------------------------------------------------------
@@ -1195,7 +1195,7 @@ conv a1 a2 a3 a4 a5 =
     _ =
       log!
         "debug"
-        "conv-in: ${showTerm (quote (solsLangOf a2) a3 a4)} <> ${showTerm (quote (solsLangOf a2) a3 a5)} |v: ${showValueAt a3 a4} <> ${showValueAt a3 a5} @${a3}"
+        "conv-in: ${showTerm (quote (solsLangOf a2) a3 a4)} <> ${showTerm (quote (solsLangOf a2) a3 a5)} |v: ${showValueAt (solsLangOf a2) a3 a4} <> ${showValueAt (solsLangOf a2) a3 a5} @${a3}"
   in convFuel convFuelBase a1 a2 a3 a4 a5
 
 

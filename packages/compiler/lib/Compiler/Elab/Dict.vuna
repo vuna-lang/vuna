@@ -80,7 +80,7 @@ searchInstFuel globals ctx fuel ec0 dom sp =
     exhaustedInstance ec dom sp
   else
     let
-      _ = log! "debug" "search: dom=${showValue dom} rigid=${if rigidSearchFast ec dom then "T" else "F"} insts=${length (ecInstList ec)}"
+      _ = log! "debug" "search: dom=${showValue (ecLangOf ec) dom} rigid=${if rigidSearchFast ec dom then "T" else "F"} insts=${length (ecInstList ec)}"
     in case localDictLookup ctx 0 dom ec of
       Just pair => OkC pair
       Nothing =>
@@ -258,8 +258,8 @@ finishInstanceSearch dom sp matches ec =
     _ =
       log!
         "debug"
-        "search-ambig: dom=${showValue dom} cands=${join "," (map (\x => dtInstName (instMatchInst x)) matches)}"
-    sd = showValue dom
+        "search-ambig: dom=${showValue (ecLangOf ec) dom} cands=${join "," (map (\x => dtInstName (instMatchInst x)) matches)}"
+    sd = showValue (ecLangOf ec) dom
     names = joinInstNames (map instMatchInst matches)
   in tcErr2 sp (AmbiguousInstance sd names) sd names
 
@@ -267,7 +267,7 @@ missingInstance : Ec -> Value -> Span -> Check a
 missingInstance ec dom sp =
   let
     forced = forceVal ec dom
-    sd = showValue forced
+    sd = showValue (ecLangOf ec) forced
   in if valueDictFamily forced == dictTypeName (interpTypeName (ecLangOf ec)) then
     let
       td =
@@ -509,7 +509,7 @@ tryMatchInst globals ctx fuel ec inst dom sp =
         in case conv (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) dom hd of
           ErrC _e =>
             let
-              _ = log! "debug" "inst-conv-err: ${dtInstName inst} dom=${showValue dom} hd=${showValue hd}"
+              _ = log! "debug" "inst-conv-err: ${dtInstName inst} dom=${showValue (ecLangOf ec) dom} hd=${showValue (ecLangOf ec) hd}"
             in InstMissed
           OkC sols2 =>
             let
@@ -972,7 +972,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
       case findEqClass name ec of
         Nothing =>
           let
-            st = showValue (forceVal ec aTy)
+            st = showValue (ecLangOf ec) (forceVal ec aTy)
           in tcErr1 sp (EqRequiresEvidence st) st
         Just cls =>
           let
@@ -1058,7 +1058,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
       case findOrdClass name ec of
         Nothing =>
           let
-            st = showValue (forceVal ec aTy)
+            st = showValue (ecLangOf ec) (forceVal ec aTy)
           in tcErr2 sp (OpNotDefinedFor (methodShortOf name) st) (methodShortOf name) st
         Just cls =>
           let
