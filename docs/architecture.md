@@ -77,10 +77,13 @@ Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可
 递归 / 无作用域或逃逸路径保持显式 GC 回退。字符串运行时构造（`++`、`strFromInt`、`strSubstring`、
 `strShow`、`strPack`、`strConcatMany`、模板展开与多段拼接）同样由分配规划标注放置事实：作用域内
 被消费的临时字符串走迭代 region（调用点设置字符串分配目的地，运行时 `str_alloc` 选择 region 分配），
-逃逸 / 无作用域路径保持显式 `GcFallback`。规划后校验器要求每个普通分配点与运行时字符串构造操作
-恰有一个事实、region 事实引用包围它的作用域、目的地分配只出现在定义体且调用点在作用域内；闭包 /
-数组运行时分配不在此切片内，保持运行时分配。region 检查点重置复用现有作用域退出与 handler abort /
-fiber 快照路径。
+逃逸 / 无作用域路径保持显式 `GcFallback`。带捕获的闭包环境（有参数且自由变量非空的 `IrLam` 作为值）
+同样由分配规划标注放置事实：作用域内被立即消费且不逃逸的闭包环境走迭代 region，无捕获静态闭包与
+饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式 `GcFallback`。规划后校验器要求每个
+普通分配点、运行时字符串构造操作与带捕获闭包恰有一个事实、region 事实引用包围它的作用域、目的地
+分配只出现在定义体且调用点在作用域内；数组运行时分配不在此切片内，保持运行时分配。native 代码生成
+只消费闭包环境放置事实，不在 codegen 重新决定分配。region 检查点重置复用现有作用域退出与 handler
+abort / fiber 快照路径。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /

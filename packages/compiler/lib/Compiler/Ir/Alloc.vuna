@@ -161,6 +161,49 @@ irRuntimeAllocArgs ir =
     Just p => secondOf p
     Nothing => []
 
+-- ---------------------------------------------------------------
+-- 闭包环境分配
+-- ---------------------------------------------------------------
+freeVarsIn : List Int -> Ir -> List Int
+freeVarsIn env (IrVar b) = if memInt b.irBinderId env then [] else [b.irBinderId]
+freeVarsIn env (IrLam bs _ body) = freeVarsIn (append (binderIdsOf bs) env) body
+freeVarsIn env (IrLet bs scrut body) =
+  append (freeVarsIn env scrut) (freeVarsIn (append (binderIdsOf bs) env) body)
+freeVarsIn env (IrApp _ f a) = append (freeVarsIn env f) (freeVarsIn env a)
+freeVarsIn env (IrCase@{ scrut, alts, .. }) =
+  append (freeVarsIn env scrut) (concatMap (freeVarsAlt env) alts)
+freeVarsIn env (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
+  append
+    (freeVarsIn env scrut)
+    (append (freeVarsAltMaybe env z) $ append (freeVarsAltMaybe env s) $ freeVarsAltMaybe env c)
+freeVarsIn env (IrCtor@{ args, .. }) = concatMap (freeVarsIn env) args
+freeVarsIn env (IrAllocPlaced _ inner) = freeVarsIn env inner
+freeVarsIn env (IrProj@{ base, .. }) = freeVarsIn env base
+freeVarsIn env (IrRecUpd@{ base, fields, .. }) =
+  append (freeVarsIn env base) (concatMap (freeVarsField env) fields)
+freeVarsIn env (IrRtApp _ args) = concatMap (freeVarsIn env) args
+freeVarsIn env (IrCast _ _ inner) = freeVarsIn env inner
+freeVarsIn env (IrIf c t e) =
+  append (freeVarsIn env c) $ append (freeVarsIn env t) $ freeVarsIn env e
+freeVarsIn env (IrConcatMany parts) = concatMap (freeVarsIn env) parts
+freeVarsIn _ _ = []
+
+freeVarsField : List Int -> (String, Ir) -> List Int
+freeVarsField env p = freeVarsIn env (secondOf p)
+
+freeVarsAlt : List Int -> IrAlt -> List Int
+freeVarsAlt env alt = freeVarsIn (append (binderIdsOf alt.irAltBinders) env) alt.irAltBody
+
+freeVarsAltMaybe : List Int -> Maybe IrAlt -> List Int
+freeVarsAltMaybe _ Nothing = []
+freeVarsAltMaybe env (Just alt) = freeVarsAlt env alt
+
+-- | 有捕获且至少接受一个运行时参数的 lambda 作为值时会分配闭包环境；
+--   无捕获闭包是静态常量，零运行时参数的 lambda 不物化闭包。
+export irLamAllocatesEnv : List IrBinder -> Ir -> Bool
+irLamAllocatesEnv bs body =
+  not (isEmptyList (runtimeBindersOf bs)) && not (isEmptyList (freeVarsIn (binderIdsOf bs) body))
+
 -- | 构造子字段运行时类型是否标量（不携带堆指针）。
 isScalarTy : List IrTyDecl -> IrTy -> Bool
 isScalarTy decls ty =
@@ -222,8 +265,8 @@ taintBindersByTys decls tys tainted (b :: rest) =
 -- 污点检查：跟踪被跟踪指针 / 目的地分配结果的使用是否逃出作用域
 -- ---------------------------------------------------------------
 -- 返回 (所有使用安全, 表达式结果是否仍携带被跟踪值或目的地新构值)。
-checkExpr : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> Ir -> (Bool, Bool)
-checkExpr decls tbl fuel destSet visited tainted ir =
+checkExpr : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> Ir -> (Bool, Bool)
+checkExpr decls tbl fuel destSet visited tainted lamArities ir =
   if fuel <= 0 then
     (False, False)
   else
@@ -235,35 +278,35 @@ checkExpr decls tbl fuel destSet visited tainted ir =
       IrStr _ => (True, False)
       IrBool _ => (True, False)
       IrFloatLit _ => (True, False)
-      IrCast _ _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted inner
-      IrAllocPlaced _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted inner
+      IrCast _ _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
+      IrAllocPlaced _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
       IrCtor@{ args, .. } =>
-        let p = checkList decls tbl (fuel - 1) destSet visited tainted args
+        let p = checkList decls tbl (fuel - 1) destSet visited tainted lamArities args
         in (firstOf p, secondOf p)
       IrProj@{ base, resTy, .. } =>
-        let p = checkExpr decls tbl (fuel - 1) destSet visited tainted base
+        let p = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities base
         in (firstOf p, if secondOf p then not (projScalar decls resTy) else False)
       IrRecUpd@{ base, fields, .. } =>
         let
-          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted base
-          pf = checkFields decls tbl (fuel - 1) destSet visited tainted fields
+          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities base
+          pf = checkFields decls tbl (fuel - 1) destSet visited tainted lamArities fields
         in (firstOf pb && not (secondOf pb) && firstOf pf && not (secondOf pf), False)
       IrRtApp sym args =>
-        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted args
+        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
         in if irStringSafeSym sym then
              (firstOf p, False)
            else
              (firstOf p && allNotTrue (secondOf p), False)
       IrLet bs scrut body =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted scrut
+          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
           rbs = runtimeBindersOf bs
           tainted2 =
             if secondOf ps then
               append tainted (binderIdsOf rbs)
             else
               tainted
-          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted2 body
+          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted2 lamArities body
         in (firstOf ps && firstOf pb, secondOf pb)
       IrLam bs _ body =>
         if usesTainted (fuel - 1) tainted body then
@@ -272,33 +315,38 @@ checkExpr decls tbl fuel destSet visited tainted ir =
           (True, False)
       IrIf c t e =>
         let
-          pc = checkExpr decls tbl (fuel - 1) destSet visited tainted c
-          pt = checkExpr decls tbl (fuel - 1) destSet visited tainted t
-          pe = checkExpr decls tbl (fuel - 1) destSet visited tainted e
+          pc = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities c
+          pt = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities t
+          pe = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities e
         in (firstOf pc && not (secondOf pc) && firstOf pt && firstOf pe, secondOf pt || secondOf pe)
       IrCase@{ scrutTy = st, scrut, alts, .. } =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted scrut
-          pa = checkAlts decls tbl (fuel - 1) destSet visited tainted st (secondOf ps) alts
+          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
+          pa = checkAlts decls tbl (fuel - 1) destSet visited tainted lamArities st (secondOf ps) alts
         in (firstOf ps && firstOf pa, secondOf pa)
       IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. } =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted scrut
-          pz = checkAltM decls tbl (fuel - 1) destSet visited tainted z
-          psu = checkAltM decls tbl (fuel - 1) destSet visited tainted s
-          pca = checkAltM decls tbl (fuel - 1) destSet visited tainted c
+          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
+          pz = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities z
+          psu = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities s
+          pca = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities c
         in (firstOf ps && not (secondOf ps) && firstOf pz && firstOf psu && firstOf pca, secondOf pz || secondOf psu || secondOf pca)
       IrConcatMany parts =>
-        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted parts
+        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities parts
         in (firstOf p, False)
-      IrApp _ _ _ => checkApp decls tbl fuel destSet visited tainted ir
+      IrApp _ _ _ => checkApp decls tbl fuel destSet visited tainted lamArities ir
 
 projScalar : List IrTyDecl -> Maybe IrTy -> Bool
 projScalar decls (Just ty) = isScalarTy decls ty
 projScalar _ Nothing = False
 
-checkApp : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> Ir -> (Bool, Bool)
-checkApp decls tbl fuel destSet visited tainted ir =
+lookupLamArity : Int -> List (Int, Int) -> Maybe Int
+lookupLamArity _ [] = Nothing
+lookupLamArity id ((k, arity) :: rest) =
+  if id == k then Just arity else lookupLamArity id rest
+
+checkApp : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> Ir -> (Bool, Bool)
+checkApp decls tbl fuel destSet visited tainted lamArities ir =
   let
     p = flattenAppQ ir
     head = firstOf p
@@ -308,12 +356,12 @@ checkApp decls tbl fuel destSet visited tainted ir =
         IrGlobal name => HashMap.member name destSet
         _ => False
   in if isEmptyArgs args then
-       checkExpr decls tbl (fuel - 1) destSet visited tainted head
+       checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head
      else
        case head of
          IrGlobal name =>
            let
-             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted args
+             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
              taints = secondOf pa
            in if anyTrue taints then
                 (False, False)
@@ -321,10 +369,22 @@ checkApp decls tbl fuel destSet visited tainted ir =
                 case NameIndex.lookup name tbl of
                   Nothing => (False, False)
                   Just _ => (firstOf pa, destTaint)
+         IrVar b =>
+           let
+             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
+             exact =
+               case lookupLamArity b.irBinderId lamArities of
+                 Just arity => arity > 0 && length args == arity
+                 Nothing => False
+           in if exact then
+                (firstOf pa && allNotTrue (secondOf pa), destTaint)
+              else
+                let ph = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head in
+                (firstOf ph && not (secondOf ph) && firstOf pa && allNotTrue (secondOf pa), destTaint)
          _ =>
            let
-             ph = checkExpr decls tbl (fuel - 1) destSet visited tainted head
-             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted args
+             ph = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head
+             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
            in case head of
                 IrRt sym =>
                   if irStringSafeSym sym && length args == irStringSafeArity sym then
@@ -364,7 +424,7 @@ paramSafe decls tbl fuel destSet visited name idx =
              case nthBinder rbs idx of
                Nothing => False
                Just b =>
-                 let p = checkExpr decls tbl (fuel - 1) destSet (key :: visited) [b.irBinderId] (irDefBodyParts d).defExpr in
+                 let p = checkExpr decls tbl (fuel - 1) destSet (key :: visited) [b.irBinderId] [] (irDefBodyParts d).defExpr in
                  firstOf p && not (secondOf p)
 
 nthBinder : List IrBinder -> Int -> Maybe IrBinder
@@ -380,9 +440,9 @@ usesTainted fuel tainted ir =
       IrVar b => memInt b.irBinderId tainted
       _ => anyTrue (map (usesTainted (fuel - 1) tainted) (irChildren ir))
 
-checkArgs : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List Ir -> (Bool, List Bool)
-checkArgs _ _ fuel _ _ _ [] = (True, [])
-checkArgs decls tbl fuel destSet visited tainted xs =
+checkArgs : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> List Ir -> (Bool, List Bool)
+checkArgs _ _ fuel _ _ _ _ [] = (True, [])
+checkArgs decls tbl fuel destSet visited tainted lamArities xs =
   if fuel <= 0 then
     (False, [])
   else
@@ -390,35 +450,35 @@ checkArgs decls tbl fuel destSet visited tainted xs =
       [] => (True, [])
       x :: rest =>
         let
-          p = checkExpr decls tbl (fuel - 1) destSet visited tainted x
-          pr = checkArgs decls tbl (fuel - 1) destSet visited tainted rest
+          p = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities x
+          pr = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities rest
         in (firstOf p && firstOf pr, secondOf p :: secondOf pr)
 
-checkList : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List Ir -> (Bool, Bool)
-checkList decls tbl fuel destSet visited tainted xs =
-  let p = checkArgs decls tbl fuel destSet visited tainted xs in
+checkList : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> List Ir -> (Bool, Bool)
+checkList decls tbl fuel destSet visited tainted lamArities xs =
+  let p = checkArgs decls tbl fuel destSet visited tainted lamArities xs in
   (firstOf p, anyTrue (secondOf p))
 
-checkFields : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (String, Ir) -> (Bool, Bool)
-checkFields _ _ _ _ _ _ [] = (True, False)
-checkFields decls tbl fuel destSet visited tainted (p :: rest) =
-  let a = checkExpr decls tbl (fuel - 1) destSet visited tainted (secondOf p) in
-  let b = checkFields decls tbl (fuel - 1) destSet visited tainted rest in
+checkFields : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> List (String, Ir) -> (Bool, Bool)
+checkFields _ _ _ _ _ _ _ [] = (True, False)
+checkFields decls tbl fuel destSet visited tainted lamArities (p :: rest) =
+  let a = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities (secondOf p) in
+  let b = checkFields decls tbl (fuel - 1) destSet visited tainted lamArities rest in
   (firstOf a && firstOf b, secondOf a || secondOf b)
 
-checkAlts : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
-checkAlts _ _ _ _ _ _ _ _ [] = (True, False)
-checkAlts decls tbl fuel destSet visited tainted scrutTy scrutTainted (alt :: rest) =
+checkAlts : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
+checkAlts _ _ _ _ _ _ _ _ _ [] = (True, False)
+checkAlts decls tbl fuel destSet visited tainted lamArities scrutTy scrutTainted (alt :: rest) =
   let
     tainted2 = if scrutTainted then taintAltBinders decls scrutTy tainted alt else tainted
-    pa = checkExpr decls tbl (fuel - 1) destSet visited tainted2 alt.irAltBody
-    pr = checkAlts decls tbl (fuel - 1) destSet visited tainted scrutTy scrutTainted rest
+    pa = checkExpr decls tbl (fuel - 1) destSet visited tainted2 lamArities alt.irAltBody
+    pr = checkAlts decls tbl (fuel - 1) destSet visited tainted lamArities scrutTy scrutTainted rest
   in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
 
-checkAltM : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> Maybe IrAlt -> (Bool, Bool)
-checkAltM _ _ _ _ _ _ Nothing = (True, False)
-checkAltM decls tbl fuel destSet visited tainted (Just alt) =
-  checkExpr decls tbl (fuel - 1) destSet visited tainted alt.irAltBody
+checkAltM : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> HashMap String Bool -> List String -> List Int -> List (Int, Int) -> Maybe IrAlt -> (Bool, Bool)
+checkAltM _ _ _ _ _ _ _ Nothing = (True, False)
+checkAltM decls tbl fuel destSet visited tainted lamArities (Just alt) =
+  checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities alt.irAltBody
 
 -- ---------------------------------------------------------------
 -- 模块内函数级目的地摘要
@@ -553,7 +613,7 @@ scopesSafeGo decls tbl destSet fuel ir =
           hasDestCall = irMentionsAnyDefMap destSet body
           p =
             if hasDestCall then
-              checkExpr decls tbl (fuel - 1) destSet [] [] body
+              checkExpr decls tbl (fuel - 1) destSet [] [] [] body
             else
               (True, False)
         in firstOf p && not (secondOf p) && scopesSafeGo decls tbl destSet (fuel - 1) body
@@ -642,6 +702,22 @@ computeDestDefs decls defs =
 -- ---------------------------------------------------------------
 -- 入口式重写：按消费上下文选择 Region / Destination / GcFallback
 -- ---------------------------------------------------------------
+scrutLamArity : Ir -> Maybe Int
+scrutLamArity (IrLam bs _ body) =
+  if irLamAllocatesEnv bs body then Just (length (runtimeBindersOf bs)) else Nothing
+scrutLamArity (IrCast _ _ inner) = scrutLamArity inner
+scrutLamArity (IrAllocPlaced _ inner) = scrutLamArity inner
+scrutLamArity _ = Nothing
+
+closureBinderArities : List IrBinder -> Maybe Int -> List (Int, Int)
+closureBinderArities rbs maybeArity =
+  case maybeArity of
+    Nothing => []
+    Just arity =>
+      case rbs of
+        [b] => [(b.irBinderId, arity)]
+        _ => []
+
 record PlanCtx where
   pcDecls : List IrTyDecl
   pcTbl : NameIndex.NameIndex IrDef
@@ -699,7 +775,8 @@ planExpr fuel ctx ir =
       IrLet bs scrut body =>
         let
           rbs = runtimeBindersOf bs
-          used = checkExpr ctx.pcDecls ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs [] (binderIdsOf rbs) body
+          lamArities = closureBinderArities rbs (scrutLamArity scrut)
+          used = checkExpr ctx.pcDecls ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs [] (binderIdsOf rbs) lamArities body
           boundOk = firstOf used && not (secondOf used)
           regionCtx = hasScope ctx.pcScope || ctx.pcDest
           scrutAllow = boundOk && regionCtx
@@ -709,7 +786,22 @@ planExpr fuel ctx ir =
       IrLam bs spec body =>
         let
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False
-        in IrLam bs spec (planExpr (fuel - 1) ctx2 body)
+          lam = IrLam bs spec (planExpr (fuel - 1) ctx2 body)
+        in if irLamAllocatesEnv bs body then
+             let
+               inScope = hasScope ctx.pcScope
+               region = ctx.pcAllow && inScope
+               dest = ctx.pcAllow && not inScope && ctx.pcDest
+               place =
+                 if region then
+                   IrAllocRegion (scopeIdOf ctx.pcScope)
+                 else if dest then
+                   IrAllocDestination
+                 else
+                   IrAllocGcFallback (fallbackReason ctx)
+             in IrAllocPlaced place lam
+           else
+             lam
       IrApp _ _ _ =>
         planApp (fuel - 1) ctx ir
       IrIf c t e =>
@@ -831,6 +923,19 @@ planApp fuel ctx ir =
              head2 = planExpr (fuel - 1) ctxHead head
              parts2 = planCallParts (fuel - 1) ctx name 0 parts
            in rebuildApp head2 parts2
+         IrLam bs spec body =>
+           let
+             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+             parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
+             rbs = runtimeBindersOf bs
+           in if length parts > 0 && length parts == length rbs then
+                let
+                  ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False
+                  head2 = IrLam bs spec (planExpr (fuel - 1) ctxBody body)
+                in rebuildApp head2 parts2
+              else
+                let head2 = planExpr (fuel - 1) ctx2 head in
+                rebuildApp head2 parts2
          IrRt sym =>
            if irStringAllocSym sym && length parts == irStringAllocArity sym then
              let

@@ -1363,7 +1363,7 @@ knownCalleeFuel fuel defs known ir =
       IrCase@{ .. } => Nothing
       IrNatCase@{ .. } => Nothing
       IrConcatMany _ => Nothing
-      IrAllocPlaced _ _ => Nothing
+      IrAllocPlaced _ inner => knownCalleeFuel (fuel - 1) defs known inner
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -1419,7 +1419,7 @@ globalCallee fuel defs name =
                 IrCase@{ .. } => Nothing
                 IrNatCase@{ .. } => Nothing
                 IrConcatMany _ => Nothing
-                IrAllocPlaced _ _ => Nothing
+                IrAllocPlaced _ inner => knownCalleeFuel (fuel - 1) defs [] inner
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -3580,6 +3580,7 @@ genTmcResult fuel st ctx ir =
       IrCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrNatCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrCtor@{ family, ctor, args, .. } => genTmcCtor (fuel - 1) st ctx family ctor args
+      IrAllocPlaced place (IrLam bs spec body) => genPlacedAlloc (fuel - 1) st place (IrLam bs spec body)
       IrAllocPlaced _ inner => genTmcResult (fuel - 1) st ctx inner
       IrApp _ _ _ =>
         let
@@ -3923,7 +3924,7 @@ genExprCore fuel st isTail ir =
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
       IrNatCase@{ scrut, zero, succ, catch, .. } => genNatCase (fuel - 1) st isTail scrut zero succ catch
-      IrLam bs _ body => genLamValue (fuel - 1) st isTail bs body
+      IrLam bs _ body => genLamValue (fuel - 1) st isTail Nothing bs body
       IrRt sym =>
         let
           arity = rtValueArityOf sym
@@ -4347,9 +4348,10 @@ storeCapsAt obj i (p :: rest) =
   append (setObjFromSlotFresh obj (16 + 8 * i) (secondOf p)) (storeCapsAt obj (i + 1) rest)
 
 -- | `IrLam` 作为值：生成闭包函数体并构造闭包对象。body 处在自己的函数结果位置。
---   只捕获 body 真正引用的 binder：无捕获时闭包是只读常量（`vuna_static_*`），不分配。
-genLamValue : Int -> FGen -> Bool -> List IrBinder -> Ir -> NRes (List Instr, FGen)
-genLamValue fuel st isTail bs body =
+--   只捕获 body 真正引用的 binder：无捕获时闭包是只读常量（`vuna_static_*`），不分配；
+--   有捕获时只消费分配规划给出的放置事实，不再在 codegen 里回退到 GC 堆分配。
+genLamValue : Int -> FGen -> Bool -> Maybe IrAllocPlace -> List IrBinder -> Ir -> NRes (List Instr, FGen)
+genLamValue fuel st isTail place bs body =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else if length (runtimeBinders bs) == 0 then
@@ -4388,16 +4390,19 @@ genLamValue fuel st isTail bs body =
                           st3 = { st2 | fgNextLabel = if st2.fgNextLabel > stF.fgNextLabel then st2.fgNextLabel else stF.fgNextLabel }
                         in NOk (([(IOp (ILea Rax staticLabel))] : List Instr), st3)
                       else
-                        let
-                          -- 闭包体是独立函数，但 `.L` 标签是文件局部的：父函数的
-                          -- 分配快路径要排在闭包体用掉的标签之后。
-                          stAlloc = { st1 | fgNextLabel = if st1.fgNextLabel > stF.fgNextLabel then st1.fgNextLabel else stF.fgNextLabel }
-                          (allocIns, obj, st2) = genAlloc stAlloc (2 + ncap)
-                          bodyIns = append allocIns $ append (storeCloCode obj lamName) $ append (storeCloArity obj arity) $ append (storeCapsAt obj 0 caps) $ getLocal obj
-                          st3 = { st2 | fgLams = lams, fgStatics = append st2.fgStatics stF.fgStatics }
-                          -- 闭包函数体里用掉的内部 label 必须回写：否则父函数继续编号会撞名。
-                          st4 = { st3 | fgNextLabel = if st3.fgNextLabel > stF.fgNextLabel then st3.fgNextLabel else stF.fgNextLabel }
-                        in NOk (bodyIns, st4)
+                        case place of
+                          Nothing => internal "unclassified closure environment allocation in native codegen"
+                          Just allocPlace =>
+                            let
+                              -- 闭包体是独立函数，但 `.L` 标签是文件局部的：父函数的
+                              -- 分配快路径要排在闭包体用掉的标签之后。
+                              stAlloc = { st1 | fgNextLabel = if st1.fgNextLabel > stF.fgNextLabel then st1.fgNextLabel else stF.fgNextLabel }
+                              (allocIns, obj, st2) = genAllocWithPlace stAlloc (2 + ncap) allocPlace
+                              bodyIns = append allocIns $ append (storeCloCode obj lamName) $ append (storeCloArity obj arity) $ append (storeCapsAt obj 0 caps) $ getLocal obj
+                              st3 = { st2 | fgLams = lams, fgStatics = append st2.fgStatics stF.fgStatics }
+                              -- 闭包函数体里用掉的内部 label 必须回写：否则父函数继续编号会撞名。
+                              st4 = { st3 | fgNextLabel = if st3.fgNextLabel > stF.fgNextLabel then st3.fgNextLabel else stF.fgNextLabel }
+                            in NOk (bodyIns, st4)
                   )
             )
       )
@@ -4503,6 +4508,7 @@ genPlacedAlloc fuel st place inner =
   else
     case inner of
       IrCtor@{ family, ctor, args, .. } => genCtor fuel st place family ctor args
+      IrLam bs _ body => genLamValue fuel st False (Just place) bs body
       IrConcatMany parts =>
         case place of
           IrAllocGcFallback _ => genConcatMany fuel st parts
