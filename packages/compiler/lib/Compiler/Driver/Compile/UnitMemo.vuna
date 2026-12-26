@@ -16,7 +16,8 @@ import Compiler.Common.Hash
 import Compiler.Driver.Graph
 import Compiler.Driver.Iface
 import Compiler.Loader.ClosureGraph
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
+import qualified Compiler.Common.IntSet as IntSet
 import Base.Container.MutRef
 import Base.Data.List as List
 import Base.Effect.St
@@ -49,20 +50,20 @@ export record MemoEvicts(..) where
 
 -- | 会话级精化单元表与会话状态。
 export record UnitMemo(..) where
-  umEntries : HashMap.HashMap Int MemoEntry
+  umEntries : IntIndex.IntIndex MemoEntry
   umBytes : Int
   umBudget : Int
   umEnabled : Bool
   umTick : Int
   umGen : Int
   umScopeDepth : Int
-  umScopeStack : List (List Int)
+  umScopeStack : List IntSet.IntSet
   -- | 依赖方 → 它依赖的接口节点（释放一个依赖方时递减这些节点的 remaining）。
-  umDeps : HashMap.HashMap Int (List Int)
+  umDeps : IntIndex.IntIndex (List Int)
   -- | 接口节点 → 尚未完成的依赖方数量。
-  umRemain : HashMap.HashMap Int Int
+  umRemain : IntIndex.IntIndex Int
   -- | 已释放过的依赖方（apps/lib 两遍、`--fix` 多轮都只递减一次）。
-  umReleased : HashMap.HashMap Int Bool
+  umReleased : IntSet.IntSet
   umGraphSeeded : Bool
   -- | 只读一轮的进程没有复用机会：第一次写回时才激活，避免热路径空付簿记。
   umActive : Bool
@@ -73,7 +74,7 @@ export record UnitMemo(..) where
 export emptyUnitMemo : Bool -> Int -> UnitMemo
 emptyUnitMemo enabled budget =
   UnitMemo
-    (HashMap.fromList [])
+    IntIndex.empty
     0
     budget
     enabled
@@ -81,9 +82,9 @@ emptyUnitMemo enabled budget =
     0
     0
     []
-    (HashMap.fromList [])
-    (HashMap.fromList [])
-    (HashMap.fromList [])
+    IntIndex.empty
+    IntIndex.empty
+    IntSet.empty
     False
     False
     []
@@ -110,18 +111,18 @@ unitMemoDefault = emptyUnitMemo True (memoDefaultBudgetMb * 1024 * 1024)
 
 -- | 当前条目数。
 export memoEntryCountOf : UnitMemo -> Int
-memoEntryCountOf memo = natToInt (HashMap.size memo.umEntries)
+memoEntryCountOf memo = natToInt (IntIndex.size memo.umEntries)
 
 -- | 接口节点尚未完成的依赖方数量（`0` 表示已可丢）。
 export memoRemainingOf : UnitMemo -> Int -> Int
 memoRemainingOf memo key =
-  case HashMap.lookup key memo.umRemain of
+  case IntIndex.lookup key memo.umRemain of
     Just n => n
     Nothing => 0
 
 -- | 会话已激活且表内有该 key。
 export memoHas : UnitMemo -> Int -> Bool
-memoHas memo key = memoActive memo && HashMap.member key memo.umEntries
+memoHas memo key = memoActive memo && IntIndex.member key memo.umEntries
 
 -- | memo 是否已启用并激活（第一次写回后）。
 export memoActive : UnitMemo -> Bool
@@ -133,7 +134,7 @@ memoLookupPure memo key =
   if not (memoActive memo) then
     (memo, Nothing)
   else
-    case HashMap.lookup key memo.umEntries of
+    case IntIndex.lookup key memo.umEntries of
       Nothing => (memo, Nothing)
       Just entry =>
         let
@@ -147,17 +148,17 @@ touchInScope : UnitMemo -> Int -> Int -> MemoEntry -> (UnitMemo, MemoEntry)
 touchInScope memo key tick entry =
   let
     entry1 = { entry | meLastUse = tick }
-    entries1 = HashMap.insert key entry1 memo.umEntries
+    entries1 = IntIndex.insert key entry1 memo.umEntries
     memo1 = { memo | umTick = tick, umEntries = entries1 }
   in case memo.umScopeStack of
     [] => (memo1, entry1)
     frame :: rest =>
-      if mem key frame then
+      if IntSet.member key frame then
         (memo1, entry1)
       else
         let
           entry2 = { entry1 | mePin = entry1.mePin + 1 }
-        in ({ memo1 | umScopeStack = (key :: frame) :: rest, umEntries = HashMap.insert key entry2 entries1 }, entry2)
+        in ({ memo1 | umScopeStack = (IntSet.insert key frame) :: rest, umEntries = IntIndex.insert key entry2 entries1 }, entry2)
 
 -- | 插入 / 覆盖条目并执行预算淘汰。
 export memoInsertPure : UnitMemo -> Int -> ElabUnit -> Int -> (UnitMemo, MemoEvicts)
@@ -167,14 +168,14 @@ memoInsertPure memo key unit bytes =
   else
     let
       oldBytes =
-        case HashMap.lookup key memo.umEntries of
+        case IntIndex.lookup key memo.umEntries of
           Just old => old.meBytes
           Nothing => 0
       tick = memo.umTick + 1
       tracked = memoRemainingOf memo key > 0
       entry0 = MemoEntry unit bytes 0 memo.umGen tick tracked False
       (memo0, entry1) = pinNew memo key tick entry0
-      memo1 = { memo0 | umEntries = HashMap.insert key entry1 memo0.umEntries, umBytes = memo.umBytes - oldBytes + bytes, umTick = tick }
+      memo1 = { memo0 | umEntries = IntIndex.insert key entry1 memo0.umEntries, umBytes = memo.umBytes - oldBytes + bytes, umTick = tick }
     in evictBudget memo1 emptyEvicts
 
 -- | 插入时按当前 scope 记 pin。
@@ -187,16 +188,16 @@ pinNew memo key tick entry =
     frame :: rest =>
       let
         entry2 = { entry1 | mePin = 1 }
-      in ({ memo | umScopeStack = (key :: frame) :: rest }, entry2)
+      in ({ memo | umScopeStack = (IntSet.insert key frame) :: rest }, entry2)
 
 -- | 删条目并扣减字节账。
 removeEntry : UnitMemo -> Int -> UnitMemo
 removeEntry memo key =
-  case HashMap.lookup key memo.umEntries of
+  case IntIndex.lookup key memo.umEntries of
     Nothing => memo
     Just entry =>
       { memo
-        | umEntries = HashMap.remove key memo.umEntries,
+        | umEntries = IntIndex.remove key memo.umEntries,
         umBytes = memo.umBytes - entry.meBytes
       }
 
@@ -216,9 +217,9 @@ evictBudgetFuel fuel memo evicts =
       Just key => evictBudgetFuel (fuel - 1) (removeEntry memo key) { evicts | evBudget = evicts.evBudget + 1 }
 
 -- | 最久未用的未 pin 条目。
-oldestUnpinned : HashMap.HashMap Int MemoEntry -> Maybe Int
+oldestUnpinned : IntIndex.IntIndex MemoEntry -> Maybe Int
 oldestUnpinned entries =
-  case HashMap.toList entries of
+  case IntIndex.toList entries of
     [] => Nothing
     pairs => oldestGo Nothing (filterUnpinned pairs)
 
@@ -257,7 +258,7 @@ memoScopeBeginPure memo =
     let
       top = memo.umScopeDepth == 0
       gen1 = if top then memo.umGen + 1 else memo.umGen
-      memo1 = { memo | umScopeDepth = memo.umScopeDepth + 1, umGen = gen1, umScopeStack = [] :: memo.umScopeStack }
+      memo1 = { memo | umScopeDepth = memo.umScopeDepth + 1, umGen = gen1, umScopeStack = IntSet.empty :: memo.umScopeStack }
     in if top && memoActive memo1 then evictGeneration memo1 emptyEvicts else (memo1, emptyEvicts)
 
 -- | 按代际淘汰。
@@ -275,9 +276,9 @@ evictGenerationFuel fuel memo evicts =
       Just key => evictGenerationFuel (fuel - 1) (removeEntry memo key) { evicts | evGeneration = evicts.evGeneration + 1 }
 
 -- | 两代前、未 pin、无依赖方且未释放的条目。
-generationVictim : HashMap.HashMap Int MemoEntry -> Int -> Maybe Int
+generationVictim : IntIndex.IntIndex MemoEntry -> Int -> Maybe Int
 generationVictim entries cutoff =
-  case HashMap.toList entries of
+  case IntIndex.toList entries of
     [] => Nothing
     pairs => generationGo Nothing (filterGeneration cutoff pairs)
 
@@ -319,15 +320,18 @@ memoScopeEndPure memo =
           in evictBudget memo3 evicts1
 
 -- | 解除一帧 scope 的 pin。
-unpinFrame : UnitMemo -> List Int -> UnitMemo
-unpinFrame memo [] = memo
-unpinFrame memo (key :: rest) =
+unpinFrame : UnitMemo -> IntSet.IntSet -> UnitMemo
+unpinFrame memo frame = unpinFrameList memo (IntSet.toList frame)
+
+unpinFrameList : UnitMemo -> List Int -> UnitMemo
+unpinFrameList memo [] = memo
+unpinFrameList memo (key :: rest) =
   let
     entries =
-      case HashMap.lookup key memo.umEntries of
+      case IntIndex.lookup key memo.umEntries of
         Nothing => memo.umEntries
-        Just entry => HashMap.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries
-  in unpinFrame { memo | umEntries = entries } rest
+        Just entry => IntIndex.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries
+  in unpinFrameList { memo | umEntries = entries } rest
 
 -- | 清扫已释放且未 pin 的条目。
 sweepReleased : UnitMemo -> (UnitMemo, MemoEvicts)
@@ -344,9 +348,9 @@ sweepReleasedFuel fuel memo evicts =
       Just key => sweepReleasedFuel (fuel - 1) (removeEntry memo key) { evicts | evLastDependent = evicts.evLastDependent + 1 }
 
 -- | 已释放且未 pin 的条目。
-releasedVictim : HashMap.HashMap Int MemoEntry -> Maybe Int
+releasedVictim : IntIndex.IntIndex MemoEntry -> Maybe Int
 releasedVictim entries =
-  case HashMap.toList entries of
+  case IntIndex.toList entries of
     [] => Nothing
     pairs => releasedGo Nothing (filterReleased pairs)
 
@@ -370,12 +374,12 @@ export memoReleasePure : UnitMemo -> Int -> (UnitMemo, MemoEvicts)
 memoReleasePure memo key =
   if not (memoActive memo) then
     (memo, emptyEvicts)
-  else if HashMap.member key memo.umReleased then
+  else if IntSet.member key memo.umReleased then
     (memo, emptyEvicts)
   else
     let
-      memo1 = { memo | umReleased = HashMap.insert key True memo.umReleased }
-      deps = fromMaybe ([] : List Int) (HashMap.lookup key memo.umDeps)
+      memo1 = { memo | umReleased = IntSet.insert key memo.umReleased }
+      deps = fromMaybe ([] : List Int) (IntIndex.lookup key memo.umDeps)
     in releaseDeps memo1 deps emptyEvicts
 
 -- | 递减一个依赖方的依赖计数，到 0 时淘汰或标记。
@@ -385,12 +389,12 @@ releaseDeps memo (dep :: rest) evicts =
   let
     remain = memoRemainingOf memo dep
     remain1 = if remain > 0 then remain - 1 else 0
-    memo1 = { memo | umRemain = HashMap.insert dep remain1 memo.umRemain }
+    memo1 = { memo | umRemain = IntIndex.insert dep remain1 memo.umRemain }
     (memo2, evicts1) =
       if remain1 == 0 then
-        case HashMap.lookup dep memo1.umEntries of
+        case IntIndex.lookup dep memo1.umEntries of
           Nothing => (memo1, evicts)
-          Just entry => if entry.mePin == 0 then (removeEntry memo1 dep, { evicts | evLastDependent = evicts.evLastDependent + 1 }) else ({ memo1 | umEntries = HashMap.insert dep { entry | meReleased = True } memo1.umEntries }, evicts)
+          Just entry => if entry.mePin == 0 then (removeEntry memo1 dep, { evicts | evLastDependent = evicts.evLastDependent + 1 }) else ({ memo1 | umEntries = IntIndex.insert dep { entry | meReleased = True } memo1.umEntries }, evicts)
       else
         (memo1, evicts)
   in releaseDeps memo2 rest evicts1
@@ -405,7 +409,7 @@ memoSeedGraphPure memo nodes =
   else
     let
       pairs = ifaceDependentsOf nodes
-      (deps, remain) = seedPairs pairs (HashMap.fromList []) (HashMap.fromList [])
+      (deps, remain) = seedPairs pairs IntIndex.empty IntIndex.empty
     in { memo | umDeps = deps, umRemain = remain, umGraphSeeded = True }
 
 -- | 第一次写回时激活：应用等待中的查询图。
@@ -420,35 +424,35 @@ memoActivatePure memo =
     in { memo2 | umPendingGraph = [] }
 
 -- | 把「谁依赖我」展开成依赖表与 remaining。
-seedPairs : List (String, List String) -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int Int -> (HashMap.HashMap Int (List Int), HashMap.HashMap Int Int)
+seedPairs : List (String, List String) -> IntIndex.IntIndex (List Int) -> IntIndex.IntIndex Int -> (IntIndex.IntIndex (List Int), IntIndex.IntIndex Int)
 seedPairs [] deps remain = (deps, remain)
 seedPairs (pair :: rest) deps remain =
   let
     target = memoKeyOf (firstOf pair)
     dependents = secondOf pair
     deps1 = insertDep target (map memoKeyOf dependents) deps
-    remain1 = HashMap.insert target (natToInt (length dependents)) remain
+    remain1 = IntIndex.insert target (natToInt (length dependents)) remain
   in seedPairs rest deps1 remain1
 
 -- | 把 target 追加到依赖方的依赖列表。
-insertDep : Int -> List Int -> HashMap.HashMap Int (List Int) -> HashMap.HashMap Int (List Int)
+insertDep : Int -> List Int -> IntIndex.IntIndex (List Int) -> IntIndex.IntIndex (List Int)
 insertDep target [] deps = deps
 insertDep target (dependent :: rest) deps =
   let
-    prev = fromMaybe ([] : List Int) (HashMap.lookup dependent deps)
-  in insertDep target rest (HashMap.insert dependent (target :: prev) deps)
+    prev = fromMaybe ([] : List Int) (IntIndex.lookup dependent deps)
+  in insertDep target rest (IntIndex.insert dependent (target :: prev) deps)
 
 -- | 会话/分组结束：清空条目与查询图（安全点读数回落；下一组可重新 seed）。
 export memoFinishPure : UnitMemo -> UnitMemo
 memoFinishPure memo =
   { memo
-    | umEntries = HashMap.fromList [],
+    | umEntries = IntIndex.empty,
     umBytes = 0,
     umScopeStack = [],
     umScopeDepth = 0,
-    umDeps = HashMap.fromList [],
-    umRemain = HashMap.fromList [],
-    umReleased = HashMap.fromList [],
+    umDeps = IntIndex.empty,
+    umRemain = IntIndex.empty,
+    umReleased = IntSet.empty,
     umGraphSeeded = False,
     umActive = False,
     umPendingGraph = []
