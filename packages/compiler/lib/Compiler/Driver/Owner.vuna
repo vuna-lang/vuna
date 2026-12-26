@@ -57,8 +57,8 @@ splitDeclNames (d :: rest) =
     DFun@{ name, .. } => name :: splitDeclNames rest
     DFamily@{ name, .. } => name :: splitDeclNames rest
     DClass@{ name, .. } => name :: splitDeclNames rest
-    -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
-    DAxiom@{ .. } => splitDeclNames rest
+    -- axiom 也是 `DtDef`（无体），接口与 lowering 都按名字分桶，必须显式归属。
+    DAxiom@{ name, .. } => name :: splitDeclNames rest
     DInstance@{ .. } => splitDeclNames rest
     -- `effect` 身份（类型 / 派生族名）与 sender 都归属本模块。
     DEffect@{ name = ename, ops, .. } =>
