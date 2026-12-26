@@ -45,14 +45,14 @@ cyclicDictNames dictFams tbl defs =
     dictDefs = filter (\d => isDictCaf dictFams tbl d) defs
     names = map (\d => irDefName d) dictDefs
     adj = map (\d => (irDefName d, dictEdges dictFams tbl d)) dictDefs
-    adjT = Analysis.adjTblOf adj
+    adjT = Analysis.graphOf adj
   in case Analysis.groupNames adj names of
     -- 分组内部错时保守处理：所有字典都不折（不折只多一次运行时读字段）。
     ErrC _ => names
     OkC groups => concatMap (cyclicGroup adjT) groups
 
 -- | 单点 SCC 只有自引用时才算环；多点 SCC 恒为环。
-cyclicGroup : HashMap String (List String) -> List String -> List String
+cyclicGroup : Analysis.IrGraph -> List String -> List String
 cyclicGroup _ [] = []
 cyclicGroup adjT [x] = if memName x (Analysis.neighborsOf adjT x) then [x] else []
 cyclicGroup _ group = group

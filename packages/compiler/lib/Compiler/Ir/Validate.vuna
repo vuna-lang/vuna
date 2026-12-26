@@ -10,7 +10,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
@@ -26,42 +26,42 @@ export validateUnit : IrShared -> IrUnit -> Check Int
 validateUnit shared u =
   let
     defs = concatMap irGroupDefs u.irUnitGroups
-    nameTbl = HashMap.ofNames (map irDefName defs)
+    nameTbl = NameSet.fromFoldable (map irDefName defs)
   in Compiler.Common.Check.bind
     (checkUniqueDefNames defs)
     (\_ => Compiler.Common.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Compiler.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Compiler.Common.Check.bind (checkScopedUnit u) (\_ => Compiler.Common.Check.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
 
 -- 依赖可见性：组内成员可以互引；跨组引用只能指向已经产出的组。
-checkGroupOrder : List IrGroup -> HashMap String Bool -> Check Int
-checkGroupOrder groups nameTbl = checkGroupOrderGo groups (HashMap.fromList []) nameTbl
+checkGroupOrder : List IrGroup -> NameSet.NameSet -> Check Int
+checkGroupOrder groups nameTbl = checkGroupOrderGo groups NameSet.empty nameTbl
 
-checkGroupOrderGo : List IrGroup -> HashMap String Bool -> HashMap String Bool -> Check Int
+checkGroupOrderGo : List IrGroup -> NameSet.NameSet -> NameSet.NameSet -> Check Int
 checkGroupOrderGo [] seen nameTbl = OkC 0
 checkGroupOrderGo (g :: rest) seen nameTbl =
   let
     members = irGroupDefs g
-    visible = foldl (\acc, d => HashMap.insert (irDefName d) True acc) seen members
+    visible = foldl (\acc, d => NameSet.insert (irDefName d) acc) seen members
   in case firstUnorderedDep nameTbl visible members of
     Nothing => checkGroupOrderGo rest visible nameTbl
     Just bad =>
       icInternal
         "IR group order is inconsistent: `${secondOf bad}` referenced before it is defined (group of `${firstOf bad}`)"
 
-firstUnorderedDep : HashMap String Bool -> HashMap String Bool -> List IrDef -> Maybe (String, String)
+firstUnorderedDep : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> Maybe (String, String)
 firstUnorderedDep nameTbl visible defs = firstUnorderedDepGo nameTbl visible defs
 
-firstUnorderedDepGo : HashMap String Bool -> HashMap String Bool -> List IrDef -> Maybe (String, String)
+firstUnorderedDepGo : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> Maybe (String, String)
 firstUnorderedDepGo nameTbl visible [] = Nothing
 firstUnorderedDepGo nameTbl visible (d :: rest) =
   case firstMissingDep nameTbl visible (irDefName d) (irDefDeps d) of
     Just bad => Just bad
     Nothing => firstUnorderedDepGo nameTbl visible rest
 
-firstMissingDep : HashMap String Bool -> HashMap String Bool -> String -> List String -> Maybe (String, String)
+firstMissingDep : NameSet.NameSet -> NameSet.NameSet -> String -> List String -> Maybe (String, String)
 firstMissingDep nameTbl visible self [] = Nothing
 firstMissingDep nameTbl visible self (dep :: rest) =
-  if HashMap.member dep nameTbl then
-    if HashMap.member dep visible then
+  if NameSet.member dep nameTbl then
+    if NameSet.member dep visible then
       firstMissingDep nameTbl visible self rest
     else
       Just (self, dep)

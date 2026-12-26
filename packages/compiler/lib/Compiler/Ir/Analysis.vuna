@@ -10,7 +10,10 @@
 import Base
 import Compiler.Common.Check
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
+import qualified Compiler.Common.IntSet as IntSet
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.ErrorCatalog
 import Compiler.Ir.Model
 
@@ -37,32 +40,44 @@ arrowCodOfM Nothing = Nothing
 arrowCodOfM (Just ty) = irTyApplyResult ty
 
 -- ---------------------------------------------------------------
--- 邻接表
+-- 邻接表（隐藏布局的领域图）
 -- ---------------------------------------------------------------
-export neighborsOf : HashMap String (List String) -> String -> List String
-neighborsOf adjT name =
-  case HashMap.lookup name adjT of
+-- | 名字依赖图：名字 → 邻接序列。重复键后者覆盖（与旧 `insertAll` 同义）。
+export newtype IrGraph : Type where
+  MkIrGraph : NameIndex.NameIndex (List String) -> IrGraph
+
+export emptyGraph : IrGraph
+emptyGraph = MkIrGraph NameIndex.empty
+
+graphInsert : String -> List String -> IrGraph -> IrGraph
+graphInsert name ns (MkIrGraph idx) = MkIrGraph (NameIndex.insert name ns idx)
+
+export graphOf : List (String, List String) -> IrGraph
+graphOf adj = List.foldl (\g, p => graphInsert (firstOf p) (secondOf p) g) emptyGraph adj
+
+export neighborsOf : IrGraph -> String -> List String
+neighborsOf (MkIrGraph idx) name =
+  case NameIndex.lookup name idx of
     Just ns => ns
     Nothing => []
 
-export adjTblOf : List (String, List String) -> HashMap String (List String)
-adjTblOf adj = HashMap.insertAll adj (HashMap.fromList [])
-
-addDependents : String -> List String -> HashMap String (List String) -> HashMap String (List String)
+addDependents : String -> List String -> IrGraph -> IrGraph
 addDependents src [] t = t
 addDependents src (m :: rest) t =
   let
     cur =
-      case HashMap.lookup m t of
-        Just xs => xs
-        Nothing => []
-  in addDependents src rest (HashMap.insert m ((::) src cur) t)
+      case t of
+        MkIrGraph idx =>
+          case NameIndex.lookup m idx of
+            Just xs => xs
+            Nothing => []
+  in addDependents src rest (graphInsert m ((::) src cur) t)
 
-reverseAdjTbl : List (String, List String) -> HashMap String (List String)
-reverseAdjTbl [] = HashMap.fromList []
+reverseAdjTbl : List (String, List String) -> IrGraph
+reverseAdjTbl [] = emptyGraph
 reverseAdjTbl ((n, ns) :: rest) = addDependents n ns (reverseAdjTbl rest)
 
-foldNeighborsPostFuel : Int -> HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+foldNeighborsPostFuel : Int -> IrGraph -> List String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 foldNeighborsPostFuel fuel adjT ms visited order =
   if fuel <= 0 then
     (visited, order)
@@ -70,16 +85,16 @@ foldNeighborsPostFuel fuel adjT ms visited order =
     case ms of
       [] => (visited, order)
       m :: rest =>
-        if HashMap.member m visited then
+        if NameSet.member m visited then
           foldNeighborsPostFuel (fuel - 1) adjT rest visited order
         else
-          case dfsPostFuel (fuel - 1) adjT m (HashMap.insert m True visited) order of
+          case dfsPostFuel (fuel - 1) adjT m (NameSet.insert m visited) order of
             (visited2, order2) => foldNeighborsPostFuel (fuel - 1) adjT rest visited2 order2
 
-dfsPost : HashMap String (List String) -> String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+dfsPost : IrGraph -> String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 dfsPost adjT n visited order = dfsPostFuel 100000 adjT n visited order
 
-dfsPostFuel : Int -> HashMap String (List String) -> String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+dfsPostFuel : Int -> IrGraph -> String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 dfsPostFuel fuel adjT n visited order =
   if fuel <= 0 then
     (visited, order)
@@ -87,16 +102,16 @@ dfsPostFuel fuel adjT n visited order =
     case foldNeighborsPostFuel (fuel - 1) adjT (neighborsOf adjT n) visited order of
       (visited2, order2) => (visited2, (::) n order2)
 
-postOrder : HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+postOrder : IrGraph -> List String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 postOrder adjT [] visited order = (visited, order)
 postOrder adjT (n :: rest) visited order =
-  if HashMap.member n visited then
+  if NameSet.member n visited then
     postOrder adjT rest visited order
   else
-    case dfsPost adjT n (HashMap.insert n True visited) order of
+    case dfsPost adjT n (NameSet.insert n visited) order of
       (visited2, order2) => postOrder adjT rest visited2 order2
 
-foldNeighborsCollectFuel : Int -> HashMap String (List String) -> List String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+foldNeighborsCollectFuel : Int -> IrGraph -> List String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 foldNeighborsCollectFuel fuel adjT ms visited comp =
   if fuel <= 0 then
     (visited, comp)
@@ -104,16 +119,16 @@ foldNeighborsCollectFuel fuel adjT ms visited comp =
     case ms of
       [] => (visited, comp)
       m :: rest =>
-        if HashMap.member m visited then
+        if NameSet.member m visited then
           foldNeighborsCollectFuel (fuel - 1) adjT rest visited comp
         else
-          case dfsCollectFuel (fuel - 1) adjT m (HashMap.insert m True visited) comp of
+          case dfsCollectFuel (fuel - 1) adjT m (NameSet.insert m visited) comp of
             (visited2, comp2) => foldNeighborsCollectFuel (fuel - 1) adjT rest visited2 comp2
 
-dfsCollect : HashMap String (List String) -> String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+dfsCollect : IrGraph -> String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 dfsCollect adjT n visited comp = dfsCollectFuel 100000 adjT n visited comp
 
-dfsCollectFuel : Int -> HashMap String (List String) -> String -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+dfsCollectFuel : Int -> IrGraph -> String -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 dfsCollectFuel fuel adjT n visited comp =
   if fuel <= 0 then
     (visited, comp)
@@ -121,36 +136,36 @@ dfsCollectFuel fuel adjT n visited comp =
     case foldNeighborsCollectFuel (fuel - 1) adjT (neighborsOf adjT n) visited comp of
       (visited2, comp2) => (visited2, (::) n comp2)
 
-collectComps : HashMap String (List String) -> List String -> HashMap String Bool -> List (List String) -> List (List String)
+collectComps : IrGraph -> List String -> NameSet.NameSet -> List (List String) -> List (List String)
 collectComps adjT [] visited comps = comps
 collectComps adjT (n :: rest) visited comps =
-  if HashMap.member n visited then
+  if NameSet.member n visited then
     collectComps adjT rest visited comps
   else
-    case dfsCollect adjT n (HashMap.insert n True visited) [] of
+    case dfsCollect adjT n (NameSet.insert n visited) [] of
       (visited2, comp) => collectComps adjT rest visited2 (comp :: comps)
 
 -- 名字 → 所属分量（一次构建，O(1) 查）。
-componentTblOf : List (List String) -> HashMap String (List String)
+componentTblOf : List (List String) -> NameIndex.NameIndex (List String)
 componentTblOf comps =
-  HashMap.insertAll (concatMap (\g => map (\n => (n, g)) g) comps) (HashMap.fromList [])
+  NameIndex.insertAll (concatMap (\g => map (\n => (n, g)) g) comps) NameIndex.empty
 
-addAllNames : List String -> HashMap String Bool -> HashMap String Bool
+addAllNames : List String -> NameSet.NameSet -> NameSet.NameSet
 addAllNames [] t = t
-addAllNames (n :: rest) t = addAllNames rest (HashMap.insert n True t)
+addAllNames (n :: rest) t = addAllNames rest (NameSet.insert n t)
 
 -- 按 names 首次出现顺序产出 SCC，组内成员按 names 顺序排列。
 groupsFromComps : List (List String) -> List String -> List (List String)
 groupsFromComps comps names =
-  groupsFromCompsGo (componentTblOf comps) names names (HashMap.fromList [])
+  groupsFromCompsGo (componentTblOf comps) names names NameSet.empty
 
-groupsFromCompsGo : HashMap String (List String) -> List String -> List String -> HashMap String Bool -> List (List String)
+groupsFromCompsGo : NameIndex.NameIndex (List String) -> List String -> List String -> NameSet.NameSet -> List (List String)
 groupsFromCompsGo compTbl allNames [] emitted = []
 groupsFromCompsGo compTbl allNames (n :: rest) emitted =
-  if HashMap.member n emitted then
+  if NameSet.member n emitted then
     groupsFromCompsGo compTbl allNames rest emitted
   else
-    case HashMap.lookup n compTbl of
+    case NameIndex.lookup n compTbl of
       Just g => (::) (groupOf allNames g) (groupsFromCompsGo compTbl allNames rest (addAllNames g emitted))
       Nothing => groupsFromCompsGo compTbl allNames rest emitted
 
@@ -159,8 +174,8 @@ groupOf : List String -> List String -> List String
 groupOf allNames [x] = [x]
 groupOf allNames g =
   let
-    memberTbl = HashMap.ofNames g
-  in filterNames (\m => HashMap.member m memberTbl) allNames
+    memberTbl = NameSet.fromFoldable g
+  in filterNames (\m => NameSet.member m memberTbl) allNames
 
 filterNames : (String -> Bool) -> List String -> List String
 filterNames pred [] = []
@@ -174,18 +189,18 @@ filterNames pred (n :: rest) =
 -- 旧实现每产出一组就重扫剩余组并重算依赖（最坏 O(V²)），反向依赖的命令式定义上会
 -- 明显退化。这里一次建依赖下标表 + 入度 + 反向边，按**原始下标最小优先**出队，
 -- 与旧算法的输出顺序逐项一致。
-orderGroups : HashMap String (List String) -> List (List String) -> Check (List (List String))
+orderGroups : IrGraph -> List (List String) -> Check (List (List String))
 orderGroups adjT groups =
   let
     indexed = indexGroups 0 groups []
     groupIdxT = groupIndexTbl indexed
-    grpTbl = HashMap.insertAll (map (\p => (firstOf p, secondOf p)) indexed) (HashMap.fromList [])
+    grpTbl = IntIndex.insertAll (map (\p => (firstOf p, secondOf p)) indexed) IntIndex.empty
     depPairs = map (\p => (firstOf p, groupDepIdx adjT groupIdxT p)) indexed
     revTbl = reverseDepTbl depPairs
     indeg =
       foldl
-        (\acc, p => HashMap.insert (firstOf p) (countList (secondOf p)) acc)
-        (HashMap.fromList [])
+        (\acc, p => IntIndex.insert (firstOf p) (countList (secondOf p)) acc)
+        IntIndex.empty
         depPairs
     ready = filter (\n => lookupInt indeg n == 0) (map firstOf indexed)
   in orderGroupsGo (countList groups + 1) grpTbl revTbl indeg ready (countList groups) []
@@ -194,52 +209,52 @@ indexGroups : Int -> List (List String) -> List (Int, List String) -> List (Int,
 indexGroups i [] acc = reverse acc
 indexGroups i (g :: rest) acc = indexGroups (i + 1) rest ((i, g) :: acc)
 
-groupIndexTbl : List (Int, List String) -> HashMap String Int
+groupIndexTbl : List (Int, List String) -> NameIndex.NameIndex Int
 groupIndexTbl indexed =
-  HashMap.insertAll
+  NameIndex.insertAll
     (concatMap (\p => map (\n => (n, firstOf p)) (secondOf p)) indexed)
-    (HashMap.fromList [])
+    NameIndex.empty
 
 -- | 组的下标依赖：把组内各成员在邻接表里的依赖映射成组下标（去重、去自环）。
 -- 不在本单元的依赖已在 `groupNames` 过滤。
-groupDepIdx : HashMap String (List String) -> HashMap String Int -> (Int, List String) -> List Int
+groupDepIdx : IrGraph -> NameIndex.NameIndex Int -> (Int, List String) -> List Int
 groupDepIdx adjT gIdxT (i, g) =
-  groupDepIdxGo i gIdxT (concatMap (neighborsOf adjT) g) (HashMap.fromList []) []
+  groupDepIdxGo i gIdxT (concatMap (neighborsOf adjT) g) IntSet.empty []
 
-groupDepIdxGo : Int -> HashMap String Int -> List String -> HashMap Int Bool -> List Int -> List Int
+groupDepIdxGo : Int -> NameIndex.NameIndex Int -> List String -> IntSet.IntSet -> List Int -> List Int
 groupDepIdxGo i gIdxT [] seen acc = reverse acc
 groupDepIdxGo i gIdxT (n :: rest) seen acc =
-  case HashMap.lookup n gIdxT of
+  case NameIndex.lookup n gIdxT of
     Just j =>
-      if j == i || HashMap.member j seen then
+      if j == i || IntSet.member j seen then
         groupDepIdxGo i gIdxT rest seen acc
       else
-        groupDepIdxGo i gIdxT rest (HashMap.insert j True seen) (j :: acc)
+        groupDepIdxGo i gIdxT rest (IntSet.insert j seen) (j :: acc)
     Nothing => groupDepIdxGo i gIdxT rest seen acc
 
-reverseDepTbl : List (Int, List Int) -> HashMap Int (List Int)
-reverseDepTbl pairs = foldl addReverseEdges (HashMap.fromList []) pairs
+reverseDepTbl : List (Int, List Int) -> IntIndex.IntIndex (List Int)
+reverseDepTbl pairs = foldl addReverseEdges IntIndex.empty pairs
 
 -- 同一个依赖被多个组引用时必须追加（`insertAll` 会覆盖同键）。
-addReverseEdges : HashMap Int (List Int) -> (Int, List Int) -> HashMap Int (List Int)
+addReverseEdges : IntIndex.IntIndex (List Int) -> (Int, List Int) -> IntIndex.IntIndex (List Int)
 addReverseEdges tbl (i, deps) =
-  foldl (\acc, d => HashMap.insert d (append (lookupDeps acc d) [i]) acc) tbl deps
+  foldl (\acc, d => IntIndex.insert d (append (lookupDeps acc d) [i]) acc) tbl deps
 
-lookupInt : HashMap Int Int -> Int -> Int
+lookupInt : IntIndex.IntIndex Int -> Int -> Int
 lookupInt tbl k =
-  case HashMap.lookup k tbl of
+  case IntIndex.lookup k tbl of
     Just v => v
     Nothing => 0
 
-lookupNames : HashMap Int (List String) -> Int -> List String
+lookupNames : IntIndex.IntIndex (List String) -> Int -> List String
 lookupNames tbl k =
-  case HashMap.lookup k tbl of
+  case IntIndex.lookup k tbl of
     Just v => v
     Nothing => []
 
-lookupDeps : HashMap Int (List Int) -> Int -> List Int
+lookupDeps : IntIndex.IntIndex (List Int) -> Int -> List Int
 lookupDeps tbl k =
-  case HashMap.lookup k tbl of
+  case IntIndex.lookup k tbl of
     Just v => v
     Nothing => []
 
@@ -248,7 +263,7 @@ insertReady : Int -> List Int -> List Int
 insertReady i [] = [i]
 insertReady i (x :: rest) = if i <= x then (::) i ((::) x rest) else (::) x (insertReady i rest)
 
-orderGroupsGo : Int -> HashMap Int (List String) -> HashMap Int (List Int) -> HashMap Int Int -> List Int -> Int -> List (List String) -> Check (List (List String))
+orderGroupsGo : Int -> IntIndex.IntIndex (List String) -> IntIndex.IntIndex (List Int) -> IntIndex.IntIndex Int -> List Int -> Int -> List (List String) -> Check (List (List String))
 orderGroupsGo fuel grpTbl revTbl indeg ready remaining acc =
   if fuel <= 0 then
     cgErr0 DependencyCycle
@@ -260,7 +275,7 @@ orderGroupsGo fuel grpTbl revTbl indeg ready remaining acc =
       i :: rest =>
         let
           deps = lookupDeps revTbl i
-          indeg2 = foldl (\acc2, d => HashMap.insert d (lookupInt indeg d - 1) acc2) indeg deps
+          indeg2 = foldl (\acc2, d => IntIndex.insert d (lookupInt indeg d - 1) acc2) indeg deps
           ready2 = foldl (\r, d => if lookupInt indeg2 d == 0 then insertReady d r else r) rest deps
         in orderGroupsGo (fuel - 1) grpTbl revTbl indeg2 ready2 (remaining - 1) (lookupNames grpTbl i :: acc)
 
@@ -273,14 +288,14 @@ orderGroupsGo fuel grpTbl revTbl indeg ready remaining acc =
 export groupNames : List (String, List String) -> List String -> Check (List (List String))
 groupNames adj names =
   let
-    nameTbl = HashMap.ofNames names
-    adj2 = map (\p => (firstOf p, filter (\n => HashMap.member n nameTbl) (secondOf p))) adj
-    adjT = adjTblOf adj2
+    nameTbl = NameSet.fromFoldable names
+    adj2 = map (\p => (firstOf p, filter (\n => NameSet.member n nameTbl) (secondOf p))) adj
+    adjT = graphOf adj2
     revT = reverseAdjTbl adj2
-  in case postOrder adjT names (HashMap.fromList []) [] of
+  in case postOrder adjT names NameSet.empty [] of
     (_, order) =>
       let
-        comps = collectComps revT order (HashMap.fromList []) []
+        comps = collectComps revT order NameSet.empty []
         groups = groupsFromComps comps names
       in Compiler.Common.Check.bind
         (orderGroups adjT groups)
@@ -291,20 +306,20 @@ groupNames adj names =
 checkGroupsCover : List (List String) -> List String -> Check (List (List String))
 checkGroupsCover groups names =
   let
-    covered = HashMap.ofNames (concatMap (\g => g) groups)
+    covered = NameSet.fromFoldable (concatMap (\g => g) groups)
   in if allCovered covered names then
     OkC groups
   else
     icInternal "SCC grouping dropped definitions (DFS budget exhausted?)"
 
-allCovered : HashMap String Bool -> List String -> Bool
+allCovered : NameSet.NameSet -> List String -> Bool
 allCovered covered [] = True
-allCovered covered (n :: rest) = HashMap.member n covered && allCovered covered rest
+allCovered covered (n :: rest) = NameSet.member n covered && allCovered covered rest
 
 -- | 单函数 SCC 且不引用自身时用 let；多函数 SCC（互递归）或自递归才用 let rec。
-groupNeedsRec : HashMap String (List String) -> List String -> Bool
+groupNeedsRec : IrGraph -> List String -> Bool
 groupNeedsRec adjT [] = False
-groupNeedsRec adjT [x] = memName x (neighborsOf adjT x)
+groupNeedsRec adjT [x] = NameSet.member x (NameSet.fromFoldable (neighborsOf adjT x))
 groupNeedsRec adjT group = True
 
 -- | 递归组里零参定义的右值形状护栏：`let rec` 只接受函数 / 构造子应用。
@@ -317,30 +332,32 @@ firstBadRecursiveValue (d :: rest) =
   else
     firstBadRecursiveValue rest
 
-findDefByName : String -> List IrDef -> Maybe IrDef
-findDefByName name [] = Nothing
-findDefByName name (d :: rest) = if irDefName d == name then Just d else findDefByName name rest
-
-groupDefsOf : List IrDef -> List String -> List IrDef
-groupDefsOf defs [] = []
-groupDefsOf defs (n :: rest) =
-  case findDefByName n defs of
-    Nothing => groupDefsOf defs rest
-    Just d => d :: groupDefsOf defs rest
+groupDefsOf : NameIndex.NameIndex IrDef -> List String -> List IrDef
+groupDefsOf _ [] = []
+groupDefsOf defTbl (n :: rest) =
+  case NameIndex.lookup n defTbl of
+    Nothing => groupDefsOf defTbl rest
+    Just d => d :: groupDefsOf defTbl rest
 
 -- | 把一个定义表按给定分组序列落成分组，并对递归组做右值形状护栏（顺序与迁移前
 -- `genGroups` 一致：先护栏、再生成）。
-export assembleGroups : HashMap String (List String) -> List IrDef -> List (List String) -> Check (List IrGroup)
-assembleGroups adjT defs [] = OkC []
-assembleGroups adjT defs (g :: rest) =
+export assembleGroups : IrGraph -> List IrDef -> List (List String) -> Check (List IrGroup)
+assembleGroups adjT defs groups =
   let
-    members = groupDefsOf defs g
+    defTbl = NameIndex.fromFoldable (map (\d => (irDefName d, d)) defs)
+  in assembleGroupsGo adjT defTbl groups
+
+assembleGroupsGo : IrGraph -> NameIndex.NameIndex IrDef -> List (List String) -> Check (List IrGroup)
+assembleGroupsGo adjT defTbl [] = OkC []
+assembleGroupsGo adjT defTbl (g :: rest) =
+  let
+    members = groupDefsOf defTbl g
     isRec = groupNeedsRec adjT g
     checked =
       if isRec then
         case firstBadRecursiveValue members of
           Just name =>
-            case findDefByName name members of
+            case NameIndex.lookup name defTbl of
               Just d => cgErrDefAt (irDefSpan d) name (RecursiveValueDefinition name) [name]
               Nothing => cgErr1 (RecursiveValueDefinition name) name
           Nothing => OkC (IrGroup True members)
@@ -348,7 +365,7 @@ assembleGroups adjT defs (g :: rest) =
         OkC (IrGroup False members)
   in Compiler.Common.Check.bind
     checked
-    (\grp => Compiler.Common.Check.bind (assembleGroups adjT defs rest) (\tail => OkC ((::) grp tail)))
+    (\grp => Compiler.Common.Check.bind (assembleGroupsGo adjT defTbl rest) (\tail => OkC ((::) grp tail)))
 
 -- ---------------------------------------------------------------
 -- 可达性（后端共用的纯分析）
@@ -356,13 +373,19 @@ assembleGroups adjT defs (g :: rest) =
 -- | 从入口种子出发的可达定义（依赖闭包；未知名字忽略），按 `defs` 程序顺序返回。
 --
 -- 名字表一次建好；预算 = 种子数 + 依赖边数（每个名字最多处理一次），不用固定上限。
+export defIndexOf : List IrDef -> NameIndex.NameIndex IrDef
+defIndexOf defs = NameIndex.fromFoldable (map (\d => (irDefName d, d)) defs)
+
+defIndexLast : List IrDef -> NameIndex.NameIndex IrDef
+defIndexLast defs = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
+
 export reachableDefs : List String -> List IrDef -> List IrDef
 reachableDefs seeds defs =
   let
-    defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+    defTbl = defIndexLast defs
     budget = 8 + countList seeds + depEdgeCount defs
-    seen = reachableNames budget seeds defTbl (HashMap.fromList [])
-  in filter (\d => HashMap.member (irDefName d) seen) defs
+    seen = reachableNames budget seeds defTbl NameSet.empty
+  in filter (\d => NameSet.member (irDefName d) seen) defs
 
 depEdgeCount : List IrDef -> Int
 depEdgeCount defs = foldl (\acc, d => acc + countList (irDefDeps d)) 0 defs
@@ -373,11 +396,11 @@ countList (_ :: rest) = 1 + countList rest
 
 -- | 从种子出发的可达名字（展开顺序），名字表由调用方建好：逐单元复用同一份缓存键时
 -- 不必每个单元重建一次表。预算口径与 `reachableDefs` 相同（种子 + 依赖边数）。
-export reachableNameList : Int -> HashMap String IrDef -> List String -> List String
-reachableNameList fuel defTbl seeds = reachedNameList fuel seeds defTbl (HashMap.fromList []) []
+export reachableNameList : Int -> NameIndex.NameIndex IrDef -> List String -> List String
+reachableNameList fuel defTbl seeds = reachedNameList fuel seeds defTbl NameSet.empty []
 
 -- | 内部：`reachableNameList` 的展开循环（`acc` 反向累积，结束时翻转）。
-reachedNameList : Int -> List String -> HashMap String IrDef -> HashMap String Bool -> List String -> List String
+reachedNameList : Int -> List String -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> List String -> List String
 reachedNameList fuel pending defTbl seen acc =
   if fuel <= 0 then
     reverse acc
@@ -385,14 +408,14 @@ reachedNameList fuel pending defTbl seen acc =
     case pending of
       [] => reverse acc
       n :: rest =>
-        if HashMap.member n seen then
+        if NameSet.member n seen then
           reachedNameList (fuel - 1) rest defTbl seen acc
         else
-          case HashMap.lookup n defTbl of
-            Nothing => reachedNameList (fuel - 1) rest defTbl (HashMap.insert n True seen) acc
-            Just d => reachedNameList (fuel - 1) (append (irDefDeps d) rest) defTbl (HashMap.insert n True seen) (n :: acc)
+          case NameIndex.lookup n defTbl of
+            Nothing => reachedNameList (fuel - 1) rest defTbl (NameSet.insert n seen) acc
+            Just d => reachedNameList (fuel - 1) (append (irDefDeps d) rest) defTbl (NameSet.insert n seen) (n :: acc)
 
-reachableNames : Int -> List String -> HashMap String IrDef -> HashMap String Bool -> HashMap String Bool
+reachableNames : Int -> List String -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameSet.NameSet
 reachableNames fuel pending defTbl seen =
   if fuel <= 0 then
     seen
@@ -400,12 +423,12 @@ reachableNames fuel pending defTbl seen =
     case pending of
       [] => seen
       n :: rest =>
-        if HashMap.member n seen then
+        if NameSet.member n seen then
           reachableNames (fuel - 1) rest defTbl seen
         else
           let
-            seen2 = HashMap.insert n True seen
-          in case HashMap.lookup n defTbl of
+            seen2 = NameSet.insert n seen
+          in case NameIndex.lookup n defTbl of
             Nothing => reachableNames (fuel - 1) rest defTbl seen2
             Just d => reachableNames (fuel - 1) (append (irDefDeps d) rest) defTbl seen2
 
@@ -535,10 +558,10 @@ globalsOfAltMaybe (Just a) = globalsOfAlt a
 export reachableDefsByRefs : (String -> Bool) -> Int -> List String -> List IrDef -> List IrDef
 reachableDefsByRefs keepDep fuel roots defs =
   let
-    tbl = HashMap.fromList (map (\d => (irDefName d, d)) defs)
+    tbl = defIndexOf defs
     budget = 8 + fuel + refEdgeCount defs
-    seen = closeRefsByRefs budget tbl keepDep roots (HashMap.fromList [])
-  in filter (\d => HashMap.member (irDefName d) seen) defs
+    seen = closeRefsByRefs budget tbl keepDep roots NameSet.empty
+  in filter (\d => NameSet.member (irDefName d) seen) defs
 
 refEdgeCount : List IrDef -> Int
 refEdgeCount defs =
@@ -554,7 +577,7 @@ refsOfDef keepDep d =
     Nothing => filter keepDep (irDefDeps d)
     Just b => append (irGlobalsOf b) $ filter keepDep $ irDefDeps d
 
-closeRefsByRefs : Int -> HashMap String IrDef -> (String -> Bool) -> List String -> HashMap String Bool -> HashMap String Bool
+closeRefsByRefs : Int -> NameIndex.NameIndex IrDef -> (String -> Bool) -> List String -> NameSet.NameSet -> NameSet.NameSet
 closeRefsByRefs fuel tbl keepDep work seen =
   if fuel <= 0 then
     seen
@@ -562,12 +585,12 @@ closeRefsByRefs fuel tbl keepDep work seen =
     case work of
       [] => seen
       name :: rest =>
-        if HashMap.member name seen then
+        if NameSet.member name seen then
           closeRefsByRefs (fuel - 1) tbl keepDep rest seen
         else
-          case HashMap.lookup name tbl of
-            Nothing => closeRefsByRefs (fuel - 1) tbl keepDep rest (HashMap.insert name True seen)
-            Just d => closeRefsByRefs (fuel - 1) tbl keepDep (append (refsOfDef keepDep d) rest) (HashMap.insert name True seen)
+          case NameIndex.lookup name tbl of
+            Nothing => closeRefsByRefs (fuel - 1) tbl keepDep rest (NameSet.insert name seen)
+            Just d => closeRefsByRefs (fuel - 1) tbl keepDep (append (refsOfDef keepDep d) rest) (NameSet.insert name seen)
 
 -- | 一个运行时定义体的字符串字面量（无体定义为空）。
 export irStringsOfDef : IrDef -> List String
@@ -585,15 +608,15 @@ irFloatLitsOfDef d =
 
 -- | 单元内定义名不得重复（先按源码名去重，后端再按渲染名去重）。
 export checkUniqueDefNames : List IrDef -> Check Int
-checkUniqueDefNames defs = checkUniqueDefNamesGo (map irDefName defs) (HashMap.fromList [])
+checkUniqueDefNames defs = checkUniqueDefNamesGo (map irDefName defs) NameSet.empty
 
-checkUniqueDefNamesGo : List String -> HashMap String Bool -> Check Int
+checkUniqueDefNamesGo : List String -> NameSet.NameSet -> Check Int
 checkUniqueDefNamesGo [] seen = OkC 0
 checkUniqueDefNamesGo (n :: rest) seen =
-  if HashMap.member n seen then
+  if NameSet.member n seen then
     icInternal "duplicate runtime definition name in IR: `${n}`"
   else
-    checkUniqueDefNamesGo rest (HashMap.insert n True seen)
+    checkUniqueDefNamesGo rest (NameSet.insert n seen)
 
 -- | 名字级分组 + 递归组右值护栏（不消费 `IrDef`）。
 --
@@ -602,13 +625,13 @@ checkUniqueDefNamesGo (n :: rest) seen =
 -- 「生成」解耦：`recOk` / `spanOf` 由调用方按 Core 定义提供。
 export assembleGroupNames : List (String, List String) -> List String -> (String -> Bool) -> (String -> Maybe Span) -> Check (List (Bool, List String))
 assembleGroupNames adj names recOk spanOf =
-  groupNamesGo (adjTblOf adj) names (groupNames adj names) recOk spanOf
+  groupNamesGo (graphOf adj) names (groupNames adj names) recOk spanOf
 
-groupNamesGo : HashMap String (List String) -> List String -> Check (List (List String)) -> (String -> Bool) -> (String -> Maybe Span) -> Check (List (Bool, List String))
+groupNamesGo : IrGraph -> List String -> Check (List (List String)) -> (String -> Bool) -> (String -> Maybe Span) -> Check (List (Bool, List String))
 groupNamesGo adjT names (ErrC e) recOk spanOf = ErrC e
 groupNamesGo adjT names (OkC groups) recOk spanOf = assembleGo adjT groups recOk spanOf
 
-assembleGo : HashMap String (List String) -> List (List String) -> (String -> Bool) -> (String -> Maybe Span) -> Check (List (Bool, List String))
+assembleGo : IrGraph -> List (List String) -> (String -> Bool) -> (String -> Maybe Span) -> Check (List (Bool, List String))
 assembleGo adjT [] recOk spanOf = OkC []
 assembleGo adjT (g :: rest) recOk spanOf =
   let

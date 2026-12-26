@@ -8,12 +8,12 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
 import Compiler.Ir.Model
 
 -- | 空作用域表：旧 binder id → 规范化后的 binder。
-emptyBinders : HashMap Int IrBinder
-emptyBinders = HashMap.fromList []
+emptyBinders : IntIndex.IntIndex IrBinder
+emptyBinders = IntIndex.empty
 
 -- | 规范化一个定义（只改 binder 身份与生成名序号，其余字段不变）。
 export canonicalizeDef : IrDef -> IrDef
@@ -45,7 +45,7 @@ canonGroup : IrGroup -> IrGroup
 canonGroup g = IrGroup g.irGroupIsRec (map canonicalizeDef g.irGroupDefs)
 
 -- | 节点遍历：返回新节点与下一个可用编号。
-canonIr : Int -> HashMap Int IrBinder -> Ir -> (Ir, Int)
+canonIr : Int -> IntIndex.IntIndex IrBinder -> Ir -> (Ir, Int)
 canonIr next env ir =
   case ir of
     -- vuna-lint: disable-next-line dispatch-lift
@@ -53,7 +53,7 @@ canonIr next env ir =
       if b.irBinderErased || b.irBinderId == 0 then
         (IrVar b, next)
       else
-        case HashMap.lookup b.irBinderId env of
+        case IntIndex.lookup b.irBinderId env of
           Just bound => (IrVar bound, next)
           Nothing => (IrVar b, next)
     IrGlobal n => (IrGlobal n, next)
@@ -123,7 +123,7 @@ canonIr next env ir =
         (parts2, n1) = canonIrs next env parts
       in (IrConcatMany parts2, n1)
 -- | 列表遍历（共享同一编号空间）。
-canonIrs : Int -> HashMap Int IrBinder -> List Ir -> (List Ir, Int)
+canonIrs : Int -> IntIndex.IntIndex IrBinder -> List Ir -> (List Ir, Int)
 canonIrs next _ [] = ([], next)
 canonIrs next env (x :: rest) =
   let
@@ -132,7 +132,7 @@ canonIrs next env (x :: rest) =
   in (x2 :: rest2, n2)
 
 -- | `(名字, 值)` 列表遍历。
-canonPairs : Int -> HashMap Int IrBinder -> List (String, Ir) -> (List (String, Ir), Int)
+canonPairs : Int -> IntIndex.IntIndex IrBinder -> List (String, Ir) -> (List (String, Ir), Int)
 canonPairs next _ [] = ([], next)
 canonPairs next env ((k, x) :: rest) =
   let
@@ -141,12 +141,12 @@ canonPairs next env ((k, x) :: rest) =
   in ((k, x2) :: rest2, n2)
 
 -- | binder 表遍历；非擦除 binder 进入作用域表。
-canonBinders : Int -> HashMap Int IrBinder -> List IrBinder -> (List IrBinder, HashMap Int IrBinder, Int)
+canonBinders : Int -> IntIndex.IntIndex IrBinder -> List IrBinder -> (List IrBinder, IntIndex.IntIndex IrBinder, Int)
 canonBinders next env [] = ([], env, next)
 canonBinders next env (b :: rest) =
   let
     (b2, n1) = canonBinder next b
-    env2 = if b.irBinderErased || b.irBinderId == 0 then env else HashMap.insert b.irBinderId b2 env
+    env2 = if b.irBinderErased || b.irBinderId == 0 then env else IntIndex.insert b.irBinderId b2 env
     (rest2, env3, n2) = canonBinders n1 env2 rest
   in (b2 :: rest2, env3, n2)
 
@@ -165,7 +165,7 @@ canonName i (IrBNat _) = IrBNat i
 canonName _ name = name
 
 -- | case 分支表遍历。
-canonAlts : Int -> HashMap Int IrBinder -> List IrAlt -> (List IrAlt, Int)
+canonAlts : Int -> IntIndex.IntIndex IrBinder -> List IrAlt -> (List IrAlt, Int)
 canonAlts next _ [] = ([], next)
 canonAlts next env (alt :: rest) =
   let
@@ -174,7 +174,7 @@ canonAlts next env (alt :: rest) =
   in (alt2 :: rest2, n2)
 
 -- | 单个分支：分支 binder 只在分支体内生效。
-canonAlt : Int -> HashMap Int IrBinder -> IrAlt -> (IrAlt, Int)
+canonAlt : Int -> IntIndex.IntIndex IrBinder -> IrAlt -> (IrAlt, Int)
 canonAlt next env (IrAlt ctor bs body) =
   let
     (bs2, env2, n1) = canonBinders next env bs
@@ -182,7 +182,7 @@ canonAlt next env (IrAlt ctor bs body) =
   in (IrAlt ctor bs2 body2, n2)
 
 -- | `Maybe IrAlt` 遍历。
-canonMaybeAlt : Int -> HashMap Int IrBinder -> Maybe IrAlt -> (Maybe IrAlt, Int)
+canonMaybeAlt : Int -> IntIndex.IntIndex IrBinder -> Maybe IrAlt -> (Maybe IrAlt, Int)
 canonMaybeAlt next _ Nothing = (Nothing, next)
 canonMaybeAlt next env (Just alt) =
   let

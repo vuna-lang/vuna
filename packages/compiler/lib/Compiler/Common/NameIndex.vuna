@@ -3,6 +3,7 @@
 
 import Base
 import Base.Container.Map as Map
+import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
 export data NameIndex a : Type where
@@ -19,6 +20,11 @@ insert name value (MkNameIndex m) = MkNameIndex (Map.insert name value m)
 -- | 键缺失时才插入，O(1) 期望。
 export insertIfAbsent : String -> a -> NameIndex a -> NameIndex a
 insertIfAbsent name value (MkNameIndex m) = MkNameIndex (Map.insertIfAbsent name value m)
+
+-- | 批量插入：后面的条目覆盖前面的（与 `HashMap.insertAll` 同义）。
+export insertAll : List (String, a) -> NameIndex a -> NameIndex a
+insertAll entries idx =
+  List.foldl (\acc, p => insert (firstOf p) (secondOf p) acc) idx entries
 
 -- | 删除键；不存在时原样返回。
 export remove : String -> NameIndex a -> NameIndex a
@@ -46,6 +52,18 @@ fromFoldable entries =
   let
     ordered = fold pairCons [] entries
   in List.foldl (\acc, pair => insertIfAbsent (firstOf pair) (secondOf pair) acc) empty ordered
+
+-- | 从任意可折叠的 (名字, 值) 序列构造；同名的后面的条目覆盖前面的。
+export fromFoldableLast : Foldable t => t (String, a) -> NameIndex a
+fromFoldableLast entries =
+  let
+    ordered = fold pairCons [] entries
+  in List.foldl (\acc, pair => insert (firstOf pair) (secondOf pair) acc) empty ordered
+
+-- | 按哈希枚举顺序展开条目（顺序未定义，仅用于不依赖顺序的遍历）。
+export toList : NameIndex a -> List (String, a)
+toList (MkNameIndex m) =
+  Sequence.foldl (\acc, p => p :: acc) [] (Map.entries m)
 
 -- | 内部：按原顺序前插条目（fold 累加器辅助）。
 pairCons : (String, a) -> List (String, a) -> List (String, a)

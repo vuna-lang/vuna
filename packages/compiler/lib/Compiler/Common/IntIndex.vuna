@@ -1,0 +1,42 @@
+-- | 领域索引：整数到值的只读查找表（组下标 / binder id 等）。查找 O(1) 期望，
+-- 同键后写覆盖。内部布局与构造子不导出。
+
+import Base
+import Base.Container.Map as Map
+import Base.Data.List as List
+
+export data IntIndex a : Type where
+  MkIntIndex : Map Int a -> IntIndex a
+
+-- | 空索引。
+export empty : IntIndex a
+empty = MkIntIndex Map.empty
+
+-- | 插入或覆盖键，O(1) 期望。
+export insert : Int -> a -> IntIndex a -> IntIndex a
+insert key value (MkIntIndex m) = MkIntIndex (Map.insert key value m)
+
+-- | 键缺失时才插入，O(1) 期望。
+export insertIfAbsent : Int -> a -> IntIndex a -> IntIndex a
+insertIfAbsent key value (MkIntIndex m) = MkIntIndex (Map.insertIfAbsent key value m)
+
+-- | 批量插入：后面的条目覆盖前面的。
+export insertAll : List (Int, a) -> IntIndex a -> IntIndex a
+insertAll entries idx =
+  List.foldl (\acc, p => insert (firstOf p) (secondOf p) acc) idx entries
+
+-- | 按键查找，O(1) 期望。
+export lookup : Int -> IntIndex a -> Maybe a
+lookup key (MkIntIndex m) = Map.lookup key m
+
+-- | 键是否存在，O(1) 期望。
+export member : Int -> IntIndex a -> Bool
+member key (MkIntIndex m) = Map.member key m
+
+-- | 条目数。
+export size : IntIndex a -> Nat
+size (MkIntIndex m) = Map.size m
+
+-- | 索引是否为空。
+export isEmpty : IntIndex a -> Bool
+isEmpty idx = natToInt (size idx) == 0

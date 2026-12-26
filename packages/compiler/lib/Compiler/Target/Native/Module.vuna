@@ -27,6 +27,7 @@ import Compiler.Common.Hash
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Codec
 import Compiler.Ir.Sym
@@ -5652,7 +5653,7 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
   let
     keyVersion = "native-unit-codegen 8"
     closureNames =
-      reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
+      reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
     allocFlags = map (\n => if HashMap.member n ctx.ugAllocSet then "1" else "0") closureNames
     recFlags = map (\n => if HashMap.member n ctx.ugRecSet then "1" else "0") closureNames
@@ -5734,6 +5735,7 @@ record UnitGenCtx where
   ugCached : List (String, NativeUnitCache)
   ugNoCache : List String
   ugDefTbl : HashMap String IrDef
+  ugReachTbl : NameIndex.NameIndex IrDef
   ugDefIdx : HashMap String Int
   ugRecSet : HashMap String Bool
   ugAll : List IrDef
@@ -7377,7 +7379,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
         defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
+        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>
