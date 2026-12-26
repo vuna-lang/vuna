@@ -18,6 +18,7 @@ import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
+import Compiler.Ir.Scope as Scope
 import Compiler.Ir.Sym
 
 -- | 栈上 `MutDynArray` 的默认内联容量（元素个数）。`requestedCap` 为 0（`new ()`）
@@ -108,185 +109,8 @@ defTblOf defs =
 -- ---------------------------------------------------------------
 -- 作用域包装函数展开
 -- ---------------------------------------------------------------
-record ScopeWrapper where
-  swScope : Int
-  swAppTy : Maybe (IrTy, IrTy)
-  swArg : Ir
-
-wrapperDefOf : IrDef -> Maybe ScopeWrapper
-wrapperDefOf d =
-  let
-    params = runtimeBindersOf (irDefParams d)
-    bodyDef = irDefBodyParts d
-  in case params of
-    [p] =>
-      case stripScopeCast bodyDef.defExpr of
-        IrRtApp (RtM RtIrStScope) [wScope, inner] =>
-          case wScope of
-            IrInt sid =>
-              case stripScopeCast inner of
-                IrApp appTy f a =>
-                  case stripScopeCast f of
-                    IrVar pb =>
-                      if pb.irBinderId == p.irBinderId then
-                        Just (ScopeWrapper sid appTy a)
-                      else
-                        Nothing
-                    _ => Nothing
-                _ => Nothing
-            _ => Nothing
-        _ => Nothing
-    _ => Nothing
-
-wrapperTblOf : List IrDef -> List (String, ScopeWrapper)
-wrapperTblOf defs = mapSomeDef defs
-
-mapSomeDef : List IrDef -> List (String, ScopeWrapper)
-mapSomeDef [] = []
-mapSomeDef (d :: rest) =
-  case wrapperDefOf d of
-    Nothing => mapSomeDef rest
-    Just w => (irDefName d, w) :: mapSomeDef rest
-
-lookupWrapper : String -> List (String, ScopeWrapper) -> Maybe ScopeWrapper
-lookupWrapper _ [] = Nothing
-lookupWrapper name ((n, w) :: rest) =
-  if n == name then Just w else lookupWrapper name rest
-
--- | 调用点展开 `st` 作用域包装，并为每个调用点分配新鲜作用域标记 id。
 export expandScopeWrappers : List IrDef -> List IrDef
-expandScopeWrappers defs =
-  let
-    wrappers = wrapperTblOf defs
-    p = expandDefs wrappers 0 defs
-  in firstOf p
-
-expandDefs : List (String, ScopeWrapper) -> Int -> List IrDef -> (List IrDef, Int)
-expandDefs _ next [] = ([], next)
-expandDefs wrappers next (d :: rest) =
-  let
-    pd = expandDef wrappers next d
-    pr = expandDefs wrappers (secondOf pd) rest
-  in (firstOf pd :: firstOf pr, secondOf pr)
-
-expandDef : List (String, ScopeWrapper) -> Int -> IrDef -> (IrDef, Int)
-expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
-  let
-    p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
-    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit, recOk = recOk, initGuard = initGuard, span = span }
-  in (d, secondOf p)
-
-expandIr : Int -> List (String, ScopeWrapper) -> Int -> Ir -> (Ir, Int)
-expandIr fuel wrappers next ir =
-  if fuel <= 0 then
-    (ir, next)
-  else
-    case ir of
-      IrVar _ => (ir, next)
-      IrGlobal _ => (ir, next)
-      IrRt _ => (ir, next)
-      IrInt _ => (ir, next)
-      IrStr _ => (ir, next)
-      IrBool _ => (ir, next)
-      IrFloatLit _ => (ir, next)
-      IrCtor@{ family, ctor, tys, args } =>
-        let p = expandList fuel wrappers next args in (IrCtor@{ family = family, ctor = ctor, tys = tys, args = firstOf p }, secondOf p)
-      IrProj@{ base, family, field, resTy } =>
-        let p = expandIr (fuel - 1) wrappers next base in (IrProj@{ base = firstOf p, family = family, field = field, resTy = resTy }, secondOf p)
-      IrRecUpd@{ base, family, fields, resTy } =>
-        let
-          pb = expandIr (fuel - 1) wrappers next base
-          pf = expandFields (fuel - 1) wrappers (secondOf pb) fields
-        in (IrRecUpd@{ base = firstOf pb, family = family, fields = firstOf pf, resTy = resTy }, secondOf pf)
-      IrRtApp (RtM RtIrStScope) [_oldSid, body] =>
-        let
-          pb = expandIr (fuel - 1) wrappers next body
-          sid = secondOf pb
-        in (IrRtApp (RtM RtIrStScope) [IrInt sid, firstOf pb], sid + 1)
-      IrRtApp sym args =>
-        let p = expandList (fuel - 1) wrappers next args in (IrRtApp sym (firstOf p), secondOf p)
-      IrCast from to inner =>
-        let p = expandIr (fuel - 1) wrappers next inner in (IrCast from to (firstOf p), secondOf p)
-      IrLet bs scrut body =>
-        let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pb = expandIr (fuel - 1) wrappers (secondOf ps) body
-        in (IrLet bs (firstOf ps) (firstOf pb), secondOf pb)
-      IrLam bs spec body =>
-        let p = expandIr (fuel - 1) wrappers next body in (IrLam bs spec (firstOf p), secondOf p)
-      IrApp ty f a =>
-        case stripScopeCast f of
-          IrGlobal name =>
-            case lookupWrapper name wrappers of
-              Just w =>
-                let
-                  pa = expandIr (fuel - 1) wrappers next a
-                  sid = secondOf pa
-                in (IrRtApp (RtM RtIrStScope) [IrInt sid, IrApp w.swAppTy (firstOf pa) w.swArg], sid + 1)
-              Nothing =>
-                let
-                  pf = expandIr (fuel - 1) wrappers next f
-                  pa = expandIr (fuel - 1) wrappers (secondOf pf) a
-                in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
-          _ =>
-            let
-              pf = expandIr (fuel - 1) wrappers next f
-              pa = expandIr (fuel - 1) wrappers (secondOf pf) a
-            in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
-      IrIf c t e =>
-        let
-          pc = expandIr (fuel - 1) wrappers next c
-          pt = expandIr (fuel - 1) wrappers (secondOf pc) t
-          pe = expandIr (fuel - 1) wrappers (secondOf pt) e
-        in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pe)
-      IrCase@{ scrutTy, resTy, scrut, alts } =>
-        let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pa = expandAlts (fuel - 1) wrappers (secondOf ps) alts
-        in (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = firstOf ps, alts = firstOf pa }, secondOf pa)
-      IrNatCase@{ scrut, fresh, zero, succ, catch } =>
-        let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pz = expandAltM (fuel - 1) wrappers (secondOf ps) zero
-          psu = expandAltM (fuel - 1) wrappers (secondOf pz) succ
-          pca = expandAltM (fuel - 1) wrappers (secondOf psu) catch
-        in (IrNatCase@{ scrut = firstOf ps, fresh = fresh, zero = firstOf pz, succ = firstOf psu, catch = firstOf pca }, secondOf pca)
-      IrConcatMany parts =>
-        let p = expandList (fuel - 1) wrappers next parts in (IrConcatMany (firstOf p), secondOf p)
-
-expandList : Int -> List (String, ScopeWrapper) -> Int -> List Ir -> (List Ir, Int)
-expandList _ _ next [] = ([], next)
-expandList fuel wrappers next (x :: rest) =
-  let
-    px = expandIr fuel wrappers next x
-    pr = expandList fuel wrappers (secondOf px) rest
-  in (firstOf px :: firstOf pr, secondOf pr)
-
-expandFields : Int -> List (String, ScopeWrapper) -> Int -> List (String, Ir) -> (List (String, Ir), Int)
-expandFields _ _ next [] = ([], next)
-expandFields fuel wrappers next (p :: rest) =
-  let
-    pv = expandIr fuel wrappers next (secondOf p)
-    pr = expandFields fuel wrappers (secondOf pv) rest
-  in ((firstOf p, firstOf pv) :: firstOf pr, secondOf pr)
-
-expandAlts : Int -> List (String, ScopeWrapper) -> Int -> List IrAlt -> (List IrAlt, Int)
-expandAlts _ _ next [] = ([], next)
-expandAlts fuel wrappers next (a :: rest) =
-  let
-    pa = expandAlt fuel wrappers next a
-    pr = expandAlts fuel wrappers (secondOf pa) rest
-  in (firstOf pa :: firstOf pr, secondOf pr)
-
-expandAlt : Int -> List (String, ScopeWrapper) -> Int -> IrAlt -> (IrAlt, Int)
-expandAlt fuel wrappers next alt =
-  let p = expandIr (fuel - 1) wrappers next alt.irAltBody
-  in (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p), secondOf p)
-
-expandAltM : Int -> List (String, ScopeWrapper) -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
-expandAltM _ _ next Nothing = (Nothing, next)
-expandAltM fuel wrappers next (Just alt) =
-  let p = expandAlt fuel wrappers next alt in (Just (firstOf p), secondOf p)
+expandScopeWrappers defs = Scope.expandScopeWrappers defs
 
 -- ---------------------------------------------------------------
 -- 逃逸分析
@@ -482,6 +306,7 @@ checkExpr fuel tbl visited tainted ir =
         in (firstOf ps && not (secondOf ps) && firstOf pz && firstOf psu && firstOf pca, secondOf pz || secondOf psu || secondOf pca)
       IrCtor@{ args, .. } =>
         let p = checkNamedFields (fuel - 1) tbl visited tainted args in (firstOf p && not (secondOf p), False)
+      IrAllocPlaced _ inner => checkExpr (fuel - 1) tbl visited tainted inner
       IrProj@{ base, .. } =>
         -- newtype 恒等投影（`cell` / `raw`）保持句柄别名身份，不视为逃逸。
         let p = checkExpr (fuel - 1) tbl visited tainted base in (firstOf p, secondOf p)
@@ -622,6 +447,7 @@ scalarExprOk fuel id ir =
           && scalarAltMOk (fuel - 1) id succ
           && scalarAltMOk (fuel - 1) id catch
       IrCtor@{ args, .. } => scalarNamedOk (fuel - 1) id args
+      IrAllocPlaced _ inner => scalarExprOk (fuel - 1) id inner
       IrProj@{ base, .. } => scalarExprOk (fuel - 1) id base
       IrRecUpd@{ base, fields, .. } =>
         scalarExprOk (fuel - 1) id base && scalarFieldsOk (fuel - 1) id fields
@@ -738,6 +564,8 @@ rewriteIrIn fuel tbl blocked inScope ir =
       IrFloatLit _ => ir
       IrCtor@{ family, ctor, tys, args } =>
         IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (rewriteIrIn (fuel - 1) tbl blocked inScope) args }
+      IrAllocPlaced place inner =>
+        IrAllocPlaced place (rewriteIrIn (fuel - 1) tbl blocked inScope inner)
       IrProj@{ base, family, field, resTy } =>
         IrProj@{ base = rewriteIrIn (fuel - 1) tbl blocked inScope base, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>

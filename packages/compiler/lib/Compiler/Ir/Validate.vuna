@@ -15,6 +15,7 @@ import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
 import Compiler.Ir.Analysis
+import Compiler.Ir.Alloc as Alloc
 import Compiler.Ir.RuntimeContract
 import Compiler.Ir.Sym
 import Compiler.Common.Check
@@ -230,6 +231,7 @@ checkNodeBinderTys shared decls ir =
     IrBool _ => OkC 0
     IrFloatLit _ => OkC 0
     IrCtor@{ family, ctor, tys, args } => checkCtorTys shared decls family ctor tys (listLength args)
+    IrAllocPlaced _ inner => checkNodeBinderTys shared decls inner
     IrProj@{ resTy, .. } => checkNodeTy decls "projection" resTy
     IrRecUpd@{ resTy, .. } => checkNodeTy decls "update" resTy
     IrRtApp _ _ => OkC 0
@@ -596,6 +598,7 @@ checkNodeSlots ir =
     IrBool _ => OkC 0
     IrFloatLit _ => OkC 0
     IrCtor@{ .. } => OkC 0
+    IrAllocPlaced _ inner => checkNodeSlots inner
     IrProj@{ resTy, .. } => checkMaybeTyPresent "projection" resTy
     IrRecUpd@{ resTy, .. } => checkMaybeTyPresent "update" resTy
     IrRtApp _ _ => OkC 0
@@ -631,6 +634,7 @@ checkAltMTypesPresent (Just alt) = checkBinderTypesPresent (irAltBindersOf alt)
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
 scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)
 scopedChildren scope (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, a)) args
+scopedChildren scope (IrAllocPlaced _ inner) = [(scope, inner)]
 scopedChildren scope (IrProj@{ base, family, field, .. }) = [(scope, base)]
 scopedChildren scope (IrRecUpd@{ base, family, fields, .. }) =
   (scope, base) :: map (\p => (scope, secondOf p)) fields
@@ -669,3 +673,56 @@ memBinder b (x :: rest) = if sameBinder b x then True else memBinder b rest
 
 sameBinder : IrBinder -> IrBinder -> Bool
 sameBinder = sameBinderId
+
+
+-- ---------------------------------------------------------------
+-- 规划后分配事实校验
+-- ---------------------------------------------------------------
+export validateAllocationPlan : List IrTyDecl -> List IrDef -> Check Int
+validateAllocationPlan decls defs =
+  checkAllocDefs decls defs
+
+checkAllocDefs : List IrTyDecl -> List IrDef -> Check Int
+checkAllocDefs _ [] = OkC 0
+checkAllocDefs decls (d :: rest) =
+  Compiler.Common.Check.bind (checkAllocExpr decls [] (irDefBodyParts d).defExpr) (\_ => checkAllocDefs decls rest)
+
+checkAllocExpr : List IrTyDecl -> List Int -> Ir -> Check Int
+checkAllocExpr decls scopes ir =
+  case ir of
+    IrAllocPlaced place inner =>
+      case inner of
+        IrCtor@{ family, ctor, args, .. } =>
+          if not (Alloc.irCtorAllocates decls family ctor) then
+            icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
+          else
+            Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes args)
+        _ => icInternal "allocation fact does not wrap a constructor"
+    IrCtor@{ family, ctor, args, .. } =>
+      if Alloc.irCtorAllocates decls family ctor then
+        icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
+      else
+        checkAllocList decls scopes args
+    IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
+      checkAllocExpr decls (sid :: scopes) body
+    _ =>
+      checkAllocList decls scopes (irChildren ir)
+
+checkAllocList : List IrTyDecl -> List Int -> List Ir -> Check Int
+checkAllocList _ _ [] = OkC 0
+checkAllocList decls scopes (x :: rest) =
+  Compiler.Common.Check.bind (checkAllocExpr decls scopes x) (\_ => checkAllocList decls scopes rest)
+
+checkPlace : List IrTyDecl -> List Int -> IrAllocPlace -> Check Int
+checkPlace decls scopes place =
+  case place of
+    IrAllocStack => OkC 0
+    IrAllocRegion sid =>
+      case scopes of
+        [] => icInternal "allocation region fact appears outside any scope"
+        active :: _ =>
+          if sid == active then
+            OkC 0
+          else
+            icInternal "allocation region fact does not reference the innermost enclosing scope"
+    IrAllocGcFallback _ => OkC 0

@@ -77,6 +77,7 @@ auditKeys defs (IrLet bs scrut body) =
 auditKeys defs (IrIf c t e) =
   append (auditKeys defs c) $ append (auditKeys defs t) $ auditKeys defs e
 auditKeys defs (IrCtor@{ args, .. }) = concatMap (auditKeys defs) args
+auditKeys defs (IrAllocPlaced _ inner) = auditKeys defs inner
 auditKeys defs (IrProj@{ base, .. }) = auditKeys defs base
 auditKeys defs (IrRecUpd@{ base, fields, .. }) =
   append (auditKeys defs base) (concatMap (\p => auditKeys defs (secondOf p)) fields)

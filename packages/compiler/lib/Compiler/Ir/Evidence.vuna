@@ -88,6 +88,7 @@ isPureExpr (IrStr _) = True
 isPureExpr (IrBool _) = True
 isPureExpr (IrFloatLit _) = True
 isPureExpr (IrCtor@{ args, .. }) = allPure args
+isPureExpr (IrAllocPlaced _ inner) = isPureExpr inner
 isPureExpr (IrProj@{ base, .. }) = isPureExpr base
 isPureExpr (IrRecUpd@{ base, fields, .. }) = isPureExpr base && allPureFields fields
 isPureExpr (IrRtApp sym args) = isPureRtSym sym && allPure args
@@ -255,6 +256,7 @@ countVarEv fuel b e =
     case e of
       IrVar x => if sameBinderId b x then 1 else 0
       IrCtor@{ args, .. } => countListEv (fuel - 1) b args
+      IrAllocPlaced _ inner => countVarEv (fuel - 1) b inner
       IrProj@{ base, .. } => countVarEv (fuel - 1) b base
       IrRecUpd@{ base, fields = fs, .. } => countVarEv (fuel - 1) b base + countFieldsEv (fuel - 1) b fs
       IrRtApp _ args => countListEv (fuel - 1) b args
@@ -303,6 +305,7 @@ isTotalEv fuel e =
       IrFloatLit _ => True
       IrLam _ _ _ => True
       IrCtor@{ args, .. } => allTotalEv (fuel - 1) args
+      IrAllocPlaced _ inner => isTotalEv (fuel - 1) inner
       IrGlobal _ => True
       IrRt _ => True
       _ => False
@@ -379,6 +382,7 @@ evBetaAll fuel e =
                  Nothing => applyAllIr hs args
              _ => applyAllIr hs args
       IrCtor@{ family = fam, ctor, tys, args } => IrCtor@{ family = fam, ctor, tys, args = (betaListEv (fuel - 1) args) }
+      IrAllocPlaced place inner => IrAllocPlaced place (evBetaAll (fuel - 1) inner)
       IrProj@{ base, family = fam, field, resTy = ty } => IrProj@{ base = (evBetaAll (fuel - 1) base), family = fam, field, resTy = ty }
       IrRecUpd@{ base, family = fam, fields = fs, resTy = ty } => IrRecUpd@{ base = (evBetaAll (fuel - 1) base), family = fam, fields = (betaFieldsEv (fuel - 1) fs), resTy = ty }
       IrRtApp sym args => IrRtApp sym (betaListEv (fuel - 1) args)
@@ -420,6 +424,7 @@ liftAppliedK k fuel e =
                else applyAllIr hs args
              _ => applyAllIr hs args
       IrCtor@{ family = fam, ctor, tys, args } => IrCtor@{ family = fam, ctor, tys, args = (map (\x => liftAppliedK k (fuel - 1) x) args) }
+      IrAllocPlaced place inner => IrAllocPlaced place (liftAppliedK k (fuel - 1) inner)
       IrProj@{ base, family = fam, field, resTy = ty } => IrProj@{ base = (liftAppliedK k (fuel - 1) base), family = fam, field, resTy = ty }
       IrRecUpd@{ base, family = fam, fields = fs, resTy = ty } => IrRecUpd@{ base = (liftAppliedK k (fuel - 1) base), family = fam, fields = (liftFieldsK k (fuel - 1) fs), resTy = ty }
       IrRtApp sym args => IrRtApp sym (map (\x => liftAppliedK k (fuel - 1) x) args)
@@ -509,6 +514,10 @@ rewriteResumeEv unitFam k fuel e =
                         Just ra => Just (IrApp ty (firstOf rf) (firstOf ra), secondOf ra)
               _ => Nothing
       IrCtor@{ family = fam, ctor, tys, args } => rewriteCtorChildrenEv unitFam k fuel fam ctor tys args
+      IrAllocPlaced place inner =>
+        case rewriteResumeEv unitFam k (fuel - 1) inner of
+          Nothing => Nothing
+          Just r => Just (IrAllocPlaced place (firstOf r), secondOf r)
       IrProj@{ base, family = fam, field, resTy = ty } =>
         case rewriteResumeEv unitFam k (fuel - 1) base of
           Nothing => Nothing
@@ -638,6 +647,7 @@ evFreeBinders bound e =
   case e of
     IrVar b => if memInt b.irBinderId bound then [] else [b]
     IrCtor@{ args, .. } => concatMap (evFreeBinders bound) args
+    IrAllocPlaced _ inner => evFreeBinders bound inner
     IrProj@{ base, .. } => evFreeBinders bound base
     IrRecUpd@{ base, fields = fs, .. } => append (evFreeBinders bound base) (evFreeBindersFields bound fs)
     IrRtApp _ args => concatMap (evFreeBinders bound) args
@@ -722,6 +732,7 @@ substIr env e =
         Just x => x
         Nothing => e
     IrCtor@{ family = fam, ctor, tys, args } => IrCtor@{ family = fam, ctor, tys, args = (map (\x => substIr env x) args) }
+    IrAllocPlaced place inner => IrAllocPlaced place (substIr env inner)
     IrProj@{ base, family = fam, field, resTy = ty } => IrProj@{ base = (substIr env base), family = fam, field, resTy = ty }
     IrRecUpd@{ base, family = fam, fields, resTy = ty } =>
       IrRecUpd@{ base = (substIr env base), family = fam, fields = (map (\p => (firstOf p, substIr env (secondOf p))) fields), resTy = ty }
@@ -867,6 +878,10 @@ rewritePerforms plan fuel e =
         case rewriteList plan (fuel - 1) args of
           Nothing => Nothing
           Just args2 => Just (IrCtor@{ family = fam, ctor, tys, args = args2 })
+      IrAllocPlaced place inner =>
+        case rewritePerforms plan (fuel - 1) inner of
+          Nothing => Nothing
+          Just inner2 => Just (IrAllocPlaced place inner2)
       IrProj@{ base, family = fam, field, resTy = ty } =>
         case rewritePerforms plan (fuel - 1) base of
           Nothing => Nothing
@@ -1032,6 +1047,7 @@ mentionsHandledPerform ln key fuel e =
       IrBool _ => False
       IrFloatLit _ => False
       IrCtor@{ args, .. } => anyMentionsHandled ln key (fuel - 1) args
+      IrAllocPlaced _ inner => mentionsHandledPerform ln key (fuel - 1) inner
       IrProj@{ base, .. } => mentionsHandledPerform ln key (fuel - 1) base
       IrRecUpd@{ base, fields, .. } =>
         mentionsHandledPerform ln key (fuel - 1) base || anyMentionsHandledFields ln key (fuel - 1) fields
@@ -1117,6 +1133,7 @@ mentionsBlockingHandler ln key fuel e =
       IrBool _ => False
       IrFloatLit _ => False
       IrCtor@{ args, .. } => anyMentionsBlockingHandler ln key (fuel - 1) args
+      IrAllocPlaced _ inner => mentionsBlockingHandler ln key (fuel - 1) inner
       IrProj@{ base, .. } => mentionsBlockingHandler ln key (fuel - 1) base
       IrRecUpd@{ base, fields, .. } =>
         mentionsBlockingHandler ln key (fuel - 1) base || anyMentionsBlockingHandlerFields ln key (fuel - 1) fields
@@ -1180,6 +1197,7 @@ countHandlerCalls ln fuel e =
       IrBool _ => 0
       IrFloatLit _ => 0
       IrCtor@{ args, .. } => countHandlerCallsList ln (fuel - 1) args
+      IrAllocPlaced _ inner => countHandlerCalls ln (fuel - 1) inner
       IrProj@{ base, .. } => countHandlerCalls ln (fuel - 1) base
       IrRecUpd@{ base, fields, .. } =>
         countHandlerCalls ln (fuel - 1) base + countHandlerCallsFields ln (fuel - 1) fields
@@ -1246,6 +1264,7 @@ countKeyPerforms ln key fuel e =
       IrBool _ => 0
       IrFloatLit _ => 0
       IrCtor@{ args, .. } => countKeyPerformsList ln key (fuel - 1) args
+      IrAllocPlaced _ inner => countKeyPerforms ln key (fuel - 1) inner
       IrProj@{ base, .. } => countKeyPerforms ln key (fuel - 1) base
       IrRecUpd@{ base, fields, .. } =>
         countKeyPerforms ln key (fuel - 1) base + countKeyPerformsFields ln key (fuel - 1) fields
@@ -1318,6 +1337,7 @@ globalsForUnsafe ln key fuel e =
       IrBool _ => []
       IrFloatLit _ => []
       IrCtor@{ args, .. } => globalsForUnsafeList ln key (fuel - 1) args
+      IrAllocPlaced _ inner => globalsForUnsafe ln key (fuel - 1) inner
       IrProj@{ base, .. } => globalsForUnsafe ln key (fuel - 1) base
       IrRecUpd@{ base, fields = fs, .. } => append (globalsForUnsafe ln key (fuel - 1) base) (globalsForUnsafeFields ln key (fuel - 1) fs)
       IrRtApp _ args => globalsForUnsafeList ln key (fuel - 1) args
@@ -1793,6 +1813,10 @@ specGlobals defs plan caps selfName selfClone fuel e st =
         case specGlobalsList defs plan caps selfName selfClone (fuel - 1) args st of
           Nothing => Nothing
           Just q => Just (IrCtor@{ family = fam, ctor, tys, args = (firstOf q) }, secondOf q)
+      IrAllocPlaced place inner =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) inner st of
+          Nothing => Nothing
+          Just q => Just (IrAllocPlaced place (firstOf q), secondOf q)
       IrProj@{ base, family = fam, field, resTy = ty } =>
         case specGlobals defs plan caps selfName selfClone (fuel - 1) base st of
           Nothing => Nothing
@@ -2033,6 +2057,7 @@ exprHasUnsafeFree safe bound fuel e =
       IrVar b =>
         if memInt b.irBinderId bound then False else not (binderTySafe safe b)
       IrCtor@{ args, .. } => anyUnsafeFree safe bound (fuel - 1) args
+      IrAllocPlaced _ inner => exprHasUnsafeFree safe bound (fuel - 1) inner
       IrProj@{ base, .. } => exprHasUnsafeFree safe bound (fuel - 1) base
       IrRecUpd@{ base, fields = fs, .. } =>
         exprHasUnsafeFree safe bound (fuel - 1) base || anyUnsafeFreeFields safe bound (fuel - 1) fs
@@ -2361,6 +2386,7 @@ hasDirectHandlerCall ln fuel e =
       IrBool _ => False
       IrFloatLit _ => False
       IrCtor@{ args, .. } => anyDirectHandlerCall ln (fuel - 1) args
+      IrAllocPlaced _ inner => hasDirectHandlerCall ln (fuel - 1) inner
       IrProj@{ base, .. } => hasDirectHandlerCall ln (fuel - 1) base
       IrRecUpd@{ base, fields, .. } => hasDirectHandlerCall ln (fuel - 1) base || anyDirectHandlerFields ln (fuel - 1) fields
       IrRtApp _ args => anyDirectHandlerCall ln (fuel - 1) args
@@ -2653,6 +2679,10 @@ transformIr ctx used fuel e =
         let
           p = transformIrList ctx used (fuel - 1) args
         in EvT (IrCtor@{ family = fam, ctor, tys, args = p.evlIrs }) p.evlClones p.evlUsed
+      IrAllocPlaced place inner =>
+        let
+          p = transformIr ctx used (fuel - 1) inner
+        in EvT (IrAllocPlaced place p.evIr) p.evClones p.evUsed
       IrProj@{ base, family = fam, field, resTy = ty } =>
         let
           p = transformIr ctx used (fuel - 1) base

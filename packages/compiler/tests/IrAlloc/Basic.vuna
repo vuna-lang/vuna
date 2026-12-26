@@ -1,0 +1,186 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Ir.Model
+import Compiler.Ir.Sym
+import Compiler.Ir.Alloc as Alloc
+import Compiler.Ir.Validate as Validate
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+pairDecl : IrTyDecl
+pairDecl =
+  IrRecordDecl@{
+    name = "Pair",
+    arity = 0,
+    fields = [(0, "a"), (1, "b")],
+    tys = [IrTyInt, IrTyInt]
+  }
+
+decls : List IrTyDecl
+decls = [pairDecl]
+
+pBinder : IrBinder
+pBinder = IrBinder 1 (IrBUser "p") False (Just (IrTyData "Pair" []))
+
+mkCtor : Ir
+mkCtor = IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrInt 1, IrInt 2] }
+
+mkDef : Ir -> IrDef
+mkDef expr =
+  IrDef@{
+    name = "f",
+    arity = 0,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody [] (Just IrTyInt) expr "",
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+planBody : Ir -> Ir
+planBody expr =
+  case Alloc.planAllocations decls [mkDef expr] of
+    d :: _ => (irDefBodyParts d).defExpr
+    [] => expr
+
+placeOf : Ir -> Maybe IrAllocPlace
+placeOf (IrAllocPlaced place _) = Just place
+placeOf _ = Nothing
+
+isRegionPlace : IrAllocPlace -> Bool
+isRegionPlace (IrAllocRegion _) = True
+isRegionPlace _ = False
+
+isEscapesFallback : IrAllocPlace -> Bool
+isEscapesFallback (IrAllocGcFallback IrGcEscapesScope) = True
+isEscapesFallback _ = False
+
+isNoScopeFallback : IrAllocPlace -> Bool
+isNoScopeFallback (IrAllocGcFallback IrGcNoScope) = True
+isNoScopeFallback _ = False
+
+-- | @name region-non-escaping
+export case_region_non_escaping : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_non_escaping () =
+  let
+    body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 7, body]
+    plannedDefs = Alloc.planAllocations decls [mkDef expr]
+    planned = case plannedDefs of
+      d :: _ => (irDefBodyParts d).defExpr
+      [] => expr
+    ok = case findPlace planned of
+      Just place => isRegionPlace place
+      Nothing => False
+    rejectRaw = case Validate.validateAllocationPlan decls [mkDef expr] of
+      OkC _ => False
+      ErrC _ => True
+    plannedValid = case Validate.validateAllocationPlan decls plannedDefs of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "region" ok "non-escaping scoped record is region allocated"
+      _ = checkCase "has-region" (Alloc.irHasRegionAlloc planned) "planned IR reports region allocation"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified constructor allocation"
+      _ = checkCase "planned-valid" plannedValid "validator accepts planned IR"
+    in MkUnit
+
+findPlace : Ir -> Maybe IrAllocPlace
+findPlace ir =
+  case ir of
+    IrAllocPlaced place _ => Just place
+    IrLet _ scrut body =>
+      case findPlace scrut of
+        Just place => Just place
+        Nothing => findPlace body
+    IrRtApp _ args => findPlaceList args
+    IrIf c t e =>
+      case findPlace c of
+        Just p => Just p
+        Nothing =>
+          case findPlace t of
+            Just p => Just p
+            Nothing => findPlace e
+    _ =>
+      case placeOf ir of
+        Just p => Just p
+        Nothing => findPlaceList (irChildren ir)
+
+findPlaceList : List Ir -> Maybe IrAllocPlace
+findPlaceList [] = Nothing
+findPlaceList (x :: rest) =
+  case findPlace x of
+    Just p => Just p
+    Nothing => findPlaceList rest
+
+-- | @name escape-falls-back
+export case_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_escape_falls_back () =
+  let
+    body = IrLet [pBinder] mkCtor (IrVar pBinder)
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 3, body]
+    planned = Alloc.planAllocations decls [mkDef expr]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef expr
+    plannedExpr = (irDefBodyParts def).defExpr
+    place = findPlace plannedExpr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "escaping scoped record falls back explicitly"
+      _ = checkCase "valid" valid "planned escaping IR is valid"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc plannedExpr)) "fallback IR has no region fact"
+    in MkUnit
+
+-- | @name no-scope-falls-back
+export case_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_no_scope_falls_back () =
+  let
+    body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
+    planned = Alloc.planAllocations decls [mkDef body]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef body
+    place = findPlace (irDefBodyParts def).defExpr
+    ok = case place of
+      Just p => isNoScopeFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "unscoped record falls back with reason"
+      _ = checkCase "valid" valid "planned unscoped IR is valid"
+    in MkUnit
+
+-- | @name validator-rejects-bad-region
+export case_validator_rejects_bad_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_validator_rejects_bad_region () =
+  let
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion 99) mkCtor]
+    rej = case Validate.validateAllocationPlan decls [mkDef bad] of
+      OkC _ => False
+      ErrC _ => True
+    noScope = IrAllocPlaced (IrAllocRegion 99) mkCtor
+    rejNoScope = case Validate.validateAllocationPlan decls [mkDef noScope] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "bad-region" rej "region fact must reference an enclosing scope"
+      _ = checkCase "no-scope-region" rejNoScope "region fact outside any scope must be rejected"
+    in MkUnit

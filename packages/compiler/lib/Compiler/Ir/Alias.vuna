@@ -39,6 +39,7 @@ irDefAliasStep d =
           IrGlobal g => Just (IrAliasGlobal g)
           IrVar _ => Nothing
           IrCtor@{ .. } => Nothing
+          IrAllocPlaced _ _ => Nothing
           IrProj@{ .. } => Nothing
           IrRecUpd@{ .. } => Nothing
           IrRtApp _ _ => Nothing

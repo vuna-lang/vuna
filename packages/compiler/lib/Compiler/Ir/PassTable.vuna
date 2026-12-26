@@ -185,6 +185,10 @@ nativeReach = PassSpec "native.reach" "native" "prune" PsProgram PcProgram False
 export nativeParams : PassSpec
 nativeParams = PassSpec "native.params" "native" "fold" PsProgram PcProgram False False True
 
+-- | 显式分配规划：产出每个普通构造子分配的放置事实（`Ir.Alloc`）。
+export nativeAllocPlan : PassSpec
+nativeAllocPlan = PassSpec "native.alloc.plan" "native" "lower" PsProgram PcProgram False True True
+
 -- | pass 之间的作用域校验（`Passes.checkHeadBefore` + `checkAfterAll`）：默认只校验链首
 -- 输入与首末两步的输出。
 export nativeValidate : PassSpec

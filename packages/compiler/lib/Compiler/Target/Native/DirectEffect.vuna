@@ -97,6 +97,7 @@ clauseGlobalsOf ln fuel e =
       IrCase@{ scrut = sc, alts, .. } => append (clauseGlobalsOf ln (fuel - 1) sc) (clauseGlobalsOfAlts ln (fuel - 1) alts)
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => append (clauseGlobalsOf ln (fuel - 1) sc) $ append (clauseGlobalsOfAltM ln (fuel - 1) z) $ append (clauseGlobalsOfAltM ln (fuel - 1) su) $ clauseGlobalsOfAltM ln (fuel - 1) ca
       IrConcatMany xs => clauseGlobalsOfList ln (fuel - 1) xs
+      IrAllocPlaced _ inner => clauseGlobalsOf ln (fuel - 1) inner
       IrVar _ => []
       IrGlobal _ => []
       IrRt _ => []
@@ -356,6 +357,7 @@ substArgs fuel env e =
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = substArgs (fuel - 1) env sc, alts = substArgsAlts (fuel - 1) env alts }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } => IrNatCase@{ scrut = substArgs (fuel - 1) env sc, fresh = fr, zero = substArgsAltM (fuel - 1) env z, succ = substArgsAltM (fuel - 1) env su, catch = substArgsAltM (fuel - 1) env ca }
       IrConcatMany xs => IrConcatMany (substArgsList (fuel - 1) env xs)
+      IrAllocPlaced place inner => IrAllocPlaced place (substArgs (fuel - 1) env inner)
       IrGlobal _ => e
       IrRt _ => e
       IrInt _ => e
@@ -492,6 +494,10 @@ inlineWrappersIn ws fuel e =
         let
           q = inlineListIn ws (fuel - 1) xs
         in (IrConcatMany (firstOf q), secondOf q)
+      IrAllocPlaced place inner =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) inner
+        in (IrAllocPlaced place (firstOf q), secondOf q)
       IrVar _ => (e, False)
       IrGlobal _ => (e, False)
       IrRt _ => (e, False)
@@ -684,6 +690,7 @@ residualReasonExpr ln fuel e =
                   Just r => Just r
                   Nothing => residualReasonAltM ln (fuel - 1) ca
       IrConcatMany xs => anyResidualReason ln (fuel - 1) xs
+      IrAllocPlaced _ inner => residualReasonExpr ln (fuel - 1) inner
       IrVar _ => Nothing
       IrRt _ => Nothing
       IrInt _ => Nothing
@@ -1178,6 +1185,7 @@ betaReduceAll fuel e =
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = betaReduceAll (fuel - 1) sc, alts = betaReduceAlts (fuel - 1) alts }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } => IrNatCase@{ scrut = betaReduceAll (fuel - 1) sc, fresh = fr, zero = betaReduceAltM (fuel - 1) z, succ = betaReduceAltM (fuel - 1) su, catch = betaReduceAltM (fuel - 1) ca }
       IrConcatMany xs => IrConcatMany (betaReduceList (fuel - 1) xs)
+      IrAllocPlaced place inner => IrAllocPlaced place (betaReduceAll (fuel - 1) inner)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1433,6 +1441,10 @@ clauseGo fuel isTail k e =
         case clauseList (fuel - 1) k xs of
           Nothing => Nothing
           Just l => Just (ClauseRewrite (IrConcatMany l.lrItems) l.lrUses l.lrNonTail)
+      IrAllocPlaced place inner =>
+        case clauseGo (fuel - 1) False k inner of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrAllocPlaced place r.crBody) r.crUses r.crNonTail)
       IrRtApp sym args =>
         case clauseList (fuel - 1) k args of
           Nothing => Nothing
@@ -1718,6 +1730,9 @@ rewriteExpr ln clones fuel next e =
       IrConcatMany xs =>
         case rewriteList ln clones (fuel - 1) next xs of
           q => (IrConcatMany (firstOf q), secondOf q)
+      IrAllocPlaced place inner =>
+        case rewriteExpr ln clones (fuel - 1) next inner of
+          q => (IrAllocPlaced place (firstOf q), secondOf q)
       IrRtApp sym args =>
         case rewriteList ln clones (fuel - 1) next args of
           q => (IrRtApp sym (firstOf q), secondOf q)
@@ -1827,6 +1842,7 @@ residualExpr ln (IrCase@{ scrut = sc, alts, .. }) = residualExpr ln sc || anyRes
 residualExpr ln (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. }) =
   residualExpr ln sc || (residualAltM ln z || (residualAltM ln su || residualAltM ln ca))
 residualExpr ln (IrConcatMany xs) = anyResidual ln xs
+residualExpr ln (IrAllocPlaced _ inner) = residualExpr ln inner
 residualExpr _ (IrVar _) = False
 residualExpr _ (IrRt _) = False
 residualExpr _ (IrInt _) = False
@@ -1883,6 +1899,7 @@ usesBinder fuel k e =
       IrCase@{ scrut = sc, alts, .. } => usesBinder (fuel - 1) k sc + usesAlts (fuel - 1) k alts
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => usesBinder (fuel - 1) k sc + (usesAltM (fuel - 1) k z + (usesAltM (fuel - 1) k su + usesAltM (fuel - 1) k ca))
       IrConcatMany xs => usesList (fuel - 1) k xs
+      IrAllocPlaced _ inner => usesBinder (fuel - 1) k inner
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0

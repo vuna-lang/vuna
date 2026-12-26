@@ -440,6 +440,7 @@ reachableNames fuel pending defTbl seen =
 export irStringsOf : Ir -> List String
 irStringsOf (IrStr s) = [s]
 irStringsOf (IrCtor@{ args, .. }) = concatMap irStringsOf args
+irStringsOf (IrAllocPlaced _ inner) = irStringsOf inner
 irStringsOf (IrProj@{ base, .. }) = irStringsOf base
 irStringsOf (IrRecUpd@{ base, fields, .. }) =
   append (irStringsOf base) (concatMap irStringsOfField fields)
@@ -477,6 +478,7 @@ irStringsOfAltMaybe (Just alt) = irStringsOfAlt alt
 export irFloatLitsOf : Ir -> List Int
 irFloatLitsOf (IrFloatLit bits) = [bits]
 irFloatLitsOf (IrCtor@{ args, .. }) = concatMap irFloatLitsOf args
+irFloatLitsOf (IrAllocPlaced _ inner) = irFloatLitsOf inner
 irFloatLitsOf (IrProj@{ base, .. }) = irFloatLitsOf base
 irFloatLitsOf (IrRecUpd@{ base, fields, .. }) =
   append (irFloatLitsOf base) (concatMap floatsOfField fields)
@@ -521,6 +523,7 @@ flattenApp x = (x, [])
 export irGlobalsOf : Ir -> List String
 irGlobalsOf (IrGlobal n) = [n]
 irGlobalsOf (IrCtor@{ args, .. }) = concatMap irGlobalsOf args
+irGlobalsOf (IrAllocPlaced _ inner) = irGlobalsOf inner
 irGlobalsOf (IrProj@{ base = b, .. }) = irGlobalsOf b
 irGlobalsOf (IrRecUpd@{ base = b, fields, .. }) = append (irGlobalsOf b) (concatMap globalsOfField fields)
 irGlobalsOf (IrRtApp _ args) = concatMap irGlobalsOf args
@@ -656,6 +659,7 @@ firstBadRecName (n :: rest) recOk = if recOk n then firstBadRecName rest recOk e
 export irMentionsGlobal : String -> Ir -> Bool
 irMentionsGlobal name (IrGlobal n) = n == name
 irMentionsGlobal name (IrCtor@{ args, .. }) = anyMentions name args
+irMentionsGlobal name (IrAllocPlaced _ inner) = irMentionsGlobal name inner
 irMentionsGlobal name (IrProj@{ base, .. }) = irMentionsGlobal name base
 irMentionsGlobal name (IrRecUpd@{ base, fields, .. }) =
   irMentionsGlobal name base || anyMentionsFields name fields

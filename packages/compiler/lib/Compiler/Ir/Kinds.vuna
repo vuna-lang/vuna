@@ -317,6 +317,7 @@ irKindOfValue decls defs env (IrVar b) =
     k => Just k
 irKindOfValue decls defs env (IrGlobal name) = Just $ irKindOfTy decls $ irDefTyNamed name defs
 irKindOfValue decls defs env (IrCtor@{ family, .. }) = Just $ irKindOfTy decls (Just (IrTyData family []))
+irKindOfValue decls defs env (IrAllocPlaced _ inner) = irKindOfValue decls defs env inner
 irKindOfValue decls defs env (IrRecUpd@{ .. }) = Just KRef
 irKindOfValue decls defs env (IrProj@{ resTy, .. }) = Just (irKindOfTy decls resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。

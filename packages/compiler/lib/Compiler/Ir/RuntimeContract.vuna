@@ -165,6 +165,7 @@ export irSymbolsOf : Ir -> List (IrRtSym, Maybe Int)
 irSymbolsOf (IrVar _) = []
 irSymbolsOf (IrGlobal _) = []
 irSymbolsOf (IrCtor@{ args, .. }) = concatMap irSymbolsOf args
+irSymbolsOf (IrAllocPlaced _ inner) = irSymbolsOf inner
 irSymbolsOf (IrProj@{ base, .. }) = irSymbolsOf base
 irSymbolsOf (IrRecUpd@{ base, fields, .. }) =
   append (irSymbolsOf base) (concatMap irSymbolsOfField fields)
