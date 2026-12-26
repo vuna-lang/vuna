@@ -13,7 +13,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Eval
@@ -93,9 +93,9 @@ defLocDiag d e = withContext (dtDefSpan d) (dtDefName d) e
 -- axiom 只在擦除/类型层可用；运行时位置（非擦除实参/非类型层）的使用报
 -- `CG_AxiomAtRuntime`。用运行时依赖遍历（跳过擦除实参）找名字，类型层引用不报。
 export checkNoAxiomRuntime : List String -> List DtDef -> Check Int
-checkNoAxiomRuntime axiomNames defs = checkNoAxiomRuntimeGo (HashMap.ofNames axiomNames) defs
+checkNoAxiomRuntime axiomNames defs = checkNoAxiomRuntimeGo (NameSet.fromFoldable axiomNames) defs
 
-checkNoAxiomRuntimeGo : HashMap String Bool -> List DtDef -> Check Int
+checkNoAxiomRuntimeGo : NameSet.NameSet -> List DtDef -> Check Int
 checkNoAxiomRuntimeGo axiomTbl [] = OkC 0
 checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
   case dtDefBody d of
@@ -106,14 +106,14 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
         -- 带使用点定义的位置。
         name :: _more => cgErrDefAt (dtDefSpan d) (dtDefName d) (AxiomAtRuntime name) [name]
 
-export checkAllErasure : LangNames -> HashMap String Bool -> List DtDef -> Check Int
+export checkAllErasure : LangNames -> NameSet.NameSet -> List DtDef -> Check Int
 checkAllErasure _ typeNames [] = OkC 0
 checkAllErasure ln typeNames (d :: rest) =
   Compiler.Common.Check.bind (checkOneErasure ln typeNames d) (\_ => checkAllErasure ln typeNames rest)
 
 -- 报错带上定义名：同一份程序里哪个函数有问题要能一眼看出来。
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
-checkOneErasure : LangNames -> HashMap String Bool -> DtDef -> Check Int
+checkOneErasure : LangNames -> NameSet.NameSet -> DtDef -> Check Int
 checkOneErasure ln typeNames d =
   case dtDefBody d of
     Nothing => icInternal "axiom reached the runtime erasure check (partition must erase it)"
@@ -126,7 +126,7 @@ checkOneErasure ln typeNames d =
 export showMetaHint : Int -> String
 showMetaHint m = " ?${m}"
 
-checkErasureNode : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasureNode : LangNames -> Int -> NameSet.NameSet -> List (String, Rig) -> Term -> Check Int
 checkErasureNode ln fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"
@@ -136,7 +136,7 @@ checkErasureNode ln fuel typeNames binders t =
         case binderAt i binders of
           Just (n, rig) => if rigIsErased rig then cgErr1 (TypeLevelBindingRuntime name) name else OkC 0
           Nothing => icInternal "unbound runtime variable ${name} (index ${i}, binders ${length binders})"
-      TGlobal name => if HashMap.member name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
+      TGlobal name => if NameSet.member name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
       TType _l => cgErr0 TypeUsedAtRuntime
       TPi@{ .. } => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
@@ -157,7 +157,7 @@ checkErasureNode ln fuel typeNames binders t =
       TBool _b => OkC 0
       TIf c th el => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders c) (\_ => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders th) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders el))
 
-checkConArgsErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
+checkConArgsErasureFuel : LangNames -> Int -> NameSet.NameSet -> List (String, Rig) -> List (Term, Rig) -> Check Int
 checkConArgsErasureFuel _ fuel _ _ [] = if fuel <= 0 then icFuel "erasure" else OkC 0
 checkConArgsErasureFuel ln fuel typeNames binders ((arg, rig) :: rest) =
   if fuel <= 0 then
@@ -169,7 +169,7 @@ checkConArgsErasureFuel ln fuel typeNames binders ((arg, rig) :: rest) =
       (checkErasureFuel ln (fuel - 1) typeNames binders arg)
       (\_ => checkConArgsErasureFuel ln (fuel - 1) typeNames binders rest)
 
-checkAltErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> List CaseAlt -> Check Int
+checkAltErasureFuel : LangNames -> Int -> NameSet.NameSet -> List (String, Rig) -> List CaseAlt -> Check Int
 checkAltErasureFuel _ fuel _ _ [] = if fuel <= 0 then icFuel "erasure" else OkC 0
 checkAltErasureFuel ln fuel typeNames binders (alt :: rest) =
   if fuel <= 0 then
@@ -185,13 +185,13 @@ binderAt i [] = Nothing
 binderAt i (b :: rest) = if i <= 0 then Just b else binderAt (i - 1) rest
 
 -- 依赖：运行时会用到的 TGlobal（擦除实参里的不算）。
-termDepsIntoFuel : Int -> HashMap String Bool -> List String -> Term -> List String
+termDepsIntoFuel : Int -> NameSet.NameSet -> List String -> Term -> List String
 termDepsIntoFuel fuel runtimeNames acc t =
   if fuel <= 0 then
     acc
   else
     case t of
-      TGlobal name => if HashMap.member name runtimeNames then addName name acc else acc
+      TGlobal name => if NameSet.member name runtimeNames then addName name acc else acc
       TVar _name _i _ => acc
       TMeta _m => acc
       TType _l => acc
@@ -211,7 +211,7 @@ termDepsIntoFuel fuel runtimeNames acc t =
       TBool _b => acc
       TIf c th el => termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc c) th) el
 
-termDepsArgsFuel : Int -> HashMap String Bool -> List String -> List (Term, Rig) -> List String
+termDepsArgsFuel : Int -> NameSet.NameSet -> List String -> List (Term, Rig) -> List String
 termDepsArgsFuel fuel runtimeNames acc [] = if fuel <= 0 then acc else acc
 termDepsArgsFuel fuel runtimeNames acc ((arg, rig) :: rest) =
   if fuel <= 0 then
@@ -221,7 +221,7 @@ termDepsArgsFuel fuel runtimeNames acc ((arg, rig) :: rest) =
   else
     termDepsArgsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc arg) rest
 
-termDepsAltsFuel : Int -> HashMap String Bool -> List String -> List CaseAlt -> List String
+termDepsAltsFuel : Int -> NameSet.NameSet -> List String -> List CaseAlt -> List String
 termDepsAltsFuel fuel runtimeNames acc [] = if fuel <= 0 then acc else acc
 termDepsAltsFuel fuel runtimeNames acc (alt :: rest) =
   if fuel <= 0 then
@@ -270,7 +270,7 @@ export record TermUse where
   termUseFlags : UseFlags
   termUseFloatLit : Bool
 
-export termUseInto : HashMap String Bool -> (String -> UseFlags) -> Term -> TermUse
+export termUseInto : NameSet.NameSet -> (String -> UseFlags) -> Term -> TermUse
 termUseInto runtimeNames flagOf t =
   termUseFuel (useBudgetFor (termSize t)) runtimeNames flagOf True (TermUse [] noUseFlags False) t
 
@@ -278,9 +278,9 @@ termUseInto runtimeNames flagOf t =
 useBudgetFor : Int -> Int
 useBudgetFor size = 512 + 4 * size
 
-addRuntimeDep : HashMap String Bool -> Bool -> String -> TermUse -> TermUse
+addRuntimeDep : NameSet.NameSet -> Bool -> String -> TermUse -> TermUse
 addRuntimeDep names live n u =
-  if live && HashMap.member n names then
+  if live && NameSet.member n names then
     TermUse (addName n u.termUseDeps) u.termUseFlags u.termUseFloatLit
   else
     u
@@ -288,7 +288,7 @@ addRuntimeDep names live n u =
 withFlags : UseFlags -> TermUse -> TermUse
 withFlags f u = TermUse u.termUseDeps (orUseFlags u.termUseFlags f) u.termUseFloatLit
 
-termUseFuel : Int -> HashMap String Bool -> (String -> UseFlags) -> Bool -> TermUse -> Term -> TermUse
+termUseFuel : Int -> NameSet.NameSet -> (String -> UseFlags) -> Bool -> TermUse -> Term -> TermUse
 termUseFuel fuel names flagOf live acc t =
   if fuel <= 0 then
     acc
@@ -313,7 +313,7 @@ termUseFuel fuel names flagOf live acc t =
       TCase scrut alts => termUseAltsFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc scrut) alts
       TIf c th el => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc c) th) el
 
-termUseArgsFuel : Int -> HashMap String Bool -> (String -> UseFlags) -> Bool -> TermUse -> List (Term, Rig) -> TermUse
+termUseArgsFuel : Int -> NameSet.NameSet -> (String -> UseFlags) -> Bool -> TermUse -> List (Term, Rig) -> TermUse
 termUseArgsFuel fuel names flagOf live acc [] = acc
 termUseArgsFuel fuel names flagOf live acc ((a, rig) :: rest) =
   if fuel <= 0 then
@@ -327,7 +327,7 @@ termUseArgsFuel fuel names flagOf live acc ((a, rig) :: rest) =
       (termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) acc a)
       rest
 
-termUseAltsFuel : Int -> HashMap String Bool -> (String -> UseFlags) -> Bool -> TermUse -> List CaseAlt -> TermUse
+termUseAltsFuel : Int -> NameSet.NameSet -> (String -> UseFlags) -> Bool -> TermUse -> List CaseAlt -> TermUse
 termUseAltsFuel fuel names flagOf live acc [] = acc
 termUseAltsFuel fuel names flagOf live acc (alt :: rest) =
   if fuel <= 0 then
@@ -421,16 +421,16 @@ checkAllDefScopes (d :: rest) =
         ErrC e => ErrC (defLocDiag d e)
         OkC _n => checkAllDefScopes rest
 
-export termDepsInto : HashMap String Bool -> List String -> Term -> List String
+export termDepsInto : NameSet.NameSet -> List String -> Term -> List String
 termDepsInto a1 a2 a3 = termDepsIntoFuel (useBudgetFor (termSize a3)) a1 a2 a3
 
-checkErasure : LangNames -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasure : LangNames -> NameSet.NameSet -> List (String, Rig) -> Term -> Check Int
 checkErasure ln typeNames binders t =
   checkErasureFuel ln (erasureFuelFor (termSize t)) typeNames binders t
 
 -- 每个节点先试折 Nat 字面量 / 开放链 —— 字面量与 canonical `Zero`/`Succ` 视图里
 -- 不可能藏擦除违规；折回后既不按开放链长吃 fuel，也不逐节点展开长字面量。
-checkErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasureFuel : LangNames -> Int -> NameSet.NameSet -> List (String, Rig) -> Term -> Check Int
 checkErasureFuel ln fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"

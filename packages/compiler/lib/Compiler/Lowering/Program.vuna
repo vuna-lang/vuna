@@ -19,7 +19,8 @@ import Compiler.Common.Check
 import Compiler.Common.Loc as Loc
 import Compiler.Common.CompilerObs
 import Compiler.Common.ErrorCatalog
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.NatView
@@ -118,11 +119,11 @@ lowerTermFuel fuel env st binders t =
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
       TRecUpd@{ base, ctor = c, tele, idxs, body } =>
-        case HashMap.lookup c env.lwRecordFields of
+        case NameIndex.lookup c env.lwRecordFields of
           Just fields => lowerRecordUpdateFuel (fuel - 1) env st binders base c tele fields idxs body
           Nothing => icInternal "record update on non-record family ${c}"
       TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
-        case HashMap.lookup c env.lwRecordFields of
+        case NameIndex.lookup c env.lwRecordFields of
           Just fields =>
             Compiler.Common.Check.bind (recordFieldNameAt fi fields) (
                 \label =>
@@ -237,7 +238,7 @@ lowerGlobalRef env name =
   else if name == vecGetName ln && env.lwShared.irSharedVecFlat then
     OkC $ IrRt $ RtC RtPrimVecGet
   else
-    case HashMap.lookup name env.lwCtors of
+    case NameIndex.lookup name env.lwCtors of
       -- 平坦表示下 `Vec` 就是元素数组，`Vec.get` 的语义与 `arrayGet` 完全一致；
       -- `Fin` 下标在类型层保证不越界，因此用不参与位置标注的 `RtPrimVecGet`，
       -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
@@ -910,10 +911,10 @@ lowerConAppNonChainFuel fuel env st binders c args =
                     [] => icInternal "Fin FSucc must have exactly one runtime argument"
           )
   else
-    case HashMap.lookup c env.lwCtors of
+    case NameIndex.lookup c env.lwCtors of
       Nothing => icInternal "unknown constructor ${c}"
       Just (family, keepFlags) =>
-        case HashMap.lookup c env.lwOpaques of
+        case NameIndex.lookup c env.lwOpaques of
           Nothing => icInternal "no opaque shape for constructor ${c}"
           Just opqs =>
             Compiler.Common.Check.bind (alignCtorArgs c keepFlags args) (
@@ -952,7 +953,7 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
                         [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
                         _ => icInternal "Vec cons must have exactly two runtime arguments"
                     _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
-                else if HashMap.member family env.lwUnboxed then
+                else if NameSet.member family env.lwUnboxed then
                   case irs2 of
                     [only] => OkC (only, st)
                     _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
@@ -964,7 +965,7 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
 -- | record 构造实参按声明顺序对齐；落进 `IrCtor` 前换成规范布局顺序。
 recordArgsInLayout : LwEnv -> String -> List Ir -> Check (List Ir)
 recordArgsInLayout env family irs =
-  case HashMap.lookup family env.lwRecordFields of
+  case NameIndex.lookup family env.lwRecordFields of
     Nothing => OkC irs
     Just fields =>
       case recordReorderByLayout fields irs of
@@ -973,7 +974,7 @@ recordArgsInLayout env family irs =
 
 recordTermsInLayout : LwEnv -> String -> List (Term, Rig) -> Check (List (Term, Rig))
 recordTermsInLayout env family args =
-  case HashMap.lookup family env.lwRecordFields of
+  case NameIndex.lookup family env.lwRecordFields of
     Nothing => OkC args
     Just fields =>
       case recordReorderByLayout fields args of
@@ -1143,9 +1144,9 @@ lowerUnboxedCaseAlt env (alt :: rest) =
   case caseAltName alt of
     "" => Nothing
     name =>
-      case HashMap.lookup name env.lwCtors of
+      case NameIndex.lookup name env.lwCtors of
         Just (family, keepFlags) =>
-          if HashMap.member family env.lwUnboxed then
+          if NameSet.member family env.lwUnboxed then
             if allCatchAll rest then Just alt else Nothing
           else
             Nothing
@@ -1159,7 +1160,7 @@ lowerUnboxedCaseFuel fuel env st outer scrut alt =
     case caseAltName alt of
       "" => icInternal "unboxed case arm has no constructor"
       name =>
-        case HashMap.lookup name env.lwCtors of
+        case NameIndex.lookup name env.lwCtors of
           Nothing => icInternal "no shape for constructor ${name}"
           Just (family, keepFlags) =>
             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st outer scrut) (
@@ -1213,7 +1214,7 @@ lowerArmFuel fuel env scrutTy st outer alt =
             (bodyIr, st2) => OkC (IrAlt Nothing typed bodyIr, armResultTyOf env bound2 bodyIr (caseAltBody alt), st2)
       )
   else
-    case HashMap.lookup (caseAltName alt) env.lwCtors of
+    case NameIndex.lookup (caseAltName alt) env.lwCtors of
       Nothing => icInternal "unknown constructor ${caseAltName alt}"
       Just (family, keepFlags) =>
         Compiler.Common.Check.bind (altEnvCheckedIn st (caseAltName alt) outer (binderPairs (caseAltBinders alt)) keepFlags) (
@@ -1241,7 +1242,7 @@ lowerArmFuel fuel env scrutTy st outer alt =
 --   binder 顺序按规范布局排列，与 `IrRecordDecl` 槽位和构造实参一致。
 recordAltBindersInLayout : LwEnv -> String -> List IrBinder -> Check (List IrBinder)
 recordAltBindersInLayout env family binders =
-  case HashMap.lookup family env.lwRecordFields of
+  case NameIndex.lookup family env.lwRecordFields of
     Nothing => OkC binders
     Just fields =>
       case recordReorderByLayout fields binders of
@@ -1404,12 +1405,12 @@ recordRuntimeCaseTy env ty =
       if isStructFamilyName family then
         Just (IrTyData family args)
       else
-        case HashMap.lookup family env.lwDataTbl of
+        case NameIndex.lookup family env.lwDataTbl of
           Just d =>
             if dtDataIsRecord d then
               case recordStructNameOf d of
                 Just layout =>
-                  case HashMap.lookup family env.lwRecordFields of
+                  case NameIndex.lookup family env.lwRecordFields of
                     Just fields => Just (IrTyData layout (map (\_ => IrTyOpaque) fields))
                     Nothing => ty
                 Nothing => ty
@@ -1494,7 +1495,7 @@ findFlatVecCatchAll (alt :: rest) =
     Just _ => findFlatVecCatchAll rest
 
 isUnboxedScrutTy : LwEnv -> Maybe IrTy -> Bool
-isUnboxedScrutTy env (Just (IrTyData family _)) = HashMap.member family env.lwUnboxed
+isUnboxedScrutTy env (Just (IrTyData family _)) = NameSet.member family env.lwUnboxed
 isUnboxedScrutTy _ _ = False
 
 -- ---------------------------------------------------------------
@@ -1564,10 +1565,10 @@ lowerRecordUpdateArgsFuel fuel env st binders baseIr baseTy c fields idxs args =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    case HashMap.lookup c env.lwCtors of
+    case NameIndex.lookup c env.lwCtors of
       Nothing => icInternal "no shape for constructor ${c}"
       Just (family, keepFlags) =>
-        case HashMap.lookup c env.lwOpaques of
+        case NameIndex.lookup c env.lwOpaques of
           Nothing => icInternal "no opaque shape for constructor ${c}"
           Just opqs =>
             Compiler.Common.Check.bind (alignCtorArgs c keepFlags args) (
@@ -1696,7 +1697,7 @@ prepareProgram env =
     runtimeTbl = env.lwRuntimeTbl
     familyNames = map dtDataName datas
     axiomNames = axiomNamesOf defs
-    typeNames = map dtDefName (filter (\d => not (HashMap.member (dtDefName d) runtimeTbl)) defs)
+    typeNames = map dtDefName (filter (\d => not (NameSet.member (dtDefName d) runtimeTbl)) defs)
     -- 与数据族同名的**运行时值定义**（`data T` 与 `T : Int` 同名）在项里也
     -- 是 `TGlobal T`；这种名字属于值命名空间，不能按「类型级名字」拒绝。
     runtimeNames = map dtDefName runtime
@@ -1704,7 +1705,7 @@ prepareProgram env =
     allTypeNames = append typeNames familyTypeNames
   in Compiler.Common.Check.bind
     (checkNoAxiomRuntime axiomNames runtime)
-    (\_ => Compiler.Common.Check.bind (checkAllDefScopes defs) (\_ => Compiler.Common.Check.bind (checkAllErasure (lwLangOf env) (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime)))
+    (\_ => Compiler.Common.Check.bind (checkAllDefScopes defs) (\_ => Compiler.Common.Check.bind (checkAllErasure (lwLangOf env) (NameSet.fromFoldable allTypeNames) runtime) (\_ => OkC runtime)))
 
 -- | 单元内运行时定义 → 分组（SCC 序）。
 --
@@ -1728,10 +1729,10 @@ groupDefs env defs =
           )
     )
 
-tblLookup : HashMap String DtDef -> String -> Maybe DtDef
-tblLookup tbl name = HashMap.lookup name tbl
+tblLookup : NameIndex.NameIndex DtDef -> String -> Maybe DtDef
+tblLookup tbl name = NameIndex.lookup name tbl
 
-recOkOfTbl : HashMap String DtDef -> String -> Bool
+recOkOfTbl : NameIndex.NameIndex DtDef -> String -> Bool
 recOkOfTbl tbl name =
   case tblLookup tbl name of
     Nothing => False
@@ -1740,7 +1741,7 @@ recOkOfTbl tbl name =
         Nothing => True
         Just body => recursiveValueAllowedIn body
 
-spanOfTbl : HashMap String DtDef -> String -> Maybe Span
+spanOfTbl : NameIndex.NameIndex DtDef -> String -> Maybe Span
 spanOfTbl tbl name =
   case tblLookup tbl name of
     Nothing => Nothing
@@ -1769,7 +1770,7 @@ appendGroups env st (g :: rest) =
               )
     )
 
-mapMaybeDef : HashMap String DtDef -> List String -> List DtDef
+mapMaybeDef : NameIndex.NameIndex DtDef -> List String -> List DtDef
 mapMaybeDef _ [] = []
 mapMaybeDef tbl (n :: rest) =
   case tblLookup tbl n of
@@ -1823,9 +1824,9 @@ checkListBridgeGuard env defs =
   if env.lwHasListFamily then
     OkC 0
   else
-    checkListBridgeDefs (HashMap.ofNames bridgingIntrinsicNames) defs
+    checkListBridgeDefs (NameSet.fromFoldable bridgingIntrinsicNames) defs
 
-checkListBridgeDefs : HashMap String Bool -> List DtDef -> Check Int
+checkListBridgeDefs : NameSet.NameSet -> List DtDef -> Check Int
 checkListBridgeDefs bridgeTbl [] = OkC 0
 checkListBridgeDefs bridgeTbl (d :: rest) =
   case dtDefBody d of
@@ -1991,14 +1992,14 @@ assembleProgramOf ln shared defOrder dataOrder entryUnit units entry =
     defOrder2 = shelled.esOrder
     entry2 = shelled.esEntry
     rawDecls = concatMap unitDeclsOf units
-    defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
-    declTbl = HashMap.insertAll (map (\d => (tyDeclNameOf d, d)) rawDecls) (HashMap.fromList [])
+    defTbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) rawDefs)
+    declTbl = NameIndex.fromFoldableLast (map (\d => (tyDeclNameOf d, d)) rawDecls)
   in Compiler.Common.Check.bind (orderedDefsOf defOrder2 defTbl) (
       \allDefs =>
         Compiler.Common.Check.bind (orderedDeclsOf dataOrder declTbl) (
             \allDecls =>
               let
-                defTbl2 = HashMap.insertAll (map (\d => (irDefName d, d)) allDefs) (HashMap.fromList [])
+                defTbl2 = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) allDefs)
                 names = map irDefName allDefs
                 adj = map (\d => (irDefName d, irDefDeps d)) allDefs
               in Compiler.Common.Check.bind (assembleGroupNames adj names (recOkOfIrTbl defTbl2) (spanOfIrTbl defTbl2)) (
@@ -2055,33 +2056,33 @@ foldEntryHandlers (h :: rest) expr =
   foldEntryHandlers rest (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal h) expr)
 
 -- | 按程序顺序取定义：顺序表是程序级运行时定义集合，单元多出来的类型级定义不写。
-orderedDefsOf : List String -> HashMap String IrDef -> Check (List IrDef)
+orderedDefsOf : List String -> NameIndex.NameIndex IrDef -> Check (List IrDef)
 orderedDefsOf order tbl = OkC (orderedDefsGo order tbl [])
 
 -- | 定义顺序表的累加器。
-orderedDefsGo : List String -> HashMap String IrDef -> List IrDef -> List IrDef
+orderedDefsGo : List String -> NameIndex.NameIndex IrDef -> List IrDef -> List IrDef
 orderedDefsGo [] _ acc = reverse acc
 orderedDefsGo (n :: rest) tbl acc =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Nothing => orderedDefsGo rest tbl acc
     Just d => orderedDefsGo rest tbl (d :: acc)
 
 -- | 按程序顺序取类型声明：顺序表是程序级运行时数据族集合；结构布局族不在 DtData 里，
 -- 由各单元的声明按名字排序后追加在末尾（去重 + 跨模块布局一致）。
-orderedDeclsOf : List String -> HashMap String IrTyDecl -> Check (List IrTyDecl)
+orderedDeclsOf : List String -> NameIndex.NameIndex IrTyDecl -> Check (List IrTyDecl)
 orderedDeclsOf order tbl =
   let
     base = orderedDeclsGo order tbl []
     structNames =
       List.sortBy (\a, b => a <= b)
-        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (memName (firstOf p) order)) (HashMap.toList tbl)))
+        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (memName (firstOf p) order)) (NameIndex.toList tbl)))
   in OkC (append base (orderedDeclsGo structNames tbl []))
 
 -- | 类型声明顺序表的累加器。
-orderedDeclsGo : List String -> HashMap String IrTyDecl -> List IrTyDecl -> List IrTyDecl
+orderedDeclsGo : List String -> NameIndex.NameIndex IrTyDecl -> List IrTyDecl -> List IrTyDecl
 orderedDeclsGo [] _ acc = reverse acc
 orderedDeclsGo (n :: rest) tbl acc =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Nothing => orderedDeclsGo rest tbl acc
     Just d => orderedDeclsGo rest tbl (d :: acc)
 
@@ -2100,16 +2101,16 @@ unitDeclsOf : IrUnit -> List IrTyDecl
 unitDeclsOf u = u.irUnitTyDecls
 
 -- | 按名字查递归值形状标记（未知名字按不合法处理；分组覆盖检查会另报）。
-recOkOfIrTbl : HashMap String IrDef -> String -> Bool
+recOkOfIrTbl : NameIndex.NameIndex IrDef -> String -> Bool
 recOkOfIrTbl tbl n =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Just d => irDefRecValueOk d
     Nothing => False
 
 -- | 按名字查定义 span（分组错误定位用）。
-spanOfIrTbl : HashMap String IrDef -> String -> Maybe Span
+spanOfIrTbl : NameIndex.NameIndex IrDef -> String -> Maybe Span
 spanOfIrTbl tbl n =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Just d => irDefSpan d
     Nothing => Nothing
 
@@ -2119,7 +2120,7 @@ anyUnitHasList [] = False
 anyUnitHasList (u :: rest) = u.irUnitHasListFamily || anyUnitHasList rest
 
 -- | 按分组顺序重编号定义，携带下一个可用编号。
-renumberGroups : Int -> List (Bool, List String) -> HashMap String IrDef -> Check (List IrGroup, Int)
+renumberGroups : Int -> List (Bool, List String) -> NameIndex.NameIndex IrDef -> Check (List IrGroup, Int)
 renumberGroups next [] _ = OkC ([], next)
 renumberGroups next (g :: rest) tbl =
   Compiler.Common.Check.bind (renumberMembers next (secondOf g) tbl) (
@@ -2130,10 +2131,10 @@ renumberGroups next (g :: rest) tbl =
     )
 
 -- | 重编号一个 SCC 的成员（成员名必须来自上一步的分组）。
-renumberMembers : Int -> List String -> HashMap String IrDef -> Check (List IrDef, Int)
+renumberMembers : Int -> List String -> NameIndex.NameIndex IrDef -> Check (List IrDef, Int)
 renumberMembers next [] _ = OkC ([], next)
 renumberMembers next (n :: rest) tbl =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Nothing => icInternal "IR assembly: grouped definition `${n}` is missing"
     Just d =>
       let
@@ -2189,19 +2190,19 @@ moduleBucketsOf owners datas defs =
           )
     )
 
-ownerTblOf : List (String, String) -> HashMap String String
-ownerTblOf pairs = HashMap.insertAll pairs (HashMap.fromList [])
+ownerTblOf : List (String, String) -> NameIndex.NameIndex String
+ownerTblOf pairs = NameIndex.fromFoldableLast pairs
 
-unitOfOwner : HashMap String String -> String -> String
+unitOfOwner : NameIndex.NameIndex String -> String -> String
 unitOfOwner tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just u => u
     Nothing => ""
 
-checkOwned : HashMap String String -> String -> List String -> Check Int
+checkOwned : NameIndex.NameIndex String -> String -> List String -> Check Int
 checkOwned tbl kind [] = OkC 0
 checkOwned tbl kind (n :: rest) =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Nothing => icInternal "IR lowering: no owner for ${kind} `${n}`"
     Just _ => checkOwned tbl kind rest
 
