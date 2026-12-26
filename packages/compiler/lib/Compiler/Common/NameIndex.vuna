@@ -12,9 +12,17 @@ export data NameIndex a : Type where
 export empty : NameIndex a
 empty = MkNameIndex Map.empty
 
+-- | 插入或覆盖键，O(1) 期望。
+export insert : String -> a -> NameIndex a -> NameIndex a
+insert name value (MkNameIndex m) = MkNameIndex (Map.insert name value m)
+
 -- | 键缺失时才插入，O(1) 期望。
 export insertIfAbsent : String -> a -> NameIndex a -> NameIndex a
 insertIfAbsent name value (MkNameIndex m) = MkNameIndex (Map.insertIfAbsent name value m)
+
+-- | 删除键；不存在时原样返回。
+export remove : String -> NameIndex a -> NameIndex a
+remove name (MkNameIndex m) = MkNameIndex (Map.remove name m)
 
 -- | 按键查找，O(1) 期望。
 export lookup : String -> NameIndex a -> Maybe a

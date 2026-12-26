@@ -361,7 +361,7 @@ ctorEntriesOfType typeTarget (e :: rest) =
 -- 裸名导出时，若名字是 **record 类型** 且与其同名构造器 target 相同，只导出类型、
 -- 不导出构造器：抽象记录必须写 T(..) 才公开构造器。（普通 data 里 ctor 与类型同名
 -- 的情形保持 v0 语义：裸名两者都导出。）
-typeRefDominates : HashMap String Module -> List Decl -> String -> Maybe ExportRef -> Maybe ExportRef -> Bool
+typeRefDominates : ModuleIndex -> List Decl -> String -> Maybe ExportRef -> Maybe ExportRef -> Bool
 typeRefDominates tbl decls prefix (Just (ExportRef tk tt tp)) vr =
   case vr of
     Just (ExportRef vk vt vp) =>
@@ -369,7 +369,7 @@ typeRefDominates tbl decls prefix (Just (ExportRef tk tt tp)) vr =
     Nothing => False
 typeRefDominates tbl decls prefix Nothing vr = False
 
-isRecordTarget : HashMap String Module -> List Decl -> String -> String -> Bool
+isRecordTarget : ModuleIndex -> List Decl -> String -> String -> Bool
 isRecordTarget tbl decls prefix target =
   let
     m = prefixOfName target
@@ -377,7 +377,7 @@ isRecordTarget tbl decls prefix target =
   in if m == prefix then
     isRecordDecl base decls
   else
-    case HashMap.lookup m tbl of
+    case lookupModuleIn m tbl of
       Just md => isRecordDecl base (moduleDeclsOf md)
       Nothing => False
 
@@ -394,7 +394,7 @@ refEntryList pub Nothing = []
 refEntryList pub (Just (ExportRef k tgt parent)) =
   [ExportEntry { kind = k, public = pub, target = tgt, parent = parent }]
 
-ownOrImportedTypeRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedTypeRef : ModuleIndex -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
 ownOrImportedTypeRef tbl prefix decls imports name =
   case findOwnData name decls of
     Just (dname, ctorNames) => OkC $ Just $ ExportRef "type" (mangle prefix dname) ""
@@ -406,7 +406,7 @@ ownOrImportedTypeRef tbl prefix decls imports name =
               _ => Compiler.Common.Check.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
         )
 
-ownOrImportedValueRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedValueRef : ModuleIndex -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
 ownOrImportedValueRef tbl prefix decls imports name =
   case findOwnFn name decls of
     Just fn =>
@@ -415,7 +415,7 @@ ownOrImportedValueRef tbl prefix decls imports name =
     Nothing => ownOrImportedValueRef2 tbl prefix decls imports name
 
 -- | 本模块值 / 构造子名字的导出引用（构造子走 `ownCtorEntriesNamed` 的歧义检测）。
-ownOrImportedValueRef2 : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
+ownOrImportedValueRef2 : ModuleIndex -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
 ownOrImportedValueRef2 tbl prefix decls imports name =
   case ownCtorEntriesNamed prefix name decls of
     [e] => OkC $ Just $ ExportRef "ctor" e.target e.parent
@@ -465,7 +465,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
 bareEntries : List Decl -> String -> String -> List ExportEntry -> List ExportEntry
 bareEntries decls prefix name entries = append entries (ownSelectorEntries prefix decls name)
 
-exportBare : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
+exportBare : ModuleIndex -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportBare tbl prefix decls imports name sp =
   if not (containsDot name) then
     Compiler.Common.Check.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
@@ -495,7 +495,7 @@ renameTypeEntry public e =
   ExportEntry { kind = "type", public = public, target = e.target, parent = "" }
 
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
-exportSelective : HashMap String Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
+exportSelective : ModuleIndex -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
 exportSelective tbl _prefix m base name sp =
   Compiler.Common.Check.bind (exportsOfIn tbl m) (
       \es =>
@@ -510,7 +510,7 @@ isEmptyEntries : List a -> Bool
 isEmptyEntries [] = True
 isEmptyEntries (_ :: _) = False
 
-exportTypeAll : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
+exportTypeAll : ModuleIndex -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportTypeAll tbl prefix decls imports name sp =
   if not (containsDot name) then
     case ownTypeEntries decls prefix decls name of
@@ -577,7 +577,7 @@ joinCommaNames [] = ""
 joinCommaNames [x] = x
 joinCommaNames (x :: rest) = "${x}, ${joinCommaNames rest}"
 
-exportItemEntries : HashMap String Module -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
+exportItemEntries : ModuleIndex -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
 exportItemEntries tbl prefix decls imports (XModule name sp) =
   Compiler.Common.Check.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
 exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
@@ -628,14 +628,14 @@ explicitExports : List Module -> String -> List Decl -> List Import -> List Expo
 explicitExports modules prefix decls imports [] = OkC []
 explicitExports modules prefix decls imports items =
   let
-    tbl = moduleTblOf modules
+    tbl = moduleIndexOf modules
   in Compiler.Common.Check.bind
     (exportItemsAll tbl prefix decls imports items)
     (\es => OkC (dedupeExportEntries es))
 
 -- 逐项解析条目。整表只做一次重复检查、最后只去重一次：不在每个导出项上重查剩余
 -- 列表并把 append 结果整体去重（那是 O(k³)，k=400 时约 16s）。
-exportItemsAll : HashMap String Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
+exportItemsAll : ModuleIndex -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
 exportItemsAll tbl prefix decls imports [] = OkC []
 exportItemsAll tbl prefix decls imports (item :: rest) =
   Compiler.Common.Check.bind
@@ -1905,7 +1905,7 @@ resolveProjectKeepingWith release keep0 (Project decls imports implicit modules0
     -- 重排只用入口自己的 import 闭包；未被入口 import 的模块不改变入口的可见表。
     entryVisible = fixitiesVisibleFrom modules (append imports implicit) entryFixes
     -- 模块表整条解析链共用：逐模块只替换自己那一条（`resolveModuleGo`），不再重建整表。
-    tbl = moduleTblOf modules
+    tbl = moduleIndexOf modules
   in Compiler.Common.Check.bind
     (checkUniqueFixities projectFixities)
     (\_ => Compiler.Common.Check.bind
@@ -1932,7 +1932,7 @@ record MacroPrep where
   mpEnv : MacroEnv
   mpModules : List (String, List MacroDecl)
 
-prepMacros : LangNames -> Bool -> HashMap String Module -> List Module -> List Decl -> List Import -> List Import -> List FixityDecl -> FixityFacts -> String -> String -> List MacroDecl -> Check MacroPrep
+prepMacros : LangNames -> Bool -> ModuleIndex -> List Module -> List Decl -> List Import -> List Import -> List FixityDecl -> FixityFacts -> String -> String -> List MacroDecl -> Check MacroPrep
 prepMacros ln release tbl modules entryDecls entryImports entryImplicit entryFixes entryFacts entryName entryModule entryMacros =
   let
     entryNs = namespacesOfWithTbl release tbl entryDecls (append entryImports entryImplicit)
@@ -1950,10 +1950,10 @@ prepMacros ln release tbl modules entryDecls entryImports entryImplicit entryFix
     (processDecls entrySite entryMacros)
     (\entryDefs => Compiler.Common.Check.bind (processModuleMacros ln release tbl modules) (\modDefs => Compiler.Common.Check.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Compiler.Common.Check.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
 
-processModuleMacros : LangNames -> Bool -> HashMap String Module -> List Module -> Check (List (String, List MacroDef))
+processModuleMacros : LangNames -> Bool -> ModuleIndex -> List Module -> Check (List (String, List MacroDef))
 processModuleMacros ln release tbl modules = processModuleMacrosGo ln release tbl modules modules
 
-processModuleMacrosGo : LangNames -> Bool -> HashMap String Module -> List Module -> List Module -> Check (List (String, List MacroDef))
+processModuleMacrosGo : LangNames -> Bool -> ModuleIndex -> List Module -> List Module -> Check (List (String, List MacroDef))
 processModuleMacrosGo _ _ _ _ [] = OkC []
 processModuleMacrosGo ln release tbl all (m :: rest) =
   let
@@ -2054,11 +2054,11 @@ applyOne : Expr -> Expr -> NodeRef -> Expr
 applyOne (EApp fn args _) x sp = EApp fn (append args [x]) sp
 applyOne f x sp = EApp f [x] sp
 
-resolveModulesKeep : LangNames -> Bool -> List String -> HashMap String Module -> MacroPrep -> String -> List Module -> Check (List Module, List Diagnostic)
+resolveModulesKeep : LangNames -> Bool -> List String -> ModuleIndex -> MacroPrep -> String -> List Module -> Check (List Module, List Diagnostic)
 resolveModulesKeep _ release keep tbl prep entryModule [] = OkC ([], [])
 resolveModulesKeep ln release keep tbl prep entryModule (m :: rest) =
   if memName (moduleNameOf m) keep then
-    Compiler.Common.Check.bind (resolveModulesKeep ln release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
+    Compiler.Common.Check.bind (resolveModulesKeep ln release keep (removeModuleIn (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
     Compiler.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
         \decls2 =>
@@ -2068,12 +2068,12 @@ resolveModulesKeep ln release keep tbl prep entryModule (m :: rest) =
               case tableForSite prep.mpEnv name of
                 Just t => t
                 Nothing => emptyMacroTable
-          in Compiler.Common.Check.bind (resolveModuleGo ln release tbl prep m rest (macroCallNamesOfDecls decls2) (Compiler.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2)) desugarApplyOps)) (\p => Compiler.Common.Check.bind (resolveModulesKeep ln release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
+          in Compiler.Common.Check.bind (resolveModuleGo ln release tbl prep m rest (macroCallNamesOfDecls decls2) (Compiler.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2)) desugarApplyOps)) (\p => Compiler.Common.Check.bind (resolveModulesKeep ln release keep (removeModuleIn (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
       )
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
 -- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
-resolveModuleGo : LangNames -> Bool -> HashMap String Module -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
+resolveModuleGo : LangNames -> Bool -> ModuleIndex -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
 resolveModuleGo ln release tbl prep m rest macroCalls declsR =
   Compiler.Common.Check.bind declsR (
       \decls3 =>
@@ -2084,7 +2084,7 @@ resolveModuleGo ln release tbl prep m rest macroCalls declsR =
               Nothing => moduleMacrosOf m
           m2 = Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf decls3 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances
           modules2 = m2 :: rest
-          tbl2 = HashMap.insert (moduleNameOf m) m2 tbl
+          tbl2 = insertModule m2 tbl
           ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWithTbl release tbl2 decls3 (moduleAllImportsOf m))
         in Compiler.Common.Check.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgramIn ln modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Compiler.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings ln tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
@@ -2098,7 +2098,7 @@ lookupModuleMacros ((n, ds) :: rest) name =
 -- unused import warning：显式 import 未在所属检查单元里被引用。
 -- （自动注入的 Prelude 不参与；判定见 `unusedImportWarnings`。）
 -- ---------------------------------------------------------------
-unusedImportWarnings : LangNames -> HashMap String Module -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> List String -> List String -> Check (List Diagnostic)
+unusedImportWarnings : LangNames -> ModuleIndex -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> List String -> List String -> Check (List Diagnostic)
 unusedImportWarnings ln tbl modules imports decls sourceDecls sourceMacros macroCalls reexports =
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
@@ -2134,7 +2134,7 @@ importPublicNames modules imp =
 exportEntryPublic : ExportEntry -> String
 exportEntryPublic e = e.public
 
-unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
+unusedImportWarningsGo : ModuleIndex -> List Module -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
   OkC []
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
