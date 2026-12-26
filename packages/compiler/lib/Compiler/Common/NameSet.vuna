@@ -1,0 +1,55 @@
+-- | 领域集合：编译器名字集合。成员判定 O(1)，枚举保持首次插入顺序（诊断建议与
+-- 遍历输出需要稳定次序）。内部布局与构造子不导出。
+
+import Base
+import Base.Container.Set as Set
+import Base.Container.Sequence as Sequence
+import Base.Data.List as List
+
+export data NameSet : Type where
+  MkNameSet : Set String -> Sequence String -> NameSet
+
+-- | 空集合。
+export empty : NameSet
+empty = MkNameSet Set.empty Sequence.empty
+
+-- | 加入名字；已存在时保持原顺序与原集合语义，O(1) 期望。
+export insert : String -> NameSet -> NameSet
+insert name (MkNameSet members orderRev) =
+  if Set.member name members then
+    MkNameSet members orderRev
+  else
+    MkNameSet (Set.insert name members) (Sequence.prepend name orderRev)
+
+-- | 成员判定，O(1) 期望。
+export member : String -> NameSet -> Bool
+member name (MkNameSet members _) = Set.member name members
+
+-- | 并集：保留左侧顺序，再按顺序加入右侧的新名字。
+export append : NameSet -> NameSet -> NameSet
+append left right = foldl (\acc, name => insert name acc) left right
+
+-- | 元素个数。
+export size : NameSet -> Nat
+size (MkNameSet members _) = Set.size members
+
+-- | 集合是否为空。
+export isEmpty : NameSet -> Bool
+isEmpty s = natToInt (size s) == 0
+
+-- | 按首次插入顺序从左到右折叠，O(n)。
+export foldl : (b -> String -> b) -> b -> NameSet -> b
+foldl f acc (MkNameSet _ orderRev) =
+  Sequence.foldr (\name, inner => f inner name) acc orderRev
+
+-- | 从任意可折叠容器按枚举顺序构造；重复名只保留首次出现。
+export fromFoldable : Foldable t => t String -> NameSet
+fromFoldable names =
+  let
+    ordered = fold (\name, acc => (name :: acc : List String)) ([] : List String) names
+  in List.foldl (\acc, name => insert name acc) empty ordered
+
+-- | 按首次插入顺序展开为序列，O(n)。
+export toSequence : NameSet -> Sequence String
+toSequence (MkNameSet _ orderRev) =
+  Sequence.foldl (\acc, name => Sequence.prepend name acc) Sequence.empty orderRev

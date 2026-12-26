@@ -16,6 +16,7 @@ modules = [
   "Compiler.Common.EffectCompat",
   "Compiler.Common.ErrorCatalog.Usage",
   "Compiler.Common.Loc",
+  "Compiler.Common.NameSet",
   "Compiler.Common.SkipDir",
   "Compiler.Common.Store",
   "Compiler.Common.Version",
