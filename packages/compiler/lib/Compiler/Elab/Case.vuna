@@ -27,6 +27,7 @@ import Compiler.Elab.Meta
 import Compiler.Elab.Usage
 import Compiler.Elab.Coverage
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Common.Intrinsics
@@ -397,13 +398,18 @@ ctorExplicitArity _ = 0
 
 -- 分支上下文里是否有 binder 的类型求值后是空归纳族。
 export ctxHasEmptyBinder : Ec -> Ctx -> Bool
-ctxHasEmptyBinder ec ctx = ctxHasEmptyBinderAt ec ctx 0 ctx.ctxItems
+ctxHasEmptyBinder ec ctx =
+  secondOf (BindingEnv.foldl (ctxHasEmptyBinderStep ec ctx) (0, False) ctx.ctxItems)
 
-export ctxHasEmptyBinderAt : Ec -> Ctx -> Int -> List (String, Term) -> Bool
-ctxHasEmptyBinderAt ec ctx idx [] = False
-ctxHasEmptyBinderAt ec ctx idx ((name, ty) :: rest) =
-  isEmptyFamilyValue ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx idx ty)
-    || ctxHasEmptyBinderAt ec ctx (idx + 1) rest
+ctxHasEmptyBinderStep : Ec -> Ctx -> (Int, Bool) -> (String, Term) -> (Int, Bool)
+ctxHasEmptyBinderStep ec ctx acc item =
+  let
+    idx = firstOf acc
+    found = secondOf acc
+  in if found then
+      (idx, True)
+    else
+      (idx + 1, isEmptyFamilyValue ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx idx (secondOf item)))
 
 -- 值是不是「空归纳族」：族已知，且**每个**构造子的结果索引都与这些索引合一失败
 -- （`Fin Zero`、零构造子的族都算）。合一是本地试算、不提交，所以只会误判成「非空」（保守）。

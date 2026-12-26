@@ -19,6 +19,7 @@ import Compiler.Elab.Representation
 import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Sig
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
@@ -317,21 +318,27 @@ localDictLookup ctx i dom ec = localDictLookupExact ctx i dom ec
 
 localDictLookupExact : Ctx -> Int -> Value -> Ec -> Maybe (Term, Ec)
 localDictLookupExact ctx i dom ec =
-  case ctx.ctxItems of
-    [] => Nothing
-    _ => localDictLookupGo ctx i dom ec ctx.ctxItems
+  secondOf (BindingEnv.foldl (localDictLookupStep ctx dom ec) (i, Nothing) ctx.ctxItems)
 
-localDictLookupGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (Term, Ec)
-localDictLookupGo ctx i dom ec [] = Nothing
-localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
+localDictLookupStep : Ctx -> Value -> Ec -> (Int, Maybe (Term, Ec)) -> (String, Term) -> (Int, Maybe (Term, Ec))
+localDictLookupStep ctx dom ec acc item =
+  let
+    i = firstOf acc
+    found = secondOf acc
+  in case found of
+    Just _ => acc
+    Nothing => (i + 1, localDictMatch ctx i dom ec (firstOf item) (secondOf item))
+
+localDictMatch : Ctx -> Int -> Value -> Ec -> String -> Term -> Maybe (Term, Ec)
+localDictMatch ctx i dom ec name ty =
   let
     v = forceVal ec (varTypeValue (ecLangOf ec) ctx i ty)
   in if isDictValue ec v then
-    case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
-      OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSolsOf ec sols2)
-      ErrC _e => localDictLookupGo ctx (i + 1) dom ec rest
-  else
-    localDictLookupGo ctx (i + 1) dom ec rest
+      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
+        OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSolsOf ec sols2)
+        ErrC _e => Nothing
+    else
+      Nothing
 
 -- | 把局部签名体里的延迟字典目标解到局部 binder。
 -- ---------------------------------------------------------------
@@ -366,20 +373,29 @@ solveLocalDictGoalsGo ctx ec ((g@(Constraint cid m dom cspan cdepth)) :: rest) k
 -- | 在 ctx 里找与目标域 conv 相等的字典 binder。
 -- 在 ctx 里找类型与 `dom` conv 相等的字典 binder，返回（名字 / level / 更新后的 Ec）。
 findLocalDictBinder : Ctx -> Value -> Ec -> Maybe (String, Int, Ec)
-findLocalDictBinder ctx dom ec = findLocalDictBinderGo ctx 0 dom ec ctx.ctxItems
+findLocalDictBinder ctx dom ec =
+  secondOf (BindingEnv.foldl (findLocalDictBinderStep ctx dom ec) (0, Nothing) ctx.ctxItems)
 
--- | findLocalDictBinder 的递归主体。
-findLocalDictBinderGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (String, Int, Ec)
-findLocalDictBinderGo ctx i dom ec [] = Nothing
-findLocalDictBinderGo ctx i dom ec ((name, ty) :: rest) =
+-- | findLocalDictBinder 的折叠步。
+findLocalDictBinderStep : Ctx -> Value -> Ec -> (Int, Maybe (String, Int, Ec)) -> (String, Term) -> (Int, Maybe (String, Int, Ec))
+findLocalDictBinderStep ctx dom ec acc item =
+  let
+    i = firstOf acc
+    found = secondOf acc
+  in case found of
+    Just _ => acc
+    Nothing => (i + 1, findLocalDictBinderMatch ctx i dom ec (firstOf item) (secondOf item))
+
+findLocalDictBinderMatch : Ctx -> Int -> Value -> Ec -> String -> Term -> Maybe (String, Int, Ec)
+findLocalDictBinderMatch ctx i dom ec name ty =
   let
     v = forceVal ec (varTypeValue (ecLangOf ec) ctx i ty)
   in if isDictDomain ec v then
-    case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
-      OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSolsOf ec sols2)
-      ErrC _e => findLocalDictBinderGo ctx (i + 1) dom ec rest
-  else
-    findLocalDictBinderGo ctx (i + 1) dom ec rest
+      case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
+        OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSolsOf ec sols2)
+        ErrC _e => Nothing
+    else
+      Nothing
 
 -- 刚性类参数快路径：目标字典族的**全部候选实例**都是单态（tele/ctx 均空）时，
 -- 具体实例头必然匹配不上刚性目标，可以确定放弃（不必再搜）。判据只有这一份：

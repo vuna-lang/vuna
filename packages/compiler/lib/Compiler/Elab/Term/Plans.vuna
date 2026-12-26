@@ -16,6 +16,7 @@ import Compiler.Elab.Meta
 import Compiler.Elab.MetaSpans
 import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
@@ -111,21 +112,20 @@ openStructLitTailMeta ec expected =
 -- | 投影底不是裸参数时（如 `(wrap p).x`），在上下文里找同类型的结构参数作为偏移证据目标。
 export findStructParamName : Ec -> Ctx -> Value -> String
 findStructParamName ec ctx baseTy =
-  findStructParamNameGo ec ctx baseTy 0 ctx.ctxItems ""
+  secondOf (BindingEnv.foldl (findStructParamNameStep ec ctx baseTy) (0, "") ctx.ctxItems)
 
-findStructParamNameGo : Ec -> Ctx -> Value -> Int -> List (String, Term) -> String -> String
-findStructParamNameGo ec ctx baseTy i items acc =
-  case items of
-    [] => acc
-    (name, tyTerm) :: rest =>
-      let
-        v = forceVal ec (varTypeValue (ecLangOf ec) ctx i tyTerm)
-      in case structRowOfType (ecLangOf ec) v of
-           Nothing => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
-           Just _ =>
-             case conv (ecDefTbl ec) (ecSolsP ec) 0 baseTy v of
-               OkC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest name
-               ErrC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
+findStructParamNameStep : Ec -> Ctx -> Value -> (Int, String) -> (String, Term) -> (Int, String)
+findStructParamNameStep ec ctx baseTy acc item =
+  let
+    i = firstOf acc
+    best = secondOf acc
+    v = forceVal ec (varTypeValue (ecLangOf ec) ctx i (secondOf item))
+  in case structRowOfType (ecLangOf ec) v of
+       Nothing => (i + 1, best)
+       Just _ =>
+         case conv (ecDefTbl ec) (ecSolsP ec) 0 baseTy v of
+           OkC _ => (i + 1, firstOf item)
+           ErrC _ => (i + 1, best)
 
 export elabStructFieldProjection : Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
 elabStructFieldProjection ctx ec baseTerm baseTy fname sp =

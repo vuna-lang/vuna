@@ -5,6 +5,7 @@
 
 import Base
 import Compiler.Common.Check
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import Base.Data.List as List
@@ -746,9 +747,9 @@ ctxRecordBinder name sp ctx ec =
   else if name == "" || name == "_" || isSpanEmpty sp then
     ec
   else
-    case ctx.ctxItems of
-      [] => ec
-      (_, ty) :: _ => ecAddLocal ec (DtLocalBind name sp ty ctx.ctxItems)
+    case BindingEnv.itemAt 0 ctx.ctxItems of
+      Nothing => ec
+      Just (_, ty) => ecAddLocal ec (DtLocalBind name sp ty (BindingEnv.toList ctx.ctxItems))
 
 -- 解表的哈希索引（键 = 元变量编号的十进制串）：`substDictTerm`/`rezonkDefs` 会对每个
 -- 定义体的每个元变量查解，关联表是 O(#解) 一次；索引把它降到 O(1)。
@@ -988,7 +989,7 @@ datasHaveLinear (d :: rest) = dtDataLinear d || datasHaveLinear rest
 -- 搬运）。代入后的求值环境在精化/绑定点算一次（`ctxEnvRF`，`CtxEnvRefined`），取用侧
 -- O(1) —— 分支里每次类型求值都重建一遍整个环境的话，代价是 O(深度 × 类型尺寸)，实测是热路径。
 export record Ctx(..) where
-  ctxItems : List (String, Term)
+  ctxItems : BindingEnv.BindingEnv
   ctxEnvF : List Value
   ctxRefVals : List (Int, Value)
   -- 深度在绑定点维护：`length ctxItems` 是 O(depth)，而它在每个变量引用/分支/隐式实参
@@ -1004,14 +1005,14 @@ export ctxBind : String -> Term -> Ctx -> Ctx
 ctxBind name ty (Ctx items env refs d rEnv) =
   let
     v = VNeutral (NVar name d [])
-  in Ctx ((name, ty) :: items) (v :: env) refs (d + 1) (v :: rEnv)
+  in Ctx (BindingEnv.bind d name ty items) (v :: env) refs (d + 1) (v :: rEnv)
 
 -- 把一个 Value 形态的类型重新 quote 成项再入上下文（Pi 值里的域只有 Value）。
 export ctxBindValue : LangNames -> String -> Value -> Ctx -> Ctx
 ctxBindValue ln name dom (Ctx items env refs d rEnv) =
   let
     v = VNeutral (NVar name d [])
-  in Ctx ((name, quote ln d dom) :: items) (v :: env) refs (d + 1) (v :: rEnv)
+  in Ctx (BindingEnv.bind d name (quote ln d dom) items) (v :: env) refs (d + 1) (v :: rEnv)
 
 -- 记录一批精化：新 binder 不受影响（精化只指更老的 level），环境其余部分重算一次。
 export ctxRefine : LangNames -> Ctx -> List (Int, Value) -> Ctx
@@ -1026,7 +1027,7 @@ ctxLookupAt name ((n, ty) :: rest) idx =
   if n == name then Just (idx, ty) else ctxLookupAt name rest (idx + 1)
 
 export ctxLookup : String -> Ctx -> Maybe (Int, Term)
-ctxLookup name ctx = ctxLookupAt name ctx.ctxItems 0
+ctxLookup name ctx = BindingEnv.lookup name ctx.ctxDepthF ctx.ctxItems
 
 -- 求值环境代入索引精化：没有精化时直接复用环境（O(1)），有精化才逐项重写。
 export refinedEnv : LangNames -> List (Int, Value) -> List Value -> List Value
@@ -1125,7 +1126,7 @@ export varTypeValue : LangNames -> Ctx -> Int -> Term -> Value
 varTypeValue ln ctx idx ty = eval ln (ctxEnv CtxEnvRefined ctx) (shift 0 (idx + 1) ty)
 
 export emptyCtx : Ctx
-emptyCtx = Ctx [] [] [] 0 []
+emptyCtx = Ctx BindingEnv.empty [] [] 0 []
 
 -- ---------------------------------------------------------------
 -- 错误 / 状态 helper

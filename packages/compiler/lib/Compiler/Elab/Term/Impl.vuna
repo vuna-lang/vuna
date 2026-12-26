@@ -30,6 +30,7 @@ import Compiler.Elab.Sig
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Elab.Term.Support
 import Compiler.Elab.Term.LocalBinds
 import Compiler.Elab.Term.Plans
@@ -58,7 +59,7 @@ opaqueBranchIndicesGo ec ctx n (binder :: rest) j =
 
 branchBinderOpaque : Ec -> Ctx -> Int -> Bool
 branchBinderOpaque ec ctx i =
-  case ctxItemAt i ctx.ctxItems of
+  case BindingEnv.itemAt i ctx.ctxItems of
     Just (name, ty) =>
       let
         -- 分支 binder 的运行时表示由**构造子 telescope 的字段类型**决定（声明侧），
@@ -3625,7 +3626,7 @@ constraintLocalMetaIds ln depth c = valueMetaIds ln depth c.conDom
 localEnvMetaIds : Ec -> Ctx -> Int -> List Int
 localEnvMetaIds ec ctx depth =
   let
-    ctxIds = concatMap (\p => termMetaIds (secondOf p)) ctx.ctxItems
+    ctxIds = BindingEnv.foldr (\item, acc => append (termMetaIds (secondOf item)) acc) [] ctx.ctxItems
     goalIds = concatMap (goalLocalMetaIds (ecLangOf ec) depth) (ecGoals ec)
     consIds = concatMap (constraintLocalMetaIds (ecLangOf ec) depth) (ecPendingList ec)
   in expandEnvMetaIds ec depth 16 (append ctxIds (append goalIds consIds)) []

@@ -24,6 +24,7 @@ import Compiler.Elab.Meta
 import Compiler.Elab.Sig
 import Compiler.Elab.Term
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
@@ -999,16 +1000,20 @@ solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid m dom cspan cdepth)) :: rest) ke
             ErrC _e => solveCtxGoalsGo ctx nCtx ec rest kept acc
 
 matchCtxDictIdx : Ctx -> Int -> Value -> Ec -> Maybe Int
-matchCtxDictIdx ctx nCtx dom ec = matchCtxDictIdxGo ctx nCtx dom ec 0 ctx.ctxItems
+matchCtxDictIdx ctx nCtx dom ec =
+  secondOf (BindingEnv.foldl (matchCtxDictIdxStep ctx nCtx dom ec) (0, Nothing) ctx.ctxItems)
 
-matchCtxDictIdxGo : Ctx -> Int -> Value -> Ec -> Int -> List (String, Term) -> Maybe Int
-matchCtxDictIdxGo ctx nCtx dom ec i [] = Nothing
-matchCtxDictIdxGo ctx nCtx dom ec i (item :: rest) =
-  if i >= nCtx then
-    Nothing
-  else
-    case item of
-      (_name, ty) => if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx i ty) dom then Just i else matchCtxDictIdxGo ctx nCtx dom ec (i + 1) rest
+matchCtxDictIdxStep : Ctx -> Int -> Value -> Ec -> (Int, Maybe Int) -> (String, Term) -> (Int, Maybe Int)
+matchCtxDictIdxStep ctx nCtx dom ec acc item =
+  let
+    i = firstOf acc
+    found = secondOf acc
+  in case found of
+    Just _ => acc
+    Nothing =>
+      if i >= nCtx then acc
+      else if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx i (secondOf item)) dom then (i + 1, Just i)
+      else (i + 1, Nothing)
 
 ctxDictDomEqual : Ec -> Int -> Value -> Value -> Bool
 ctxDictDomEqual ec depth a b =
