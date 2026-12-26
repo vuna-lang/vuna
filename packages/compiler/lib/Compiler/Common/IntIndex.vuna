@@ -3,6 +3,7 @@
 
 import Base
 import Base.Container.Map as Map
+import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
 export data IntIndex a : Type where
@@ -29,6 +30,10 @@ insertAll entries idx =
 export lookup : Int -> IntIndex a -> Maybe a
 lookup key (MkIntIndex m) = Map.lookup key m
 
+-- | 删除键；不存在时原样返回。
+export remove : Int -> IntIndex a -> IntIndex a
+remove key (MkIntIndex m) = MkIntIndex (Map.remove key m)
+
 -- | 键是否存在，O(1) 期望。
 export member : Int -> IntIndex a -> Bool
 member key (MkIntIndex m) = Map.member key m
@@ -40,3 +45,19 @@ size (MkIntIndex m) = Map.size m
 -- | 索引是否为空。
 export isEmpty : IntIndex a -> Bool
 isEmpty idx = natToInt (size idx) == 0
+
+-- | 从任意可折叠的 (键, 值) 序列构造；同键的首个条目保留。
+export fromFoldable : Foldable t => t (Int, a) -> IntIndex a
+fromFoldable entries =
+  let
+    ordered = fold pairCons [] entries
+  in List.foldl (\acc, p => insertIfAbsent (firstOf p) (secondOf p) acc) empty ordered
+
+-- | 内部：按原顺序前插条目（fold 累加器辅助）。
+pairCons : (Int, a) -> List (Int, a) -> List (Int, a)
+pairCons pair acc = pair :: acc
+
+-- | 按底层哈希枚举顺序展开条目（与 `HashMap.toList` 同序）。
+export toList : IntIndex a -> List (Int, a)
+toList (MkIntIndex m) =
+  Sequence.foldr (\p, acc => p :: acc) [] (Map.entries m)
