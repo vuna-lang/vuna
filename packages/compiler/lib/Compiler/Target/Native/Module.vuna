@@ -810,6 +810,25 @@ callSlotsInstrs label slots =
     (pushStackArgs stackSlots)
     (append (loadArgRegs nativeArgRegs regSlots) (append [ICall label] (if popped == 0 then [] else [(IOp (IBinReg "add" Rsp (OpImm popped)))])))
 
+strAllocFlagSet : Int -> List Instr
+strAllocFlagSet v =
+  [
+    (IOp (IMov (OpReg R10) (OpImm v))),
+    (IOp (IMov (OpRip strAllocRegionFlagLabel) (OpReg R10)))
+  ]
+
+callSlotsInstrsWithFlag : String -> Int -> List Slot -> List Instr
+callSlotsInstrsWithFlag label flagVal slots =
+  let
+    regSlots = take nativeMaxArgs slots
+    stackSlots = drop nativeMaxArgs slots
+    k = length stackSlots
+    pad = nativeStackPadBytes k
+    popped = 8 * k + pad
+  in append
+    (pushStackArgs stackSlots)
+    (append (loadArgRegs nativeArgRegs regSlots) (append (strAllocFlagSet flagVal) (append [ICall label] (append (strAllocFlagSet 0) (if popped == 0 then [] else [(IOp (IBinReg "add" Rsp (OpImm popped)))])))))
+
 -- | 栈参数压栈：逆序（最后一个先压），第 7 个参数最终位于 `[rbp+16]`。
 --   `slots` 已按实参顺序排列（从第 7 个起）。先 `sub rsp, 8` 补对齐空洞（若需要）。
 pushStackArgs : List Slot -> List Instr
@@ -2578,7 +2597,13 @@ genRtValueCallFallback fuel st isTail sym args =
 -- | `IrConcatMany`：左→右两两拼接（等值于依次 `str_concat`，空串不改变结果）。
 --   `parts` 至少 3 项（Lowering 的门槛），空/单元素的兜底只防空指针。
 genConcatMany : Int -> FGen -> List Ir -> NRes (List Instr, FGen)
-genConcatMany fuel st parts =
+genConcatMany fuel st parts = genConcatManyGo fuel st parts False
+
+genConcatManyWithFlag : Int -> FGen -> List Ir -> NRes (List Instr, FGen)
+genConcatManyWithFlag fuel st parts = genConcatManyGo fuel st parts True
+
+genConcatManyGo : Int -> FGen -> List Ir -> Bool -> NRes (List Instr, FGen)
+genConcatManyGo fuel st parts flagAlloc =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -2592,19 +2617,23 @@ genConcatMany fuel st parts =
                 slotP = freshSlot (secondOf p)
                 slot = firstOf slotP
                 st1 = secondOf slotP
-              in nbind (genConcatRest (fuel - 1) st1 slot rest) (\q => NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), secondOf q))
+              in nbind (genConcatRest (fuel - 1) st1 slot rest flagAlloc) (\q => NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), secondOf q))
           )
 
 -- | 累加器在 `slot`；对每个后续片段求值后与累加值拼接，结果回写累加器。
-genConcatRest : Int -> FGen -> Slot -> List Ir -> NRes (List Instr, FGen)
-genConcatRest _ st slot [] = NOk (loadSlot slot, st)
-genConcatRest fuel st slot (part :: rest) =
+genConcatRest : Int -> FGen -> Slot -> List Ir -> Bool -> NRes (List Instr, FGen)
+genConcatRest _ st slot [] _ = NOk (loadSlot slot, st)
+genConcatRest fuel st slot (part :: rest) flagAlloc =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    nbind
-      (genExpr (fuel - 1) st part)
-      (\p => nbind (genConcatRest (fuel - 1) (secondOf p) slot rest) (\q => NOk (append (firstOf p) (append [(IOp (IMov (OpReg Rsi) (OpReg Rax)))] $ append (loadReg Rdi slot) $ append [ICall (nativeRtLabel "str_concat"), (IOp (IMov (OpMem $ slotMem slot) (OpReg Rax)))] $ firstOf q), secondOf q)))
+    let
+      flagSet = ((if flagAlloc then strAllocFlagSet 1 else []) : List Instr)
+      flagClear = ((if flagAlloc then strAllocFlagSet 0 else []) : List Instr)
+    in
+      nbind
+        (genExpr (fuel - 1) st part)
+        (\p => nbind (genConcatRest (fuel - 1) (secondOf p) slot rest flagAlloc) (\q => NOk (append (firstOf p) (append [(IOp (IMov (OpReg Rsi) (OpReg Rax)))] $ append (loadReg Rdi slot) $ append flagSet $ append [ICall (nativeRtLabel "str_concat")] $ append flagClear $ append [(IOp (IMov (OpMem $ slotMem slot) (OpReg Rax)))] $ firstOf q), secondOf q)))
 
 listHasStr : String -> List String -> Bool
 listHasStr _ [] = False
@@ -4474,7 +4503,52 @@ genPlacedAlloc fuel st place inner =
   else
     case inner of
       IrCtor@{ family, ctor, args, .. } => genCtor fuel st place family ctor args
-      _ => internal "planned allocation does not wrap a constructor"
+      IrConcatMany parts =>
+        case place of
+          IrAllocGcFallback _ => genConcatMany fuel st parts
+          IrAllocStack => internal "string concatenation allocation cannot use stack placement"
+          _ => genConcatManyWithFlag fuel st parts
+      IrRtApp sym args =>
+        if Alloc.irStringAllocSym sym then
+          genPlacedRtString fuel st place sym args
+        else
+          internal "planned runtime allocation does not wrap a string allocation symbol"
+      IrApp _ _ _ =>
+        case Analysis.flattenApp inner of
+          (head, args) =>
+            case head of
+              IrRt sym =>
+                if Alloc.irStringAllocSym sym then
+                  genPlacedRtString fuel st place sym args
+                else
+                  internal "planned runtime allocation does not wrap a string allocation symbol"
+              _ => internal "planned application does not wrap a runtime allocation symbol"
+      _ => internal "planned allocation does not wrap an allocating operation"
+
+genPlacedRtString : Int -> FGen -> IrAllocPlace -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
+genPlacedRtString fuel st place sym args =
+  case nativeRtTarget sym of
+    Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
+    Just label =>
+      let
+        directArity = irInlineArity (irRtSymText sym)
+        expectedArity = if directArity > 0 then directArity else nativeRtValueArity sym
+      in if length args /= expectedArity then
+        internal "runtime symbol arity mismatch: ${irRtSymText sym}"
+      else
+        let
+          flagVal =
+            case place of
+              IrAllocRegion _ => 1
+              IrAllocDestination => 1
+              IrAllocGcFallback _ => 0
+              IrAllocStack => 0
+        in nbind (genArgs (fuel - 1) st args) (
+             \p =>
+               let
+                 (pInstrs, slots, st1) = p
+               in NOk (append pInstrs (callSlotsInstrsWithFlag label flagVal slots), st1)
+           )
 
 genAllocWithPlace : FGen -> Int -> IrAllocPlace -> (List Instr, Slot, FGen)
 genAllocWithPlace st slots place =

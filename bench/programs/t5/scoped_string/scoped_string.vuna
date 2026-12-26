@@ -1,0 +1,21 @@
+import Base
+import Base.Effect.St
+
+-- 每轮进入新作用域，构造并消费临时字符串（转换、拼接、插值）；
+-- 字符串运行时构造应落迭代 region，稳态不产生 GC 分配且内存有界。
+
+step : Int -> Int -> Int
+step n acc =
+  if n <= 0 then
+    acc
+  else
+    let
+      k = withSTPure (\_ =>
+        let
+          a = "v=" ++ strFromInt n
+          b = "w=${n};"
+        in strLength a + strLength b)
+    in step (n - 1) (acc + k)
+
+main : Int
+main = step 10000 0

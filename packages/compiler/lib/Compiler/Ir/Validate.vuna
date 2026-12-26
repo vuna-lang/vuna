@@ -699,7 +699,13 @@ checkAllocExpr decls scopes ir =
             icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
           else
             Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes args)
-        _ => icInternal "allocation fact does not wrap a constructor"
+        _ =>
+          if Alloc.irRuntimeAllocOp inner then
+            case place of
+              IrAllocStack => icInternal "runtime allocation cannot use stack placement"
+              _ => Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (Alloc.irRuntimeAllocArgs inner))
+          else
+            icInternal "allocation fact does not wrap an allocating operation"
     IrCtor@{ family, ctor, args, .. } =>
       if Alloc.irCtorAllocates decls family ctor then
         icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
@@ -707,6 +713,18 @@ checkAllocExpr decls scopes ir =
         checkAllocList decls scopes args
     IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
       checkAllocExpr decls (sid :: scopes) body
+    IrRtApp sym args =>
+      if Alloc.irStringAllocSym sym then
+        icInternal "unclassified runtime string allocation `${irRtSymText sym}` in planned IR"
+      else
+        checkAllocList decls scopes args
+    IrApp _ _ _ =>
+      if Alloc.irRuntimeAllocOp ir then
+        icInternal "unclassified runtime string allocation in planned IR"
+      else
+        checkAllocList decls scopes (irChildren ir)
+    IrConcatMany _ =>
+      icInternal "unclassified string concatenation allocation in planned IR"
     _ =>
       checkAllocList decls scopes (irChildren ir)
 
