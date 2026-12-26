@@ -1,0 +1,28 @@
+-- | 领域集合：整数集合（组下标 / 已访问 id 等）。成员判定 O(1) 期望；内部布局与
+-- 构造子不导出。
+
+import Base
+import Base.Container.Set as Set
+
+export data IntSet : Type where
+  MkIntSet : Set Int -> IntSet
+
+-- | 空集合。
+export empty : IntSet
+empty = MkIntSet Set.empty
+
+-- | 加入元素；已存在时保持原集合语义，O(1) 期望。
+export insert : Int -> IntSet -> IntSet
+insert n (MkIntSet s) = MkIntSet (Set.insert n s)
+
+-- | 成员判定，O(1) 期望。
+export member : Int -> IntSet -> Bool
+member n (MkIntSet s) = Set.member n s
+
+-- | 元素个数。
+export size : IntSet -> Nat
+size (MkIntSet s) = Set.size s
+
+-- | 集合是否为空。
+export isEmpty : IntSet -> Bool
+isEmpty s = natToInt (size s) == 0
