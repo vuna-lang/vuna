@@ -49,6 +49,30 @@ fromFoldable names =
     ordered = fold (\name, acc => (name :: acc : List String)) ([] : List String) names
   in List.foldl (\acc, name => insert name acc) empty ordered
 
+-- | 从任意可折叠容器按枚举顺序构造，重复名保留最后一次出现的位置：
+-- `[a, b, a]` 展开为 `[b, a]`，与 `nubNames` 的保序语义一致。
+export fromFoldableLast : Foldable t => t String -> NameSet
+fromFoldableLast names =
+  let
+    reversed =
+      List.reverse (fold (\name, acc => (name :: acc : List String)) ([] : List String) names)
+    state =
+      List.foldl
+        (\st, name =>
+          if Set.member name (firstOf st) then
+            st
+          else
+            (Set.insert name (firstOf st), ((name :: secondOf st) : List String))
+        )
+        (Set.empty, ([] : List String))
+        reversed
+  in List.foldl (\acc, name => insert name acc) empty (secondOf state)
+
+-- | 按首次插入顺序展开为列表，O(n)。
+export toList : NameSet -> List String
+toList (MkNameSet _ orderRev) =
+  Sequence.foldl (\acc, name => name :: acc) [] orderRev
+
 -- | 按首次插入顺序展开为序列，O(n)。
 export toSequence : NameSet -> Sequence String
 toSequence (MkNameSet _ orderRev) =
