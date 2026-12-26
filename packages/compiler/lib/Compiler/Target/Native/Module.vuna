@@ -20,7 +20,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs as Obs
 import Compiler.Common.Hash
@@ -209,9 +209,9 @@ record FGen where
   --   `Nat` case 用它判断 scrutinee 是否只在这一处被读到。
   fgReads : List Int
   -- | 定义名 -> 定义（一次建表；emit 期间的查找不再线性扫定义表）。
-  fgDefTbl : HashMap String IrDef
+  fgDefTbl : NameIndex.NameIndex IrDef
   -- | 定义名 -> 在定义表里的下标。
-  fgDefIdx : HashMap String Int
+  fgDefIdx : NameIndex.NameIndex Int
   -- | 调试构建：在指令流里生成 `ILoc` 位置标记（DWARF 行表用）。
   fgDebug : Bool
   -- | 当前定义的 `文件:行:列` 字符串标签（入口写 `rt_cur_loc`；空串表示无）。
@@ -486,7 +486,7 @@ valueCls : FGen -> Ir -> NCls
 valueCls st (IrVar b) = binderCls st Nothing b
 -- 顶层函数 / CAF 的值形态：直接查定义表取声明类型，不再线性扫定义表。
 valueCls st (IrGlobal name) =
-  case HashMap.lookup name st.fgDefTbl of
+  case NameIndex.lookup name st.fgDefTbl of
     Just d => nClsOfKind $ Kinds.irKindOfTy st.fgFams $ irDefTy d
     Nothing => NClsMissing
 valueCls st (IrCast from to _) =
@@ -514,29 +514,29 @@ findDef _ [] = Nothing
 findDef name (d :: rest) = if irDefName d == name then Just d else findDef name rest
 
 -- | 定义名 -> 定义，首次出现者胜（与 `findDef` 的线性扫描同义）。
-defTblOf : List IrDef -> HashMap String IrDef
+defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
   foldl (
       \tbl, d =>
         let
           name = irDefName d
-        in if HashMap.member name tbl then tbl else HashMap.insert name d tbl
-    ) (HashMap.fromList []) defs
+        in if NameIndex.member name tbl then tbl else NameIndex.insert name d tbl
+    ) NameIndex.empty defs
 
 -- | 定义名 -> 定义表下标，首次出现者胜。
-defIdxOf : List IrDef -> HashMap String Int
-defIdxOf defs = defIdxGo 0 (HashMap.fromList []) defs
+defIdxOf : List IrDef -> NameIndex.NameIndex Int
+defIdxOf defs = defIdxGo 0 NameIndex.empty defs
 
-defIdxGo : Int -> HashMap String Int -> List IrDef -> HashMap String Int
+defIdxGo : Int -> NameIndex.NameIndex Int -> List IrDef -> NameIndex.NameIndex Int
 defIdxGo _ tbl [] = tbl
 defIdxGo i tbl (d :: rest) =
   let
     name = irDefName d
-    tbl1 = if HashMap.member name tbl then tbl else HashMap.insert name i tbl
+    tbl1 = if NameIndex.member name tbl then tbl else NameIndex.insert name i tbl
   in defIdxGo (i + 1) tbl1 rest
 
 lookupDef : FGen -> String -> Maybe IrDef
-lookupDef st name = HashMap.lookup name st.fgDefTbl
+lookupDef st name = NameIndex.lookup name st.fgDefTbl
 
 memStr : String -> List String -> Bool
 memStr _ [] = False
@@ -1011,12 +1011,12 @@ export cafOrderOf : String -> List IrDef -> List String
 cafOrderOf mainName defs =
   let
     names = cafNamesOf mainName defs
-    nameSet = HashMap.ofNames names
-    tbl = HashMap.fromList (map (\d => (irDefName d, d)) defs)
+    nameSet = NameSet.fromFoldable names
+    tbl = NameIndex.fromFoldable (map (\d => (irDefName d, d)) defs)
     -- 预算只与定义表有关：按名字逐个重算会把整份体引用再扫 N 遍。
     budget = cafBudget defs
     deps = map (\n => (n, cafDepsOf budget tbl nameSet n)) names
-  in cafOrderRounds (1 + cafCount deps) deps [] (HashMap.fromList [])
+  in cafOrderRounds (1 + cafCount deps) deps [] NameSet.empty
 
 -- | 闭包预算：每个定义最多处理一次，每条体引用最多入队一次。
 cafBudget : List IrDef -> Int
@@ -1028,13 +1028,13 @@ cafCount [] = 0
 cafCount (_ :: rest) = 1 + cafCount rest
 
 -- | 一个 CAF 体里可达的其它 CAF（体引用闭包；`irDefDeps` 含已擦除引用，不跟）。
-cafDepsOf : Int -> HashMap String IrDef -> HashMap String Bool -> String -> List String
+cafDepsOf : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> List String
 cafDepsOf fuel tbl nameSet name =
   filter
-    (\m => m /= name && HashMap.member m nameSet)
-    (map firstOf $ HashMap.toList $ cafReach fuel tbl [name] $ HashMap.fromList [])
+    (\m => m /= name && NameSet.member m nameSet)
+    (NameSet.toList (cafReach fuel tbl [name] NameSet.empty))
 
-cafReach : Int -> HashMap String IrDef -> List String -> HashMap String Bool -> HashMap String Bool
+cafReach : Int -> NameIndex.NameIndex IrDef -> List String -> NameSet.NameSet -> NameSet.NameSet
 cafReach fuel tbl work seen =
   if fuel <= 0 then
     seen
@@ -1042,12 +1042,12 @@ cafReach fuel tbl work seen =
     case work of
       [] => seen
       n :: rest =>
-        if HashMap.member n seen then
+        if NameSet.member n seen then
           cafReach (fuel - 1) tbl rest seen
         else
           let
-            seen1 = HashMap.insert n True seen
-          in case HashMap.lookup n tbl of
+            seen1 = NameSet.insert n seen
+          in case NameIndex.lookup n tbl of
             Nothing => cafReach (fuel - 1) tbl rest seen1
             Just d => cafReach (fuel - 1) tbl (append (refsOfBody (irDefBody d)) rest) seen1
 
@@ -1057,7 +1057,7 @@ refsOfBody (Just b) = irGlobalsOf b
 
 -- | 每轮取依赖已放置的 CAF；整轮无进展（依赖成环）时按定义表顺序收尾。
 --   「已放置」用集合查，避免每个依赖都线性扫一遍已放置列表。
-cafOrderRounds : Int -> List (String, List String) -> List String -> HashMap String Bool -> List String
+cafOrderRounds : Int -> List (String, List String) -> List String -> NameSet.NameSet -> List String
 cafOrderRounds fuel deps placed placedSet =
   if fuel <= 0 then
     append placed (map firstOf deps)
@@ -1073,12 +1073,12 @@ cafOrderRounds fuel deps placed placedSet =
           _ =>
             let
               readyNames = map firstOf ready
-              placedSet1 = foldl (\s, n => HashMap.insert n True s) placedSet readyNames
+              placedSet1 = foldl (\s, n => NameSet.insert n s) placedSet readyNames
             in cafOrderRounds (fuel - 1) rest (append placed readyNames) placedSet1
 
-depsPlaced : HashMap String Bool -> List String -> Bool
+depsPlaced : NameSet.NameSet -> List String -> Bool
 depsPlaced _ [] = True
-depsPlaced placedSet (d :: rest) = HashMap.member d placedSet && depsPlaced placedSet rest
+depsPlaced placedSet (d :: rest) = NameSet.member d placedSet && depsPlaced placedSet rest
 
 -- | 把「顶层函数 / 运行时符号」求值成闭包对象：`[code][arity]`（无捕获）。
 --   无捕获闭包是只读静态对象，引用点只 `lea`，不分配堆。
@@ -1267,9 +1267,9 @@ copyBacks st floats (p :: rest) =
 
 -- | 沿零参定义解析别名链（`f = rt:add` / `f = g`）：链的判据与 `Ir.Alias` 同义，
 --   每一步查定义索引。不是别名的零参 CAF（真实计算/分配）返回 Nothing，调用方回退 `rt_apply`。
-aliasTargetOf : Int -> HashMap String IrDef -> String -> Maybe AliasTarget
+aliasTargetOf : Int -> NameIndex.NameIndex IrDef -> String -> Maybe AliasTarget
 aliasTargetOf fuel tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Nothing => Nothing
     Just d =>
       if irDefArity d /= 0 then
@@ -1281,15 +1281,15 @@ aliasTargetOf fuel tbl name =
           Nothing => Nothing
 
 -- | 与 `Alias.irAliasGo` 同义，查表走定义索引。
-aliasRtTargetOf : Int -> HashMap String IrDef -> String -> Maybe Alias.IrRtAlias
+aliasRtTargetOf : Int -> NameIndex.NameIndex IrDef -> String -> Maybe Alias.IrRtAlias
 aliasRtTargetOf fuel tbl name = aliasRtGo fuel tbl name name
 
-aliasRtGo : Int -> HashMap String IrDef -> String -> String -> Maybe Alias.IrRtAlias
+aliasRtGo : Int -> NameIndex.NameIndex IrDef -> String -> String -> Maybe Alias.IrRtAlias
 aliasRtGo fuel tbl name origin =
   if fuel <= 0 then
     Nothing
   else
-    case HashMap.lookup name tbl of
+    case NameIndex.lookup name tbl of
       Nothing => Nothing
       Just d =>
         case Alias.irDefAliasStep d of
@@ -1299,7 +1299,7 @@ aliasRtGo fuel tbl name origin =
             if g == origin then
               Nothing
             else
-              case HashMap.lookup g tbl of
+              case NameIndex.lookup g tbl of
                 Just gd => if irDefArity gd /= 0 then Just (Alias.IrAliasGlobal g) else aliasRtGo (fuel - 1) tbl g origin
                 Nothing => Nothing
 
@@ -1309,10 +1309,10 @@ aliasRtGo fuel tbl name origin =
 --   解析到这些的 binder，以及它们的部分应用（`rt_apply` 的 shim 把 arity 减掉）。
 --   函数参数、case 字段与投影一律未知：运行时 arity 可以小于静态类型的箭头数
 --   （η-收缩定义当值时，wrapper 的 arity 是定义参数个数），所以不能只凭类型推 arity。
-export knownCalleeOf : HashMap String IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
+export knownCalleeOf : NameIndex.NameIndex IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
 knownCalleeOf defs known ir = knownCalleeFuel 256 defs known ir
 
-knownCalleeFuel : Int -> HashMap String IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
+knownCalleeFuel : Int -> NameIndex.NameIndex IrDef -> List (Int, KnownCallee) -> Ir -> Maybe KnownCallee
 knownCalleeFuel fuel defs known ir =
   if fuel <= 0 then
     Nothing
@@ -1357,12 +1357,12 @@ rtLeafCallee sym =
         a = rtValueArityOf sym
       in if a > 0 then Just (KDirect label a) else Nothing
 
-globalCallee : Int -> HashMap String IrDef -> String -> Maybe KnownCallee
+globalCallee : Int -> NameIndex.NameIndex IrDef -> String -> Maybe KnownCallee
 globalCallee fuel defs name =
   if fuel <= 0 then
     Nothing
   else
-    case HashMap.lookup name defs of
+    case NameIndex.lookup name defs of
       Nothing => Nothing
       Just d =>
         let
@@ -3145,10 +3145,10 @@ heapDefNonTailOk names members d =
     Nothing => False
     Just b => heapGroupNonTailGo (64 + 16 * irSize b) names members True b
 
-defsOfNames : HashMap String IrDef -> List String -> Maybe (List IrDef)
+defsOfNames : NameIndex.NameIndex IrDef -> List String -> Maybe (List IrDef)
 defsOfNames _ [] = Just []
 defsOfNames tbl (n :: rest) =
-  case HashMap.lookup n tbl of
+  case NameIndex.lookup n tbl of
     Nothing => Nothing
     Just d =>
       case defsOfNames tbl rest of
@@ -3163,7 +3163,7 @@ anyDefOk : (IrDef -> Bool) -> List IrDef -> Bool
 anyDefOk _ [] = False
 anyDefOk pred (d :: rest) = pred d || anyDefOk pred rest
 
-heapGroupPlanOf : HashMap String IrDef -> List IrTyDecl -> List String -> Maybe HeapGroupPlan
+heapGroupPlanOf : NameIndex.NameIndex IrDef -> List IrTyDecl -> List String -> Maybe HeapGroupPlan
 heapGroupPlanOf tbl fams names =
   if length names <= 1 then
     Nothing
@@ -3179,13 +3179,13 @@ heapGroupPlanOf tbl fams names =
           nonTailOk = anyDefOk (heapDefNonTailOk names members) ds
         in if aritiesOk && noFloat && shapeOk && nonTailOk then Just (HeapGroupPlan members Nothing) else Nothing
 
-heapPlanOne : HashMap String IrDef -> List IrTyDecl -> List String -> List HeapGroupPlan
+heapPlanOne : NameIndex.NameIndex IrDef -> List IrTyDecl -> List String -> List HeapGroupPlan
 heapPlanOne tbl fams g =
   case heapGroupPlanOf tbl fams g of
     Nothing => []
     Just p => [p]
 
-heapGroupPlansOf : HashMap String IrDef -> List IrTyDecl -> List IrDef -> List HeapGroupPlan
+heapGroupPlansOf : NameIndex.NameIndex IrDef -> List IrTyDecl -> List IrDef -> List HeapGroupPlan
 heapGroupPlansOf tbl fams defs =
   let
     names = map irDefName defs
@@ -5138,14 +5138,14 @@ resolveAliasDefs defs =
   in map (resolveDefAliases tbl) defs
 
 -- | 单个定义：前缀里的 defs 表决定别名解析结果。
-resolveDefAliases : HashMap String IrDef -> IrDef -> IrDef
+resolveDefAliases : NameIndex.NameIndex IrDef -> IrDef -> IrDef
 resolveDefAliases defs (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
   IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr) body.defUnit, recOk, initGuard = guard, span }
 
-resolveAliasIn : Int -> HashMap String IrDef -> Ir -> Ir
+resolveAliasIn : Int -> NameIndex.NameIndex IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
 
-resolveAliasStep : Int -> HashMap String IrDef -> Ir -> Ir
+resolveAliasStep : Int -> NameIndex.NameIndex IrDef -> Ir -> Ir
 resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
   let
     p = flattenApp ir
@@ -5194,11 +5194,11 @@ resolveAliasStep fuel defs (IrAllocPlaced place inner) =
   IrAllocPlaced place (resolveAliasIn fuel defs inner)
 resolveAliasStep _ _ ir = ir
 
-resolveAlt : Int -> HashMap String IrDef -> IrAlt -> IrAlt
+resolveAlt : Int -> NameIndex.NameIndex IrDef -> IrAlt -> IrAlt
 resolveAlt fuel defs alt =
   IrAlt alt.irAltCtor alt.irAltBinders (resolveAliasIn (fuel - 1) defs alt.irAltBody)
 
-resolveAltM : Int -> HashMap String IrDef -> Maybe IrAlt -> Maybe IrAlt
+resolveAltM : Int -> NameIndex.NameIndex IrDef -> Maybe IrAlt -> Maybe IrAlt
 resolveAltM _ _ Nothing = Nothing
 resolveAltM fuel defs (Just a) = Just (resolveAlt fuel defs a)
 
@@ -5298,7 +5298,7 @@ genLoopBody fuel st inner name loopLabel =
 
 -- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
 --   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
+genDefFuncVariant : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
 genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (d@(IrDef@{ name, arity, body = bodyDef, span, .. })) =
   let
     body = bodyDef.defExpr
@@ -5338,7 +5338,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
         pool
         fpool
         []
-        (noteReenter (HashMap.member name recSet) (emptyFrame room))
+        (noteReenter (NameSet.member name recSet) (emptyFrame room))
         fams
         nextLabel
         []
@@ -5384,7 +5384,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
               else
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
-                  holes = ((if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
+                  holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
                 in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
             mainF = NativeFunc outLabel frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
@@ -5492,7 +5492,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
                            frame = firstOf promoted
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
-                           holes = ((if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
+                           holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
                            mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
@@ -5515,7 +5515,7 @@ dualHeapDef fams d =
     Just b =>
       arity > 0 && not (heapDefBadFloat fams d) && not (nativeTmcCandidate name arity b) && nativeHeapCandidate name arity False b
 
-genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDefFunc : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM False "" d
 
@@ -5529,7 +5529,7 @@ nativeFuncsInsnCount (f :: rest) = listLengthI f.nfBody + nativeFuncsInsnCount r
 heapDualNativeInsnLimit : Int
 heapDualNativeInsnLimit = 200
 
-genDualDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDualDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   let
     name = irDefName d
@@ -5565,7 +5565,7 @@ genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                       (append heapDg.dgStatics nativeDg.dgStatics)
                       heapDg.dgSlots)
 
-genChosenDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genChosenDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genChosenDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   if dualHeapDef fams d then
     genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d
@@ -5606,7 +5606,7 @@ splitGroupDefsGo names (d :: ds) facts chosen restD restF =
   else
     splitGroupDefsGo names ds restFacts chosen (d :: restD) (curF :: restF)
 
-probeGroupMaxSlots : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
+probeGroupMaxSlots : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
 probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug probePlan chosen acc =
   case chosen of
     [] => NOk acc
@@ -5618,7 +5618,7 @@ probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug pro
             nextAcc = if dg.dgSlots > acc then dg.dgSlots else acc
           in probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug probePlan rest nextAcc
 
-genGroupFinal : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
+genGroupFinal : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
 genGroupFinal _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _debug _plan [] labels funcs statAcc =
   NOk (funcs, labels, statAcc)
 genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d, f) :: rest) labels funcs statAcc =
@@ -5644,15 +5644,15 @@ genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d
         (append funcs dg.dgFuncs)
         (append dg.dgStatics statAcc)
 
-genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefs defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug defs acc statAcc =
   genDefsGo defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug (heapGroupPlansOf defTbl fams defs) defs acc statAcc
 
-genDefsGo : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGo : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGo defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc =
   genDefsGoFuel (listLengthI defs + 1) defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc
 
-genDefsGoFuel : Int -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGoFuel : Int -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc =
   if fuel <= 0 then
     NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
@@ -5753,8 +5753,8 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
-    allocFlags = map (\n => if HashMap.member n ctx.ugAllocSet then "1" else "0") closureNames
-    recFlags = map (\n => if HashMap.member n ctx.ugRecSet then "1" else "0") closureNames
+    allocFlags = map (\n => if NameSet.member n ctx.ugAllocSet then "1" else "0") closureNames
+    recFlags = map (\n => if NameSet.member n ctx.ugRecSet then "1" else "0") closureNames
     factsText = join "" (concatMap (\pf => map factText pf) ownFacts)
     flags = append allocFlags recFlags
     flagText = join "" (map (\x => x ++ ",") flags)
@@ -5777,9 +5777,9 @@ depEdgeTotal : List IrDef -> Int
 depEdgeTotal defs = foldl (\acc, d => acc + length (irDefDeps d)) 0 defs
 
 -- | 定义名 → 摘要；未登记的名字给空串（闭包只来自同一张表，正常不会发生）。
-lookupDefDigest : HashMap String String -> String -> String
+lookupDefDigest : NameIndex.NameIndex String -> String -> String
 lookupDefDigest tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just x => x
     Nothing => ""
 
@@ -5832,21 +5832,21 @@ record UnitGenCtx where
   ugSalt : String
   ugCached : List (String, NativeUnitCache)
   ugNoCache : List String
-  ugDefTbl : HashMap String IrDef
+  ugDefTbl : NameIndex.NameIndex IrDef
   ugReachTbl : NameIndex.NameIndex IrDef
-  ugDefIdx : HashMap String Int
-  ugRecSet : HashMap String Bool
+  ugDefIdx : NameIndex.NameIndex Int
+  ugRecSet : NameSet.NameSet
   ugAll : List IrDef
   ugPools : List (String, List (String, String))
   ugFloats : List (String, List (Int, String))
-  ugAllocSet : HashMap String Bool
+  ugAllocSet : NameSet.NameSet
   ugFams : List IrTyDecl
   -- | 调试构建：发射 `ILoc` 位置标记。
   ugDebug : Bool
   -- | 类型声明表的摘要（整程序一次）。
   ugFamDigest : String
   -- | 定义名 → 摘要（整程序一次）。
-  ugDefDigest : HashMap String String
+  ugDefDigest : NameIndex.NameIndex String
   -- | 可达闭包展开的预算上界（种子数 + 依赖边数）。
   ugDepBudget : Int
 
@@ -6024,29 +6024,29 @@ recursiveDefNames unit =
 -- | 按标签去重（函数值 wrapper 可能被多个定义分别登记；同标签体相同）。
 --   保留每个标签的**最后一次**出现，输出保持原顺序。
 dedupeFuncs : List NativeFunc -> List NativeFunc
-dedupeFuncs fs = reverse $ dedupeFuncsGo (HashMap.fromList []) $ reverse fs
+dedupeFuncs fs = reverse $ dedupeFuncsGo NameSet.empty $ reverse fs
 
 -- | 按标签去重（保留最后一次出现）。
-dedupeFuncsGo : HashMap String Bool -> List NativeFunc -> List NativeFunc
+dedupeFuncsGo : NameSet.NameSet -> List NativeFunc -> List NativeFunc
 dedupeFuncsGo _ [] = []
 dedupeFuncsGo seen (f :: rest) =
   let
     label = nativeFuncLabelOf f
-  in if HashMap.member label seen then
+  in if NameSet.member label seen then
     dedupeFuncsGo seen rest
   else
-    f :: dedupeFuncsGo (HashMap.insert label True seen) rest
+    f :: dedupeFuncsGo (NameSet.insert label seen) rest
 
 dedupeClosures : List NativeClosure -> List NativeClosure
-dedupeClosures cs = reverse $ dedupeClosuresGo (HashMap.fromList []) $ reverse cs
+dedupeClosures cs = reverse $ dedupeClosuresGo NameSet.empty $ reverse cs
 
-dedupeClosuresGo : HashMap String Bool -> List NativeClosure -> List NativeClosure
+dedupeClosuresGo : NameSet.NameSet -> List NativeClosure -> List NativeClosure
 dedupeClosuresGo _ [] = []
 dedupeClosuresGo seen (c :: rest) =
-  if HashMap.member c.ncLabel seen then
+  if NameSet.member c.ncLabel seen then
     dedupeClosuresGo seen rest
   else
-    c :: dedupeClosuresGo (HashMap.insert c.ncLabel True seen) rest
+    c :: dedupeClosuresGo (NameSet.insert c.ncLabel seen) rest
 
 -- ---------------------------------------------------------------
 -- 入口初始化裁剪
@@ -6189,9 +6189,9 @@ funcFactsGo (i :: rest) acc =
 funcFactsOf : List NativeFunc -> List FuncFacts
 funcFactsOf funcs = map funcFacts funcs
 
-refsTblOf : List FuncFacts -> HashMap String (List String)
+refsTblOf : List FuncFacts -> NameIndex.NameIndex (List String)
 refsTblOf facts =
-  HashMap.insertAll (map (\x => (ffLabelOf x, ffRefsOf x)) facts) (HashMap.fromList [])
+  NameIndex.insertAll (map (\x => (ffLabelOf x, ffRefsOf x)) facts) NameIndex.empty
 
 -- | 从种子标签出发，沿指令里的标签引用做闭包：一次建表 + 逐项 `member`，
 -- 每个函数体只展开一次。预算 = 种子数 + 标签引用边数（每个名字最多入栈一次）。
@@ -6201,10 +6201,10 @@ reachFuncLabelsWith facts seeds =
     refsTbl = refsTblOf facts
     edges = foldl (\acc, x => acc + length (ffRefsOf x)) 0 facts
     budget = 8 + length seeds + edges
-  in reverse (closeLabels budget refsTbl (HashMap.fromList []) [] seeds)
+  in reverse (closeLabels budget refsTbl NameSet.empty [] seeds)
 
 
-closeLabels : Int -> HashMap String (List String) -> HashMap String Bool -> List String -> List String -> List String
+closeLabels : Int -> NameIndex.NameIndex (List String) -> NameSet.NameSet -> List String -> List String -> List String
 closeLabels fuel refsTbl seen acc work =
   if fuel <= 0 then
     acc
@@ -6212,12 +6212,12 @@ closeLabels fuel refsTbl seen acc work =
     case work of
       [] => acc
       n :: rest =>
-        if HashMap.member n seen then
+        if NameSet.member n seen then
           closeLabels (fuel - 1) refsTbl seen acc rest
         else
-          case HashMap.lookup n refsTbl of
-            Nothing => closeLabels (fuel - 1) refsTbl (HashMap.insert n True seen) (n :: acc) rest
-            Just refs => closeLabels (fuel - 1) refsTbl (HashMap.insert n True seen) (n :: acc) (append refs rest)
+          case NameIndex.lookup n refsTbl of
+            Nothing => closeLabels (fuel - 1) refsTbl (NameSet.insert n seen) (n :: acc) rest
+            Just refs => closeLabels (fuel - 1) refsTbl (NameSet.insert n seen) (n :: acc) (append refs rest)
 
 -- | 可达集合里是否存在 `call` 环：在**引用图**上按 SCC 判定一次。
 --   判据与「逐个标签做闭包再查自己」等价：`call` 边 `u -> v` 成立当且仅当 `v`
@@ -6234,42 +6234,42 @@ hasCallCycleFacts facts labels =
     [] => False
     _ =>
       let
-        grpTbl = groupIndexTbl groups 0 (HashMap.fromList [])
-        liveSet = HashMap.ofNames labels
+        grpTbl = groupIndexTbl groups 0 NameIndex.empty
+        liveSet = NameSet.fromFoldable labels
       in callCycleInFacts facts grpTbl liveSet
 
-groupIndexTbl : List (List String) -> Int -> HashMap String Int -> HashMap String Int
+groupIndexTbl : List (List String) -> Int -> NameIndex.NameIndex Int -> NameIndex.NameIndex Int
 groupIndexTbl [] _ tbl = tbl
 groupIndexTbl (g :: rest) i tbl = groupIndexTbl rest (i + 1) (insertGroupMembers g i tbl)
 
-insertGroupMembers : List String -> Int -> HashMap String Int -> HashMap String Int
+insertGroupMembers : List String -> Int -> NameIndex.NameIndex Int -> NameIndex.NameIndex Int
 insertGroupMembers [] _ tbl = tbl
-insertGroupMembers (n :: rest) i tbl = insertGroupMembers rest i (HashMap.insert n i tbl)
+insertGroupMembers (n :: rest) i tbl = insertGroupMembers rest i (NameIndex.insert n i tbl)
 
-callCycleInFacts : List FuncFacts -> HashMap String Int -> HashMap String Bool -> Bool
+callCycleInFacts : List FuncFacts -> NameIndex.NameIndex Int -> NameSet.NameSet -> Bool
 callCycleInFacts facts grpTbl liveSet =
   foldl (\acc, x => acc || liveCallCycle x grpTbl liveSet) False facts
 
-liveCallCycle : FuncFacts -> HashMap String Int -> HashMap String Bool -> Bool
+liveCallCycle : FuncFacts -> NameIndex.NameIndex Int -> NameSet.NameSet -> Bool
 liveCallCycle x grpTbl liveSet =
-  HashMap.member (ffLabelOf x) liveSet && callEdgeInGroup (ffLabelOf x) grpTbl (ffCallsOf x)
+  NameSet.member (ffLabelOf x) liveSet && callEdgeInGroup (ffLabelOf x) grpTbl (ffCallsOf x)
 
-callEdgeInGroup : String -> HashMap String Int -> List String -> Bool
+callEdgeInGroup : String -> NameIndex.NameIndex Int -> List String -> Bool
 callEdgeInGroup from grpTbl targets =
-  case HashMap.lookup from grpTbl of
+  case NameIndex.lookup from grpTbl of
     Nothing => False
     Just gi => memGroup gi targets grpTbl
 
-memGroup : Int -> List String -> HashMap String Int -> Bool
+memGroup : Int -> List String -> NameIndex.NameIndex Int -> Bool
 memGroup _ [] _ = False
 memGroup gi (t :: rest) grpTbl =
-  case HashMap.lookup t grpTbl of
+  case NameIndex.lookup t grpTbl of
     Just g => g == gi || memGroup gi rest grpTbl
     Nothing => memGroup gi rest grpTbl
 
-anyInSet : HashMap String Bool -> List String -> Bool
+anyInSet : NameSet.NameSet -> List String -> Bool
 anyInSet _ [] = False
-anyInSet set (n :: rest) = HashMap.member n set || anyInSet set rest
+anyInSet set (n :: rest) = NameSet.member n set || anyInSet set rest
 
 anyFacts : (FuncFacts -> Bool) -> List FuncFacts -> Bool
 anyFacts _ [] = False
@@ -6280,8 +6280,8 @@ anyFacts pred (x :: rest) = pred x || anyFacts pred rest
 initNeedsWith : List FuncFacts -> List String -> InitNeeds
 initNeedsWith facts live =
   let
-    liveSet = HashMap.ofNames live
-    liveFacts = filter (\x => HashMap.member (ffLabelOf x) liveSet) facts
+    liveSet = NameSet.fromFoldable live
+    liveFacts = filter (\x => NameSet.member (ffLabelOf x) liveSet) facts
   in InitNeeds
     (anyInSet liveSet ["rt_alloc", "rt_alloc_leaf"] || anyFacts (\x => anyMem ["rt_heap_ptr", "rt_arena_end"] (ffRefsOf x)) liveFacts)
     (hasCallCycleFacts facts live || anyFacts ffIndirectOf liveFacts)
@@ -7479,10 +7479,10 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     auditLines = order.nosAuditLines
   in NativeBuildOutcome (
       let
-        defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
+        defDigestTbl = NameIndex.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) NameIndex.empty
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
+        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>
@@ -7520,8 +7520,8 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
             liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start
             keptFuncs =
               let
-                liveSet = HashMap.ofNames liveFinal
-              in filter (\f => HashMap.member (nativeFuncLabelOf f) liveSet) baseFuncs
+                liveSet = NameSet.fromFoldable liveFinal
+              in filter (\f => NameSet.member (nativeFuncLabelOf f) liveSet) baseFuncs
             moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
             moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
             -- 需求集合与保留集合只差 `start` 的引用（init_*）；入口 init 自己
