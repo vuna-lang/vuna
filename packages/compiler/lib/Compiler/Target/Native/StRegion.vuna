@@ -16,6 +16,8 @@
 import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.Scope as Scope
@@ -86,17 +88,9 @@ runtimeBindersOf [] = []
 runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
-binderIdsOf : List IrBinder -> List Int
-binderIdsOf [] = []
-binderIdsOf (b :: rest) = b.irBinderId :: binderIdsOf rest
-
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = if x == y then True else memInt x rest
-
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr x (y :: rest) = if x == y then True else memStr x rest
+insertBinderIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
+insertBinderIds [] set = set
+insertBinderIds (b :: rest) set = insertBinderIds rest (IntSet.insert b.irBinderId set)
 
 stripScopeCast : Ir -> Ir
 stripScopeCast (IrCast _ _ inner) = stripScopeCast inner
@@ -115,16 +109,16 @@ expandScopeWrappers defs = Scope.expandScopeWrappers defs
 -- ---------------------------------------------------------------
 -- 逃逸分析
 -- ---------------------------------------------------------------
-usesTainted : Int -> List Int -> Ir -> Bool
+usesTainted : Int -> IntSet.IntSet -> Ir -> Bool
 usesTainted fuel tainted ir =
   if fuel <= 0 then
     True
   else
     case ir of
-      IrVar b => memInt b.irBinderId tainted
+      IrVar b => IntSet.member b.irBinderId tainted
       _ => anyUsesTainted (fuel - 1) tainted (irChildren ir)
 
-anyUsesTainted : Int -> List Int -> List Ir -> Bool
+anyUsesTainted : Int -> IntSet.IntSet -> List Ir -> Bool
 anyUsesTainted _ _ [] = False
 anyUsesTainted fuel tainted (x :: rest) = usesTainted fuel tainted x || anyUsesTainted fuel tainted rest
 
@@ -140,7 +134,7 @@ allTrue : List Bool -> Bool
 allTrue [] = True
 allTrue (x :: rest) = if x then allTrue rest else False
 
-checkArgs : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> List Ir -> (Bool, List Bool)
+checkArgs : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List Ir -> (Bool, List Bool)
 checkArgs _ _ _ _ [] = (True, [])
 checkArgs fuel tbl visited tainted (x :: rest) =
   let
@@ -174,14 +168,14 @@ nthRuntimeBinder i (b :: rest) =
   else
     nthRuntimeBinder (i - 1) rest
 
-paramSafe : Int -> NameIndex.NameIndex IrDef -> List String -> String -> Int -> Bool
+paramSafe : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> Int -> Bool
 paramSafe fuel tbl visited name idx =
   if fuel <= 0 then
     False
   else
     let
       key = name ++ "#" ++ strFromInt idx
-    in if memStr key visited then
+    in if NameSet.member key visited then
       True
     else
       case NameIndex.lookup name tbl of
@@ -193,15 +187,15 @@ paramSafe fuel tbl visited name idx =
             Nothing => False
             Just p =>
               let
-                r = checkExpr (fuel - 1) tbl (key :: visited) [p.irBinderId] body
+                r = checkExpr (fuel - 1) tbl (NameSet.insert key visited) (IntSet.insert p.irBinderId IntSet.empty) body
               in firstOf r && not (secondOf r)
 
-paramTaintsOk : Int -> NameIndex.NameIndex IrDef -> List String -> String -> Int -> List Bool -> Bool
+paramTaintsOk : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> Int -> List Bool -> Bool
 paramTaintsOk _ _ _ _ _ [] = True
 paramTaintsOk fuel tbl visited name i (t :: rest) =
   (not t || paramSafe fuel tbl visited name i) && paramTaintsOk (fuel - 1) tbl visited name (i + 1) rest
 
-checkGlobalCall : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> String -> List Ir -> (Bool, Bool)
+checkGlobalCall : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> String -> List Ir -> (Bool, Bool)
 checkGlobalCall fuel tbl visited tainted name args =
   let
     pa = checkArgs (fuel - 1) tbl visited tainted args
@@ -217,17 +211,17 @@ checkGlobalCall fuel tbl visited tainted name args =
           else
             (safeArgs && allNotTrue taints, False)
 
-checkRtCall : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> IrRtSym -> List Ir -> (Bool, Bool)
+checkRtCall : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> IrRtSym -> List Ir -> (Bool, Bool)
 checkRtCall fuel tbl visited tainted sym args =
   let
     pa = checkArgs (fuel - 1) tbl visited tainted args
   in (firstOf pa && taintsAllowedAt sym 0 (secondOf pa), False)
 
-checkAlt : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> IrAlt -> (Bool, Bool)
+checkAlt : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> IrAlt -> (Bool, Bool)
 checkAlt fuel tbl visited tainted alt =
   checkExpr (fuel - 1) tbl visited tainted alt.irAltBody
 
-checkAlts : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> List IrAlt -> (Bool, Bool)
+checkAlts : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List IrAlt -> (Bool, Bool)
 checkAlts _ _ _ _ [] = (True, False)
 checkAlts fuel tbl visited tainted (a :: rest) =
   let
@@ -235,11 +229,11 @@ checkAlts fuel tbl visited tainted (a :: rest) =
     pr = checkAlts (fuel - 1) tbl visited tainted rest
   in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
 
-checkAltM : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> Maybe IrAlt -> (Bool, Bool)
+checkAltM : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> Maybe IrAlt -> (Bool, Bool)
 checkAltM _ _ _ _ Nothing = (True, False)
 checkAltM fuel tbl visited tainted (Just a) = checkAlt fuel tbl visited tainted a
 
-checkFields : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> List (String, Ir) -> (Bool, Bool)
+checkFields : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List (String, Ir) -> (Bool, Bool)
 checkFields _ _ _ _ [] = (True, False)
 checkFields fuel tbl visited tainted (p :: rest) =
   let
@@ -247,7 +241,7 @@ checkFields fuel tbl visited tainted (p :: rest) =
     pr = checkFields (fuel - 1) tbl visited tainted rest
   in (firstOf pe && firstOf pr, secondOf pe || secondOf pr)
 
-checkNamedFields : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> List Ir -> (Bool, Bool)
+checkNamedFields : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List Ir -> (Bool, Bool)
 checkNamedFields _ _ _ _ [] = (True, False)
 checkNamedFields fuel tbl visited tainted (x :: rest) =
   let
@@ -256,13 +250,13 @@ checkNamedFields fuel tbl visited tainted (x :: rest) =
   in (firstOf px && firstOf pr, secondOf px || secondOf pr)
 
 -- | 检查表达式对 `tainted` 句柄集合的使用；返回 (所有使用安全, 表达式结果是否就是被跟踪的别名)。
-checkExpr : Int -> NameIndex.NameIndex IrDef -> List String -> List Int -> Ir -> (Bool, Bool)
+checkExpr : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> Ir -> (Bool, Bool)
 checkExpr fuel tbl visited tainted ir =
   if fuel <= 0 then
     (False, False)
   else
     case ir of
-      IrVar b => (True, memInt b.irBinderId tainted)
+      IrVar b => (True, IntSet.member b.irBinderId tainted)
       IrGlobal _ => (True, False)
       IrRt _ => (True, False)
       IrInt _ => (True, False)
@@ -276,7 +270,7 @@ checkExpr fuel tbl visited tainted ir =
           rbs = runtimeBindersOf bs
           tainted2 =
             if secondOf ps && not (isEmptyBinderList rbs) then
-              append tainted (binderIdsOf rbs)
+              insertBinderIds rbs tainted
             else
               tainted
           pb = checkExpr (fuel - 1) tbl visited tainted2 body
@@ -347,7 +341,7 @@ isEmptyBinderList _ = False
 checkBinderSafe : NameIndex.NameIndex IrDef -> Int -> Ir -> Bool
 checkBinderSafe tbl binderId body =
   let
-    r = checkExpr (128 + 8 * irSize body) tbl [] [binderId] body
+    r = checkExpr (128 + 8 * irSize body) tbl NameSet.empty (IntSet.insert binderId IntSet.empty) body
   in firstOf r && not (secondOf r)
 
 -- ---------------------------------------------------------------
@@ -436,7 +430,7 @@ scalarExprOk fuel id ir =
             case ir of
               IrApp _ f a => scalarExprOk (fuel - 1) id f && scalarExprOk (fuel - 1) id a
               _ => False
-      IrLam _ _ body => not (usesTainted (fuel - 1) [id] body)
+      IrLam _ _ body => not (usesTainted (fuel - 1) (IntSet.insert id IntSet.empty) body)
       IrLet _ scrut body => scalarExprOk (fuel - 1) id scrut && scalarExprOk (fuel - 1) id body
       IrIf c t e => scalarExprOk (fuel - 1) id c && scalarExprOk (fuel - 1) id t && scalarExprOk (fuel - 1) id e
       IrCase@{ scrut, alts, .. } =>
@@ -497,7 +491,7 @@ globalsOfDef tbl name =
     Nothing => []
     Just d => Analysis.irGlobalsOf (irDefBodyParts d).defExpr
 
-canReachTarget : NameIndex.NameIndex IrDef -> Int -> List String -> List String -> String -> Bool
+canReachTarget : NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> List String -> String -> Bool
 canReachTarget _ _ _ [] _ = False
 canReachTarget tbl fuel seen frontier target =
   if fuel <= 0 then
@@ -508,10 +502,10 @@ canReachTarget tbl fuel seen frontier target =
       (cur :: rest) =>
         if cur == target then
           True
-        else if memStr cur seen then
+        else if NameSet.member cur seen then
           canReachTarget tbl (fuel - 1) seen rest target
         else
-          canReachTarget tbl (fuel - 1) (cur :: seen) (append (globalsOfDef tbl cur) rest) target
+          canReachTarget tbl (fuel - 1) (NameSet.insert cur seen) (append (globalsOfDef tbl cur) rest) target
 
 -- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）：
 --   能（传递地）回到 `name` 的递归名字。
@@ -519,7 +513,7 @@ sccNamesOf : NameIndex.NameIndex IrDef -> String -> List String -> List String
 sccNamesOf tbl name recNames =
   let
     fuel = natToInt (NameIndex.size tbl) * 2 + 8
-  in filter (\g => g == name || canReachTarget tbl fuel [] [g] name) recNames
+  in filter (\g => g == name || canReachTarget tbl fuel NameSet.empty [g] name) recNames
 
 hasAllocPrimFuel : Int -> Ir -> Bool
 hasAllocPrimFuel fuel ir =
@@ -617,13 +611,14 @@ export planStAllocations : List String -> List IrDef -> List IrDef
 planStAllocations recNames defs =
   let
     tbl = defTblOf defs
-  in map (planDef tbl recNames) defs
+    recNameSet = NameSet.fromFoldable recNames
+  in map (planDef tbl recNameSet) defs
 
-planDef : NameIndex.NameIndex IrDef -> List String -> IrDef -> IrDef
+planDef : NameIndex.NameIndex IrDef -> NameSet.NameSet -> IrDef -> IrDef
 planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
-    recursive = memStr name recNames || Analysis.irMentionsGlobal name body.defExpr
+    recursive = NameSet.member name recNames || Analysis.irMentionsGlobal name body.defExpr
     blocked : List String
-    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name recNames else []
+    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name (NameSet.toList recNames) else []
     expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }

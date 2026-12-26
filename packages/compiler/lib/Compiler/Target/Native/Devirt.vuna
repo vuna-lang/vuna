@@ -27,7 +27,7 @@ import Compiler.Ir.Synthetic as Synthetic
 -- 而递归字典（`Show (T a)` 的方法体引用 `Show (T a)` 自己的字典）复制出来的方法体里又
 -- 含有对同一个字典的投影，新位置仍然命中——单遍放大成 `devirtDepth` 层扇出，下一遍再从
 -- 上一遍的产物起算。深度上限拦不住它：放大是跨遍的乘积关系，规模不收敛。
-export devirtualizeDefs : List String -> List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
+export devirtualizeDefs : NameSet.NameSet -> List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
 devirtualizeDefs dictFams recs defs =
   let
     tbl = NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
@@ -40,7 +40,7 @@ devirtualizeDefs dictFams recs defs =
 
 -- | 落在字典引用环上的定义名。字典 CAF 的构造子实参里引用的其它字典 CAF 连成有向图，
 -- 环上的节点（含自引用）折叠不收敛，见 `devirtualizeDefs`。
-cyclicDictNames : List String -> NameIndex.NameIndex IrDef -> List IrDef -> List String
+cyclicDictNames : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrDef -> List String
 cyclicDictNames dictFams tbl defs =
   let
     dictDefs = filter (\d => isDictCaf dictFams tbl d) defs
@@ -55,39 +55,39 @@ cyclicDictNames dictFams tbl defs =
 -- | 单点 SCC 只有自引用时才算环；多点 SCC 恒为环。
 cyclicGroup : Analysis.IrGraph -> List String -> List String
 cyclicGroup _ [] = []
-cyclicGroup adjT [x] = if memName x (Analysis.neighborsOf adjT x) then [x] else []
+cyclicGroup adjT [x] = if NameSet.member x (NameSet.fromFoldable (Analysis.neighborsOf adjT x)) then [x] else []
 cyclicGroup _ group = group
 
 -- | 字典 CAF 的折叠出边：构造子实参里出现的全局名（其它形状的边由 `groupNames` 按
 -- 「节点集合」过滤掉，这里不必预先裁剪）。
-dictEdges : List String -> NameIndex.NameIndex IrDef -> IrDef -> List String
+dictEdges : NameSet.NameSet -> NameIndex.NameIndex IrDef -> IrDef -> List String
 dictEdges dictFams tbl d =
   case dictCafArgs dictFams tbl d of
     Just args => concatMap (\a => Analysis.irGlobalsOf a) args
     Nothing => []
 
 -- | 字典 CAF：零参、体（剥掉 cast / 空 λ）是 `Dict_*` 构造子；返回构造子实参。
-dictCafArgs : List String -> NameIndex.NameIndex IrDef -> IrDef -> Maybe (List Ir)
+dictCafArgs : NameSet.NameSet -> NameIndex.NameIndex IrDef -> IrDef -> Maybe (List Ir)
 dictCafArgs dictFams tbl d =
   case cafCtorOf tbl (irDefName d) of
     Just (fam, _ctor, args) => if isDictFam dictFams fam then Just args else Nothing
     Nothing => Nothing
 
 -- | 是否是字典 CAF（判据与 `dictCafArgs` 同源，这里只要真假）。
-isDictCaf : List String -> NameIndex.NameIndex IrDef -> IrDef -> Bool
+isDictCaf : NameSet.NameSet -> NameIndex.NameIndex IrDef -> IrDef -> Bool
 isDictCaf dictFams tbl d =
   case dictCafArgs dictFams tbl d of
     Just _ => True
     Nothing => False
 
-devirtDefsGo : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
+devirtDefsGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
 devirtDefsGo _ _ _ acc changed [] = (reverse acc, changed)
 devirtDefsGo dictFams tbl recs acc changed (d :: rest) =
   let
     p = devirtDef dictFams tbl recs d
   in devirtDefsGo dictFams tbl recs (firstOf p :: acc) (changed || secondOf p) rest
 
-devirtDef : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
+devirtDef : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
 devirtDef dictFams tbl recs (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = body, recOk = ok, initGuard = guard, span = sp }) =
   let
     p = devirtIr dictFams tbl recs (64 + 8 * irSize body.defExpr) devirtDepth body.defExpr
@@ -100,7 +100,7 @@ devirtDepth = 8
 
 -- | 表达式遍历：先试本节点的字典规则（命中就继续折结果），否则递归子项。
 --   `fuel` 随每次调用递减（终止性判据），`depth` 只在规则命中时递减（限制折叠加深）。
-devirtIr : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtIr : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
 devirtIr dictFams tbl recs fuel depth e =
   if fuel <= 0 then
     (e, False)
@@ -143,7 +143,7 @@ markChanged : (Ir, Bool) -> (Ir, Bool)
 markChanged p = (firstOf p, True)
 
 -- | 非字典节点的逐子项遍历（按构造子拆成多条等式，避免在体内再 `case` 分派）。
-devirtKids : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtKids : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
 devirtKids dictFams tbl recs fuel depth (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = args }) =
   let
     p = devirtList dictFams tbl recs fuel depth args
@@ -211,14 +211,14 @@ devirtKids _ _ _ _ _ (IrStr s) = (IrStr s, False)
 devirtKids _ _ _ _ _ (IrBool b) = (IrBool b, False)
 devirtKids _ _ _ _ _ (IrFloatLit s) = (IrFloatLit s, False)
 
-devirtCaseKids : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> (Ir, Bool)
+devirtCaseKids : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> (Ir, Bool)
 devirtCaseKids dictFams tbl recs fuel depth ct rt sc alts =
   let
     ps = devirtIr dictFams tbl recs fuel depth sc
     pa = devirtAlts dictFams tbl recs fuel depth alts
   in (IrCase@{ scrutTy = ct, resTy = rt, scrut = firstOf ps, alts = firstOf pa }, secondOf ps || secondOf pa)
 
-devirtList : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
+devirtList : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
 devirtList _ _ _ _ _ [] = ([], False)
 devirtList dictFams tbl recs fuel depth (x :: rest) =
   let
@@ -226,7 +226,7 @@ devirtList dictFams tbl recs fuel depth (x :: rest) =
     q = devirtList dictFams tbl recs fuel depth rest
   in (firstOf p :: firstOf q, secondOf p || secondOf q)
 
-devirtFields : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
+devirtFields : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
 devirtFields _ _ _ _ _ [] = ([], False)
 devirtFields dictFams tbl recs fuel depth (p :: rest) =
   let
@@ -234,7 +234,7 @@ devirtFields dictFams tbl recs fuel depth (p :: rest) =
     r = devirtFields dictFams tbl recs fuel depth rest
   in ((firstOf p, firstOf q) :: firstOf r, secondOf q || secondOf r)
 
-devirtAlts : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List IrAlt -> (List IrAlt, Bool)
+devirtAlts : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> List IrAlt -> (List IrAlt, Bool)
 devirtAlts _ _ _ _ _ [] = ([], False)
 devirtAlts dictFams tbl recs fuel depth (a :: rest) =
   let
@@ -242,7 +242,7 @@ devirtAlts dictFams tbl recs fuel depth (a :: rest) =
     q = devirtAlts dictFams tbl recs fuel depth rest
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf p || secondOf q)
 
-devirtAltM : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
+devirtAltM : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
 devirtAltM _ _ _ _ _ Nothing = (Nothing, False)
 devirtAltM dictFams tbl recs fuel depth (Just a) =
   let
@@ -253,7 +253,7 @@ devirtAltM dictFams tbl recs fuel depth (Just a) =
 -- 字典规则
 -- ---------------------------------------------------------------
 -- | `(IrGlobal caf).field` → CAF 定义体构造子的对应实参。
-resolveProj : List String -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> String -> String -> String -> Maybe Ir
+resolveProj : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (Int, String)) -> String -> String -> String -> Maybe Ir
 resolveProj dictFams tbl recs g fam field =
   case cafCtorOf tbl g of
     Just (cfam, _ctor, args) =>
@@ -269,7 +269,7 @@ resolveProj dictFams tbl recs g fam field =
     Nothing => Nothing
 
 -- | `case (IrGlobal caf) of MkDict … → body` → 选中分支、代入构造子实参。
-foldGlobalCase : List String -> NameIndex.NameIndex IrDef -> Ir -> List IrAlt -> Maybe Ir
+foldGlobalCase : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Ir -> List IrAlt -> Maybe Ir
 foldGlobalCase dictFams tbl (IrGlobal g) alts =
   case cafCtorOf tbl g of
     Just (cfam, ctor, args) =>
@@ -286,8 +286,8 @@ foldGlobalCase _ _ _ _ = Nothing
 
 -- | 只折类型类字典（`Dict_<class>` 家族）的记录：其它 CAF 构造子的投影 / case
 --   不是字典去虚化的目标，交给共享 IR 化简（已知构造子）处理。
-isDictFam : List String -> String -> Bool
-isDictFam dictFams fam = memName fam dictFams
+isDictFam : NameSet.NameSet -> String -> Bool
+isDictFam dictFams fam = NameSet.member fam dictFams
 
 -- | 按构造子名找分支（构造子名带族前缀，`alt.irAltCtor` 就是完整 (族, 构造子)）。
 findCtorAlt : String -> String -> List IrAlt -> Maybe IrAlt
