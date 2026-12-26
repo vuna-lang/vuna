@@ -687,51 +687,79 @@ validateAllocationPlan decls defs =
 checkAllocDefs : List IrTyDecl -> List IrDef -> Check Int
 checkAllocDefs _ [] = OkC 0
 checkAllocDefs decls (d :: rest) =
-  Compiler.Common.Check.bind (checkAllocExpr decls [] (irDefBodyParts d).defExpr) (\_ => checkAllocDefs decls rest)
+  let body = (irDefBodyParts d).defExpr in
+  Compiler.Common.Check.bind
+    (checkAllocExpr decls [] (64 + 8 * irSize body) body)
+    (\_ => checkAllocDefs decls rest)
 
-checkAllocExpr : List IrTyDecl -> List Int -> Ir -> Check Int
-checkAllocExpr decls scopes ir =
-  case ir of
-    IrAllocPlaced place inner =>
-      case inner of
-        IrCtor@{ family, ctor, args, .. } =>
-          if not (Alloc.irCtorAllocates decls family ctor) then
-            icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
-          else
-            Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes args)
-        _ =>
-          if Alloc.irRuntimeAllocOp inner then
-            case place of
-              IrAllocStack => icInternal "runtime allocation cannot use stack placement"
-              _ => Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (Alloc.irRuntimeAllocArgs inner))
-          else
-            icInternal "allocation fact does not wrap an allocating operation"
-    IrCtor@{ family, ctor, args, .. } =>
-      if Alloc.irCtorAllocates decls family ctor then
-        icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
-      else
-        checkAllocList decls scopes args
-    IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
-      checkAllocExpr decls (sid :: scopes) body
-    IrRtApp sym args =>
-      if Alloc.irStringAllocSym sym then
-        icInternal "unclassified runtime string allocation `${irRtSymText sym}` in planned IR"
-      else
-        checkAllocList decls scopes args
-    IrApp _ _ _ =>
-      if Alloc.irRuntimeAllocOp ir then
-        icInternal "unclassified runtime string allocation in planned IR"
-      else
-        checkAllocList decls scopes (irChildren ir)
-    IrConcatMany _ =>
-      icInternal "unclassified string concatenation allocation in planned IR"
-    _ =>
-      checkAllocList decls scopes (irChildren ir)
+checkAllocExpr : List IrTyDecl -> List Int -> Int -> Ir -> Check Int
+checkAllocExpr decls scopes fuel ir =
+  if fuel <= 0 then
+    icInternal "allocation plan validation fuel exhausted"
+  else
+    case ir of
+      IrAllocPlaced place inner =>
+        case inner of
+          IrCtor@{ family, ctor, args, .. } =>
+            if not (Alloc.irCtorAllocates decls family ctor) then
+              icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
+            else
+              Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (fuel - 1) args)
+          IrLam bs _ body =>
+            if not (Alloc.irLamAllocatesEnv bs body) then
+              icInternal "allocation fact wraps a non-allocating lambda"
+            else
+              Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocExpr decls [] (fuel - 1) body)
+          _ =>
+            if Alloc.irRuntimeAllocOp inner then
+              case place of
+                IrAllocStack => icInternal "runtime allocation cannot use stack placement"
+                _ => Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
+            else
+              icInternal "allocation fact does not wrap an allocating operation"
+      IrCtor@{ family, ctor, args, .. } =>
+        if Alloc.irCtorAllocates decls family ctor then
+          icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
+        else
+          checkAllocList decls scopes (fuel - 1) args
+      IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
+        checkAllocExpr decls (sid :: scopes) (fuel - 1) body
+      IrRtApp sym args =>
+        if Alloc.irStringAllocSym sym then
+          icInternal "unclassified runtime string allocation `${irRtSymText sym}` in planned IR"
+        else
+          checkAllocList decls scopes (fuel - 1) args
+      IrApp _ _ _ =>
+        if Alloc.irRuntimeAllocOp ir then
+          icInternal "unclassified runtime string allocation in planned IR"
+        else
+          let p = Analysis.flattenApp ir in
+          case firstOf p of
+            IrLam bs _ body =>
+              if length (secondOf p) > 0 && length (secondOf p) == length (runtimeBindersOfAlloc bs) then
+                Compiler.Common.Check.bind (checkAllocExpr decls [] (fuel - 1) body) (\_ => checkAllocList decls scopes (fuel - 1) (secondOf p))
+              else
+                checkAllocList decls scopes (fuel - 1) (irChildren ir)
+            _ => checkAllocList decls scopes (fuel - 1) (irChildren ir)
+      IrConcatMany _ =>
+        icInternal "unclassified string concatenation allocation in planned IR"
+      IrLam bs _ body =>
+        if Alloc.irLamAllocatesEnv bs body then
+          icInternal "unclassified closure environment allocation in planned IR"
+        else
+          checkAllocExpr decls [] (fuel - 1) body
+      _ =>
+        checkAllocList decls scopes (fuel - 1) (irChildren ir)
 
-checkAllocList : List IrTyDecl -> List Int -> List Ir -> Check Int
-checkAllocList _ _ [] = OkC 0
-checkAllocList decls scopes (x :: rest) =
-  Compiler.Common.Check.bind (checkAllocExpr decls scopes x) (\_ => checkAllocList decls scopes rest)
+checkAllocList : List IrTyDecl -> List Int -> Int -> List Ir -> Check Int
+checkAllocList _ _ _ [] = OkC 0
+checkAllocList decls scopes fuel (x :: rest) =
+  if fuel <= 0 then
+    icInternal "allocation plan validation fuel exhausted"
+  else
+    Compiler.Common.Check.bind
+      (checkAllocExpr decls scopes (fuel - 1) x)
+      (\_ => checkAllocList decls scopes (fuel - 1) rest)
 
 checkPlace : List IrTyDecl -> List Int -> IrAllocPlace -> Check Int
 checkPlace decls scopes place =

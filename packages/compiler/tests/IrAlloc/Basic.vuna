@@ -519,3 +519,169 @@ case_runtime_string_app_region () =
       _ = checkCase "valid" valid "validator accepts planned runtime string application"
       _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified runtime string application"
     in MkUnit
+
+-- ---------------------------------------------------------------
+-- 闭包环境分配显式放置
+-- ---------------------------------------------------------------
+nCapture : IrBinder
+nCapture = IrBinder 4 (IrBUser "n") False (Just IrTyInt)
+
+xCapture : IrBinder
+xCapture = IrBinder 5 (IrBUser "x") False (Just IrTyInt)
+
+yCapture : IrBinder
+yCapture = IrBinder 6 (IrBUser "y") False (Just IrTyInt)
+
+fClosure : IrBinder
+fClosure = IrBinder 7 (IrBUser "f") False (Just IrTyOpaque)
+
+captureLam : Ir
+captureLam =
+  IrLam [xCapture] (mkIrLamSpec (Just IrTyInt))
+    (IrRtApp (RtC RtAdd) [IrVar xCapture, IrVar nCapture])
+
+captureLam2 : Ir
+captureLam2 =
+  IrLam [xCapture, yCapture] (mkIrLamSpec (Just IrTyInt))
+    (IrRtApp (RtC RtAdd) [IrVar xCapture, IrRtApp (RtC RtAdd) [IrVar yCapture, IrVar nCapture]])
+
+closeCall : Ir
+closeCall = IrApp Nothing (IrVar fClosure) (IrInt 1)
+
+mkClosureDef : String -> List IrBinder -> Ir -> IrDef
+mkClosureDef name params expr =
+  IrDef@{
+    name = name,
+    arity = length params,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody params (Just IrTyInt) expr "",
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+plannedExprOf : IrDef -> Ir
+plannedExprOf def =
+  case Alloc.planAllocations decls [def] of
+    d :: _ => (irDefBodyParts d).defExpr
+    [] => (irDefBodyParts def).defExpr
+
+-- | @name closure-region
+export case_closure_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_region () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 7, IrLet [fClosure] captureLam closeCall]
+    def = mkClosureDef "closureRegion" [nCapture] body
+    planned = Alloc.planAllocations decls [def]
+    expr = plannedExprOf def
+    place = findPlace expr
+    ok = case place of
+      Just p => isRegionPlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "region" ok "scoped consumed capturing closure is region allocated"
+      _ = checkCase "has-region" (Alloc.irHasRegionAlloc expr) "planned closure IR reports region allocation"
+      _ = checkCase "planned-valid" valid "validator accepts planned closure allocation"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified closure environment allocation"
+    in MkUnit
+
+-- | @name closure-escape-falls-back
+export case_closure_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_escape_falls_back () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 3, IrLet [fClosure] captureLam (IrVar fClosure)]
+    def = mkClosureDef "closureEscape" [nCapture] body
+    planned = Alloc.planAllocations decls [def]
+    expr = plannedExprOf def
+    place = findPlace expr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "escaping scoped closure falls back explicitly"
+      _ = checkCase "valid" valid "planned escaping closure IR is valid"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "fallback closure IR has no region fact"
+    in MkUnit
+
+-- | @name closure-no-scope-falls-back
+export case_closure_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_no_scope_falls_back () =
+  let
+    body = IrLet [fClosure] captureLam closeCall
+    def = mkClosureDef "closureNoScope" [nCapture] body
+    planned = Alloc.planAllocations decls [def]
+    expr = plannedExprOf def
+    place = findPlace expr
+    ok = case place of
+      Just p => isNoScopeFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "unscoped capturing closure falls back with reason"
+      _ = checkCase "valid" valid "planned unscoped closure IR is valid"
+    in MkUnit
+
+-- | @name closure-partial-application-falls-back
+export case_closure_partial_application_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_partial_application_falls_back () =
+  let
+    partialCall = IrApp Nothing (IrVar fClosure) (IrInt 1)
+    body = IrRtApp (RtM RtIrStScope) [IrInt 5, IrLet [fClosure] captureLam2 partialCall]
+    def = mkClosureDef "closurePartial" [nCapture] body
+    planned = Alloc.planAllocations decls [def]
+    expr = plannedExprOf def
+    place = findPlace expr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+  in
+    checkCase "fallback" ok "partially applied scoped closure falls back explicitly"
+
+-- | @name closure-immediate-lambda
+export case_closure_immediate_lambda : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_immediate_lambda () =
+  let
+    immediate = IrApp Nothing captureLam (IrInt 2)
+    body = IrRtApp (RtM RtIrStScope) [IrInt 9, immediate]
+    def = mkClosureDef "closureImmediate" [nCapture] body
+    planned = Alloc.planAllocations decls [def]
+    expr = plannedExprOf def
+    noAllocFact = case findPlace expr of
+      Just _ => False
+      Nothing => True
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "no-env-alloc" noAllocFact "saturated immediate lambda application does not allocate closure env"
+      _ = checkCase "valid" valid "validator accepts immediate lambda application"
+    in MkUnit
+
+-- | @name closure-validator-rejects-nonallocating-fact
+export case_closure_validator_rejects_nonallocating_fact : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_closure_validator_rejects_nonallocating_fact () =
+  let
+    nonCapture = IrLam [xCapture] (mkIrLamSpec (Just IrTyInt)) (IrVar xCapture)
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 1, IrAllocPlaced (IrAllocGcFallback IrGcNoScope) nonCapture]
+    def = mkClosureDef "closureBadFact" [] bad
+    rej = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    checkCase "reject-fact" rej "closure allocation fact must wrap a capturing lambda"
