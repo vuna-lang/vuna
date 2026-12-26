@@ -30,6 +30,7 @@ import Compiler.Frontend.Canonical.Ast
 import Compiler.Common.Encoding
 import Compiler.Core.Canonical
 import Compiler.Elab.Canonical
+import Compiler.Elab.Meta
 import Compiler.Common.Check
 import Compiler.Common.Hash
 import Compiler.Common.Store
@@ -48,6 +49,10 @@ import Compiler.Common.Loc
 import Compiler.Loader.Modules
 import Compiler.Loader.Load
 import Compiler.Frontend.Packages.Pkg
+import Compiler.Ir.Model
+import Compiler.Ir.Alloc as Alloc
+import Compiler.Ir.Codec as IrCodec
+import Compiler.Lowering.Program
 
 -- 源信息：模块名 → (绝对路径, 内容哈希, mtime, size)。路径只用于本机校验（换 checkout
 -- 会失效，回退全量）；mtime/size 只用于校验时的同秒安全窗，判据仍是内容哈希。
@@ -78,6 +83,9 @@ export record ElabUnit(..) where
   -- 依赖哈希链（`euDepHashes`，clean 判定已包含）保证。
   euPrepared : List Decl
   euCached : CachedProgram
+  -- | 本模块的函数级 region / 分配摘要（编译期元数据，不进用户类型 / 定义性相等）。
+  --   空函数表表示摘要缺失，跨包目的地规划必须保守回退。
+  euAllocSummary : IrAllocModuleSummary
   -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
   -- `euIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
   -- 只服务运行时的位置表（`IrShared.irSharedDefLocs`，供运行时错误回溯）：增量路径从接口
@@ -109,6 +117,9 @@ euPackageOf m = m.euPackage
 
 export euCachedOf : ElabUnit -> CachedProgram
 euCachedOf m = m.euCached
+
+export euAllocSummaryOf : ElabUnit -> IrAllocModuleSummary
+euAllocSummaryOf m = m.euAllocSummary
 
 export euIfaceHashOf : ElabUnit -> String
 euIfaceHashOf m = m.euIfaceHash
@@ -181,6 +192,7 @@ restoreDefLocsSpansUnit mi =
     mi.euMacros
     mi.euPrepared
     cp2
+    mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
 
@@ -251,6 +263,7 @@ setPrepared prepared mi =
     mi.euMacros
     prepared
     mi.euCached
+    mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
 
@@ -270,6 +283,7 @@ setDefLocs locs mi =
     mi.euMacros
     mi.euPrepared
     mi.euCached
+    mi.euAllocSummary
     locs
     mi.euDocs
 
@@ -294,7 +308,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 27 (float bits)"
+ifaceHashVersion = "vuna-iface-hash 28 (float bits + alloc summary)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希
@@ -403,6 +417,10 @@ hashFixities fs = payloadDigest (encTop (encList encFixity) fs)
 hashMacros : List MacroDecl -> String
 hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macroName ms
 
+-- 函数级 region / 分配摘要进接口哈希：摘要变化会使依赖方接口失效并换代缓存。
+hashAllocSummary : IrAllocModuleSummary -> String
+hashAllocSummary s = payloadDigest (IrCodec.encodeAllocModuleSummary s)
+
 -- 族声明（含 record 字段）：下游从 `euPrepared`/源码声明消费的字段名、顺序、字段
 -- 类型表达式、构造子、参数、deriving / via / linear 都在 `encDecl` 的 DFamily 编码里。
 isFamilyDecl : Decl -> Bool
@@ -421,8 +439,8 @@ hashImports : List Import -> String
 hashImports is = payloadDigest (encTop (encList encImport) is)
 
 -- 模块接口摘要：`defs` 是最贵的一项。`opaque` 体在摘要里不可见，签名参与。
-moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List MacroDecl -> List Decl -> List ExportEntry -> CachedProgram -> String
-moduleHashes name pkg imports implicitImports fixities macros familyDecls exports cp =
+moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List MacroDecl -> List Decl -> List ExportEntry -> CachedProgram -> IrAllocModuleSummary -> String
+moduleHashes name pkg imports implicitImports fixities macros familyDecls exports cp allocSummary =
   let
     opaqueNames = map opaqueBaseName (cachedOpaqueOf cp)
     im = hashImports imports
@@ -438,8 +456,9 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
     cl = hashClasses (cachedClasses cp)
     op = hashOpaque (cachedOpaqueOf cp)
     defsIface = hashDefs (NameSet.fromFoldable opaqueNames) (cachedDefs cp)
+    allocH = hashAllocSummary allocSummary
   in digestParts
-    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, ef, defsIface, gl, inst, cl, ex, op]
+    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, ef, defsIface, gl, inst, cl, ex, op, allocH]
 
 
 -- ---------------------------------------------------------------
@@ -672,13 +691,66 @@ cleanElabUnitOf : List ElabUnit -> String -> Maybe ElabUnit
 cleanElabUnitOf [] _ = Nothing
 cleanElabUnitOf (m :: rest) name = if euNameOf m == name then Just m else cleanElabUnitOf rest name
 
+-- ---------------------------------------------------------------
+-- 函数级 region / 分配摘要：从同一 lowering 产物派生并按模块切分
+-- ---------------------------------------------------------------
+summaryLowerOwnersOf : SplitMeta -> DtProgram -> LowerOwners
+summaryLowerOwnersOf meta prog =
+  LowerOwners
+    (append meta.smDefOwners (summaryArtifactOwnerPairs prog.dtProgArtifactOwners))
+    meta.smDataOwners
+    meta.smEntryOwner
+    (map (\c => dictTypeName (dtClassName c)) prog.dtProgClasses)
+
+summaryArtifactOwnerPairs : List (String, ArtifactOwner) -> List (String, String)
+summaryArtifactOwnerPairs [] = []
+summaryArtifactOwnerPairs ((n, o) :: rest) =
+  case o of
+    OwnerModule m => (n, m) :: summaryArtifactOwnerPairs rest
+    OwnerEntrySynthetic m => (n, m) :: summaryArtifactOwnerPairs rest
+    OwnerCompilerBuiltin => summaryArtifactOwnerPairs rest
+
+summaryIrProgramOf : DtProgram -> SplitMeta -> Check IrProgram
+summaryIrProgramOf prog meta =
+  let
+    owners = summaryLowerOwnersOf meta prog
+    entryMain =
+      case prog.dtProgEntryMain of
+        Just s => s
+        Nothing => ""
+    lang = prog.dtProgLang
+  in Compiler.Common.Check.bind
+    (mkLwEnv lang prog.dtProgDatas prog.dtProgDefs prog.dtProgGlobals "" owners.loDictFams)
+    (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
+
+allocSummaryMapOfProgram : DtProgram -> SplitMeta -> List String -> Check (List (String, IrAllocModuleSummary))
+allocSummaryMapOfProgram prog meta moduleNames =
+  Compiler.Common.Check.bind
+    (summaryIrProgramOf prog meta)
+    (\irprog =>
+      let
+        unit = irprog.irProgUnit
+        decls = unit.irUnitTyDecls
+        defs = concatMap irGroupDefs unit.irUnitGroups
+      in OkC
+        (map
+          (\modName =>
+            let modDefs = filter (\d => irDefUnit d == modName) defs in
+            (modName, Alloc.allocModuleSummary decls modDefs))
+          moduleNames))
+
+allocSummaryOfList : List (String, IrAllocModuleSummary) -> String -> IrAllocModuleSummary
+allocSummaryOfList [] _ = IrAllocModuleSummary allocSummaryVersion []
+allocSummaryOfList ((n, s) :: rest) name =
+  if n == name then s else allocSummaryOfList rest name
+
 -- 记录分两步：先算内容 + 接口哈希（哈希**不含**依赖哈希，与 TTC 的 ifaceHash 一致），
 -- 再用「全部模块 + 外部依赖」的完整哈希表回填 `euDepHashes`。这样不依赖折叠顺序，
 -- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
 -- `clean` = 包内增量复用的模块（记录原样保留：增量路径没有干净模块的 sols，重算既贵
 -- 又可能改变签名面的 zonk 结果；原记录是唯一稳妥来源）。
-mkElabUnitBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ElabUnit -> (String -> String) -> Module -> ElabUnit
-mkElabUnitBase rigs pkg parts prog sources clean norm m =
+mkElabUnitBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ElabUnit -> (String -> String) -> IrAllocModuleSummary -> Module -> ElabUnit
+mkElabUnitBase rigs pkg parts prog sources clean norm allocSummary m =
   case cleanElabUnitOf clean (moduleNameOf m) of
     Just old => old
     Nothing =>
@@ -698,6 +770,7 @@ mkElabUnitBase rigs pkg parts prog sources clean norm m =
             (m.moduleDeclsOf)
             m.moduleExportsOf
             cp
+            allocSummary
       in ElabUnit
         name
         pkg
@@ -711,6 +784,7 @@ mkElabUnitBase rigs pkg parts prog sources clean norm m =
         macros
         []
         cp
+        allocSummary
         (defLocsOfDefs norm (cachedDefs cp))
         []
 
@@ -732,14 +806,15 @@ finishElabUnit tbl clean m mi =
         (euMacrosOf mi)
         (euPreparedOf mi)
         (euCachedOf mi)
+        (euAllocSummaryOf mi)
         (euDefLocsOf mi)
         (euDocsOf mi)
 
-elabUnitsGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ElabUnit -> (String -> String) -> List Module -> Check (List ElabUnit, List (String, String))
-elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
+elabUnitsGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ElabUnit -> (String -> String) -> List (String, IrAllocModuleSummary) -> List Module -> Check (List ElabUnit, List (String, String))
+elabUnitsGo pkg parts prog sources knownDeps clean norm summaries modules =
   let
     rigs = argRigsOfProgram prog
-    built = map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm m)) modules
+    built = map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm (allocSummaryOfList summaries (moduleNameOf m)) m)) modules
     hashes = map (\p => (euNameOf (secondOf p), euIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
   in Compiler.Common.Check.bind
@@ -821,8 +896,8 @@ coverageResult oi ourNames inherited ifaces prog =
     Just issue => icInternal "iface: ${issue}"
     Nothing => OkC ifaces
 
-export elabUnitOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ElabUnit)
-elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDecls prog norm =
+export elabUnitOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> List Decl -> DtProgram -> (String -> String) -> SplitMeta -> Check (List ElabUnit)
+elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDecls prog norm summaryMeta =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
@@ -831,8 +906,11 @@ elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDe
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
   in Compiler.Common.Check.bind
-    (elabUnitsGo pkg parts prog sources knownDeps clean norm ourModules)
-    (\res => coverageResult oi ourNames inherited (firstOf res) prog)
+    (allocSummaryMapOfProgram prog summaryMeta ourNames)
+    (\summaries =>
+      Compiler.Common.Check.bind
+        (elabUnitsGo pkg parts prog sources knownDeps clean norm summaries ourModules)
+        (\res => coverageResult oi ourNames inherited (firstOf res) prog))
 
 -- ---------------------------------------------------------------
 -- 单模块接口（LSP 增量写回）
@@ -873,8 +951,8 @@ allOwnedPresent oi inherited name (a :: rest) present =
   else
     NameSet.member a present && allOwnedPresent oi inherited name rest present
 
-export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
-elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm name =
+export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> SplitMeta -> String -> Check ElabUnit
+elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm summaryMeta name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
@@ -886,15 +964,19 @@ elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm nam
   in case findNamedModule ourModules name of
     Nothing => icInternal "iface: module ${name} is not part of the checked package"
     Just m =>
-      let
-        mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
-        tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
-        mi = finishElabUnit tbl [] m mi0
-      in Compiler.Common.Check.bind (preparedForModule (dtProgLang prog) m) (
-          \prep =>
+      Compiler.Common.Check.bind (allocSummaryMapOfProgram prog summaryMeta [name]) (
+          \summaries =>
             let
-              miP = setPrepared prep mi
-            in if moduleCoverageOk oi inherited name prog miP then OkC miP else icInternal "iface: module ${name} has uncovered artifacts"
+              allocSummary = allocSummaryOfList summaries name
+              mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm allocSummary m
+              tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
+              mi = finishElabUnit tbl [] m mi0
+            in Compiler.Common.Check.bind (preparedForModule (dtProgLang prog) m) (
+                \prep =>
+                  let
+                    miP = setPrepared prep mi
+                  in if moduleCoverageOk oi inherited name prog miP then OkC miP else icInternal "iface: module ${name} has uncovered artifacts"
+              )
         )
 
 export moduleNamesOf : List ElabUnit -> List String
@@ -925,7 +1007,7 @@ encElabUnitPayload : ElabUnit -> List String -> List String
 encElabUnitPayload m acc =
   encStr
     m.euName
-    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encList encDefLoc m.euDefLocs $ encList encDepPair m.euDocs acc)
+    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encStr (IrCodec.encodeAllocModuleSummary m.euAllocSummary) $ encList encDefLoc m.euDefLocs $ encList encDepPair m.euDocs acc)
 
 
 export encElabUnit : ElabUnit -> String
@@ -947,10 +1029,14 @@ decElabUnitPayload fuel c =
     p9b <- decList decMacroDecl (fuel - 1) (secondOf p9)
     p11 <- decList decDecl (fuel - 1) (secondOf p9b)
     p12 <- decCachedProgram (fuel - 1) (secondOf p11)
-    p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
+    p12a <- decStr (fuel - 1) (secondOf p12)
+    p13 <- decList decDefLoc (fuel - 1) (secondOf p12a)
     p14 <- decList decDepPair (fuel - 1) (secondOf p13)
+    pSum <- case IrCodec.decodeAllocModuleSummaryComplete (firstOf p12a) of
+      Nothing => Nothing
+      Just s => Just s
     pure
-      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) (firstOf p13) (firstOf p14), secondOf p14)
+      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) pSum (firstOf p13) (firstOf p14), secondOf p14)
 
 export decElabUnitComplete : String -> Maybe ElabUnit
 decElabUnitComplete s =

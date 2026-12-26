@@ -244,6 +244,8 @@ export data IrAllocFallbackReason(..) : Type where
   IrGcEscapesScope : IrAllocFallbackReason
   IrGcUnknownCallee : IrAllocFallbackReason
   IrGcUnsupportedShape : IrAllocFallbackReason
+  IrGcMissingSummary : IrAllocFallbackReason
+  IrGcSummaryMismatch : IrAllocFallbackReason
 
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
@@ -257,6 +259,43 @@ export irAllocPlaceIsRegion : IrAllocPlace -> Bool
 irAllocPlaceIsRegion (IrAllocRegion _) = True
 irAllocPlaceIsRegion IrAllocDestination = True
 irAllocPlaceIsRegion _ = False
+
+-- ---------------------------------------------------------------
+-- 函数级 region / 分配摘要（接口与缓存元数据）
+-- ---------------------------------------------------------------
+-- 只描述编译期放置能力，不进入用户类型 / 定义性相等；接口哈希、codec 与 native
+-- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
+
+export allocSummaryVersion : Int
+allocSummaryVersion = 1
+
+export data IrAllocResultSummary(..) : Type where
+  IrAllocResultConstructed : IrAllocResultSummary
+  IrAllocResultNotConstructed : IrAllocResultSummary
+
+export data IrAllocRegionConstraint(..) : Type where
+  IrAllocRegionNone : IrAllocRegionConstraint
+  IrAllocRegionCallerActive : IrAllocRegionConstraint
+
+export data IrAllocClass(..) : Type where
+  IrAllocClassConstructor : IrAllocClass
+  IrAllocClassClosureEnv : IrAllocClass
+  IrAllocClassRuntimeString : IrAllocClass
+
+export record IrAllocFunctionSummary(..) where
+  iafsName : String
+  iafsRuntimeArity : Int
+  iafsResult : IrAllocResultSummary
+  -- | 返回结果构造表达式可能直接引用的运行时参数下标（升序）。
+  iafsParamSharing : List Int
+  iafsRegionConstraint : IrAllocRegionConstraint
+  -- | 函数体内出现的分配类别（按构造子声明序去重）。
+  iafsAllocClasses : List IrAllocClass
+
+export record IrAllocModuleSummary(..) where
+  iamsVersion : Int
+  -- | 模块全部运行时函数摘要，按函数名排序。
+  iamsFunctions : List IrAllocFunctionSummary
 
 
 -- ---------------------------------------------------------------

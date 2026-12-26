@@ -1,0 +1,6 @@
+# 跨包 region / 分配摘要夹具的依赖包：导出返回新构 record 的 helper。
+[package]
+name = "cross-pkg-helper"
+
+[export]
+modules = ["CrossPkg.Helper"]

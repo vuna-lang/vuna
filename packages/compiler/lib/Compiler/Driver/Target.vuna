@@ -9,6 +9,7 @@ import Compiler.Common.ErrorCatalog.Codegen
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.Walk
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Compile
 import Compiler.Driver.Compile.NativeStore
 import Compiler.Driver.Dt.Check
@@ -54,8 +55,33 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
         in case lowered of
             ErrC e => (ErrC e)
             OkC loweredProgram =>
-              runNativeBackend lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) printResult outDir debug
+              let
+                modSummaries = checked.checkedAllocSummaries
+                summaryList =
+                  concatMap
+                    (\p =>
+                      let ms = secondOf p in
+                      if allocModuleVersion ms == allocSummaryVersion then
+                        map (\s => (allocSummaryName s, s)) (allocModuleFunctions ms)
+                      else
+                        [])
+                    modSummaries
+                foreignModules = NameSet.fromFoldable (map firstOf modSummaries)
+                loweredDefs = concatMap irGroupDefs loweredProgram.irProgUnit.irUnitGroups
+                requiredNames =
+                  map irDefName
+                    (filter (\d => NameSet.member (irDefUnit d) foreignModules) loweredDefs)
+              in runNativeBackendSummaries lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) summaryList requiredNames printResult outDir debug
 
+
+allocSummaryName : IrAllocFunctionSummary -> String
+allocSummaryName s = s.iafsName
+
+allocModuleVersion : IrAllocModuleSummary -> Int
+allocModuleVersion s = s.iamsVersion
+
+allocModuleFunctions : IrAllocModuleSummary -> List IrAllocFunctionSummary
+allocModuleFunctions s = s.iamsFunctions
 
 -- | 把显式归属表与入口合成分组合成 lowering 的 `LowerOwners`。
 lowerOwnersOf : SplitMeta -> DtProgram -> LowerOwners
@@ -100,11 +126,15 @@ nativeLocNorm ctx entry path =
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
 export runNativeBackend : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 runNativeBackend lang level ctx entry program printResult outDir debug =
+  runNativeBackendSummaries lang level ctx entry program [] [] printResult outDir debug
+
+runNativeBackendSummaries : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
+runNativeBackendSummaries lang level ctx entry program summaries required printResult outDir debug =
   let
     program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
   in case validateTarget "native" program0.irProgUnit of
     ErrC e => (ErrC e)
-    OkC _ => emitNativeProgram lang level ctx program0 printResult outDir debug
+    OkC _ => emitNativeProgram lang level ctx program0 summaries required printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
@@ -125,8 +155,8 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
-emitNativeProgram lang level ctx program printResult outDir debug =
+emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
+emitNativeProgram lang level ctx program summaries required printResult outDir debug =
   let
     identity = cacheTagEff ()
     mods = ifaceModsWithoutClockEff ctx
@@ -134,7 +164,7 @@ emitNativeProgram lang level ctx program printResult outDir debug =
     fullChecks = False
     dbgText = if debug then "1" else "0"
     salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
-  in case NativeModule.buildWithLevelCacheDebug lang level fullChecks salt cached program printResult debug of
+  in case NativeModule.buildWithLevelCacheDebugSummaries lang level fullChecks salt cached summaries required program printResult debug of
         NativeModel.NativeRejected err => ErrC $ nativeErrDiag err
         NativeModel.NativeOk mod =>
           let

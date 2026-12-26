@@ -90,10 +90,37 @@ data IrAllocFallbackTag : Type where
   IrAllocGcTagEscapes : IrAllocFallbackTag
   IrAllocGcTagUnknown : IrAllocFallbackTag
   IrAllocGcTagUnsupported : IrAllocFallbackTag
+  IrAllocGcTagMissingSummary : IrAllocFallbackTag
+  IrAllocGcTagSummaryMismatch : IrAllocFallbackTag
 deriving (Eq, Enumerate)
 
 irAllocFallbackTags : List IrAllocFallbackTag
 irAllocFallbackTags = allValues
+
+data IrAllocResultTag : Type where
+  IrAllocResultTagConstructed : IrAllocResultTag
+  IrAllocResultTagNotConstructed : IrAllocResultTag
+deriving (Eq, Enumerate)
+
+irAllocResultTags : List IrAllocResultTag
+irAllocResultTags = allValues
+
+data IrAllocRegionConstraintTag : Type where
+  IrAllocRegionConstraintTagNone : IrAllocRegionConstraintTag
+  IrAllocRegionConstraintTagCallerActive : IrAllocRegionConstraintTag
+deriving (Eq, Enumerate)
+
+irAllocRegionConstraintTags : List IrAllocRegionConstraintTag
+irAllocRegionConstraintTags = allValues
+
+data IrAllocClassTag : Type where
+  IrAllocClassTagConstructor : IrAllocClassTag
+  IrAllocClassTagClosureEnv : IrAllocClassTag
+  IrAllocClassTagRuntimeString : IrAllocClassTag
+deriving (Eq, Enumerate)
+
+irAllocClassTags : List IrAllocClassTag
+irAllocClassTags = allValues
 
 data IrTyDeclTag : Type where
   IrTyDeclTagVariant : IrTyDeclTag
@@ -488,6 +515,8 @@ encAllocFallback fuel reason acc =
       IrGcEscapesScope => B.encTagAt irAllocFallbackTags IrAllocGcTagEscapes acc
       IrGcUnknownCallee => B.encTagAt irAllocFallbackTags IrAllocGcTagUnknown acc
       IrGcUnsupportedShape => B.encTagAt irAllocFallbackTags IrAllocGcTagUnsupported acc
+      IrGcMissingSummary => B.encTagAt irAllocFallbackTags IrAllocGcTagMissingSummary acc
+      IrGcSummaryMismatch => B.encTagAt irAllocFallbackTags IrAllocGcTagSummaryMismatch acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -590,6 +619,132 @@ decAllocFallbackTag IrAllocGcTagNoScope _ c = Just (IrGcNoScope, c)
 decAllocFallbackTag IrAllocGcTagEscapes _ c = Just (IrGcEscapesScope, c)
 decAllocFallbackTag IrAllocGcTagUnknown _ c = Just (IrGcUnknownCallee, c)
 decAllocFallbackTag IrAllocGcTagUnsupported _ c = Just (IrGcUnsupportedShape, c)
+decAllocFallbackTag IrAllocGcTagMissingSummary _ c = Just (IrGcMissingSummary, c)
+decAllocFallbackTag IrAllocGcTagSummaryMismatch _ c = Just (IrGcSummaryMismatch, c)
+
+-- ---------------------------------------------------------------
+-- 函数级 region / 分配摘要（接口哈希 / codec）
+-- ---------------------------------------------------------------
+encAllocResult : Int -> IrAllocResultSummary -> List String -> List String
+encAllocResult fuel result acc =
+  if fuel <= 0 then
+    acc
+  else
+    case result of
+      IrAllocResultConstructed => B.encTagAt irAllocResultTags IrAllocResultTagConstructed acc
+      IrAllocResultNotConstructed => B.encTagAt irAllocResultTags IrAllocResultTagNotConstructed acc
+
+decAllocResult : Int -> B.Cur -> Maybe (IrAllocResultSummary, B.Cur)
+decAllocResult fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irAllocResultTags tag of
+        Nothing => Nothing
+        Just rtag =>
+          case rtag of
+            IrAllocResultTagConstructed => Just (IrAllocResultConstructed, c1)
+            IrAllocResultTagNotConstructed => Just (IrAllocResultNotConstructed, c1))
+
+encRegionConstraint : Int -> IrAllocRegionConstraint -> List String -> List String
+encRegionConstraint fuel constraint acc =
+  if fuel <= 0 then
+    acc
+  else
+    case constraint of
+      IrAllocRegionNone => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagNone acc
+      IrAllocRegionCallerActive => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagCallerActive acc
+
+decRegionConstraint : Int -> B.Cur -> Maybe (IrAllocRegionConstraint, B.Cur)
+decRegionConstraint fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irAllocRegionConstraintTags tag of
+        Nothing => Nothing
+        Just rtag =>
+          case rtag of
+            IrAllocRegionConstraintTagNone => Just (IrAllocRegionNone, c1)
+            IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1))
+
+encAllocClass : Int -> IrAllocClass -> List String -> List String
+encAllocClass fuel cls acc =
+  if fuel <= 0 then
+    acc
+  else
+    case cls of
+      IrAllocClassConstructor => B.encTagAt irAllocClassTags IrAllocClassTagConstructor acc
+      IrAllocClassClosureEnv => B.encTagAt irAllocClassTags IrAllocClassTagClosureEnv acc
+      IrAllocClassRuntimeString => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeString acc
+
+decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
+decAllocClass fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irAllocClassTags tag of
+        Nothing => Nothing
+        Just ctag =>
+          case ctag of
+            IrAllocClassTagConstructor => Just (IrAllocClassConstructor, c1)
+            IrAllocClassTagClosureEnv => Just (IrAllocClassClosureEnv, c1)
+            IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1))
+
+encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
+encAllocFunctionSummary fuel s acc =
+  if fuel <= 0 then
+    acc
+  else
+    B.encStr
+      s.iafsName
+      (B.encInt s.iafsRuntimeArity
+        (encAllocResult (fuel - 1) s.iafsResult
+          (B.encList B.encInt s.iafsParamSharing
+            (encRegionConstraint (fuel - 1) s.iafsRegionConstraint
+              (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses acc)))))
+
+decAllocFunctionSummary : Int -> B.Cur -> Maybe (IrAllocFunctionSummary, B.Cur)
+decAllocFunctionSummary fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decStr (fuel - 1) c) (\name, c1 =>
+      B.thenPair (B.decInt (fuel - 1) c1) (\arity, c2 =>
+        B.thenPair (decAllocResult (fuel - 1) c2) (\result, c3 =>
+          B.thenPair (B.decList B.decInt (fuel - 1) c3) (\sharing, c4 =>
+            B.thenPair (decRegionConstraint (fuel - 1) c4) (\constraint, c5 =>
+              B.thenPair (B.decList decAllocClass (fuel - 1) c5) (\classes, c6 =>
+                Just (IrAllocFunctionSummary name arity result sharing constraint classes, c6)))))))
+
+encAllocModuleSummary : Int -> IrAllocModuleSummary -> List String -> List String
+encAllocModuleSummary fuel s acc =
+  if fuel <= 0 then
+    acc
+  else
+    B.encInt
+      s.iamsVersion
+      (B.encList (encAllocFunctionSummary (fuel - 1)) s.iamsFunctions acc)
+
+decAllocModuleSummary : Int -> B.Cur -> Maybe (IrAllocModuleSummary, B.Cur)
+decAllocModuleSummary fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decInt (fuel - 1) c) (\version, c1 =>
+      B.thenPair (B.decList decAllocFunctionSummary (fuel - 1) c1) (\funcs, c2 =>
+        Just (IrAllocModuleSummary version funcs, c2)))
+
+export encodeAllocModuleSummary : IrAllocModuleSummary -> String
+encodeAllocModuleSummary s = B.encTop (\x, acc => encAllocModuleSummary irEncoderFuel x acc) s
+
+export decodeAllocModuleSummaryComplete : String -> Maybe IrAllocModuleSummary
+decodeAllocModuleSummaryComplete s =
+  case decAllocModuleSummary (strLength s) (B.curOf s) of
+    Nothing => Nothing
+    Just (summary, rest) => if B.curAtEnd rest then Just summary else Nothing
 
 decIrAllocPlaced : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrAllocPlaced fuel c =

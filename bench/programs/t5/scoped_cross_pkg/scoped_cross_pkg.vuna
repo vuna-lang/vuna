@@ -1,0 +1,21 @@
+import Base
+import Base.Effect.St
+import CrossPkg.Helper
+
+-- 每轮进入新作用域，经另一包的接口调用返回新构 record 的 helper 并立即消费；
+-- 应凭接口里的函数级分配摘要走调用方目的地 region，稳态不产生 GC 分配。
+
+step : Int -> Int -> Int
+step n acc =
+  if n <= 0 then
+    acc
+  else
+    let
+      k = withSTPure (\_ =>
+        let
+          p = mkPair n 1
+        in consumePair p)
+    in step (n - 1) (acc + k)
+
+main : Int
+main = step 10000 0
