@@ -14,7 +14,6 @@ import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Driver.Cache
 import Compiler.Elab.Derive
