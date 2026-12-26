@@ -12,6 +12,7 @@
 
 import Base
 import Compiler.Common.EffectCompat
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.SkipDir
@@ -216,16 +217,16 @@ codeValue part =
 
 -- | 内部：保序去重（同一个码保留第一次出现的路径）。
 firstWins : List (String, String) -> List (String, String)
-firstWins pairs = firstWinsGo pairs []
+firstWins pairs = firstWinsGo pairs NameSet.empty
 
 -- | 内部：`firstWins` 的累积实现。
-firstWinsGo : List (String, String) -> List String -> List (String, String)
+firstWinsGo : List (String, String) -> NameSet.NameSet -> List (String, String)
 firstWinsGo [] _ = []
 firstWinsGo ((code, path) :: rest) seen =
-  if memName code seen then
+  if NameSet.member code seen then
     firstWinsGo rest seen
   else
-    (code, path) :: firstWinsGo rest (code :: seen)
+    (code, path) :: firstWinsGo rest (NameSet.insert code seen)
 
 -- | 内部：按顺序找第一个命中的目录。
 firstDiagExample : List String -> String ->{fs} (Maybe String)

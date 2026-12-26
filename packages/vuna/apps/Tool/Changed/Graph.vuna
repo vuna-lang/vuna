@@ -7,6 +7,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Manifest as Manifest
 import Compiler.Frontend.Packages.Pkg as Pkg
 import Apps.Tool.Changed.Model
@@ -28,9 +29,13 @@ nodeOf root pkg =
   PkgNode
     (Pkg.packageName pkg)
     (relDir root pkg.packageDir)
-    (nubNames (map Pkg.packageName pkg.packageDependencies))
-    (nubNames (map Manifest.depAliasOf pkg.packageAppDependencies))
-    (nubNames (map Manifest.depAliasOf pkg.packageTestDependencies))
+    (dedupeNames (map Pkg.packageName pkg.packageDependencies))
+    (dedupeNames (map Manifest.depAliasOf pkg.packageAppDependencies))
+    (dedupeNames (map Manifest.depAliasOf pkg.packageTestDependencies))
+
+-- | 内部：保序去重（保留最后出现位置，与旧 `nubNames` 同序）。
+dedupeNames : List String -> List String
+dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
 
 -- | 内部：把绝对包目录改写成相对仓库根。
 relDir : String -> String -> String

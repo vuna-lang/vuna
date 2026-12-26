@@ -7,6 +7,7 @@ import Base
 import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Code
 import Apps.Tool.Changed.Graph
@@ -67,16 +68,16 @@ computeChanged root base =
               appPkgs = pkgsWith CApp changes
               testPkgs = pkgsWith CTest changes
               libImpacted = impactedOf pnLibDepsOf nodes libPkgs
-              appImpacted = nubNames $ append appPkgs $ oneHopOf pnAppDepsOf nodes libImpacted
+              appImpacted = dedupeNames $ append appPkgs $ oneHopOf pnAppDepsOf nodes libImpacted
               testImpacted = oneHopOf pnTestDepsOf nodes libImpacted
-              impacted = nubNames $ append libImpacted $ append appImpacted $ append testPkgs testImpacted
-              changedPkgs = nubNames $ append libPkgs $ append appPkgs testPkgs
+              impacted = dedupeNames $ append libImpacted $ append appImpacted $ append testPkgs testImpacted
+              changedPkgs = dedupeNames $ append libPkgs $ append appPkgs testPkgs
               toolSet = namesUnderDir nodes "packages/tools/"
               side = sideOf toolSet changedPkgs
-              codeDirs = dirsOf nodes $ nubNames $ append libImpacted appImpacted
-              seedDirs = dirsOf nodes $ nubNames $ append libPkgs appPkgs
+              codeDirs = dirsOf nodes $ dedupeNames $ append libImpacted appImpacted
+              seedDirs = dirsOf nodes $ dedupeNames $ append libPkgs appPkgs
               testDirs = dirsOf nodes testImpacted
-              kinds = nubNames (map kindOfChange changes)
+              kinds = dedupeNames (map kindOfChange changes)
               areas = areasOf changes
             in OkC $ ChangedResult kinds areas libPkgs appPkgs testPkgs libImpacted appImpacted testImpacted impacted side codeDirs seedDirs testDirs changes
 
@@ -86,7 +87,8 @@ sideOf : List String -> List String -> ChangeSide
 sideOf _ [] = SideCompiler
 sideOf toolSet changed =
   let
-    sides = map (\name => if memName name toolSet then SideTools else SideCompiler) changed
+    toolNames = NameSet.fromFoldable toolSet
+    sides = map (\name => if NameSet.member name toolNames then SideTools else SideCompiler) changed
   in if allSides SideCompiler sides then
     SideCompiler
   else if allSides SideTools sides then
@@ -191,7 +193,11 @@ readNew root path =
 
 -- | 某类别下的包名（去重）。
 export pkgsWith : ChangeKind -> List FileChange -> List String
-pkgsWith kind changes = nubNames (mapMaybe (pkgIfKind kind) changes)
+pkgsWith kind changes = dedupeNames (mapMaybe (pkgIfKind kind) changes)
+
+-- | 内部：保序去重（保留最后出现位置，与旧 `nubNames` 同序）。
+dedupeNames : List String -> List String
+dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
 
 -- | 内部：类别名字。
 kindOfChange : FileChange -> String
@@ -203,7 +209,7 @@ pkgIfKind kind c = if kindEq c.fcKind kind && c.fcPkg /= "" then Just c.fcPkg el
 
 -- | 包名 → 包目录（case owner 用目录名）。
 export dirsOf : List PkgNode -> List String -> List String
-dirsOf nodes names = nubNames (map (shortDir nodes) names)
+dirsOf nodes names = dedupeNames (map (shortDir nodes) names)
 
 -- | 内部：包名 → 短目录名。
 shortDir : List PkgNode -> String -> String

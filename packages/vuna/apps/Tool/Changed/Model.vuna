@@ -4,6 +4,8 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 
 -- | 改动类别（闭合集合）。
 export data ChangeKind(..) : Type where
@@ -154,70 +156,89 @@ relOf dir path =
   else
     ""
 
+-- | 保序去重：重复名字保留最后一次出现的位置（与 `nubNames` 同序）。
+dedupeNames : List String -> List String
+dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
+
 -- | 从种子出发，沿指定依赖边做「依赖 → 依赖方」反向闭包。`seeds` 自身也在结果里。
 export impactedOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
 impactedOf depsOf nodes seeds =
   let
-    direct = filter (usesDeps depsOf seeds) nodes
+    seedSet = NameSet.fromFoldable seeds
+    direct = filter (\n => usesDepsSet depsOf seedSet n) nodes
     next = map nameOfNode direct
   in if next == ([] : List String) then
-    nubNames seeds
+    dedupeNames seeds
   else
-    go depsOf (natToInt (length nodes) + 1) nodes next $ nubNames $ append seeds next
+    let
+      start = dedupeNames (append seeds next)
+    in go depsOf (natToInt (length nodes) + 1) nodes (NameSet.fromFoldable next) (NameSet.fromFoldable start) start
 
 -- | 沿依赖边做正向闭包（依赖优先），`seeds` 自身也在结果里。
 export closureOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
 closureOf depsOf nodes seeds =
   let
+    depsIndex = NameIndex.fromFoldable (map (\n => (nameOfNode n, depsOf n)) nodes)
     start =
-      nubNames $ append seeds $ nubNames $ concatMap (\name => depsByName depsOf nodes name) seeds
-  in closureStep (natToInt (length nodes) + 1) depsOf nodes start start
+      dedupeNames (append seeds (dedupeNames (concatMap (\name => depsByName depsIndex name) seeds)))
+  in closureStep (natToInt (length nodes) + 1) depsIndex nodes start start
 
 -- | 内部：闭包的不动点迭代；`fuel` 以节点数为上界。
-closureStep : Int -> (PkgNode -> List String) -> List PkgNode -> List String -> List String -> List String
-closureStep fuel depsOf nodes frontier acc =
+closureStep : Int -> NameIndex.NameIndex (List String) -> List PkgNode -> List String -> List String -> List String
+closureStep fuel depsIndex nodes frontier acc =
   if fuel <= 0 then
     acc
   else
     let
-      next = nubNames (concatMap (\name => depsByName depsOf nodes name) frontier)
-    in if next == ([] : List String) then acc else closureStep (fuel - 1) depsOf nodes next $ nubNames $ append acc next
+      next = dedupeNames (concatMap (\name => depsByName depsIndex name) frontier)
+    in if next == ([] : List String) then acc else closureStep (fuel - 1) depsIndex nodes next (dedupeNames (append acc next))
 
 -- | 内部：按名字取节点的依赖边（节点不存在时为空）。
-depsByName : (PkgNode -> List String) -> List PkgNode -> String -> List String
-depsByName depsOf nodes name =
-  case findNode name nodes of
+depsByName : NameIndex.NameIndex (List String) -> String -> List String
+depsByName depsIndex name =
+  case NameIndex.lookup name depsIndex of
     Nothing => []
-    Just n => depsOf n
-
--- | 内部：按名字找节点。
-findNode : String -> List PkgNode -> Maybe PkgNode
-findNode _ [] = Nothing
-findNode name (n :: rest) = if n.pnName == name then Just n else findNode name rest
+    Just deps => deps
 
 -- | 只走一跳：直接依赖 `seeds` 的包（不含 seeds 自身）。
 export oneHopOf : (PkgNode -> List String) -> List PkgNode -> List String -> List String
-oneHopOf depsOf nodes seeds = nubNames $ map nameOfNode $ filter (usesDeps depsOf seeds) nodes
+oneHopOf depsOf nodes seeds =
+  let
+    seedSet = NameSet.fromFoldable seeds
+    hits = filter (\n => usesDepsSet depsOf seedSet n) nodes
+  in dedupeNames (map nameOfNode hits)
 
 -- | 内部：闭包不动点迭代；`fuel` 以节点数为上界。
-go : (PkgNode -> List String) -> Int -> List PkgNode -> List String -> List String -> List String
-go depsOf fuel nodes frontier acc =
+go : (PkgNode -> List String) -> Int -> List PkgNode -> NameSet.NameSet -> NameSet.NameSet -> List String -> List String
+go depsOf fuel nodes frontier seen acc =
   if fuel <= 0 then
     acc
   else
     let
-      direct = filter (candidate depsOf acc frontier) nodes
+      direct = filter (candidate depsOf frontier seen) nodes
       next = map nameOfNode direct
-    in if next == ([] : List String) then acc else go depsOf (fuel - 1) nodes next (append acc next)
+    in if next == ([] : List String) then
+      acc
+    else
+      let
+        nextSet = NameSet.fromFoldable next
+      in go depsOf (fuel - 1) nodes nextSet (NameSet.append seen nextSet) (append acc next)
 
 -- | 内部：节点的名字。
 nameOfNode : PkgNode -> String
 nameOfNode n = n.pnName
 
 -- | 内部：节点是否直接依赖给定集合中的任意一个。
-usesDeps : (PkgNode -> List String) -> List String -> PkgNode -> Bool
-usesDeps depsOf frontier n = anyMem frontier (depsOf n)
+usesDepsSet : (PkgNode -> List String) -> NameSet.NameSet -> PkgNode -> Bool
+usesDepsSet depsOf frontier n = anyInSet frontier (depsOf n)
+
+-- | 内部：列表里是否有元素属于给定集合。
+anyInSet : NameSet.NameSet -> List String -> Bool
+anyInSet _ [] = False
+anyInSet frontier (x :: rest) =
+  if NameSet.member x frontier then True else anyInSet frontier rest
 
 -- | 内部：尚未进入闭包、且直接依赖 frontier 的节点。
-candidate : (PkgNode -> List String) -> List String -> List String -> PkgNode -> Bool
-candidate depsOf acc frontier n = not (memName (nameOfNode n) acc) && usesDeps depsOf frontier n
+candidate : (PkgNode -> List String) -> NameSet.NameSet -> NameSet.NameSet -> PkgNode -> Bool
+candidate depsOf frontier seen n =
+  not (NameSet.member (nameOfNode n) seen) && usesDepsSet depsOf frontier n
