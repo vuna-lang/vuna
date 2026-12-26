@@ -17,6 +17,7 @@ import Test.Env
 import Test.Expect
 import Test.Project
 import Test.Report
+import qualified Test.SelectorSet as SelectorSet
 import Test.Schedule
 
 -- | 取环境变量，未设置或为空串时给 `Nothing`。
@@ -52,10 +53,12 @@ defaultOpts = EngineOpts [] [] [] [] [] 1 False False
 -- | 按成本层选择。
 export selectCosts : List String -> CaseSet -> CaseSet
 selectCosts costs p =
-  if listEmpty costs then
+  let
+    selected = SelectorSet.fromFoldable costs
+  in if SelectorSet.isEmpty selected then
     p
   else
-    { p | projectCases = filter (\c => memName (caseCostOf c) costs) p.projectCases }
+    { p | projectCases = filter (\c => SelectorSet.member (caseCostOf c) selected) p.projectCases }
 
 -- | 按矩阵分类选择（`--matrix layer:pure` 命中 `layer:` 标签，其余命中 `matrix:` 标签）。
 export selectMatrices : List String -> CaseSet -> CaseSet
