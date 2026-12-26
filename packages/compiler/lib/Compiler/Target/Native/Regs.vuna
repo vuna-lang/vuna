@@ -467,7 +467,7 @@ slotCountOf counts off =
     Nothing => 0
 
 accessesSlot : Int -> Instr -> Bool
-accessesSlot off i = IntSet.member off (IntSet.fromFoldable (instrSlotOffs i))
+accessesSlot off i = List.mem off (instrSlotOffs i)
 
 findSlotLoad : Int -> List Instr -> Maybe (List Instr, Reg, List Instr)
 findSlotLoad off (i :: rest) =
