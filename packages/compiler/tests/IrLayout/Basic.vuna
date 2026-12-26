@@ -118,6 +118,15 @@ recDecl =
 variantDecl : IrTyDecl
 variantDecl = IrVariantDecl "Choice" 0 [("A", []), ("B", [IrTyInt])]
 
+ptrVariantDecl : IrTyDecl
+ptrVariantDecl = IrVariantDecl "ChoiceP" 0 [("A", []), ("B", [IrTyStr]), ("C", [IrTyInt, IrTyStr])]
+
+recursiveVariantDecl : IrTyDecl
+recursiveVariantDecl = IrVariantDecl "RList" 1 [("RNil", []), ("RCons", [IrTyVar 0, IrTyData "RList" [IrTyVar 0]])]
+
+closureVariantDecl : IrTyDecl
+closureVariantDecl = IrVariantDecl "ClosureChoice" 0 [("CA", []), ("CB", [IrTyArrow emptyIrRow IrTyInt IrTyInt])]
+
 enumDecl : IrTyDecl
 enumDecl = IrVariantDecl "Color" 0 [("Red", []), ("Green", []), ("Blue", [])]
 
@@ -151,9 +160,12 @@ sameFallback Layout.IrFallbackClosureField Layout.IrFallbackClosureField = True
 sameFallback Layout.IrFallbackRecursive Layout.IrFallbackRecursive = True
 sameFallback Layout.IrFallbackDepth Layout.IrFallbackDepth = True
 sameFallback Layout.IrFallbackEmptyProduct Layout.IrFallbackEmptyProduct = True
+sameFallback Layout.IrFallbackEmptySum Layout.IrFallbackEmptySum = True
 sameFallback Layout.IrFallbackUnknownFamily Layout.IrFallbackUnknownFamily = True
 sameFallback (Layout.IrFallbackField i r) (Layout.IrFallbackField j s) =
   i == j && sameFallback r s
+sameFallback (Layout.IrFallbackCtorField i c r) (Layout.IrFallbackCtorField j d s) =
+  i == j && c == d && sameFallback r s
 sameFallback _ _ = False
 
 -- | @name primitive-and-pointer
@@ -390,3 +402,146 @@ case_geometry_validation () =
     _ = checkCase "reject-unaligned" (not (Layout.irElemWellFormed (Layout.IrElemInline badProduct))) "misaligned field offset rejected"
     _ = checkCase "accept-fallback" (Layout.irElemWellFormed (Layout.IrElemFallback Layout.IrFallbackClosureField)) "fallback is explicit valid layout"
   in MkUnit
+
+-- | @name flat-sum-layout
+export case_flat_sum : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_flat_sum () =
+  let
+    decls = ([pointDecl, innerDecl, pairDecl, variantDecl, ptrVariantDecl, recursiveVariantDecl, closureVariantDecl, enumDecl] : List IrTyDecl)
+    choice = Layout.irFlatLayoutOfTy decls (Just (IrTyData "Choice" []))
+    ptrSum = Layout.irFlatLayoutOfTy decls (Just (IrTyData "ChoiceP" []))
+    color = Layout.irFlatLayoutOfTy decls (Just (IrTyData "Color" []))
+    rlist = Layout.irFlatLayoutOfTy decls (Just (IrTyData "RList" [IrTyInt]))
+    closureSum = Layout.irFlatLayoutOfTy decls (Just (IrTyData "ClosureChoice" []))
+    inner = Layout.irFlatLayoutOfTy decls (Just innerTy)
+    _ = checkCase "choice-sum" (choiceSumOk choice) "Choice has tag + max payload; B field at payload 8; leaf"
+    _ = checkCase "choice-ptr-map" (ptrSumOk ptrSum) "ChoiceP per-ctor pointer maps and max payload"
+    _ = checkCase "enum-sum" (enumSumOk color) "nullary-only sum is tag-only leaf layout"
+    _ = checkCase "flat-ptr-product" (Layout.irElemFlat inner && not (Layout.irElemLeaf inner) && Layout.irElemPtrOffsets inner == ([0] : List Int)) "flat product with pointer field keeps ptr slot"
+    _ = checkCase "recursive-sum-fallback" (recursiveSumFallbackOk rlist) "recursive ctor field falls back with ctor/field context"
+    _ = checkCase "closure-sum-fallback" (closureSumFallbackOk closureSum) "closure ctor field falls back with ctor/field context"
+    _ = checkCase "boundary-sum" (isBoundaryInlineSum choice) "sum has inline-sum boundary"
+  in MkUnit
+
+sumOfLayout : Layout.IrElemLayout -> Maybe Layout.IrSumLayout
+sumOfLayout (Layout.IrElemSum s) = Just s
+sumOfLayout _ = Nothing
+
+choiceSumOk : Layout.IrElemLayout -> Bool
+choiceSumOk e =
+  case sumOfLayout e of
+    Nothing => False
+    Just s =>
+      s.irSumFamily == "Choice"
+        && s.irSumTagOffset == 0
+        && s.irSumPayloadOffset == 8
+        && s.irSumPayloadSize == 8
+        && s.irSumSize == 16
+        && s.irSumAlign == 8
+        && s.irSumStride == 16
+        && s.irSumLeaf
+        && Layout.irElemLeaf e
+        && Layout.irElemFlat e
+        && Layout.irElemWellFormed e
+        && choiceCtorAOk s
+        && choiceCtorBOk s
+        && Layout.irElemPtrOffsets e == ([] : List Int)
+
+choiceCtorAOk : Layout.IrSumLayout -> Bool
+choiceCtorAOk s =
+  case Layout.irSumCtorByTag s 0 of
+    Nothing => False
+    Just c =>
+      c.irCtorName == "A"
+        && c.irCtorTag == 0
+        && c.irCtorPayload.irProductSize == 0
+        && c.irCtorPayload.irProductLeaf
+        && Layout.irSumCtorPtrOffsets s c == ([] : List Int)
+
+choiceCtorBOk : Layout.IrSumLayout -> Bool
+choiceCtorBOk s =
+  case Layout.irSumCtorByName s "B" of
+    Nothing => False
+    Just c =>
+      c.irCtorTag == 1
+        && c.irCtorPayload.irProductSize == 8
+        && Layout.irSumCtorFieldAtOffset s c 0 == Just 8
+        && Layout.irSumCtorPtrOffsets s c == ([] : List Int)
+
+ptrSumOk : Layout.IrElemLayout -> Bool
+ptrSumOk e =
+  case sumOfLayout e of
+    Nothing => False
+    Just s =>
+      s.irSumPayloadSize == 16
+        && s.irSumSize == 24
+        && s.irSumStride == 24
+        && not s.irSumLeaf
+        && Layout.irElemFlat e
+        && not (Layout.irElemLeaf e)
+        && Layout.irElemWellFormed e
+        && ptrSumCtorBOk s
+        && ptrSumCtorCOk s
+        && Layout.irElemPtrOffsets e == ([8, 16] : List Int)
+
+ptrSumCtorBOk : Layout.IrSumLayout -> Bool
+ptrSumCtorBOk s =
+  case Layout.irSumCtorByTag s 1 of
+    Nothing => False
+    Just c => c.irCtorName == "B" && Layout.irSumCtorPtrOffsets s c == ([8] : List Int)
+
+ptrSumCtorCOk : Layout.IrSumLayout -> Bool
+ptrSumCtorCOk s =
+  case Layout.irSumCtorByTag s 2 of
+    Nothing => False
+    Just c =>
+      c.irCtorName == "C"
+        && c.irCtorPayload.irProductSize == 16
+        && Layout.irSumCtorFieldAtOffset s c 0 == Just 8
+        && Layout.irSumCtorFieldAtOffset s c 1 == Just 16
+        && Layout.irSumCtorPtrOffsets s c == ([16] : List Int)
+
+enumSumOk : Layout.IrElemLayout -> Bool
+enumSumOk e =
+  case sumOfLayout e of
+    Nothing => False
+    Just s =>
+      s.irSumFamily == "Color"
+        && s.irSumPayloadSize == 0
+        && s.irSumSize == 8
+        && s.irSumStride == 8
+        && s.irSumLeaf
+        && Layout.irElemFlat e
+        && Layout.irElemLeaf e
+        && Layout.irElemWellFormed e
+        && irSumAllCtorTagsOk s
+
+irSumAllCtorTagsOk : Layout.IrSumLayout -> Bool
+irSumAllCtorTagsOk s =
+  case Layout.irSumCtorByTag s 0 of
+    Just c0 => c0.irCtorName == "Red" && case Layout.irSumCtorByTag s 1 of
+      Just c1 => c1.irCtorName == "Green" && case Layout.irSumCtorByTag s 2 of
+        Just c2 => c2.irCtorName == "Blue" && case Layout.irSumCtorByTag s 3 of
+          Nothing => True
+          Just _ => False
+        Nothing => False
+      Nothing => False
+    Nothing => False
+
+recursiveSumFallbackOk : Layout.IrElemLayout -> Bool
+recursiveSumFallbackOk e =
+  case fallbackOf e of
+    Just r => sameFallback r (Layout.IrFallbackCtorField 1 "RCons" (Layout.IrFallbackField 1 Layout.IrFallbackRecursive))
+    Nothing => False
+
+closureSumFallbackOk : Layout.IrElemLayout -> Bool
+closureSumFallbackOk e =
+  case fallbackOf e of
+    Just r => sameFallback r (Layout.IrFallbackCtorField 1 "CB" (Layout.IrFallbackField 0 Layout.IrFallbackClosureField))
+    Nothing => False
+
+isBoundaryInlineSum : Layout.IrElemLayout -> Bool
+isBoundaryInlineSum e =
+  case Layout.irElemBoundary e of
+    Layout.IrBoundaryInlineSum _ => True
+    _ => False

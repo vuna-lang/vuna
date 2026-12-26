@@ -44,10 +44,14 @@ export data IrLayoutFallback(..) : Type where
   IrFallbackDepth : IrLayoutFallback
   -- | 空积类型（不生成零步长布局）。
   IrFallbackEmptyProduct : IrLayoutFallback
+  -- | 空变体类型（没有构造子，无法生成 tag/payload 布局）。
+  IrFallbackEmptySum : IrLayoutFallback
   -- | 类型声明表里找不到该族。
   IrFallbackUnknownFamily : IrLayoutFallback
   -- | 积字段 `idx` 的失败原因（保留原因与字段位置）。
   IrFallbackField : Int -> IrLayoutFallback -> IrLayoutFallback
+  -- | 变体构造子 `tag`（名 `ctor`）的 payload 布局失败；内层保留字段/原因。
+  IrFallbackCtorField : Int -> String -> IrLayoutFallback -> IrLayoutFallback
 
 -- | 值的独立表示类别（`Ir.Kinds` 由它投影出 `IrKind`）。
 export data IrValueClass(..) : Type where
@@ -76,6 +80,8 @@ export data IrElemLayout(..) : Type where
   IrElemPtr : IrElemLayout
   -- | 闭合积的内联字段布局。
   IrElemInline : IrProductLayout -> IrElemLayout
+  -- | 多构造子 sum 的内联最大 union 布局（tag + 最大 payload）。
+  IrElemSum : IrSumLayout -> IrElemLayout
   -- | 显式回退到现有箱化/单字路径。
   IrElemFallback : IrLayoutFallback -> IrElemLayout
 
@@ -101,6 +107,24 @@ export record IrProductLayout(..) where
   -- | 不含任何指针槽，GC 可不扫描。
   irProductLeaf : Bool
 
+-- | 构造子的内联 payload 布局；字段偏移相对 payload 基址（tag 之后）。
+export record IrCtorLayout(..) where
+  irCtorName : String
+  irCtorTag : Int
+  irCtorPayload : IrProductLayout
+
+-- | 多构造子 sum 的最大 union 内联布局。
+export record IrSumLayout(..) where
+  irSumFamily : String
+  irSumCtors : List IrCtorLayout
+  irSumTagOffset : Int
+  irSumPayloadOffset : Int
+  irSumPayloadSize : Int
+  irSumSize : Int
+  irSumAlign : Int
+  irSumStride : Int
+  irSumLeaf : Bool
+
 -- | 一个运行时类型解析后的完整布局事实。
 export record IrTyLayout(..) where
   irTyValueClass : IrValueClass
@@ -113,6 +137,8 @@ export data IrElemBoundary(..) : Type where
   -- | 内联积：投影可按字段偏移融合；`get` 等边界按积布局递归物化为
   --   对应 `irProductFamily` 的箱化对象。
   IrBoundaryInline : IrProductLayout -> IrElemBoundary
+  -- | 内联 sum：边界按 tag 分派并物化为对应构造子对象。
+  IrBoundaryInlineSum : IrSumLayout -> IrElemBoundary
   -- | 显式回退：走现有箱化/单字路径。
   IrBoundaryFallback : IrLayoutFallback -> IrElemBoundary
 
@@ -172,24 +198,28 @@ export irElemSize : IrElemLayout -> Int
 irElemSize IrElemScalar = irWordBytes
 irElemSize IrElemPtr = irWordBytes
 irElemSize (IrElemInline p) = p.irProductSize
+irElemSize (IrElemSum s) = s.irSumSize
 irElemSize (IrElemFallback _) = irWordBytes
 
 export irElemAlign : IrElemLayout -> Int
 irElemAlign IrElemScalar = irWordBytes
 irElemAlign IrElemPtr = irWordBytes
 irElemAlign (IrElemInline p) = p.irProductAlign
+irElemAlign (IrElemSum s) = s.irSumAlign
 irElemAlign (IrElemFallback _) = irWordBytes
 
 export irElemStride : IrElemLayout -> Int
 irElemStride IrElemScalar = irWordBytes
 irElemStride IrElemPtr = irWordBytes
 irElemStride (IrElemInline p) = p.irProductStride
+irElemStride (IrElemSum s) = s.irSumStride
 irElemStride (IrElemFallback _) = irWordBytes
 
 export irElemPtrOffsets : IrElemLayout -> List Int
 irElemPtrOffsets IrElemScalar = []
 irElemPtrOffsets IrElemPtr = [0]
 irElemPtrOffsets (IrElemInline p) = p.irProductPtrOffsets
+irElemPtrOffsets (IrElemSum s) = irSumAllPtrOffsets s
 -- 未知/回退槽保守按指针处理，不标 leaf。
 irElemPtrOffsets (IrElemFallback _) = [0]
 
@@ -197,13 +227,32 @@ export irElemLeaf : IrElemLayout -> Bool
 irElemLeaf IrElemScalar = True
 irElemLeaf IrElemPtr = False
 irElemLeaf (IrElemInline p) = p.irProductLeaf
+irElemLeaf (IrElemSum s) = s.irSumLeaf
 irElemLeaf (IrElemFallback _) = False
+
+-- | 是否为静态有限 flat 内联布局（无 fallback）；pointer 字段本身是 flat 的
+--   一字节槽，不代表它指向的目标也可内联。
+export irElemFlat : IrElemLayout -> Bool
+irElemFlat IrElemScalar = True
+irElemFlat IrElemPtr = True
+irElemFlat (IrElemInline p) = irFieldsFlat p.irProductFields
+irElemFlat (IrElemSum s) = irCtorsFlat s.irSumCtors
+irElemFlat (IrElemFallback _) = False
+
+irFieldsFlat : List IrFieldLayout -> Bool
+irFieldsFlat [] = True
+irFieldsFlat (f :: rest) = irElemFlat f.irFieldElem && irFieldsFlat rest
+
+irCtorsFlat : List IrCtorLayout -> Bool
+irCtorsFlat [] = True
+irCtorsFlat (c :: rest) = irFieldsFlat c.irCtorPayload.irProductFields && irCtorsFlat rest
 
 -- | 边界契约类别。
 export irElemBoundary : IrElemLayout -> IrElemBoundary
 irElemBoundary IrElemScalar = IrBoundaryWord
 irElemBoundary IrElemPtr = IrBoundaryWord
 irElemBoundary (IrElemInline p) = IrBoundaryInline p
+irElemBoundary (IrElemSum s) = IrBoundaryInlineSum s
 irElemBoundary (IrElemFallback r) = IrBoundaryFallback r
 
 -- | 按字段名查直接字段布局。
@@ -238,6 +287,65 @@ irElemFieldPathGo layout (name :: rest) base =
       else
         irElemFieldPathGo f.irFieldElem rest (base + f.irFieldOffset)
 
+-- ---------------------------------------------------------------
+-- 内联 sum：tag 相关构造子/字段/指针图查询
+-- ---------------------------------------------------------------
+export irSumCtorByTag : IrSumLayout -> Int -> Maybe IrCtorLayout
+irSumCtorByTag s tag = irSumCtorByTagGo s.irSumCtors tag
+
+irSumCtorByTagGo : List IrCtorLayout -> Int -> Maybe IrCtorLayout
+irSumCtorByTagGo [] _ = Nothing
+irSumCtorByTagGo (c :: rest) tag =
+  if c.irCtorTag == tag then Just c else irSumCtorByTagGo rest tag
+
+export irSumCtorByName : IrSumLayout -> String -> Maybe IrCtorLayout
+irSumCtorByName s name = irSumCtorByNameGo s.irSumCtors name
+
+irSumCtorByNameGo : List IrCtorLayout -> String -> Maybe IrCtorLayout
+irSumCtorByNameGo [] _ = Nothing
+irSumCtorByNameGo (c :: rest) name =
+  if c.irCtorName == name then Just c else irSumCtorByNameGo rest name
+
+irFieldAt : Int -> List IrFieldLayout -> Maybe IrFieldLayout
+irFieldAt _ [] = Nothing
+irFieldAt i (f :: rest) = if i <= 0 then Just f else irFieldAt (i - 1) rest
+
+export irCtorFieldAt : IrCtorLayout -> Int -> Maybe IrFieldLayout
+irCtorFieldAt c i = irFieldAt i c.irCtorPayload.irProductFields
+
+export irCtorField : IrCtorLayout -> String -> Maybe IrFieldLayout
+irCtorField c name = irFieldNamed name c.irCtorPayload.irProductFields
+
+-- | 字段在完整内联 sum 元素中的绝对偏移（含 payload offset）。
+export irSumCtorFieldOffset : IrSumLayout -> IrCtorLayout -> String -> Maybe Int
+irSumCtorFieldOffset s c name =
+  case irCtorField c name of
+    Nothing => Nothing
+    Just f => Just (s.irSumPayloadOffset + f.irFieldOffset)
+
+-- | 按位置查询字段在完整内联 sum 元素中的绝对偏移。
+export irSumCtorFieldAtOffset : IrSumLayout -> IrCtorLayout -> Int -> Maybe Int
+irSumCtorFieldAtOffset s c i =
+  case irCtorFieldAt c i of
+    Nothing => Nothing
+    Just f => Just (s.irSumPayloadOffset + f.irFieldOffset)
+
+-- | 指定构造子实际占用的指针槽（元素基址相对偏移，tag 决定）。
+export irSumCtorPtrOffsets : IrSumLayout -> IrCtorLayout -> List Int
+irSumCtorPtrOffsets s c =
+  map (\o => s.irSumPayloadOffset + o) c.irCtorPayload.irProductPtrOffsets
+
+-- | 所有构造子可能使用的指针槽并集（保守扫描；写/切换时未用槽必须零化）。
+irSumAllPtrOffsets : IrSumLayout -> List Int
+irSumAllPtrOffsets s = irSumAllPtrOffsetsGo s.irSumPayloadOffset s.irSumCtors
+
+irSumAllPtrOffsetsGo : Int -> List IrCtorLayout -> List Int
+irSumAllPtrOffsetsGo _ [] = []
+irSumAllPtrOffsetsGo payloadOffset (c :: rest) =
+  append
+    (map (\o => payloadOffset + o) c.irCtorPayload.irProductPtrOffsets)
+    (irSumAllPtrOffsetsGo payloadOffset rest)
+
 -- | 布局几何自洽检查（校验与测试用）：偏移对齐、无重叠、指针槽在界内、
 --   stride 与 leaf 与字段一致。
 export irElemWellFormed : IrElemLayout -> Bool
@@ -245,6 +353,7 @@ irElemWellFormed IrElemScalar = True
 irElemWellFormed IrElemPtr = True
 irElemWellFormed (IrElemFallback _) = True
 irElemWellFormed (IrElemInline p) = irProductWellFormed p
+irElemWellFormed (IrElemSum s) = irSumWellFormed s
 
 irProductWellFormed : IrProductLayout -> Bool
 irProductWellFormed p =
@@ -289,11 +398,55 @@ irPtrOffsetsWellFormed [] _ = True
 irPtrOffsetsWellFormed (o :: rest) size =
   o >= 0 && o + irWordBytes <= size && irPtrOffsetsWellFormed rest size
 
+irSumWellFormed : IrSumLayout -> Bool
+irSumWellFormed s =
+  let
+    ctors = s.irSumCtors
+    align = s.irSumAlign
+    size = s.irSumSize
+    stride = s.irSumStride
+    payloadOffset = s.irSumPayloadOffset
+    payloadSize = s.irSumPayloadSize
+  in not (irListEmpty ctors)
+      && s.irSumTagOffset == 0
+      && payloadOffset >= s.irSumTagOffset + irWordBytes
+      && payloadOffset / irWordBytes * irWordBytes == payloadOffset
+      && align >= irWordBytes
+      && payloadSize >= 0
+      && size == payloadOffset + payloadSize
+      && stride == irAlignUp size align
+      && irCtorsWellFormed ctors 0 payloadSize align
+      && irPtrOffsetsWellFormed (irSumAllPtrOffsets s) size
+      && s.irSumLeaf == irListEmpty (irSumAllPtrOffsets s)
+
+irCtorsWellFormed : List IrCtorLayout -> Int -> Int -> Int -> Bool
+irCtorsWellFormed [] _ _ _ = True
+irCtorsWellFormed (c :: rest) expectedTag maxPayload sumAlign =
+  let p = c.irCtorPayload
+  in c.irCtorTag == expectedTag
+      && irProductWellFormed p
+      && p.irProductSize <= maxPayload
+      && p.irProductAlign <= sumAlign
+      && irCtorsWellFormed rest (expectedTag + 1) maxPayload sumAlign
+
 -- ---------------------------------------------------------------
 -- 类型解析（值与元素布局同一次遍历）
 -- ---------------------------------------------------------------
+data IrLayoutMode : Type where
+  IrLayoutBoxed : IrLayoutMode
+  IrLayoutFlat : IrLayoutMode
+
 export irTyLayoutOf : List IrTyDecl -> Maybe IrTy -> IrTyLayout
-irTyLayoutOf decls mty = irTyLayoutFuel 64 decls [] mty
+irTyLayoutOf decls mty = irTyLayoutModeFuel IrLayoutBoxed 64 decls [] mty
+
+-- | 新内联存储（`Mut`/内联容器）使用的 flat 布局：variant 是 max-union
+--   inline sum，递归/闭包/未知类型显式 fallback。旧 boxed ABI 仍走
+--   `irTyLayoutOf`，两个查询共用同一套几何构建器。
+export irFlatTyLayoutOf : List IrTyDecl -> Maybe IrTy -> IrTyLayout
+irFlatTyLayoutOf decls mty = irTyLayoutModeFuel IrLayoutFlat 64 decls [] mty
+
+export irFlatLayoutOfTy : List IrTyDecl -> Maybe IrTy -> IrElemLayout
+irFlatLayoutOfTy decls mty = (irFlatTyLayoutOf decls mty).irTyElemLayout
 
 export irElemLayoutOfTy : List IrTyDecl -> Maybe IrTy -> IrElemLayout
 irElemLayoutOfTy decls mty = (irTyLayoutOf decls mty).irTyElemLayout
@@ -307,17 +460,17 @@ irValueClassOfTy decls mty = (irTyLayoutOf decls mty).irTyValueClass
 mkTyLayout : IrValueClass -> IrElemLayout -> IrTyLayout
 mkTyLayout cls elem = IrTyLayout cls elem
 
-irTyLayoutFuel : Int -> List IrTyDecl -> List IrTy -> Maybe IrTy -> IrTyLayout
-irTyLayoutFuel fuel decls seen mty =
+irTyLayoutModeFuel : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> Maybe IrTy -> IrTyLayout
+irTyLayoutModeFuel mode fuel decls seen mty =
   if fuel <= 0 then
     mkTyLayout IrVMissing (IrElemFallback IrFallbackDepth)
   else
     case mty of
       Nothing => mkTyLayout IrVMissing (IrElemFallback IrFallbackMissing)
-      Just ty => irTyLayoutGo (fuel - 1) decls seen ty
+      Just ty => irTyLayoutModeGo mode (fuel - 1) decls seen ty
 
-irTyLayoutGo : Int -> List IrTyDecl -> List IrTy -> IrTy -> IrTyLayout
-irTyLayoutGo fuel decls seen ty =
+irTyLayoutModeGo : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> IrTy -> IrTyLayout
+irTyLayoutModeGo mode fuel decls seen ty =
   case ty of
     IrTyInt => mkTyLayout IrVInt IrElemScalar
     IrTyBool => mkTyLayout IrVBool IrElemScalar
@@ -333,34 +486,44 @@ irTyLayoutGo fuel decls seen ty =
       case Family.irDeclOf fam decls of
         Nothing => mkTyLayout IrVRef (IrElemFallback IrFallbackUnknownFamily)
         Just (IrVariantDecl _ _ ctors) =>
-          if Family.irCtorsAllNullary ctors then
-            mkTyLayout IrVEnum IrElemScalar
-          else
-            mkTyLayout IrVVariant IrElemPtr
+          let cls = if Family.irCtorsAllNullary ctors then IrVEnum else IrVVariant
+          in case mode of
+               IrLayoutBoxed =>
+                 if Family.irCtorsAllNullary ctors then
+                   mkTyLayout IrVEnum IrElemScalar
+                 else
+                   mkTyLayout IrVVariant IrElemPtr
+               IrLayoutFlat =>
+                 if irSeenHas 16 (IrTyData fam args) seen then
+                   mkTyLayout cls (IrElemFallback IrFallbackRecursive)
+                 else if fuel <= 0 then
+                   mkTyLayout cls (IrElemFallback IrFallbackDepth)
+                 else
+                   irSumTyLayout mode fuel decls ((IrTyData fam args) :: seen) fam args ctors
         Just (IrUnboxedDecl _ _ fieldTy) =>
           if irSeenHas 16 (IrTyData fam args) seen then
             mkTyLayout IrVRef (IrElemFallback IrFallbackRecursive)
           else if fuel <= 0 then
             mkTyLayout IrVMissing (IrElemFallback IrFallbackDepth)
           else
-            irTyLayoutGo (fuel - 1) decls ((IrTyData fam args) :: seen) (irTySubstVars args fieldTy)
+            irTyLayoutModeGo mode (fuel - 1) decls ((IrTyData fam args) :: seen) (irTySubstVars args fieldTy)
         Just (IrRecordDecl@{ fields, tys, .. }) =>
           if irSeenHas 16 (IrTyData fam args) seen then
             mkTyLayout IrVProduct (IrElemFallback IrFallbackRecursive)
           else if fuel <= 0 then
             mkTyLayout IrVProduct (IrElemFallback IrFallbackDepth)
           else
-            irProductTyLayout fuel decls ((IrTyData fam args) :: seen) fam args fields tys
+            irProductTyLayout mode fuel decls ((IrTyData fam args) :: seen) fam args fields tys
 
-irProductTyLayout : Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (Int, String) -> List IrTy -> IrTyLayout
-irProductTyLayout fuel decls seen family args fields tys =
+irProductTyLayout : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (Int, String) -> List IrTy -> IrTyLayout
+irProductTyLayout mode fuel decls seen family args fields tys =
   if irListEmpty fields then
     mkTyLayout IrVProduct (IrElemFallback IrFallbackEmptyProduct)
   else
     let
       instTys = map (\t => irTySubstVars args t) tys
       acc0 = IrProductAcc [] 0 irWordBytes []
-    in case irProductBuild fuel decls seen family fields instTys 0 acc0 of
+    in case irProductBuild mode fuel decls seen family fields instTys 0 acc0 of
          IrProductBuilt p => mkTyLayout IrVProduct (IrElemInline p)
          IrProductAil r => mkTyLayout IrVProduct (IrElemFallback r)
 
@@ -374,8 +537,8 @@ data IrProductBuild : Type where
   IrProductBuilt : IrProductLayout -> IrProductBuild
   IrProductAil : IrLayoutFallback -> IrProductBuild
 
-irProductBuild : Int -> List IrTyDecl -> List IrTy -> String -> List (Int, String) -> List IrTy -> Int -> IrProductAcc -> IrProductBuild
-irProductBuild fuel decls seen family fields tys idx acc =
+irProductBuild : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List (Int, String) -> List IrTy -> Int -> IrProductAcc -> IrProductBuild
+irProductBuild mode fuel decls seen family fields tys idx acc =
   case fields of
     [] =>
       let
@@ -398,7 +561,7 @@ irProductBuild fuel decls seen family fields tys idx acc =
         [] => IrProductAil (IrFallbackField idx IrFallbackMissing)
         fieldTy :: tysRest =>
           let
-            inner = irTyLayoutFuel (fuel - 1) decls seen (Just fieldTy)
+            inner = irTyLayoutModeFuel mode (fuel - 1) decls seen (Just fieldTy)
           in case irFieldFailure idx inner.irTyValueClass inner.irTyElemLayout of
                Just r => IrProductAil r
                Nothing =>
@@ -410,7 +573,65 @@ irProductBuild fuel decls seen family fields tys idx acc =
                    fPtrs = map (\o => off + o) (irElemPtrOffsets fElem)
                    field = IrFieldLayout label idx off fieldTy fElem
                    next = IrProductAcc (field :: acc.paFields) (off + fSize) (irMaxInt acc.paAlign fAlign) (append acc.paPtrs fPtrs)
-                 in irProductBuild fuel decls seen family rest tysRest (idx + 1) next
+                 in irProductBuild mode fuel decls seen family rest tysRest (idx + 1) next
+
+-- ---------------------------------------------------------------
+-- 内联 sum 构建（tag + 最大 variant payload）
+-- ---------------------------------------------------------------
+data IrSumBuild : Type where
+  IrSumBuilt : IrSumLayout -> IrSumBuild
+  IrSumAil : IrLayoutFallback -> IrSumBuild
+
+irSumTyLayout : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> IrTyLayout
+irSumTyLayout mode fuel decls seen family args ctors =
+  let cls = if Family.irCtorsAllNullary ctors then IrVEnum else IrVVariant
+  in if irListEmpty ctors then
+       mkTyLayout cls (IrElemFallback IrFallbackEmptySum)
+     else if fuel <= 0 then
+       mkTyLayout cls (IrElemFallback IrFallbackDepth)
+     else
+       case irSumBuildCtors mode fuel decls seen family args ctors 0 [] of
+         IrSumBuilt s => mkTyLayout cls (IrElemSum s)
+         IrSumAil r => mkTyLayout cls (IrElemFallback r)
+
+irSumBuildCtors : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> Int -> List IrCtorLayout -> IrSumBuild
+irSumBuildCtors mode fuel decls seen family args ctors idx acc =
+  case ctors of
+    [] =>
+      let
+        built = reverse acc
+        payloadOffset = irWordBytes
+        payloadSize = irSumMaxPayload built 0
+        align = irWordBytes
+        size = payloadOffset + payloadSize
+        stride = irAlignUp size align
+        leaf = irSumCtorsLeaf built
+      in IrSumBuilt (IrSumLayout family built 0 payloadOffset payloadSize size align stride leaf)
+    (ctorName, tys) :: rest =>
+      let
+        labels = irPositionalFields tys 0
+        instTys = map (\t => irTySubstVars args t) tys
+        payloadFamily = family ++ "." ++ ctorName
+        acc0 = IrProductAcc [] 0 irWordBytes []
+      in case irProductBuild mode fuel decls seen payloadFamily labels instTys 0 acc0 of
+           IrProductBuilt p =>
+             let c = IrCtorLayout ctorName idx p
+             in irSumBuildCtors mode fuel decls seen family args rest (idx + 1) (c :: acc)
+           IrProductAil r => IrSumAil (IrFallbackCtorField idx ctorName r)
+
+irPositionalFields : List IrTy -> Int -> List (Int, String)
+irPositionalFields [] _ = []
+irPositionalFields (_ :: rest) i = (i, strFromInt i) :: irPositionalFields rest (i + 1)
+
+irSumMaxPayload : List IrCtorLayout -> Int -> Int
+irSumMaxPayload [] acc = acc
+irSumMaxPayload (c :: rest) acc =
+  irSumMaxPayload rest (irMaxInt acc c.irCtorPayload.irProductSize)
+
+irSumCtorsLeaf : List IrCtorLayout -> Bool
+irSumCtorsLeaf [] = True
+irSumCtorsLeaf (c :: rest) =
+  c.irCtorPayload.irProductLeaf && irSumCtorsLeaf rest
 
 irFieldFailure : Int -> IrValueClass -> IrElemLayout -> Maybe IrLayoutFallback
 irFieldFailure idx cls elem =
