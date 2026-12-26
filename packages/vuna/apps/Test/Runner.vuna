@@ -632,8 +632,9 @@ discoverPackageSpecs opts pkg =
     else
       let
         artifacts = Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        selected = filter (\rel => moduleSelected opts.pkgNames (ownerOf pkg) rel) $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
-        specs = mapEff (specOf opts pkg) selected
+        selection = nameSelection opts.pkgNames
+        selected = filter (\rel => moduleSelected selection (ownerOf pkg) rel) $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
+        specs = mapEff (specOf opts pkg selection) selected
       in (OkC specs)
 
 -- | 内部：模块 case 的相对路径（按发现顺序）。
@@ -653,8 +654,8 @@ manifestRelsOf (artifact :: rest) =
     Discovery.TaModule _ => manifestRelsOf rest
 
 -- | 内部：一个发现的模块文件 → spec。
-specOf : PkgTestOpts -> Package -> String ->{fs} PkgTestSpec
-specOf opts pkg rel =
+specOf : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String ->{fs} PkgTestSpec
+specOf opts pkg selection rel =
   let
     path = "${packageDir pkg}/tests/${rel}"
     id = "${ownerOf pkg}/${rel}"
@@ -667,7 +668,7 @@ specOf opts pkg rel =
               PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations")
             else
               let
-                kept = keepSelectedCases (fromMaybe [] opts.pkgNames) id cases
+                kept = keepSelectedCases selection id cases
               in if isEmptyList kept then PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just "`--names-file` 没有命中任何 case" else PkgTestSpec pkg rel id opts.pkgTimeout kept Nothing
           ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just $ diagText e
       )
@@ -679,34 +680,35 @@ matchesFilter (pat :: rest) owner rel =
   contains pat "${owner}/${rel}" || contains pat rel || matchesFilter rest owner rel
 
 -- | 内部：`--names-file` 的精确集合匹配（`Nothing` = 不限制）。
-nameAllowed : Maybe (List String) -> String -> Bool
+nameSelection : Maybe (List String) -> Maybe Discovery.NameSelection
+nameSelection Nothing = Nothing
+nameSelection (Just names) = Just (Discovery.nameSelectionOf names)
+
+nameAllowed : Maybe Discovery.NameSelection -> String -> Bool
 nameAllowed Nothing _ = True
-nameAllowed (Just ids) id = memName id ids
+nameAllowed (Just selection) id = Discovery.selectionSelectsWhole id selection
 
 -- | 内部：模块是否被 `--names-file` 选中——整文件选择器（`<owner>/<rel>`）或任一条
 -- `<owner>/<rel>#<@name>` 都算。
-moduleSelected : Maybe (List String) -> String -> String -> Bool
+moduleSelected : Maybe Discovery.NameSelection -> String -> String -> Bool
 moduleSelected Nothing _ _ = True
-moduleSelected (Just ids) owner rel =
-  let
-    id = "${owner}/${rel}"
-  in memName id ids || anyBindingOf id ids
-
--- | 内部：名字表里是否有 `id#` 开头的 binding 选择器。
-anyBindingOf : String -> List String -> Bool
-anyBindingOf _ [] = False
-anyBindingOf id (entry :: rest) = if startsWith "${id}#" entry then True else anyBindingOf id rest
+moduleSelected (Just selection) owner rel =
+  Discovery.selectionAllowsModule "${owner}/${rel}" selection
 
 -- | 内部：按 `--names-file` 收缩一个模块的 case：文件选择器选全部 binding，
 -- `id#<@name>` 只选命中的 binding。
-keepSelectedCases : List String -> String -> List TCaseModule.ModuleCaseSpec -> List TCaseModule.ModuleCaseSpec
-keepSelectedCases [] _ cases = cases
-keepSelectedCases ids id cases =
-  if memName id ids then cases else filter (caseSelected id ids) cases
+keepSelectedCases : Maybe Discovery.NameSelection -> String -> List TCaseModule.ModuleCaseSpec -> List TCaseModule.ModuleCaseSpec
+keepSelectedCases Nothing _ cases = cases
+keepSelectedCases (Just selection) id cases =
+  if Discovery.selectionSelectsWhole id selection then
+    cases
+  else
+    filter (caseSelected selection id) cases
 
 -- | 内部：binding 选择器 `id#<@name>` 是否命中这个 case。
-caseSelected : String -> List String -> TCaseModule.ModuleCaseSpec -> Bool
-caseSelected id ids c = memName "${id}#${c.mcName}" ids
+caseSelected : Discovery.NameSelection -> String -> TCaseModule.ModuleCaseSpec -> Bool
+caseSelected selection id c =
+  Discovery.selectionSelectsCase id c.mcName selection
 
 -- | 包在 case 名里的 owner：去掉 `vuna-` 前缀；`vuna` 与无前缀包保持原名。
 export ownerOf : Package -> String
@@ -759,22 +761,22 @@ discoverSidecars opts pkg =
     else
       let
         artifacts = Discovery.discoverArtifacts testsDir
-      in discoverEachSidecar opts pkg testsDir (manifestRelsOf artifacts)
+      in discoverEachSidecar opts pkg (nameSelection opts.pkgNames) testsDir (manifestRelsOf artifacts)
 
 -- | 内部：逐个 manifest 目录发现侧车。
-discoverEachSidecar : PkgTestOpts -> Package -> String -> List String ->{fs, Prelude.env, EffProcess.process} (List CaseToml.Sidecar)
-discoverEachSidecar opts pkg testsDir [] = []
-discoverEachSidecar opts pkg testsDir (rel :: rest) =
+discoverEachSidecar : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String -> List String ->{fs, Prelude.env, EffProcess.process} (List CaseToml.Sidecar)
+discoverEachSidecar opts pkg selection testsDir [] = []
+discoverEachSidecar opts pkg selection testsDir (rel :: rest) =
   let
-    mine = discoverSidecar opts pkg testsDir rel
-    more = discoverEachSidecar opts pkg testsDir rest
+    mine = discoverSidecar opts pkg selection testsDir rel
+    more = discoverEachSidecar opts pkg selection testsDir rest
   in case mine of
       Nothing => more
       Just sidecar => (sidecar :: more)
 
 -- | 内部：解析一个侧车目录（family manifest 或过滤掉时给 `Nothing`）。
-discoverSidecar : PkgTestOpts -> Package -> String -> String ->{fs, Prelude.env, EffProcess.process} (Maybe CaseToml.Sidecar)
-discoverSidecar opts pkg testsDir rel =
+discoverSidecar : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String -> String ->{fs, Prelude.env, EffProcess.process} (Maybe CaseToml.Sidecar)
+discoverSidecar opts pkg selection testsDir rel =
   let
     dir = if rel == "" then testsDir else "${testsDir}/${rel}"
     text = readFile "${dir}/case.toml"
@@ -783,7 +785,7 @@ discoverSidecar opts pkg testsDir rel =
     else
       let
         sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
-      in if not (nameAllowed opts.pkgNames sidecar.scName) then
+      in if not (nameAllowed selection sidecar.scName) then
         Nothing
       else
         let
@@ -1458,7 +1460,7 @@ replaceAll needle repl text =
 collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} (List TObserve.Artifact)
 collectArtifacts cwd subst expects =
   let
-    paths = nubNames (expectPathsAll expects)
+    paths = NameSet.toList (NameSet.fromFoldableLast (expectPathsAll expects))
   in readArtifacts cwd subst paths
 
 -- | 内部：全部期望涉及的文件路径。

@@ -7,6 +7,7 @@
 import Base
 import Base.Data.List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Diagnostic
 import Compiler.Frontend.Ast
 import Compiler.Frontend.DocComments
@@ -40,7 +41,7 @@ parseCases path source =
           if isJust modTags.tfName then
             bad "module docstring cannot set @name"
           else
-            collect table modTags (exportedNames sf) sf.sourceFileDecls [] []
+            collect table modTags (NameSet.fromFoldable (exportedNames sf)) sf.sourceFileDecls NameSet.empty []
 
 -- | 内部：逐定义导出的名字（`case_*` 必须在这里出现）。
 exportedNames : SourceFile -> List String
@@ -50,13 +51,13 @@ exportedNames sf = map exportSpecName sf.sourceFileExports
 -- 声明收集
 -- ---------------------------------------------------------------
 -- | 内部：按源码顺序收集 `case_*` 定义。
-collect : DocTable -> TagFields -> List String -> List Decl -> List String -> List ModuleCaseSpec -> Check (List ModuleCaseSpec)
+collect : DocTable -> TagFields -> NameSet.NameSet -> List Decl -> NameSet.NameSet -> List ModuleCaseSpec -> Check (List ModuleCaseSpec)
 collect _ _ _ [] _ acc = OkC (reverse acc)
 collect table modTags exported (d :: rest) seen acc =
   case d of
     DFun@{ name, .. } =>
       if startsWith "case_" name then
-        if not (memName name exported) then
+        if not (NameSet.member name exported) then
           bad "`${name}` must be exported (`export case_*`)"
         else
           case parseTags (docForDecl table name) of
@@ -64,7 +65,7 @@ collect table modTags exported (d :: rest) seen acc =
             OkC caseTags =>
               case buildSpec modTags name caseTags of
                 ErrC e => ErrC e
-                OkC spec => if memName spec.mcName seen then bad "duplicate @name `${spec.mcName}` in one module" else collect table modTags exported rest (spec.mcName :: seen) (spec :: acc)
+                OkC spec => if NameSet.member spec.mcName seen then bad "duplicate @name `${spec.mcName}` in one module" else collect table modTags exported rest (NameSet.insert spec.mcName seen) (spec :: acc)
       else
         case parseTags (docForDecl table name) of
           ErrC e => ErrC e

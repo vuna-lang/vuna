@@ -5,6 +5,7 @@
 
 import Base
 import Compiler.Common.EffectCompat
+import qualified Compiler.Common.NameSet as NameSet
 import Apps.Tool.Cli.Args
 import Apps.Cli.Args
 import Apps.Cli.Err
@@ -479,7 +480,7 @@ auditLedger _parsed =
                       costs = Features.parseCosts baselineText
                       stale = Features.staleCostIds costs names
                       unweighted = Features.unweightedCases costs names
-                      features = nubNames (concatMap caseFeaturesOf cases)
+                      features = NameSet.toList (NameSet.fromFoldableLast (concatMap caseFeaturesOf cases))
                       _ = mapEff (\s => print "${s}\n") problems
                       _ = mapEff (\selector => print "${staleCostHint selector}\n") stale
                       _ = mapEff (\id => print "${unweightedHint id}\n") (takeFirst 10 unweighted)

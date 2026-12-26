@@ -15,6 +15,7 @@ import Base
 import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Walk
 import Compiler.Frontend.Toml
 import Apps.Tool.SourceScan
@@ -444,7 +445,8 @@ areaTags areas = map (\a => "area:${a}") areas
 -- 成员名的匹配键是 case 名的最后一段（`<owner>/<family>/<member>` 的 `<member>`），
 -- 因此 manifest 与 discovery 用的是同一个名字。
 export tagsFor : Family -> String -> List String
-tagsFor family id = nubNames $ append family.familyTags $ memberTagsOf family id
+tagsFor family id =
+  NameSet.toList (NameSet.fromFoldableLast (append family.familyTags (memberTagsOf family id)))
 
 -- | 内部：`[family.members.<member>]` 里该成员声明的 tag（未声明给空）。
 memberTagsOf : Family -> String -> List String
@@ -645,23 +647,23 @@ entryKindError _ (Just _) = Just "entry-mode family only supports kind = \"auto\
 
 -- | 内部：从 entries 收集 family 名（保持首次出现顺序）。
 familyNames : List TomlEntry -> List String
-familyNames entries = familyNamesGo entries []
+familyNames entries = familyNamesGo entries NameSet.empty []
 
 -- | 内部：`familyNames` 的递归主体（逆序累积，最后反转）。
 --
 -- `[family.members...]` 是成员元数据的独立 section，不是 family 名。
-familyNamesGo : List TomlEntry -> List String -> List String
-familyNamesGo [] acc = reverse acc
-familyNamesGo (e :: rest) acc =
+familyNamesGo : List TomlEntry -> NameSet.NameSet -> List String -> List String
+familyNamesGo [] _ acc = reverse acc
+familyNamesGo (e :: rest) seen acc =
   case e.tomlEntrySection of
     ["family", name] =>
       if name == "members" then
-        familyNamesGo rest acc
-      else if memName name acc then
-        familyNamesGo rest acc
+        familyNamesGo rest seen acc
+      else if NameSet.member name seen then
+        familyNamesGo rest seen acc
       else
-        familyNamesGo rest (name :: acc)
-    _ => familyNamesGo rest acc
+        familyNamesGo rest (NameSet.insert name seen) (name :: acc)
+    _ => familyNamesGo rest seen acc
 
 -- ---------------------------------------------------------------
 -- suite 解析
@@ -1161,13 +1163,13 @@ caseMemberKey c = lastSegment (split "/" c.caseName)
 -- | 内部：manifest 声明了元数据、但 discovery 里没有对应成员的名字（拼错）。
 unknownMemberNames : {s : Type} -> Family -> List (Case s) -> List String
 unknownMemberNames family cases =
-  missingNames (map firstOf family.familyMemberTags) (map caseMemberKey cases)
+  missingNames (map firstOf family.familyMemberTags) (NameSet.fromFoldable (map caseMemberKey cases))
 
 -- | 内部：`declared` 里不在 `present` 中的名字（保持声明顺序）。
-missingNames : List String -> List String -> List String
+missingNames : List String -> NameSet.NameSet -> List String
 missingNames [] _ = []
 missingNames (name :: rest) present =
-  if memName name present then missingNames rest present else name :: missingNames rest present
+  if NameSet.member name present then missingNames rest present else name :: missingNames rest present
 
 -- | 内部：声明了但没发现的成员 → 报错 case（id 用成员名，消息带 manifest 文件名）。
 unknownMemberCase : {s : Type} -> Suite -> Family -> String -> Case s
@@ -1301,19 +1303,19 @@ manifestMemberKeys = ["tags"]
 
 -- | 内部：manifest 里声明的成员名（按首次出现顺序）。
 manifestMemberNames : List TomlEntry -> List String
-manifestMemberNames entries = manifestMemberNamesGo entries []
+manifestMemberNames entries = manifestMemberNamesGo entries NameSet.empty []
 
 -- | 内部：`manifestMemberNames` 的递归主体（逆序累积，最后反转）。
-manifestMemberNamesGo : List TomlEntry -> List String -> List String
-manifestMemberNamesGo [] acc = reverse acc
-manifestMemberNamesGo (e :: rest) acc =
+manifestMemberNamesGo : List TomlEntry -> NameSet.NameSet -> List String -> List String
+manifestMemberNamesGo [] _ acc = reverse acc
+manifestMemberNamesGo (e :: rest) seen acc =
   case e.tomlEntrySection of
     ["family", "members", name] =>
-      if memName name acc then
-        manifestMemberNamesGo rest acc
+      if NameSet.member name seen then
+        manifestMemberNamesGo rest seen acc
       else
-        manifestMemberNamesGo rest (name :: acc)
-    _ => manifestMemberNamesGo rest acc
+        manifestMemberNamesGo rest (NameSet.insert name seen) (name :: acc)
+    _ => manifestMemberNamesGo rest seen acc
 
 -- | 内部：`[family.members]` 只是成员表的父段，成员必须写成 `[family.members.<member>]`。
 bareMembersError : String -> List TomlEntry -> Maybe String
@@ -1601,7 +1603,7 @@ withCaseDirInput : {s : Type} -> Case s -> Case s
 withCaseDirInput c =
   case firstVunaInput c.caseInputs of
     Nothing => c
-    Just src => { c | caseInputs = nubNames (ChangedTrace.dirOfPath src :: c.caseInputs) }
+    Just src => { c | caseInputs = NameSet.toList (NameSet.fromFoldableLast (ChangedTrace.dirOfPath src :: c.caseInputs)) }
 
 -- | case 的源码入口：输入里的第一个 `.vuna` 文件。
 export caseSourceOf : {s : Type} -> Case s -> Maybe String
