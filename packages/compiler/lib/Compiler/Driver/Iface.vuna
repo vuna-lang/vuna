@@ -273,8 +273,8 @@ setDefLocs locs mi =
     locs
     mi.euDocs
 
-hasLocName : List String -> (String, String, Int) -> Bool
-hasLocName names (name, _, _) = memName name names
+hasLocName : NameSet.NameSet -> (String, String, Int) -> Bool
+hasLocName names (name, _, _) = NameSet.member name names
 
 -- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `euDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
@@ -287,7 +287,7 @@ mergeDefLocsFrom (Just old) mi =
     mi
   else
     let
-      names = map dtDefName (cachedDefs mi.euCached)
+      names = NameSet.fromFoldable (map dtDefName (cachedDefs mi.euCached))
       kept = filter (hasLocName names) old.euDefLocs
     in if length kept == 0 then mi else setDefLocs kept mi
 
@@ -353,14 +353,14 @@ sortByText key xs = map secondOf $ sortTextPairs $ map (\x => (key x, x)) xs
 encDefView : (String, Term, Maybe Term) -> List String -> List String
 encDefView (name, ty, body) acc = encStr name $ encTerm ty $ encMaybe encTerm body acc
 
-hashDefView : List String -> DtDef -> (String, Term, Maybe Term)
+hashDefView : NameSet.NameSet -> DtDef -> (String, Term, Maybe Term)
 hashDefView names d =
   let
     name = dtDefName d
-    body = if memName name names then Nothing else dtDefBody d
+    body = if NameSet.member name names then Nothing else dtDefBody d
   in (name, dtDefType d, body)
 
-hashDefs : List String -> List DtDef -> String
+hashDefs : NameSet.NameSet -> List DtDef -> String
 hashDefs names ds =
   payloadDigest $ encTop (encList encDefView) $ sortByText defViewName $ map (hashDefView names) ds
 
@@ -437,7 +437,7 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
     inst = hashInsts (cachedInsts cp)
     cl = hashClasses (cachedClasses cp)
     op = hashOpaque (cachedOpaqueOf cp)
-    defsIface = hashDefs opaqueNames (cachedDefs cp)
+    defsIface = hashDefs (NameSet.fromFoldable opaqueNames) (cachedDefs cp)
   in digestParts
     [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, ef, defsIface, gl, inst, cl, ex, op]
 
@@ -452,7 +452,7 @@ record OwnerIndex where
   oiDef : NameIndex.NameIndex String
   oiData : NameIndex.NameIndex String
   oiCtor : NameIndex.NameIndex String
-  oiKnown : List String
+  oiKnown : NameSet.NameSet
   -- | 生产方在 `DtProgram.dtProgArtifactOwners` 中登记的归属：共享内建 globals 与
   -- 入口收尾合成定义。没有源码声明，不能从 decl 表推导，也不再用手写名字名单猜测。
   oiInjected : NameIndex.NameIndex ArtifactOwner
@@ -460,11 +460,11 @@ record OwnerIndex where
 tblOwner : NameIndex.NameIndex String -> String -> Maybe String
 tblOwner t name = NameIndex.lookup name t
 
-prefixOwner : List String -> String -> Maybe String
+prefixOwner : NameSet.NameSet -> String -> Maybe String
 prefixOwner knownModules name =
   let
     prefix = modulePrefixOfName name
-  in if memName prefix knownModules then Just prefix else Nothing
+  in if NameSet.member prefix knownModules then Just prefix else Nothing
 
 defOwnerOf : OwnerIndex -> String -> Maybe String
 defOwnerOf oi name =
@@ -521,7 +521,7 @@ ownerIndexOf meta prog =
     meta.smDefOwnerT
     meta.smDataOwnerT
     (NameIndex.fromFoldable (ctorFamilyPairs (dtProgDatas prog)))
-    meta.smKnownModules
+    (NameSet.fromFoldable meta.smKnownModules)
     (NameIndex.fromFoldable (dtProgArtifactOwners prog))
 
 -- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
@@ -588,8 +588,9 @@ moduleViewHashes builtins clean modules prog name =
     gs = bucketOf name parts.ppGlobals
     is = bucketOf name parts.ppInsts
     cs = bucketOf name parts.ppClasses
-  in if memName name (map moduleNameOf modules) then
-    Just [hashDatas ds, hashEffects (bucketOf name parts.ppEffects), hashDefs [] defs, hashGlobals gs, hashInsts is, hashClasses cs]
+    modNames = NameSet.fromFoldable (map moduleNameOf modules)
+  in if NameSet.member name modNames then
+    Just [hashDatas ds, hashEffects (bucketOf name parts.ppEffects), hashDefs NameSet.empty defs, hashGlobals gs, hashInsts is, hashClasses cs]
   else
     Nothing
 
@@ -601,7 +602,8 @@ moduleDefParts builtins clean modules prog name =
     oi = ownerIndexOf (splitMetaOf declModules []) prog
     defs0 = bucketOf name (progPartsOf oi prog).ppDefs
     defs = (freezeCachedProgram name (CachedProgram [] [] defs0 [] [] [] [])).cachedDefs
-  in if memName name (map moduleNameOf modules) then Just (map partOfDef defs) else Nothing
+    modNames = NameSet.fromFoldable (map moduleNameOf modules)
+  in if NameSet.member name modNames then Just (map partOfDef defs) else Nothing
 
 -- | 定义 → (名字, 类型编码, 体编码)。
 partOfDef : DtDef -> (String, String, String)
@@ -857,18 +859,19 @@ ownedByModule oi mod artifact =
 moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ElabUnit -> Bool
 moduleCoverageOk oi inherited name prog mi =
   let
-    present = elabUnitNamesOf mi
-  in allOwnedPresent oi inherited name (artifactNamesOf prog) present
+    present = NameSet.fromFoldable (elabUnitNamesOf mi)
+    inheritedSet = NameSet.fromFoldable inherited
+  in allOwnedPresent oi inheritedSet name (artifactNamesOf prog) present
 
-allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
+allOwnedPresent : OwnerIndex -> NameSet.NameSet -> String -> List String -> NameSet.NameSet -> Bool
 allOwnedPresent _ _ _ [] present = True
 allOwnedPresent oi inherited name (a :: rest) present =
   let
-    skip = memName a inherited || not (ownedByModule oi name a)
+    skip = NameSet.member a inherited || not (ownedByModule oi name a)
   in if skip then
     allOwnedPresent oi inherited name rest present
   else
-    memName a present && allOwnedPresent oi inherited name rest present
+    NameSet.member a present && allOwnedPresent oi inherited name rest present
 
 export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
 elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm name =
