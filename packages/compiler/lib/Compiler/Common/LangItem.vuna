@@ -81,6 +81,14 @@ export data BackendItem(..) : Type where
   LiFloatSqrtName : BackendItem
   LiFloatAbsName : BackendItem
   LiFloatIntToFloatName : BackendItem
+  -- | 终止性分析识别的高阶函数与 Nat→Int 源别名：全按解析后的 canonical 名匹配。
+  LiNatToIntName : BackendItem
+  LiListMapName : BackendItem
+  LiListFilterName : BackendItem
+  LiListConcatMapName : BackendItem
+  LiListMapMaybeName : BackendItem
+  LiListFoldlName : BackendItem
+  LiListFoldrName : BackendItem
 deriving (Enumerate)
 
 -- | 效应标签与 io 结果族：行标签身份、能力判定与标准效应实现共用。
@@ -184,6 +192,13 @@ backendContractSpec LiFloatRenderName = ContractSpec "Base.Data.Float" "" "float
 backendContractSpec LiFloatSqrtName = ContractSpec "Base.Data.Float" "" "sqrt" CkVal
 backendContractSpec LiFloatAbsName = ContractSpec "Base.Data.Float" "" "abs" CkVal
 backendContractSpec LiFloatIntToFloatName = ContractSpec "Base.Data.Float" "" "intToFloat" CkVal
+backendContractSpec LiNatToIntName = ContractSpec "Prelude" "" "toInt" CkVal
+backendContractSpec LiListMapName = ContractSpec "Base.Data.List" "" "map" CkVal
+backendContractSpec LiListFilterName = ContractSpec "Base.Data.List" "" "filter" CkVal
+backendContractSpec LiListConcatMapName = ContractSpec "Base.Data.List" "" "concatMap" CkVal
+backendContractSpec LiListMapMaybeName = ContractSpec "Base.Data.List" "" "mapMaybe" CkVal
+backendContractSpec LiListFoldlName = ContractSpec "Base.Data.List" "" "foldl" CkVal
+backendContractSpec LiListFoldrName = ContractSpec "Base.Data.List" "" "foldr" CkVal
 
 -- | 契约描述（唯一清单，按 EffectItem 穷尽匹配）。
 export effectContractSpec : EffectItem -> ContractSpec
@@ -290,6 +305,13 @@ record BackendNames where
   bnFloatSqrtName : String
   bnFloatAbsName : String
   bnFloatIntToFloatName : String
+  bnNatToIntName : String
+  bnListMapName : String
+  bnListFilterName : String
+  bnListConcatMapName : String
+  bnListMapMaybeName : String
+  bnListFoldlName : String
+  bnListFoldrName : String
 
 -- | EffectNames 的字段与 EffectItem 一一对应。
 record EffectNames where
@@ -401,7 +423,14 @@ backendNamesFrom resolve =
       bnFloatRenderName = resolve LiFloatRenderName,
       bnFloatSqrtName = resolve LiFloatSqrtName,
       bnFloatAbsName = resolve LiFloatAbsName,
-      bnFloatIntToFloatName = resolve LiFloatIntToFloatName
+      bnFloatIntToFloatName = resolve LiFloatIntToFloatName,
+      bnNatToIntName = resolve LiNatToIntName,
+      bnListMapName = resolve LiListMapName,
+      bnListFilterName = resolve LiListFilterName,
+      bnListConcatMapName = resolve LiListConcatMapName,
+      bnListMapMaybeName = resolve LiListMapMaybeName,
+      bnListFoldlName = resolve LiListFoldlName,
+      bnListFoldrName = resolve LiListFoldrName
     }
 
 effectNamesFrom : (EffectItem -> String) -> EffectNames
@@ -525,6 +554,13 @@ backendItemName ln item =
        LiFloatSqrtName => bnFloatSqrtName names
        LiFloatAbsName => bnFloatAbsName names
        LiFloatIntToFloatName => bnFloatIntToFloatName names
+       LiNatToIntName => bnNatToIntName names
+       LiListMapName => bnListMapName names
+       LiListFilterName => bnListFilterName names
+       LiListConcatMapName => bnListConcatMapName names
+       LiListMapMaybeName => bnListMapMaybeName names
+       LiListFoldlName => bnListFoldlName names
+       LiListFoldrName => bnListFoldrName names
 
 -- | EffectItem → 已解析的 canonical 名字（穷尽匹配）。
 export effectItemName : LangNames -> EffectItem -> String

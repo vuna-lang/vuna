@@ -168,8 +168,8 @@ walk fuel cfg sizes region e acc =
       EIf@{ cond = c, thenBranch = t, elseBranch = el, .. } =>
         let
           acc1 = walk (fuel - 1) cfg sizes region c acc
-          acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (append (guardThenPosVars c) region) t acc1
-        in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars c) region) el acc2
+          acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (append (guardThenPosVars cfg.wcLang c) region) t acc1
+        in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars cfg.wcLang c) region) el acc2
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
       ELet@{ binds, body, rec = _rec_, ref = _sp } => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
       EArrow@{ name = _n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
@@ -315,7 +315,7 @@ walkGroupOrHof fuel cfg sizes region fn args sp acc =
     Nothing =>
       case fn of
         EVar nm _nsp =>
-          case hofSpecOf nm of
+          case hofSpecOf cfg.wcLang nm of
             Just spec =>
               case hofLambdaCall spec args of
                 Just hc =>
