@@ -181,11 +181,11 @@ ctorCandFor dname c =
 -- 由 `resolveEntry` 覆写 `nsPackage`。
 export namespacesOfWith : Bool -> List Module -> List Decl -> List Import -> Namespaces
 namespacesOfWith release modules decls imports =
-  namespacesOfWithTbl release (moduleTblOf modules) decls imports
+  namespacesOfWithTbl release (moduleIndexOf modules) decls imports
 
 -- | 命名空间建表的表版本：整条解析链共用同一张模块表（逐模块不再重建整表）。
 -- 导出给 `Loader.Flatten` 的逐模块解析（模块表由加载期一次建好、逐模块替换一项）。
-export namespacesOfWithTbl : Bool -> HashMap String Module -> List Decl -> List Import -> Namespaces
+export namespacesOfWithTbl : Bool -> ModuleIndex -> List Decl -> List Import -> Namespaces
 namespacesOfWithTbl release tbl decls imports =
   let
     vals = valueNamesOf decls
@@ -249,10 +249,10 @@ notEmptyList (_ :: rest) = True
 
 -- | 命名空间路径：在模块 `m` 的导出表里按最长点号前缀匹配 `kind = "module"` 条目，
 -- 连续走到最后一个模块；返回目标模块与未消费的剩余段。
-walkNamespacePaths : HashMap String Module -> String -> List String -> Check (String, List String)
+walkNamespacePaths : ModuleIndex -> String -> List String -> Check (String, List String)
 walkNamespacePaths tbl m segs = walkNamespacePathsFuel (1 + List.length segs) tbl m segs
 
-walkNamespacePathsFuel : Int -> HashMap String Module -> String -> List String -> Check (String, List String)
+walkNamespacePathsFuel : Int -> ModuleIndex -> String -> List String -> Check (String, List String)
 walkNamespacePathsFuel fuel tbl m segs =
   if fuel <= 0 then
     icFuel "namespace path"
@@ -281,19 +281,19 @@ longestNamespaceEntryGo es segs k =
 
 -- | 把名字的前缀解析成若干「目标模块 + 剩余段」候选：先找最长真实 import 前缀
 -- （强/弱限定候选），再逐候选走命名空间路径。歧义留到成员查找之后再判定。
-resolvePathPrefixes : HashMap String Module -> List Import -> List String -> Check (List (String, List String))
+resolvePathPrefixes : ModuleIndex -> List Import -> List String -> Check (List (String, List String))
 resolvePathPrefixes tbl imports segs =
   resolvePathPrefixesTry tbl imports segs (List.length segs - 1)
 
 -- | 构造子族查找拿到的前缀可能是路径 import 名（如 `Some.Module`），
 -- 先归一成真实模块名再用导出表/声明表。
-realModuleName : HashMap String Module -> String -> String
+realModuleName : ModuleIndex -> String -> String
 realModuleName tbl name =
   case resolveModuleNameIn tbl name of
     Just real => real
     Nothing => name
 
-resolvePathPrefixesTry : HashMap String Module -> List Import -> List String -> Int -> Check (List (String, List String))
+resolvePathPrefixesTry : ModuleIndex -> List Import -> List String -> Int -> Check (List (String, List String))
 resolvePathPrefixesTry tbl imports segs n =
   if n < 1 then
     OkC []
@@ -308,7 +308,7 @@ resolvePathPrefixesTry tbl imports segs n =
                 ps => OkC ps
           )
 
-walkNamespaceCandidates : HashMap String Module -> List String -> List String -> List (String, List String) -> Check (List (String, List String))
+walkNamespaceCandidates : ModuleIndex -> List String -> List String -> List (String, List String) -> Check (List (String, List String))
 walkNamespaceCandidates tbl [] segs acc = OkC (reverse acc)
 walkNamespaceCandidates tbl (m :: rest) segs acc =
   Compiler.Common.Check.bind
@@ -348,7 +348,7 @@ firstModuleOf fallback [] = fallback
 firstModuleOf fallback ((m, _) :: _) = m
 
 -- | 在候选模块里按短名收集导出条目（只接受剩余段恰好是 `[base]` 的候选）。
-entryHits : (List ExportEntry -> String -> List ExportEntry) -> HashMap String Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
+entryHits : (List ExportEntry -> String -> List ExportEntry) -> ModuleIndex -> List (String, List String) -> String -> Check (List (String, ExportEntry))
 entryHits pick tbl [] base = OkC []
 entryHits pick tbl ((m, rest) :: more) base =
   case rest of
@@ -376,7 +376,7 @@ pickTypeEntries es base =
     [] => findExportValues es base
     entries => entries
 
-resolveQualified : HashMap String Module -> String -> List Import -> String -> Check String
+resolveQualified : ModuleIndex -> String -> List Import -> String -> Check String
 resolveQualified tbl label imports name =
   Compiler.Common.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
@@ -481,7 +481,7 @@ resolveTypeTarget ln label prefix ns imports name =
             )
 
 -- | 只按模块限定的类型名解析（不走构造子退化）。
-resolveDottedTypeTargetOnly : HashMap String Module -> String -> List Import -> String -> Check String
+resolveDottedTypeTargetOnly : ModuleIndex -> String -> List Import -> String -> Check String
 resolveDottedTypeTargetOnly tbl label imports name =
   Compiler.Common.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
@@ -535,7 +535,7 @@ allEq x (y :: rest) = x == y && allEq x rest
 
 -- 模式里的限定名：import 模块前缀优先，其次 data family 前缀。
 -- | 模式里的限定构造子：import 模块前缀优先，其次 data family 前缀。
-ctorEntryHits : HashMap String Module -> List (String, List String) -> String -> Check (List (String, ExportEntry))
+ctorEntryHits : ModuleIndex -> List (String, List String) -> String -> Check (List (String, ExportEntry))
 ctorEntryHits tbl [] base = OkC []
 ctorEntryHits tbl ((m, rest) :: more) base =
   case rest of
@@ -555,7 +555,7 @@ ctorEntryHits tbl ((m, rest) :: more) base =
 ctorFamilyEntryOf : String -> String -> ExportEntry -> Bool
 ctorFamilyEntryOf base parent x = x.kind == "ctor" && x.public == base && x.parent == parent
 
-ctorFamilyHits : HashMap String Module -> List (String, List String) -> String -> String -> Check (List (String, ExportEntry))
+ctorFamilyHits : ModuleIndex -> List (String, List String) -> String -> String -> Check (List (String, ExportEntry))
 ctorFamilyHits tbl [] fam base = OkC []
 ctorFamilyHits tbl ((m, rest) :: more) fam base =
   case rest of
@@ -696,7 +696,7 @@ dropSegs : Int -> List a -> List a
 dropSegs n [] = []
 dropSegs n (x :: rest) = if n <= 0 then (::) x rest else dropSegs (n - 1) rest
 
-pathEntryHits : HashMap String Module -> List (String, List String) -> String -> Check (List (String, List String))
+pathEntryHits : ModuleIndex -> List (String, List String) -> String -> Check (List (String, List String))
 pathEntryHits tbl [] base = OkC []
 pathEntryHits tbl ((m, rest) :: more) base =
   case rest of
@@ -727,7 +727,7 @@ uniqPathTargets [] = []
 uniqPathTargets (p :: rest) =
   if memPathKey (pathKey p) rest then uniqPathTargets rest else (::) p (uniqPathTargets rest)
 
-resolveQualifiedPath : HashMap String Module -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
+resolveQualifiedPath : ModuleIndex -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
 resolveQualifiedPath tbl _label imports segs n sp =
   Compiler.Common.Check.bind (resolvePathPrefixes tbl imports (takeSegs n segs)) (
       \ps =>
@@ -1112,7 +1112,7 @@ unitPackage ns unitName =
 -- | 模块名 → 所属包名（`moduleNameOf` / `modulePackageOf` 的查询）。查不到给空串。
 modulePackageIn : Namespaces -> String -> String
 modulePackageIn ns name =
-  case HashMap.lookup name ns.nsModuleTbl of
+  case lookupModuleIn name ns.nsModuleTbl of
     Just m => modulePackageOf m
     Nothing => ""
 
