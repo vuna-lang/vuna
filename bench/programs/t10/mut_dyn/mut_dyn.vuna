@@ -27,8 +27,8 @@ main =
   MutDynArray.withMutDynArrayPure (
       \xs =>
         let
-          _ = pushAll xs 2000 2000
-          s = bump xs 2000 2000 0
+          _ = pushAll xs 6000 6000
+          s = bump xs 6000 6000 0
           n1 = MutDynArray.size xs
           _ = MutDynArray.clear xs
           m = MutDynArray.size xs
