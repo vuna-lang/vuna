@@ -40,14 +40,14 @@ freshBinderAt n name =
 -- 命名 clause：调用点传的是全局函数时，克隆并改写一份 clause 本体
 -- ---------------------------------------------------------------
 -- | 全局 clause 的克隆名；避开定义表里已有的名字。
-cloneNameOf : String -> List String -> String
+cloneNameOf : String -> NameSet.NameSet -> String
 cloneNameOf g used =
   let
     base = g ++ "@dclause"
-  in if memName base used then cloneNameBump g used 1000 else base
+  in if NameSet.member base used then cloneNameBump g used 1000 else base
 
 -- | 带下降计数地找不冲突的克隆名。
-cloneNameBump : String -> List String -> Int -> String
+cloneNameBump : String -> NameSet.NameSet -> Int -> String
 -- | 带下降计数地找不冲突的克隆名。
 cloneNameBump g used fuel =
   if fuel <= 0 then
@@ -55,7 +55,7 @@ cloneNameBump g used fuel =
   else
     let
       cand = g ++ "@dclause" ++ strFromInt fuel
-    in if memName cand used then cloneNameBump g used (fuel - 1) else cand
+    in if NameSet.member cand used then cloneNameBump g used (fuel - 1) else cand
 
 -- | 按名字查定义（名字唯一）。
 findDefByName : String -> List IrDef -> Maybe IrDef
@@ -196,11 +196,11 @@ collectClauseClones : LangNames -> List IrDef -> List ClauseClone
 collectClauseClones ln defs =
   let
     globals = dedupeNames (concatMap (clauseGlobalsOfDef ln) defs)
-    used = map irDefName defs
+    used = NameSet.fromFoldable (map irDefName defs)
   in collectClauseClonesGo ln globals used defs []
 
 -- | 按名字列表逐个生成克隆。
-collectClauseClonesGo : LangNames -> List String -> List String -> List IrDef -> List ClauseClone -> List ClauseClone
+collectClauseClonesGo : LangNames -> List String -> NameSet.NameSet -> List IrDef -> List ClauseClone -> List ClauseClone
 collectClauseClonesGo _ [] used defs acc = acc
 collectClauseClonesGo ln (g :: rest) used defs acc =
   case findDefByName g defs of
@@ -227,7 +227,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
             clone = Arity.normalizeDef rawClone
           in collectClauseClonesGo ln
             rest
-            (name :: used)
+            (NameSet.insert name used)
             defs
             (ClauseClone g clone info.ciAnswer info.ciInline :: acc)
 

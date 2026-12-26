@@ -15,6 +15,7 @@
 import Base
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -25,18 +26,18 @@ import Compiler.Ir.Synthetic as Synthetic
 -- ---------------------------------------------------------------
 -- 自由变量（判断函数值是否闭合）
 -- ---------------------------------------------------------------
-idsOf : List IrBinder -> List Int
-idsOf [] = []
-idsOf (b :: rest) = b.irBinderId :: idsOf rest
+insertBinderIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
+insertBinderIds [] set = set
+insertBinderIds (b :: rest) set = insertBinderIds rest (IntSet.insert b.irBinderId set)
 
 freeVarsOf : Ir -> List Int
-freeVarsOf ir = freeVarsIn [] ir
+freeVarsOf ir = freeVarsIn IntSet.empty ir
 
-freeVarsIn : List Int -> Ir -> List Int
-freeVarsIn env (IrVar b) = if memInt b.irBinderId env then [] else [b.irBinderId]
-freeVarsIn env (IrLam bs _ body) = freeVarsIn (append (idsOf bs) env) body
+freeVarsIn : IntSet.IntSet -> Ir -> List Int
+freeVarsIn env (IrVar b) = if IntSet.member b.irBinderId env then [] else [b.irBinderId]
+freeVarsIn env (IrLam bs _ body) = freeVarsIn (insertBinderIds bs env) body
 freeVarsIn env (IrLet bs scrut body) =
-  append (freeVarsIn env scrut) (freeVarsIn (append (idsOf bs) env) body)
+  append (freeVarsIn env scrut) (freeVarsIn (insertBinderIds bs env) body)
 freeVarsIn env (IrApp _ f a) = append (freeVarsIn env f) (freeVarsIn env a)
 freeVarsIn env (IrCase@{ scrut, alts, .. }) =
   append (freeVarsIn env scrut) (concatMap (freeVarsAlt env) alts)
@@ -56,13 +57,13 @@ freeVarsIn env (IrIf c t e) =
 freeVarsIn env (IrConcatMany parts) = concatMap (freeVarsIn env) parts
 freeVarsIn _ _ = []
 
-freeVarsField : List Int -> (String, Ir) -> List Int
+freeVarsField : IntSet.IntSet -> (String, Ir) -> List Int
 freeVarsField env p = freeVarsIn env (secondOf p)
 
-freeVarsAlt : List Int -> IrAlt -> List Int
-freeVarsAlt env alt = freeVarsIn (append (idsOf alt.irAltBinders) env) alt.irAltBody
+freeVarsAlt : IntSet.IntSet -> IrAlt -> List Int
+freeVarsAlt env alt = freeVarsIn (insertBinderIds alt.irAltBinders env) alt.irAltBody
 
-freeVarsAltMaybe : List Int -> Maybe IrAlt -> List Int
+freeVarsAltMaybe : IntSet.IntSet -> Maybe IrAlt -> List Int
 freeVarsAltMaybe _ Nothing = []
 freeVarsAltMaybe env (Just alt) = freeVarsAlt env alt
 
@@ -197,7 +198,7 @@ fnKeyOf tbl ir =
   case ir of
     IrGlobal n => if NameIndex.member n tbl then Just (irKey ir) else Nothing
     IrRt _s => Just (irKey ir)
-    IrLam bs _ body => if isEmptyList (freeVarsIn (idsOf bs) body) then Just (irKey ir) else Nothing
+    IrLam bs _ body => if isEmptyList (freeVarsIn (insertBinderIds bs IntSet.empty) body) then Just (irKey ir) else Nothing
     -- 已知顶层定义的**部分应用**（`mk k`）：把形参换成它之后，体里对形参的饱和应用
     -- 会经 `flattenApp` 合到同一 head 上，再交给调用点内联。只收闭合的部分应用：
     -- 克隆是独立的顶层函数，把调用方的局部 binder 搬进去会变成未绑定。
@@ -261,7 +262,7 @@ simpleArg (IrRtApp sym args) =
   if isDivLike (irRtSymText sym) then
     divisorSafe args && allSimpleArg args
   else
-    memStr (irRtSymText sym) scalarArgSyms && allSimpleArg args
+    NameSet.member (irRtSymText sym) scalarArgSymSet && allSimpleArg args
 simpleArg _ = False
 
 -- | 可重复求值的标量运行时符号（与 `Inline` 的实参判据同口径）。
@@ -295,6 +296,12 @@ scalarArgSyms =
     "natToInt",
     "natFromInt"
   ]
+
+scalarArgSetOf : List String -> NameSet.NameSet
+scalarArgSetOf names = NameSet.fromFoldable names
+
+scalarArgSymSet : NameSet.NameSet
+scalarArgSymSet = scalarArgSetOf scalarArgSyms
 
 isDivLike : String -> Bool
 isDivLike "/" = True
@@ -449,14 +456,6 @@ isEmptyList : List a -> Bool
 isEmptyList [] = True
 isEmptyList _ = False
 
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = if x == y then True else memInt x rest
-
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr x (y :: rest) = if x == y then True else memStr x rest
-
 -- ---------------------------------------------------------------
 -- 状态与主流程
 -- ---------------------------------------------------------------
@@ -474,7 +473,7 @@ record Sp where
   -- | 每个原始定义已建克隆数（防爆炸）。
   spPerDef : List (String, Int)
   -- | 类型类字典族 canonical 名（显式元数据，不是命名约定）。
-  spDictFams : List String
+  spDictFams : NameSet.NameSet
 
 perDefOf : String -> List (String, Int) -> Int
 perDefOf _ [] = 0
@@ -492,13 +491,13 @@ perDefBudget : Int
 perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
-firstSpecializable : List String -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
+firstSpecializable : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
 firstSpecializable dictFams tbl rbs inner args =
   case firstSpecGo dictFams tbl rbs inner args of
     Just (b, a) => Just (indexOfBinder b rbs, b.irBinderId, a)
     Nothing => Nothing
 
-firstSpecGo : List String -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
+firstSpecGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
 firstSpecGo _ _ [] _ _ = Nothing
 firstSpecGo _ _ _ _ [] = Nothing
 firstSpecGo dictFams tbl (b :: brest) inner (a :: arest) =
@@ -517,14 +516,14 @@ firstSpecGo dictFams tbl (b :: brest) inner (a :: arest) =
     Nothing => firstSpecGo dictFams tbl brest inner arest
 
 -- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是字典族构造子。
-isDictGlobalArg : List String -> NameIndex.NameIndex IrDef -> Ir -> Bool
+isDictGlobalArg : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Ir -> Bool
 isDictGlobalArg dictFams tbl (IrGlobal n) =
   case NameIndex.lookup n tbl of
     Just d =>
       case irDefBody d of
         Just body =>
           case stripDictBody body of
-            IrCtor@{ family = fam, .. } => memStr fam dictFams
+            IrCtor@{ family = fam, .. } => NameSet.member fam dictFams
             _ => False
         Nothing => False
     Nothing => False
@@ -774,16 +773,16 @@ orderDefs st (n :: rest) =
 
 -- | 程序级特化：返回（可能变长的）定义表。
 export specializeDefs : List String -> List IrDef -> List IrDef
-specializeDefs dictFams defs = specializeRounds dictFams PassTable.defaultOptConfig.ocSpecRounds defs
+specializeDefs dictFams defs = specializeRounds (NameSet.fromFoldable dictFams) PassTable.defaultOptConfig.ocSpecRounds defs
 
 -- | 每个调用点一次只特化一个形参（克隆成本按「一个形参 + 实参指纹」计）。一个函数带
 --   多个字典形参时（`pipe` 同时吃 Monad / Functor / Applicative），下一轮会继续把
 --   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。克隆预算跨轮累计，且按
 --   原始定义（剥掉 `$s*` 后缀）计，嵌套克隆不能绕过每个定义的预算。
-specializeRounds : List String -> Int -> List IrDef -> List IrDef
+specializeRounds : NameSet.NameSet -> Int -> List IrDef -> List IrDef
 specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] defs
 
-specializeRoundsGo : List String -> Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
+specializeRoundsGo : NameSet.NameSet -> Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
 specializeRoundsGo dictFams n used perDef defs =
   if n <= 0 then
     defs
@@ -811,14 +810,15 @@ rootNameOf name =
 --   死槽清零也必须覆盖它们，否则每层残留槽都会钉住对象。
 export recursiveNamesWithClones : List String -> List IrDef -> List String
 recursiveNamesWithClones recNames defs =
-  foldl (
-      \acc, d =>
-        let
-          name = irDefName d
-        in case originOf name of
-          Just orig => if memStr orig recNames then putIfNew name acc else acc
-          Nothing => acc
-    ) recNames defs
-
-putIfNew : String -> List String -> List String
-putIfNew s xs = if memStr s xs then xs else s :: xs
+  let
+    init = NameSet.fromFoldable recNames
+    all =
+      foldl (
+          \acc, d =>
+            let
+              name = irDefName d
+            in case originOf name of
+              Just orig => if NameSet.member orig init then NameSet.insert name acc else acc
+              Nothing => acc
+        ) init defs
+  in NameSet.toList all

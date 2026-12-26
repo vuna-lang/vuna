@@ -23,6 +23,8 @@
 import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.Model
@@ -45,7 +47,7 @@ inlineBudget = PassTable.defaultOptConfig.ocInlineBudget
 record Inl where
   inlUsed : Int
   inlCount : Int
-  inlRec : List String
+  inlRec : NameSet.NameSet
   -- 每次内联给「会复制多次的实参」分配新 binder id（从 10000 起，避开
   -- Synthetic 的 100/200/500 段）；复用被调函数的 binder 会让两个内联点互相覆盖。
   inlNext : Int
@@ -71,7 +73,7 @@ inlineDefs recNames defs =
       NameIndex.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) NameIndex.empty
     oks =
       NameIndex.insertAll (map (\d => (irDefName d, inlinableBodyOfDef d)) defs) NameIndex.empty
-    st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 recNames 10000 [] tbl arities oks 0 0 0) defs
+    st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 (NameSet.fromFoldable recNames) 10000 [] tbl arities oks 0 0 0) defs
     _ = obsCountAt 3 "native.inline.nodes" st.inlNodes
     _ = obsCountAt 3 "native.inline.hits" st.inlHits
   in (reverse st.inlOut, st.inlCount > 0)
@@ -194,7 +196,7 @@ rwGo fuel defs ir st =
         args1 = firstOf p
       in case splitIfArgs args1 of
         Just (pre, c, t, e, post) =>
-          if memStr (irRtSymText sym) scalarArgSyms && smallOtherArgs pre post then
+          if NameSet.member (irRtSymText sym) scalarArgSymSet && smallOtherArgs pre post then
             let
               tApp = IrRtApp sym $ append pre $ append [t] post
               eApp = IrRtApp sym $ append pre $ append [e] post
@@ -349,7 +351,7 @@ mapAlts fuel defs (a :: rest) st =
 -- ---------------------------------------------------------------
 tryInline : List IrDef -> String -> List Ir -> Inl -> Maybe (Ir, Inl)
 tryInline _defs name args st =
-  if memStr name st.inlRec then
+  if NameSet.member name st.inlRec then
     Nothing
   else if st.inlUsed >= inlineBudget then
     Nothing
@@ -418,7 +420,7 @@ allInlinableArg tbl (a :: rest) = if inlinableArg tbl a then allInlinableArg tbl
 
 inlinableArg : NameIndex.NameIndex Int -> Ir -> Bool
 inlinableArg tbl (IrRtApp sym args) =
-  (memStr (irRtSymText sym) scalarArgSyms || (isDivLike (irRtSymText sym) && divisorSafe args))
+  (NameSet.member (irRtSymText sym) scalarArgSymSet || (isDivLike (irRtSymText sym) && divisorSafe args))
     && allInlinableArg tbl args
 inlinableArg tbl (IrApp _ f a) =
   case appHeadGlobal f of
@@ -497,6 +499,12 @@ scalarArgSyms =
     "natFromInt"
   ]
 
+scalarArgSetOf : List String -> NameSet.NameSet
+scalarArgSetOf names = NameSet.fromFoldable names
+
+scalarArgSymSet : NameSet.NameSet
+scalarArgSymSet = scalarArgSetOf scalarArgSyms
+
 isDivLike : String -> Bool
 isDivLike "/" = True
 isDivLike "%" = True
@@ -545,7 +553,7 @@ scalarOnly (IrVar _) = True
 scalarOnly (IrInt _) = True
 scalarOnly (IrBool _) = True
 scalarOnly (IrFloatLit _) = True
-scalarOnly (IrRtApp sym args) = memStr (irRtSymText sym) scalarArgSyms && allScalar args
+scalarOnly (IrRtApp sym args) = NameSet.member (irRtSymText sym) scalarArgSymSet && allScalar args
 scalarOnly (IrCast _ _ inner) = scalarOnly inner
 scalarOnly _ = False
 
@@ -701,14 +709,6 @@ defTblOf defs =
         in if NameIndex.member name tbl then tbl else NameIndex.insert name d tbl
     ) NameIndex.empty defs
 
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = if x == y then True else memInt x rest
-
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr s (x :: rest) = if s == x then True else memStr s rest
-
 -- ---------------------------------------------------------------
 -- 尾位置内联：把互递归 SCC 变成自递归
 -- ---------------------------------------------------------------
@@ -731,18 +731,19 @@ record TInl where
 export inlineTailDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineTailDefs recNames defs =
   let
+    recNameSet = NameSet.fromFoldable recNames
     order = nameOrder defs 0 []
     arities = arityTblOf defs
     st =
       foldl
-        (\s, d => tailInlineOne recNames order arities defs s d)
+        (\s, d => tailInlineOne recNameSet order arities defs s d)
         (TInl 0 False [] (defTblOf defs))
         defs
   in (reverse st.tiOut, st.tiChanged)
 
-tailInlineOne : List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> TInl -> IrDef -> TInl
+tailInlineOne : NameSet.NameSet -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> TInl -> IrDef -> TInl
 tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  if not (memStr nm recNames) then
+  if not (NameSet.member nm recNames) then
     { st | tiOut = IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span } :: st.tiOut }
   else
     let
@@ -751,7 +752,7 @@ tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, dep
     in { (secondOf p) | tiOut = d2 :: (secondOf p).tiOut }
 
 -- | 只沿尾位置递归：`IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
-tailRw : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Ir -> TInl -> (Ir, TInl)
+tailRw : Int -> NameSet.NameSet -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Ir -> TInl -> (Ir, TInl)
 tailRw fuel recNames order arities defs current meIdx ir st =
   if fuel <= 0 then
     (ir, st)
@@ -789,7 +790,7 @@ tailRw fuel recNames order arities defs current meIdx ir st =
           flat = Analysis.flattenApp ir
         in case firstOf flat of
           IrGlobal g =>
-            if not (memStr g recNames) then
+            if not (NameSet.member g recNames) then
               (ir, st)
             else if g == current then
               (ir, st)
@@ -816,14 +817,14 @@ tailRw fuel recNames order arities defs current meIdx ir st =
         let p = tailRw (fuel - 1) recNames order arities defs current meIdx inner st
         in (IrAllocPlaced place (firstOf p), secondOf p)
 
-tailRwAltM : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
+tailRwAltM : Int -> NameSet.NameSet -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
 tailRwAltM _ _ _ _ _ _ _ Nothing st = (Nothing, st)
 tailRwAltM fuel recNames order arities defs current meIdx (Just alt) st =
   let
     p = tailRw fuel recNames order arities defs current meIdx alt.irAltBody st
   in (Just (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p)), secondOf p)
 
-tailRwAlts : Int -> List String -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> List IrAlt -> TInl -> (List IrAlt, TInl)
+tailRwAlts : Int -> NameSet.NameSet -> List (String, Int) -> NameIndex.NameIndex Int -> List IrDef -> String -> Int -> List IrAlt -> TInl -> (List IrAlt, TInl)
 tailRwAlts _ _ _ _ _ _ _ [] st = ([], st)
 tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
   let
@@ -1366,7 +1367,7 @@ pureCond (IrVar _) = True
 pureCond (IrInt _) = True
 pureCond (IrBool _) = True
 pureCond (IrRtApp sym args) =
-  memStr (irRtSymText sym) scalarArgSyms && not (isDivLike (irRtSymText sym)) && allPure args
+  NameSet.member (irRtSymText sym) scalarArgSymSet && not (isDivLike (irRtSymText sym)) && allPure args
 pureCond _ = False
 
 allPure : List Ir -> Bool
@@ -1808,9 +1809,9 @@ floatFieldsGo (p :: rest) lets =
 -- | 同一次迭代里出现多次的纯标量树只算一次：在体首绑一条 `let`，把重复子树换成
 --   变量。只收自由变量全在函数形参里、大小 ≥ 5 且可重复求值的表达式；体太大时
 --   整条跳过（线性计数的最坏代价按体规模放大）。
-binderIds : List IrBinder -> List Int
-binderIds [] = []
-binderIds (b :: rest) = b.irBinderId :: binderIds rest
+binderIds : List IrBinder -> IntSet.IntSet
+binderIds [] = IntSet.empty
+binderIds (b :: rest) = IntSet.insert b.irBinderId (binderIds rest)
 
 export cseDefs : List IrDef -> List IrDef
 cseDefs defs = map cseDef defs
@@ -1832,7 +1833,7 @@ cseDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard,
           Nothing => inner
   in IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody bs body.defResultTy expr1 body.defUnit), recOk, initGuard = guard, span }
 
-findCse : List Int -> Ir -> Ir -> Maybe (String, Ir)
+findCse : IntSet.IntSet -> Ir -> Ir -> Maybe (String, Ir)
 findCse params whole (ir@(IrRtApp _ _)) =
   case cseKey params ir of
     Just key => if countCse key whole >= 2 then Just (key, ir) else Nothing
@@ -1875,44 +1876,44 @@ findCse params whole (IrConcatMany parts) = findCseList params whole parts
 findCse params whole (IrAllocPlaced _ inner) = findCse params whole inner
 findCse _ _ _ = Nothing
 
-findCseList : List Int -> Ir -> List Ir -> Maybe (String, Ir)
+findCseList : IntSet.IntSet -> Ir -> List Ir -> Maybe (String, Ir)
 findCseList _ _ [] = Nothing
 findCseList params whole (x :: rest) =
   case findCse params whole x of
     Just hit => Just hit
     Nothing => findCseList params whole rest
 
-findCseFields : List Int -> Ir -> List (String, Ir) -> Maybe (String, Ir)
+findCseFields : IntSet.IntSet -> Ir -> List (String, Ir) -> Maybe (String, Ir)
 findCseFields _ _ [] = Nothing
 findCseFields params whole (p :: rest) =
   case findCse params whole (secondOf p) of
     Just hit => Just hit
     Nothing => findCseFields params whole rest
 
-findCseAlts : List Int -> Ir -> Ir -> List IrAlt -> Maybe (String, Ir)
+findCseAlts : IntSet.IntSet -> Ir -> Ir -> List IrAlt -> Maybe (String, Ir)
 findCseAlts params whole scrut alts =
   case findCse params whole scrut of
     Just hit => Just hit
     Nothing => findCseAltsGo params whole alts
 
-findCseAltsGo : List Int -> Ir -> List IrAlt -> Maybe (String, Ir)
+findCseAltsGo : IntSet.IntSet -> Ir -> List IrAlt -> Maybe (String, Ir)
 findCseAltsGo _ _ [] = Nothing
 findCseAltsGo params whole (a :: rest) =
   case findCse params whole a.irAltBody of
     Just hit => Just hit
     Nothing => findCseAltsGo params whole rest
 
-findCseAltM : List Int -> Ir -> Maybe IrAlt -> Maybe (String, Ir)
+findCseAltM : IntSet.IntSet -> Ir -> Maybe IrAlt -> Maybe (String, Ir)
 findCseAltM _ _ Nothing = Nothing
 findCseAltM params whole (Just a) = findCse params whole a.irAltBody
 
 -- | 候选键：只收自由变量都在函数形参里、可重复求值、大小 ≥ 5 的标量树。
-cseKey : List Int -> Ir -> Maybe String
+cseKey : IntSet.IntSet -> Ir -> Maybe String
 cseKey params ir =
   if irSize ir >= 5 && allVarsIn params ir && totalScalar ir then exprKey ir else Nothing
 
-allVarsIn : List Int -> Ir -> Bool
-allVarsIn params (IrVar b) = memInt b.irBinderId params
+allVarsIn : IntSet.IntSet -> Ir -> Bool
+allVarsIn params (IrVar b) = IntSet.member b.irBinderId params
 allVarsIn _ (IrInt _) = True
 allVarsIn _ (IrBool _) = True
 allVarsIn _ (IrFloatLit _) = True
@@ -1921,7 +1922,7 @@ allVarsIn params (IrRtApp _ args) = allVarsInList params args
 allVarsIn params (IrCast _ _ inner) = allVarsIn params inner
 allVarsIn _ _ = False
 
-allVarsInList : List Int -> List Ir -> Bool
+allVarsInList : IntSet.IntSet -> List Ir -> Bool
 allVarsInList _ [] = True
 allVarsInList params (x :: rest) = if allVarsIn params x then allVarsInList params rest else False
 
@@ -1930,7 +1931,7 @@ totalScalar (IrRtApp sym args) =
   if isDivLike (irRtSymText sym) then
     divisorSafe args && allTotal args
   else
-    memStr (irRtSymText sym) scalarArgSyms && allTotal args
+    NameSet.member (irRtSymText sym) scalarArgSymSet && allTotal args
 totalScalar (IrCast _ _ inner) = totalScalar inner
 totalScalar _ = False
 

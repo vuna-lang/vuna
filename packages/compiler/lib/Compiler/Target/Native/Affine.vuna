@@ -32,10 +32,6 @@ record Aff where
 bidOf : IrBinder -> Int
 bidOf b = b.irBinderId
 
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = x == y || memInt x rest
-
 memBinder : IrBinder -> List IrBinder -> Bool
 memBinder _ [] = False
 memBinder b (x :: rest) = bidOf b == bidOf x || memBinder b rest

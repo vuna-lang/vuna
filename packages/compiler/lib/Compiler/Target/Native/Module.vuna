@@ -21,6 +21,7 @@
 import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs as Obs
 import Compiler.Common.Hash
@@ -201,7 +202,7 @@ record FGen where
   fgKnown : List (Int, KnownCallee)
   -- | 拆箱形参的 binder id：这些槽里存的是 raw `f64` 位模式（不是堆上的叶子指针）。
   --   读点要么直接 `movsd` 进 xmm（浮点运算），要么先装盒再当指针用（逃逸点）。
-  fgFloatBinds : List Int
+  fgFloatBinds : IntSet.IntSet
   -- | 常驻 xmm 的拆箱形参（binder id → xmm 编号，`xmm8` 起）。浮点运算读点直接
   --   `movapd`，不再每轮从帧槽 load；槽仍是权威副本（调用前后溢出 / 重载）。
   fgFloatRegs : List (Int, Int)
@@ -229,7 +230,7 @@ record FGen where
   --   （拆帧会绕过栈槽生命周期），作用域结束后的尾调用不受影响。
   fgStackScopeDepth : Int
   -- | 已标量替换的 `MutRef` binder id：其 let 槽直接存当前元素值，读写内联为槽读写。
-  fgScalarMrefs : List Int
+  fgScalarMrefs : IntSet.IntSet
   -- | 含目的地分配的定义集合（模块内函数级摘要，整程序一次计算）。
   fgDestSet : NameSet.NameSet
 
@@ -305,7 +306,7 @@ scalarSlotOf : FGen -> Ir -> Maybe Slot
 scalarSlotOf st ir =
   case stripIrCasts ir of
     IrVar b =>
-      if memInt b.irBinderId st.fgScalarMrefs then lookupBinder b st.fgSlots else Nothing
+      if IntSet.member b.irBinderId st.fgScalarMrefs then lookupBinder b st.fgSlots else Nothing
     _ => Nothing
 
 pushBinder : IrBinder -> Slot -> FGen -> FGen
@@ -336,7 +337,7 @@ isFloatTy st mty =
 
 -- | binder 是拆箱形参：它所在的槽存 raw `f64` 位，读它当指针用之前必须先装盒。
 isFloatBindBinder : FGen -> IrBinder -> Bool
-isFloatBindBinder st b = memInt (binderIdOf b) st.fgFloatBinds
+isFloatBindBinder st b = IntSet.member (binderIdOf b) st.fgFloatBinds
 
 -- | 常驻 xmm 的拆箱形参（binder id → xmm）。
 floatRegOf : FGen -> IrBinder -> Maybe Int
@@ -540,23 +541,18 @@ defIdxGo i tbl (d :: rest) =
 lookupDef : FGen -> String -> Maybe IrDef
 lookupDef st name = NameIndex.lookup name st.fgDefTbl
 
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr s (x :: rest) = s == x || memStr s rest
-
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = x == y || memInt x rest
-
 binderIdOf : IrBinder -> Int
 binderIdOf b = b.irBinderId
 
 -- ---------------------------------------------------------------
 -- 字符串字面量池
 -- -----------------------------------------------------------
-addLit : List (String, String) -> (Int -> String) -> String -> List (String, String)
-addLit pool labelOf s =
-  if memStr s (map (\p => firstOf p) pool) then pool else append pool [(s, labelOf (length pool))]
+addLitSeen : List (String, String) -> NameSet.NameSet -> (Int -> String) -> String -> (List (String, String), NameSet.NameSet)
+addLitSeen pool seen labelOf s =
+  if NameSet.member s seen then
+    (pool, seen)
+  else
+    (append pool [(s, labelOf (length pool))], NameSet.insert s seen)
 
 -- | 定义的代码单元 key（由 Lowering 写入 IR 的显式归属）。
 defModuleKey : IrDef -> String
@@ -635,7 +631,18 @@ addDefToFloatPools : List (String, List (Int, String)) -> IrDef -> List (String,
 addDefToFloatPools pools d =
   let
     k = defModuleKey d
-    pool = foldl (\p0, bits => addFloatLit p0 nativeFloatLitLabel bits) (moduleFloatPoolOf k pools) (irFloatLitsOfDef d)
+    pool0 = moduleFloatPoolOf k pools
+    seen0 = IntSet.fromFoldable (map firstOf pool0)
+    pool =
+      firstOf
+        (foldl
+          (\acc, bits =>
+            if IntSet.member bits (secondOf acc) then
+              acc
+            else
+              (append (firstOf acc) [(bits, nativeFloatLitLabel (length (firstOf acc)))], IntSet.insert bits (secondOf acc)))
+          (pool0, seen0)
+          (irFloatLitsOfDef d))
   in putFloatPool k pool pools
 
 putFloatPool : String -> List (Int, String) -> List (String, List (Int, String)) -> List (String, List (Int, String))
@@ -646,14 +653,6 @@ putFloatPool key pool (p :: rest) =
 moduleFloatPoolOf : String -> List (String, List (Int, String)) -> List (Int, String)
 moduleFloatPoolOf _ [] = []
 moduleFloatPoolOf key (p :: rest) = if firstOf p == key then secondOf p else moduleFloatPoolOf key rest
-
-memFloatKey : Int -> List (Int, String) -> Bool
-memFloatKey _ [] = False
-memFloatKey bits (p :: rest) = if firstOf p == bits then True else memFloatKey bits rest
-
-addFloatLit : List (Int, String) -> (Int -> String) -> Int -> List (Int, String)
-addFloatLit pool labelOf bits =
-  if memFloatKey bits pool then pool else append pool [(bits, labelOf (length pool))]
 
 floatPoolLabelOf : Int -> List (Int, String) -> Maybe String
 floatPoolLabelOf _ [] = Nothing
@@ -666,7 +665,9 @@ addDefToPools : (IrDef -> List String) -> (Int -> String) -> List (String, List 
 addDefToPools litsOf labelOf pools d =
   let
     k = defModuleKey d
-    pool = foldl (\p0, s => addLit p0 labelOf s) (modulePoolOf k pools) (litsOf d)
+    pool0 = modulePoolOf k pools
+    seen0 = NameSet.fromFoldable (map firstOf pool0)
+    pool = firstOf (foldl (\acc, s => addLitSeen (firstOf acc) (secondOf acc) labelOf s) (pool0, seen0) (litsOf d))
   in putPool k pool pools
 
 putPool : String -> List (String, String) -> List (String, List (String, String)) -> List (String, List (String, String))
@@ -3251,17 +3252,9 @@ heapInitInstrs h =
 heapSlotIndexOfOff : Int -> Int
 heapSlotIndexOfOff off = (0 - off) / 8 - 2
 
-insertIntSorted : Int -> List Int -> List Int
-insertIntSorted x [] = [x]
-insertIntSorted x (y :: rest) =
-  if x == y then y :: rest else if x < y then x :: y :: rest else y :: insertIntSorted x rest
-
 sortUniqueInts : List Int -> List Int
-sortUniqueInts [] = []
-sortUniqueInts (x :: rest) =
-  let
-    ys = sortUniqueInts rest
-  in if memInt x ys then ys else insertIntSorted x ys
+sortUniqueInts xs =
+  List.sortBy (\a, b => a <= b) (IntSet.toList (IntSet.fromFoldable xs))
 
 lookupCallLive : String -> List (String, List Int) -> Maybe (List Int)
 lookupCallLive _ [] = Nothing
@@ -3427,10 +3420,10 @@ heapMoveSrcSlots [] = []
 heapMoveSrcSlots (m :: rest) =
   if m.hmFromReg then heapMoveSrcSlots rest else m.hmSrc :: heapMoveSrcSlots rest
 
-heapPickFree : List Int -> List HeapMove -> Maybe (HeapMove, List HeapMove)
+heapPickFree : IntSet.IntSet -> List HeapMove -> Maybe (HeapMove, List HeapMove)
 heapPickFree _ [] = Nothing
 heapPickFree allSrcs (m :: rest) =
-  if memInt m.hmDst allSrcs then
+  if IntSet.member m.hmDst allSrcs then
     case heapPickFree allSrcs rest of
       Nothing => Nothing
       Just (found, others) => Just (found, m :: others)
@@ -3459,7 +3452,7 @@ heapMoveGo fuel moves =
       [] => []
       _ =>
         let
-          allSrcs = heapMoveSrcSlots moves
+          allSrcs = IntSet.fromFoldable (heapMoveSrcSlots moves)
         in case heapPickFree allSrcs moves of
              Just (m, rest) => append (heapMoveEmit m) (heapMoveGo (fuel - 1) rest)
              Nothing =>
@@ -3823,7 +3816,7 @@ genExprCore fuel st isTail ir =
                     st4base = withLetFacts (pushBinderCls b slot slotCls st3) bs scrut'
                     st4 =
                       case scalarM of
-                        Just _ => { st4base | fgScalarMrefs = b.irBinderId :: st.fgScalarMrefs }
+                        Just _ => { st4base | fgScalarMrefs = IntSet.insert b.irBinderId st.fgScalarMrefs }
                         Nothing => st4base
                   in nbind (genExprAt (fuel - 1) st4 isTail body) (
                       \q =>
@@ -4139,7 +4132,7 @@ switchOf (IrIf c t e) =
   case eqTag c of
     Just (v, k) =>
       let
-        p = switchCollect v [(k, t)] e
+        p = switchCollect v [(k, t)] (IntSet.insert k IntSet.empty) e
         alts = firstOf p
       in if switchDense alts then Just $ SwitchPlan v (reverse alts) $ secondOf p else Nothing
     Nothing => Nothing
@@ -4150,16 +4143,16 @@ eqTag (IrRtApp (RtC RtEqInt) [IrVar v, IrInt k]) = Just (v, k)
 eqTag (IrRtApp (RtC RtEqInt) [IrInt k, IrVar v]) = Just (v, k)
 eqTag _ = Nothing
 
-switchCollect : IrBinder -> List (Int, Ir) -> Ir -> (List (Int, Ir), Ir)
-switchCollect v acc (ir@(IrIf c t e)) =
+switchCollect : IrBinder -> List (Int, Ir) -> IntSet.IntSet -> Ir -> (List (Int, Ir), Ir)
+switchCollect v acc seen (ir@(IrIf c t e)) =
   case eqTag c of
     Just (v2, k) =>
-      if sameBinderId v v2 && not (memInt k (map firstOf acc)) then
-        switchCollect v ((k, t) :: acc) e
+      if sameBinderId v v2 && not (IntSet.member k seen) then
+        switchCollect v ((k, t) :: acc) (IntSet.insert k seen) e
       else
         (acc, ir)
     Nothing => (acc, ir)
-switchCollect v acc ir = (acc, ir)
+switchCollect v acc seen ir = (acc, ir)
 
 switchDense : List (Int, Ir) -> Bool
 switchDense alts =
@@ -4167,7 +4160,7 @@ switchDense alts =
     ks = map firstOf alts
   in if length alts < 4 then
     False
-  else if not (memInt 0 ks) then
+  else if not (List.mem 0 ks) then
     False
   else if minList ks < 0 then
     False
@@ -4368,7 +4361,7 @@ genLamValue fuel st isTail place bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 [] st1.fgDestSet
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4912,11 +4905,11 @@ genVariantAlts fuel st isTail sc ctors alts =
 variantDenseArms : List (String, List IrTy) -> List IrAlt -> Maybe (List (Int, IrAlt))
 variantDenseArms ctors alts =
   let
-    arms = collectVariantArms ctors alts []
+    arms = collectVariantArms ctors alts IntSet.empty
     tags = map firstOf arms
   in if listLengthI arms < 4 then
     Nothing
-  else if not (memInt 0 tags) then
+  else if not (List.mem 0 tags) then
     Nothing
   else if minList tags < 0 then
     Nothing
@@ -4925,7 +4918,7 @@ variantDenseArms ctors alts =
   else
     Nothing
 
-collectVariantArms : List (String, List IrTy) -> List IrAlt -> List Int -> List (Int, IrAlt)
+collectVariantArms : List (String, List IrTy) -> List IrAlt -> IntSet.IntSet -> List (Int, IrAlt)
 collectVariantArms _ [] _ = []
 collectVariantArms ctors (alt :: rest) seen =
   case irAltCtorOf alt of
@@ -4934,10 +4927,10 @@ collectVariantArms ctors (alt :: rest) seen =
       case Layout.irCtorTagIn ctors ctor of
         Nothing => collectVariantArms ctors rest seen
         Just tag =>
-          if memInt tag seen then
+          if IntSet.member tag seen then
             collectVariantArms ctors rest seen
           else
-            (tag, alt) :: collectVariantArms ctors rest (tag :: seen)
+            (tag, alt) :: collectVariantArms ctors rest (IntSet.insert tag seen)
 
 genVariantSwitch : Int -> FGen -> Bool -> Slot -> Slot -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
 genVariantSwitch fuel st isTail sc tagSlot arms all =
@@ -5447,7 +5440,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         pfacts
         []
         []
-        []
+        IntSet.empty
         []
         (binderRefsOf body)
         defTbl
@@ -5458,7 +5451,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         Nothing
         []
         nameSuffix
-        0 []
+        0 IntSet.empty
         destSet
   in if arity == 0 then
     nbind (genBody (nativeFuelOfBody body) st0 body) (
@@ -5491,7 +5484,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
       rbs = runtimeBinders defParams
       -- 浮点形参拆箱：槽里存 raw `f64` 位。浮点运算读点直接 `movsd` 进 xmm，
       -- 逃逸读点先装盒；写点只有来参落位与自递归尾调用写回。
-      stB0 = { st0 | fgFloatBinds = concatMap (\b => if isFloatParamBinder st0 b then [binderIdOf b] else []) rbs, fgFloatRegs = floatParamRegs st0 rbs }
+      stB0 = { st0 | fgFloatBinds = IntSet.fromFoldable (concatMap (\b => if isFloatParamBinder st0 b then [binderIdOf b] else []) rbs), fgFloatRegs = floatParamRegs st0 rbs }
       hasFloatParam = foldl (\acc, b => acc || isFloatParamBinder stB0 b) False rbs
       useGroup = (not forceNative) && (case heapGroupM of
                    Just _ => True
@@ -5683,12 +5676,12 @@ putLabelCount key n (p :: rest) =
 findHeapGroupPlan : String -> List HeapGroupPlan -> Maybe HeapGroupPlan
 findHeapGroupPlan _ [] = Nothing
 findHeapGroupPlan name (p :: rest) =
-  if memStr name (map firstOf p.hgpMembers) then Just p else findHeapGroupPlan name rest
+  if List.mem name (map firstOf p.hgpMembers) then Just p else findHeapGroupPlan name rest
 
 splitGroupDefs : List String -> List IrDef -> List (List (Int, Int, Int)) -> (List (IrDef, List (Int, Int, Int)), (List IrDef, List (List (Int, Int, Int))))
-splitGroupDefs names defs facts = splitGroupDefsGo names defs facts [] [] []
+splitGroupDefs names defs facts = splitGroupDefsGo (NameSet.fromFoldable names) defs facts [] [] []
 
-splitGroupDefsGo : List String -> List IrDef -> List (List (Int, Int, Int)) -> List (IrDef, List (Int, Int, Int)) -> List IrDef -> List (List (Int, Int, Int)) -> (List (IrDef, List (Int, Int, Int)), (List IrDef, List (List (Int, Int, Int))))
+splitGroupDefsGo : NameSet.NameSet -> List IrDef -> List (List (Int, Int, Int)) -> List (IrDef, List (Int, Int, Int)) -> List IrDef -> List (List (Int, Int, Int)) -> (List (IrDef, List (Int, Int, Int)), (List IrDef, List (List (Int, Int, Int))))
 splitGroupDefsGo _ [] _ chosen restD restF = (reverse chosen, (reverse restD, reverse restF))
 splitGroupDefsGo names (d :: ds) facts chosen restD restF =
   let
@@ -5698,7 +5691,7 @@ splitGroupDefsGo names (d :: ds) facts chosen restD restF =
         [] => ([], [])
     curF = firstOf f
     restFacts = secondOf f
-  in if memStr (irDefName d) names then
+  in if NameSet.member (irDefName d) names then
     splitGroupDefsGo names ds restFacts ((d, curF) :: chosen) restD restF
   else
     splitGroupDefsGo names ds restFacts chosen (d :: restD) (curF :: restF)
@@ -5941,7 +5934,7 @@ findCachedUnit key ((k, u) :: rest) = if k == key then Just u else findCachedUni
 record UnitGenCtx where
   ugSalt : String
   ugCached : List (String, NativeUnitCache)
-  ugNoCache : List String
+  ugNoCache : NameSet.NameSet
   ugDefTbl : NameIndex.NameIndex IrDef
   ugReachTbl : NameIndex.NameIndex IrDef
   ugDefIdx : NameIndex.NameIndex Int
@@ -5976,7 +5969,7 @@ genUnitsGo _ [] funcs closures texts refs runtimeLines writes =
     (concatMap (\x => x) (reverse funcs), concatMap (\x => x) (reverse closures), reverse texts, concatMap (\x => x) (reverse refs), reverse runtimeLines, reverse writes)
 genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines writes =
   let
-    cacheable = not (memName key ctx.ugNoCache)
+    cacheable = not (NameSet.member key ctx.ugNoCache)
     unitKey = nativeUnitKeyOf ctx ds facts
   in if not cacheable then
     runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes False
@@ -6068,6 +6061,12 @@ pureRtLabels =
     nativeRtLabel "trap_mem_limit"
   ]
 
+labelSetOf : List String -> NameSet.NameSet
+labelSetOf labels = NameSet.fromFoldable labels
+
+pureRtLabelSet : NameSet.NameSet
+pureRtLabelSet = labelSetOf pureRtLabels
+
 rtMayAllocate : IrRtSym -> Bool
 rtMayAllocate sym =
   case sym of
@@ -6076,7 +6075,7 @@ rtMayAllocate sym =
     RtM RtIrStDynNew => False
     _ =>
       case nativeRtTarget sym of
-        Just label => not (memStr label pureRtLabels)
+        Just label => not (NameSet.member label pureRtLabelSet)
         Nothing => True
 
 -- | 一个 IR 项是否会分配（`IrGlobal` 的传递性交给依赖闭包补，这里只看本项）。
@@ -6265,7 +6264,7 @@ funcLabelRefs f = concatMap instrLabelRefs f.nfBody
 
 -- | 可达代码里的io scratch 访问：引用 `rt_io_scratch`。
 instrScratchAccess : Instr -> Bool
-instrScratchAccess i = memStr nativeIoScratchLabel (instrLabelRefs i)
+instrScratchAccess i = List.mem nativeIoScratchLabel (instrLabelRefs i)
 
 -- | 一个函数体的静态事实：可达性、调用环与入口初始化共用同一次扫描。
 record FuncFacts where
@@ -7338,7 +7337,7 @@ runNativePass shared unit seeds NpInline st =
   in { st | nsDefs = firstOf r }
 runNativePass shared unit seeds NpDevirt st =
   let
-    r = PassTable.passSpan nativeDevirt (\_ => Devirt.devirtualizeDefs st.nsDictFams shared st.nsDefs)
+    r = PassTable.passSpan nativeDevirt (\_ => Devirt.devirtualizeDefs (NameSet.fromFoldable st.nsDictFams) shared st.nsDefs)
   in { st | nsDefs = firstOf r, nsChanged = st.nsChanged || secondOf r }
 runNativePass shared unit seeds NpInlineAgain st =
   let
@@ -7604,7 +7603,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
         defDigestTbl = NameIndex.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) NameIndex.empty
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
+        unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>

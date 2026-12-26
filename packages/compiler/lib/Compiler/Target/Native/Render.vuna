@@ -277,22 +277,28 @@ dedupeBlocks ((label, block) :: rest) seen acc =
   else
     dedupeBlocks rest (NameSet.insert label seen) (block :: acc)
 
--- | 函数体内出现的源码文件路径（按首次出现顺序，供 `.file` 编号与 `.loc` 查表）。
+-- | 函数体内出现的源码文件路径（按末次出现位置保序，供 `.file` 编号与 `.loc` 查表）。
 locFilesInBody : List Instr -> List String
-locFilesInBody [] = []
-locFilesInBody (IOp (ILoc file _ _) :: rest) =
-  if memString file (locFilesInBody rest) then locFilesInBody rest else file :: locFilesInBody rest
-locFilesInBody (_ :: rest) = locFilesInBody rest
+locFilesInBody instrs =
+  NameSet.toList (NameSet.fromFoldableLast (locFilesRaw instrs))
+
+locFilesRaw : List Instr -> List String
+locFilesRaw [] = []
+locFilesRaw (IOp (ILoc file _ _) :: rest) = file :: locFilesRaw rest
+locFilesRaw (_ :: rest) = locFilesRaw rest
 
 -- | 一组函数按顺序收集源码文件路径（去重）。
 locFilesOfFuncs : List NativeFunc -> List String
-locFilesOfFuncs [] = []
-locFilesOfFuncs (f :: rest) =
+locFilesOfFuncs funcs = locFilesOfFuncsGo (reverse funcs) NameSet.empty []
+
+locFilesOfFuncsGo : List NativeFunc -> NameSet.NameSet -> List String -> List String
+locFilesOfFuncsGo [] _ acc = acc
+locFilesOfFuncsGo (f :: rest) seen acc =
   let
-    acc = locFilesOfFuncs rest
     here = locFilesInBody f.nfBody
-    keep = filter (\p => not (memString p acc)) here
-  in append keep acc
+    keep = filter (\p => not (NameSet.member p seen)) here
+    seen2 = NameSet.append seen (NameSet.fromFoldable here)
+  in locFilesOfFuncsGo rest seen2 (append keep acc)
 
 mapIdxText : (Int -> String -> String) -> List String -> List String
 mapIdxText f xs = mapIdxTextGo 0 f xs
@@ -338,29 +344,30 @@ isEmpty : List a -> Bool
 isEmpty [] = True
 isEmpty _ = False
 
-memString : String -> List String -> Bool
-memString _ [] = False
-memString s (x :: rest) = s == x || memString s rest
-
 moduleKeyOfNames : List String -> String
 moduleKeyOfNames names = join "." names
 
 moduleKeyOfFunc : NativeFunc -> String
 moduleKeyOfFunc f = join "." f.nfModule
 
-pushModuleKey : List String -> String -> List String
-pushModuleKey keys k = if memString k keys then keys else append keys [k]
+pushModuleKey : (List String, NameSet.NameSet) -> String -> (List String, NameSet.NameSet)
+pushModuleKey acc k =
+  if NameSet.member k (secondOf acc) then
+    acc
+  else
+    (append (firstOf acc) [k], NameSet.insert k (secondOf acc))
 
 -- | 模块按首次出现顺序（函数 → 字符串池 → 浮点池）；runtime 函数的 `nfModule` 是
 --   `["runtime"]`，所以 `runtime.s` 排第一。
 moduleKeysOf : NativeProgram -> List String
 moduleKeysOf p =
   let
-    withFuncs = foldl pushModuleKey [] (map moduleKeyOfFunc p.npFuncs)
+    start = (([] : List String), NameSet.empty)
+    withFuncs = foldl pushModuleKey start (map moduleKeyOfFunc p.npFuncs)
     withLits = foldl pushModuleKey withFuncs (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleLits)
     withFloats = foldl pushModuleKey withLits (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleFloats)
-    keys = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
-  in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
+    all = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
+  in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) (firstOf all)
 
 -- | `runtime.s` 永远排第一，其余按模块 key 字典序；与是否命中缓存无关。
 moduleKeyOrder : String -> String
@@ -409,9 +416,9 @@ fileOfKey key =
     parts = (split "." key : List String)
   in join "/" parts ++ ".s"
 
-renderProgramFile : NativeProgram -> NameIndex.NameIndex (List NativeFunc) -> NameIndex.NameIndex (List NativeStrLit) -> NameIndex.NameIndex (List NativeFloatLit) -> String -> String
-renderProgramFile p funcsTbl litsTbl floatsTbl key =
-  case lookupPair key p.npCachedModuleTexts of
+renderProgramFile : NativeProgram -> NameIndex.NameIndex (List NativeFunc) -> NameIndex.NameIndex (List NativeStrLit) -> NameIndex.NameIndex (List NativeFloatLit) -> NameIndex.NameIndex String -> String -> String
+renderProgramFile p funcsTbl litsTbl floatsTbl cachedTbl key =
+  case NameIndex.lookup key cachedTbl of
     Just text =>
       if text == "" then renderFreshProgramFile p funcsTbl litsTbl floatsTbl key else text
     Nothing => renderFreshProgramFile p funcsTbl litsTbl floatsTbl key
@@ -458,4 +465,5 @@ renderFiles p =
     funcsTbl = groupFuncs p.npFuncs
     litsTbl = groupLits p.npModuleLits
     floatsTbl = groupFloats p.npModuleFloats
-  in map (\k => (fileOfKey k, renderProgramFile p funcsTbl litsTbl floatsTbl k)) (moduleKeysOf p)
+    cachedTbl = NameIndex.fromFoldable p.npCachedModuleTexts
+  in map (\k => (fileOfKey k, renderProgramFile p funcsTbl litsTbl floatsTbl cachedTbl k)) (moduleKeysOf p)

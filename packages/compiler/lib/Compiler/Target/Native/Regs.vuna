@@ -25,6 +25,8 @@
 
 import Base
 import qualified Compiler.Common.IntIndex as IntIndex
+import qualified Compiler.Common.IntSet as IntSet
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
@@ -373,10 +375,10 @@ isArgReg r =
   sameReg r Rdi || sameReg r Rsi || sameReg r Rdx || sameReg r Rcx || sameReg r R8 || sameReg r R9
 
 -- | 入口由 ABI 参数寄存器绑定的**标量**槽偏移（帧里记的事实，不看产出的指令）。
-argBindOffs : Frame -> List Int -> List (Int, Reg)
+argBindOffs : Frame -> IntSet.IntSet -> List (Int, Reg)
 argBindOffs f scalars =
   filter
-    (\p => memIntList (firstOf p) scalars)
+    (\p => IntSet.member (firstOf p) scalars)
     (map (\p => (slotOff (firstOf p), secondOf p)) f.frArgBinds)
 
 hasRepMov : List Instr -> Bool
@@ -389,9 +391,9 @@ repMovInstr _ = False
 
 -- | 循环携带的标量槽可以直接住进它自己的来参寄存器（bind 变成自搬运），函数里没有
 --   再写这个寄存器（call / div / syscall 由 `writesRegIn` 判为写）时才这么做。
-identityArgReps : List (Int, Reg) -> List Int -> List Instr -> List (Int, Reg)
+identityArgReps : List (Int, Reg) -> IntSet.IntSet -> List Instr -> List (Int, Reg)
 identityArgReps binds carried instrs =
-  filter (\p => memIntList (firstOf p) carried) (identityArgRepsAll binds instrs)
+  filter (\p => IntSet.member (firstOf p) carried) (identityArgRepsAll binds instrs)
 
 -- | 来参槽住进它自己的来参寄存器：**不占 callee-saved、不改帧**，直线函数也零成本。
 --   函数里没有再写这个寄存器（call / div / syscall 由 `writesRegIn` 算写）才成立。
@@ -410,17 +412,17 @@ promoteLoops frame instrs =
   let
     scalarOffs =
       map (\p => slotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) frame.frKinds)
-    binds = argBindOffs frame scalarOffs
+    binds = argBindOffs frame (IntSet.fromFoldable scalarOffs)
   in if not (frameReused False instrs) then
     let
       -- 直线函数：没有回边，只按访问次数提升。来参恒等提升零帧开销；其余槽付一次
       -- push/pop（2 次内存访问），访问次数到 `straightPromoteMin` 才划算。
       identity = identityArgRepsAll binds instrs
-      identityOffs = map firstOf identity
+      identityOffs = IntSet.fromFoldable (map firstOf identity)
       scores = slotScoresOf instrs
-      candidates = filter (\off => not (memIntList off identityOffs) && slotScoreOf scores off >= straightPromoteMin) scalarOffs
+      candidates = filter (\off => not (IntSet.member off identityOffs) && slotScoreOf scores off >= straightPromoteMin) scalarOffs
       top = pickTop maxPromoted candidates scores
-      rest = filterInts top candidates
+      rest = filterInts (IntSet.fromFoldable top) candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
       reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
@@ -433,12 +435,13 @@ promoteLoops frame instrs =
   else
     let
       carried = loopCarriedSlots instrs
-      identity = identityArgReps binds carried instrs
-      identityOffs = map firstOf identity
+      identity = identityArgReps binds (IntSet.fromFoldable carried) instrs
+      identityOffs = IntSet.fromFoldable (map firstOf identity)
       scores = slotScoresOf instrs
-      candidates = filter (\off => memIntList off carried && not (memIntList off identityOffs)) scalarOffs
+      carriedSet = IntSet.fromFoldable carried
+      candidates = filter (\off => IntSet.member off carriedSet && not (IntSet.member off identityOffs)) scalarOffs
       top = pickTop maxPromoted candidates scores
-      rest = filterInts top candidates
+      rest = filterInts (IntSet.fromFoldable top) candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
       reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
@@ -464,7 +467,7 @@ slotCountOf counts off =
     Nothing => 0
 
 accessesSlot : Int -> Instr -> Bool
-accessesSlot off i = memIntList off (instrSlotOffs i)
+accessesSlot off i = IntSet.member off (IntSet.fromFoldable (instrSlotOffs i))
 
 findSlotLoad : Int -> List Instr -> Maybe (List Instr, Reg, List Instr)
 findSlotLoad off (i :: rest) =
@@ -805,7 +808,7 @@ setccRaxDead (i :: rest) =
 --   提升点是第一条标签之前——来参绑定已经完成，自递归回边与内部回边都从标签之后进入。
 export hoistLoopConsts : List Instr -> List Instr
 hoistLoopConsts instrs =
-  if length (backTargetsOf instrs) /= 1 then
+  if natToInt (NameSet.size (backTargetsOf instrs)) /= 1 then
     instrs
   else
     case firstLabelIndex instrs of
@@ -818,27 +821,27 @@ hoistLoopConsts instrs =
         else
           let
             consts = map secondOf hoisted
-            dropped = map firstOf hoisted
-            kept = filter (\p => not (memIndex (firstOf p) dropped)) (indexInstrs instrs)
+            dropped = IntSet.fromFoldable (map firstOf hoisted)
+            kept = filter (\p => not (IntSet.member (firstOf p) dropped)) (indexInstrs instrs)
           in insertAt li consts (map secondOf kept)
 
 -- | 回边目标（不同标签去重）。单回边目标才允许提升。
-backTargetsOf : List Instr -> List String
-backTargetsOf instrs = backTargetsGo [] [] instrs
+backTargetsOf : List Instr -> NameSet.NameSet
+backTargetsOf instrs = backTargetsGo NameSet.empty NameSet.empty instrs
 
-backTargetsGo : List String -> List String -> List Instr -> List String
+backTargetsGo : NameSet.NameSet -> NameSet.NameSet -> List Instr -> NameSet.NameSet
 backTargetsGo seen acc [] = acc
 backTargetsGo seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => backTargetsGo (labelString l :: seen) acc rest
+    (IOp (ILabel l)) => backTargetsGo (NameSet.insert (labelString l) seen) acc rest
     (IOp (IJmp l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
     (IOp (IJcc _ l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
     -- 回边目标判定：只有 `ILabel` / `IJmp` / `IJcc` 参与，其余指令不改变标签可见集。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => backTargetsGo seen acc rest
 
-addBack : String -> List String -> List String -> List String
-addBack l seen acc = if memStr l seen && not (memStr l acc) then l :: acc else acc
+addBack : String -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet
+addBack l seen acc = if NameSet.member l seen && not (NameSet.member l acc) then NameSet.insert l acc else acc
 
 firstLabelIndex : List Instr -> Maybe Int
 firstLabelIndex instrs = firstLabelGo 0 instrs
@@ -889,10 +892,6 @@ indexInstrsGo : Int -> List Instr -> List (Int, Instr)
 indexInstrsGo _ [] = []
 indexInstrsGo i (x :: rest) = (i, x) :: indexInstrsGo (i + 1) rest
 
-memIndex : Int -> List Int -> Bool
-memIndex _ [] = False
-memIndex i (j :: rest) = i == j || memIndex i rest
-
 insertAt : Int -> List a -> List a -> List a
 insertAt n xs ys =
   if n <= 0 then
@@ -924,18 +923,10 @@ isScalarCls : NCls -> Bool
 isScalarCls NClsScalar = True
 isScalarCls _ = False
 
-memStr : String -> List String -> Bool
-memStr _ [] = False
-memStr s (x :: rest) = s == x || memStr s rest
-
-memIntList : Int -> List Int -> Bool
-memIntList _ [] = False
-memIntList x (y :: rest) = if x == y then True else memIntList x rest
-
-filterInts : List Int -> List Int -> List Int
+filterInts : IntSet.IntSet -> List Int -> List Int
 filterInts _ [] = []
 filterInts drop (x :: rest) =
-  if memIntList x drop then filterInts drop rest else x :: filterInts drop rest
+  if IntSet.member x drop then filterInts drop rest else x :: filterInts drop rest
 
 writesRegIn : Reg -> List Instr -> Bool
 writesRegIn r instrs = foldl (\acc, i => acc || instrWritesReg r i) False instrs
@@ -1204,7 +1195,7 @@ lookupArms : String -> List (String, List String) -> Maybe (List String)
 lookupArms _ [] = Nothing
 lookupArms k ((k2, arms) :: rest) = if k == k2 then Just arms else lookupArms k rest
 
-threadBlock : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> List String -> List String -> List Reg -> List Instr -> List (List Instr) -> List Instr
+threadBlock : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.NameSet -> NameSet.NameSet -> List Reg -> List Instr -> List (List Instr) -> List Instr
 threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
   case splitTerm block of
     Just (pre, term, _rest2) =>
@@ -1247,19 +1238,20 @@ isQuadOf : String -> Instr -> Bool
 isQuadOf lbl ((IOp (IQuadLabel l))) = labelString l == lbl
 isQuadOf _ _ = False
 
-safeArmLabels : List Instr -> List (String, List String) -> List String
+safeArmLabels : List Instr -> List (String, List String) -> NameSet.NameSet
 safeArmLabels instrs tables =
-  filter
-    (\l => labelRefCount l instrs == 0 && quadRefCount l instrs == 1)
-    (concatMap secondOf tables)
+  NameSet.fromFoldable
+    (filter
+      (\l => labelRefCount l instrs == 0 && quadRefCount l instrs == 1)
+      (concatMap secondOf tables))
 
 -- | 分派臂的入口被守卫支配（守卫为真才进入分派），臂尾的 `sub n, k` 之后：
 --   子减结果 `n'` 的符号与 `test n', n'` 等价（`n` 进入时 > 0、k ≥ 1，64 位不溢出），
 --   所以复制守卫测试时可以直接复用 `sub` 的标志位。臂只能从分派表进来（没有其它
 --   跳转引用）才成立。
-fastGuardEdge : ThrGuard -> List Instr -> String -> List String -> List String -> Bool
+fastGuardEdge : ThrGuard -> List Instr -> String -> NameSet.NameSet -> NameSet.NameSet -> Bool
 fastGuardEdge guard pre arm safeArms safeDisps =
-  fastGuardOnTest guard pre && memStr arm safeArms && memStr guard.tgTarget safeDisps
+  fastGuardOnTest guard pre && NameSet.member arm safeArms && NameSet.member guard.tgTarget safeDisps
 
 -- | 体尾的 `sub n, k`（k ≥ 1）之后 `jg` 与 `test n, n; jg` 等价：臂只在守卫通过后
 --   执行，n > 0 时减 1 不溢出。
@@ -1288,7 +1280,7 @@ nextBlockLabel (b :: _) =
     _ => Nothing
 nextBlockLabel [] = Nothing
 
-threadBlocks : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> List String -> List String -> List Reg -> List (List Instr) -> List Instr
+threadBlocks : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.NameSet -> NameSet.NameSet -> List Reg -> List (List Instr) -> List Instr
 threadBlocks disps tables guards safeArms safeDisps deadRegs (b :: rest) =
   append
     (threadBlock disps tables guards safeArms safeDisps deadRegs b rest)
@@ -1325,7 +1317,7 @@ optimizeDispatch raw =
     let
       tables = collectTables instrs
       safeArms = safeArmLabels instrs tables
-      safeDisps = filter (\l => labelRefCount l instrs == 1) (map firstOf disps)
+      safeDisps = NameSet.fromFoldable (filter (\l => labelRefCount l instrs == 1) (map firstOf disps))
       blocks = map (addFallLabelToBlock guards) (splitBlocks instrs)
       deadRegs = deadStateRegs disps guards instrs
       threaded = threadBlocks disps tables guards safeArms safeDisps deadRegs blocks
@@ -1658,8 +1650,8 @@ dropDeadFlagWrites instrs =
       instrs
     else
       let
-        drop = concatMap (\r => writesAfterRead instrs r) dead
-      in map secondOf $ filter (\p => not (memIndex (firstOf p) drop)) $ indexInstrs instrs
+        drop = IntSet.fromFoldable (concatMap (\r => writesAfterRead instrs r) dead)
+      in map secondOf $ filter (\p => not (IntSet.member (firstOf p) drop)) $ indexInstrs instrs
 
 flagCandidateRegs : List Reg
 flagCandidateRegs = [Rbx, R12, R13, R14, R15, Rdi, Rsi, Rdx, Rcx, R8, R9, R10, R11]
@@ -1752,17 +1744,17 @@ alignSmallLoops instrs =
     targets = backwardJccTargets instrs
   in alignGo False targets instrs
 
-backwardJccTargets : List Instr -> List String
-backwardJccTargets instrs = targetGo [] [] instrs
+backwardJccTargets : List Instr -> NameSet.NameSet
+backwardJccTargets instrs = targetGo NameSet.empty NameSet.empty instrs
 
-targetGo : List String -> List String -> List Instr -> List String
+targetGo : NameSet.NameSet -> NameSet.NameSet -> List Instr -> NameSet.NameSet
 targetGo seen acc [] = acc
 targetGo seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => targetGo (labelString l :: seen) acc rest
+    (IOp (ILabel l)) => targetGo (NameSet.insert (labelString l) seen) acc rest
     (IOp (IJcc _ l)) =>
-      if memStr (labelString l) seen && not (memStr (labelString l) acc) then
-        targetGo seen (labelString l :: acc) rest
+      if NameSet.member (labelString l) seen && not (NameSet.member (labelString l) acc) then
+        targetGo seen (NameSet.insert (labelString l) acc) rest
       else
         targetGo seen acc rest
     -- 向后 `jcc` 目标：只有 `ILabel` / `IJcc` 参与；与 `backTargetsGo`（`jmp` + `jcc`）
@@ -1770,13 +1762,13 @@ targetGo seen acc (i :: rest) =
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => targetGo seen acc rest
 
-alignGo : Bool -> List String -> List Instr -> List Instr
+alignGo : Bool -> NameSet.NameSet -> List Instr -> List Instr
 alignGo _ _ [] = []
 alignGo aligned targets (i :: rest) =
   case i of
     (IOp (IAlign _)) => i :: alignGo True targets rest
     (IOp (ILabel l)) =>
-      if memStr (labelString l) targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
+      if NameSet.member (labelString l) targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
         (IOp (IAlign 4)) :: i :: alignGo True targets rest
       else
         i :: alignGo False targets rest
