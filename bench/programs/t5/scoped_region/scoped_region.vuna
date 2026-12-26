@@ -2,15 +2,30 @@ import Base
 import Base.Data.List as List
 import Base.Effect.St
 
--- 每轮进入新的作用域，构造短 record 与 List Int，经同模块 helper 消费后丢弃；
--- 最终只把标量校验和带回循环。普通构造子分配应落迭代 region，稳态不产生 GC 分配。
+-- 每轮进入新的作用域，经同模块 helper 构造 record 与 List Int，交互消费后丢弃；
+-- 最终只把标量校验和带回循环。helper 的返回构造应走调用方目的地 region，
+-- 稳态不产生 GC 分配。
 
 record Pair where
   a : Int
   b : Int
 
 mkList : Int -> List Int
-mkList n = [n, n + 1, n + 2]
+mkList n =
+  if n < 0 then []
+  else if n == 0 then [0]
+  else [n, n + 1, n + 2]
+
+mkPair : Int -> Int -> Pair
+mkPair n m =
+  if m == 0 then
+    Pair { a = n, b = 0 }
+  else if m == 1 then
+    Pair { a = n, b = 1 }
+  else if m == 2 then
+    Pair { a = n, b = 2 }
+  else
+    Pair { a = n, b = m }
 
 consumePair : Pair -> Int
 consumePair p = p.a + p.b
@@ -33,7 +48,7 @@ step n acc =
     let
       k = withSTPure (\_ =>
         let
-          p = Pair { a = n, b = 1 }
+          p = mkPair n 1
           xs = mkList n
         in consumePair p + consumeList xs)
     in step (n - 1) (acc + k)

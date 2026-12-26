@@ -10,6 +10,7 @@
 
 import Base
 import Base.Data.List as List
+import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
@@ -681,7 +682,7 @@ sameBinder = sameBinderId
 -- ---------------------------------------------------------------
 export validateAllocationPlan : List IrTyDecl -> List IrDef -> Check Int
 validateAllocationPlan decls defs =
-  checkAllocDefs decls defs
+  Compiler.Common.Check.bind (checkAllocDefs decls defs) (\_ => checkDestCallSiteDefs defs)
 
 checkAllocDefs : List IrTyDecl -> List IrDef -> Check Int
 checkAllocDefs _ [] = OkC 0
@@ -726,4 +727,95 @@ checkPlace decls scopes place =
             OkC 0
           else
             icInternal "allocation region fact does not reference the innermost enclosing scope"
+    IrAllocDestination =>
+      case scopes of
+        [] => OkC 0
+        _ => icInternal "destination allocation fact must not appear inside a local scope"
     IrAllocGcFallback _ => OkC 0
+
+-- ---------------------------------------------------------------
+-- 目的地分配调用点校验
+-- ---------------------------------------------------------------
+defTblOfAlloc : List IrDef -> HashMap String IrDef
+defTblOfAlloc defs =
+  HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+
+runtimeBindersOfAlloc : List IrBinder -> List IrBinder
+runtimeBindersOfAlloc [] = []
+runtimeBindersOfAlloc (b :: rest) =
+  if b.irBinderErased then runtimeBindersOfAlloc rest else b :: runtimeBindersOfAlloc rest
+
+runtimeArityOfAllocDef : HashMap String IrDef -> String -> Int
+runtimeArityOfAllocDef tbl name =
+  case HashMap.lookup name tbl of
+    Just d => length (runtimeBindersOfAlloc (irDefParams d))
+    Nothing => -1
+
+checkDestCallSiteDefs : List IrDef -> Check Int
+checkDestCallSiteDefs defs =
+  let
+    destDefs = Alloc.destinationDefNames defs
+    tbl = defTblOfAlloc defs
+  in checkDestCallSiteDefsGo destDefs tbl defs
+
+checkDestCallSiteDefsGo : List String -> HashMap String IrDef -> List IrDef -> Check Int
+checkDestCallSiteDefsGo _ _ [] = OkC 0
+checkDestCallSiteDefsGo destDefs tbl (d :: rest) =
+  let body = (irDefBodyParts d).defExpr in
+  Compiler.Common.Check.bind
+    (checkDestCallSites destDefs tbl (64 + 8 * irSize body) False body)
+    (\_ => checkDestCallSiteDefsGo destDefs tbl rest)
+
+checkDestCallSites : List String -> HashMap String IrDef -> Int -> Bool -> Ir -> Check Int
+checkDestCallSites destDefs tbl fuel inScope ir =
+  if fuel <= 0 then
+    icInternal "destination call-site validation fuel exhausted"
+  else
+    case ir of
+      IrApp _ _ _ =>
+        let
+          p = Analysis.flattenApp ir
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal name =>
+               if memDest name destDefs then
+                 if not inScope then
+                   icInternal "destination function `${name}` called outside an enclosing scope"
+                 else if length args /= runtimeArityOfAllocDef tbl name then
+                   icInternal "destination function `${name}` reference is not a saturated direct call"
+                 else
+                   checkDestCallList destDefs tbl (fuel - 1) inScope args
+               else
+                 Compiler.Common.Check.bind
+                   (checkDestCallSites destDefs tbl (fuel - 1) inScope head)
+                   (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope args)
+             _ =>
+               Compiler.Common.Check.bind
+                 (checkDestCallSites destDefs tbl (fuel - 1) inScope head)
+                 (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope args)
+      IrGlobal name =>
+        if memDest name destDefs then
+          icInternal "destination function `${name}` referenced as a value"
+        else
+          OkC 0
+      IrRtApp (RtM RtIrStScope) [_sid, body] =>
+        checkDestCallSites destDefs tbl (fuel - 1) True body
+      IrLam _ _ body =>
+        checkDestCallSites destDefs tbl (fuel - 1) False body
+      _ =>
+        checkDestCallList destDefs tbl (fuel - 1) inScope (irChildren ir)
+
+checkDestCallList : List String -> HashMap String IrDef -> Int -> Bool -> List Ir -> Check Int
+checkDestCallList _ _ fuel _ [] = OkC 0
+checkDestCallList destDefs tbl fuel inScope (x :: rest) =
+  if fuel <= 0 then
+    icInternal "destination call-site validation fuel exhausted"
+  else
+    Compiler.Common.Check.bind
+      (checkDestCallSites destDefs tbl (fuel - 1) inScope x)
+      (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope rest)
+
+memDest : String -> List String -> Bool
+memDest _ [] = False
+memDest x (y :: rest) = if x == y then True else memDest x rest
