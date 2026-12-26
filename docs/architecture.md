@@ -82,8 +82,11 @@ Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可
 饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式 `GcFallback`。规划后校验器要求每个
 普通分配点、运行时字符串构造操作与带捕获闭包恰有一个事实、region 事实引用包围它的作用域、目的地
 分配只出现在定义体且调用点在作用域内；数组运行时分配不在此切片内，保持运行时分配。native 代码生成
-只消费闭包环境放置事实，不在 codegen 重新决定分配。region 检查点重置复用现有作用域退出与 handler
-abort / fiber 快照路径。
+只消费闭包环境放置事实，不在 codegen 重新决定分配。函数级 region / 分配摘要（结果目的地、参数共享、
+region 约束与分配类别）作为编译期元数据随模块接口保存，参与接口哈希、接口 codec 与 native 模块缓存 key
+（版本段同步换代）；跨包已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，
+不静默退回 GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /
+fiber 快照路径。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /

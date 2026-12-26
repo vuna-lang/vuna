@@ -2,3 +2,6 @@
 # 单个 .vuna 无模块头 → ad-hoc 入口，自动注入 Prelude；HashMap 等需显式 import。
 [package]
 name = "vuna-bench"
+
+[dependencies]
+"cross-pkg-helper" = { path = "helpers/cross_pkg" }

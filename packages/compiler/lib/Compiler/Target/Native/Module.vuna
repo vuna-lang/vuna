@@ -5849,7 +5849,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 8"
+    keyVersion = "native-unit-codegen 9"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -5860,7 +5860,7 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
     flagText = join "" (map (\x => x ++ ",") flags)
   in
     let
-      parts = ([keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText] : List String)
+      parts = ([keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText, "|", ctx.ugSummaryDigest] : List String)
     in digestHex (digestOfString (join "" parts))
 
 -- | 一个定义的摘要（键里只留定长摘要，不拼整段编码文本）。
@@ -5871,6 +5871,16 @@ defDigestOf d =
 -- | 类型声明表的摘要：整程序一次，逐单元复用。
 famsDigestOf : List IrTyDecl -> String
 famsDigestOf fams = digestHex $ digestOfString $ encodeUnit $ IrUnit fams [] False [] Nothing
+
+summaryFuncName : IrAllocFunctionSummary -> String
+summaryFuncName s = s.iafsName
+
+-- | 跨包分配摘要的规范摘要：按函数名排序后编码，避免调用方顺序影响缓存键。
+summaryDigestOf : List (String, IrAllocFunctionSummary) -> String
+summaryDigestOf summaries =
+  let
+    funcs = List.sortBy (\a, b => summaryFuncName a <= summaryFuncName b) (map secondOf summaries)
+  in digestHex (digestOfString (encodeAllocModuleSummary (IrAllocModuleSummary allocSummaryVersion funcs)))
 
 -- | 可达闭包展开的预算上界：种子数 + 依赖边数。
 depEdgeTotal : List IrDef -> Int
@@ -5951,6 +5961,8 @@ record UnitGenCtx where
   ugDepBudget : Int
   -- | 含目的地分配的定义集合（整程序一次计算）。
   ugDestSet : NameSet.NameSet
+  -- | 跨包分配摘要的规范摘要（进入模块产码缓存键）。
+  ugSummaryDigest : String
 
 -- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段，miss 调
 -- `genDefs` 并返回写回记录。
@@ -7148,7 +7160,12 @@ buildWithLevelCache ln level fullChecks salt cached program printResult =
 -- | 带显式 debug 开关的构建入口：debug 为真时生成 `.file` / `.loc` 行表（DWARF line info）。
 export buildWithLevelCacheDebug : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> NativeOutcome
 buildWithLevelCacheDebug ln level fullChecks salt cached program printResult debug =
-  case buildWithDump ln level fullChecks salt cached program printResult debug Nothing of
+  buildWithLevelCacheDebugSummaries ln level fullChecks salt cached [] [] program printResult debug
+
+-- | 带跨包分配摘要与必需摘要函数集合的构建入口；摘要进入规划与模块产码缓存键。
+export buildWithLevelCacheDebugSummaries : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> NativeOutcome
+buildWithLevelCacheDebugSummaries ln level fullChecks salt cached summaries required program printResult debug =
+  case buildWithDump ln level fullChecks salt cached summaries required program printResult debug Nothing of
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
@@ -7421,23 +7438,24 @@ record NativePrepared where
   npreShow : EntryShow
   npreTyDecls : List IrTyDecl
   npreListFam : Maybe IrListFam
+  npreSummaryDigest : String
 
 data NativePrepareResult : Type where
   NativePreparedReady : NativePrepared -> NativePrepareResult
   NativePreparedDump : List IrDef -> NativePrepareResult
   NativePreparedRejected : NativeErr -> NativePrepareResult
 
-buildWithDump : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
-buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debug dump =
-  case prepareNativeProgram ln level fullChecks printResult dump program of
+buildWithDump : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
+buildWithDump ln level fullChecks cacheSalt cachedUnits summaries required program printResult debug dump =
+  case prepareNativeProgram ln level fullChecks printResult dump summaries required program of
     NativePreparedRejected err => NativeBuildOutcome (NativeRejected err)
     NativePreparedDump ds => NativeBuildDump ds
     NativePreparedReady p => finishNativeProgram ln cacheSalt cachedUnits p debug
 
 -- | 准备阶段：直接 lowering、pass 管线、校验与 dump 选择。返回的 `NativePrepared`
 --   只带最终定义与后半段摘要；调用帧里的 `ordered` / `direct0` / 各阶段快照在这里结束。
-prepareNativeProgram : LangNames -> OptLevel -> Bool -> Bool -> Maybe String -> IrProgram -> NativePrepareResult
-prepareNativeProgram ln level fullChecks printResult dump program =
+prepareNativeProgram : LangNames -> OptLevel -> Bool -> Bool -> Maybe String -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativePrepareResult
+prepareNativeProgram ln level fullChecks printResult dump summaries required program =
   let
     -- `@ir@at` 位置标注保留到 codegen：运行时错误位置与调试行表都消费它；进入 pass 链
     -- 前只把文件路径归一（调用方已在 Target 归一，这里再兜底一次由 nobody 传空时不需要）。
@@ -7531,7 +7549,7 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                                 Nothing => (endSt0, ([] : List (PassSpec, List IrDef)))
                                 Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
                       endSt = firstOf pipeline
-                      plannedDefs = Alloc.planAllocations unit0.irUnitTyDecls endSt.nsDefs
+                      plannedDefs = Alloc.planAllocationsWithSummaries unit0.irUnitTyDecls (NameIndex.fromFoldable summaries) (NameSet.fromFoldable required) endSt.nsDefs
                       finalDefs = plannedDefs
                       stages = append ((PassTable.nativeDirect, direct0) :: secondOf pipeline) [(PassTable.nativeAllocPlan, plannedDefs)]
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
@@ -7560,7 +7578,8 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                                        (irDefUnit mainDef)
                                        show
                                        unit0.irUnitTyDecls
-                                       (irProgSharedOf program).irSharedListFam)
+                                       (irProgSharedOf program).irSharedListFam
+                                       (summaryDigestOf summaries))
 
 -- | 代码生成阶段：只持有最终 IR 与摘要，不再引用准备阶段的旧快照。
 finishNativeProgram : LangNames -> String -> List (String, NativeUnitCache) -> NativePrepared -> Bool -> NativeBuildResult
@@ -7578,13 +7597,14 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     listFam = p.npreListFam
     recNamesAll = p.npreRecNames
     pfacts = p.nprePfacts
+    summaryDigest = p.npreSummaryDigest
     auditLines = order.nosAuditLines
   in NativeBuildOutcome (
       let
         defDigestTbl = NameIndex.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) NameIndex.empty
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs)
+        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>

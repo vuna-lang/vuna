@@ -602,6 +602,163 @@ recursiveDefNames defs =
        OkC groups => concatMap (recGroupNames selfs) groups
        ErrC _ => names
 
+-- ---------------------------------------------------------------
+-- 函数级 region / 分配摘要
+-- ---------------------------------------------------------------
+allVarIdsFuel : Int -> Ir -> List Int -> List Int
+allVarIdsFuel fuel ir acc =
+  if fuel <= 0 then
+    acc
+  else
+    case ir of
+      IrVar b => b.irBinderId :: acc
+      _ => foldl (\a, child => allVarIdsFuel (fuel - 1) child a) acc (irChildren ir)
+
+resultVarIdsFuel : Int -> Ir -> List Int
+resultVarIdsFuel fuel ir =
+  if fuel <= 0 then
+    []
+  else
+    case ir of
+      IrCtor@{ args, .. } =>
+        foldl (\acc, a => append (allVarIdsFuel (fuel - 1) a []) acc) ([] : List Int) args
+      IrCast _ _ inner => resultVarIdsFuel (fuel - 1) inner
+      IrLet _ _ body => resultVarIdsFuel (fuel - 1) body
+      IrIf _ t e => append (resultVarIdsFuel (fuel - 1) t) (resultVarIdsFuel (fuel - 1) e)
+      IrCase@{ alts, .. } =>
+        concatMap (\alt => resultVarIdsFuel (fuel - 1) (irAltBodyOf alt)) alts
+      IrNatCase@{ zero = z, succ = s, catch = c, .. } =>
+        append
+          (resultVarIdsAltM (fuel - 1) z)
+          (append (resultVarIdsAltM (fuel - 1) s) (resultVarIdsAltM (fuel - 1) c))
+      IrAllocPlaced _ inner => resultVarIdsFuel (fuel - 1) inner
+      _ => []
+
+resultVarIdsAltM : Int -> Maybe IrAlt -> List Int
+resultVarIdsAltM _ Nothing = []
+resultVarIdsAltM fuel (Just alt) = resultVarIdsFuel (fuel - 1) alt.irAltBody
+
+paramIndicesOf : List IrBinder -> List Int -> Int -> List Int
+paramIndicesOf [] _ _ = []
+paramIndicesOf (b :: rest) refs idx =
+  let restIdx = paramIndicesOf rest refs (idx + 1) in
+  if memInt b.irBinderId refs then idx :: restIdx else restIdx
+
+paramSharingOf : List IrBinder -> Ir -> List Int
+paramSharingOf params expr =
+  let
+    refs = resultVarIdsFuel (64 + 8 * irSize expr) expr
+  in paramIndicesOf (runtimeBindersOf params) refs 0
+
+record AllocClassScan where
+  acsCtor : Bool
+  acsClosure : Bool
+  acsString : Bool
+
+emptyAllocClassScan : AllocClassScan
+emptyAllocClassScan = AllocClassScan False False False
+
+combineAllocClassScan : AllocClassScan -> AllocClassScan -> AllocClassScan
+combineAllocClassScan a b =
+  AllocClassScan (a.acsCtor || b.acsCtor) (a.acsClosure || b.acsClosure) (a.acsString || b.acsString)
+
+ownAllocClassScan : List IrTyDecl -> Ir -> AllocClassScan
+ownAllocClassScan decls ir =
+  case ir of
+    IrCtor@{ family, ctor, .. } =>
+      AllocClassScan (irCtorAllocates decls family ctor) False False
+    IrLam bs _ body => AllocClassScan False (irLamAllocatesEnv bs body) False
+    IrConcatMany _ => AllocClassScan False False True
+    IrRtApp sym _ => AllocClassScan False False (irStringAllocSym sym)
+    IrApp _ _ _ => AllocClassScan False False (irRuntimeAllocOp ir)
+    _ => emptyAllocClassScan
+
+scanAllocClasses : List IrTyDecl -> Int -> Ir -> AllocClassScan
+scanAllocClasses decls fuel ir =
+  if fuel <= 0 then
+    emptyAllocClassScan
+  else
+    let
+      own = ownAllocClassScan decls ir
+      children = foldl (\acc, child => combineAllocClassScan acc (scanAllocClasses decls (fuel - 1) child)) emptyAllocClassScan (irChildren ir)
+    in combineAllocClassScan own children
+
+allocClassesOf : List IrTyDecl -> Ir -> List IrAllocClass
+allocClassesOf decls expr =
+  let s = scanAllocClasses decls (64 + 8 * irSize expr) expr in
+  append
+    ((if s.acsCtor then [IrAllocClassConstructor] else []) : List IrAllocClass)
+    (append
+      ((if s.acsClosure then [IrAllocClassClosureEnv] else []) : List IrAllocClass)
+      ((if s.acsString then [IrAllocClassRuntimeString] else []) : List IrAllocClass))
+
+isConstructedSummary : IrAllocResultSummary -> Bool
+isConstructedSummary IrAllocResultConstructed = True
+isConstructedSummary IrAllocResultNotConstructed = False
+
+allocFunctionSummaryOf : List IrTyDecl -> List String -> IrDef -> IrAllocFunctionSummary
+allocFunctionSummaryOf decls recs d =
+  let
+    name = irDefName d
+    params = irDefParams d
+    arity = length (runtimeBindersOf params)
+    expr = (irDefBodyParts d).defExpr
+    constructed = arity > 0 && not (memStr name recs) && resultHasDirectAlloc decls expr
+    result = if constructed then IrAllocResultConstructed else IrAllocResultNotConstructed
+    constraint = if constructed then IrAllocRegionCallerActive else IrAllocRegionNone
+    sharing = if constructed then paramSharingOf params expr else ([] : List Int)
+  in IrAllocFunctionSummary name arity result sharing constraint (allocClassesOf decls expr)
+
+funcSummaryName : IrAllocFunctionSummary -> String
+funcSummaryName s = s.iafsName
+
+export allocModuleSummary : List IrTyDecl -> List IrDef -> IrAllocModuleSummary
+allocModuleSummary decls defs =
+  let
+    recs = recursiveDefNames defs
+    funcs = map (allocFunctionSummaryOf decls recs) defs
+    sorted = List.sortBy (\a, b => funcSummaryName a <= funcSummaryName b) funcs
+  in IrAllocModuleSummary allocSummaryVersion sorted
+
+indicesInRange : Int -> List Int -> Bool
+indicesInRange arity [] = True
+indicesInRange arity (i :: rest) = i >= 0 && i < arity && indicesInRange arity rest
+
+regionConstraintMatches : IrAllocResultSummary -> IrAllocRegionConstraint -> Bool
+regionConstraintMatches IrAllocResultConstructed IrAllocRegionCallerActive = True
+regionConstraintMatches IrAllocResultNotConstructed IrAllocRegionNone = True
+regionConstraintMatches _ _ = False
+
+summaryMatchesDef : List IrTyDecl -> List String -> IrDef -> IrAllocFunctionSummary -> Bool
+summaryMatchesDef decls recs d s =
+  let
+    name = irDefName d
+    params = irDefParams d
+    arity = length (runtimeBindersOf params)
+    expr = (irDefBodyParts d).defExpr
+    constructed = arity > 0 && not (memStr name recs) && resultHasDirectAlloc decls expr
+  in s.iafsName == name
+    && s.iafsRuntimeArity == arity
+    && isConstructedSummary s.iafsResult == constructed
+    && regionConstraintMatches s.iafsResult s.iafsRegionConstraint
+    && indicesInRange arity s.iafsParamSharing
+
+data SummaryStatus : Type where
+  SummaryOwn : SummaryStatus
+  SummaryOk : SummaryStatus
+  SummaryMissing : SummaryStatus
+  SummaryMismatch : SummaryStatus
+
+summaryStatusOfDef : List IrTyDecl -> List String -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> IrDef -> SummaryStatus
+summaryStatusOfDef decls recs summaryTbl required d =
+  let name = irDefName d in
+  if not (NameSet.member name required) then
+    SummaryOwn
+  else
+    case NameIndex.lookup name summaryTbl of
+      Nothing => SummaryMissing
+      Just s => if summaryMatchesDef decls recs d s then SummaryOk else SummaryMismatch
+
 scopesSafeGo : List IrTyDecl -> NameIndex.NameIndex IrDef -> HashMap String Bool -> Int -> Ir -> Bool
 scopesSafeGo decls tbl destSet fuel ir =
   if fuel <= 0 then
@@ -679,18 +836,30 @@ collectCallerSafety decls tbl destSet refs (name :: rest) checked =
         checked2 = foldl (\acc, r => checkCallerRef decls tbl destSet r acc) checked rs
       in collectCallerSafety decls tbl destSet refs rest checked2
 
-computeDestDefs : List IrTyDecl -> List IrDef -> List String
-computeDestDefs decls defs =
+computeDestDefs : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List String
+computeDestDefs decls summaryTbl required defs =
   let
     tbl = defTblOf defs
     recs = recursiveDefNames defs
     direct =
       filter
         (\d =>
-          let name = irDefName d in
-          length (runtimeBindersOf (irDefParams d)) > 0
+          let
+            name = irDefName d
+            status = summaryStatusOfDef decls recs summaryTbl required d
+            summaryAllowed =
+              case status of
+                SummaryOk =>
+                  case NameIndex.lookup name summaryTbl of
+                    Just s => isConstructedSummary s.iafsResult
+                    Nothing => False
+                SummaryOwn => True
+                SummaryMissing => False
+                SummaryMismatch => False
+          in length (runtimeBindersOf (irDefParams d)) > 0
             && not (memStr name recs)
-            && resultHasDirectAlloc decls (irDefBodyParts d).defExpr)
+            && resultHasDirectAlloc decls (irDefBodyParts d).defExpr
+            && summaryAllowed)
         defs
     names = map irDefName direct
     refs = buildDestRefs defs tbl (HashMap.ofNames names)
@@ -725,6 +894,7 @@ record PlanCtx where
   pcScope : Maybe Int
   pcAllow : Bool
   pcDest : Bool
+  pcFbOverride : Maybe IrAllocFallbackReason
 
 planExpr : Int -> PlanCtx -> Ir -> Ir
 planExpr fuel ctx ir =
@@ -746,18 +916,18 @@ planExpr fuel ctx ir =
         let
           scalar = projScalar ctx.pcDecls resTy
           allowBase = ctx.pcAllow || scalar
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope allowBase ctx.pcDest
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope allowBase ctx.pcDest ctx.pcFbOverride
           base2 = planExpr (fuel - 1) ctx2 base
         in IrProj@{ base = base2, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>
         let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
           base2 = planExpr (fuel - 1) ctx2 base
           fields2 = map (\p => (firstOf p, planExpr (fuel - 1) ctx2 (secondOf p))) fields
         in IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy }
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
         in IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
       IrRtApp sym args =>
         if irStringAllocSym sym then
@@ -765,11 +935,11 @@ planExpr fuel ctx ir =
         else if irStringReadSym sym then
           let
             argAllow = hasScope ctx.pcScope || ctx.pcDest
-            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
           in IrRtApp sym (map (planExpr (fuel - 1) ctx2) args)
         else
           let
-            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
           in IrRtApp sym (map (planExpr (fuel - 1) ctx2) args)
       IrCast from to inner => IrCast from to (planExpr (fuel - 1) ctx inner)
       IrLet bs scrut body =>
@@ -780,12 +950,12 @@ planExpr fuel ctx ir =
           boundOk = firstOf used && not (secondOf used)
           regionCtx = hasScope ctx.pcScope || ctx.pcDest
           scrutAllow = boundOk && regionCtx
-          ctxScrut = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope scrutAllow ctx.pcDest
-          ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope ctx.pcAllow ctx.pcDest
+          ctxScrut = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope scrutAllow ctx.pcDest ctx.pcFbOverride
+          ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope ctx.pcAllow ctx.pcDest ctx.pcFbOverride
         in IrLet bs (planExpr (fuel - 1) ctxScrut scrut) (planExpr (fuel - 1) ctxBody body)
       IrLam bs spec body =>
         let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
           lam = IrLam bs spec (planExpr (fuel - 1) ctx2 body)
         in if irLamAllocatesEnv bs body then
              let
@@ -806,15 +976,15 @@ planExpr fuel ctx ir =
         planApp (fuel - 1) ctx ir
       IrIf c t e =>
         let
-          ctxC = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+          ctxC = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrIf (planExpr (fuel - 1) ctxC c) (planExpr (fuel - 1) ctx t) (planExpr (fuel - 1) ctx e)
       IrCase@{ scrutTy, resTy, scrut, alts } =>
         let
-          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = planExpr (fuel - 1) ctxS scrut, alts = map (planAlt (fuel - 1) ctx) alts }
       IrNatCase@{ scrut, fresh, zero, succ, catch } =>
         let
-          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrNatCase@{
              scrut = planExpr (fuel - 1) ctxS scrut,
              fresh,
@@ -837,7 +1007,7 @@ planRtStringAlloc fuel ctx sym args =
         IrAllocDestination
       else
         IrAllocGcFallback (fallbackReason ctx)
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest
+    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
     args2 = map (planExpr fuel ctx2) args
   in IrAllocPlaced place (IrRtApp sym args2)
 
@@ -854,7 +1024,7 @@ planConcatManyAlloc fuel ctx parts =
         IrAllocDestination
       else
         IrAllocGcFallback (fallbackReason ctx)
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest
+    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
     parts2 = map (planExpr fuel ctx2) parts
   in IrAllocPlaced place (IrConcatMany parts2)
 
@@ -879,7 +1049,9 @@ scopeIdOf Nothing = 0
 
 fallbackReason : PlanCtx -> IrAllocFallbackReason
 fallbackReason ctx =
-  if hasScope ctx.pcScope then IrGcEscapesScope else IrGcNoScope
+  case ctx.pcFbOverride of
+    Just reason => reason
+    Nothing => if hasScope ctx.pcScope then IrGcEscapesScope else IrGcNoScope
 
 planCtor : Int -> PlanCtx -> String -> String -> Maybe (List IrTy) -> List Ir -> Ir
 planCtor fuel ctx family ctor tys args =
@@ -890,7 +1062,7 @@ planCtor fuel ctx family ctor tys args =
       decls = ctx.pcDecls
       allocates = irCtorAllocates decls family ctor
     in if not allocates then
-         IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (planExpr (fuel - 1) (PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest)) args }
+         IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (planExpr (fuel - 1) (PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride)) args }
        else
          let
            inScope = hasScope ctx.pcScope
@@ -903,7 +1075,7 @@ planCtor fuel ctx family ctor tys args =
                IrAllocDestination
              else
                IrAllocGcFallback (fallbackReason ctx)
-           argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest
+           argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
            args2 = map (planExpr (fuel - 1) argCtx) args
          in IrAllocPlaced place (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })
 
@@ -919,18 +1091,18 @@ planApp fuel ctx ir =
     in case head of
          IrGlobal name =>
            let
-             ctxHead = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+             ctxHead = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              head2 = planExpr (fuel - 1) ctxHead head
              parts2 = planCallParts (fuel - 1) ctx name 0 parts
            in rebuildApp head2 parts2
          IrLam bs spec body =>
            let
-             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              rbs = runtimeBindersOf bs
            in if length parts > 0 && length parts == length rbs then
                 let
-                  ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False
+                  ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
                   head2 = IrLam bs spec (planExpr (fuel - 1) ctxBody body)
                 in rebuildApp head2 parts2
               else
@@ -949,18 +1121,18 @@ planApp fuel ctx ir =
                    IrAllocDestination
                  else
                    IrAllocGcFallback (fallbackReason ctx)
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              in IrAllocPlaced place (rebuildApp head parts2)
            else
              let
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
                head2 = planExpr (fuel - 1) ctx2 head
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              in rebuildApp head2 parts2
          _ =>
            let
-             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest
+             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              head2 = planExpr (fuel - 1) ctx2 head
              parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
            in rebuildApp head2 parts2
@@ -978,31 +1150,43 @@ planCallParts fuel ctx name idx (part :: rest) =
     let
       a = secondOf part
       safeArg = (hasScope ctx.pcScope || ctx.pcDest) && paramSafe ctx.pcDecls ctx.pcTbl (fuel - 1) ctx.pcDestDefs [] name idx
-      ctxA = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope safeArg ctx.pcDest
+      ctxA = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope safeArg ctx.pcDest ctx.pcFbOverride
     in (firstOf part, planExpr (fuel - 1) ctxA a) :: planCallParts (fuel - 1) ctx name (idx + 1) rest
 
 -- ---------------------------------------------------------------
 -- 作用域标记与定义入口
 -- ---------------------------------------------------------------
-planDefBody : List IrTyDecl -> NameIndex.NameIndex IrDef -> HashMap String Bool -> Bool -> Ir -> Ir
-planDefBody decls tbl destDefs dest body =
-  let ctx = PlanCtx decls tbl destDefs Nothing dest dest in
+planDefBody : List IrTyDecl -> NameIndex.NameIndex IrDef -> HashMap String Bool -> Bool -> Maybe IrAllocFallbackReason -> Ir -> Ir
+planDefBody decls tbl destDefs dest fbOverride body =
+  let ctx = PlanCtx decls tbl destDefs Nothing dest dest fbOverride in
   planExpr (96 + 12 * irSize body) ctx body
 
-planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> HashMap String Bool -> IrDef -> IrDef
-planDef decls tbl destDefs (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> HashMap String Bool -> List String -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> IrDef -> IrDef
+planDef decls tbl destDefs recs summaryTbl required (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     dest = HashMap.member name destDefs
-    expr = planDefBody decls tbl destDefs dest body.defExpr
+    status = summaryStatusOfDef decls recs summaryTbl required (IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = body, recOk = recOk, initGuard = initGuard, span = span })
+    fbOverride =
+      case status of
+        SummaryMissing => Just IrGcMissingSummary
+        SummaryMismatch => Just IrGcSummaryMismatch
+        SummaryOwn => Nothing
+        SummaryOk => Nothing
+    expr = planDefBody decls tbl destDefs dest fbOverride body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }
 
-export planAllocations : List IrTyDecl -> List IrDef -> List IrDef
-planAllocations decls defs =
+export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
+planAllocationsWithSummaries decls summaryTbl required defs =
   let
     defs1 = Scope.expandScopeWrappers defs
     tbl = defTblOf defs1
-    destDefs = HashMap.ofNames (computeDestDefs decls defs1)
-  in map (planDef decls tbl destDefs) defs1
+    recs = recursiveDefNames defs1
+    destDefs = HashMap.ofNames (computeDestDefs decls summaryTbl required defs1)
+  in map (planDef decls tbl destDefs recs summaryTbl required) defs1
+
+export planAllocations : List IrTyDecl -> List IrDef -> List IrDef
+planAllocations decls defs =
+  planAllocationsWithSummaries decls NameIndex.empty NameSet.empty defs
 
 export irHasRegionAlloc : Ir -> Bool
 irHasRegionAlloc ir = hasRegionFuel (64 + 8 * irSize ir) ir

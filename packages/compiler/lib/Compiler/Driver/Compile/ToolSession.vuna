@@ -380,7 +380,7 @@ export toolWriteModuleState : PackageContext -> ToolContext -> List ElabUnit -> 
 toolWriteModuleState ctx tool clean checked name si =
   let
       norm = ifaceLocNorm ctx
-      stResult = elabUnitOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm name
+      stResult = elabUnitOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm checked.checkedSplitMeta name
     in case stResult of
         ErrC e => (ErrC e)
         OkC st =>
@@ -409,7 +409,7 @@ toolWriteElabUnitCold ctx checked name si =
     depTbl = depElabUnitKeyTable ctx
   in let
       norm = ifaceLocNorm ctx
-      stResult = elabUnitOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm name
+      stResult = elabUnitOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm checked.checkedSplitMeta name
     in case stResult of
         ErrC e => (ErrC e)
         OkC st =>

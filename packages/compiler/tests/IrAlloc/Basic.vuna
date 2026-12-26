@@ -4,8 +4,11 @@ import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
+import Compiler.Ir.Codec as IrCodec
 import Compiler.Ir.Alloc as Alloc
 import Compiler.Ir.Validate as Validate
 
@@ -685,3 +688,127 @@ case_closure_validator_rejects_nonallocating_fact () =
       ErrC _ => True
   in
     checkCase "reject-fact" rej "closure allocation fact must wrap a capturing lambda"
+
+-- ---------------------------------------------------------------
+-- 跨包 region / 分配摘要
+-- ---------------------------------------------------------------
+summaryFuncName : IrAllocFunctionSummary -> String
+summaryFuncName s = s.iafsName
+
+summaryTableOf : IrAllocModuleSummary -> NameIndex.NameIndex IrAllocFunctionSummary
+summaryTableOf s =
+  NameIndex.fromFoldable (map (\f => (summaryFuncName f, f)) (iamsFunctions s))
+
+requiredMkPair : NameSet.NameSet
+requiredMkPair = NameSet.insert "mkPair" NameSet.empty
+
+isMissingSummaryFallback : IrAllocPlace -> Bool
+isMissingSummaryFallback (IrAllocGcFallback IrGcMissingSummary) = True
+isMissingSummaryFallback _ = False
+
+isSummaryMismatchFallback : IrAllocPlace -> Bool
+isSummaryMismatchFallback (IrAllocGcFallback IrGcSummaryMismatch) = True
+isSummaryMismatchFallback _ = False
+
+-- | @name alloc-summary-codec
+export case_alloc_summary_codec : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_alloc_summary_codec () =
+  let
+    summary = Alloc.allocModuleSummary decls [mkPairDef]
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    ok =
+      case decoded of
+        Nothing => False
+        Just d =>
+          d.iamsVersion == allocSummaryVersion
+            && case iamsFunctions d of
+                 [f] =>
+                   f.iafsName == "mkPair"
+                     && f.iafsRuntimeArity == 1
+                     && (case f.iafsResult of
+                           IrAllocResultConstructed => True
+                           IrAllocResultNotConstructed => False)
+                     && (case f.iafsParamSharing of
+                           [0] => True
+                           _ => False)
+                     && (case f.iafsRegionConstraint of
+                           IrAllocRegionCallerActive => True
+                           IrAllocRegionNone => False)
+                     && (case f.iafsAllocClasses of
+                           [IrAllocClassConstructor] => True
+                           _ => False)
+                 _ => False
+  in
+    checkCase "roundtrip" ok "allocation summary codec roundtrip preserves fields"
+
+-- | @name cross-package-summary-destination
+export case_cross_package_summary_destination : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_cross_package_summary_destination () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    summary = Alloc.allocModuleSummary decls [mkPairDef]
+    planned = Alloc.planAllocationsWithSummaries decls (summaryTableOf summary) requiredMkPair defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isDestPlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "dest-place" ok "matching cross-package summary enables destination allocation"
+      _ = checkCase "valid" valid "validator accepts summary-driven destination allocation"
+    in MkUnit
+
+-- | @name cross-package-summary-missing
+export case_cross_package_summary_missing : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_cross_package_summary_missing () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    planned = Alloc.planAllocationsWithSummaries decls NameIndex.empty requiredMkPair defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isMissingSummaryFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "missing-fallback" ok "missing cross-package summary falls back explicitly"
+      _ = checkCase "valid" valid "validator accepts missing-summary fallback"
+    in MkUnit
+
+-- | @name cross-package-summary-mismatch
+export case_cross_package_summary_mismatch : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_cross_package_summary_mismatch () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    badSummary = IrAllocFunctionSummary "mkPair" 2 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive [IrAllocClassConstructor]
+    summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
+    planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isSummaryMismatchFallback p
+      Nothing => False
+  in
+    checkCase "mismatch-fallback" ok "arity-mismatched summary falls back explicitly"

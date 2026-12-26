@@ -1,0 +1,20 @@
+import Base
+
+export record Pair where
+  a : Int
+  b : Int
+
+-- 多分支返回新构 record：跨包调用方应经接口里的函数级分配摘要走目的地分配。
+export mkPair : Int -> Int -> Pair
+mkPair n m =
+  if m == 0 then
+    Pair { a = n, b = 0 }
+  else if m == 1 then
+    Pair { a = n, b = 1 }
+  else if m == 2 then
+    Pair { a = n, b = 2 }
+  else
+    Pair { a = n, b = m }
+
+export consumePair : Pair -> Int
+consumePair p = p.a + p.b
