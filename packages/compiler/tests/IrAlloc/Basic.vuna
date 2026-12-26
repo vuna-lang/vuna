@@ -384,3 +384,138 @@ case_dest_validator_rejects_unsafe_call () =
       _ = checkCase "reject-unsafe-call" rejUnsafe "destination call outside scope is rejected"
       _ = checkCase "accept-safe-call" okSafe "destination call inside scope is accepted"
     in MkUnit
+
+-- ---------------------------------------------------------------
+-- 字符串运行时构造分配显式放置
+-- ---------------------------------------------------------------
+sBinder : IrBinder
+sBinder = IrBinder 3 (IrBUser "s") False (Just IrTyStr)
+
+strFromIntExpr : Ir
+strFromIntExpr = IrRtApp (RtC RtStrFromInt) [IrInt 1]
+
+strConcatExpr : Ir
+strConcatExpr = IrRtApp (RtC RtConcat) [IrStr "a", strFromIntExpr]
+
+stringConsumeBody : Ir
+stringConsumeBody = IrLet [sBinder] strConcatExpr (IrRtApp (RtC RtStrLength) [IrVar sBinder])
+
+-- | @name runtime-string-region
+export case_runtime_string_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_string_region () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, stringConsumeBody]
+    planned = Alloc.planAllocations decls [mkDef body]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef body
+    expr = (irDefBodyParts def).defExpr
+    place = findPlace expr
+    ok = case place of
+      Just p => isRegionPlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "region" ok "scoped runtime string construction is region allocated"
+      _ = checkCase "has-region" (Alloc.irHasRegionAlloc expr) "planned IR reports string region allocation"
+      _ = checkCase "valid" valid "validator accepts planned runtime string allocation"
+    in MkUnit
+
+-- | @name runtime-string-escape-falls-back
+export case_runtime_string_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_string_escape_falls_back () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [sBinder] strConcatExpr (IrVar sBinder)]
+    planned = Alloc.planAllocations decls [mkDef body]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef body
+    expr = (irDefBodyParts def).defExpr
+    place = findPlace expr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "escaping runtime string construction falls back explicitly"
+      _ = checkCase "valid" valid "planned escaping string IR is valid"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "fallback string IR has no region fact"
+    in MkUnit
+
+-- | @name runtime-string-no-scope-falls-back
+export case_runtime_string_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_string_no_scope_falls_back () =
+  let
+    planned = Alloc.planAllocations decls [mkDef strConcatExpr]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef strConcatExpr
+    place = findPlace (irDefBodyParts def).defExpr
+    ok = case place of
+      Just p => isNoScopeFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "unscoped runtime string construction falls back with reason"
+      _ = checkCase "valid" valid "planned unscoped string IR is valid"
+    in MkUnit
+
+-- | @name runtime-string-validator-rejects-unplanned
+export case_runtime_string_validator_rejects_unplanned : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_string_validator_rejects_unplanned () =
+  let
+    rejConcat = case Validate.validateAllocationPlan decls [mkDef strConcatExpr] of
+      OkC _ => False
+      ErrC _ => True
+    rejMany = case Validate.validateAllocationPlan decls [mkDef (IrConcatMany [IrStr "a", IrStr "b", IrStr "c"])] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "reject-concat" rejConcat "unclassified runtime string allocation is rejected"
+      _ = checkCase "reject-many" rejMany "unclassified string concatenation is rejected"
+    in MkUnit
+
+substringApp : Ir
+substringApp =
+  IrApp Nothing
+    (IrApp Nothing
+      (IrApp Nothing (IrRt (RtC RtStrSubstring)) (IrInt 0))
+      (IrInt 2))
+    (IrStr "abcd")
+
+-- | @name runtime-string-app-region
+export case_runtime_string_app_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_string_app_region () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [sBinder] substringApp (IrRtApp (RtC RtStrLength) [IrVar sBinder])]
+    planned = Alloc.planAllocations decls [mkDef body]
+    def = case planned of
+      d :: _ => d
+      [] => mkDef body
+    expr = (irDefBodyParts def).defExpr
+    place = findPlace expr
+    ok = case place of
+      Just p => isRegionPlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [mkDef substringApp] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "region" ok "scoped runtime string application is region allocated"
+      _ = checkCase "valid" valid "validator accepts planned runtime string application"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified runtime string application"
+    in MkUnit

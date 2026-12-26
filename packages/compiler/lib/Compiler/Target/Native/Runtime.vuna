@@ -308,7 +308,7 @@ forwardGraceNanos = 20000000
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss fiberZeroShadowLabel 64 8, NativeBss fiberStackPoolLabel 8 8, NativeBss fiberHintLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss strAllocRegionFlagLabel 8 8, NativeBss fiberZeroShadowLabel 64 8, NativeBss fiberStackPoolLabel 8 8, NativeBss fiberHintLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -415,7 +415,17 @@ strAllocFn =
   rtFunc
     "str_alloc"
     0
-    [(IOp (IBinReg "add" Rdi (OpImm nativeStrHeaderBytes))), ICall (nativeRtLabel "alloc_leaf"), (IOp IRet)]
+    [
+      (IOp (IBinReg "add" Rdi (OpImm nativeStrHeaderBytes))),
+      (IOp (IMov (OpReg Rax) (OpRip strAllocRegionFlagLabel))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc "jnz" (rawLabel ".Lrt_str_alloc_region"))),
+      ICall (nativeRtLabel "alloc_leaf"),
+      (IOp IRet),
+      (IOp (ILabel (rawLabel ".Lrt_str_alloc_region"))),
+      ICall (nativeRtLabel "st_region_alloc"),
+      (IOp IRet)
+    ]
 
 -- | `rdi` = 字符串 -> rax = 字节数。
 strLengthFn : NativeFunc
@@ -579,6 +589,11 @@ stackTopLabel = nativeStackTopLabel
 --   直接 `lea` 到它，不再为 `MkUnit` / `Nil` / `Nothing` 每次分配。
 export zeroCtorLabel : String
 zeroCtorLabel = "rt_zero_ctor"
+
+-- | 字符串分配目的地：0 = GC 堆（`alloc_leaf`），1 = 当前 fiber 作用域 region
+--   （`st_region_alloc`）。由分配规划在显式放置的字符串构造调用点前后设置/恢复。
+export strAllocRegionFlagLabel : String
+strAllocRegionFlagLabel = "rt_str_alloc_region"
 
 -- | 懒分配影子栈前，`fiberShadowTop` 指向的只读零区（d_handle 快照会读 7 个字）。
 export fiberZeroShadowLabel : String
