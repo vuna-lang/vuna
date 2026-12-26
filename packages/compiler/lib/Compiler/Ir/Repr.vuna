@@ -227,7 +227,6 @@ walk decls defs env ir =
         IrBool _ => rpEmpty
         IrFloatLit _ => rpEmpty
         IrApp _ _ _ => rpEmpty
-        IrTail _ => rpEmpty
         IrIf _ _ _ => rpEmpty
         IrCase@{ .. } => rpEmpty
         IrNatCase@{ .. } => rpEmpty
@@ -266,7 +265,6 @@ kidsOf decls defs env (IrLam bs _ body) =
     bound = bindAll decls bs Nothing env
   in walk decls defs bound.nbEnv body
 kidsOf decls defs env (IrApp _ f a) = rpAdd (walk decls defs env f) (walk decls defs env a)
-kidsOf decls defs env (IrTail inner) = walk decls defs env inner
 kidsOf decls defs env (IrIf c th el) =
   rpAdd (walk decls defs env c) $ rpAdd (walk decls defs env th) $ walk decls defs env el
 kidsOf decls defs env (IrCase@{ scrutTy = caseTy, scrut, alts, .. }) =

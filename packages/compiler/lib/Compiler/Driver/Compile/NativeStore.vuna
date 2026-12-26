@@ -21,7 +21,7 @@ import Compiler.Target.Native.UnitCache
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String
-nativeUnitObjectCodec = "native-unit 5"
+nativeUnitObjectCodec = "native-unit 6"
 
 -- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
 export nativeUnitCodecOf : String

@@ -425,7 +425,6 @@ irStringsOf (IrCast cFrom cTo inner) = irStringsOf inner
 irStringsOf (IrLet _ scrut body) = append (irStringsOf scrut) (irStringsOf body)
 irStringsOf (IrLam _ _ body) = irStringsOf body
 irStringsOf (IrApp _ f a) = append (irStringsOf f) (irStringsOf a)
-irStringsOf (IrTail inner) = irStringsOf inner
 irStringsOf (IrIf c t e) = append (irStringsOf c) $ append (irStringsOf t) $ irStringsOf e
 irStringsOf (IrCase@{ scrut, alts, .. }) = append (irStringsOf scrut) (concatMap irStringsOfAlt alts)
 irStringsOf (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
@@ -463,7 +462,6 @@ irFloatLitsOf (IrCast _ _ inner) = irFloatLitsOf inner
 irFloatLitsOf (IrLet _ scrut body) = append (irFloatLitsOf scrut) (irFloatLitsOf body)
 irFloatLitsOf (IrLam _ _ body) = irFloatLitsOf body
 irFloatLitsOf (IrApp _ f a) = append (irFloatLitsOf f) (irFloatLitsOf a)
-irFloatLitsOf (IrTail inner) = irFloatLitsOf inner
 irFloatLitsOf (IrIf c t e) = append (irFloatLitsOf c) $ append (irFloatLitsOf t) $ irFloatLitsOf e
 irFloatLitsOf (IrCase@{ scrut, alts, .. }) = append (irFloatLitsOf scrut) (concatMap floatsOfAlt alts)
 irFloatLitsOf (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
@@ -488,7 +486,7 @@ floatsOfAltMaybe : Maybe IrAlt -> List Int
 floatsOfAltMaybe Nothing = []
 floatsOfAltMaybe (Just alt) = floatsOfAlt alt
 
--- | 应用的左脊：拆出 head 与按序实参。`IrTail` 不属于脊，调用方先处理标记。
+-- | 应用的左脊：拆出 head 与按序实参。
 export flattenApp : Ir -> (Ir, List Ir)
 flattenApp (IrApp _ f a) =
   let
@@ -496,7 +494,7 @@ flattenApp (IrApp _ f a) =
   in (firstOf p, append (secondOf p) [a])
 flattenApp x = (x, [])
 
--- | 一个 IR 项引用的顶层定义名（`IrGlobal`），按出现顺序；`IrTail` 同内层。
+-- | 一个 IR 项引用的顶层定义名（`IrGlobal`），按出现顺序。
 export irGlobalsOf : Ir -> List String
 irGlobalsOf (IrGlobal n) = [n]
 irGlobalsOf (IrCtor@{ args, .. }) = concatMap irGlobalsOf args
@@ -514,7 +512,6 @@ irGlobalsOf (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = c, .. }) =
     (irGlobalsOf sc)
     (append (globalsOfAltMaybe z) $ append (globalsOfAltMaybe su) $ globalsOfAltMaybe c)
 irGlobalsOf (IrConcatMany xs) = concatMap irGlobalsOf xs
-irGlobalsOf (IrTail inner) = irGlobalsOf inner
 irGlobalsOf (IrVar _) = []
 irGlobalsOf (IrRt _) = []
 irGlobalsOf (IrInt _) = []

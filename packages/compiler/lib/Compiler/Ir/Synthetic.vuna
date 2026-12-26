@@ -57,7 +57,6 @@ stripRtLocs (IrCast from to inner) = IrCast from to (stripRtLocs inner)
 stripRtLocs (IrLet bs scrut body) = IrLet bs (stripRtLocs scrut) (stripRtLocs body)
 stripRtLocs (IrLam bs rt body) = IrLam bs rt (stripRtLocs body)
 stripRtLocs (IrApp ty f a) = IrApp ty (stripRtLocs f) (stripRtLocs a)
-stripRtLocs (IrTail inner) = IrTail (stripRtLocs inner)
 stripRtLocs (IrIf c t el) = IrIf (stripRtLocs c) (stripRtLocs t) (stripRtLocs el)
 stripRtLocs (IrCase@{ scrutTy, resTy, scrut, alts }) =
   IrCase@{ scrutTy, resTy, scrut = stripRtLocs scrut, alts = map stripRtLocsAlt alts }
@@ -104,7 +103,6 @@ normalizeRtLocPaths norm (IrCast from to inner) = IrCast from to (normalizeRtLoc
 normalizeRtLocPaths norm (IrLet bs scrut body) = IrLet bs (normalizeRtLocPaths norm scrut) (normalizeRtLocPaths norm body)
 normalizeRtLocPaths norm (IrLam bs rt body) = IrLam bs rt (normalizeRtLocPaths norm body)
 normalizeRtLocPaths norm (IrApp ty f a) = IrApp ty (normalizeRtLocPaths norm f) (normalizeRtLocPaths norm a)
-normalizeRtLocPaths norm (IrTail inner) = IrTail (normalizeRtLocPaths norm inner)
 normalizeRtLocPaths norm (IrIf c t el) = IrIf (normalizeRtLocPaths norm c) (normalizeRtLocPaths norm t) (normalizeRtLocPaths norm el)
 normalizeRtLocPaths norm (IrCase@{ scrutTy, resTy, scrut, alts }) =
   IrCase@{ scrutTy, resTy, scrut = normalizeRtLocPaths norm scrut, alts = map (normalizeRtLocAlt norm) alts }

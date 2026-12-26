@@ -240,7 +240,6 @@ checkNodeBinderTys shared decls ir =
       else
         Compiler.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" spec.irLamResultTy)
     IrApp appTy _ _ => checkAppTy decls appTy
-    IrTail inner => checkNodeBinderTys shared decls inner
     IrIf _ _ _ => OkC 0
     IrCase@{ scrutTy = caseTy, resTy = resultTy, alts, .. } =>
       Compiler.Common.Check.bind
@@ -536,7 +535,6 @@ checkNodeSlots ir =
       case appTy of
         Just _ => OkC 0
         Nothing => icInternal "IR application has an empty runtime type slot"
-    IrTail _ => OkC 0
     IrIf _ _ _ => OkC 0
     IrCase@{ scrutTy = caseTy, resTy = resultTy, alts, .. } =>
       Compiler.Common.Check.bind
@@ -575,7 +573,6 @@ scopedChildren scope (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
     [(scope, scrut)]
     (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)
 scopedChildren scope (IrConcatMany parts) = map (\a => (scope, a)) parts
-scopedChildren scope (IrTail inner) = [(scope, inner)]
 scopedChildren scope (IrVar b) = []
 scopedChildren scope (IrGlobal name) = []
 scopedChildren scope (IrRt sym) = []

@@ -357,7 +357,6 @@ irKindOfValue decls defs env (IrCase@{ resTy, .. }) = Just (irKindOfTy decls res
 irKindOfValue decls defs env (IrNatCase@{ .. }) = Just KInt
 irKindOfValue decls defs env (IrConcatMany _) = Just KStr
 irKindOfValue decls defs env (IrLet _ _ _) = Nothing
-irKindOfValue decls defs env (IrTail _) = Nothing
 irKindOfValue decls defs env (IrIf _ _ _) = Nothing
 
 irDefTyNamed : String -> List IrDef -> Maybe IrTy

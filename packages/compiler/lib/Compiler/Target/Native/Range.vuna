@@ -176,7 +176,6 @@ export rangeOf : List (Int, Int, Int) -> Ir -> (Int, Int)
 rangeOf _ (IrInt n) = (n, n)
 rangeOf env (IrVar b) = lookupRange b.irBinderId env
 rangeOf env (IrCast _ _ inner) = rangeOf env inner
-rangeOf env (IrTail inner) = rangeOf env inner
 rangeOf env (IrRtApp sym args) = rangeOfRt env (irRtSymText sym) args
 rangeOf _ _ = fullRange
 
@@ -261,7 +260,6 @@ factsElse _ _ = []
 scrutBinderId : Ir -> Maybe Int
 scrutBinderId (IrVar b) = Just b.irBinderId
 scrutBinderId (IrCast _ _ inner) = scrutBinderId inner
-scrutBinderId (IrTail inner) = scrutBinderId inner
 scrutBinderId _ = Nothing
 
 -- | `IrNatCase` 的 0 分支：scrutinee 恰为 0。

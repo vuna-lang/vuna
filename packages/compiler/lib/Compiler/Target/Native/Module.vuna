@@ -34,7 +34,7 @@ import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.PassTable
 import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
-import Compiler.Ir.TailMark
+import Compiler.Ir.Tmc
 import Compiler.Ir.Synthetic as Synthetic
 import Compiler.Ir.Simplify as Simplify
 import Compiler.Ir.FamilyShape as Layout
@@ -1308,7 +1308,6 @@ knownCalleeFuel fuel defs known ir =
         in if n > 0 then Just (KClosure n) else Nothing
       IrVar b => lookupKnown b.irBinderId known
       IrCast _ _ inner => knownCalleeFuel (fuel - 1) defs known inner
-      IrTail inner => knownCalleeFuel (fuel - 1) defs known inner
       IrApp _ _ _ =>
         case flattenApp ir of
           (head, args) => partialCallee (knownCalleeFuel (fuel - 1) defs known head) (length args)
@@ -1355,7 +1354,7 @@ globalCallee fuel defs name =
           case irDefBody d of
             Nothing => Nothing
             Just b =>
-              case stripTail b of
+              case b of
                 IrRt sym => rtLeafCallee sym
                 IrGlobal g => if g == name then Nothing else globalCallee (fuel - 1) defs g
                 IrLam bs _ _ =>
@@ -1363,7 +1362,7 @@ globalCallee fuel defs name =
                     n = length (runtimeBinders bs)
                   in if n > 0 then Just (KClosure n) else Nothing
                 IrApp _ _ _ =>
-                  case flattenApp (stripTail b) of
+                  case flattenApp b of
                     (h, args) => partialCallee (knownCalleeFuel (fuel - 1) defs [] h) (length args)
                 IrVar _ => Nothing
                 IrCtor@{ .. } => Nothing
@@ -1376,7 +1375,6 @@ globalCallee fuel defs name =
                 IrBool _ => Nothing
                 IrFloatLit _ => Nothing
                 IrLet _ _ _ => Nothing
-                IrTail _ => Nothing
                 IrIf _ _ _ => Nothing
                 IrCase@{ .. } => Nothing
                 IrNatCase@{ .. } => Nothing
@@ -1596,7 +1594,6 @@ needsRax (IrRtApp sym args) =
   else
     foldl (\acc, a => if acc then True else needsRax a) False args
 needsRax (IrCast _ _ inner) = needsRax inner
-needsRax (IrTail inner) = needsRax inner
 needsRax _ = False
 
 -- | 把一个原子实参装进寄存器：槽变量 / 整数字面量 / 字符串字面量（`.rodata` 地址）。
@@ -1710,7 +1707,6 @@ floatTree st (x :: rest) ir =
     IrBool _ => Nothing
     IrLet _ _ _ => Nothing
     IrLam _ _ _ => Nothing
-    IrTail _ => Nothing
     IrCase@{ .. } => Nothing
     IrNatCase@{ .. } => Nothing
     IrConcatMany _ => Nothing
@@ -1776,7 +1772,6 @@ floatTreeLeafApp _ [] _ _ = Nothing
 -- | 浮点操作数可证明非负：`intToFloat e` 且 `e` 的区间下界 ≥ 0。
 floatNonNegative : FGen -> Ir -> Bool
 floatNonNegative st (IrCast _ _ inner) = floatNonNegative st inner
-floatNonNegative st (IrTail inner) = floatNonNegative st inner
 floatNonNegative st (IrRtApp sym args) = floatNonNegLeaf st (irRtSymText sym) args
 floatNonNegative st (IrApp _ f a) =
   case floatLeafSymOf st f of
@@ -2981,7 +2976,6 @@ heapGroupNonTailGo fuel names members inTail ir =
     False
   else
     case ir of
-      IrTail inner => heapGroupNonTailGo (fuel - 1) names members True inner
       IrLam _ _ inner => False
       IrLet _ scrut body =>
         heapGroupNonTailGo (fuel - 1) names members False scrut || heapGroupNonTailGo (fuel - 1) names members inTail body
@@ -3006,7 +3000,7 @@ heapGroupNonTailGo fuel names members inTail ir =
                let
                  rbs = runtimeBinders bs
                in if length args > 0 && length rbs == length args then
-                    heapGroupNonTailAny (fuel - 1) names members args || heapGroupNonTailGo (fuel - 1) names members inTail (stripTail inner)
+                    heapGroupNonTailAny (fuel - 1) names members args || heapGroupNonTailGo (fuel - 1) names members inTail inner
                   else
                     heapGroupNonTailAny (fuel - 1) names members (head :: args)
              _ => heapGroupNonTailAny (fuel - 1) names members (head :: args)
@@ -3448,7 +3442,6 @@ genTmcResult fuel st ctx ir =
     genExprCore (fuel - 1) st False ir
   else
     case ir of
-      IrTail inner => genTmcResult (fuel - 1) st ctx inner
       IrCast _ _ inner => genTmcResult (fuel - 1) st ctx inner
       IrRtApp (RtC RtIrAt) args =>
         case args of
@@ -3562,12 +3555,14 @@ genStackDynNew fuel st =
 --   `IrApp` 是透明位置；实参、scrutinee、构造字段一律按值位置生成。
 genExprAt : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprAt fuel st isTail ir =
-  case st.fgHeap of
-    Just _ => genExprCore fuel st isTail ir
+  let
+    tailOk = isTail && not st.fgHasStackAlloc
+  in case st.fgHeap of
+    Just _ => genExprCore fuel st tailOk ir
     Nothing =>
       case st.fgTmc of
-        Just ctx => if isTail then genTmcResult fuel st ctx ir else genExprCore fuel st False ir
-        Nothing => genExprCore fuel st isTail ir
+        Just ctx => if tailOk then genTmcResult fuel st ctx ir else genExprCore fuel st False ir
+        Nothing => genExprCore fuel st tailOk ir
 
 genExprCore : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprCore fuel st isTail ir =
@@ -3695,7 +3690,6 @@ genExprCore fuel st isTail ir =
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
       IrFloatLit bits => genFloatLit st bits
-      IrTail inner => genExprAt (fuel - 1) st (if st.fgHasStackAlloc then False else True) inner
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
 -- `rt_cur_loc` 供运行时错误报告；调试构建再加一条 `ILoc` 行表标记。内层强制按值位置
@@ -3742,9 +3736,8 @@ genBoolChain fuel st args isAnd =
 
 -- 应用：flatten 左脊，支持饱和顶层调用、`@ir@natSucc`、运行时值函数。
 --
--- | 立即应用的 lambda：参数求值到槽后把体就地内联。体内残留的 `IrTail` 是「函数体
---   结果位置」的注解，内联后已不在尾位置，必须用 `IrTail.stripTail` 去掉（只保留嵌套
---   lambda 体里的标记，那是它们自己的函数体）；内联点的尾位置由调用方的 `isTail` 决定。
+-- | 立即应用的 lambda：参数求值到槽后把体就地内联。体内没有跨作用域的尾状态；
+--   内联点的尾位置由调用方的 `isTail` 决定。
 genLamApp : Int -> FGen -> Bool -> List IrBinder -> List Ir -> Ir -> NRes (List Instr, FGen)
 genLamApp fuel st isTail bs args body =
   if fuel <= 0 then
@@ -3755,7 +3748,7 @@ genLamApp fuel st isTail bs args body =
           let
             (pInstrs, slots, st2) = p
             st1 = bindLamArgs st2 bs args slots
-          in nbind (genExprAt (fuel - 1) st1 isTail (stripTail body)) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
+          in nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
       )
 
 -- | 把已求值到槽的形参绑定进作用域：槽 kind 与「已知被调用者」都跟过来。
@@ -3855,10 +3848,6 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrTail _ =>
-            case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
           IrIf _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
@@ -3889,7 +3878,6 @@ closureArgRegs = [Rsi, Rdx, Rcx, R8, R9]
 --   一并留在自己的帧里）。只收集身份，不区分绑定层级。
 export binderRefsOf : Ir -> List Int
 binderRefsOf (IrVar b) = [b.irBinderId]
-binderRefsOf (IrTail inner) = binderRefsOf inner
 binderRefsOf ir = binderRefsChildren ir
 
 record SwitchPlan where
@@ -4109,7 +4097,7 @@ storeCapsAt obj i [] = []
 storeCapsAt obj i (p :: rest) =
   append (setObjFromSlotFresh obj (16 + 8 * i) (secondOf p)) (storeCapsAt obj (i + 1) rest)
 
--- | `IrLam` 作为值：生成闭包函数体并构造闭包对象。body 的尾位置由 `IrTail` 标记。
+-- | `IrLam` 作为值：生成闭包函数体并构造闭包对象。body 处在自己的函数结果位置。
 --   只捕获 body 真正引用的 binder：无捕获时闭包是只读常量（`vuna_static_*`），不分配。
 genLamValue : Int -> FGen -> List IrBinder -> Ir -> NRes (List Instr, FGen)
 genLamValue fuel st bs body =
@@ -4933,7 +4921,6 @@ resolveAliasStep fuel defs (IrCast a b inner) = IrCast a b (resolveAliasIn fuel 
 resolveAliasStep fuel defs (IrLet bs s0 b) =
   IrLet bs (resolveAliasIn fuel defs s0) (resolveAliasIn fuel defs b)
 resolveAliasStep fuel defs (IrLam bs ty b) = IrLam bs ty (resolveAliasIn fuel defs b)
-resolveAliasStep fuel defs (IrTail inner) = IrTail (resolveAliasIn fuel defs inner)
 resolveAliasStep fuel defs (IrIf c t e) =
   IrIf (resolveAliasIn fuel defs c) (resolveAliasIn fuel defs t) (resolveAliasIn fuel defs e)
 resolveAliasStep fuel defs (IrCase@{ scrutTy = ty, resTy = rty, scrut, alts }) =
@@ -4978,7 +4965,7 @@ selfTailFuel fuel name ir =
   if fuel <= 0 then
     False
   else
-    case stripTail ir of
+    case ir of
       IrLet _ _ body => selfTailFuel (fuel - 1) name body
       other =>
         case flattenApp other of
@@ -5733,7 +5720,6 @@ irMayAllocate (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   irMayAllocate scrut || mayAllocateAltM z || mayAllocateAltM s || mayAllocateAltM c
 irMayAllocate (IrProj@{ base, .. }) = irMayAllocate base
 irMayAllocate (IrCast _ _ inner) = irMayAllocate inner
-irMayAllocate (IrTail inner) = irMayAllocate inner
 irMayAllocate _ = False
 
 appMayAllocate : Ir -> Bool
@@ -7124,7 +7110,7 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                   -- 所有程序统一走 direct lowering；无法静态证明的 handler 形状在编译期明确拒绝，
                   -- 不再回退到其他执行机器。Direct 融合会新增 `__direct` 双发射，所以先做一次
                   -- 便宜的探测，再在融合后的定义上重跑；重跑若因形状变化失败，仍用探测结果。
-                  probeDetail = DirectEffect.lowerDetail ln seeds0 reachPre
+                  probeDetail = PassTable.passSpan PassTable.nativeDirect (\_ => DirectEffect.lowerDetail ln seeds0 reachPre)
                   _ = obsCountAt 2 "native.direct.defs" probeDetail.dlDirectCount
                   _ = obsCountAt 2 "native.direct.residual" probeDetail.dlResidualCount
                 in case probeDetail.dlResult of
@@ -7150,44 +7136,40 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                   Just probeLowered =>
                     let
                       ordered = probeLowered
-                      directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs ordered)
-                    in case directAnnotated of
-                      Err msg => NativePreparedRejected $ NativeUnsupported msg
-                      Ok direct0 =>
-                        let
-                          -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
-                          -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
-                          shared = (irProgSharedOf program).irSharedRecordFields
-                          passes = nativePipeline level
-                          order0 =
-                            if nativePipelineHasPrune passes then
-                              emptyNativeOrderSummary
-                            else
-                              nativeOrderSummaryOf unit0 direct0
-                          allocs0 =
-                            ((if nativePipelineHasAliasAgain passes then
-                              []
-                            else
-                              allocatingDefNames direct0) : List String)
-                          st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln
-                          keepStages = fullChecks || hasStageDump dump
-                          pipeline =
-                            if keepStages then
-                              case runNativePipelineTrace shared unit0 seeds0 passes st0 of
-                                NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
-                            else
-                              case runNativePipelineEnds shared unit0 seeds0 passes st0 of
-                                NativePipelineEnds endSt0 lastStage =>
-                                  case lastStage of
-                                    Nothing => (endSt0, ([] : List (PassSpec, List IrDef)))
-                                    Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
-                          endSt = firstOf pipeline
-                          finalDefs = endSt.nsDefs
-                          stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
-                          -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
-                          -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
-                          pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
-                        in case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
+                      direct0 = ordered
+                      -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
+                      -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
+                      shared = (irProgSharedOf program).irSharedRecordFields
+                      passes = nativePipeline level
+                      order0 =
+                        if nativePipelineHasPrune passes then
+                          emptyNativeOrderSummary
+                        else
+                          nativeOrderSummaryOf unit0 direct0
+                      allocs0 =
+                        ((if nativePipelineHasAliasAgain passes then
+                          []
+                        else
+                          allocatingDefNames direct0) : List String)
+                      st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln
+                      keepStages = fullChecks || hasStageDump dump
+                      pipeline =
+                        if keepStages then
+                          case runNativePipelineTrace shared unit0 seeds0 passes st0 of
+                            NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
+                        else
+                          case runNativePipelineEnds shared unit0 seeds0 passes st0 of
+                            NativePipelineEnds endSt0 lastStage =>
+                              case lastStage of
+                                Nothing => (endSt0, ([] : List (PassSpec, List IrDef)))
+                                Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
+                      endSt = firstOf pipeline
+                      finalDefs = endSt.nsDefs
+                      stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
+                      -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
+                      -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
+                      pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
+                    in case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
                           Err msg => NativePreparedRejected (NativeUnsupported msg)
                           Ok _ =>
                             case dump of

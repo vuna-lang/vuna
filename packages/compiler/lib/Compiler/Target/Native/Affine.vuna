@@ -11,7 +11,7 @@
 -- 从「每轮十来个 `add`」降到两三条。Int 是模 2^63 的环，仿射恒等式在环上成立，
 -- 不需要不溢出前提；`E` 必须是纯全函数（只允许仿射算术语），提前求值不改变语义。
 --
--- 边界：只 import Base 与 `Compiler.Ir.{Analysis,Model,Synthetic,Tail}`；不改 ABI。
+-- 边界：只 import Base 与 `Compiler.Ir.{Analysis,Model,Synthetic}`；不改 ABI。
 
 import Base
 import Base.Container.HashMap as HashMap
@@ -20,7 +20,6 @@ import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Synthetic as Synthetic
-import Compiler.Ir.TailMark as Tail
 
 -- ---------------------------------------------------------------
 -- 仿射式
@@ -105,7 +104,6 @@ affOf params (IrRtApp (RtC RtMul) args) =
     [x, IrInt k] => fmap (affScale k) (affOf params x)
     _ => Nothing
 affOf params (IrCast _ _ inner) = affOf params inner
-affOf params (IrTail inner) = affOf params inner
 affOf _ _ = Nothing
 
 affBin : (Aff -> Aff -> Aff) -> List IrBinder -> Ir -> Ir -> Maybe Aff
@@ -178,7 +176,6 @@ condBinders : Ir -> Maybe (List IrBinder)
 condBinders (IrVar b) = Just [b]
 condBinders (IrRtApp _ args) = condBindersList args
 condBinders (IrCast _ _ inner) = condBinders inner
-condBinders (IrTail inner) = condBinders inner
 condBinders (IrApp _ f a) =
   case condBinders f of
     Nothing => Nothing
@@ -209,7 +206,7 @@ condBindersList (x :: rest) =
 -- ---------------------------------------------------------------
 selfArgsOf : String -> Int -> Ir -> Maybe (List Ir)
 selfArgsOf name arity ir =
-  case Analysis.flattenApp (Tail.stripTail ir) of
+  case Analysis.flattenApp ir of
     (IrGlobal g, args) => if g == name && length args == arity then Just args else Nothing
     _ => Nothing
 
@@ -220,7 +217,7 @@ record LoopF where
 
 loopOf : String -> Int -> Ir -> Maybe LoopF
 loopOf name arity inner =
-  case Tail.stripTail inner of
+  case inner of
     IrIf c t e =>
       case selfArgsOf name arity t of
         Just args => if isSelfCall name arity e then Nothing else Just (LoopF c e args)
@@ -440,13 +437,13 @@ buildFold name newName n (IrDef@{ arity, deps, ty, recOk, initGuard = guard, spa
         IrVar sBinder
       else
         affToIr (affAdd (Aff [(sBinder, 1)] 0) fold.fdExitExtra)
-    loopBody = IrIf loop.lfCond (IrTail loopExit) (IrTail call)
+    loopBody = IrIf loop.lfCond loopExit call
     newArity = 1 + length retained
     newDef = IrDef@{ name = newName, arity = newArity, deps = [], ty = Just (intArrowTy newArity), body = IrDefBody (sBinder :: retained) Nothing loopBody, recOk = True, initGuard = False, span }
     initArgs =
       affToIr (affAdd (entryAff params loop.lfExit) fold.fdInitExtra)
         :: map (\b => IrVar b) retained
-    wrapperBody = IrTail (Synthetic.applyAllIr (IrGlobal newName) initArgs)
+    wrapperBody = Synthetic.applyAllIr (IrGlobal newName) initArgs
     wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy wrapperBody, recOk, initGuard = guard, span }
   in [newDef, wrapper]
 
@@ -490,14 +487,14 @@ record NatSum where
 
 natSumOf : String -> Int -> List IrBinder -> Ir -> Maybe NatSum
 natSumOf name arity params inner =
-  case stripTailIr inner of
+  case inner of
     IrNatCase@{ scrut = IrVar nB, fresh, zero = z, succ = s, catch = c } =>
       case indexOfBid (bidOf nB) (map bidOf params) of
         Nothing => Nothing
         Just countIdx =>
           case z of
             Just zeroAlt =>
-              case stripTailIr zeroAlt.irAltBody of
+              case zeroAlt.irAltBody of
                 IrVar accB =>
                   case indexOfBid (bidOf accB) (map bidOf params) of
                     Nothing => Nothing
@@ -506,7 +503,7 @@ natSumOf name arity params inner =
                         Just succAlt =>
                           case succAlt.irAltBinders of
                             [pred] =>
-                              case selfCallArgsOf name arity (stripTailIr succAlt.irAltBody) of
+                              case selfCallArgsOf name arity succAlt.irAltBody of
                                 Just args =>
                                   if sumArgsOk params accIdx countIdx pred accB args then
                                     Just
@@ -606,13 +603,13 @@ buildNat name fastName slowName (IrDef@{ arity, deps, ty, recOk, initGuard = gua
     countInt = intifyBinder countB
     fastLoopName = fastName ++ "$loop"
     fastLoop = IrDef@{ name = fastLoopName, arity = 2, deps = [], ty = Just (intArrowTy 2), body = IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt), recOk = True, initGuard = False, span }
-    fastWrapper = IrDef@{ name = fastName, arity, deps, ty, body = IrDefBody (intifyBinders bs) db.defResultTy $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB], recOk, initGuard = False, span }
+    fastWrapper = IrDef@{ name = fastName, arity, deps, ty, body = IrDefBody (intifyBinders bs) db.defResultTy $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB], recOk, initGuard = False, span }
     slowInner = variantInner name slowName params ns False
     slowDef = IrDef@{ name = slowName, arity, deps, ty, body = IrDefBody bs db.defResultTy slowInner, recOk, initGuard = False, span }
     cond = IrRtApp (RtC RtLeInt) [IrVar countB, IrInt natSumLimit]
     fastCall = Synthetic.applyAllIr (IrGlobal fastName) (map (\b => IrVar b) params)
     slowCall = Synthetic.applyAllIr (IrGlobal slowName) (map (\b => IrVar b) params)
-    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy $ IrIf cond (IrTail fastCall) $ IrTail slowCall, recOk, initGuard = guard, span }
+    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy $ IrIf cond fastCall slowCall, recOk, initGuard = guard, span }
   in [fastLoop, fastWrapper, slowDef, wrapper]
 
 -- | `s += n; n -= 1` 直到 `n == 0`；退出补回 `n`（入口 n = 0 时 S 就是 acc）。
@@ -623,8 +620,8 @@ fastLoopBody target sB nB =
     nNext = IrRtApp (RtC RtSub) [IrVar nB, IrInt 1]
   in IrIf
     (IrRtApp (RtC RtLeInt) [IrVar nB, IrInt 0])
-    (IrTail (IrRtApp (RtC RtAdd) [IrVar sB, IrVar nB]))
-    (IrTail (Synthetic.applyAllIr (IrGlobal target) [sNext, nNext]))
+    (IrRtApp (RtC RtAdd) [IrVar sB, IrVar nB])
+    (Synthetic.applyAllIr (IrGlobal target) [sNext, nNext])
 
 variantInner : String -> String -> List IrBinder -> NatSum -> Bool -> Ir
 variantInner name target params ns fast =
@@ -639,10 +636,8 @@ variantInner name target params ns fast =
 -- | 只改 succ 体里的自调用：目标换成克隆名；快路径把累加实参的 `natAdd` 换成 `+`。
 --   其它实参（含计数走前驱）原样保留，`genNatCase` 的就地前驱更新才仍然成立。
 rewriteVariant : String -> String -> List IrBinder -> NatSum -> Bool -> Ir -> Ir
-rewriteVariant name target params ns fast (IrTail inner) =
-  IrTail (rewriteCall name target params ns fast inner)
 rewriteVariant name target params ns fast body =
-  IrTail (rewriteCall name target params ns fast body)
+  rewriteCall name target params ns fast body
 
 rewriteCall : String -> String -> List IrBinder -> NatSum -> Bool -> Ir -> Ir
 rewriteCall name target params ns fast ir =
@@ -665,9 +660,6 @@ nthBinderDflt n xs =
   case nthBinder n xs of
     Just b => b
     Nothing => IrBinder 0 (IrBUser "missing") False (Just IrTyOpaque)
-
-stripTailIr : Ir -> Ir
-stripTailIr ir = Tail.stripTail ir
 
 flattenApp : Ir -> (Ir, List Ir)
 flattenApp ir = Analysis.flattenApp ir
