@@ -424,7 +424,7 @@ checkDeclLayout all d =
       if unboxedAliasCycle all name n
       then icInternal "transparent unboxed declaration `${name}` forms an alias cycle"
       else checkLayoutGeometry all name n
-    IrVariantDecl name _ _ => OkC 0
+    IrVariantDecl name n _ => checkLayoutGeometry all name n
 
 recordFieldNamesUnique : List (Int, String) -> Bool
 recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields NameSet.empty
@@ -468,8 +468,10 @@ checkLayoutGeometry : List IrTyDecl -> String -> Int -> Check Int
 checkLayoutGeometry all name n =
   let
     args = declVarArgs n
-    elem = Layout.irElemLayoutOfTy all (Just (IrTyData name args))
-  in if Layout.irElemWellFormed elem then
+    ty = IrTyData name args
+    elem = Layout.irElemLayoutOfTy all (Just ty)
+    flat = Layout.irFlatLayoutOfTy all (Just ty)
+  in if Layout.irElemWellFormed elem && Layout.irElemWellFormed flat then
        OkC 0
      else
        icInternal "declaration `${name}` produced an inconsistent element layout"
