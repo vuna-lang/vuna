@@ -78,7 +78,7 @@ headCtorName (p :: _) =
 
 -- 该列出现的构造子名（保序、去重）。
 ctorHeadsOf : List (List Pat) -> List String
-ctorHeadsOf rows = nubNames (mapMaybe headCtorName rows)
+ctorHeadsOf rows = NameSet.toList (NameSet.fromFoldableLast (mapMaybe headCtorName rows))
 
 -- 该列的构造子头是否属于 canonical Nat。Nat 字面量模式在矩阵/覆盖率里按
 -- `Zero` / `Succ` 视图参与，不需要先展开成构造子链。

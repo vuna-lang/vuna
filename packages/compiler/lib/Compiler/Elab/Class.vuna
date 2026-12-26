@@ -548,7 +548,7 @@ isLowerStart n = isLowerName n
 -- tele 顺序是自由小写名按出现顺序去重，保留最后一次出现的位置。
 instanceTeleMetas : NameSet.NameSet -> List Expr -> List (String, Term) -> Ec -> (List (String, Term), Ec)
 instanceTeleMetas banned exprs seeds ec =
-  teleMetasInit (nubNames $ keepOutBanned banned $ concatMap exprFreeLower exprs) seeds ec
+  teleMetasInit (NameSet.toList (NameSet.fromFoldableLast (keepOutBanned banned (concatMap exprFreeLower exprs)))) seeds ec
 
 teleMetasInit : List String -> List (String, Term) -> Ec -> (List (String, Term), Ec)
 teleMetasInit [] seeds ec = ([], ec)

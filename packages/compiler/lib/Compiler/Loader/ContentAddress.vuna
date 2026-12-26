@@ -14,6 +14,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Encoding
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
@@ -54,7 +55,7 @@ exportItemDep _ = []
 
 dedupNames : List String -> List String
 dedupNames [] = []
-dedupNames (x :: rest) = if memName x rest then dedupNames rest else (::) x (dedupNames rest)
+dedupNames names = NameSet.toList (NameSet.fromFoldableLast names)
 
 -- | 源码头（import 区）的依赖边：显式 import（含 `export module` 合成的 import）+ 去重。
 export importNamesOfHeader : List Import -> List ExportItem -> List String

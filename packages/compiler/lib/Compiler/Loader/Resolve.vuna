@@ -179,6 +179,10 @@ ctorCandFor dname c =
 --
 -- 内部名放行的包身份不在这里填：模块按模块名查模块表（模块自带来源包），入口的包
 -- 由 `resolveEntry` 覆写 `nsPackage`。
+-- | 内部：保序字符串去重（保留末次出现位置，与旧 `dedupeNames` 同序）。
+dedupeNames : List String -> List String
+dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
+
 export namespacesOfWith : Bool -> List Module -> List Decl -> List Import -> Namespaces
 namespacesOfWith release modules decls imports =
   namespacesOfWithTbl release (moduleIndexOf modules) decls imports
@@ -213,7 +217,7 @@ localCtorTargets prefix ns name =
 
 -- 构造子候选 = 本模块 data/record 构造子 ∪ 所有 open import 里的
 -- data/record 构造子（class method 不参与；本地不再无条件遮蔽 import）。
--- 候选按出现顺序去重（`Base.nubNames`）。
+-- 候选按出现顺序去重（`Base.dedupeNames`）。
 -- 从 (module, ExportEntry) 取 target（lambda 里直接字段访问在 vuna 里不可用）。
 -- | `(module, ExportEntry)` 里的 target（lambda 里不能直接字段访问）。
 pairExportTarget : (String, ExportEntry) -> String
@@ -228,7 +232,7 @@ importedCtorTargets : List Module -> List (String, Maybe (NameIndex.NameIndex (L
 importedCtorTargets modules openIdx name =
   Compiler.Common.Check.bind
     (modulesExportingCtorFromIdx openIdx name)
-    (\pairs => OkC (nubNames $ map pairExportTarget $ filter (pairIsDataCtor modules) pairs))
+    (\pairs => OkC (dedupeNames $ map pairExportTarget $ filter (pairIsDataCtor modules) pairs))
 
 -- | 构造子候选 = 本地候选 ∪ import 候选（本地候选优先的规则见函数内注释）。
 ctorCandidates : List Module -> String -> Namespaces -> List Import -> String -> Check (List String)
@@ -239,7 +243,7 @@ ctorCandidates modules prefix ns _imports name =
       \imp =>
         let
           local = localCtorTargets prefix ns name
-        in if notEmptyList local && not (isListCtorShortName name) then OkC local else OkC $ nubNames $ append local imp
+        in if notEmptyList local && not (isListCtorShortName name) then OkC local else OkC $ dedupeNames $ append local imp
     )
 
 -- | 列表是否非空。
@@ -521,7 +525,7 @@ uniqueCtorTarget label name (e :: rest) =
   if allSameTarget (map exportTarget (e :: rest)) then
     OkC (exportTarget e)
   else
-    OkC $ reservedText $ RsOverCtor name $ nubNames $ map exportTarget (e :: rest)
+    OkC $ reservedText $ RsOverCtor name $ dedupeNames $ map exportTarget (e :: rest)
 
 -- | 字符串列表是否全部相同。
 allSameTarget : List String -> Bool
@@ -679,7 +683,7 @@ selectorRecordTarget prefix ns head =
   else
     case modulesExportingTypeFromIdx ns.nsOpenIdx head of
       OkC pairs =>
-        case nubNames (map pairExportTarget pairs) of
+        case dedupeNames (map pairExportTarget pairs) of
           [t] => Just t
           _ => Nothing
       ErrC _ => Nothing
@@ -804,10 +808,10 @@ resolveGlobalIn ln modules label prefix ns imports scope name =
                             targets =>
                               case valuePairTargets modules pairs of
                                 -- 纯构造子：保留按族消歧（`Nil` 等列表/行构造子依赖这条）。
-                                [] => OkC $ pickCtorOrOver name $ nubNames targets
+                                [] => OkC $ pickCtorOrOver name $ dedupeNames targets
                                 -- 同名值与构造子并存：两者都作为重载候选，交给使用点按期望类型选
                                 -- （与 val/val 同一口径）；不再让构造子无条件吞掉值条目。
-                                _ => OkC $ reservedText $ RsOverValue name $ nubNames $ map pairExportTarget pairs
+                                _ => OkC $ reservedText $ RsOverValue name $ dedupeNames $ map pairExportTarget pairs
                   )
 
 -- 同一批导出命中里的真值条目 target（排除 kind=ctor 与 target 是 data/record 构造子的条目）。
@@ -821,7 +825,7 @@ valuePairTargets modules ((m, e) :: rest) =
 -- | 从候选 target 里选唯一名；0 个或多个都编码成重载候选名。
 pickValueOrOver : String -> List (String, ExportEntry) -> String
 pickValueOrOver name pairs =
-  case nubNames (map pairExportTarget pairs) of
+  case dedupeNames (map pairExportTarget pairs) of
     [] => reservedText (RsOverValue name [])
     [t] => t
     targets => reservedText (RsOverValue name targets)
@@ -855,7 +859,7 @@ resolveCtorIn ln modules label prefix ns imports name =
                     \pairs =>
                       case pairs of
                         [] => onErrDiag (appendMessage (suggest name ns.nsCtors)) (rnNoLoc1 (UnknownConstructor name) name)
-                        _ => OkC $ pickCtorOrOver name $ nubNames $ map pairExportTarget pairs
+                        _ => OkC $ pickCtorOrOver name $ dedupeNames $ map pairExportTarget pairs
                   )
             _ => OkC (pickCtorOrOver name cands)
       )
@@ -1419,7 +1423,7 @@ localCtorResult _label prefix ns name =
   case localCtorTargets prefix ns name of
     [] => OkC Nothing
     [t] => OkC (Just t)
-    targets => OkC $ Just $ pickCtorOrOver name $ nubNames targets
+    targets => OkC $ Just $ pickCtorOrOver name $ dedupeNames targets
 
 -- | 小写名的类型位置解析（隐式量化的类型变量 / 值定义 / 构造子 / 导入类型）。
 resolveLowerTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
@@ -1845,7 +1849,7 @@ implicitScopeTable ln (d :: rest) =
   case d of
     DSig@{ name, ctx, ty, ref = _sp } =>
       let
-        names = nubNames $ append (leadingImplicitNames ln ty) $ concatMap exprLowerNames ctx
+        names = dedupeNames $ append (leadingImplicitNames ln ty) $ concatMap exprLowerNames ctx
       in case names of
         [] => implicitScopeTable ln rest
         _ => (name, names) :: implicitScopeTable ln rest

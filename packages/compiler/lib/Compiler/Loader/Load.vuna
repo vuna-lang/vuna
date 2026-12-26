@@ -604,12 +604,14 @@ namespaceEntry path target =
   ExportEntry { kind = "module", public = path, target = target, parent = "" }
 
 filterExportMembers : List String -> List ExportEntry -> List ExportEntry
-filterExportMembers members [] = []
-filterExportMembers members (e :: rest) =
-  if (e.kind == "ctor" || e.kind == "op") && not (memName e.public members) then
-    filterExportMembers members rest
-  else
-    (::) e (filterExportMembers members rest)
+filterExportMembers members entries =
+  let
+    memberSet = NameSet.fromFoldable members
+  in filter (isExportMember memberSet) entries
+
+isExportMember : NameSet.NameSet -> ExportEntry -> Bool
+isExportMember memberSet e =
+  not ((e.kind == "ctor" || e.kind == "op") && not (NameSet.member e.public memberSet))
 
 dedupeExportEntries : List ExportEntry -> List ExportEntry
 dedupeExportEntries entries = dedupeByFullKey entries NameSet.empty []
@@ -746,11 +748,11 @@ isPreludeInternalModule name =
 export implicitImports : List Root -> String -> String -> List Import ->{fs} (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
-    names = importModuleNames imports
+    names = NameSet.fromFoldable (importModuleNames imports)
   in
     (OkC (if currentName == "Prelude" then
             [Import "Prelude.Io" False Nothing noNodeRef]
-          else if currentName == "Prelude.Io" || currentName == "Prelude.Tuple" || isPreludeInternalModule currentName || memName "Prelude" names then
+          else if currentName == "Prelude.Io" || currentName == "Prelude.Tuple" || isPreludeInternalModule currentName || NameSet.member "Prelude" names then
             []
           else
             [Import "Prelude" False Nothing noNodeRef]))
@@ -1068,8 +1070,11 @@ preloadedImports allowed pkg entryModule preloaded =
         -- 没有 root 包（ad-hoc / base-only）时没有“root 导出面”可依；预置模块的
         -- import 不在这里展开，避免把依赖包的私有模块当 root 模块加载。
         Nothing => []
-        Just exports => List.filter (\n => memName n exports) otherNames) : List String)
-    names = List.nubNames (append entryNames visible)
+        Just exports =>
+          let
+            exportSet = NameSet.fromFoldable exports
+          in List.filter (\n => NameSet.member n exportSet) otherNames) : List String)
+    names = NameSet.toList (NameSet.fromFoldableLast (append entryNames visible))
   in map (\n => Import n False Nothing noNodeRef) names
 
 -- | 当前 root 的导出模块名；`Nothing` = 全部可见（预置 import 不过滤）。
@@ -1995,9 +2000,10 @@ macroTiers : List (String, List MacroDef) -> List Module -> List Import -> List 
 macroTiers defs modules imports own =
   let
     directNames = dedupeNameList (map importName imports)
+    directSet = NameSet.fromFoldable directNames
     closure = fixityClosureModules modules imports
     directDefs = concatMap (\n => defsOfModule defs n) directNames
-    transitive = filter (\m => not (memName (moduleNameOf m) directNames)) closure
+    transitive = filter (\m => not (NameSet.member (moduleNameOf m) directSet)) closure
     transitiveDefs = concatMap (\m => defsOfModule defs (moduleNameOf m)) transitive
   in [own, directDefs, transitiveDefs]
 
@@ -2006,9 +2012,7 @@ defsOfModule [] _ = []
 defsOfModule ((n, ds) :: rest) name = if n == name then ds else defsOfModule rest name
 
 dedupeNameList : List String -> List String
-dedupeNameList [] = []
-dedupeNameList (n :: rest) =
-  if memName n rest then dedupeNameList rest else n :: dedupeNameList rest
+dedupeNameList names = NameSet.toList (NameSet.fromFoldableLast names)
 
 -- | 把完全应用的 `$` / `|>` 还原成普通应用：`f $ x` ≡ `f x`、`x |> f` ≡ `f x`。
 -- 必须在宏展开之后、名字解析之前执行，让精化 / 终止性分析看到与括号写法相同的树。
@@ -2118,7 +2122,7 @@ unusedImportWarnings ln tbl modules imports decls sourceDecls sourceMacros macro
           sourceNames = declRefTbl (\n => NameSet.member n fixitySet) sourceDecls
           macroCallSet = NameSet.fromFoldable macroCalls
           macroBodySet = NameSet.fromFoldable (macroBodyNamesOf sourceMacros)
-        in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports imports))
+        in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls (NameSet.fromFoldable reexports) imports))
     )
 
 -- | 单个 import 能带进作用域的宏名：它的闭包里所有模块自己声明过的宏。
@@ -2137,14 +2141,14 @@ importPublicNames modules imp =
 exportEntryPublic : ExportEntry -> String
 exportEntryPublic e = e.public
 
-unusedImportWarningsGo : ModuleIndex -> List Module -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> List Decl -> List String -> List Import -> Check (List Diagnostic)
+unusedImportWarningsGo : ModuleIndex -> List Module -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> List Decl -> NameSet.NameSet -> List Import -> Check (List Diagnostic)
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
   OkC []
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
   Compiler.Common.Check.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
-          used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
+          used = NameSet.member (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
         in Compiler.Common.Check.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
