@@ -65,7 +65,6 @@ data IrTag : Type where
   IrTagLet : IrTag
   IrTagLam : IrTag
   IrTagApp : IrTag
-  IrTagTail : IrTag
   IrTagIf : IrTag
   IrTagCase : IrTag
   IrTagNatCase : IrTag
@@ -431,7 +430,6 @@ encIrCases fuel (IrLam bs spec body) acc =
 
 encIrCases fuel (IrApp appTy f a) acc =
   B.encTagAt irTags IrTagApp $ encAppTy (fuel - 1) appTy $ encIr (fuel - 1) f $ encIr (fuel - 1) a acc
-encIrCases fuel (IrTail inner) acc = B.encTagAt irTags IrTagTail (encIr (fuel - 1) inner acc)
 encIrCases fuel (IrIf cond th el) acc =
   B.encTagAt irTags IrTagIf $ encIr (fuel - 1) cond $ encIr (fuel - 1) th $ encIr (fuel - 1) el acc
 encIrCases fuel (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = scrut, alts = alts }) acc =
@@ -490,7 +488,6 @@ decIrTag IrTagFloatLit fuel c = decIrFloat fuel c
 decIrTag IrTagLet fuel c = decIrLet fuel c
 decIrTag IrTagLam fuel c = decIrLam fuel c
 decIrTag IrTagApp fuel c = decIrApp fuel c
-decIrTag IrTagTail fuel c = decIrTail fuel c
 decIrTag IrTagIf fuel c = decIrIf fuel c
 decIrTag IrTagCase fuel c = decIrCase fuel c
 decIrTag IrTagNatCase fuel c = decIrNatCase fuel c
@@ -612,9 +609,6 @@ decIrApp1 fuel c appTy = B.thenPair (decIr fuel c) (\f, c1 => decIrApp2 fuel c1 
 
 decIrApp2 : Int -> B.Cur -> Maybe (IrTy, IrTy) -> Ir -> Maybe (Ir, B.Cur)
 decIrApp2 fuel c appTy f = B.thenPair (decIr fuel c) (\a, c1 => Just (IrApp appTy f a, c1))
-
-decIrTail : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrTail fuel c = B.thenPair (decIr fuel c) (\inner, c1 => Just (IrTail inner, c1))
 
 decIrIf : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrIf fuel c = B.thenPair (decIr fuel c) (\cond, c1 => decIrIf1 fuel c1 cond)

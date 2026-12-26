@@ -49,7 +49,6 @@ freeVarsIn env (IrRecUpd@{ base, fields, .. }) =
   append (freeVarsIn env base) (concatMap (freeVarsField env) fields)
 freeVarsIn env (IrRtApp _ args) = concatMap (freeVarsIn env) args
 freeVarsIn env (IrCast _ _ inner) = freeVarsIn env inner
-freeVarsIn env (IrTail inner) = freeVarsIn env inner
 freeVarsIn env (IrIf c t e) =
   append (freeVarsIn env c) $ append (freeVarsIn env t) $ freeVarsIn env e
 freeVarsIn env (IrConcatMany parts) = concatMap (freeVarsIn env) parts
@@ -104,7 +103,6 @@ irKeyBody (IrLam bs spec body) =
   "L" ++ bindersKey bs ++ tyKey spec.irLamResultTy ++ irKey body
 
 irKeyBody (IrApp _ f a) = "a" ++ irKey f ++ irKey a
-irKeyBody (IrTail inner) = "e" ++ irKey inner
 irKeyBody (IrIf c t e) = "I" ++ irKey c ++ irKey t ++ irKey e
 irKeyBody (IrCase@{ scrutTy = sty, resTy = rty, scrut, alts }) = "K" ++ tyKey sty ++ tyKey rty ++ irKey scrut ++ altsKey alts
 irKeyBody (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
@@ -209,7 +207,6 @@ fnKeyOf tbl ir =
     IrBool _ => Nothing
     IrFloatLit _ => Nothing
     IrLet _ _ _ => Nothing
-    IrTail _ => Nothing
     IrIf _ _ _ => Nothing
     IrCase@{ .. } => Nothing
     IrNatCase@{ .. } => Nothing
@@ -340,7 +337,6 @@ substIr id repl (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   }
 substIr id repl (IrRtApp sym args) = IrRtApp sym (map (\x => substIr id repl x) args)
 substIr id repl (IrCast from to inner) = IrCast from to (substIr id repl inner)
-substIr id repl (IrTail inner) = IrTail (substIr id repl inner)
 substIr id repl (IrConcatMany parts) = IrConcatMany (map (\x => substIr id repl x) parts)
 substIr _ _ other = other
 
@@ -379,7 +375,6 @@ rewriteSelf fuel orig clone pos key ir =
       IrRecUpd@{ base, family = fam, fields, resTy = ty } => IrRecUpd@{ base = rewriteSelf (fuel - 1) orig clone pos key base, family = fam, fields = map (\p => (firstOf p, rewriteSelf (fuel - 1) orig clone pos key (secondOf p))) fields, resTy = ty }
       IrRtApp sym args => IrRtApp sym (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) args)
       IrCast from to inner => IrCast from to (rewriteSelf (fuel - 1) orig clone pos key inner)
-      IrTail inner => IrTail (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrConcatMany parts => IrConcatMany (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) parts)
       IrVar _ => ir
       IrGlobal _ => ir
@@ -512,7 +507,6 @@ isDictGlobalArg _ _ = False
 -- | 剥掉字典 CAF 体外面的 cast / 零运行时 binder 的 lambda。
 stripDictBody : Ir -> Ir
 stripDictBody (IrCast _ _ x) = stripDictBody x
-stripDictBody (IrTail x) = stripDictBody x
 stripDictBody (IrLam bs rt inner) =
   if allErasedBinders bs then stripDictBody inner else IrLam bs rt inner
 stripDictBody x = x
@@ -652,10 +646,6 @@ rwIr fuel st ir =
         let
           p = rwIr (fuel - 1) st inner
         in (IrCast from to (firstOf p), secondOf p)
-      IrTail inner =>
-        let
-          p = rwIr (fuel - 1) st inner
-        in (IrTail (firstOf p), secondOf p)
       IrConcatMany parts =>
         let
           p = rwList (fuel - 1) st parts

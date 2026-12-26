@@ -178,10 +178,6 @@ devirtKids tbl recs fuel depth (IrApp ty f a) =
     p = devirtIr tbl recs fuel depth f
     q = devirtIr tbl recs fuel depth a
   in (IrApp ty (firstOf p) (firstOf q), secondOf p || secondOf q)
-devirtKids tbl recs fuel depth (IrTail inner) =
-  let
-    p = devirtIr tbl recs fuel depth inner
-  in (IrTail (firstOf p), secondOf p)
 devirtKids tbl recs fuel depth (IrIf c t el) =
   let
     pc = devirtIr tbl recs fuel depth c
@@ -347,7 +343,6 @@ isValueIr ir =
       IrCast _ _ inner => isValueIr inner
       IrCtor@{ args, .. } => allValueIr args
       IrProj@{ base, .. } => isValueIr base
-      IrTail inner => isValueIr inner
       -- 不是已知的纯值形状：保守判为非值。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => False
@@ -380,7 +375,6 @@ substOne b repl (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = 
   }
 substOne b repl (IrRtApp sym args) = IrRtApp sym (map (\x => substOne b repl x) args)
 substOne b repl (IrCast from to inner) = IrCast from to (substOne b repl inner)
-substOne b repl (IrTail inner) = IrTail (substOne b repl inner)
 substOne b repl (IrConcatMany parts) = IrConcatMany (map (\x => substOne b repl x) parts)
 substOne _ _ other = other
 
@@ -402,7 +396,6 @@ usesBinderValue b (IrCast _ _ inner) = usesBinderValue b inner
 usesBinderValue b (IrLet _ rhs body) = usesBinderValue b rhs + usesBinderValue b body
 usesBinderValue b (IrLam _ _ body) = usesBinderValue b body
 usesBinderValue b (IrApp _ f a) = usesBinderValue b f + usesBinderValue b a
-usesBinderValue b (IrTail inner) = usesBinderValue b inner
 usesBinderValue b (IrIf c t el) = usesBinderValue b c + (usesBinderValue b t + usesBinderValue b el)
 usesBinderValue b (IrCase@{ scrut = sc, alts = alts, .. }) = usesBinderValue b sc + sumAltsValue b alts
 usesBinderValue b (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. }) =
@@ -448,7 +441,6 @@ cafCtorOf tbl g =
 
 stripCaf : Ir -> Ir
 stripCaf (IrCast _ _ x) = stripCaf x
-stripCaf (IrTail x) = stripCaf x
 stripCaf (IrLam bs rt inner) = if allErased bs then stripCaf inner else IrLam bs rt inner
 stripCaf x = x
 
@@ -459,7 +451,6 @@ allErased (b :: rest) = b.irBinderErased && allErased rest
 -- | 剥掉包在被调值外面的擦除 cast / tail。
 stripEraseCasts : Ir -> Ir
 stripEraseCasts (IrCast _ _ x) = stripEraseCasts x
-stripEraseCasts (IrTail x) = stripEraseCasts x
 stripEraseCasts x = x
 
 isEmptyList : List a -> Bool

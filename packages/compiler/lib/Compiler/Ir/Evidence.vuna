@@ -61,7 +61,6 @@ binderIdsOf (b :: rest) = b.irBinderId :: binderIdsOf rest
 
 -- | 去掉擦除 / cast / 尾标记包装。
 stripWrap : Ir -> Ir
-stripWrap (IrTail inner) = stripWrap inner
 stripWrap (IrCast _ _ inner) = stripWrap inner
 stripWrap (e@(IrApp _ (IrRt sym) x)) =
   case sym of
@@ -275,7 +274,6 @@ countVarEv fuel b e =
       IrLet _ rhs body => countVarEv (fuel - 1) b rhs + countVarEv (fuel - 1) b body
       IrLam _ _ body => countVarEv (fuel - 1) b body
       IrApp _ f a => countVarEv (fuel - 1) b f + countVarEv (fuel - 1) b a
-      IrTail inner => countVarEv (fuel - 1) b inner
       IrIf c t el => countVarEv (fuel - 1) b c + (countVarEv (fuel - 1) b t + countVarEv (fuel - 1) b el)
       IrCase@{ scrut = sc, alts, .. } => countVarEv (fuel - 1) b sc + countAltsEv (fuel - 1) b alts
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } =>
@@ -399,7 +397,6 @@ evBetaAll fuel e =
       IrCast a b inner => IrCast a b (evBetaAll (fuel - 1) inner)
       IrLet bs rhs body => IrLet bs (evBetaAll (fuel - 1) rhs) (evBetaAll (fuel - 1) body)
       IrLam bs rt body => IrLam bs rt (evBetaAll (fuel - 1) body)
-      IrTail inner => IrTail (evBetaAll (fuel - 1) inner)
       IrIf c t el => IrIf (evBetaAll (fuel - 1) c) (evBetaAll (fuel - 1) t) (evBetaAll (fuel - 1) el)
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = (evBetaAll (fuel - 1) sc), alts = (betaAltsEv (fuel - 1) alts) }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } =>
@@ -441,7 +438,6 @@ liftAppliedK k fuel e =
       IrCast a b inner => IrCast a b (liftAppliedK k (fuel - 1) inner)
       IrLet bs rhs body => IrLet bs (liftAppliedK k (fuel - 1) rhs) (liftAppliedK k (fuel - 1) body)
       IrLam bs rt body => IrLam bs rt (liftAppliedK k (fuel - 1) body)
-      IrTail inner => IrTail (liftAppliedK k (fuel - 1) inner)
       IrIf c t el => IrIf (liftAppliedK k (fuel - 1) c) (liftAppliedK k (fuel - 1) t) (liftAppliedK k (fuel - 1) el)
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = (liftAppliedK k (fuel - 1) sc), alts = (liftAltsK k (fuel - 1) alts) }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } => IrNatCase@{ scrut = (liftAppliedK k (fuel - 1) sc), fresh = fr, zero = (liftAltMK k (fuel - 1) z), succ = (liftAltMK k (fuel - 1) su), catch = (liftAltMK k (fuel - 1) ca) }
@@ -563,10 +559,6 @@ rewriteResumeEv unitFam k fuel e =
           Nothing
         else
           Just (e, 0)
-      IrTail inner =>
-        case rewriteResumeEv unitFam k (fuel - 1) inner of
-          Nothing => Nothing
-          Just r => Just (IrTail (firstOf r), secondOf r)
       IrIf c t el =>
         case rewriteResumeEv unitFam k (fuel - 1) c of
           Nothing => Nothing
@@ -665,7 +657,6 @@ evFreeBinders bound e =
     IrLet bs rhs body => append (evFreeBinders bound rhs) (evFreeBinders (append (binderIdsOf bs) bound) body)
     IrLam bs _ body => evFreeBinders (append (binderIdsOf bs) bound) body
     IrApp _ f a => append (evFreeBinders bound f) (evFreeBinders bound a)
-    IrTail inner => evFreeBinders bound inner
     IrIf c t el => append (evFreeBinders bound c) (append (evFreeBinders bound t) (evFreeBinders bound el))
     IrCase@{ scrut = sc, alts, .. } => append (evFreeBinders bound sc) (evFreeBindersAlts bound alts)
     IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } =>
@@ -751,7 +742,6 @@ substIr env e =
     IrLet bs rhs body => IrLet bs (substIr env rhs) (substIr env body)
     IrLam bs rt body => IrLam bs rt (substIr env body)
     IrApp ty f a => IrApp ty (substIr env f) (substIr env a)
-    IrTail inner => IrTail (substIr env inner)
     IrIf c t el => IrIf (substIr env c) (substIr env t) (substIr env el)
     IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = (substIr env sc), alts = (map (\a => substAlt env a) alts) }
     IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } =>
@@ -919,10 +909,6 @@ rewritePerforms plan fuel e =
         case rewritePerforms plan (fuel - 1) body of
           Nothing => Nothing
           Just body2 => Just (IrLam bs rt body2)
-      IrTail inner =>
-        case rewritePerforms plan (fuel - 1) inner of
-          Nothing => Nothing
-          Just inner2 => Just (IrTail inner2)
       IrIf c t el =>
         case rewritePerforms plan (fuel - 1) c of
           Nothing => Nothing
@@ -1066,7 +1052,6 @@ mentionsHandledPerform ln key fuel e =
       IrLet _ rhs body =>
         mentionsHandledPerform ln key (fuel - 1) rhs || mentionsHandledPerform ln key (fuel - 1) body
       IrLam _ _ body => mentionsHandledPerform ln key (fuel - 1) body
-      IrTail inner => mentionsHandledPerform ln key (fuel - 1) inner
       IrIf c t el =>
         mentionsHandledPerform ln key (fuel - 1) c
           || mentionsHandledPerform ln key (fuel - 1) t
@@ -1154,7 +1139,6 @@ mentionsBlockingHandler ln key fuel e =
       IrLet _ rhs body =>
         mentionsBlockingHandler ln key (fuel - 1) rhs || mentionsBlockingHandler ln key (fuel - 1) body
       IrLam _ _ body => mentionsBlockingHandler ln key (fuel - 1) body
-      IrTail inner => mentionsBlockingHandler ln key (fuel - 1) inner
       IrIf c t el =>
         mentionsBlockingHandler ln key (fuel - 1) c
           || mentionsBlockingHandler ln key (fuel - 1) t
@@ -1217,7 +1201,6 @@ countHandlerCalls ln fuel e =
       IrCast _ _ inner => countHandlerCalls ln (fuel - 1) inner
       IrLet _ rhs body => countHandlerCalls ln (fuel - 1) rhs + countHandlerCalls ln (fuel - 1) body
       IrLam _ _ body => countHandlerCalls ln (fuel - 1) body
-      IrTail inner => countHandlerCalls ln (fuel - 1) inner
       IrIf c t el =>
         countHandlerCalls ln (fuel - 1) c + countHandlerCalls ln (fuel - 1) t + countHandlerCalls ln (fuel - 1) el
       IrCase@{ scrut = sc, alts, .. } => countHandlerCalls ln (fuel - 1) sc + countHandlerCallsAlts ln (fuel - 1) alts
@@ -1284,7 +1267,6 @@ countKeyPerforms ln key fuel e =
       IrCast _ _ inner => countKeyPerforms ln key (fuel - 1) inner
       IrLet _ rhs body => countKeyPerforms ln key (fuel - 1) rhs + countKeyPerforms ln key (fuel - 1) body
       IrLam _ _ body => countKeyPerforms ln key (fuel - 1) body
-      IrTail inner => countKeyPerforms ln key (fuel - 1) inner
       IrIf c t el =>
         countKeyPerforms ln key (fuel - 1) c + countKeyPerforms ln key (fuel - 1) t + countKeyPerforms ln key (fuel - 1) el
       IrCase@{ scrut = sc, alts, .. } => countKeyPerforms ln key (fuel - 1) sc + countKeyPerformsAlts ln key (fuel - 1) alts
@@ -1356,7 +1338,6 @@ globalsForUnsafe ln key fuel e =
       IrCast _ _ inner => globalsForUnsafe ln key (fuel - 1) inner
       IrLet _ rhs body => append (globalsForUnsafe ln key (fuel - 1) rhs) (globalsForUnsafe ln key (fuel - 1) body)
       IrLam _ _ body => globalsForUnsafe ln key (fuel - 1) body
-      IrTail inner => globalsForUnsafe ln key (fuel - 1) inner
       IrIf c t el => append (globalsForUnsafe ln key (fuel - 1) c) (append (globalsForUnsafe ln key (fuel - 1) t) (globalsForUnsafe ln key (fuel - 1) el))
       IrCase@{ scrut = sc, alts, .. } => append (globalsForUnsafe ln key (fuel - 1) sc) (globalsForUnsafeAlts ln key (fuel - 1) alts)
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } =>
@@ -1856,10 +1837,6 @@ specGlobals defs plan caps selfName selfClone fuel e st =
         case specGlobals defs plan caps selfName selfClone (fuel - 1) body st of
           Nothing => Nothing
           Just q => Just (IrLam bs rt (firstOf q), secondOf q)
-      IrTail inner =>
-        case specGlobals defs plan caps selfName selfClone (fuel - 1) inner st of
-          Nothing => Nothing
-          Just q => Just (IrTail (firstOf q), secondOf q)
       IrIf c t el =>
         case specGlobals defs plan caps selfName selfClone (fuel - 1) c st of
           Nothing => Nothing
@@ -2082,7 +2059,6 @@ exprHasUnsafeFree safe bound fuel e =
         exprHasUnsafeFree safe (append (binderIdsOf bs) bound) (fuel - 1) body
       IrApp _ f a =>
         exprHasUnsafeFree safe bound (fuel - 1) f || exprHasUnsafeFree safe bound (fuel - 1) a
-      IrTail inner => exprHasUnsafeFree safe bound (fuel - 1) inner
       IrIf c t el =>
         exprHasUnsafeFree safe bound (fuel - 1) c
           || (exprHasUnsafeFree safe bound (fuel - 1) t || exprHasUnsafeFree safe bound (fuel - 1) el)
@@ -2405,7 +2381,6 @@ hasDirectHandlerCall ln fuel e =
       IrCast _ _ inner => hasDirectHandlerCall ln (fuel - 1) inner
       IrLet _ rhs body => hasDirectHandlerCall ln (fuel - 1) rhs || hasDirectHandlerCall ln (fuel - 1) body
       IrLam _ _ body => hasDirectHandlerCall ln (fuel - 1) body
-      IrTail inner => hasDirectHandlerCall ln (fuel - 1) inner
       IrIf c t el => hasDirectHandlerCall ln (fuel - 1) c || hasDirectHandlerCall ln (fuel - 1) t || hasDirectHandlerCall ln (fuel - 1) el
       IrCase@{ scrut = sc, alts, .. } => hasDirectHandlerCall ln (fuel - 1) sc || anyDirectHandlerAlts ln (fuel - 1) alts
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => hasDirectHandlerCall ln (fuel - 1) sc || anyDirectHandlerAltM ln (fuel - 1) z || anyDirectHandlerAltM ln (fuel - 1) su || anyDirectHandlerAltM ln (fuel - 1) ca
@@ -2718,10 +2693,6 @@ transformIr ctx used fuel e =
         let
           p = transformIr ctx used (fuel - 1) body
         in EvT (IrLam bs rt p.evIr) p.evClones p.evUsed
-      IrTail inner =>
-        let
-          p = transformIr ctx used (fuel - 1) inner
-        in EvT (IrTail p.evIr) p.evClones p.evUsed
       IrIf c t el =>
         let
           p = transformIr ctx used (fuel - 1) c

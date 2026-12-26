@@ -277,9 +277,6 @@ export data Ir(..) : Type where
   -- | 应用（擦除实参已在 Lowering 丢弃）。第一个字段是函数类型与结果类型
   -- （单一 `IrTyArrow` 的域/余域；未知时 `Nothing`）。
   IrApp : Maybe (IrTy, IrTy) -> Ir -> Ir -> Ir
-  -- | 尾位置标记：求值与内层相同。只表示内层处在函数结果位置，后端按自身能力
-  -- 决定是否发射尾调用；允许包裹 `IrApp` / `IrRtApp` / `IrRt` / 零参 `IrGlobal`。
-  IrTail : Ir -> Ir
   -- | `if`：Bool 专用惰性条件的 IR 快速路径（相邻 if 合并 / 标量分支 / switch 优化）。
   -- 与通用 `IrCase` 并存是刻意取舍，二者均在 pass 中显式处理。
   IrIf : Ir -> Ir -> Ir -> Ir
@@ -318,7 +315,6 @@ irResultTyFuel fuel ir =
         case appTy of
           Just p => Just (secondOf p)
           Nothing => Nothing
-      IrTail inner => irResultTyFuel (fuel - 1) inner
       IrIf _ th el =>
         case irResultTyFuel (fuel - 1) th of
           Just ty => Just ty
@@ -649,7 +645,6 @@ irChildren (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
     [scrut]
     (append (maybeAltBodies zero) $ append (maybeAltBodies succ) $ maybeAltBodies catch)
 irChildren (IrConcatMany parts) = parts
-irChildren (IrTail inner) = [inner]
 irChildren (IrVar _) = []
 irChildren (IrGlobal _) = []
 irChildren (IrRt _) = []
@@ -699,7 +694,6 @@ irProgUnitOf (IrProgram shared unit) = unit
 -- ---------------------------------------------------------------
 -- | 节点数（含 binder / 分支体）；只做结构遍历，不展开定义。
 export irSize : Ir -> Int
-irSize (IrTail inner) = irSize inner
 irSize ir = 1 + irSizeChildren ir
 
 irSizeChildren : Ir -> Int
@@ -711,7 +705,6 @@ irSizeChildren (IrCast cFrom cTo inner) = irSize inner
 irSizeChildren (IrLet bs scrut body) = irSize scrut + irSize body
 irSizeChildren (IrLam bs _ body) = irSize body
 irSizeChildren (IrApp _ f a) = irSize f + irSize a
-irSizeChildren (IrTail inner) = irSize inner
 irSizeChildren (IrIf c th el) = irSize c + irSize th + irSize el
 irSizeChildren (IrCase@{ scrut, alts, .. }) = irSize scrut + irSizeAlts alts
 irSizeChildren (IrNatCase@{ scrut, fresh, zero, succ, catch }) =

@@ -99,10 +99,6 @@ canonIr next env ir =
         (f2, n1) = canonIr next env f
         (a2, n2) = canonIr n1 env a
       in (IrApp appTy f2 a2, n2)
-    IrTail inner =>
-      let
-        (inner2, n1) = canonIr next env inner
-      in (IrTail inner2, n1)
     IrIf c t e =>
       let
         (c2, n1) = canonIr next env c

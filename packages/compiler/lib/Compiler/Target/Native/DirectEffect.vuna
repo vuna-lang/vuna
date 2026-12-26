@@ -93,7 +93,6 @@ clauseGlobalsOf ln fuel e =
       IrCast _ _ inner => clauseGlobalsOf ln (fuel - 1) inner
       IrLet _ rhs body => append (clauseGlobalsOf ln (fuel - 1) rhs) (clauseGlobalsOf ln (fuel - 1) body)
       IrLam _ _ body => clauseGlobalsOf ln (fuel - 1) body
-      IrTail inner => clauseGlobalsOf ln (fuel - 1) inner
       IrIf c t el => append (clauseGlobalsOf ln (fuel - 1) c) $ append (clauseGlobalsOf ln (fuel - 1) t) $ clauseGlobalsOf ln (fuel - 1) el
       IrCase@{ scrut = sc, alts, .. } => append (clauseGlobalsOf ln (fuel - 1) sc) (clauseGlobalsOfAlts ln (fuel - 1) alts)
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => append (clauseGlobalsOf ln (fuel - 1) sc) $ append (clauseGlobalsOfAltM ln (fuel - 1) z) $ append (clauseGlobalsOfAltM ln (fuel - 1) su) $ clauseGlobalsOfAltM ln (fuel - 1) ca
@@ -353,7 +352,6 @@ substArgs fuel env e =
       IrLet bs rhs body => IrLet bs (substArgs (fuel - 1) env rhs) (substArgs (fuel - 1) env body)
       IrLam bs rt body => IrLam bs rt (substArgs (fuel - 1) env body)
       IrApp appTy f a => IrApp appTy (substArgs (fuel - 1) env f) (substArgs (fuel - 1) env a)
-      IrTail inner => IrTail (substArgs (fuel - 1) env inner)
       IrIf c t el => IrIf (substArgs (fuel - 1) env c) (substArgs (fuel - 1) env t) (substArgs (fuel - 1) env el)
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = substArgs (fuel - 1) env sc, alts = substArgsAlts (fuel - 1) env alts }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } => IrNatCase@{ scrut = substArgs (fuel - 1) env sc, fresh = fr, zero = substArgsAltM (fuel - 1) env z, succ = substArgsAltM (fuel - 1) env su, catch = substArgsAltM (fuel - 1) env ca }
@@ -472,10 +470,6 @@ inlineWrappersIn ws fuel e =
         let
           q = inlineWrappersIn ws (fuel - 1) body
         in (IrLam bs rt (firstOf q), secondOf q)
-      IrTail inner =>
-        let
-          q = inlineWrappersIn ws (fuel - 1) inner
-        in (IrTail (firstOf q), secondOf q)
       IrIf c t el =>
         let
           q = inlineWrappersIn ws (fuel - 1) c
@@ -668,7 +662,6 @@ residualReasonExpr ln fuel e =
         case residualReasonExpr ln (fuel - 1) f of
           Just r => Just r
           Nothing => residualReasonExpr ln (fuel - 1) a
-      IrTail inner => residualReasonExpr ln (fuel - 1) inner
       IrIf c t el =>
         case residualReasonExpr ln (fuel - 1) c of
           Just r => Just r
@@ -956,7 +949,6 @@ everyPathResumes fuel e =
       IrIf c t el => noResumeIn (fuel - 1) c && everyPathResumes (fuel - 1) t && everyPathResumes (fuel - 1) el
       IrLet _ rhs body => noResumeIn (fuel - 1) rhs && everyPathResumes (fuel - 1) body
       IrCast _ _ x => everyPathResumes (fuel - 1) x
-      IrTail x => everyPathResumes (fuel - 1) x
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => False
 
@@ -1142,10 +1134,6 @@ answerGo fuel k e =
         case answerGo (fuel - 1) k inner of
           Nothing => Nothing
           Just r => Just (ClauseRewrite (IrCast cFrom cTo r.crBody) r.crUses r.crNonTail)
-      IrTail inner =>
-        case answerGo (fuel - 1) k inner of
-          Nothing => Nothing
-          Just r => Just (ClauseRewrite (IrTail r.crBody) r.crUses r.crNonTail)
       -- 其余形状（变量 / 应用 / 投影 / 字面量 …）不产出动作的结构，按严格值处理；
       -- 新增 `Ir` 构造子落到这条兜底也是安全方向（更保守，宁可回退）。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -1241,7 +1229,6 @@ betaReduceAll fuel e =
       IrCast cFrom cTo inner => IrCast cFrom cTo (betaReduceAll (fuel - 1) inner)
       IrLet bs rhs body => IrLet bs (betaReduceAll (fuel - 1) rhs) (betaReduceAll (fuel - 1) body)
       IrLam bs rt body => IrLam bs rt (betaReduceAll (fuel - 1) body)
-      IrTail inner => IrTail (betaReduceAll (fuel - 1) inner)
       IrIf c t el => IrIf (betaReduceAll (fuel - 1) c) (betaReduceAll (fuel - 1) t) (betaReduceAll (fuel - 1) el)
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts } => IrCase@{ scrutTy = ct, resTy = rt, scrut = betaReduceAll (fuel - 1) sc, alts = betaReduceAlts (fuel - 1) alts }
       IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca } => IrNatCase@{ scrut = betaReduceAll (fuel - 1) sc, fresh = fr, zero = betaReduceAltM (fuel - 1) z, succ = betaReduceAltM (fuel - 1) su, catch = betaReduceAltM (fuel - 1) ca }
@@ -1479,10 +1466,6 @@ clauseGo fuel isTail k e =
         case clauseGo (fuel - 1) isTail k inner of
           Nothing => Nothing
           Just r => Just (ClauseRewrite (IrCast cFrom cTo r.crBody) r.crUses r.crNonTail)
-      IrTail inner =>
-        case clauseGo (fuel - 1) True k inner of
-          Nothing => Nothing
-          Just r => Just (ClauseRewrite (IrTail r.crBody) r.crUses r.crNonTail)
       IrCtor@{ family = f, ctor = c, tys = ty, args } =>
         case clauseList (fuel - 1) k args of
           Nothing => Nothing
@@ -1766,9 +1749,6 @@ rewriteExpr ln clones fuel next e =
       IrLam bs rt body =>
         case rewriteExpr ln clones (fuel - 1) next body of
           q => (IrLam bs rt (firstOf q), secondOf q)
-      IrTail inner =>
-        case rewriteExpr ln clones (fuel - 1) next inner of
-          q => (IrTail (firstOf q), secondOf q)
       IrIf c t el =>
         case rewriteExpr ln clones (fuel - 1) next c of
           q =>
@@ -1897,7 +1877,6 @@ residualExpr ln (IrCast _ _ inner) = residualExpr ln inner
 residualExpr ln (IrLet _ rhs body) = residualExpr ln rhs || residualExpr ln body
 residualExpr ln (IrLam _ _ body) = residualExpr ln body
 residualExpr ln (IrApp _ f a) = residualExpr ln f || residualExpr ln a
-residualExpr ln (IrTail inner) = residualExpr ln inner
 residualExpr ln (IrIf c t el) = residualExpr ln c || (residualExpr ln t || residualExpr ln el)
 residualExpr ln (IrCase@{ scrut = sc, alts, .. }) = residualExpr ln sc || anyResidualAlts ln alts
 residualExpr ln (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. }) =
@@ -1955,7 +1934,6 @@ usesBinder fuel k e =
       IrLet _ rhs body => usesBinder (fuel - 1) k rhs + usesBinder (fuel - 1) k body
       IrLam _ _ body => usesBinder (fuel - 1) k body
       IrApp _ f a => usesBinder (fuel - 1) k f + usesBinder (fuel - 1) k a
-      IrTail inner => usesBinder (fuel - 1) k inner
       IrIf c t el => usesBinder (fuel - 1) k c + (usesBinder (fuel - 1) k t + usesBinder (fuel - 1) k el)
       IrCase@{ scrut = sc, alts, .. } => usesBinder (fuel - 1) k sc + usesAlts (fuel - 1) k alts
       IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => usesBinder (fuel - 1) k sc + (usesAltM (fuel - 1) k z + (usesAltM (fuel - 1) k su + usesAltM (fuel - 1) k ca))

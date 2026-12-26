@@ -6,13 +6,12 @@
 -- （native 直调或内联标量叶子）。真正的计算型零参定义（CAF）不是别名，
 -- 必须在入口期求值一次再读全局。
 --
--- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。
+-- 边界：本模块只 import `Ir.Model`；不 import Core/Elab/Intrinsics 与任何后端。
 
 import Base.Data.List
 import Base
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
-import Compiler.Ir.TailMark
 
 -- | 别名目标：运行时叶子，或另一个**有参**顶层定义（可以直接按 ABI 调用）。
 export data IrRtAlias(..) : Type where
@@ -25,8 +24,7 @@ irFindDef _ [] = Nothing
 irFindDef name (d :: rest) = if irDefName d == name then Just d else irFindDef name rest
 
 -- | 零参定义体的**直接**别名目标（不看目标是否为零参）：
---   体（去尾标记后）是 `IrRt sym` → `IrAliasRt sym`；
---   是 `IrGlobal g` → `IrAliasGlobal g`；
+--   体是 `IrRt sym` → `IrAliasRt sym`；是 `IrGlobal g` → `IrAliasGlobal g`；
 --   其它（CAF、有参定义、无体）→ `Nothing`。
 export irDefAliasStep : IrDef -> Maybe IrRtAlias
 irDefAliasStep d =
@@ -36,7 +34,7 @@ irDefAliasStep d =
     case irDefBody d of
       Nothing => Nothing
       Just b =>
-        case stripTail b of
+        case b of
           IrRt sym => Just (IrAliasRt sym)
           IrGlobal g => Just (IrAliasGlobal g)
           IrVar _ => Nothing
@@ -52,7 +50,6 @@ irDefAliasStep d =
           IrLet _ _ _ => Nothing
           IrLam _ _ _ => Nothing
           IrApp _ _ _ => Nothing
-          IrTail _ => Nothing
           IrIf _ _ _ => Nothing
           IrCase@{ .. } => Nothing
           IrNatCase@{ .. } => Nothing

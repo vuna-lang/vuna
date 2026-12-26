@@ -87,8 +87,11 @@ IR 只有单一带行函数箭头 `IrTyArrow`，显式携带从 Core 规范化�
 从根部连续运行时 λ 统一派生（Unit binder 也是普通参数）；无参数定义 `f = body` 是值定义，
 不合成 Unit λ。动作入口由 lowering 合成唯一零参入口壳（handler 链包裹后应用 Unit），
 native 入口只调用零参目标，`IrEntry.isAction` 不参与调用约定。IR 的 binder 与节点类型槽
-必须显式存在（未知写 `IrTyOpaque`，不用空槽表示）。入口 `main` 的形状、语义行分类与内建
-展示类型由 `Core.MainEntry` 单一真源判定，Elab 收尾与 Lowering/解释器共用。
+必须显式存在（未知写 `IrTyOpaque`，不用空槽表示）。IR 节点不携带尾位置标记：函数结果
+位置只由 pass / codegen 的遍历上下文决定（定义体与 `IrLam` 体进入结果位置，实参、
+scrutinee、字段按值位置），跨边界搬运 lambda 体不再需要清理旧标记；native 代码生成
+使用同一上下文，并在栈分配等禁止尾调用的场景按上下文关闭尾位置。入口 `main` 的形状、
+语义行分类与内建展示类型由 `Core.MainEntry` 单一真源判定，Elab 收尾与 Lowering/解释器共用。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
 绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler

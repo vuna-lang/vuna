@@ -63,10 +63,9 @@ memStr : String -> List String -> Bool
 memStr _ [] = False
 memStr x (y :: rest) = if x == y then True else memStr x rest
 
-stripTailCast : Ir -> Ir
-stripTailCast (IrTail inner) = stripTailCast inner
-stripTailCast (IrCast _ _ inner) = stripTailCast inner
-stripTailCast ir = ir
+stripScopeCast : Ir -> Ir
+stripScopeCast (IrCast _ _ inner) = stripScopeCast inner
+stripScopeCast ir = ir
 
 defTblOf : List IrDef -> HashMap String IrDef
 defTblOf defs =
@@ -87,13 +86,13 @@ wrapperDefOf d =
     bodyDef = irDefBodyParts d
   in case params of
     [p] =>
-      case stripTailCast bodyDef.defExpr of
+      case stripScopeCast bodyDef.defExpr of
         IrRtApp (RtM RtIrStScope) [wScope, inner] =>
           case wScope of
             IrInt sid =>
-              case stripTailCast inner of
+              case stripScopeCast inner of
                 IrApp appTy f a =>
-                  case stripTailCast f of
+                  case stripScopeCast f of
                     IrVar pb =>
                       if pb.irBinderId == p.irBinderId then
                         Just (ScopeWrapper sid appTy a)
@@ -182,7 +181,7 @@ expandIr fuel wrappers next ir =
       IrLam bs spec body =>
         let p = expandIr (fuel - 1) wrappers next body in (IrLam bs spec (firstOf p), secondOf p)
       IrApp ty f a =>
-        case stripTailCast f of
+        case stripScopeCast f of
           IrGlobal name =>
             case lookupWrapper name wrappers of
               Just w =>
@@ -200,8 +199,6 @@ expandIr fuel wrappers next ir =
               pf = expandIr (fuel - 1) wrappers next f
               pa = expandIr (fuel - 1) wrappers (secondOf pf) a
             in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
-      IrTail inner =>
-        let p = expandIr (fuel - 1) wrappers next inner in (IrTail (firstOf p), secondOf p)
       IrIf c t e =>
         let
           pc = expandIr (fuel - 1) wrappers next c
@@ -415,7 +412,6 @@ checkExpr fuel tbl visited tainted ir =
       IrBool _ => (True, False)
       IrFloatLit _ => (True, False)
       IrCast _ _ inner => checkExpr (fuel - 1) tbl visited tainted inner
-      IrTail inner => checkExpr (fuel - 1) tbl visited tainted inner
       IrLet bs scrut body =>
         let
           ps = checkExpr (fuel - 1) tbl visited tainted scrut
@@ -552,7 +548,6 @@ rewriteIrIn fuel tbl inScope ir =
       IrCast from to inner => IrCast from to (rewriteIrIn (fuel - 1) tbl inScope inner)
       IrLam bs spec body => IrLam bs spec (rewriteIrIn (fuel - 1) tbl inScope body)
       IrApp ty f a => IrApp ty (rewriteIrIn (fuel - 1) tbl inScope f) (rewriteIrIn (fuel - 1) tbl inScope a)
-      IrTail inner => IrTail (rewriteIrIn (fuel - 1) tbl inScope inner)
       IrIf c t e => IrIf (rewriteIrIn (fuel - 1) tbl inScope c) (rewriteIrIn (fuel - 1) tbl inScope t) (rewriteIrIn (fuel - 1) tbl inScope e)
       IrConcatMany parts => IrConcatMany (map (rewriteIrIn (fuel - 1) tbl inScope) parts)
       IrCase@{ scrutTy, resTy, scrut, alts } =>

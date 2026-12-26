@@ -125,7 +125,6 @@ walkIr fuel env ir =
       IrFloatLit _ => walkList (fuel - 1) env (irChildren ir)
       IrLet _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrLam _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrTail _ => walkList (fuel - 1) env (irChildren ir)
       IrCase@{ .. } => walkList (fuel - 1) env (irChildren ir)
       IrNatCase@{ .. } => walkList (fuel - 1) env (irChildren ir)
       IrConcatMany _ => walkList (fuel - 1) env (irChildren ir)

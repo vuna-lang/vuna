@@ -15,8 +15,8 @@
 -- 闭包也不走 arity 分派。带自由变量的 lambda 不需要搬到克隆里，自由变量仍指向调用方
 -- 的 binder；递归定义与逃出调用点的函数值仍走通用动态应用。
 --
--- 代入按 binder 身份做（身份全局唯一，不会捕获），随后丢掉体的结果位置标记：
--- `IrTail` 只对原定义成立，带进非尾位置会让 codegen 提前跳走。
+-- 代入按 binder 身份做（身份全局唯一，不会捕获）；体直接放到调用点，尾位置由
+-- 调用点的遍历上下文决定。
 --
 -- 边界：只 import Base 与 `Compiler.Ir.*`；不改 ABI、运行时与栈帧布局。
 
@@ -29,7 +29,6 @@ import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.PassTable as PassTable
 import Compiler.Ir.Synthetic as Synthetic
-import Compiler.Ir.TailMark as Tail
 import Compiler.Common.CompilerObs as Obs
 import Compiler.Common.LangItem
 
@@ -137,7 +136,7 @@ rwGo fuel defs ir st =
                 in rw
                   (fuel - 1)
                   defs
-                  (Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner1)
+                  (wrapInlineLets lets $ inlineBody subs inner1)
                   st2
           else
             rwApp (fuel - 1) defs (IrLam bs rt inner1) args (secondOf pb)
@@ -175,7 +174,6 @@ rwGo fuel defs ir st =
         IrFloatLit _ => rwApp (fuel - 1) defs head args st
         IrLet _ _ _ => rwApp (fuel - 1) defs head args st
         IrApp _ _ _ => rwApp (fuel - 1) defs head args st
-        IrTail _ => rwApp (fuel - 1) defs head args st
         IrCase@{ .. } => rwApp (fuel - 1) defs head args st
         IrNatCase@{ .. } => rwApp (fuel - 1) defs head args st
         IrConcatMany _ => rwApp (fuel - 1) defs head args st
@@ -207,10 +205,6 @@ rwGo fuel defs ir st =
       let
         p = rw (fuel - 1) defs inner st
       in (IrCast from to (firstOf p), secondOf p)
-    IrTail inner =>
-      let
-        p = rw (fuel - 1) defs inner st
-      in (IrTail (firstOf p), secondOf p)
     IrLet bs scrut body =>
       let
         s = rw (fuel - 1) defs scrut st
@@ -372,7 +366,7 @@ tryInline _defs name args st =
                  case inlineReps st.inlNext rbs args inner of
                    (subs, lets, next2) =>
                      let
-                       body2 = Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner
+                       body2 = wrapInlineLets lets $ inlineBody subs inner
                        st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
                      in Just (body2, st2)
           _ => Nothing
@@ -389,7 +383,6 @@ hasLam (IrRtApp _ args) = anyHasLam args
 hasLam (IrCast _ _ inner) = hasLam inner
 hasLam (IrLet _ s b) = hasLam s || hasLam b
 hasLam (IrApp _ f a) = hasLam f || hasLam a
-hasLam (IrTail inner) = hasLam inner
 hasLam (IrIf c t e) = hasLam c || hasLam t || hasLam e
 hasLam (IrCase@{ scrut = s, alts, .. }) = hasLam s || anyHasLamAlts alts
 hasLam (IrNatCase@{ scrut = s, zero = z, succ = a, catch = b, .. }) = hasLam s || anyHasLamAltM z || anyHasLamAltM a || anyHasLamAltM b
@@ -522,7 +515,6 @@ bodySmallEnough inner =
 -- | 纯选择器：单个 case / nat-case 直接把原子值返回给调用点（如枚举 next / code）。
 --   内联后调用消失，且臂体不复制任何计算/分配之外的副作用；分支规模由 scalarInlineSize 封顶。
 selectorOnly : Ir -> Bool
-selectorOnly (IrTail inner) = selectorOnly inner
 selectorOnly (IrCase@{ scrut, alts, .. }) = atomicSelector scrut && allAtomicAlts alts
 selectorOnly _ = False
 
@@ -551,7 +543,6 @@ scalarOnly (IrBool _) = True
 scalarOnly (IrFloatLit _) = True
 scalarOnly (IrRtApp sym args) = memStr (irRtSymText sym) scalarArgSyms && allScalar args
 scalarOnly (IrCast _ _ inner) = scalarOnly inner
-scalarOnly (IrTail inner) = scalarOnly inner
 scalarOnly _ = False
 
 allScalar : List Ir -> Bool
@@ -572,7 +563,6 @@ countBinderUses id (IrProj@{ base, .. }) = countBinderUses id base
 countBinderUses id (IrRecUpd@{ base, fields, .. }) = countBinderUses id base + sumFieldUses id fields
 countBinderUses id (IrRtApp _ args) = sumUses id args
 countBinderUses id (IrCast _ _ inner) = countBinderUses id inner
-countBinderUses id (IrTail inner) = countBinderUses id inner
 countBinderUses id (IrConcatMany parts) = sumUses id parts
 countBinderUses _ _ = 0
 
@@ -669,7 +659,6 @@ inlineBody reps (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = (inlineBody reps base), family = fam, fields = (map (\p => (firstOf p, inlineBody reps (secondOf p))) fields), resTy = ty }
 inlineBody reps (IrRtApp sym args) = IrRtApp sym (map (inlineBody reps) args)
 inlineBody reps (IrCast from to inner) = IrCast from to (inlineBody reps inner)
-inlineBody reps (IrTail inner) = IrTail (inlineBody reps inner)
 inlineBody reps (IrConcatMany parts) = IrConcatMany (map (inlineBody reps) parts)
 inlineBody _ ir = ir
 
@@ -755,7 +744,7 @@ tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, dep
       d2 = IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p)), recOk, initGuard = guard, span }
     in { (secondOf p) | tiOut = d2 :: (secondOf p).tiOut }
 
--- | 只有尾位置递归；`IrTail` / `IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
+-- | 只沿尾位置递归：`IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
 tailRw : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Ir -> TInl -> (Ir, TInl)
 tailRw fuel recNames order arities defs current meIdx ir st =
   if fuel <= 0 then
@@ -766,10 +755,6 @@ tailRw fuel recNames order arities defs current meIdx ir st =
         let
           p = tailRw (fuel - 1) recNames order arities defs current meIdx inner st
         in (IrLam bs rt (firstOf p), secondOf p)
-      IrTail inner =>
-        let
-          p = tailRw (fuel - 1) recNames order arities defs current meIdx inner st
-        in (IrTail (firstOf p), secondOf p)
       IrIf c t e =>
         let
           pt = tailRw (fuel - 1) recNames order arities defs current meIdx t st
@@ -934,7 +919,6 @@ lsrPlanOf (IrDef@{ name, arity, body, .. }) =
         Nothing => Nothing
     _ => Nothing
 lsrSelfArgs : String -> Ir -> Maybe (List Ir)
-lsrSelfArgs name (IrTail inner) = lsrSelfArgs name inner
 lsrSelfArgs name (ir@(IrApp _ _ _)) =
   let
     flat = Analysis.flattenApp ir
@@ -966,7 +950,6 @@ lsrNthBinder i bs =
 lsrSubKs : Int -> Ir -> List Int
 lsrSubKs id (IrRtApp (RtC RtSub) [IrVar b, IrInt k]) =
   if b.irBinderId == id && k > 1 then [k] else lsrSubKsList id [IrVar b, IrInt k]
-lsrSubKs id (IrTail x) = lsrSubKs id x
 lsrSubKs id (IrCtor@{ args, .. }) = lsrSubKsList id args
 lsrSubKs id (IrProj@{ base, .. }) = lsrSubKs id base
 lsrSubKs id (IrRecUpd@{ base, fields, .. }) = append (lsrSubKs id base) (lsrSubKsFields id fields)
@@ -1002,7 +985,6 @@ lsrSubKsAltM id (Just a) = lsrSubKs id a.irAltBody
 
 lsrCountVar : Int -> Ir -> Int
 lsrCountVar id (IrVar b) = if b.irBinderId == id then 1 else 0
-lsrCountVar id (IrTail x) = lsrCountVar id x
 lsrCountVar id (IrCtor@{ args, .. }) = lsrCountList id args
 lsrCountVar id (IrProj@{ base, .. }) = lsrCountVar id base
 lsrCountVar id (IrRecUpd@{ base, fields, .. }) = lsrCountVar id base + lsrCountFields id fields
@@ -1020,7 +1002,6 @@ lsrCountVar id _ = 0
 
 lsrCountGlobal : String -> Ir -> Int
 lsrCountGlobal name (IrGlobal g) = if g == name then 1 else 0
-lsrCountGlobal name (IrTail x) = lsrCountGlobal name x
 lsrCountGlobal name (IrCtor@{ args, .. }) = lsrCountGlobalList name args
 lsrCountGlobal name (IrProj@{ base, .. }) = lsrCountGlobal name base
 lsrCountGlobal name (IrRecUpd@{ base, fields, .. }) =
@@ -1109,7 +1090,6 @@ lsrFindCallArgs name (ir@(IrApp _ _ _)) =
 lsrFindCallArgs name ir = lsrFindChildCall name ir
 
 lsrFindChildCall : String -> Ir -> Maybe (List Ir)
-lsrFindChildCall name (IrTail x) = lsrFindCallArgs name x
 lsrFindChildCall name (IrCtor@{ args, .. }) = lsrFindInList name args
 lsrFindChildCall name (IrProj@{ base, .. }) = lsrFindCallArgs name base
 lsrFindChildCall name (IrRecUpd@{ base, fields, .. }) =
@@ -1201,7 +1181,6 @@ lsrRw fuel id k ir =
     case ir of
       IrRtApp (RtC RtSub) [IrVar b, IrInt c] => if b.irBinderId == id && c == k then IrVar b else IrRtApp (RtC RtSub) (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt c])
       IrRtApp (RtC RtLeInt) [IrVar b, IrInt 0] => if b.irBinderId == id then IrRtApp (RtC RtLeInt) [IrVar b, IrInt (0 - k)] else IrRtApp (RtC RtLeInt) (map (\x => lsrRw (fuel - 1) id k x) [IrVar b, IrInt 0])
-      IrTail x => IrTail (lsrRw (fuel - 1) id k x)
       IrCtor@{ family = fam, ctor, tys = ty, args } => IrCtor@{ family = fam, ctor, tys = ty, args = (map (\x => lsrRw (fuel - 1) id k x) args) }
       IrProj@{ base, family = fam, field, resTy = ty } => IrProj@{ base = (lsrRw (fuel - 1) id k base), family = fam, field, resTy = ty }
       IrRecUpd@{ base, family = fam, fields, resTy = ty } => IrRecUpd@{ base = (lsrRw (fuel - 1) id k base), family = fam, fields = (map (\p => (firstOf p, lsrRw (fuel - 1) id k (secondOf p))) fields), resTy = ty }
@@ -1247,7 +1226,6 @@ lsrRewriteCaller fuel plan ir =
             else
               IrApp ty (lsrRewriteCaller (fuel - 1) plan f) (lsrRewriteCaller (fuel - 1) plan a)
           _ => IrApp ty (lsrRewriteCaller (fuel - 1) plan f) (lsrRewriteCaller (fuel - 1) plan a)
-      IrTail x => IrTail (lsrRewriteCaller (fuel - 1) plan x)
       IrCtor@{ family = fam, ctor, tys = ty, args } => IrCtor@{ family = fam, ctor, tys = ty, args = (map (\x => lsrRewriteCaller (fuel - 1) plan x) args) }
       IrProj@{ base, family = fam, field, resTy = ty } => IrProj@{ base = (lsrRewriteCaller (fuel - 1) plan base), family = fam, field, resTy = ty }
       IrRecUpd@{ base, family = fam, fields, resTy = ty } => IrRecUpd@{ base = (lsrRewriteCaller (fuel - 1) plan base), family = fam, fields = (map (\p => (firstOf p, lsrRewriteCaller (fuel - 1) plan (secondOf p))) fields), resTy = ty }
@@ -1311,7 +1289,6 @@ simplifyDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = g
   IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (simplifyIr body.defExpr)), recOk, initGuard = guard, span }
 
 simplifyIr : Ir -> Ir
-simplifyIr (IrTail inner) = IrTail (simplifyTail inner)
 simplifyIr (IrLam bs rt inner) = IrLam bs rt (simplifyIr inner)
 simplifyIr (IrLet bs scrut body) = IrLet bs (simplifyIr scrut) (simplifyIr body)
 simplifyIr (IrCast a b inner) = IrCast a b (simplifyIr inner)
@@ -1355,20 +1332,11 @@ foldMul a b = IrRtApp (RtC RtMul) [a, b]
 
 mergeIf : Ir -> Ir -> Ir -> Ir
 mergeIf c t (e@(IrIf c2 _ b)) = if sameCond c c2 then IrIf c t b else mergeThen c t e
-mergeIf c t (e@(IrTail (IrIf c2 _ b))) =
-  if sameCond c c2 then IrIf c t (IrTail b) else mergeThen c t e
 mergeIf c t e = mergeThen c t e
 
 mergeThen : Ir -> Ir -> Ir -> Ir
 mergeThen c (t@(IrIf c1 a _)) e = if sameCond c c1 then IrIf c a e else IrIf c t e
-mergeThen c (t@(IrTail (IrIf c1 a _))) e = if sameCond c c1 then IrIf c (IrTail a) e else IrIf c t e
 mergeThen c t e = IrIf c t e
-
-simplifyTail : Ir -> Ir
-simplifyTail ir =
-  case simplifyIr ir of
-    IrIf c t e => mergeIf c t e
-    other => other
 
 simplifyAlt : IrAlt -> IrAlt
 simplifyAlt alt = IrAlt alt.irAltCtor alt.irAltBinders (simplifyIr alt.irAltBody)
@@ -1439,11 +1407,10 @@ floatLetsIr ln (IrApp ty (IrLam [b] lamTy body) a) =
     body2 = floatLetsIr ln body
     id = b.irBinderId
   in if isTotalFloat ln a2 && usesAny id body2 == 1 && usesOutsideLams id body2 == 1 then
-    Tail.stripTail (inlineBody [(id, a2)] body2)
+    inlineBody [(id, a2)] body2
   else
     IrApp ty (IrLam [b] lamTy body2) a2
 floatLetsIr ln (IrApp ty f a) = IrApp ty (floatLetsIr ln f) (floatLetsIr ln a)
-floatLetsIr ln (IrTail inner) = IrTail (floatLetsIr ln inner)
 floatLetsIr ln (IrIf c t e) = IrIf (floatLetsIr ln c) (floatLetsIr ln t) (floatLetsIr ln e)
 floatLetsIr ln (IrCase@{ scrutTy = ty, resTy = rt, scrut, alts }) = IrCase@{ scrutTy = ty, resTy = rt, scrut = (floatLetsIr ln scrut), alts = (map (floatLetsAlt ln) alts) }
 floatLetsIr ln (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
@@ -1531,7 +1498,6 @@ usesAny id (IrCast _ _ inner) = usesAny id inner
 usesAny id (IrLet _ scrut body) = usesAny id scrut + usesAny id body
 usesAny id (IrLam _ _ body) = usesAny id body
 usesAny id (IrApp _ f a) = usesAny id f + usesAny id a
-usesAny id (IrTail inner) = usesAny id inner
 usesAny id (IrIf c t e) = usesAny id c + usesAny id t + usesAny id e
 usesAny id (IrCase@{ scrut, alts, .. }) = usesAny id scrut + usesAnyAlts id alts
 usesAny id (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
@@ -1565,7 +1531,6 @@ usesOutsideLams id (IrRtApp _ args) = usesOutsideList id args
 usesOutsideLams id (IrCast _ _ inner) = usesOutsideLams id inner
 usesOutsideLams id (IrLet _ scrut body) = usesOutsideLams id scrut + usesOutsideLams id body
 usesOutsideLams id (IrApp _ f a) = usesOutsideLams id f + usesOutsideLams id a
-usesOutsideLams id (IrTail inner) = usesOutsideLams id inner
 usesOutsideLams id (IrIf c t e) = usesOutsideLams id c + usesOutsideLams id t + usesOutsideLams id e
 usesOutsideLams id (IrCase@{ scrut, alts, .. }) = usesOutsideLams id scrut + usesOutsideAlts id alts
 usesOutsideLams id (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
@@ -1601,61 +1566,69 @@ usesOutsideAltM id (Just (IrAlt _ _ body)) = usesOutsideLams id body
 -- 选择本身由 `Native.Module` 的 `BoolStep` 落成 `xor` / `add`，不再分支。
 -- 条件与实参都只求值一次，合并不改变可观察顺序。
 export mergeTailIfs : List IrDef -> List IrDef
-mergeTailIfs defs = firstOf (mergeDefsGo defs 0)
+mergeTailIfs defs = firstOf (mergeDefsGo (arityTblOf defs) defs 0)
 
-mergeDefsGo : List IrDef -> Int -> (List IrDef, Int)
-mergeDefsGo [] n = ([], n)
-mergeDefsGo (d :: rest) n =
+mergeDefsGo : HashMap String Int -> List IrDef -> Int -> (List IrDef, Int)
+mergeDefsGo arities [] n = ([], n)
+mergeDefsGo arities (d :: rest) n =
   let
-    p = mergeTailDef d n
-    q = mergeDefsGo rest (secondOf p)
+    p = mergeTailDef arities d n
+    q = mergeDefsGo arities rest (secondOf p)
   in (firstOf p :: firstOf q, secondOf q)
 
-mergeTailDef : IrDef -> Int -> (IrDef, Int)
-mergeTailDef (IrDef@{ name = n, arity = a, deps, ty, body, recOk, initGuard = guard, span }) k =
+mergeTailDef : HashMap String Int -> IrDef -> Int -> (IrDef, Int)
+mergeTailDef arities (IrDef@{ name = n, arity = a, deps, ty, body, recOk, initGuard = guard, span }) k =
   let
-    p = mergeTailIr body.defExpr k
+    p = mergeTailIr arities body.defExpr k
   in (IrDef@{ name = n, arity = a, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p)), recOk, initGuard = guard, span }, secondOf p)
 
-mergeTailIr : Ir -> Int -> (Ir, Int)
-mergeTailIr (IrLam bs rt inner) k =
+mergeTailIr : HashMap String Int -> Ir -> Int -> (Ir, Int)
+mergeTailIr arities (IrLam bs rt inner) k =
   let
-    p = mergeTailIr inner k
+    p = mergeTailIr arities inner k
   in (IrLam bs rt (firstOf p), secondOf p)
-mergeTailIr (IrTail inner) k =
-  let
-    p = mergeTailIr inner k
-  in (IrTail (firstOf p), secondOf p)
-mergeTailIr (IrIf c t e) k =
-  case tryMergeTail c t e k of
+mergeTailIr arities (IrIf c t e) k =
+  case tryMergeTail arities c t e k of
     Just p => p
     Nothing =>
       let
-        p = mergeTailIr t k
-        q = mergeTailIr e (secondOf p)
+        p = mergeTailIr arities t k
+        q = mergeTailIr arities e (secondOf p)
       in (IrIf c (firstOf p) (firstOf q), secondOf q)
-mergeTailIr ir k = (ir, k)
+mergeTailIr _ ir k = (ir, k)
 
-tryMergeTail : Ir -> Ir -> Ir -> Int -> Maybe (Ir, Int)
-tryMergeTail c (IrTail t) (IrTail e) k =
-  case Analysis.flattenApp t of
-    (IrGlobal g1, a1) =>
-      case Analysis.flattenApp e of
-        (IrGlobal g2, a2) =>
-          if g1 == g2 && length a1 == length a2 then
-            case mergeArgs c a1 a2 Nothing k of
-              Just (args, bind, k2) =>
-                let
-                  call = Synthetic.applyAllIr (IrGlobal g1) args
-                in case bind of
-                  Nothing => Just (IrTail call, k2)
-                  Just (b, body) => Just (IrLet [b] body (IrTail call), k2)
-              Nothing => Nothing
-          else
-            Nothing
-        _ => Nothing
-    _ => Nothing
-tryMergeTail _ _ _ _ = Nothing
+-- | 尾位置上的调用形状：`IrApp` 任意应用，或零参 `IrGlobal` 调用（与旧尾标记
+--   pass 的覆盖一致）；其余 `IrGlobal` 是函数值而非调用，不能丢条件合并。
+isTailCallBranch : HashMap String Int -> Ir -> Bool
+isTailCallBranch _ (IrApp _ _ _) = True
+isTailCallBranch arities (IrGlobal g) =
+  case HashMap.lookup g arities of
+    Just 0 => True
+    _ => False
+isTailCallBranch _ _ = False
+
+tryMergeTail : HashMap String Int -> Ir -> Ir -> Ir -> Int -> Maybe (Ir, Int)
+tryMergeTail arities c t e k =
+  if isTailCallBranch arities t && isTailCallBranch arities e then
+    case Analysis.flattenApp t of
+      (IrGlobal g1, a1) =>
+        case Analysis.flattenApp e of
+          (IrGlobal g2, a2) =>
+            if g1 == g2 && length a1 == length a2 then
+              case mergeArgs c a1 a2 Nothing k of
+                Just (args, bind, k2) =>
+                  let
+                    call = Synthetic.applyAllIr (IrGlobal g1) args
+                  in case bind of
+                    Nothing => Just (call, k2)
+                    Just (b, body) => Just (IrLet [b] body call, k2)
+                Nothing => Nothing
+            else
+              Nothing
+          _ => Nothing
+      _ => Nothing
+  else
+    Nothing
 
 mergeArgs : Ir -> List Ir -> List Ir -> Maybe (IrBinder, Ir) -> Int -> Maybe (List Ir, Maybe (IrBinder, Ir), Int)
 mergeArgs c xs ys bind k = mergeArgsGo c xs ys bind [] k
@@ -1729,7 +1702,6 @@ floatIr (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ base = (fl
 floatIr (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = (floatIr base), family = fam, fields = (firstOf (floatFieldsLift fields)), resTy = ty }
 floatIr (IrCast from to inner) = IrCast from to (floatIr inner)
-floatIr (IrTail inner) = IrTail (floatIr inner)
 floatIr (IrConcatMany parts) = floatArgsConcat (floatArgsLift parts)
 floatIr (IrLam bs rt body) = IrLam bs rt (floatIr body)
 floatIr ir = ir
@@ -1879,7 +1851,6 @@ findCse params whole (IrRecUpd@{ base, fields, .. }) =
     Just hit => Just hit
     Nothing => findCseFields params whole fields
 findCse params whole (IrCast _ _ inner) = findCse params whole inner
-findCse params whole (IrTail inner) = findCse params whole inner
 findCse params whole (IrConcatMany parts) = findCseList params whole parts
 findCse _ _ _ = Nothing
 
@@ -2007,7 +1978,6 @@ childrenOf (IrProj@{ base, .. }) = [base]
 childrenOf (IrRecUpd@{ base, fields, .. }) = base :: fieldExprs fields
 childrenOf (IrRtApp _ args) = args
 childrenOf (IrCast _ _ inner) = [inner]
-childrenOf (IrTail inner) = [inner]
 childrenOf (IrConcatMany parts) = parts
 childrenOf _ = []
 
@@ -2032,7 +2002,6 @@ replaceCse key b (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ b
 replaceCse key b (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = (replaceCse key b base), family = fam, fields = (replaceFieldsCse key b fields), resTy = ty }
 replaceCse key b (IrCast from to inner) = IrCast from to (replaceCse key b inner)
-replaceCse key b (IrTail inner) = IrTail (replaceCse key b inner)
 replaceCse key b (IrConcatMany parts) = IrConcatMany (map (replaceCse key b) parts)
 replaceCse _ _ ir = ir
 
