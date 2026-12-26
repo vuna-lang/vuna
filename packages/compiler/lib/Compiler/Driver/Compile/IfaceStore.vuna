@@ -43,7 +43,7 @@ import Base.Effect.St
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 12"
+elabUnitObjectCodec = "elab-unit 13"
 
 -- | 帧 codec：`elab-unit <版本>@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
