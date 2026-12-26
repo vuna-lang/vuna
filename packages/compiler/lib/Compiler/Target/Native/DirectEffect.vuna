@@ -206,7 +206,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
     Just d =>
       let
         body = irDefFullBody d
-      in case transformClauseRes (unitTypeName ln) (defIsAnswer ln d) (clauseBodyResultTy d body) body of
+      in case transformClauseRes (unitTypeName ln) False body of
         Nothing => collectClauseClonesGo ln rest used defs acc
         Just info =>
           let
@@ -217,7 +217,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
                 arity = 0,
                 deps = irDefDeps d,
                 ty = irDefTy d,
-                body = IrDefBody [] Nothing info.ciBody,
+                body = IrDefBody [] Nothing info.ciBody (irDefUnit d),
                 recOk = irDefRecValueOk d,
                 initGuard = irDefInitGuard d,
                 span = irDefSpan d
@@ -249,7 +249,7 @@ expandOpH unitFam clones opH0 =
           Just
             $ ClauseInfo (IrGlobal $ irDefName $ cloneDefOf c) (cloneAnswerOf c) (cloneInlineOf c)
         Nothing => Nothing
-    _ => transformClause unitFam False opH0
+    _ => transformClause unitFam opH0
 
 -- ---------------------------------------------------------------
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
@@ -596,7 +596,7 @@ inlineDefOnce : List (String, Wrapper) -> IrDef -> (IrDef, Bool)
 inlineDefOnce ws (IrDef@{ name, arity = ar, deps, ty, body, recOk = r, initGuard = g, span = sp }) =
   let
     q = inlineWrappersIn ws (64 + 8 * irSize body.defExpr) body.defExpr
-  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf q), recOk = r, initGuard = g, span = sp }, secondOf q)
+  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf q) body.defUnit, recOk = r, initGuard = g, span = sp }, secondOf q)
 
 -- | 反复内联包装层直到不再变化（包装链最多几层，16 足够）。
 inlineWrappers : LangNames -> Int -> List IrDef -> List IrDef
@@ -887,24 +887,6 @@ record ClauseInfo where
 isAnswerTy : String -> Maybe IrTy -> Bool
 isAnswerTy unitFam m = isUnitArrowTyM unitFam m
 
--- | 签名的最右结果类型：剥掉非 Unit 域的函数箭头，停在 Unit 箭头边界。
-resultTyOf : String -> Maybe IrTy -> Maybe IrTy
-resultTyOf unitFam Nothing = Nothing
-resultTyOf unitFam (Just ty) = Just (peelFun unitFam ty)
-
--- | 剥到 Unit 箭头 / 非函数类型。
-peelFun : String -> IrTy -> IrTy
-peelFun unitFam ty =
-  case ty of
-    IrTyArrow _ dom cod =>
-      if isUnitTy unitFam dom then ty else peelFun unitFam cod
-    _ => ty
-
--- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
---   已经成了 `Opaque`（`envOpIIo` 就是这种），但定义签名仍带着动作类型结果。
-defIsAnswer : LangNames -> IrDef -> Bool
-defIsAnswer ln d = isAnswerTy (unitTypeName ln) $ resultTyOf (unitTypeName ln) $ irDefTy d
-
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
 --   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
@@ -960,29 +942,8 @@ altMResumes : Int -> Maybe IrAlt -> Bool
 altMResumes _ Nothing = True
 altMResumes fuel (Just a) = everyPathResumes (fuel - 1) (irAltBodyOf a)
 
-transformClause : String -> Bool -> Ir -> Maybe ClauseInfo
-transformClause unitFam isAns opH0 = transformClauseRes unitFam isAns Nothing opH0
-
--- | 按签名箭头剥掉恰好 `n` 个运行时参数，得到函数体结果类型（保留函数答案类型）。
-peelArrows : Int -> Maybe IrTy -> Maybe IrTy
-peelArrows n ty =
-  if n <= 0 then
-    ty
-  else
-    case ty of
-      Just (IrTyArrow _ _ cod) => peelArrows (n - 1) (Just cod)
-      _ => Nothing
-
--- | 命名 clause 的 lambda 结果类型：从定义签名按 lambda 运行时形参数剥出。
-clauseBodyResultTy : IrDef -> Ir -> Maybe IrTy
-clauseBodyResultTy d body =
-  case stripClauseWrap body of
-    IrLam bs _ _ => peelArrows (lenBinders bs) (irDefTy d)
-    _ => Nothing
-
-lenBinders : List IrBinder -> Int
-lenBinders [] = 0
-lenBinders (_ :: rest) = 1 + lenBinders rest
+transformClause : String -> Ir -> Maybe ClauseInfo
+transformClause unitFam opH0 = transformClauseRes unitFam False opH0
 
 isUnitLambdaBs : List IrBinder -> Bool
 isUnitLambdaBs bs =
@@ -992,17 +953,10 @@ isUnitLambdaBs bs =
             _ => False
     _ => False
 
--- | 结果标注缺失 / 已擦成不透明值时，是否需要用签名结果兜底。
-isUnknownResultTy : IrTy -> Bool
-isUnknownResultTy IrTyOpaque = True
-isUnknownResultTy IrTyBoxed = True
-isUnknownResultTy (IrTyVar _) = True
-isUnknownResultTy _ = False
-
--- | 命名 clause 的函数体 lambda 可能不带结果类型标注（或已被擦成 `Opaque`）；
---   abort / answer 判据用定义签名剥出的函数体结果类型兜底，内联 lambda 仍走自身标注。
-transformClauseRes : String -> Bool -> Maybe IrTy -> Ir -> Maybe ClauseInfo
-transformClauseRes unitFam isAns fallbackTy opH0 =
+-- | clause 的结果类型直接来自 Lowering 随 lambda 携带的运行时结果标注；不再从外层
+--   定义签名按 binder 数剥箭头反推。
+transformClauseRes : String -> Bool -> Ir -> Maybe ClauseInfo
+transformClauseRes unitFam isAns opH0 =
   case stripClauseWrap opH0 of
     IrLam bs spec body =>
       case runtimeBindersOf bs of
@@ -1012,17 +966,8 @@ transformClauseRes unitFam isAns fallbackTy opH0 =
           else
             let
               rtEff = case spec.irLamResultTy of
-                        Just t =>
-                          if isUnknownResultTy t then
-                            case fallbackTy of
-                              Just ft => Just ft
-                              Nothing => Just t
-                          else
-                            Just t
-                        Nothing =>
-                          case fallbackTy of
-                            Just ft => Just ft
-                            Nothing => Just IrTyOpaque
+                        Just t => Just t
+                        Nothing => Just IrTyOpaque
               spec2 = irLamSpecSetTy spec rtEff
             in if isAns || isAnswerTy unitFam rtEff then
                  transformAnswerClause bs spec2 k body
@@ -1682,7 +1627,7 @@ rewriteDef : LangNames -> List ClauseClone -> Int -> IrDef -> (IrDef, Int)
 rewriteDef ln clones next (d@(IrDef@{ name, arity = ar, deps, ty, body, recOk = r, initGuard = g, span = sp })) =
   let
     p = rewriteExpr ln clones (64 + 8 * irSize body.defExpr) next body.defExpr
-  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf p), recOk = r, initGuard = g, span = sp }, secondOf p)
+  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit, recOk = r, initGuard = g, span = sp }, secondOf p)
 
 -- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
 rewriteExpr : LangNames -> List ClauseClone -> Int -> Int -> Ir -> (Ir, Int)

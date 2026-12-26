@@ -701,6 +701,7 @@ encDef fuel decl acc =
         B.encTagAt irDefTags IrDefTagDef $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $
           encBinders (fuel - 1) body.defParams $
           encIrTyM (fuel - 1) body.defResultTy $
+          B.encStr body.defUnit $
           encIr (fuel - 1) body.defExpr $
           B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
 

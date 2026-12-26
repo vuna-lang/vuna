@@ -79,19 +79,7 @@ isVarOf b e =
 -- ---------------------------------------------------------------
 isPureRtSym : IrRtSym -> Bool
 isPureRtSym (RtM _) = False
-isPureRtSym (RtC s) =
-  let
-    t = irRtContractSymText s
-  in not (startsWith "@vuna@" t)
-    && not (startsWith "@ir@" t)
-    && t /= "prim_effectPerformId"
-    && t /= "prim_effectHandleIdAction"
-    && t /= "effectId"
-    && t /= "prim_fail"
-    && t /= "prim_assert"
-    && t /= "prim_todo"
-    && t /= "prim_cleanupPush"
-    && t /= "prim_cleanupPop"
+isPureRtSym (RtC s) = irRtContractSymPure s
 
 isPureExpr : Ir -> Bool
 isPureExpr (IrVar _) = True
@@ -1085,9 +1073,7 @@ anyMentionsHandledAltM _ _ _ Nothing = False
 anyMentionsHandledAltM ln key fuel (Just a) = mentionsHandledPerform ln key (fuel - 1) a.irAltBody
 
 isAnyHandlerName : LangNames -> String -> Bool
-isAnyHandlerName ln name =
-  isEffectHandleName name
-    || startsWith "Prelude.handle" name
+isAnyHandlerName _ln name = isEffectHandleName name
 
 handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
 handlerCallKey ln name args =
@@ -2147,7 +2133,7 @@ cloneDef defs plan fuel target cloneName st =
                            arity = 0,
                            deps = deps2,
                            ty = newTy,
-                           body = IrDefBody [] Nothing body3,
+                           body = IrDefBody [] Nothing body3 (irDefUnit d),
                            recOk = (irDefRecValueOk d),
                            initGuard = (irDefInitGuard d),
                            span = (irDefSpan d)
@@ -2798,7 +2784,7 @@ transformClones ln wrappers safe defsAll used fuel clones =
               ctx = EvCtx ln defsAll name full safe wrappers
               p = transformIr ctx used (64 + 8 * irSize full) body.defExpr
               deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
-              def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr), recOk, initGuard, span }
+              def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr body.defUnit), recOk, initGuard, span }
               used1 = append (map irDefName p.evClones) used
               cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
               defsAll2 = append cr.evdDefs defsAll
@@ -2816,7 +2802,7 @@ transformDefsGo ln wrappers safe defsAll used (d :: rest) =
         fuel = 64 + 8 * irSize full
         p = transformIr ctx used fuel body.defExpr
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
-        def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr), recOk, initGuard, span }
+        def2 = IrDef@{ name, arity = ar, deps = deps2, ty, body = (IrDefBody body.defParams body.defResultTy p.evIr body.defUnit), recOk, initGuard, span }
         used1 = append (map irDefName p.evClones) used
         cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
         defsAll2 = append cr.evdDefs defsAll

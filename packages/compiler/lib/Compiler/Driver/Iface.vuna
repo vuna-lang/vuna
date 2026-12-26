@@ -661,7 +661,7 @@ depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule
 -- 其余模块（源码加载的脏模块）从已解析声明推导。`builtins` 是内建模块的接口视图
 -- （`Prelude`）：它没有源码声明、也不在包内 `clean` 表里，必须显式参与归属，否则它的
 -- 实例 / 字典（如 `Dict_Prelude.Eq`）在 iface 切分时无主。
-unitOwnersOfModuleWith : List ElabUnit -> List ElabUnit -> Module -> UnitOwners
+export unitOwnersOfModuleWith : List ElabUnit -> List ElabUnit -> Module -> UnitOwners
 unitOwnersOfModuleWith builtins ifaces m =
   case cleanElabUnitOf (append builtins ifaces) (moduleNameOf m) of
     Just mi => unitOwnersOfCached (moduleNameOf m) (euCachedOf mi)

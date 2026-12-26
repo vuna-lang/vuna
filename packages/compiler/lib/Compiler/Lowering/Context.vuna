@@ -670,8 +670,8 @@ factsOf env name = lookupFacts env.lwFacts name
 -- ---------------------------------------------------------------
 -- 共享元数据
 -- ---------------------------------------------------------------
-export lowerSharedOf : LangNames -> List DtData -> List DtDef -> HashMap String TermUse -> IrShared
-lowerSharedOf ln datas defs facts =
+export lowerSharedOf : LangNames -> List DtData -> List DtDef -> HashMap String TermUse -> List String -> IrShared
+lowerSharedOf ln datas defs facts dictFams =
   let
     runtime = rtDatasOf ln datas
     locRows = mapSome locRowPair defs
@@ -684,6 +684,7 @@ lowerSharedOf ln datas defs facts =
   in IrShared
     (append (recordFieldsOf ln runtime) (structRecordFieldsOf structNames))
     (listFamOf ln runtime)
+    dictFams
     (anyDefFlag (\f => f.termUseFlags.useFlagsFloat || f.termUseFloatLit) defs facts)
     usesTrace
     usesObs
@@ -751,12 +752,12 @@ ctorOpaqueTableOf ln datas =
   concatMap (\d => map (\c => (dtCtorName c, ctorOpaqueFlagsOf ln datas c)) (dtDataCtors d)) datas
 
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
-export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> Check LwEnv
-mkLwEnv ln datas defs globals unit =
+export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> List String -> Check LwEnv
+mkLwEnv ln datas defs globals unit dictFams =
   Compiler.Common.Check.bind (eraseDefs ln defs) (
       \p =>
         case p of
-          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs runtimeTbl globals unit)
+          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs runtimeTbl globals unit dictFams)
     )
 
 -- | 擦除后 Core 的 typed view：运行时 `TVar` 下标归一化；类型面（binder 槽 /
@@ -783,11 +784,11 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
     _ => eraseDefsGo runtimeTbl rest (d :: acc)
 
 -- | 已擦除定义直接建环境（split 路径擦一次后复用，不再二次遍历）。
-export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> HashMap String Bool -> List (String, Term) -> String -> LwEnv
-mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit =
+export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> HashMap String Bool -> List (String, Term) -> String -> List String -> LwEnv
+mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
   let
     facts = defFactsTblOf defs
-    shared = lowerSharedOf ln datas defs facts
+    shared = lowerSharedOf ln datas defs facts dictFams
     runtime = rtDatasOf ln datas
     structNames = structNamesOfProgram datas defs
     ctorTbl = HashMap.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))

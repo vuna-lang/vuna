@@ -100,14 +100,11 @@ internal msg = NFail (NativeInternal msg)
 -- ---------------------------------------------------------------
 -- 模块归属
 -- -----------------------------------------------------------
--- | 定义的全限定名 -> 模块路径。匿名入口定义（ad-hoc 文件）归入入口模块 `Main`。
-modulePathOf : String -> List String
-modulePathOf name =
-  let
-    parts = split "." name
-  in case dropLast parts of
-    [] => ["Main"]
-    ms => ms
+-- | 代码单元名（`Apps.Main` / `Main` / 模块名）-> 模块路径。归属由 Lowering 显式写入
+-- IR，后端不再从定义名的点号前缀反推。
+modulePathOfUnit : String -> List String
+modulePathOfUnit unit =
+  if unit == "" then ["Main"] else split "." unit
 
 dropLast : List a -> List a
 dropLast [] = []
@@ -555,9 +552,11 @@ addLit : List (String, String) -> (Int -> String) -> String -> List (String, Str
 addLit pool labelOf s =
   if memStr s (map (\p => firstOf p) pool) then pool else append pool [(s, labelOf (length pool))]
 
--- | 模块 key（用 `.` 连接路径段；`modulePathOf` 的逆）。
-moduleKeyOf : String -> String
-moduleKeyOf name = join "." (modulePathOf name)
+-- | 定义的代码单元 key（由 Lowering 写入 IR 的显式归属）。
+defModuleKey : IrDef -> String
+defModuleKey d =
+  let u = irDefUnit d
+  in if u == "" then "Main" else u
 
 -- | 每个模块一份字面量池（模块按首现顺序；池内首现顺序固定）。`.Llit_<n>` / `.Lflt_<n>`
 --   是文件局部标签，所以字面量池按模块切分，新增字面量不会重编号其它模块。
@@ -629,7 +628,7 @@ moduleFloatPools defs = foldl addDefToFloatPools [] defs
 addDefToFloatPools : List (String, List (Int, String)) -> IrDef -> List (String, List (Int, String))
 addDefToFloatPools pools d =
   let
-    k = moduleKeyOf (irDefName d)
+    k = defModuleKey d
     pool = foldl (\p0, bits => addFloatLit p0 nativeFloatLitLabel bits) (moduleFloatPoolOf k pools) (irFloatLitsOfDef d)
   in putFloatPool k pool pools
 
@@ -660,7 +659,7 @@ modulePoolsOf litsOf labelOf defs = foldl (addDefToPools litsOf labelOf) [] defs
 addDefToPools : (IrDef -> List String) -> (Int -> String) -> List (String, List (String, String)) -> IrDef -> List (String, List (String, String))
 addDefToPools litsOf labelOf pools d =
   let
-    k = moduleKeyOf (irDefName d)
+    k = defModuleKey d
     pool = foldl (\p0, s => addLit p0 labelOf s) (modulePoolOf k pools) (litsOf d)
   in putPool k pool pools
 
@@ -5046,7 +5045,7 @@ resolveAliasDefs defs =
 -- | 单个定义：前缀里的 defs 表决定别名解析结果。
 resolveDefAliases : HashMap String IrDef -> IrDef -> IrDef
 resolveDefAliases defs (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr), recOk, initGuard = guard, span }
+  IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr) body.defUnit, recOk, initGuard = guard, span }
 
 resolveAliasIn : Int -> HashMap String IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
@@ -5201,15 +5200,16 @@ genLoopBody fuel st inner name loopLabel =
 -- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
 --   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
 genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
-genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (IrDef@{ name, arity, body = bodyDef, span, .. }) =
+genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (d@(IrDef@{ name, arity, body = bodyDef, span, .. })) =
   let
     body = bodyDef.defExpr
     defParams = bodyDef.defParams
     -- 本函数来参区：零参定义没有调用者压的栈实参，其余按标准 ABI 推算。
     room = nativeTailRoomBytes (nativeStackArgCount arity nativeMaxArgs)
-    modPath = modulePathOf name
-    pool = modulePoolOf (moduleKeyOf name) pools
-    fpool = moduleFloatPoolOf (moduleKeyOf name) floats
+    unitKey = defModuleKey d
+    modPath = modulePathOfUnit unitKey
+    pool = modulePoolOf unitKey pools
+    fpool = moduleFloatPoolOf unitKey floats
     defLocLabel =
       case span of
         Nothing => ""
@@ -5434,7 +5434,7 @@ genDualDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap
 genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   let
     name = irDefName d
-    modPath = modulePathOf name
+    modPath = modulePathOfUnit (defModuleKey d)
     nativeLabel = nativeFuncLabel name ++ "__native"
     heapLabel = nativeFuncLabel name ++ "__heap"
   in case genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM False "__heap" d of
@@ -5524,7 +5524,7 @@ genGroupFinal _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _debug
   NOk (funcs, labels, statAcc)
 genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d, f) :: rest) labels funcs statAcc =
   let
-    key = moduleKeyOf (irDefName d)
+    key = defModuleKey d
     start = labelCountOf key labels
   in case genDualDef all defTbl defIdx recSet pools floats allocSet fams start f debug (Just plan) d of
     NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
@@ -5562,7 +5562,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pf
       [] => NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
       (d :: rest) =>
         let
-          key = moduleKeyOf (irDefName d)
+          key = defModuleKey d
           start = labelCountOf key labels
           defFacts =
             case pfacts of
@@ -5705,7 +5705,7 @@ groupDefsGo (d :: rest) pfacts acc seen =
       case pfacts of
         _ :: fs => fs
         [] => []
-    key = moduleKeyOf (irDefName d)
+    key = defModuleKey d
   in groupDefsGo rest restFacts (addGroup key d facts acc) (seen + 1)
 
 -- | 把一个定义放进对应模块组。
@@ -6221,8 +6221,8 @@ entryShowIr (IrRt (RtC RtIrShowFloat)) = Just EntryShowFloat
 entryShowIr (IrGlobal g) = if g == mainShowDefName then Just EntryShowMain else Nothing
 entryShowIr _ = Nothing
 
-startFunc : LangNames -> EntryShow -> String -> List String -> InitNeeds -> NativeFunc
-startFunc ln show mainName cafs needs =
+startFunc : LangNames -> EntryShow -> String -> String -> List String -> InitNeeds -> NativeFunc
+startFunc ln show mainName mainUnit cafs needs =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -6347,7 +6347,7 @@ startFunc ln show mainName cafs needs =
     nativeEntryLabel
     frameSizeZero
     (append [(IOp (IBinReg "xor" Rbp (OpReg Rbp)))] $ append captureArgs $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
-    (modulePathOf mainName)
+    (modulePathOfUnit mainUnit)
 
 -- ---------------------------------------------------------------
 -- List 桥接：strUnpack / strPack / strConcatMany / strSubstTemplate
@@ -7093,6 +7093,8 @@ record NativeState where
   nsAllocs : List String
   -- | 本次编译解析出的库级契约 canonical 名（native 后端的契约引用）。
   nsLang : LangNames
+  -- | 类型类字典族 canonical 名（由 Lowering 随 IrShared 显式带入）。
+  nsDictFams : List String
 
 runNativePass : List (String, List (Int, String)) -> IrUnit -> List String -> NativePass -> NativeState -> NativeState
 runNativePass shared unit seeds NpIrSimplify st =
@@ -7100,7 +7102,7 @@ runNativePass shared unit seeds NpIrSimplify st =
     | nsDefs = PassTable.passSpan nativeIrSimplify (\_ => Simplify.simplifyDefs shared st.nsDefs)
   }
 runNativePass shared unit seeds NpSpecialize st =
-  { st | nsDefs = PassTable.passSpan nativeSpecialize (\_ => Specialize.specializeDefs st.nsDefs) }
+  { st | nsDefs = PassTable.passSpan nativeSpecialize (\_ => Specialize.specializeDefs st.nsDictFams st.nsDefs) }
 runNativePass shared unit seeds NpStScope st =
   { st | nsDefs = PassTable.passSpan nativeStScope (\_ => StRegion.expandScopeWrappers st.nsDefs) }
 runNativePass shared unit seeds NpLsr st =
@@ -7116,7 +7118,7 @@ runNativePass shared unit seeds NpInline st =
   in { st | nsDefs = firstOf r }
 runNativePass shared unit seeds NpDevirt st =
   let
-    r = PassTable.passSpan nativeDevirt (\_ => Devirt.devirtualizeDefs shared st.nsDefs)
+    r = PassTable.passSpan nativeDevirt (\_ => Devirt.devirtualizeDefs st.nsDictFams shared st.nsDefs)
   in { st | nsDefs = firstOf r, nsChanged = st.nsChanged || secondOf r }
 runNativePass shared unit seeds NpInlineAgain st =
   let
@@ -7212,6 +7214,7 @@ record NativePrepared where
   npreRecNames : List String
   nprePfacts : List (List (Int, Int, Int))
   npreMainName : String
+  npreMainUnit : String
   npreShow : EntryShow
   npreTyDecls : List IrTyDecl
   npreListFam : Maybe IrListFam
@@ -7312,7 +7315,7 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                           []
                         else
                           allocatingDefNames direct0) : List String)
-                      st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln
+                      st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln (irProgSharedOf program).irSharedDictFams
                       keepStages = fullChecks || hasStageDump dump
                       pipeline =
                         if keepStages then
@@ -7347,6 +7350,7 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                                     (append endSt.nsAccNames endSt.nsRecNames)
                                     pfacts
                                     mainName
+                                    (irDefUnit mainDef)
                                     show
                                     unit0.irUnitTyDecls
                                     (irProgSharedOf program).irSharedListFam)
@@ -7361,6 +7365,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     fpools = order.nosFpools
     allocs = p.npreAllocs
     mainName = p.npreMainName
+    mainUnit = p.npreMainUnit
     show = p.npreShow
     tyDecls = p.npreTyDecls
     listFam = p.npreListFam
@@ -7372,7 +7377,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
         defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
+        unitCtx = UnitGenCtx cacheSalt cachedUnits [if mainUnit == "" then "Main" else mainUnit] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>
@@ -7404,7 +7409,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
             needs = secondOf initRes
             baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
             facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
-            start = startFunc ln show mainName order.nosCafOrder needs
+            start = startFunc ln show mainName mainUnit order.nosCafOrder needs
             -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
             -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
             liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start

@@ -449,6 +449,8 @@ record Sp where
   spCount : Int
   -- | 每个原始定义已建克隆数（防爆炸）。
   spPerDef : List (String, Int)
+  -- | 类型类字典族 canonical 名（显式元数据，不是命名约定）。
+  spDictFams : List String
 
 perDefOf : String -> List (String, Int) -> Int
 perDefOf _ [] = 0
@@ -466,43 +468,43 @@ perDefBudget : Int
 perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
-firstSpecializable : HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
-firstSpecializable tbl rbs inner args =
-  case firstSpecGo tbl rbs inner args of
+firstSpecializable : List String -> HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
+firstSpecializable dictFams tbl rbs inner args =
+  case firstSpecGo dictFams tbl rbs inner args of
     Just (b, a) => Just (indexOfBinder b rbs, b.irBinderId, a)
     Nothing => Nothing
 
-firstSpecGo : HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
-firstSpecGo _ [] _ _ = Nothing
-firstSpecGo _ _ _ [] = Nothing
-firstSpecGo tbl (b :: brest) inner (a :: arest) =
+firstSpecGo : List String -> HashMap String IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (IrBinder, Ir)
+firstSpecGo _ _ [] _ _ = Nothing
+firstSpecGo _ _ _ _ [] = Nothing
+firstSpecGo dictFams tbl (b :: brest) inner (a :: arest) =
   case fnKeyOf tbl a of
     -- 函数形参：按闭合函数值特化，体里成为直调。
-    -- 数据形参只接**类型类字典 CAF**（零参定义的体是 `Dict_<class>` 构造子）：代入是
+    -- 数据形参只接**类型类字典 CAF**（零参定义的体是字典构造子）：代入是
     -- 共享引用，不复制求值；其它数据实参（数组 / 常量 …）不特化，避免克隆爆炸。判据
     -- 看定义体而不是 binder 类型：擦除后字典形参的运行时类型常常是 `Opaque`。
     Just _ =>
       if isFunTy b.irBinderTy then
         Just (b, a)
-      else if isDictGlobalArg tbl a then
+      else if isDictGlobalArg dictFams tbl a then
         Just (b, a)
       else
-        firstSpecGo tbl brest inner arest
-    Nothing => firstSpecGo tbl brest inner arest
+        firstSpecGo dictFams tbl brest inner arest
+    Nothing => firstSpecGo dictFams tbl brest inner arest
 
--- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是 `Dict_<class>` 构造子。
-isDictGlobalArg : HashMap String IrDef -> Ir -> Bool
-isDictGlobalArg tbl (IrGlobal n) =
+-- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是字典族构造子。
+isDictGlobalArg : List String -> HashMap String IrDef -> Ir -> Bool
+isDictGlobalArg dictFams tbl (IrGlobal n) =
   case HashMap.lookup n tbl of
     Just d =>
       case irDefBody d of
         Just body =>
           case stripDictBody body of
-            IrCtor@{ family = fam, .. } => startsWith "Dict_" fam
+            IrCtor@{ family = fam, .. } => memStr fam dictFams
             _ => False
         Nothing => False
     Nothing => False
-isDictGlobalArg _ _ = False
+isDictGlobalArg _ _ _ = False
 
 -- | 剥掉字典 CAF 体外面的 cast / 零运行时 binder 的 lambda。
 stripDictBody : Ir -> Ir
@@ -539,7 +541,7 @@ specializeCall st name args =
           in if length rbs /= length args then
                Nothing
              else
-               case firstSpecializable st.spTbl rbs inner args of
+               case firstSpecializable st.spDictFams st.spTbl rbs inner args of
                  Nothing => Nothing
                  Just (pos, bId, arg) =>
                    let
@@ -559,7 +561,7 @@ specializeCall st name args =
                            cloneBs = dropRuntimeBinderAt pos bs
                            cloneArity = length (runtimeBindersOf bs) - 1
                            cloneDeps = depsWithBody (irDefDeps d) body2
-                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2, recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
+                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 (irDefUnit d), recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
                            st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
                          in Just (cn, pos, st1)
 
@@ -729,7 +731,7 @@ depsWithBody deps body = List.nubNames (append deps (Analysis.irGlobalsOf body))
 
 replaceDefBody : IrDef -> Ir -> IrDef
 replaceDefBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) expr =
-  IrDef@{ name, arity, deps = depsWithBody deps expr, ty, body = IrDefBody body.defParams body.defResultTy expr, recOk, initGuard, span }
+  IrDef@{ name, arity, deps = depsWithBody deps expr, ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk, initGuard, span }
 
 finishSp : Sp -> List IrDef
 finishSp st = orderDefs st (reverse st.spOrder)
@@ -742,26 +744,26 @@ orderDefs st (n :: rest) =
     Nothing => orderDefs st rest
 
 -- | 程序级特化：返回（可能变长的）定义表。
-export specializeDefs : List IrDef -> List IrDef
-specializeDefs defs = specializeRounds PassTable.defaultOptConfig.ocSpecRounds defs
+export specializeDefs : List String -> List IrDef -> List IrDef
+specializeDefs dictFams defs = specializeRounds dictFams PassTable.defaultOptConfig.ocSpecRounds defs
 
 -- | 每个调用点一次只特化一个形参（克隆成本按「一个形参 + 实参指纹」计）。一个函数带
 --   多个字典形参时（`pipe` 同时吃 Monad / Functor / Applicative），下一轮会继续把
 --   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。克隆预算跨轮累计，且按
 --   原始定义（剥掉 `$s*` 后缀）计，嵌套克隆不能绕过每个定义的预算。
-specializeRounds : Int -> List IrDef -> List IrDef
-specializeRounds n defs = specializeRoundsGo n 0 [] defs
+specializeRounds : List String -> Int -> List IrDef -> List IrDef
+specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] defs
 
-specializeRoundsGo : Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
-specializeRoundsGo n used perDef defs =
+specializeRoundsGo : List String -> Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
+specializeRoundsGo dictFams n used perDef defs =
   if n <= 0 then
     defs
   else
     let
       -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞。
-      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef) defs
+      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef dictFams) defs
       ds = finishSp done
-    in if length ds == length defs then defs else specializeRoundsGo (n - 1) done.spCount done.spPerDef ds
+    in if length ds == length defs then defs else specializeRoundsGo dictFams (n - 1) done.spCount done.spPerDef ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String

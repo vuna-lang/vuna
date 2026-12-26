@@ -172,7 +172,7 @@ expandDef : List (String, ScopeWrapper) -> Int -> IrDef -> (IrDef, Int)
 expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
-    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p), recOk = recOk, initGuard = initGuard, span = span }
+    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit, recOk = recOk, initGuard = initGuard, span = span }
   in (d, secondOf p)
 
 expandIr : Int -> List (String, ScopeWrapper) -> Int -> Ir -> (Ir, Int)
@@ -739,4 +739,4 @@ planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, spa
         body.defExpr
       else
         rewriteIr (64 + 8 * irSize body.defExpr) tbl body.defExpr
-  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr, recOk = recOk, initGuard = initGuard, span = span }
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }

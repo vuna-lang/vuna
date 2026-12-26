@@ -34,7 +34,7 @@ simplifyDefs recs (d :: rest) = simplifyDef recs d :: simplifyDefs recs rest
 
 simplifyDef : List (String, List (Int, String)) -> IrDef -> IrDef
 simplifyDef recs (IrDef@{ name, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (simplify recs (fuelOf body.defExpr) body.defExpr), recOk, initGuard = guard, span }
+  IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (simplify recs (fuelOf body.defExpr) body.defExpr) body.defUnit, recOk, initGuard = guard, span }
 
 -- | 结构规模给足预算：每条规则都让项变小，fuel 只防意外循环。
 fuelOf : Ir -> Int

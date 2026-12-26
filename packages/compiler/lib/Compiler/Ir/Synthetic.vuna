@@ -136,6 +136,7 @@ normalizeRtLocDef norm (IrDef@{ name, arity = ar, deps, ty = sigTy, body = bodyD
         bodyDef.defParams
         bodyDef.defResultTy
         (normalizeRtLocPaths norm bodyDef.defExpr)
+        bodyDef.defUnit
   in IrDef@{ name, arity = ar, deps, ty = sigTy, body = body2, recOk, initGuard, span = mapMaybeSpanPath norm span }
 
 normalizeRtLocEntry : (String -> String) -> Maybe IrEntry -> Maybe IrEntry

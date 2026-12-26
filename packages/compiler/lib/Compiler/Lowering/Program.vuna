@@ -322,7 +322,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
       resultIr =
         case resultTy of
           Nothing => Nothing
-          Just t => annotTyOf env envB t
+          Just t => Just (annotTyOfTotal env envB t)
     in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env stIds envB inner) (
         \p =>
           case p of
@@ -368,6 +368,36 @@ countRuntimeParams : List LamParam -> Int
 countRuntimeParams [] = 0
 countRuntimeParams (p :: rest) =
   if rigIsErased p.lamParamRig then countRuntimeParams rest else 1 + countRuntimeParams rest
+
+peelIrArrows : Int -> Maybe IrTy -> Maybe IrTy
+peelIrArrows n ty =
+  if n <= 0 then
+    ty
+  else
+    case ty of
+      Just (IrTyArrow _ _ cod) => peelIrArrows (n - 1) (Just cod)
+      _ => Nothing
+
+resultTyUnknown : IrTy -> Bool
+resultTyUnknown IrTyOpaque = True
+resultTyUnknown IrTyBoxed = True
+resultTyUnknown (IrTyVar _) = True
+resultTyUnknown _ = False
+
+preferDefResultTy : Maybe IrTy -> Maybe IrTy -> Maybe IrTy
+preferDefResultTy current fromSig =
+  case current of
+    Nothing =>
+      case fromSig of
+        Just t => Just t
+        Nothing => Nothing
+    Just t =>
+      if resultTyUnknown t then
+        case fromSig of
+          Just s => Just s
+          Nothing => Just t
+      else
+        Just t
 
 sigArrowTys : Int -> IrTy -> Maybe (List IrTy)
 sigArrowTys fuel ty =
@@ -1612,20 +1642,23 @@ lowerDef env st d =
                 arity = 0,
                 deps = factsDepsOf env (dtDefName d),
                 ty = defTy,
-                body = IrDefBody [] Nothing bodyDef,
+                body = IrDefBody [] Nothing bodyDef env.lwUnit,
                 recOk = recursiveValueAllowedIn body,
                 initGuard = False,
                 span = dtDefSpan d
               }
             normalized = Arity.normalizeDef raw
             arity = irDefArity normalized
+            parts = irDefBodyParts normalized
+            resultTy = preferDefResultTy parts.defResultTy (peelIrArrows arity defTy)
+            bodyFinal = IrDefBody parts.defParams resultTy parts.defExpr parts.defUnit
           in OkC
             (IrDef@{
               name = dtDefName d,
               arity,
               deps = irDefDeps normalized,
               ty = irDefTy normalized,
-              body = irDefBodyParts normalized,
+              body = bodyFinal,
               recOk = irDefRecValueOk normalized,
               initGuard = initGuardFor env (dtDefName d) arity,
               span = irDefSpan normalized
@@ -1759,7 +1792,7 @@ checkProgramOf env = Compiler.Common.Check.bind (prepareProgram env) (\_ => chec
 -- `CG_ListBridgeRequired`）都在这条路径上。
 export checkProgramCodegenOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
 checkProgramCodegenOf ln datas defs globals =
-  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv ln datas defs globals "")) (
+  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv ln datas defs globals "" [])) (
       \env =>
         Compiler.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (
             \_ =>
@@ -1949,11 +1982,11 @@ lowerModuleUnitOf env (name, datas, defs) =
 --   * 程序级 SCC / 递归标记（与整程序 `groupDefs` 同一实现）；
 --   * 把各定义的 binder 编号串成互不相交的程序级区间（内联会合并多个定义的体）；
 --   * 拼接类型声明 / List 族 / 类型引用，并挂上程序级入口。
-export assembleProgramOf : LangNames -> IrShared -> List String -> List String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
-assembleProgramOf ln shared defOrder dataOrder units entry =
+export assembleProgramOf : LangNames -> IrShared -> List String -> List String -> String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
+assembleProgramOf ln shared defOrder dataOrder entryUnit units entry =
   let
     rawDefs0 = concatMap unitDefsOf units
-    shelled = withEntryShell ln rawDefs0 defOrder entry
+    shelled = withEntryShell ln rawDefs0 defOrder entryUnit entry
     rawDefs = shelled.esDefs
     defOrder2 = shelled.esOrder
     entry2 = shelled.esEntry
@@ -1988,8 +2021,8 @@ record EntryShelled where
 -- | 动作入口合成唯一的零参入口壳：`handler 链 main MkUnit`。
 -- 壳内全部是普通 IR 应用，handler 顺序保持行顺序（后者在外层）；纯值入口不加壳。
 -- 这样 native 入口永远只调用零参目标，`IrEntry.isAction` 不参与调用约定。
-withEntryShell : LangNames -> List IrDef -> List String -> Maybe IrEntry -> EntryShelled
-withEntryShell ln rawDefs defOrder entry =
+withEntryShell : LangNames -> List IrDef -> List String -> String -> Maybe IrEntry -> EntryShelled
+withEntryShell ln rawDefs defOrder entryUnit entry =
   case entry of
     Nothing => EntryShelled rawDefs defOrder Nothing
     Just e =>
@@ -2008,7 +2041,7 @@ withEntryShell ln rawDefs defOrder entry =
               arity = 0,
               deps = irGlobalsOf fullExpr,
               ty = Just IrTyOpaque,
-              body = IrDefBody [] (Just IrTyOpaque) fullExpr,
+              body = IrDefBody [] (Just IrTyOpaque) fullExpr entryUnit,
               recOk = False,
               initGuard = False,
               span = Nothing
@@ -2109,33 +2142,68 @@ renumberMembers next (n :: rest) tbl =
         (renumberMembers (secondOf p) rest tbl)
         (\q => OkC (firstOf p :: firstOf q, secondOf q))
 
+-- | 显式归属表：定义 / 数据族 → 代码单元，入口单元名。来自检查阶段的 `SplitMeta` /
+-- `dtProgArtifactOwners`，lowering 不再按名字前缀推导模块归属。
+export record LowerOwners(..) where
+  loDefOwners : List (String, String)
+  loDataOwners : List (String, String)
+  loEntryUnit : String
+  -- | 类型类字典族 canonical 名（来自 Elab 类声明）；下游判定字典身份用集合，不猜前缀。
+  loDictFams : List String
+
 -- | 程序级装配（模块级）：程序检查 + 各模块 lowering + 入口 + 装配。
-export lowerModulesProgramOf : LwEnv -> Check IrProgram
-lowerModulesProgramOf env =
+export lowerModulesProgramOf : LwEnv -> LowerOwners -> Check IrProgram
+lowerModulesProgramOf env owners =
   Compiler.Common.Check.bind
-    (lowerModulesOf env (moduleBucketsOf (prefixOfName env.lwEntryMain) env.lwDatas env.lwDefs))
-    (\lowered => Compiler.Common.Check.bind (lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs) (\entry => assembleProgramOf (lwLangOf env) (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
+    (moduleBucketsOf owners env.lwDatas env.lwDefs)
+    (\buckets =>
+      Compiler.Common.Check.bind
+        (lowerModulesOf env buckets)
+        (\lowered =>
+          Compiler.Common.Check.bind
+            (lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs)
+            (\entry =>
+              assembleProgramOf (lwLangOf env) (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) owners.loEntryUnit (map secondOf lowered) entry)))
 
--- | 按名字里的模块前缀切运行时定义 / 数据族：有前缀的归该模块，裸名归入口单元
--- （入口绑定、入口合成名与无模块来源的实例符号）。匿名入口没有模块名时入口单元叫
--- `Main`（合成单元名）。单元边界只影响 lowering 的 `lwUnit` 与类型声明分组；
--- 程序级 SCC 在装配时按全部定义重算。
-export moduleBucketsOf : String -> List DtData -> List DtDef -> List (String, List DtData, List DtDef)
-moduleBucketsOf entryModule datas defs =
+-- | 按显式归属表把运行时定义 / 数据族分成模块单元。缺失归属是内部不变量断裂，不做前缀兜底。
+export moduleBucketsOf : LowerOwners -> List DtData -> List DtDef -> Check (List (String, List DtData, List DtDef))
+moduleBucketsOf owners datas defs =
   let
-    defUnitNames = uniqueNames (map (\d => unitOfName entryModule (dtDefName d)) defs)
-    dataUnitNames = uniqueNames (map (\d => unitOfName entryModule (dtDataName d)) datas)
-    unitNames = append defUnitNames (filter (\n => not (memName n defUnitNames)) dataUnitNames)
-  in map
-    (\n => (n, filter (\d => unitOfName entryModule (dtDataName d) == n) datas, filter (\d => unitOfName entryModule (dtDefName d) == n) defs))
-    unitNames
+    defTbl = ownerTblOf owners.loDefOwners
+    dataTbl = ownerTblOf owners.loDataOwners
+    defNames = map dtDefName defs
+    dataNames = map dtDataName datas
+  in Compiler.Common.Check.bind (checkOwned defTbl "definition" defNames) (
+      \_ =>
+        Compiler.Common.Check.bind (checkOwned dataTbl "data" dataNames) (
+            \_ =>
+              let
+                defUnit = unitOfOwner defTbl
+                dataUnit = unitOfOwner dataTbl
+                defUnitNames = uniqueNames (map defUnit defNames)
+                dataUnitNames = uniqueNames (map dataUnit dataNames)
+                unitNames = append defUnitNames (filter (\n => not (memName n defUnitNames)) dataUnitNames)
+              in OkC (map
+                (\n => (n, filter (\d => dataUnit (dtDataName d) == n) datas, filter (\d => defUnit (dtDefName d) == n) defs))
+                unitNames)
+          )
+    )
 
--- | 名字所属的装配单元：模块前缀；裸名归入口单元（匿名入口用合成名 `Main`）。
-unitOfName : String -> String -> String
-unitOfName entryModule name =
-  let
-    prefix = Loc.prefixOfName name
-  in if prefix /= "" then prefix else if entryModule == "" then "Main" else entryModule
+ownerTblOf : List (String, String) -> HashMap String String
+ownerTblOf pairs = HashMap.insertAll pairs (HashMap.fromList [])
+
+unitOfOwner : HashMap String String -> String -> String
+unitOfOwner tbl name =
+  case HashMap.lookup name tbl of
+    Just u => u
+    Nothing => ""
+
+checkOwned : HashMap String String -> String -> List String -> Check Int
+checkOwned tbl kind [] = OkC 0
+checkOwned tbl kind (n :: rest) =
+  case HashMap.lookup n tbl of
+    Nothing => icInternal "IR lowering: no owner for ${kind} `${n}`"
+    Just _ => checkOwned tbl kind rest
 
 -- | 去重（保留首现顺序）。
 uniqueNames : List String -> List String
