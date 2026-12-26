@@ -12,6 +12,7 @@
 
 import Base
 import Compiler.Common.EffectCompat
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List
 
 -- | 一个包内 case 产物。
@@ -20,6 +21,45 @@ export data TestArtifact(..) : Type where
   TaManifest : String -> TestArtifact
   -- | 模块 case 文件（相对 `tests/` 的路径）。
   TaModule : String -> TestArtifact
+
+-- | `--names-file` 的精确选择集：整模块选择器与 `<id>#<@name>` 绑定选择器。
+-- 构造子与内部布局不导出。
+export data NameSelection : Type where
+  MkNameSelection : NameSet.NameSet -> NameSet.NameSet -> NameSelection
+
+-- | 由选择器字符串构造；`exact` 保存完整选择器，`bindingModules` 保存带绑定选择的模块 id。
+export nameSelectionOf : List String -> NameSelection
+nameSelectionOf entries =
+  let
+    exact = NameSet.fromFoldable entries
+    bindingModules = NameSet.fromFoldable (mapMaybe bindingModuleOf entries)
+  in MkNameSelection exact bindingModules
+
+-- | 内部：绑定选择器 `<模块 id>#<@name>` 的模块 id。
+bindingModuleOf : String -> Maybe String
+bindingModuleOf entry =
+  case (split "#" entry : List String) of
+    mod :: _ :: _ => Just mod
+    _ => Nothing
+
+-- | 模块内是否有任何 binding 选择器。
+export selectionAllowsModule : String -> NameSelection -> Bool
+selectionAllowsModule id sel =
+  case sel of
+    MkNameSelection exact bindingModules =>
+      NameSet.member id exact || NameSet.member id bindingModules
+
+-- | 是否整模块选中（而非只选若干 binding）。
+export selectionSelectsWhole : String -> NameSelection -> Bool
+selectionSelectsWhole id sel =
+  case sel of
+    MkNameSelection exact _ => NameSet.member id exact
+
+-- | 单个 `<模块 id>#<@name>` 是否被选中。
+export selectionSelectsCase : String -> String -> NameSelection -> Bool
+selectionSelectsCase id name sel =
+  case sel of
+    MkNameSelection exact _ => NameSet.member "${id}#${name}" exact
 
 -- | 发现一个包 `tests/` 下的全部 case 产物（顺序确定）。
 export discoverArtifacts : String ->{fs} (List TestArtifact)

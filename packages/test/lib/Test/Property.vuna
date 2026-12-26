@@ -5,6 +5,7 @@
 
 import Base
 import Base.Data.List
+import Base.Container.Set as Set
 
 -- | 确定性生成器：`genRun seed size` 给出一个值。
 export record Gen a where
@@ -110,15 +111,18 @@ shrinkInt =
   Shrink
     (\x => if x <= 0 then [] else dedupeInts (filter (\c => c >= 0 && c < x) [0, x / 2, x - 1]))
 
--- | 内部：整数列表去重（保留首次出现）。
+-- | 内部：整数列表去重（按末次出现位置保序）。
 dedupeInts : List Int -> List Int
-dedupeInts [] = []
-dedupeInts (x :: rest) = if memInt x rest then dedupeInts rest else x :: dedupeInts rest
+dedupeInts xs = dedupeIntsRev (reverse xs) Set.empty []
 
--- | 内部：整数成员判断。
-memInt : Int -> List Int -> Bool
-memInt _ [] = False
-memInt x (y :: rest) = if x == y then True else memInt x rest
+-- | 内部：从后往前收集未见的整数。
+dedupeIntsRev : List Int -> Set.Set Int -> List Int -> List Int
+dedupeIntsRev [] _ acc = acc
+dedupeIntsRev (x :: rest) seen acc =
+  if Set.member x seen then
+    dedupeIntsRev rest seen acc
+  else
+    dedupeIntsRev rest (Set.insert x seen) (x :: acc)
 
 -- | 列表收缩：空表、前半、后半。
 export shrinkList : Shrink a -> Shrink (List a)
