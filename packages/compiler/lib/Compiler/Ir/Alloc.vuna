@@ -1,8 +1,8 @@
 -- Compiler.Ir.Alloc：目标中立的显式分配规划。
 --
--- 由共享 IR 阶段在 native 优化之后、代码生成之前运行：为每个普通构造子分配产出
--- 显式放置事实（栈 / 作用域 region / 模块内目的地 / 带原因的 GC 回退）。native 只消费
--- 事实，不再推断。
+-- 由共享 IR 阶段在 native 优化之后、代码生成之前运行：为普通构造子、运行时字符串 /
+-- 数组构造与带捕获闭包环境产出显式放置事实（栈 / 作用域 region / 模块内目的地 / 带原因
+-- 的 GC 回退）。native 只消费事实，不再推断。
 --
 -- 目的地分配只归给“返回新构造值、且所有引用都是作用域内饱和直接调用”的模块内定义；
 -- 逃逸、未知被调、高阶引用、递归、无作用域、递归 TMC 候选等保守写显式 GC 回退。
@@ -19,6 +19,7 @@ import Compiler.Ir.Scope as Scope
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
 import Compiler.Ir.Analysis as Analysis
+import Compiler.Ir.Kinds as Kinds
 
 runtimeBindersOf : List IrBinder -> List IrBinder
 runtimeBindersOf [] = []
@@ -79,7 +80,7 @@ irCtorAllocates decls family ctor =
           Nothing => True
 
 -- ---------------------------------------------------------------
--- 字符串运行时构造分配
+-- 字符串与数组运行时构造分配
 -- ---------------------------------------------------------------
 export irStringAllocSym : IrRtSym -> Bool
 irStringAllocSym (RtC RtConcat) = True
@@ -130,36 +131,82 @@ irStringSafeArity (RtC RtGeStr) = 2
 irStringSafeArity (RtC RtStrUnpack) = 1
 irStringSafeArity sym = irStringAllocArity sym
 
-irStringAllocApp : Ir -> Maybe (IrRtSym, List Ir)
-irStringAllocApp ir@(IrApp _ _ _) =
+export irArrayAllocSym : IrRtSym -> Bool
+irArrayAllocSym (RtC RtArrayEmpty) = True
+irArrayAllocSym (RtC RtArraySet) = True
+irArrayAllocSym (RtC RtArrayInsertAt) = True
+irArrayAllocSym (RtC RtArrayRemoveAt) = True
+irArrayAllocSym (RtC RtArrayMake) = True
+irArrayAllocSym (RtC RtArrayFromList) = True
+irArrayAllocSym (RtC RtArrayToList) = True
+irArrayAllocSym (RtC RtPrimDynToArraySt) = True
+irArrayAllocSym _ = False
+
+irArrayReadSym : IrRtSym -> Bool
+irArrayReadSym (RtC RtArrayLength) = True
+irArrayReadSym (RtC RtArrayGet) = True
+irArrayReadSym (RtC RtPrimVecGet) = True
+irArrayReadSym _ = False
+
+irArrayAllocArity : IrRtSym -> Int
+irArrayAllocArity (RtC RtArrayEmpty) = 0
+irArrayAllocArity (RtC RtArraySet) = 3
+irArrayAllocArity (RtC RtArrayInsertAt) = 3
+irArrayAllocArity (RtC RtArrayRemoveAt) = 2
+irArrayAllocArity (RtC RtArrayMake) = 2
+irArrayAllocArity (RtC RtArrayFromList) = 1
+irArrayAllocArity (RtC RtArrayToList) = 1
+irArrayAllocArity (RtC RtPrimDynToArraySt) = 1
+irArrayAllocArity _ = 0
+
+irArraySafeArity : IrRtSym -> Int
+irArraySafeArity (RtC RtArrayLength) = 1
+irArraySafeArity (RtC RtArrayGet) = 2
+irArraySafeArity (RtC RtPrimVecGet) = 2
+irArraySafeArity sym = irArrayAllocArity sym
+
+export irRuntimeAllocSym : IrRtSym -> Bool
+irRuntimeAllocSym sym = irStringAllocSym sym || irArrayAllocSym sym
+
+irRuntimeAllocArity : IrRtSym -> Int
+irRuntimeAllocArity sym =
+  if irStringAllocSym sym then irStringAllocArity sym else irArrayAllocArity sym
+
+irRuntimeAllocSymOf : Ir -> Maybe IrRtSym
+irRuntimeAllocSymOf (IrRtApp sym _) =
+  if irRuntimeAllocSym sym then Just sym else Nothing
+irRuntimeAllocSymOf (IrRt sym) =
+  if irRuntimeAllocSym sym && irRuntimeAllocArity sym == 0 then Just sym else Nothing
+irRuntimeAllocSymOf ir@(IrApp _ _ _) =
   let
     p = Analysis.flattenApp ir
     head = firstOf p
     args = secondOf p
   in case head of
        IrRt sym =>
-         if irStringAllocSym sym && length args == irStringAllocArity sym then
-           Just (sym, args)
+         if irRuntimeAllocSym sym && length args == irRuntimeAllocArity sym then
+           Just sym
          else
            Nothing
        _ => Nothing
-irStringAllocApp _ = Nothing
+irRuntimeAllocSymOf _ = Nothing
 
 export irRuntimeAllocOp : Ir -> Bool
 irRuntimeAllocOp (IrConcatMany _) = True
-irRuntimeAllocOp (IrRtApp sym _) = irStringAllocSym sym
 irRuntimeAllocOp ir =
-  case irStringAllocApp ir of
+  case irRuntimeAllocSymOf ir of
     Just _ => True
     Nothing => False
 
 export irRuntimeAllocArgs : Ir -> List Ir
 irRuntimeAllocArgs (IrConcatMany parts) = parts
 irRuntimeAllocArgs (IrRtApp _ args) = args
-irRuntimeAllocArgs ir =
-  case irStringAllocApp ir of
-    Just p => secondOf p
+irRuntimeAllocArgs (IrRt _) = []
+irRuntimeAllocArgs ir@(IrApp _ _ _) =
+  case irRuntimeAllocSymOf ir of
+    Just _ => secondOf (Analysis.flattenApp ir)
     Nothing => []
+irRuntimeAllocArgs _ = []
 
 -- ---------------------------------------------------------------
 -- 闭包环境分配
@@ -291,9 +338,20 @@ checkExpr decls tbl fuel destSet visited tainted lamArities ir =
           pb = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities base
           pf = checkFields decls tbl (fuel - 1) destSet visited tainted lamArities fields
         in (firstOf pb && not (secondOf pb) && firstOf pf && not (secondOf pf), False)
+      IrRtApp (RtC RtIrAt) [_file, _line, _col, inner] =>
+        checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
       IrRtApp sym args =>
         let p = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
         in if irStringSafeSym sym then
+             (firstOf p, False)
+           else if irArrayAllocSym sym then
+             (firstOf p, anyTrue (secondOf p))
+           else if irArrayReadSym sym then
+             if arrayReadResultScalar decls ir sym then
+               (firstOf p, False)
+             else
+               (firstOf p, anyTrue (secondOf p))
+           else if scalarResultRtSym sym then
              (firstOf p, False)
            else
              (firstOf p && allNotTrue (secondOf p), False)
@@ -339,6 +397,25 @@ checkExpr decls tbl fuel destSet visited tainted lamArities ir =
 projScalar : List IrTyDecl -> Maybe IrTy -> Bool
 projScalar decls (Just ty) = isScalarTy decls ty
 projScalar _ Nothing = False
+
+-- | 数组读取结果是标量时，提取元素不会把 region 指针带到结果里。
+arrayReadResultScalar : List IrTyDecl -> Ir -> IrRtSym -> Bool
+arrayReadResultScalar _ _ (RtC RtArrayLength) = True
+arrayReadResultScalar decls ir _ =
+  case irResultTyOf ir of
+    Just ty => isScalarTy decls ty
+    Nothing => False
+
+-- | 运行时符号的结果是标量（Int / Unit / Bool / Float）：只消费实参，不会把
+--   region 指针带进结果；结果 kind 的判定沿用 `Ir.Kinds` 的单一来源。
+scalarResultRtSym : IrRtSym -> Bool
+scalarResultRtSym sym =
+  case Kinds.irRtKindOf sym of
+    Kinds.RtKInt => True
+    Kinds.RtKUnit => True
+    Kinds.RtKBool => True
+    Kinds.RtKFloat => True
+    _ => False
 
 lookupLamArity : Int -> List (Int, Int) -> Maybe Int
 lookupLamArity _ [] = Nothing
@@ -388,6 +465,15 @@ checkApp decls tbl fuel destSet visited tainted lamArities ir =
            in case head of
                 IrRt sym =>
                   if irStringSafeSym sym && length args == irStringSafeArity sym then
+                    (firstOf pa, False)
+                  else if irArrayAllocSym sym && length args == irArrayAllocArity sym then
+                    (firstOf pa, anyTrue (secondOf pa))
+                  else if irArrayReadSym sym && length args == irArraySafeArity sym then
+                    if arrayReadResultScalar decls ir sym then
+                      (firstOf pa, False)
+                    else
+                      (firstOf pa, anyTrue (secondOf pa))
+                  else if irInlineArity (irRtSymText sym) > 0 && length args == irInlineArity (irRtSymText sym) && scalarResultRtSym sym then
                     (firstOf pa, False)
                   else
                     (firstOf ph && not (secondOf ph) && firstOf pa && allNotTrue (secondOf pa), destTaint)
@@ -654,24 +740,31 @@ record AllocClassScan where
   acsCtor : Bool
   acsClosure : Bool
   acsString : Bool
+  acsArray : Bool
 
 emptyAllocClassScan : AllocClassScan
-emptyAllocClassScan = AllocClassScan False False False
+emptyAllocClassScan = AllocClassScan False False False False
 
 combineAllocClassScan : AllocClassScan -> AllocClassScan -> AllocClassScan
 combineAllocClassScan a b =
-  AllocClassScan (a.acsCtor || b.acsCtor) (a.acsClosure || b.acsClosure) (a.acsString || b.acsString)
+  AllocClassScan
+    (a.acsCtor || b.acsCtor)
+    (a.acsClosure || b.acsClosure)
+    (a.acsString || b.acsString)
+    (a.acsArray || b.acsArray)
 
 ownAllocClassScan : List IrTyDecl -> Ir -> AllocClassScan
 ownAllocClassScan decls ir =
   case ir of
     IrCtor@{ family, ctor, .. } =>
-      AllocClassScan (irCtorAllocates decls family ctor) False False
-    IrLam bs _ body => AllocClassScan False (irLamAllocatesEnv bs body) False
-    IrConcatMany _ => AllocClassScan False False True
-    IrRtApp sym _ => AllocClassScan False False (irStringAllocSym sym)
-    IrApp _ _ _ => AllocClassScan False False (irRuntimeAllocOp ir)
-    _ => emptyAllocClassScan
+      AllocClassScan (irCtorAllocates decls family ctor) False False False
+    IrLam bs _ body => AllocClassScan False (irLamAllocatesEnv bs body) False False
+    IrConcatMany _ => AllocClassScan False False True False
+    _ =>
+      case irRuntimeAllocSymOf ir of
+        Just sym =>
+          AllocClassScan False False (irStringAllocSym sym) (irArrayAllocSym sym)
+        Nothing => emptyAllocClassScan
 
 scanAllocClasses : List IrTyDecl -> Int -> Ir -> AllocClassScan
 scanAllocClasses decls fuel ir =
@@ -690,7 +783,9 @@ allocClassesOf decls expr =
     ((if s.acsCtor then [IrAllocClassConstructor] else []) : List IrAllocClass)
     (append
       ((if s.acsClosure then [IrAllocClassClosureEnv] else []) : List IrAllocClass)
-      ((if s.acsString then [IrAllocClassRuntimeString] else []) : List IrAllocClass))
+      (append
+        ((if s.acsString then [IrAllocClassRuntimeString] else []) : List IrAllocClass)
+        ((if s.acsArray then [IrAllocClassRuntimeArray] else []) : List IrAllocClass)))
 
 isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
@@ -904,7 +999,11 @@ planExpr fuel ctx ir =
     case ir of
       IrVar _ => ir
       IrGlobal _ => ir
-      IrRt _ => ir
+      IrRt sym =>
+        if irRuntimeAllocSym sym && irRuntimeAllocArity sym == 0 then
+          IrAllocPlaced (firstOf (rtAllocPlace ctx)) (IrRt sym)
+        else
+          ir
       IrInt _ => ir
       IrStr _ => ir
       IrBool _ => ir
@@ -929,10 +1028,12 @@ planExpr fuel ctx ir =
         let
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
         in IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
+      IrRtApp (RtC RtIrAt) [IrStr file, IrInt line, IrInt col, inner] =>
+        IrRtApp (RtC RtIrAt) [IrStr file, IrInt line, IrInt col, planExpr (fuel - 1) ctx inner]
       IrRtApp sym args =>
-        if irStringAllocSym sym then
-          planRtStringAlloc (fuel - 1) ctx sym args
-        else if irStringReadSym sym then
+        if irRuntimeAllocSym sym then
+          planRtAppAlloc (fuel - 1) ctx sym args
+        else if irStringReadSym sym || irArrayReadSym sym then
           let
             argAllow = hasScope ctx.pcScope || ctx.pcDest
             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
@@ -994,39 +1095,34 @@ planExpr fuel ctx ir =
            }
       IrConcatMany parts => planConcatManyAlloc (fuel - 1) ctx parts
 
-planRtStringAlloc : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
-planRtStringAlloc fuel ctx sym args =
+rtAllocPlace : PlanCtx -> (IrAllocPlace, Bool)
+rtAllocPlace ctx =
   let
     inScope = hasScope ctx.pcScope
     region = ctx.pcAllow && inScope
     dest = ctx.pcAllow && not inScope && ctx.pcDest
-    place =
-      if region then
-        IrAllocRegion (scopeIdOf ctx.pcScope)
-      else if dest then
-        IrAllocDestination
-      else
-        IrAllocGcFallback (fallbackReason ctx)
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
+  in if region then
+       (IrAllocRegion (scopeIdOf ctx.pcScope), True)
+     else if dest then
+       (IrAllocDestination, True)
+     else
+       (IrAllocGcFallback (fallbackReason ctx), False)
+
+planRtAppAlloc : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
+planRtAppAlloc fuel ctx sym args =
+  let
+    placeP = rtAllocPlace ctx
+    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
     args2 = map (planExpr fuel ctx2) args
-  in IrAllocPlaced place (IrRtApp sym args2)
+  in IrAllocPlaced (firstOf placeP) (IrRtApp sym args2)
 
 planConcatManyAlloc : Int -> PlanCtx -> List Ir -> Ir
 planConcatManyAlloc fuel ctx parts =
   let
-    inScope = hasScope ctx.pcScope
-    region = ctx.pcAllow && inScope
-    dest = ctx.pcAllow && not inScope && ctx.pcDest
-    place =
-      if region then
-        IrAllocRegion (scopeIdOf ctx.pcScope)
-      else if dest then
-        IrAllocDestination
-      else
-        IrAllocGcFallback (fallbackReason ctx)
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
+    placeP = rtAllocPlace ctx
+    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
     parts2 = map (planExpr fuel ctx2) parts
-  in IrAllocPlaced place (IrConcatMany parts2)
+  in IrAllocPlaced (firstOf placeP) (IrConcatMany parts2)
 
 planAlt : Int -> PlanCtx -> IrAlt -> IrAlt
 planAlt fuel ctx alt =
@@ -1109,21 +1205,19 @@ planApp fuel ctx ir =
                 let head2 = planExpr (fuel - 1) ctx2 head in
                 rebuildApp head2 parts2
          IrRt sym =>
-           if irStringAllocSym sym && length parts == irStringAllocArity sym then
+           if irRuntimeAllocSym sym && length parts == irRuntimeAllocArity sym then
              let
-               inScope = hasScope ctx.pcScope
-               region = ctx.pcAllow && inScope
-               dest = ctx.pcAllow && not inScope && ctx.pcDest
-               place =
-                 if region then
-                   IrAllocRegion (scopeIdOf ctx.pcScope)
-                 else if dest then
-                   IrAllocDestination
-                 else
-                   IrAllocGcFallback (fallbackReason ctx)
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
+               placeP = rtAllocPlace ctx
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
-             in IrAllocPlaced place (rebuildApp head parts2)
+             in IrAllocPlaced (firstOf placeP) (rebuildApp head parts2)
+           else if irStringReadSym sym || irArrayReadSym sym then
+             let
+               argAllow = hasScope ctx.pcScope || ctx.pcDest
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
+               head2 = planExpr (fuel - 1) ctx2 head
+               parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
+             in rebuildApp head2 parts2
            else
              let
                ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride

@@ -810,11 +810,11 @@ callSlotsInstrs label slots =
     (pushStackArgs stackSlots)
     (append (loadArgRegs nativeArgRegs regSlots) (append [ICall label] (if popped == 0 then [] else [(IOp (IBinReg "add" Rsp (OpImm popped)))])))
 
-strAllocFlagSet : Int -> List Instr
-strAllocFlagSet v =
+allocFlagSet : Int -> List Instr
+allocFlagSet v =
   [
     (IOp (IMov (OpReg R10) (OpImm v))),
-    (IOp (IMov (OpRip strAllocRegionFlagLabel) (OpReg R10)))
+    (IOp (IMov (OpRip allocRegionFlagLabel) (OpReg R10)))
   ]
 
 callSlotsInstrsWithFlag : String -> Int -> List Slot -> List Instr
@@ -827,7 +827,7 @@ callSlotsInstrsWithFlag label flagVal slots =
     popped = 8 * k + pad
   in append
     (pushStackArgs stackSlots)
-    (append (loadArgRegs nativeArgRegs regSlots) (append (strAllocFlagSet flagVal) (append [ICall label] (append (strAllocFlagSet 0) (if popped == 0 then [] else [(IOp (IBinReg "add" Rsp (OpImm popped)))])))))
+    (append (loadArgRegs nativeArgRegs regSlots) (append (allocFlagSet flagVal) (append [ICall label] (append (allocFlagSet 0) (if popped == 0 then [] else [(IOp (IBinReg "add" Rsp (OpImm popped)))])))))
 
 -- | 栈参数压栈：逆序（最后一个先压），第 7 个参数最终位于 `[rbp+16]`。
 --   `slots` 已按实参顺序排列（从第 7 个起）。先 `sub rsp, 8` 补对齐空洞（若需要）。
@@ -2628,8 +2628,8 @@ genConcatRest fuel st slot (part :: rest) flagAlloc =
     internal "native codegen fuel exhausted"
   else
     let
-      flagSet = ((if flagAlloc then strAllocFlagSet 1 else []) : List Instr)
-      flagClear = ((if flagAlloc then strAllocFlagSet 0 else []) : List Instr)
+      flagSet = ((if flagAlloc then allocFlagSet 1 else []) : List Instr)
+      flagClear = ((if flagAlloc then allocFlagSet 0 else []) : List Instr)
     in
       nbind
         (genExpr (fuel - 1) st part)
@@ -3581,7 +3581,11 @@ genTmcResult fuel st ctx ir =
       IrNatCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrCtor@{ family, ctor, args, .. } => genTmcCtor (fuel - 1) st ctx family ctor args
       IrAllocPlaced place (IrLam bs spec body) => genPlacedAlloc (fuel - 1) st place (IrLam bs spec body)
-      IrAllocPlaced _ inner => genTmcResult (fuel - 1) st ctx inner
+      IrAllocPlaced place inner =>
+        if Alloc.irRuntimeAllocOp inner then
+          genPlacedAlloc (fuel - 1) st place inner
+        else
+          genTmcResult (fuel - 1) st ctx inner
       IrApp _ _ _ =>
         let
           p = flattenApp ir
@@ -4514,25 +4518,30 @@ genPlacedAlloc fuel st place inner =
           IrAllocGcFallback _ => genConcatMany fuel st parts
           IrAllocStack => internal "string concatenation allocation cannot use stack placement"
           _ => genConcatManyWithFlag fuel st parts
-      IrRtApp sym args =>
-        if Alloc.irStringAllocSym sym then
-          genPlacedRtString fuel st place sym args
+      IrRt sym =>
+        if Alloc.irRuntimeAllocSym sym then
+          genPlacedRtAlloc fuel st place sym []
         else
-          internal "planned runtime allocation does not wrap a string allocation symbol"
+          internal "planned runtime allocation does not wrap an allocating runtime symbol"
+      IrRtApp sym args =>
+        if Alloc.irRuntimeAllocSym sym then
+          genPlacedRtAlloc fuel st place sym args
+        else
+          internal "planned runtime allocation does not wrap an allocating runtime symbol"
       IrApp _ _ _ =>
         case Analysis.flattenApp inner of
           (head, args) =>
             case head of
               IrRt sym =>
-                if Alloc.irStringAllocSym sym then
-                  genPlacedRtString fuel st place sym args
+                if Alloc.irRuntimeAllocSym sym then
+                  genPlacedRtAlloc fuel st place sym args
                 else
-                  internal "planned runtime allocation does not wrap a string allocation symbol"
+                  internal "planned runtime allocation does not wrap an allocating runtime symbol"
               _ => internal "planned application does not wrap a runtime allocation symbol"
       _ => internal "planned allocation does not wrap an allocating operation"
 
-genPlacedRtString : Int -> FGen -> IrAllocPlace -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
-genPlacedRtString fuel st place sym args =
+genPlacedRtAlloc : Int -> FGen -> IrAllocPlace -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
+genPlacedRtAlloc fuel st place sym args =
   case nativeRtTarget sym of
     Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
     Just label =>
@@ -5849,7 +5858,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 9"
+    keyVersion = "native-unit-codegen 10"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -6774,7 +6783,7 @@ arrayFromListFn d =
   in bridgeFn
     "arrayFromList"
     5
-    [(IOp (IMov (OpMem (rawSlot lst)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot n)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot n)))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (rawSlot arr)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpMemX Rdx Rcx 0) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot arr))))]
+    [(IOp (IMov (OpMem (rawSlot lst)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot n)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot n)))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMov (OpMem (rawSlot arr)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpMemX Rdx Rcx 0) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot arr))))]
 
 -- | `arrayToList`：rdi = 数组 -> rax = List（从末元素向前构造 cons）。
 arrayToListFn : NListDesc -> NativeFunc
@@ -6789,7 +6798,7 @@ arrayToListFn d =
   in bridgeFn
     "arrayToList"
     5
-    [(IOp (IMov (OpMem (rawSlot arr)) (OpReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (rawSlot acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMov (OpMem (rawSlot elem)) (OpReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (rawSlot elem)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot acc)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot acc))))]
+    [(IOp (IMov (OpMem (rawSlot arr)) (OpReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMov (OpMem (rawSlot acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMov (OpMem (rawSlot elem)) (OpReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (rawSlot elem)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot acc)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot acc))))]
 
 -- | 内部 helper：rdi = List、rsi = k -> rax = 第 k 个元素（调用方保证 k < 长度）。
 strArgAtFn : NativeFunc

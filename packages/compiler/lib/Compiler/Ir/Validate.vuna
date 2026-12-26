@@ -725,13 +725,18 @@ checkAllocExpr decls scopes fuel ir =
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         checkAllocExpr decls (sid :: scopes) (fuel - 1) body
       IrRtApp sym args =>
-        if Alloc.irStringAllocSym sym then
-          icInternal "unclassified runtime string allocation `${irRtSymText sym}` in planned IR"
+        if Alloc.irRuntimeAllocSym sym then
+          icInternal "unclassified runtime allocation `${irRtSymText sym}` in planned IR"
         else
           checkAllocList decls scopes (fuel - 1) args
+      IrRt sym =>
+        if Alloc.irRuntimeAllocOp ir then
+          icInternal "unclassified runtime allocation `${irRtSymText sym}` in planned IR"
+        else
+          checkAllocList decls scopes (fuel - 1) (irChildren ir)
       IrApp _ _ _ =>
         if Alloc.irRuntimeAllocOp ir then
-          icInternal "unclassified runtime string allocation in planned IR"
+          icInternal "unclassified runtime allocation in planned IR"
         else
           let p = Analysis.flattenApp ir in
           case firstOf p of

@@ -77,12 +77,15 @@ Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可
 递归 / 无作用域或逃逸路径保持显式 GC 回退。字符串运行时构造（`++`、`strFromInt`、`strSubstring`、
 `strShow`、`strPack`、`strConcatMany`、模板展开与多段拼接）同样由分配规划标注放置事实：作用域内
 被消费的临时字符串走迭代 region（调用点设置字符串分配目的地，运行时 `str_alloc` 选择 region 分配），
-逃逸 / 无作用域路径保持显式 `GcFallback`。带捕获的闭包环境（有参数且自由变量非空的 `IrLam` 作为值）
-同样由分配规划标注放置事实：作用域内被立即消费且不逃逸的闭包环境走迭代 region，无捕获静态闭包与
-饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式 `GcFallback`。规划后校验器要求每个
-普通分配点、运行时字符串构造操作与带捕获闭包恰有一个事实、region 事实引用包围它的作用域、目的地
-分配只出现在定义体且调用点在作用域内；数组运行时分配不在此切片内，保持运行时分配。native 代码生成
-只消费闭包环境放置事实，不在 codegen 重新决定分配。函数级 region / 分配摘要（结果目的地、参数共享、
+逃逸 / 无作用域路径保持显式 `GcFallback`。数组运行时构造（`arrayEmpty`、`arraySet`、`arrayInsertAt`、
+`arrayRemoveAt`、`arrayMake`、`arrayFromList`、`arrayToList` 与 `dynToArray`）同样由分配规划标注放置
+事实：作用域内被消费的临时数组与桥接列表走迭代 region（调用点设置共享的运行时分配目的地，运行时经
+`alloc_scoped` 选择 region / GC），逃逸 / 无作用域路径保持显式 `GcFallback`。带捕获的闭包环境（有参数
+且自由变量非空的 `IrLam` 作为值）同样由分配规划标注放置事实：作用域内被立即消费且不逃逸的闭包环境
+走迭代 region，无捕获静态闭包与饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式
+`GcFallback`。规划后校验器要求每个普通分配点、运行时字符串 / 数组构造操作与带捕获闭包恰有一个事实、
+region 事实引用包围它的作用域、目的地分配只出现在定义体且调用点在作用域内。native 代码生成只消费
+放置事实（构造子、闭包环境与运行时构造），不在 codegen 重新决定分配。函数级 region / 分配摘要（结果目的地、参数共享、
 region 约束与分配类别）作为编译期元数据随模块接口保存，参与接口哈希、接口 codec 与 native 模块缓存 key
 （版本段同步换代）；跨包已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，
 不静默退回 GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /

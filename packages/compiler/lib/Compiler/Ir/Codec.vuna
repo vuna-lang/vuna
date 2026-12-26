@@ -117,6 +117,7 @@ data IrAllocClassTag : Type where
   IrAllocClassTagConstructor : IrAllocClassTag
   IrAllocClassTagClosureEnv : IrAllocClassTag
   IrAllocClassTagRuntimeString : IrAllocClassTag
+  IrAllocClassTagRuntimeArray : IrAllocClassTag
 deriving (Eq, Enumerate)
 
 irAllocClassTags : List IrAllocClassTag
@@ -678,6 +679,7 @@ encAllocClass fuel cls acc =
       IrAllocClassConstructor => B.encTagAt irAllocClassTags IrAllocClassTagConstructor acc
       IrAllocClassClosureEnv => B.encTagAt irAllocClassTags IrAllocClassTagClosureEnv acc
       IrAllocClassRuntimeString => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeString acc
+      IrAllocClassRuntimeArray => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeArray acc
 
 decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
 decAllocClass fuel c =
@@ -691,7 +693,8 @@ decAllocClass fuel c =
           case ctag of
             IrAllocClassTagConstructor => Just (IrAllocClassConstructor, c1)
             IrAllocClassTagClosureEnv => Just (IrAllocClassClosureEnv, c1)
-            IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1))
+            IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1)
+            IrAllocClassTagRuntimeArray => Just (IrAllocClassRuntimeArray, c1))
 
 encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
 encAllocFunctionSummary fuel s acc =

@@ -267,7 +267,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 1
+allocSummaryVersion = 2
 
 export data IrAllocResultSummary(..) : Type where
   IrAllocResultConstructed : IrAllocResultSummary
@@ -281,6 +281,7 @@ export data IrAllocClass(..) : Type where
   IrAllocClassConstructor : IrAllocClass
   IrAllocClassClosureEnv : IrAllocClass
   IrAllocClassRuntimeString : IrAllocClass
+  IrAllocClassRuntimeArray : IrAllocClass
 
 export record IrAllocFunctionSummary(..) where
   iafsName : String
@@ -289,7 +290,7 @@ export record IrAllocFunctionSummary(..) where
   -- | 返回结果构造表达式可能直接引用的运行时参数下标（升序）。
   iafsParamSharing : List Int
   iafsRegionConstraint : IrAllocRegionConstraint
-  -- | 函数体内出现的分配类别（按构造子声明序去重）。
+  -- | 函数体内出现的分配类别（按声明序去重；覆盖构造子、闭包环境与运行时字符串 / 数组）。
   iafsAllocClasses : List IrAllocClass
 
 export record IrAllocModuleSummary(..) where
