@@ -50,6 +50,7 @@ tmcProbe fuel self tail dest ir =
       IrCast _ _ inner => tmcProbe (fuel - 1) self tail dest inner
       IrApp _ _ _ => tmcApp (fuel - 1) self tail dest ir
       IrCtor@{ args, .. } => tmcCtorArgs (fuel - 1) self (tail || dest) args
+      IrAllocPlaced _ inner => tmcProbe (fuel - 1) self tail dest inner
       IrProj@{ base, .. } => tmcProbe (fuel - 1) self False False base
       IrRecUpd@{ base, fields, .. } => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False base) $ tmcFields (fuel - 1) self $ map (\f => secondOf f) fields
       IrRtApp _ args => tmcEach (fuel - 1) self (map (\a => tmcProbe (fuel - 1) self False False a) args)

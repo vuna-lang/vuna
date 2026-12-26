@@ -220,6 +220,7 @@ walk decls defs env ir =
         IrVar _ => rpEmpty
         IrGlobal _ => rpEmpty
         IrCtor@{ .. } => rpEmpty
+        IrAllocPlaced _ _ => rpEmpty
         IrProj@{ .. } => rpEmpty
         IrRecUpd@{ .. } => rpEmpty
         IrRt _ => rpEmpty
@@ -249,6 +250,7 @@ kidsOf : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
 kidsOf decls defs env (IrVar _) = rpEmpty
 kidsOf decls defs env (IrGlobal _) = rpEmpty
 kidsOf decls defs env (IrCtor@{ args, .. }) = walkList decls defs env args
+kidsOf decls defs env (IrAllocPlaced _ inner) = walk decls defs env inner
 kidsOf decls defs env (IrProj@{ base, .. }) = walk decls defs env base
 kidsOf decls defs env (IrRecUpd@{ base, fields, .. }) =
   rpAdd (walk decls defs env base) (walkFields decls defs env fields)

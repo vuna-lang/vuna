@@ -69,6 +69,12 @@ Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可
 读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC 堆原语。活跃 region `[regionBase, regionTop)` 与活跃
 栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按
 句柄标记跳过堆写屏障；栈槽与 region 随作用域 / 帧释放。
+普通 record / data / list 构造子分配在 native 优化之后、代码生成之前由共享 IR 分配规划显式标注
+放置事实：栈、带作用域身份的迭代 region，或带原因（无作用域 / 逃逸 / 未知被调 / 暂不支持形状）
+的 GC 回退；只有作用域内生命周期可证明不逃逸的构造点进入 region，native 代码生成只消费事实而
+不重新推断。规划后校验器要求每个普通分配点恰有一个事实、region 事实引用包围它的作用域；字符串 /
+闭包 / 数组运行时分配不在此切片内，保持运行时分配。region 检查点重置复用现有作用域退出与
+handler abort / fiber 快照路径。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /

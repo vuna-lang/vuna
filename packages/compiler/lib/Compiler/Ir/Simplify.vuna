@@ -68,6 +68,8 @@ simplifyChildren recs fuel (IrBool b) = IrBool b
 simplifyChildren recs fuel (IrFloatLit s) = IrFloatLit s
 simplifyChildren recs fuel (IrCtor@{ family = fam, ctor, tys, args }) =
   IrCtor@{ family = fam, ctor, tys, args = simplifyList recs fuel args }
+simplifyChildren recs fuel (IrAllocPlaced place inner) =
+  IrAllocPlaced place (simplify recs fuel inner)
 simplifyChildren recs fuel (IrProj@{ base, family = fam, field, resTy = ty }) =
   IrProj@{ base = simplify recs fuel base, family = fam, field, resTy = ty }
 simplifyChildren recs fuel (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
@@ -138,6 +140,7 @@ rewrite recs (IrStr _) = Nothing
 rewrite recs (IrBool _) = Nothing
 rewrite recs (IrFloatLit _) = Nothing
 rewrite recs (IrCtor@{ .. }) = Nothing
+rewrite recs (IrAllocPlaced _ _) = Nothing
 rewrite recs (IrProj@{ .. }) = Nothing
 rewrite recs (IrRecUpd@{ .. }) = Nothing
 -- | 字面量路由键：`effectId "Foo"` → 常量（与 lowering 的派发 id 同一算法）。
@@ -294,6 +297,7 @@ subst b repl (IrStr s) = IrStr s
 subst b repl (IrBool v) = IrBool v
 subst b repl (IrFloatLit s) = IrFloatLit s
 subst b repl (IrCtor@{ family = fam, ctor, tys, args }) = IrCtor@{ family = fam, ctor, tys, args = substList b repl args }
+subst b repl (IrAllocPlaced place inner) = IrAllocPlaced place (subst b repl inner)
 subst b repl (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ base = subst b repl base, family = fam, field, resTy = ty }
 subst b repl (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = subst b repl base, family = fam, fields = substFields b repl fields, resTy = ty }
@@ -351,6 +355,7 @@ usesBinder b (IrStr _) = 0
 usesBinder b (IrBool _) = 0
 usesBinder b (IrFloatLit _) = 0
 usesBinder b (IrCtor@{ args, .. }) = usesBinderList b args
+usesBinder b (IrAllocPlaced _ inner) = usesBinder b inner
 usesBinder b (IrProj@{ base, .. }) = usesBinder b base
 usesBinder b (IrRecUpd@{ base, fields, .. }) = usesBinder b base + usesBinderFields b fields
 usesBinder b (IrRtApp _ args) = usesBinderList b args
@@ -407,6 +412,7 @@ isTotal ir =
   else
     case ir of
       IrCtor@{ args, .. } => allTotal args
+      IrAllocPlaced _ inner => isTotal inner
       IrProj@{ base, .. } => isTotal base
       IrCast _ _ inner => isTotal inner
       IrVar _ => False

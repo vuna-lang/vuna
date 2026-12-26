@@ -69,10 +69,30 @@ data IrTag : Type where
   IrTagCase : IrTag
   IrTagNatCase : IrTag
   IrTagConcatMany : IrTag
+  IrTagAllocPlaced : IrTag
 deriving (Eq, Enumerate)
 
 irTags : List IrTag
 irTags = allValues
+
+data IrAllocPlaceTag : Type where
+  IrAllocPlaceTagStack : IrAllocPlaceTag
+  IrAllocPlaceTagRegion : IrAllocPlaceTag
+  IrAllocPlaceTagGc : IrAllocPlaceTag
+deriving (Eq, Enumerate)
+
+irAllocPlaceTags : List IrAllocPlaceTag
+irAllocPlaceTags = allValues
+
+data IrAllocFallbackTag : Type where
+  IrAllocGcTagNoScope : IrAllocFallbackTag
+  IrAllocGcTagEscapes : IrAllocFallbackTag
+  IrAllocGcTagUnknown : IrAllocFallbackTag
+  IrAllocGcTagUnsupported : IrAllocFallbackTag
+deriving (Eq, Enumerate)
+
+irAllocFallbackTags : List IrAllocFallbackTag
+irAllocFallbackTags = allValues
 
 data IrTyDeclTag : Type where
   IrTyDeclTagVariant : IrTyDeclTag
@@ -407,6 +427,8 @@ encIrCases fuel (IrCtor@{ family = fam, ctor = ctor, tys = tys, args = args }) a
     irTags
     IrTagCtor
     (B.encStr fam $ B.encStr ctor $ B.encMaybe (encIrTys (fuel - 1)) tys $ encIrs (fuel - 1) args acc)
+encIrCases fuel (IrAllocPlaced place inner) acc =
+  B.encTagAt irTags IrTagAllocPlaced (encAllocPlace (fuel - 1) place (encIr (fuel - 1) inner acc))
 encIrCases fuel (IrProj@{ base = base, family = fam, field = field, resTy = resTy }) acc =
   B.encTagAt irTags IrTagProj $ encIr (fuel - 1) base $ B.encStr fam $ B.encStr field $ encIrTyM (fuel - 1) resTy acc
 encIrCases fuel (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = resTy }) acc =
@@ -443,6 +465,27 @@ encIrCases fuel (IrNatCase@{ scrut = scrut, fresh = fresh, zero = zero, succ = s
     IrTagNatCase
     (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTagAt irTags IrTagConcatMany (encIrs (fuel - 1) parts acc)
+
+encAllocPlace : Int -> IrAllocPlace -> List String -> List String
+encAllocPlace fuel place acc =
+  if fuel <= 0 then
+    acc
+  else
+    case place of
+      IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
+      IrAllocRegion sid => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (B.encInt sid acc)
+      IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
+
+encAllocFallback : Int -> IrAllocFallbackReason -> List String -> List String
+encAllocFallback fuel reason acc =
+  if fuel <= 0 then
+    acc
+  else
+    case reason of
+      IrGcNoScope => B.encTagAt irAllocFallbackTags IrAllocGcTagNoScope acc
+      IrGcEscapesScope => B.encTagAt irAllocFallbackTags IrAllocGcTagEscapes acc
+      IrGcUnknownCallee => B.encTagAt irAllocFallbackTags IrAllocGcTagUnknown acc
+      IrGcUnsupportedShape => B.encTagAt irAllocFallbackTags IrAllocGcTagUnsupported acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -492,6 +535,7 @@ decIrTag IrTagIf fuel c = decIrIf fuel c
 decIrTag IrTagCase fuel c = decIrCase fuel c
 decIrTag IrTagNatCase fuel c = decIrNatCase fuel c
 decIrTag IrTagConcatMany fuel c = decIrConcat fuel c
+decIrTag IrTagAllocPlaced fuel c = decIrAllocPlaced fuel c
 
 decIrVar : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrVar fuel c = B.thenPair (decBinder fuel c) (\b, c1 => Just (IrVar b, c1))
@@ -512,6 +556,41 @@ decIrCtor2 fuel c fam ctor =
 decIrCtor3 : Int -> B.Cur -> String -> String -> Maybe (List IrTy) -> Maybe (Ir, B.Cur)
 decIrCtor3 fuel c fam ctor tys =
   B.thenPair (decIrs fuel c) (\args, c1 => Just (IrCtor@{ family = fam, ctor = ctor, tys = tys, args = args }, c1))
+
+decAllocPlace : Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur)
+decAllocPlace fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irAllocPlaceTags tag of
+      Nothing => Nothing
+      Just ptag => decAllocPlaceTag ptag (fuel - 1) c1)
+
+decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur)
+decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
+decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
+  B.thenPair (B.decInt fuel c) (\sid, c1 => Just (IrAllocRegion sid, c1))
+decAllocPlaceTag IrAllocPlaceTagGc fuel c =
+  B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
+
+decAllocFallback : Int -> B.Cur -> Maybe (IrAllocFallbackReason, B.Cur)
+decAllocFallback fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irAllocFallbackTags tag of
+      Nothing => Nothing
+      Just ftag => decAllocFallbackTag ftag (fuel - 1) c1)
+
+decAllocFallbackTag : IrAllocFallbackTag -> Int -> B.Cur -> Maybe (IrAllocFallbackReason, B.Cur)
+decAllocFallbackTag IrAllocGcTagNoScope _ c = Just (IrGcNoScope, c)
+decAllocFallbackTag IrAllocGcTagEscapes _ c = Just (IrGcEscapesScope, c)
+decAllocFallbackTag IrAllocGcTagUnknown _ c = Just (IrGcUnknownCallee, c)
+decAllocFallbackTag IrAllocGcTagUnsupported _ c = Just (IrGcUnsupportedShape, c)
+
+decIrAllocPlaced : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrAllocPlaced fuel c =
+  B.thenPair (decAllocPlace fuel c) (\place, c1 => B.thenPair (decIr fuel c1) (\inner, c2 => Just (IrAllocPlaced place inner, c2)))
 
 decIrProj : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrProj fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrProj1 fuel c1 base)

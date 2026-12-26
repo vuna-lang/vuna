@@ -27,6 +27,7 @@ dispatch fuel e =
       IrBool _ => e
       IrFloatLit _ => e
       IrCtor@{ family = f, ctor = c, tys = ty, args } => IrCtor@{ family = f, ctor = c, tys = ty, args = dispatchList (fuel - 1) args }
+      IrAllocPlaced place inner => IrAllocPlaced place (dispatch (fuel - 1) inner)
       IrProj@{ base, family = f, field, resTy = ty } => IrProj@{ base = dispatch (fuel - 1) base, family = f, field, resTy = ty }
       IrRecUpd@{ base, family = f, fields, resTy = ty } => IrRecUpd@{ base = dispatch (fuel - 1) base, family = f, fields = dispatchFields (fuel - 1) fields, resTy = ty }
       IrApp ty f a => IrApp ty (dispatch (fuel - 1) f) (dispatch (fuel - 1) a)

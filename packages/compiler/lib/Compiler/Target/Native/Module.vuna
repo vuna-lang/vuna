@@ -41,6 +41,8 @@ import Compiler.Ir.Simplify as Simplify
 import Compiler.Ir.FamilyShape as Layout
 import Compiler.Ir.Layout as ElemLayout
 import Compiler.Ir.Alias as Alias
+import Compiler.Ir.Alloc as Alloc
+import Compiler.Ir.Validate as Validate
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Audit
 import Compiler.Target.Native.Devirt as Devirt
@@ -1340,6 +1342,7 @@ knownCalleeFuel fuel defs known ir =
       IrCase@{ .. } => Nothing
       IrNatCase@{ .. } => Nothing
       IrConcatMany _ => Nothing
+      IrAllocPlaced _ _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -1395,6 +1398,7 @@ globalCallee fuel defs name =
                 IrCase@{ .. } => Nothing
                 IrNatCase@{ .. } => Nothing
                 IrConcatMany _ => Nothing
+                IrAllocPlaced _ _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -1726,6 +1730,7 @@ floatTree st (x :: rest) ir =
     IrCase@{ .. } => Nothing
     IrNatCase@{ .. } => Nothing
     IrConcatMany _ => Nothing
+    IrAllocPlaced _ _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
 floatTreeBin st pool sym [a, b] =
@@ -3096,6 +3101,7 @@ heapGroupNonTailGo fuel names members inTail ir =
       IrRecUpd@{ base, fields, .. } => heapGroupNonTailGo (fuel - 1) names members False base || heapGroupNonTailAny (fuel - 1) names members (map secondOf fields)
       IrRtApp _ args => heapGroupNonTailAny (fuel - 1) names members args
       IrConcatMany parts => heapGroupNonTailAny (fuel - 1) names members parts
+      IrAllocPlaced _ inner => heapGroupNonTailGo (fuel - 1) names members False inner
 
 heapGroupNonTailAny : Int -> List String -> List (String, Int) -> List Ir -> Bool
 heapGroupNonTailAny fuel names members xs =
@@ -3543,6 +3549,7 @@ genTmcResult fuel st ctx ir =
       IrCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrNatCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrCtor@{ family, ctor, args, .. } => genTmcCtor (fuel - 1) st ctx family ctor args
+      IrAllocPlaced _ inner => genTmcResult (fuel - 1) st ctx inner
       IrApp _ _ _ =>
         let
           p = flattenApp ir
@@ -3843,7 +3850,8 @@ genExprCore fuel st isTail ir =
                                   )
                             )
                       )
-      IrCtor@{ family, ctor, args, .. } => genCtor (fuel - 1) st family ctor args
+      IrCtor@{ family, ctor, args, .. } => genCtor (fuel - 1) st (IrAllocGcFallback IrGcUnsupportedShape) family ctor args
+      IrAllocPlaced place inner => genPlacedAlloc (fuel - 1) st place inner
       IrProj@{ base, family, field, .. } => genProj (fuel - 1) st base family field
       IrRecUpd@{ base, family, fields, .. } => genRecUpd (fuel - 1) st base family fields
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
@@ -3856,9 +3864,11 @@ genExprCore fuel st isTail ir =
           mark = markSlotScope st
           heapMode = heapActive st
           hasStack = StRegion.irHasStackAlloc body && not heapMode
-          bodySt = if hasStack then { st | fgStackScopeDepth = st.fgStackScopeDepth + 1 } else st
+          hasRegion = Alloc.irHasRegionAlloc body && not heapMode
+          needsRegion = (StRegion.irHasStackDyn body || hasRegion) && not heapMode
+          bodySt = if hasStack || hasRegion then { st | fgStackScopeDepth = st.fgStackScopeDepth + 1 } else st
           genBody =
-            if StRegion.irHasStackDyn body && not heapMode then
+            if needsRegion then
               genRegionScope (fuel - 1) bodySt body
             else
               genExprAt (fuel - 1) bodySt isTail body
@@ -4014,6 +4024,7 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
+          IrAllocPlaced _ _ => genApplyHead (fuel - 1) st isTail head args
           IrProj@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
@@ -4242,6 +4253,7 @@ binderRefsChildren (IrNatCase@{ scrut, zero, succ, catch, .. }) =
     (binderRefsOf scrut)
     (append (binderRefsAlt zero) $ append (binderRefsAlt succ) $ binderRefsAlt catch)
 binderRefsChildren (IrConcatMany parts) = binderRefsList parts
+binderRefsChildren (IrAllocPlaced _ inner) = binderRefsOf inner
 binderRefsChildren _ = []
 
 binderRefsList : List Ir -> List Int
@@ -4453,6 +4465,57 @@ tailZero slots payload =
 -- | 分配 `slots` 个 8 字节槽的对象；返回 (分配指令, 对象槽)。
 --   16 / 32 字节类走共享的专用叶子（`alloc16` / `alloc32`）：检查、空闲链与 bump
 --   只发射一次；其余尺寸类仍直接 `alloc_fast`（再落回 `alloc`）。
+genPlacedAlloc : Int -> FGen -> IrAllocPlace -> Ir -> NRes (List Instr, FGen)
+genPlacedAlloc fuel st place inner =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    case inner of
+      IrCtor@{ family, ctor, args, .. } => genCtor fuel st place family ctor args
+      _ => internal "planned allocation does not wrap a constructor"
+
+genAllocWithPlace : FGen -> Int -> IrAllocPlace -> (List Instr, Slot, FGen)
+genAllocWithPlace st slots place =
+  case place of
+    IrAllocRegion _ =>
+      let
+        slotP = freshSlot st
+        obj = firstOf slotP
+        st1 = secondOf slotP
+        payload = ElemLayout.irWordBytes * slots
+        instrs : List Instr
+        instrs =
+          [
+            (IOp (IMov (OpReg Rdi) (OpImm payload))),
+            ICall (nativeRtLabel "st_region_alloc"),
+            (IOp (IMov (OpMem $ slotMem obj) (OpReg Rax)))
+          ]
+      in (instrs, obj, st1)
+    IrAllocStack =>
+      let
+        slotP = freshSlot st
+        obj = firstOf slotP
+        st1 = secondOf slotP
+      in if slots <= 0 then
+           ([(IOp (IMov (OpMem $ slotMem obj) (OpImm 0)))], obj, st1)
+         else
+           let
+             bp = allocStackSlots slots NClsPtr st1
+             bs = firstOf bp
+           in case lastSlotOf bs of
+                Nothing => genAlloc st slots
+                Just baseSlot =>
+                  let
+                    st2 = pinSlots bs (pinSlots [obj] (secondOf bp))
+                    instrs : List Instr
+                    instrs =
+                      [
+                        (IOp (ILeaMem Rax Rbp (slotOff baseSlot))),
+                        (IOp (IMov (OpMem $ slotMem obj) (OpReg Rax)))
+                      ]
+                  in (instrs, obj, st2)
+    IrAllocGcFallback _ => genAlloc st slots
+
 genAlloc : FGen -> Int -> (List Instr, Slot, FGen)
 genAlloc st slots =
   let
@@ -4496,8 +4559,8 @@ zeroFieldTagZero st family ctor =
 
 -- | 变体构造：纯枚举（判据 `Ir.FamilyShape.irCtorsAllNullary`，与共享布局同源）直接发
 --   立即数 tag，不分配对象，case 直接比较 scrutinee；其余分配 `1 + arity` 槽并写 tag/字段。
-genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
-genCtor fuel st family ctor args =
+genCtor : Int -> FGen -> IrAllocPlace -> String -> String -> List Ir -> NRes (List Instr, FGen)
+genCtor fuel st place family ctor args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -4515,12 +4578,12 @@ genCtor fuel st family ctor args =
         else if zeroFieldTagZero st family ctor then
           NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
         else
-          genCtorGo fuel st ctors ctor args
-      Just (IrRecordDecl@{ fields = flds, .. }) => genRecord fuel st family flds args
+          genCtorGo fuel st place ctors ctor args
+      Just (IrRecordDecl@{ fields = flds, .. }) => genRecord fuel st place family flds args
       _ => internal "constructor `${ctor}` has no runtime family: ${family}"
 
-genCtorGo : Int -> FGen -> List (String, List IrTy) -> String -> List Ir -> NRes (List Instr, FGen)
-genCtorGo fuel st ctors ctor args =
+genCtorGo : Int -> FGen -> IrAllocPlace -> List (String, List IrTy) -> String -> List Ir -> NRes (List Instr, FGen)
+genCtorGo fuel st place ctors ctor args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -4529,35 +4592,35 @@ genCtorGo fuel st ctors ctor args =
       Just tag =>
         case Layout.irCtorArityIn ctors ctor of
           Nothing => internal "unknown constructor in native codegen: ${ctor}"
-          Just n => if listLengthI args /= n then internal "constructor `${ctor}` applied to the wrong number of arguments" else nbind (genArgs (fuel - 1) st args) (\p => genCtorFinish n tag p)
+          Just n => if listLengthI args /= n then internal "constructor `${ctor}` applied to the wrong number of arguments" else nbind (genArgs (fuel - 1) st args) (\p => genCtorFinish place n tag p)
 
 -- | 纯指令拼装（不再递归进 genExpr）：分配 + 写 tag + 写字段。
 --   对象按**本构造子自己的 arity** 分配，不按族最大值补齐：`case` 臂按 binder 序
 --   （tag 之后从 1 起）读字段，与分配形状逐位一致；按族最大 arity 补齐会让每个构造子
 --   都付族里最长那一个的字节数。
-genCtorFinish : Int -> Int -> (List Instr, List Slot, FGen) -> NRes (List Instr, FGen)
-genCtorFinish n tag p =
+genCtorFinish : IrAllocPlace -> Int -> Int -> (List Instr, List Slot, FGen) -> NRes (List Instr, FGen)
+genCtorFinish place n tag p =
   let
     (pInstrs, pSlots, st) = p
-    (allocIns, obj, st2) = genAlloc st (ElemLayout.irBoxedVariantWords n)
+    (allocIns, obj, st2) = genAllocWithPlace st (ElemLayout.irBoxedVariantWords n) place
     body = cat [pInstrs, allocIns, setObjImm obj ElemLayout.irBoxedVariantTagOffset tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, getLocal obj]
   in NOk (body, st2)
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
-genRecord : Int -> FGen -> String -> List (Int, String) -> List Ir -> NRes (List Instr, FGen)
-genRecord fuel st family flds args =
+genRecord : Int -> FGen -> IrAllocPlace -> String -> List (Int, String) -> List Ir -> NRes (List Instr, FGen)
+genRecord fuel st place family flds args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else if listLengthI args /= listLengthI flds then
     internal "record `${family}` constructed with the wrong number of fields"
   else
-    nbind (genArgs (fuel - 1) st args) (\p => genRecordFinish p flds)
+    nbind (genArgs (fuel - 1) st args) (\p => genRecordFinish place p flds)
 
-genRecordFinish : (List Instr, List Slot, FGen) -> List (Int, String) -> NRes (List Instr, FGen)
-genRecordFinish p flds =
+genRecordFinish : IrAllocPlace -> (List Instr, List Slot, FGen) -> List (Int, String) -> NRes (List Instr, FGen)
+genRecordFinish place p flds =
   let
     (pInstrs, slots, st) = p
-    (allocIns, obj, st2) = genAlloc st (ElemLayout.irBoxedRecordWords (listLengthI flds))
+    (allocIns, obj, st2) = genAllocWithPlace st (ElemLayout.irBoxedRecordWords (listLengthI flds)) place
     body = cat [pInstrs, allocIns, storeSlotFields obj ElemLayout.irBoxedRecordFieldsStart slots, getLocal obj]
   in NOk (body, st2)
 
@@ -5127,6 +5190,8 @@ resolveAliasStep fuel defs (IrNatCase@{ scrut, fresh, zero = z, succ = s0, catch
   }
 resolveAliasStep fuel defs (IrConcatMany parts) =
   IrConcatMany (map (resolveAliasIn fuel defs) parts)
+resolveAliasStep fuel defs (IrAllocPlaced place inner) =
+  IrAllocPlaced place (resolveAliasIn fuel defs inner)
 resolveAliasStep _ _ ir = ir
 
 resolveAlt : Int -> HashMap String IrDef -> IrAlt -> IrAlt
@@ -5905,6 +5970,7 @@ irMayAllocate : Ir -> Bool
 irMayAllocate (IrCtor@{ .. }) = True
 irMayAllocate (IrRecUpd@{ .. }) = True
 irMayAllocate (IrConcatMany _) = True
+irMayAllocate (IrAllocPlaced _ _) = True
 irMayAllocate (IrLam _ _ _) = True
 irMayAllocate (IrRt sym) = rtMayAllocate sym
 irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args
@@ -7363,32 +7429,36 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                                 Nothing => (endSt0, ([] : List (PassSpec, List IrDef)))
                                 Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
                       endSt = firstOf pipeline
-                      finalDefs = endSt.nsDefs
-                      stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
+                      plannedDefs = Alloc.planAllocations unit0.irUnitTyDecls endSt.nsDefs
+                      finalDefs = plannedDefs
+                      stages = append ((PassTable.nativeDirect, direct0) :: secondOf pipeline) [(PassTable.nativeAllocPlan, plannedDefs)]
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
-                    in case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
-                          Err msg => NativePreparedRejected (NativeUnsupported msg)
-                          Ok _ =>
-                            case dump of
-                              Just name =>
-                                case stageDefs name stages of
-                                  Just ds => NativePreparedDump ds
-                                  Nothing => NativePreparedRejected $ NativeUnsupported "unknown pass: ${name}"
-                              Nothing =>
-                                NativePreparedReady
-                                  (NativePrepared
-                                    finalDefs
-                                    endSt.nsOrder
-                                    endSt.nsAllocs
-                                    (append endSt.nsAccNames endSt.nsRecNames)
-                                    pfacts
-                                    mainName
-                                    (irDefUnit mainDef)
-                                    show
-                                    unit0.irUnitTyDecls
-                                    (irProgSharedOf program).irSharedListFam)
+                    in case Validate.validateAllocationPlan unit0.irUnitTyDecls plannedDefs of
+                         ErrC _ => NativePreparedRejected (NativeUnsupported "invalid allocation plan")
+                         OkC _ =>
+                           case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
+                             Err msg => NativePreparedRejected (NativeUnsupported msg)
+                             Ok _ =>
+                               case dump of
+                                 Just name =>
+                                   case stageDefs name stages of
+                                     Just ds => NativePreparedDump ds
+                                     Nothing => NativePreparedRejected $ NativeUnsupported "unknown pass: ${name}"
+                                 Nothing =>
+                                   NativePreparedReady
+                                     (NativePrepared
+                                       finalDefs
+                                       endSt.nsOrder
+                                       endSt.nsAllocs
+                                       (append endSt.nsAccNames endSt.nsRecNames)
+                                       pfacts
+                                       mainName
+                                       (irDefUnit mainDef)
+                                       show
+                                       unit0.irUnitTyDecls
+                                       (irProgSharedOf program).irSharedListFam)
 
 -- | 代码生成阶段：只持有最终 IR 与摘要，不再引用准备阶段的旧快照。
 finishNativeProgram : LangNames -> String -> List (String, NativeUnitCache) -> NativePrepared -> Bool -> NativeBuildResult

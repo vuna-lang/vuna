@@ -198,6 +198,10 @@ devirtKids dictFams tbl recs fuel depth (IrConcatMany xs) =
   let
     p = devirtList dictFams tbl recs fuel depth xs
   in (IrConcatMany (firstOf p), secondOf p)
+devirtKids dictFams tbl recs fuel depth (IrAllocPlaced place inner) =
+  let
+    p = devirtIr dictFams tbl recs fuel depth inner
+  in (IrAllocPlaced place (firstOf p), secondOf p)
 devirtKids _ _ _ _ _ (IrVar b) = (IrVar b, False)
 devirtKids _ _ _ _ _ (IrGlobal n) = (IrGlobal n, False)
 devirtKids _ _ _ _ _ (IrRt sym) = (IrRt sym, False)
@@ -342,6 +346,7 @@ isValueIr ir =
       IrGlobal _ => True
       IrCast _ _ inner => isValueIr inner
       IrCtor@{ args, .. } => allValueIr args
+      IrAllocPlaced _ inner => isValueIr inner
       IrProj@{ base, .. } => isValueIr base
       -- 不是已知的纯值形状：保守判为非值。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -376,6 +381,7 @@ substOne b repl (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = 
 substOne b repl (IrRtApp sym args) = IrRtApp sym (map (\x => substOne b repl x) args)
 substOne b repl (IrCast from to inner) = IrCast from to (substOne b repl inner)
 substOne b repl (IrConcatMany parts) = IrConcatMany (map (\x => substOne b repl x) parts)
+substOne b repl (IrAllocPlaced place inner) = IrAllocPlaced place (substOne b repl inner)
 substOne _ _ other = other
 
 substAltOne : IrBinder -> Ir -> IrAlt -> IrAlt
@@ -401,6 +407,7 @@ usesBinderValue b (IrCase@{ scrut = sc, alts = alts, .. }) = usesBinderValue b s
 usesBinderValue b (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. }) =
   usesBinderValue b sc + (usesAltMValue b z + (usesAltMValue b su + usesAltMValue b ca))
 usesBinderValue b (IrConcatMany xs) = usesListValue b xs
+usesBinderValue b (IrAllocPlaced _ inner) = usesBinderValue b inner
 usesBinderValue _ (IrGlobal _) = 0
 usesBinderValue _ (IrRt _) = 0
 usesBinderValue _ (IrInt _) = 0

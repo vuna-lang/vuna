@@ -44,6 +44,7 @@ freeVarsIn env (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
     (freeVarsIn env scrut)
     (append (freeVarsAltMaybe env z) $ append (freeVarsAltMaybe env s) $ freeVarsAltMaybe env c)
 freeVarsIn env (IrCtor@{ args, .. }) = concatMap (freeVarsIn env) args
+freeVarsIn env (IrAllocPlaced _ inner) = freeVarsIn env inner
 freeVarsIn env (IrProj@{ base, .. }) = freeVarsIn env base
 freeVarsIn env (IrRecUpd@{ base, fields, .. }) =
   append (freeVarsIn env base) (concatMap (freeVarsField env) fields)
@@ -88,6 +89,7 @@ irKeyBody (IrVar b) = "v" ++ binderKey b
 irKeyBody (IrGlobal n) = "g" ++ wrapKey n
 irKeyBody (IrCtor@{ family = fam, ctor, tys = ty, args }) =
   "c" ++ wrapKey fam ++ wrapKey ctor ++ tyListKey ty ++ irsKey args
+irKeyBody (IrAllocPlaced place inner) = "A" ++ placeKey place ++ irKey inner
 irKeyBody (IrProj@{ base, family = fam, field, resTy = ty }) = "j" ++ irKey base ++ wrapKey fam ++ wrapKey field ++ tyKey ty
 irKeyBody (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   "u" ++ irKey base ++ wrapKey fam ++ fieldsKey fields ++ tyKey ty
@@ -109,6 +111,21 @@ irKeyBody (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
   "N"
     ++ irKey scrut ++ wrapKey (strFromInt fresh) ++ altMaybeKey z ++ altMaybeKey s ++ altMaybeKey c
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
+
+placeKey : IrAllocPlace -> String
+placeKey place =
+  case place of
+    IrAllocStack => "S"
+    IrAllocRegion sid => "R" ++ wrapKey (strFromInt sid)
+    IrAllocGcFallback reason => "G" ++ fallbackKey reason
+
+fallbackKey : IrAllocFallbackReason -> String
+fallbackKey reason =
+  case reason of
+    IrGcNoScope => "n"
+    IrGcEscapesScope => "e"
+    IrGcUnknownCallee => "u"
+    IrGcUnsupportedShape => "s"
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
 irsKey [] = "0"
@@ -198,6 +215,7 @@ fnKeyOf tbl ir =
     -- lambda 自己的形参是绑定的：自由变量要看体里引用了**外层**哪些 binder。
     IrVar _ => Nothing
     IrCtor@{ .. } => Nothing
+    IrAllocPlaced _ _ => Nothing
     IrProj@{ .. } => Nothing
     IrRecUpd@{ .. } => Nothing
     IrRtApp _ _ => Nothing
@@ -338,6 +356,7 @@ substIr id repl (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
 substIr id repl (IrRtApp sym args) = IrRtApp sym (map (\x => substIr id repl x) args)
 substIr id repl (IrCast from to inner) = IrCast from to (substIr id repl inner)
 substIr id repl (IrConcatMany parts) = IrConcatMany (map (\x => substIr id repl x) parts)
+substIr id repl (IrAllocPlaced place inner) = IrAllocPlaced place (substIr id repl inner)
 substIr _ _ other = other
 
 substAlt : Int -> Ir -> IrAlt -> IrAlt
@@ -376,6 +395,7 @@ rewriteSelf fuel orig clone pos key ir =
       IrRtApp sym args => IrRtApp sym (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) args)
       IrCast from to inner => IrCast from to (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrConcatMany parts => IrConcatMany (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) parts)
+      IrAllocPlaced place inner => IrAllocPlaced place (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -652,6 +672,10 @@ rwIr fuel st ir =
         let
           p = rwList (fuel - 1) st parts
         in (IrConcatMany (firstOf p), secondOf p)
+      IrAllocPlaced place inner =>
+        let
+          p = rwIr (fuel - 1) st inner
+        in (IrAllocPlaced place (firstOf p), secondOf p)
       IrVar _ => (ir, st)
       IrGlobal _ => (ir, st)
       IrRt _ => (ir, st)

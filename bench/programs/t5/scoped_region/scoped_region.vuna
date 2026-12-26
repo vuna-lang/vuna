@@ -1,0 +1,42 @@
+import Base
+import Base.Data.List as List
+import Base.Effect.St
+
+-- 每轮进入新的作用域，构造短 record 与 List Int，经同模块 helper 消费后丢弃；
+-- 最终只把标量校验和带回循环。普通构造子分配应落迭代 region，稳态不产生 GC 分配。
+
+record Pair where
+  a : Int
+  b : Int
+
+mkList : Int -> List Int
+mkList n = [n, n + 1, n + 2]
+
+consumePair : Pair -> Int
+consumePair p = p.a + p.b
+
+consumeList : List Int -> Int
+consumeList [] = 0
+consumeList (a :: rest) =
+  case rest of
+    [] => a
+    b :: rest2 =>
+      case rest2 of
+        [] => a + b
+        c :: _ => a + b + c
+
+step : Int -> Int -> Int
+step n acc =
+  if n <= 0 then
+    acc
+  else
+    let
+      k = withSTPure (\_ =>
+        let
+          p = Pair { a = n, b = 1 }
+          xs = mkList n
+        in consumePair p + consumeList xs)
+    in step (n - 1) (acc + k)
+
+main : Int
+main = step 10000 0

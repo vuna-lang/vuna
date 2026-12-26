@@ -177,6 +177,7 @@ rwGo fuel defs ir st =
         IrCase@{ .. } => rwApp (fuel - 1) defs head args st
         IrNatCase@{ .. } => rwApp (fuel - 1) defs head args st
         IrConcatMany _ => rwApp (fuel - 1) defs head args st
+        IrAllocPlaced _ _ => rwApp (fuel - 1) defs head args st
     IrCtor@{ family = fam, ctor, tys = ty, args } => mapList (fuel - 1) (\args2 => IrCtor@{ family = fam, ctor, tys = ty, args = args2 }) defs args st
     IrProj@{ base, family = fam, field, resTy = ty } =>
       let
@@ -233,6 +234,8 @@ rwGo fuel defs ir st =
         pc = mapAltMaybe (fuel - 1) defs c (secondOf psm)
       in (IrNatCase@{ scrut = (firstOf ps), fresh = f, zero = (firstOf pz), succ = (firstOf psm), catch = (firstOf pc) }, secondOf pc)
     IrConcatMany parts => mapList (fuel - 1) IrConcatMany defs parts st
+    IrAllocPlaced place inner =>
+      let p = rw (fuel - 1) defs inner st in (IrAllocPlaced place (firstOf p), secondOf p)
     IrVar _ => (ir, st)
     IrGlobal _ => (ir, st)
     IrRt _ => (ir, st)
@@ -387,6 +390,7 @@ hasLam (IrIf c t e) = hasLam c || hasLam t || hasLam e
 hasLam (IrCase@{ scrut = s, alts, .. }) = hasLam s || anyHasLamAlts alts
 hasLam (IrNatCase@{ scrut = s, zero = z, succ = a, catch = b, .. }) = hasLam s || anyHasLamAltM z || anyHasLamAltM a || anyHasLamAltM b
 hasLam (IrConcatMany parts) = anyHasLam parts
+hasLam (IrAllocPlaced _ inner) = hasLam inner
 hasLam _ = False
 
 anyHasLam : List Ir -> Bool
@@ -564,6 +568,7 @@ countBinderUses id (IrRecUpd@{ base, fields, .. }) = countBinderUses id base + s
 countBinderUses id (IrRtApp _ args) = sumUses id args
 countBinderUses id (IrCast _ _ inner) = countBinderUses id inner
 countBinderUses id (IrConcatMany parts) = sumUses id parts
+countBinderUses id (IrAllocPlaced _ inner) = countBinderUses id inner
 countBinderUses _ _ = 0
 
 sumUses : Int -> List Ir -> Int
@@ -660,6 +665,7 @@ inlineBody reps (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
 inlineBody reps (IrRtApp sym args) = IrRtApp sym (map (inlineBody reps) args)
 inlineBody reps (IrCast from to inner) = IrCast from to (inlineBody reps inner)
 inlineBody reps (IrConcatMany parts) = IrConcatMany (map (inlineBody reps) parts)
+inlineBody reps (IrAllocPlaced place inner) = IrAllocPlaced place (inlineBody reps inner)
 inlineBody _ ir = ir
 
 inlineAlt : List (Int, Ir) -> IrAlt -> IrAlt
@@ -806,6 +812,9 @@ tailRw fuel recNames order arities defs current meIdx ir st =
       IrBool _ => (ir, st)
       IrFloatLit _ => (ir, st)
       IrConcatMany _ => (ir, st)
+      IrAllocPlaced place inner =>
+        let p = tailRw (fuel - 1) recNames order arities defs current meIdx inner st
+        in (IrAllocPlaced place (firstOf p), secondOf p)
 
 tailRwAltM : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
 tailRwAltM _ _ _ _ _ _ _ Nothing st = (Nothing, st)
@@ -965,6 +974,7 @@ lsrSubKs id (IrNatCase@{ scrut = s, zero = z, succ = su, catch = c, .. }) =
     (lsrSubKs id s)
     (append (lsrSubKsAltM id z) $ append (lsrSubKsAltM id su) $ lsrSubKsAltM id c)
 lsrSubKs id (IrConcatMany parts) = lsrSubKsList id parts
+lsrSubKs id (IrAllocPlaced _ inner) = lsrSubKs id inner
 lsrSubKs id _ = []
 
 lsrSubKsList : Int -> List Ir -> List Int
@@ -998,6 +1008,7 @@ lsrCountVar id (IrCase@{ scrut = s, alts, .. }) = lsrCountVar id s + lsrCountAlt
 lsrCountVar id (IrNatCase@{ scrut = s, zero = z, succ = su, catch = c, .. }) =
   lsrCountVar id s + lsrCountAltM id z + lsrCountAltM id su + lsrCountAltM id c
 lsrCountVar id (IrConcatMany parts) = lsrCountList id parts
+lsrCountVar id (IrAllocPlaced _ inner) = lsrCountVar id inner
 lsrCountVar id _ = 0
 
 lsrCountGlobal : String -> Ir -> Int
@@ -1018,6 +1029,7 @@ lsrCountGlobal name (IrNatCase@{ scrut = s, zero = z, succ = su, catch = c, .. }
   lsrCountGlobal name s
     + lsrCountGlobalAltM name z + lsrCountGlobalAltM name su + lsrCountGlobalAltM name c
 lsrCountGlobal name (IrConcatMany parts) = lsrCountGlobalList name parts
+lsrCountGlobal name (IrAllocPlaced _ inner) = lsrCountGlobal name inner
 lsrCountGlobal name _ = 0
 
 lsrCountList : Int -> List Ir -> Int
@@ -1106,6 +1118,7 @@ lsrFindChildCall name (IrCase@{ scrut = s, alts, .. }) =
   lsrFindEither name (lsrFindCallArgs name s) (lsrFindInAlts name alts)
 lsrFindChildCall name (IrNatCase@{ scrut = s, zero = z, succ = su, catch = c, .. }) = lsrFindFirstAlt name s z su c
 lsrFindChildCall name (IrConcatMany parts) = lsrFindInList name parts
+lsrFindChildCall name (IrAllocPlaced _ inner) = lsrFindChildCall name inner
 lsrFindChildCall _ _ = Nothing
 
 lsrFindEither : String -> Maybe (List Ir) -> Maybe (List Ir) -> Maybe (List Ir)
@@ -1193,6 +1206,7 @@ lsrRw fuel id k ir =
       IrCase@{ scrutTy = ty, resTy = r, scrut = s, alts } => IrCase@{ scrutTy = ty, resTy = r, scrut = (lsrRw (fuel - 1) id k s), alts = (map (lsrRwAlt (fuel - 1) id k) alts) }
       IrNatCase@{ scrut = s, fresh = fr, zero = z, succ = su, catch = c } => IrNatCase@{ scrut = (lsrRw (fuel - 1) id k s), fresh = fr, zero = (lsrRwAltM (fuel - 1) id k z), succ = (lsrRwAltM (fuel - 1) id k su), catch = (lsrRwAltM (fuel - 1) id k c) }
       IrConcatMany parts => IrConcatMany (map (\x => lsrRw (fuel - 1) id k x) parts)
+      IrAllocPlaced place inner => IrAllocPlaced place (lsrRw (fuel - 1) id k inner)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -1237,6 +1251,7 @@ lsrRewriteCaller fuel plan ir =
       IrCase@{ scrutTy = ty, resTy = r, scrut = s, alts } => IrCase@{ scrutTy = ty, resTy = r, scrut = (lsrRewriteCaller (fuel - 1) plan s), alts = (map (lsrCallerAlt (fuel - 1) plan) alts) }
       IrNatCase@{ scrut = s, fresh = fr, zero = z, succ = su, catch = c } => IrNatCase@{ scrut = (lsrRewriteCaller (fuel - 1) plan s), fresh = fr, zero = (lsrCallerAltM (fuel - 1) plan z), succ = (lsrCallerAltM (fuel - 1) plan su), catch = (lsrCallerAltM (fuel - 1) plan c) }
       IrConcatMany parts => IrConcatMany (map (\x => lsrRewriteCaller (fuel - 1) plan x) parts)
+      IrAllocPlaced place inner => IrAllocPlaced place (lsrRewriteCaller (fuel - 1) plan inner)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -1309,6 +1324,7 @@ simplifyIr (IrRtApp (RtC RtSub) [a, b]) = foldSub (simplifyIr a) (simplifyIr b)
 simplifyIr (IrRtApp (RtC RtMul) [a, b]) = foldMul (simplifyIr a) (simplifyIr b)
 simplifyIr (IrRtApp sym args) = IrRtApp sym (map simplifyIr args)
 simplifyIr (IrConcatMany parts) = IrConcatMany (map simplifyIr parts)
+simplifyIr (IrAllocPlaced place inner) = IrAllocPlaced place (simplifyIr inner)
 simplifyIr ir = ir
 
 -- | 常量折叠加结合：`(x + a) + b -> x + (a+b)`，`(x - a) - b -> x - (a+b)`；
@@ -1416,6 +1432,7 @@ floatLetsIr ln (IrCase@{ scrutTy = ty, resTy = rt, scrut, alts }) = IrCase@{ scr
 floatLetsIr ln (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
   IrNatCase@{ scrut = (floatLetsIr ln scrut), fresh, zero = (floatLetsAltM ln z), succ = (floatLetsAltM ln s), catch = (floatLetsAltM ln c) }
 floatLetsIr ln (IrConcatMany parts) = IrConcatMany (map (floatLetsIr ln) parts)
+floatLetsIr ln (IrAllocPlaced place inner) = IrAllocPlaced place (floatLetsIr ln inner)
 floatLetsIr _ ir = ir
 
 floatLetsAlt : LangNames -> IrAlt -> IrAlt
@@ -1503,6 +1520,7 @@ usesAny id (IrCase@{ scrut, alts, .. }) = usesAny id scrut + usesAnyAlts id alts
 usesAny id (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   usesAny id scrut + usesAnyAltM id z + usesAnyAltM id s + usesAnyAltM id c
 usesAny id (IrConcatMany parts) = usesAnyList id parts
+usesAny id (IrAllocPlaced _ inner) = usesAny id inner
 usesAny id _ = 0
 
 usesAnyList : Int -> List Ir -> Int
@@ -1536,6 +1554,7 @@ usesOutsideLams id (IrCase@{ scrut, alts, .. }) = usesOutsideLams id scrut + use
 usesOutsideLams id (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   usesOutsideLams id scrut + usesOutsideAltM id z + usesOutsideAltM id s + usesOutsideAltM id c
 usesOutsideLams id (IrConcatMany parts) = usesOutsideList id parts
+usesOutsideLams id (IrAllocPlaced _ inner) = usesOutsideLams id inner
 usesOutsideLams id _ = 0
 
 usesOutsideList : Int -> List Ir -> Int
@@ -1703,6 +1722,7 @@ floatIr (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = (floatIr base), family = fam, fields = (firstOf (floatFieldsLift fields)), resTy = ty }
 floatIr (IrCast from to inner) = IrCast from to (floatIr inner)
 floatIr (IrConcatMany parts) = floatArgsConcat (floatArgsLift parts)
+floatIr (IrAllocPlaced place inner) = IrAllocPlaced place (floatIr inner)
 floatIr (IrLam bs rt body) = IrLam bs rt (floatIr body)
 floatIr ir = ir
 
@@ -1852,6 +1872,7 @@ findCse params whole (IrRecUpd@{ base, fields, .. }) =
     Nothing => findCseFields params whole fields
 findCse params whole (IrCast _ _ inner) = findCse params whole inner
 findCse params whole (IrConcatMany parts) = findCseList params whole parts
+findCse params whole (IrAllocPlaced _ inner) = findCse params whole inner
 findCse _ _ _ = Nothing
 
 findCseList : List Int -> Ir -> List Ir -> Maybe (String, Ir)
@@ -1979,6 +2000,7 @@ childrenOf (IrRecUpd@{ base, fields, .. }) = base :: fieldExprs fields
 childrenOf (IrRtApp _ args) = args
 childrenOf (IrCast _ _ inner) = [inner]
 childrenOf (IrConcatMany parts) = parts
+childrenOf (IrAllocPlaced _ inner) = [inner]
 childrenOf _ = []
 
 altBodies : List (Maybe IrAlt) -> List Ir
@@ -2003,6 +2025,7 @@ replaceCse key b (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
   IrRecUpd@{ base = (replaceCse key b base), family = fam, fields = (replaceFieldsCse key b fields), resTy = ty }
 replaceCse key b (IrCast from to inner) = IrCast from to (replaceCse key b inner)
 replaceCse key b (IrConcatMany parts) = IrConcatMany (map (replaceCse key b) parts)
+replaceCse key b (IrAllocPlaced place inner) = IrAllocPlaced place (replaceCse key b inner)
 replaceCse _ _ ir = ir
 
 replaceAltCse : String -> IrBinder -> IrAlt -> IrAlt

@@ -61,6 +61,10 @@ canonIr next env ir =
       let
         (args2, n1) = canonIrs next env args
       in (IrCtor@{ family = fam, ctor, tys, args = args2 }, n1)
+    IrAllocPlaced place inner =>
+      let
+        (inner2, n1) = canonIr next env inner
+      in (IrAllocPlaced place inner2, n1)
     IrProj@{ base, family = fam, field, resTy } =>
       let
         (base2, n1) = canonIr next env base

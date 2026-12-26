@@ -236,6 +236,26 @@ irLamSpecSetTy spec ty = IrLamSpec ty
 
 
 -- ---------------------------------------------------------------
+-- 显式分配放置事实
+-- ---------------------------------------------------------------
+-- 分配规划产生、native 代码生成消费；不在消费点重新推断。
+export data IrAllocFallbackReason(..) : Type where
+  IrGcNoScope : IrAllocFallbackReason
+  IrGcEscapesScope : IrAllocFallbackReason
+  IrGcUnknownCallee : IrAllocFallbackReason
+  IrGcUnsupportedShape : IrAllocFallbackReason
+
+export data IrAllocPlace(..) : Type where
+  IrAllocStack : IrAllocPlace
+  IrAllocRegion : Int -> IrAllocPlace
+  IrAllocGcFallback : IrAllocFallbackReason -> IrAllocPlace
+
+export irAllocPlaceIsRegion : IrAllocPlace -> Bool
+irAllocPlaceIsRegion (IrAllocRegion _) = True
+irAllocPlaceIsRegion _ = False
+
+
+-- ---------------------------------------------------------------
 -- IR 节点
 -- ---------------------------------------------------------------
 export data Ir(..) : Type where
@@ -248,6 +268,9 @@ export data Ir(..) : Type where
   -- （已按 keep 形状对齐、不可命名字段已 cast）。record 构造也走这里：
   -- nominal record 与显式 Struct 都使用规范 Struct 布局族，槽位顺序由族声明给出。
   IrCtor : @{ family : String, ctor : String, tys : Maybe (List IrTy), args : List Ir } -> Ir
+  -- | 已规划分配点：显式放置事实 + 分配表达式（当前为构造子）。规划后普通
+  --   record/data/list 构造子分配都由此节点承载，native 只按事实生成。
+  IrAllocPlaced : IrAllocPlace -> Ir -> Ir
   -- | record 投影：base、族名、字段源码名、结果运行时类型（可选）。
   IrProj : @{ base : Ir, family : String, field : String, resTy : Maybe IrTy } -> Ir
   -- | record 更新：base、族名、(字段源码名, 新值)、结果运行时类型（可选）。
@@ -322,6 +345,7 @@ irResultTyFuel fuel ir =
       IrCase@{ resTy = resultTy, .. } => resultTy
       IrConcatMany _ => Just IrTyStr
       IrGlobal _ => Nothing
+      IrAllocPlaced _ inner => irResultTyFuel (fuel - 1) inner
       -- 构造子 / 运行时符号作值 / thunk 的运行时结果都是堆对象；类型不可命名但表示确定。
       IrCtor@{ .. } => Just IrTyBoxed
       IrRt _ => Just IrTyBoxed
@@ -640,6 +664,7 @@ irAltBodyOf (IrAlt ctor bs body) = body
 -- 节点类型补（`IrLet` / `IrLam` / case 臂的 binder 表）。
 export irChildren : Ir -> List Ir
 irChildren (IrCtor@{ family, ctor, args, .. }) = args
+irChildren (IrAllocPlaced _ inner) = [inner]
 irChildren (IrProj@{ base, family, field, .. }) = [base]
 irChildren (IrRecUpd@{ base, family, fields, .. }) = base :: map secondOf fields
 irChildren (IrRtApp sym args) = args
@@ -707,6 +732,7 @@ irSize ir = 1 + irSizeChildren ir
 
 irSizeChildren : Ir -> Int
 irSizeChildren (IrCtor@{ family, ctor, args, .. }) = irSizeList args
+irSizeChildren (IrAllocPlaced _ inner) = irSize inner
 irSizeChildren (IrProj@{ base, family, field, .. }) = irSize base
 irSizeChildren (IrRecUpd@{ base, family, fields, .. }) = irSize base + irSizeFields fields
 irSizeChildren (IrRtApp sym args) = irSizeList args
