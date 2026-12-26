@@ -7,10 +7,10 @@
 --   * `planStAllocations` 对非递归顶层定义里的局部 `MutRef` / `MutDynArray`
 --     分配做逃逸分析：句柄及其派生别名只流向读 / 写 / 属性查询和不会保存它的
 --     已知被调时，把分配改写成 `@ir@st@mrefNew` / `@ir@st@dynNew`，由 native
---     codegen 落到当前帧的栈槽（`MutDynArray` 初始容量内还带内联栈缓冲）；
---     逃逸或无法证明的路径保持原 GC 堆原语，语义不变。
+--     codegen 落到当前帧的栈槽（`MutDynArray` 带内联栈缓冲，超出后从当前 `st`
+--     作用域的局部 region 扩容）；逃逸或无法证明的路径保持原 GC 堆原语，语义不变。
 --
--- 边界：只 import Base 与 `Compiler.Ir.*`；不改 ABI / 运行时。
+-- 边界：只 import Base 与 `Compiler.Ir.*`；不定义运行时布局（`Runtime` / `Gc` 拥有）。
 
 import Base
 import Base.Data.List as List
@@ -19,8 +19,8 @@ import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 
--- | 栈上 `MutDynArray` 的初始容量（元素个数）。容量不够时仍由运行时 `dyn_grow`
---   走 GC 堆扩容，语义与堆分配路径一致。
+-- | 栈上 `MutDynArray` 的内联快路径容量（元素个数）。超过后由运行时 `dyn_grow`
+--   从当前 fiber 的局部 region 扩容，不再分配 GC 堆对象。
 export stackDynCapacity : Int
 stackDynCapacity = 2048
 
@@ -28,6 +28,24 @@ stackDynCapacity = 2048
 --   拆帧后失效，尾调用必须走普通调用并在返回后保住当前帧）。
 export irHasStackAlloc : Ir -> Bool
 irHasStackAlloc ir = hasStackFuel (64 + 8 * irSize ir) ir
+
+-- | 定义体 / lambda 体内是否出现栈 `MutDynArray` 分配（决定 `st` 作用域是否要
+--   包 region 生命周期 enter/leave）。
+export irHasStackDyn : Ir -> Bool
+irHasStackDyn ir = hasDynFuel (64 + 8 * irSize ir) ir
+
+hasDynFuel : Int -> Ir -> Bool
+hasDynFuel fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrRtApp (RtM RtIrStDynNew) _ => True
+      _ => anyHasDyn (fuel - 1) (irChildren ir)
+
+anyHasDyn : Int -> List Ir -> Bool
+anyHasDyn _ [] = False
+anyHasDyn fuel (x :: rest) = hasDynFuel fuel x || anyHasDyn fuel rest
 
 hasStackFuel : Int -> Ir -> Bool
 hasStackFuel fuel ir =
@@ -501,8 +519,7 @@ allocSiteOf : Ir -> Maybe AllocSite
 allocSiteOf ir =
   case ir of
     IrRtApp (RtC RtPrimMrefNewSt) [init] => Just (StMrefSite init)
-    IrRtApp (RtC RtPrimDynNewSt) [IrInt cap] =>
-      if cap <= stackDynCapacity then Just (StDynSite cap) else Nothing
+    IrRtApp (RtC RtPrimDynNewSt) [IrInt cap] => Just (StDynSite cap)
     IrApp _ _ _ =>
       let
         p = Analysis.flattenApp ir
@@ -515,7 +532,7 @@ allocSiteOf ir =
               _ => Nothing
           IrRt (RtC RtPrimDynNewSt) =>
             case args of
-              [IrInt cap] => if cap <= stackDynCapacity then Just (StDynSite cap) else Nothing
+              [IrInt cap] => Just (StDynSite cap)
               _ => Nothing
           _ => Nothing
     _ => Nothing

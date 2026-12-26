@@ -1,7 +1,8 @@
 -- native 后端的两代标记-清扫 GC（非移动）。
 --
 -- 根集：沿 `rbp` 链逐帧保守扫（帧内每个机器字都当候选指针）、当前 fiber 栈、
--- 挂起 fiber 的栈与 handler / cleanup 槽、CAF 求值区。
+-- 挂起 fiber 的栈与 handler / cleanup 槽、各 fiber 的显式堆栈影子栈与局部 region 活跃区、
+-- CAF 求值区。
 --
 -- 两代：
 --   * 新分配的块都是年轻代；块头 `nativeOldFlag` 置位即老代；
@@ -214,9 +215,9 @@ gcFrameLabel = "rt_gc_frame"
 gcBoundLabel : String
 gcBoundLabel = "rt_gc_bound"
 
--- | fiber 表与段布局。每个槽 96 字节：
+-- | fiber 表与段布局。每个槽 120 字节：
 --   `sp / lo / hi / state / mapBase / mapBytes / handlers / cleanups /
---    shadowBase / shadowTop / shadowEnd`。
+--    shadowBase / shadowTop / shadowEnd / regionBase / regionTop / regionEnd`。
 --   挂起 fiber（state = 1）的 `[sp, hi)` 是普通保守根；`state = 2` 是正在运行的 fiber
 --   （它的栈就是当前栈）。
 --   `handlers` 是 fiber 的 handler 帧链头（堆对象），每轮 GC 也作为根扫描。
@@ -249,9 +250,13 @@ fiberHandlerScanILabel = "rt_fiber_handler_scan_i"
 export fiberShadowScanILabel : String
 fiberShadowScanILabel = "rt_fiber_shadow_scan_i"
 
+-- | 纤维局部 region 活跃区扫描的游标。
+export fiberRegionScanILabel : String
+fiberRegionScanILabel = "rt_fiber_region_scan_i"
+
 -- | 一个段表槽的字节数。
 export fiberSlotBytes : Int
-fiberSlotBytes = 96
+fiberSlotBytes = 120
 
 -- | 槽内 `sp` 偏移（挂起时的保存栈指针）。
 export fiberSpOff : Int
@@ -296,6 +301,18 @@ fiberShadowTopOff = 72
 -- | 槽内影子栈映射上限。
 export fiberShadowEndOff : Int
 fiberShadowEndOff = 80
+
+-- | 槽内局部 region 映射基址（mmap `MAP_NORESERVE`，非 GC 堆）。
+export fiberRegionBaseOff : Int
+fiberRegionBaseOff = 96
+
+-- | 槽内局部 region 当前活跃栈顶（`[base, top)` 是 GC 根区间；0 = 未进入作用域）。
+export fiberRegionTopOff : Int
+fiberRegionTopOff = 104
+
+-- | 槽内局部 region 映射上限。
+export fiberRegionEndOff : Int
+fiberRegionEndOff = 112
 
 -- | 槽状态：已挂起，栈段是 GC 根。
 export fiberStateSuspended : Int
@@ -406,6 +423,7 @@ nativeGcBss =
     NativeBss fiberScanILabel 8 8,
     NativeBss fiberHandlerScanILabel 8 8,
     NativeBss fiberShadowScanILabel 8 8,
+    NativeBss fiberRegionScanILabel 8 8,
     NativeBss gcBoundLabel 8 8,
     NativeBss gcMinorLabel 8 8,
     NativeBss gcMinorRunsLabel 8 8,
@@ -780,6 +798,7 @@ export data GcRootSource(..) : Type where
   GcRootMainFiber : GcRootSource
   GcRootCaf : GcRootSource
   GcRootShadowStacks : GcRootSource
+  GcRootRegions : GcRootSource
   GcRootCards : GcRootSource
 deriving (Enumerate)
 
@@ -841,6 +860,10 @@ gcRootScanOf GcRootMainFiber =
 gcRootScanOf GcRootShadowStacks =
   MkScannedCode
     (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberShadowScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_shadow_loop")), (IMov (OpReg Rax) (OpRip fiberShadowScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_shadow_main")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm 0)), (IJcc "je" (rawLabel ".Lgc_shadow_next")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberShadowBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberShadowTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_shadow_next")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_shadow_next"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_shadow_next")), (IMov (OpReg Rax) (OpRip fiberShadowScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberShadowScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_shadow_loop")), (ILabel (rawLabel ".Lgc_shadow_main")), (ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberShadowBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberShadowTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_shadow_done")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_shadow_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_shadow_done"))] (CNil))
+-- 局部可变容器 region：每个活跃 fiber（含主 fiber）扫 `[regionBase, regionTop)`。
+gcRootScanOf GcRootRegions =
+  MkScannedCode
+    (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberRegionScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_region_loop")), (IMov (OpReg Rax) (OpRip fiberRegionScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_region_main")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm 0)), (IJcc "je" (rawLabel ".Lgc_region_next")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberRegionBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberRegionTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_region_next")), (ITest Rsi Rsi), (IJcc "jz" (rawLabel ".Lgc_region_next")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_region_next"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_region_next")), (IMov (OpReg Rax) (OpRip fiberRegionScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberRegionScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_region_loop")), (ILabel (rawLabel ".Lgc_region_main")), (ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberRegionBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberRegionTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_region_done")), (ITest Rsi Rsi), (IJcc "jz" (rawLabel ".Lgc_region_done")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_region_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_region_done"))] (CNil))
 -- CAF 区：`rt_caf_begin..rt_caf_end`。
 gcRootScanOf GcRootCaf =
   MkScannedCode

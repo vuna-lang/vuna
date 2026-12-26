@@ -3516,23 +3516,48 @@ genStackMrefNew fuel st init =
           in NOk (ins, st1)
       )
 
--- | `@ir@st@dynNew cap`：句柄 3 槽 + `[cap][elem…]` 栈缓冲，全部固定在当前帧；超出
---   初始容量后由运行时 `dyn_grow` 照常切到 GC 堆。
-genStackDynNew : Int -> FGen -> NRes (List Instr, FGen)
-genStackDynNew fuel st =
+-- | `@ir@st@dynNew cap`：句柄 4 槽 `[data][len][cap][flags]`；`cap <= 2048` 时
+--   带内联栈缓冲 `[cap][elem…]`，超出内联容量后由运行时从当前 fiber 的局部 region
+--   扩容（flags = 1）；更大的初始 `cap` 直接在 region 分配初始块。
+genStackDynNew : Int -> FGen -> Int -> NRes (List Instr, FGen)
+genStackDynNew fuel st requestedCap =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
+  else if requestedCap > StRegion.stackDynCapacity then
+    let
+      hp = allocStackSlots 4 NClsPtr st
+      hs = firstOf hp
+      st1 = pinSlots hs (secondOf hp)
+    in case hs of
+        [hFlags, hCap, hLen, hData] =>
+          let
+            payload = (requestedCap + 1) * 8
+            ins : List Instr
+            ins =
+              [
+                (IOp (IMov (OpReg Rdi) (OpImm payload))),
+                ICall (nativeRtLabel "st_region_alloc"),
+                (IOp (IMov (OpReg Rcx) (OpReg Rax))),
+                (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm requestedCap))),
+                (IOp (IMov (OpMem (slotMem hData)) (OpReg Rcx))),
+                (IOp (IMov (OpMem (slotMem hLen)) (OpImm 0))),
+                (IOp (IMov (OpMem (slotMem hCap)) (OpImm requestedCap))),
+                (IOp (IMov (OpMem (slotMem hFlags)) (OpImm 1))),
+                (IOp (ILeaMem Rax Rbp (slotOff hData)))
+              ]
+          in NOk (ins, st1)
+        _ => internal "stack dyn array handle slots missing"
   else
     let
       cap = StRegion.stackDynCapacity
-      hp = allocStackSlots 3 NClsPtr st
+      hp = allocStackSlots 4 NClsPtr st
       hs = firstOf hp
       st1 = secondOf hp
       bp = allocStackSlots (cap + 1) NClsPtr st1
       bs = firstOf bp
       st2 = pinSlots hs (pinSlots bs (secondOf bp))
     in case hs of
-        [hCap, hLen, hData] =>
+        [hFlags, hCap, hLen, hData] =>
           case lastSlotOf bs of
             Nothing => internal "stack dyn array buffer has no header slot"
             Just bHead =>
@@ -3544,11 +3569,41 @@ genStackDynNew fuel st =
                     (IOp (IMov (OpMem (slotMem hData)) (OpReg Rax))),
                     (IOp (IMov (OpMem (slotMem hLen)) (OpImm 0))),
                     (IOp (IMov (OpMem (slotMem hCap)) (OpImm cap))),
+                    (IOp (IMov (OpMem (slotMem hFlags)) (OpImm 1))),
                     (IOp (IMov (OpMem (slotMem bHead)) (OpImm cap))),
                     (IOp (ILeaMem Rax Rbp (slotOff hData)))
                   ]
               in NOk (ins, st2)
         _ => internal "stack dyn array handle slots missing"
+
+-- | 含栈 `MutDynArray` 分配的 `st` 作用域：进入时保存局部 region 检查点，退出时恢复。
+--   作用域体按非尾位置生成，避免尾调用跳过 leave；结果先落到槽里，leave 不触发 GC。
+genRegionScope : Int -> FGen -> Ir -> NRes (List Instr, FGen)
+genRegionScope fuel st body =
+  let
+    ckP = freshSlotCls NClsPtr st
+    ck = firstOf ckP
+    st1 = secondOf ckP
+    resP = freshSlotCls NClsPtr st1
+    res = firstOf resP
+    st2 = secondOf resP
+  in nbind (genExprAt fuel st2 False body) (
+      \q =>
+        let
+          st3 = secondOf q
+          ins : List Instr
+          ins =
+            append
+              [ICall (nativeRtLabel "st_region_enter")]
+              (append (storeSlot ck)
+                (append [(IOp (IMov (OpMem (slotMem res)) (OpImm 0)))]
+                  (append (firstOf q)
+                    (append (storeSlot res)
+                      (append
+                        [(IOp (IMov (OpReg Rdi) (OpMem (slotMem ck))))]
+                        (append [ICall (nativeRtLabel "st_region_leave")] (loadSlot res)))))))
+        in NOk (ins, st3)
+    )
 
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：
 --   `IrLet` 的 body、`IrIf` 两支、`IrCase` / `IrNatCase` 各臂、`IrCast` 内层与
@@ -3669,9 +3724,9 @@ genExprCore fuel st isTail ir =
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
       -- `st` 作用域标记只做分配分析的词法边界，运行时恒等。
-      IrRtApp (RtM RtIrStScope) [_sid, body] => genExprAt (fuel - 1) st isTail body
+      IrRtApp (RtM RtIrStScope) [_sid, body] => if StRegion.irHasStackDyn body then genRegionScope (fuel - 1) st body else genExprAt (fuel - 1) st isTail body
       IrRtApp (RtM RtIrStMrefNew) [init] => genStackMrefNew (fuel - 1) st init
-      IrRtApp (RtM RtIrStDynNew) [_cap] => genStackDynNew (fuel - 1) st
+      IrRtApp (RtM RtIrStDynNew) [IrInt cap] => genStackDynNew (fuel - 1) st cap
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts

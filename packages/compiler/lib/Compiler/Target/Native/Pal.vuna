@@ -27,6 +27,7 @@ sysNr "lseek" = 8
 sysNr "mmap" = 9
 sysNr "mprotect" = 10
 sysNr "munmap" = 11
+sysNr "madvise" = 28
 sysNr "rt_sigaction" = 13
 sysNr "rt_sigprocmask" = 14
 sysNr "rt_sigreturn" = 15
@@ -90,6 +91,10 @@ mmapProtReadWrite = 3
 -- | `mmap` flags：私有匿名 + 不预留（`MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE`）。
 export mmapFlagsAnonNoReserve : Int
 mmapFlagsAnonNoReserve = 16418
+
+-- | `madvise` advice：丢弃页内容（`MADV_DONTNEED`）。
+export madviseDontNeed : Int
+madviseDontNeed = 4
 
 -- | `mprotect` 保护位：不可访问（溢出护栏页）。
 export protNone : Int
