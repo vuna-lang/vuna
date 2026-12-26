@@ -1,0 +1,482 @@
+-- Compiler.Ir.Layout：闭合运行时类型的元素布局单一真源。
+--
+-- 定位：
+--   * 目标中立、纯结构判定，只 import `Ir.Model` 与 `Ir.FamilyShape`，不依赖 Elab /
+--     Lowering 阶段或任何后端；
+--   * 同时回答两个问题，但不把它们混为一件事：
+--       1. 值的独立表示（`IrValueClass`）：`Ir.Kinds` 由它投影出 `IrKind`；
+--       2. 值作为连续存储元素的内联布局（`IrElemLayout`）：字段偏移、大小/对齐、
+--          stride、指针槽与 leaf，供数组 packed 表示和后续 ABI / GC 消费；
+--   * 普通 record / data / 闭包的独立值 ABI 本阶段不变（仍是单字箱化/指针），
+--     闭合积的 inline 布局只描述“如何内联存放”；边界物化与投影融合契约由
+--     `irElemBoundary` / `irElemFieldOffset` / `irElemFieldPathOffset` 表达；
+--   * 无法静态确定或暂不支持的形态显式返回 `IrElemFallback` 原因，不伪造布局。
+--
+-- 约定：
+--   * 偏移相对 payload 基址，不含 GC block header（由分配器单独处理）；
+--   * 机器字大小与自然对齐均为 8 字节；`stride = alignUp(size, align)`；
+--   * 指针槽偏移是相对元素基址的字节偏移，已扁平包含嵌套 inline 字段；
+--   * fallback 表示维持现有箱化/单字路径；其槽按保守指针处理，不标 leaf。
+
+import Base
+import Base.Data.List as List
+import Compiler.Ir.Model
+import Compiler.Ir.FamilyShape as Family
+
+-- ---------------------------------------------------------------
+-- 布局描述
+-- ---------------------------------------------------------------
+-- | 元素布局的回退原因（闭合枚举，保留不等价的未知）。
+export data IrLayoutFallback(..) : Type where
+  -- | 类型槽缺失（`Nothing`）。
+  IrFallbackMissing : IrLayoutFallback
+  -- | 运行时类型参数槽（多态）。
+  IrFallbackTypeVar : IrLayoutFallback
+  -- | `IrTyOpaque`（擦除后不可命名）。
+  IrFallbackOpaque : IrLayoutFallback
+  -- | 已知堆引用但不可命名的擦除包装（`IrTyBoxed`）作为 inline 积字段。
+  IrFallbackErased : IrLayoutFallback
+  -- | 函数/闭包字段，不参与 inline 积。
+  IrFallbackClosureField : IrLayoutFallback
+  -- | 透明包装或积展开回到已访问的具体类型。
+  IrFallbackRecursive : IrLayoutFallback
+  -- | 布局计算预算耗尽。
+  IrFallbackDepth : IrLayoutFallback
+  -- | 空积类型（不生成零步长布局）。
+  IrFallbackEmptyProduct : IrLayoutFallback
+  -- | 类型声明表里找不到该族。
+  IrFallbackUnknownFamily : IrLayoutFallback
+  -- | 积字段 `idx` 的失败原因（保留原因与字段位置）。
+  IrFallbackField : Int -> IrLayoutFallback -> IrLayoutFallback
+
+-- | 值的独立表示类别（`Ir.Kinds` 由它投影出 `IrKind`）。
+export data IrValueClass(..) : Type where
+  IrVInt : IrValueClass
+  IrVBool : IrValueClass
+  IrVStr : IrValueClass
+  IrVFloat : IrValueClass
+  IrVArray : IrValueClass
+  IrVRef : IrValueClass
+  IrVArrow : IrValueClass
+  IrVBoxed : IrValueClass
+  IrVVariant : IrValueClass
+  IrVProduct : IrValueClass
+  IrVVar : IrValueClass
+  IrVOpaque : IrValueClass
+  IrVMissing : IrValueClass
+deriving (Eq)
+
+-- | 连续存储中的一个元素布局。
+export data IrElemLayout(..) : Type where
+  -- | 未装箱标量字（GC 忽略）。
+  IrElemScalar : IrElemLayout
+  -- | 堆指针字（GC 扫描 / 写屏障）。
+  IrElemPtr : IrElemLayout
+  -- | 闭合积的内联字段布局。
+  IrElemInline : IrProductLayout -> IrElemLayout
+  -- | 显式回退到现有箱化/单字路径。
+  IrElemFallback : IrLayoutFallback -> IrElemLayout
+
+-- | 线上/盒内积字段布局。
+export record IrFieldLayout(..) where
+  irFieldName : String
+  irFieldIndex : Int
+  irFieldOffset : Int
+  irFieldType : IrTy
+  irFieldElem : IrElemLayout
+
+-- | 闭合积（record / Struct / 可内联 newtype 展开）的 inline 布局。
+export record IrProductLayout(..) where
+  -- | 物化时的运行时对象族名（nominal record 已解析到共享 Struct 族）。
+  irProductFamily : String
+  irProductFields : List IrFieldLayout
+  -- | payload 字节数（不含 GC block header）。
+  irProductSize : Int
+  irProductAlign : Int
+  irProductStride : Int
+  -- | 扁平化的指针槽绝对偏移（相对 payload 基址）。
+  irProductPtrOffsets : List Int
+  -- | 不含任何指针槽，GC 可不扫描。
+  irProductLeaf : Bool
+
+-- | 一个运行时类型解析后的完整布局事实。
+export record IrTyLayout(..) where
+  irTyValueClass : IrValueClass
+  irTyElemLayout : IrElemLayout
+
+-- | 内联值在边界上的契约类别。
+export data IrElemBoundary(..) : Type where
+  -- | 标量/指针单字：边界恒等，无需物化。
+  IrBoundaryWord : IrElemBoundary
+  -- | 内联积：投影可按字段偏移融合；`get` 等边界按积布局递归物化为
+  --   对应 `irProductFamily` 的箱化对象。
+  IrBoundaryInline : IrProductLayout -> IrElemBoundary
+  -- | 显式回退：走现有箱化/单字路径。
+  IrBoundaryFallback : IrLayoutFallback -> IrElemBoundary
+
+-- ---------------------------------------------------------------
+-- 机器字与偏移常量（盒化对象布局的单一来源）
+-- ---------------------------------------------------------------
+export irWordBytes : Int
+irWordBytes = 8
+
+-- | record 盒化对象字段区起始字节偏移（没有 tag，字段从 payload 起点开始）。
+export irBoxedRecordFieldsStart : Int
+irBoxedRecordFieldsStart = 0
+
+-- | record 盒化对象 payload 字段偏移（字段位置从 0 起）。
+export irBoxedRecordFieldOffset : Int -> Int
+irBoxedRecordFieldOffset pos = irBoxedRecordFieldsStart + pos * irWordBytes
+
+-- | 变体盒化对象 tag 偏移。
+export irBoxedVariantTagOffset : Int
+irBoxedVariantTagOffset = 0
+
+-- | 变体盒化对象字段区起始字节偏移（tag 之后）。
+export irBoxedVariantFieldsStart : Int
+irBoxedVariantFieldsStart = irWordBytes
+
+-- | 变体盒化对象字段偏移（字段位置从 0 起，自动跳过 tag）。
+export irBoxedVariantFieldOffset : Int -> Int
+irBoxedVariantFieldOffset pos = irBoxedVariantFieldsStart + pos * irWordBytes
+
+-- | record 盒化对象需要的机器字数。
+export irBoxedRecordWords : Int -> Int
+irBoxedRecordWords fields = fields
+
+-- | 变体盒化对象需要的机器字数（含 tag）。
+export irBoxedVariantWords : Int -> Int
+irBoxedVariantWords fields = 1 + fields
+
+-- ---------------------------------------------------------------
+-- 元素几何查询
+-- ---------------------------------------------------------------
+irAlignUp : Int -> Int -> Int
+irAlignUp n align =
+  if align <= 1 then n else ((n + align - 1) / align) * align
+
+irMaxInt : Int -> Int -> Int
+irMaxInt a b = if a > b then a else b
+
+irListLength : List a -> Int
+irListLength [] = 0
+irListLength (_ :: rest) = 1 + irListLength rest
+
+irListEmpty : List a -> Bool
+irListEmpty [] = True
+irListEmpty _ = False
+
+export irElemSize : IrElemLayout -> Int
+irElemSize IrElemScalar = irWordBytes
+irElemSize IrElemPtr = irWordBytes
+irElemSize (IrElemInline p) = p.irProductSize
+irElemSize (IrElemFallback _) = irWordBytes
+
+export irElemAlign : IrElemLayout -> Int
+irElemAlign IrElemScalar = irWordBytes
+irElemAlign IrElemPtr = irWordBytes
+irElemAlign (IrElemInline p) = p.irProductAlign
+irElemAlign (IrElemFallback _) = irWordBytes
+
+export irElemStride : IrElemLayout -> Int
+irElemStride IrElemScalar = irWordBytes
+irElemStride IrElemPtr = irWordBytes
+irElemStride (IrElemInline p) = p.irProductStride
+irElemStride (IrElemFallback _) = irWordBytes
+
+export irElemPtrOffsets : IrElemLayout -> List Int
+irElemPtrOffsets IrElemScalar = []
+irElemPtrOffsets IrElemPtr = [0]
+irElemPtrOffsets (IrElemInline p) = p.irProductPtrOffsets
+-- 未知/回退槽保守按指针处理，不标 leaf。
+irElemPtrOffsets (IrElemFallback _) = [0]
+
+export irElemLeaf : IrElemLayout -> Bool
+irElemLeaf IrElemScalar = True
+irElemLeaf IrElemPtr = False
+irElemLeaf (IrElemInline p) = p.irProductLeaf
+irElemLeaf (IrElemFallback _) = False
+
+-- | 边界契约类别。
+export irElemBoundary : IrElemLayout -> IrElemBoundary
+irElemBoundary IrElemScalar = IrBoundaryWord
+irElemBoundary IrElemPtr = IrBoundaryWord
+irElemBoundary (IrElemInline p) = IrBoundaryInline p
+irElemBoundary (IrElemFallback r) = IrBoundaryFallback r
+
+-- | 按字段名查直接字段布局。
+export irElemField : IrElemLayout -> String -> Maybe IrFieldLayout
+irElemField (IrElemInline p) name = irFieldNamed name p.irProductFields
+irElemField _ _ = Nothing
+
+irFieldNamed : String -> List IrFieldLayout -> Maybe IrFieldLayout
+irFieldNamed _ [] = Nothing
+irFieldNamed name (f :: rest) =
+  if f.irFieldName == name then Just f else irFieldNamed name rest
+
+-- | 直接字段的融合读取偏移（相对内联元素基址）。
+export irElemFieldOffset : IrElemLayout -> String -> Maybe Int
+irElemFieldOffset layout name =
+  case irElemField layout name of
+    Nothing => Nothing
+    Just f => Just f.irFieldOffset
+
+-- | 嵌套字段路径的融合读取偏移（投影链 `a.b.c` 的偏移和）。
+export irElemFieldPathOffset : IrElemLayout -> List String -> Maybe Int
+irElemFieldPathOffset layout names = irElemFieldPathGo layout names 0
+
+irElemFieldPathGo : IrElemLayout -> List String -> Int -> Maybe Int
+irElemFieldPathGo _ [] base = Just base
+irElemFieldPathGo layout (name :: rest) base =
+  case irElemField layout name of
+    Nothing => Nothing
+    Just f =>
+      if irListEmpty rest then
+        Just (base + f.irFieldOffset)
+      else
+        irElemFieldPathGo f.irFieldElem rest (base + f.irFieldOffset)
+
+-- | 布局几何自洽检查（校验与测试用）：偏移对齐、无重叠、指针槽在界内、
+--   stride 与 leaf 与字段一致。
+export irElemWellFormed : IrElemLayout -> Bool
+irElemWellFormed IrElemScalar = True
+irElemWellFormed IrElemPtr = True
+irElemWellFormed (IrElemFallback _) = True
+irElemWellFormed (IrElemInline p) = irProductWellFormed p
+
+irProductWellFormed : IrProductLayout -> Bool
+irProductWellFormed p =
+  let
+    fields = p.irProductFields
+    align = p.irProductAlign
+    size = p.irProductSize
+    stride = p.irProductStride
+  in p.irProductLeaf == irListEmpty p.irProductPtrOffsets
+      && align >= irWordBytes
+      && size >= 0
+      && stride == irAlignUp size align
+      && irFieldsWellFormed fields 0 align
+      && irFieldsEnd fields 0 == size
+      && irPtrOffsetsWellFormed p.irProductPtrOffsets size
+
+irFieldsWellFormed : List IrFieldLayout -> Int -> Int -> Bool
+irFieldsWellFormed [] _ _ = True
+irFieldsWellFormed (f :: rest) prevEnd maxAlign =
+  let
+    fAlign = irElemAlign f.irFieldElem
+    fSize = irElemSize f.irFieldElem
+    aligned = f.irFieldOffset >= prevEnd && f.irFieldOffset / fAlign * fAlign == f.irFieldOffset
+    elemOk = irElemWellFormed f.irFieldElem
+    nextAlign = irMaxInt maxAlign fAlign
+  in aligned
+      && elemOk
+      && fSize >= 0
+      && fAlign > 0
+      && irFieldsWellFormed rest (f.irFieldOffset + fSize) nextAlign
+      && maxAlign <= nextAlign
+
+irFieldsEnd : List IrFieldLayout -> Int -> Int
+irFieldsEnd [] cur = cur
+irFieldsEnd (f :: rest) _ =
+  let
+    fSize = irElemSize f.irFieldElem
+  in irFieldsEnd rest (f.irFieldOffset + fSize)
+
+irPtrOffsetsWellFormed : List Int -> Int -> Bool
+irPtrOffsetsWellFormed [] _ = True
+irPtrOffsetsWellFormed (o :: rest) size =
+  o >= 0 && o + irWordBytes <= size && irPtrOffsetsWellFormed rest size
+
+-- ---------------------------------------------------------------
+-- 类型解析（值与元素布局同一次遍历）
+-- ---------------------------------------------------------------
+export irTyLayoutOf : List IrTyDecl -> Maybe IrTy -> IrTyLayout
+irTyLayoutOf decls mty = irTyLayoutFuel 64 decls [] mty
+
+export irElemLayoutOfTy : List IrTyDecl -> Maybe IrTy -> IrElemLayout
+irElemLayoutOfTy decls mty = (irTyLayoutOf decls mty).irTyElemLayout
+
+export irTyLayoutOfTy : List IrTyDecl -> IrTy -> IrTyLayout
+irTyLayoutOfTy decls ty = irTyLayoutOf decls (Just ty)
+
+export irValueClassOfTy : List IrTyDecl -> Maybe IrTy -> IrValueClass
+irValueClassOfTy decls mty = (irTyLayoutOf decls mty).irTyValueClass
+
+mkTyLayout : IrValueClass -> IrElemLayout -> IrTyLayout
+mkTyLayout cls elem = IrTyLayout cls elem
+
+irTyLayoutFuel : Int -> List IrTyDecl -> List IrTy -> Maybe IrTy -> IrTyLayout
+irTyLayoutFuel fuel decls seen mty =
+  if fuel <= 0 then
+    mkTyLayout IrVMissing (IrElemFallback IrFallbackDepth)
+  else
+    case mty of
+      Nothing => mkTyLayout IrVMissing (IrElemFallback IrFallbackMissing)
+      Just ty => irTyLayoutGo (fuel - 1) decls seen ty
+
+irTyLayoutGo : Int -> List IrTyDecl -> List IrTy -> IrTy -> IrTyLayout
+irTyLayoutGo fuel decls seen ty =
+  case ty of
+    IrTyInt => mkTyLayout IrVInt IrElemScalar
+    IrTyBool => mkTyLayout IrVBool IrElemScalar
+    IrTyStr => mkTyLayout IrVStr IrElemPtr
+    IrTyFloat => mkTyLayout IrVFloat IrElemPtr
+    IrTyArray _ => mkTyLayout IrVArray IrElemPtr
+    IrTyRef _ => mkTyLayout IrVRef IrElemPtr
+    IrTyArrow _ _ _ => mkTyLayout IrVArrow IrElemPtr
+    IrTyBoxed => mkTyLayout IrVBoxed IrElemPtr
+    IrTyVar _ => mkTyLayout IrVVar (IrElemFallback IrFallbackTypeVar)
+    IrTyOpaque => mkTyLayout IrVOpaque (IrElemFallback IrFallbackOpaque)
+    IrTyData fam args =>
+      case Family.irDeclOf fam decls of
+        Nothing => mkTyLayout IrVRef (IrElemFallback IrFallbackUnknownFamily)
+        Just (IrVariantDecl _ _ _) => mkTyLayout IrVVariant IrElemPtr
+        Just (IrUnboxedDecl _ _ fieldTy) =>
+          if irSeenHas 16 (IrTyData fam args) seen then
+            mkTyLayout IrVRef (IrElemFallback IrFallbackRecursive)
+          else if fuel <= 0 then
+            mkTyLayout IrVMissing (IrElemFallback IrFallbackDepth)
+          else
+            irTyLayoutGo (fuel - 1) decls ((IrTyData fam args) :: seen) (irTySubstVars args fieldTy)
+        Just (IrRecordDecl@{ fields, tys, .. }) =>
+          if irSeenHas 16 (IrTyData fam args) seen then
+            mkTyLayout IrVProduct (IrElemFallback IrFallbackRecursive)
+          else if fuel <= 0 then
+            mkTyLayout IrVProduct (IrElemFallback IrFallbackDepth)
+          else
+            irProductTyLayout fuel decls ((IrTyData fam args) :: seen) fam args fields tys
+
+irProductTyLayout : Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (Int, String) -> List IrTy -> IrTyLayout
+irProductTyLayout fuel decls seen family args fields tys =
+  if irListEmpty fields then
+    mkTyLayout IrVProduct (IrElemFallback IrFallbackEmptyProduct)
+  else
+    let
+      instTys = map (\t => irTySubstVars args t) tys
+      acc0 = IrProductAcc [] 0 irWordBytes []
+    in case irProductBuild fuel decls seen family fields instTys 0 acc0 of
+         IrProductBuilt p => mkTyLayout IrVProduct (IrElemInline p)
+         IrProductAil r => mkTyLayout IrVProduct (IrElemFallback r)
+
+record IrProductAcc where
+  paFields : List IrFieldLayout
+  paOffset : Int
+  paAlign : Int
+  paPtrs : List Int
+
+data IrProductBuild : Type where
+  IrProductBuilt : IrProductLayout -> IrProductBuild
+  IrProductAil : IrLayoutFallback -> IrProductBuild
+
+irProductBuild : Int -> List IrTyDecl -> List IrTy -> String -> List (Int, String) -> List IrTy -> Int -> IrProductAcc -> IrProductBuild
+irProductBuild fuel decls seen family fields tys idx acc =
+  case fields of
+    [] =>
+      let
+        size = acc.paOffset
+        align = acc.paAlign
+        stride = irAlignUp size align
+        leaf = irListEmpty acc.paPtrs
+        product =
+          IrProductLayout
+            family
+            (reverse acc.paFields)
+            size
+            align
+            stride
+            acc.paPtrs
+            leaf
+      in IrProductBuilt product
+    (_, label) :: rest =>
+      case tys of
+        [] => IrProductAil (IrFallbackField idx IrFallbackMissing)
+        fieldTy :: tysRest =>
+          let
+            inner = irTyLayoutFuel (fuel - 1) decls seen (Just fieldTy)
+          in case irFieldFailure idx inner.irTyValueClass inner.irTyElemLayout of
+               Just r => IrProductAil r
+               Nothing =>
+                 let
+                   fElem = inner.irTyElemLayout
+                   fAlign = irElemAlign fElem
+                   fSize = irElemSize fElem
+                   off = irAlignUp acc.paOffset fAlign
+                   fPtrs = map (\o => off + o) (irElemPtrOffsets fElem)
+                   field = IrFieldLayout label idx off fieldTy fElem
+                   next = IrProductAcc (field :: acc.paFields) (off + fSize) (irMaxInt acc.paAlign fAlign) (append acc.paPtrs fPtrs)
+                 in irProductBuild fuel decls seen family rest tysRest (idx + 1) next
+
+irFieldFailure : Int -> IrValueClass -> IrElemLayout -> Maybe IrLayoutFallback
+irFieldFailure idx cls elem =
+  case cls of
+    IrVArrow => Just (IrFallbackField idx IrFallbackClosureField)
+    IrVBoxed => Just (IrFallbackField idx IrFallbackErased)
+    _ =>
+      case elem of
+        IrElemFallback r => Just (IrFallbackField idx r)
+        _ => Nothing
+
+-- ---------------------------------------------------------------
+-- 具体类型相等（递归检测按具体类型身份，不按族名）
+-- ---------------------------------------------------------------
+irSeenHas : Int -> IrTy -> List IrTy -> Bool
+irSeenHas fuel ty [] = False
+irSeenHas fuel ty (x :: rest) = irTySame fuel ty x || irSeenHas fuel ty rest
+
+irTySame : Int -> IrTy -> IrTy -> Bool
+irTySame fuel a b =
+  if fuel <= 0 then
+    False
+  else
+    case a of
+      IrTyVar i => case b of
+        IrTyVar j => i == j
+        _ => False
+      IrTyInt => case b of
+        IrTyInt => True
+        _ => False
+      IrTyStr => case b of
+        IrTyStr => True
+        _ => False
+      IrTyBool => case b of
+        IrTyBool => True
+        _ => False
+      IrTyFloat => case b of
+        IrTyFloat => True
+        _ => False
+      IrTyOpaque => case b of
+        IrTyOpaque => True
+        _ => False
+      IrTyBoxed => case b of
+        IrTyBoxed => True
+        _ => False
+      IrTyArray x => case b of
+        IrTyArray y => irTySame (fuel - 1) x y
+        _ => False
+      IrTyRef x => case b of
+        IrTyRef y => irTySame (fuel - 1) x y
+        _ => False
+      IrTyData f xs => case b of
+        IrTyData g ys => f == g && irTyListSame (fuel - 1) xs ys
+        _ => False
+      IrTyArrow r1 d1 c1 => case b of
+        IrTyArrow r2 d2 c2 =>
+          r1.irRowLabels == r2.irRowLabels
+            && r1.irRowTail == r2.irRowTail
+            && r1.irRowOpaque == r2.irRowOpaque
+            && irTySame (fuel - 1) d1 d2
+            && irTySame (fuel - 1) c1 c2
+        _ => False
+
+irTyListSame : Int -> List IrTy -> List IrTy -> Bool
+irTyListSame fuel xs ys =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => case ys of
+        [] => True
+        _ => False
+      x :: xr => case ys of
+        [] => False
+        y :: yr => irTySame (fuel - 1) x y && irTyListSame (fuel - 1) xr yr

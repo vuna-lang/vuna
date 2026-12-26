@@ -2,6 +2,8 @@
 -- `newtype` 显式透明；普通 `data` / `record` 不参与去装箱。
 -- 这里只做结构与类型项判定，不依赖 Codegen：`Elab` 用它做 via-field 的表示校验，
 -- `Lowering.TypeRender` 用它决定去装箱（`IrUnboxedDecl`）。判据见 `unboxedCandidateOfData`。
+-- 这里只决定源层去装箱资格；降级后的运行时元素布局与字段偏移统一由
+-- `Compiler.Ir.Layout` 从 IR 声明判定，不在此处再维护一份布局表。
 
 import Base
 import Base.Data.List as List

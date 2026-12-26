@@ -12,6 +12,8 @@ import Base
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Ir.Model
+import Compiler.Ir.FamilyShape as Family
+import Compiler.Ir.Layout as Layout
 import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
 import Compiler.Ir.Sym
@@ -401,7 +403,78 @@ validateTyDecls decls = validateTyDeclsGo decls decls
 validateTyDeclsGo : List IrTyDecl -> List IrTyDecl -> Check Int
 validateTyDeclsGo all [] = OkC 0
 validateTyDeclsGo all (d :: rest) =
-  Compiler.Common.Check.bind (checkDeclSlots all d) (\_ => validateTyDeclsGo all rest)
+  Compiler.Common.Check.bind (checkDeclSlots all d) (\_ => Compiler.Common.Check.bind (checkDeclLayout all d) (\_ => validateTyDeclsGo all rest))
+
+-- | 声明的布局输入自洽：record 字段名唯一（布局投影按名字查表，重名会产生歧义），
+--   透明包装链不得形成直接别名环。无法内联的合法积（如递归 record）是显式回退，
+--   不是声明错误。
+checkDeclLayout : List IrTyDecl -> IrTyDecl -> Check Int
+checkDeclLayout all d =
+  case d of
+    IrRecordDecl@{ name, fields, .. } =>
+      if recordFieldNamesUnique fields then
+        checkLayoutGeometry all name 0
+      else
+        icInternal "record declaration `${name}` has duplicate runtime field labels"
+    IrUnboxedDecl name n _ =>
+      if unboxedAliasCycle all name n
+      then icInternal "transparent unboxed declaration `${name}` forms an alias cycle"
+      else checkLayoutGeometry all name n
+    IrVariantDecl name _ _ => OkC 0
+
+recordFieldNamesUnique : List (Int, String) -> Bool
+recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields []
+
+recordFieldNamesUniqueGo : List (Int, String) -> List String -> Bool
+recordFieldNamesUniqueGo [] _ = True
+recordFieldNamesUniqueGo (p :: rest) seen =
+  let
+    label = secondOf p
+  in if memName label seen then
+       False
+     else
+       recordFieldNamesUniqueGo rest (label :: seen)
+
+unboxedAliasCycle : List IrTyDecl -> String -> Int -> Bool
+unboxedAliasCycle all name n =
+  case Family.irDeclOf name all of
+    Just (IrUnboxedDecl _ _ fieldTy) =>
+      let
+        args = declVarArgs n
+      in unboxedAliasFollow (listLength all + 1) all [name] (irTySubstVars args fieldTy)
+    _ => False
+
+unboxedAliasFollow : Int -> List IrTyDecl -> List String -> IrTy -> Bool
+unboxedAliasFollow fuel all seen ty =
+  if fuel <= 0 then
+    True
+  else
+    case ty of
+      IrTyData fam args =>
+        case Family.irDeclOf fam all of
+          Just (IrUnboxedDecl _ _ fieldTy) =>
+            if memName fam seen then
+              True
+            else
+              unboxedAliasFollow (fuel - 1) all (fam :: seen) (irTySubstVars args fieldTy)
+          _ => False
+      _ => False
+
+checkLayoutGeometry : List IrTyDecl -> String -> Int -> Check Int
+checkLayoutGeometry all name n =
+  let
+    args = declVarArgs n
+    elem = Layout.irElemLayoutOfTy all (Just (IrTyData name args))
+  in if Layout.irElemWellFormed elem then
+       OkC 0
+     else
+       icInternal "declaration `${name}` produced an inconsistent element layout"
+
+declVarArgs : Int -> List IrTy
+declVarArgs n = declVarArgsGo 0 n
+
+declVarArgsGo : Int -> Int -> List IrTy
+declVarArgsGo i n = if i >= n then [] else IrTyVar i :: declVarArgsGo (i + 1) n
 
 checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
 checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors

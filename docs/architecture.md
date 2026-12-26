@@ -14,6 +14,8 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
  → Native.Module（IR → 汇编 → cc）
 ```
 
+运行时元素布局的单一真源是 `Compiler.Ir.Layout`：闭合积的字段/元素偏移、大小/对齐、stride、指针槽与 leaf、显式回退原因以及内联物化/投影融合契约都在这里判定；`Ir.Kinds` 由同一份类型解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型形状重建布局。本阶段不改变普通 record/data/闭包的全局单字值 ABI，也不落地数组 packed 表示。
+
 `Float` 字面量在 `Expr`/诊断保留源码文本；`Elab` 用单一精确解析转成 IEEE-754
 binary64 bits，Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇编器解析
 十进制文本。
