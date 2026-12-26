@@ -242,8 +242,8 @@ unboxedInfoOf ln datas =
     (filter (\cand => not (reachesBackTo fuel edges (NameSet.insert (unboxedCandName cand) NameSet.empty) (unboxedCandName cand) (unboxedCandName cand))) cands)
 
 -- | 可去装箱族的名字集合（unboxedInfoOf 的键）。
-export unboxedFamilySet : LangNames -> List DtData -> List String
-unboxedFamilySet ln datas = map unboxedInfoName (unboxedInfoOf ln datas)
+export unboxedFamilySet : LangNames -> List DtData -> NameSet.NameSet
+unboxedFamilySet ln datas = NameSet.fromFoldable (map unboxedInfoName (unboxedInfoOf ln datas))
 
 -- | 去装箱信息条目的族名。
 unboxedInfoName : (String, DtCtor, Int) -> String

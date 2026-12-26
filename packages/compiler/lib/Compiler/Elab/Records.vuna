@@ -31,11 +31,12 @@ lookupProvided fname [] = Nothing
 lookupProvided fname ((n, e) :: rest) = if n == fname then Just e else lookupProvided fname rest
 
 export hasDuplicateFieldNames : List (String, a) -> Bool
-hasDuplicateFieldNames [] = False
-hasDuplicateFieldNames ((n, e) :: rest) =
-  case lookupProvided n rest of
-    Just _ => True
-    Nothing => hasDuplicateFieldNames rest
+hasDuplicateFieldNames fields = hasDuplicateFieldNamesGo fields NameSet.empty
+
+hasDuplicateFieldNamesGo : List (String, a) -> NameSet.NameSet -> Bool
+hasDuplicateFieldNamesGo [] _ = False
+hasDuplicateFieldNamesGo ((n, _) :: rest) seen =
+  if NameSet.member n seen then True else hasDuplicateFieldNamesGo rest (NameSet.insert n seen)
 
 export missingFieldMsg : Span -> String -> Diagnostic
 missingFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordMissingField fname) [fname])

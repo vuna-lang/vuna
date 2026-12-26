@@ -138,17 +138,17 @@ partitionEarlyTypeSigs (s :: rest) =
   else
     (firstOf tail, s :: secondOf tail)
 
-filterEarlyAliasDecls : List String -> List Decl -> List Decl
+filterEarlyAliasDecls : NameSet.NameSet -> List Decl -> List Decl
 filterEarlyAliasDecls names [] = []
 filterEarlyAliasDecls names (d :: rest) =
   case d of
     DFun@{ name, pats = _pats, body = _body, ref = _sp } =>
-      if memName name names then d :: filterEarlyAliasDecls names rest else filterEarlyAliasDecls names rest
+      if NameSet.member name names then d :: filterEarlyAliasDecls names rest else filterEarlyAliasDecls names rest
     _ => filterEarlyAliasDecls names rest
 
 -- 早类型别名体尽早进 delta 表（字段类型做定义性相等时要展开 `Slots = Nat` 这类别名）。
 -- 若体依赖尚未登记的构造子等导致失败，静默跳过，交给正常 elabBodies 报错/精化。
-elabEarlyAliasBodies : List Decl -> List String -> List (String, Term) -> Ec -> Check Ec
+elabEarlyAliasBodies : List Decl -> NameSet.NameSet -> List (String, Term) -> Ec -> Check Ec
 elabEarlyAliasBodies allDecls names globals ec =
   case filterEarlyAliasDecls names allDecls of
     [] => OkC ec
@@ -172,7 +172,7 @@ elabDatasWithSigSplitGo allDecls sigs startGlobals startEc =
     dataDecls = collectDataDecls allDecls []
     split = partitionEarlyTypeSigs sigs
     early = firstOf split
-    earlyNames = map sigNameOf early
+    earlyNames = NameSet.fromFoldable (map sigNameOf early)
     late = secondOf split
   in case elabSigs early startGlobals startEc of
        OkC pre =>
@@ -841,6 +841,8 @@ dtEvalExprInInfoCore ln prog expr =
             False
             (instStoreOf insts)
             classes
+            (classDictFamilySetOf classes)
+            (classMethodTableOf classes)
             csEmpty
             (termEnvOf bodies)
             (globalsTableOf globals)

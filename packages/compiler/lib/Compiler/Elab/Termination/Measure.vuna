@@ -968,7 +968,7 @@ isFalseLit (EInt k sp) = k == 0
 isFalseLit _ = False
 
 -- 一个实参是否「已知为正」：字面量 >0，或变量处于守卫区 / 调用方同位置形参已有正事实。
-export argPositive : List Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Bool
+export argPositive : List Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> NameSet.NameSet -> Bool
 argPositive args i sizes caller facts region =
   case nthExpr args i of
     Nothing => False
@@ -976,7 +976,7 @@ argPositive args i sizes caller facts region =
       case a of
         EInt k _sp => k > 0
         EVar n _sp =>
-          if memName (n) region then
+          if NameSet.member n region then
             True
           else
             case sizeOfVarStrict (n) sizes of
@@ -1123,12 +1123,12 @@ fieldProjectionsOf decls =
     collected = recordFieldEntries decls
     entries = firstOf collected
     poisoned = secondOf collected
-  in fieldProjectionsGo (dedup (map fieldEntryName entries)) entries poisoned
+  in fieldProjectionsGo (dedup (map fieldEntryName entries)) entries (NameSet.fromFoldable poisoned)
 
-fieldProjectionsGo : List String -> List (String, Int) -> List String -> List (String, List Int)
+fieldProjectionsGo : List String -> List (String, Int) -> NameSet.NameSet -> List (String, List Int)
 fieldProjectionsGo [] entries poisoned = []
 fieldProjectionsGo (n :: rest) entries poisoned =
-  if memName n poisoned then
+  if NameSet.member n poisoned then
     fieldProjectionsGo rest entries poisoned
   else
     case fieldIndexOfEntries n entries of
@@ -1216,10 +1216,10 @@ wrapCheck p rest sizes k depth path =
         [] => findWrapField p rest sizes (k + 1)
     False => findWrapField p rest sizes (k + 1)
 
-export posVarIn : String -> Int -> String -> PosTable -> List String -> Bool
-posVarIn x p caller facts region = memName x region || posHasTbl caller p facts
+export posVarIn : String -> Int -> String -> PosTable -> NameSet.NameSet -> Bool
+posVarIn x p caller facts region = NameSet.member x region || posHasTbl caller p facts
 
-export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
+export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> NameSet.NameSet -> Maybe Int
 arithRel ln p (EApp (EVar op osp) args sp) sizes caller facts region =
   if isSubOpName ln (op) then arithMinus ln p args sizes caller facts region else Nothing
 arithRel _ p _ sizes caller facts region = Nothing
@@ -1234,7 +1234,7 @@ isSubOpName ln op = op == "-" || op == numMinusName ln || op == natSubName
 export isAddOpName : LangNames -> String -> Bool
 isAddOpName ln op = op == "+" || op == numPlusName ln
 
-export arithMinus : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
+export arithMinus : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> NameSet.NameSet -> Maybe Int
 arithMinus ln p args sizes caller facts region =
   case lastTwo args of
     Just (base, rhs) =>
@@ -1257,7 +1257,7 @@ natLitOf ln (EApp (EVar c csp) [x] sp) =
     Nothing
 natLitOf ln _ = Nothing
 
-export arithMinusBase : Int -> Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
+export arithMinusBase : Int -> Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> NameSet.NameSet -> Maybe Int
 arithMinusBase p (EVar x xsp) k sizes caller facts region =
   case sizeOfVarStrict (x) sizes of
     Just sz =>
@@ -1295,7 +1295,7 @@ lastOf (x :: rest) =
     [] => Just x
     _ => lastOf rest
 
-export relOfArg : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> PosTable -> List String -> Maybe Int
+export relOfArg : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List (String, List Int) -> String -> PosTable -> NameSet.NameSet -> Maybe Int
 relOfArg ln p (EVar n sp) sizes ctors projs caller facts region =
   case sizeOfVarStrict (n) sizes of
     Just sz =>
@@ -1309,7 +1309,7 @@ relOfArg ln p (EField base f sp) sizes ctors projs caller facts region =
 relOfArg ln p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
   case fn of
     EVar c _csp =>
-      if memName (c) ctors then
+      if NameSet.member c ctors then
         case findWrapField p cargs sizes 0 of
           Just m => Just m
           Nothing => if sameCtorApp p cargs sizes then Just relEqual else Nothing
@@ -1320,7 +1320,7 @@ relOfArg ln p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
     _ => arithRel ln p a sizes caller facts region
 relOfArg _ p _ sizes ctors projs caller facts region = Nothing
 
-export argRel : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> PosTable -> List String -> Maybe Int
+export argRel : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List (String, List Int) -> String -> PosTable -> NameSet.NameSet -> Maybe Int
 argRel ln p args sizes ctors projs caller facts region =
   case nthExpr args p of
     Nothing => Nothing
@@ -1328,14 +1328,14 @@ argRel ln p args sizes ctors projs caller facts region =
 
 -- | 位置 p 的实参**为什么**证不出关系：只服务失败诊断，不参与判定。
 -- 返回值是 `relMissingGuard` / `relAscending` / `relUnknownSize` / `relOtherPosition` / `relNoRelation`。
-export argRelHint : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> Maybe Int
+export argRelHint : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Maybe Int
 argRelHint ln p args sizes ctors =
   case nthExpr args p of
     Nothing => Nothing
     Just a =>
       case a of
         EVar n sp =>
-          if memName (n) ctors then
+          if NameSet.member n ctors then
             Just relNoRelation
           else
             case sizeOfVarStrict (n) sizes of

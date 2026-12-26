@@ -24,7 +24,7 @@ export record Site where
   siteCallee : String
   siteArgs : List Expr
   siteSizes : List (String, Int, Int, List Int)
-  siteRegion : List String
+  siteRegion : NameSet.NameSet
   -- 从函数体根到该调用点的分支选择序列（`EIf` 的 then / else 记 0 / 1，`case` 的
   -- alt 记下标）。两个站点互斥 ⟺ 两条序列互不为前缀；根位置是空序列，因此与任何
   -- 下降后的位置都不互斥。
@@ -36,7 +36,7 @@ export record Site where
 
 -- 遍历预算耗尽或 callee 以值传递时，用「全弱边」占位站点覆盖该 caller 到组内每个
 -- 成员：漏掉的调用边仍留在图上，且不可能贡献严格下降（sound 方向）。
-blindSitesOf : NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> List String -> List Int -> List Site
+blindSitesOf : NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Int -> List Site
 blindSitesOf comp caller sizes region branch =
   map (\g => Site caller g [] sizes region branch True spanEmpty) (NameSet.toList comp)
 
@@ -48,7 +48,7 @@ data WalkMode : Type where
 record WalkCfg where
   wcMode : WalkMode
   wcComp : NameSet.NameSet
-  wcCtors : List String
+  wcCtors : NameSet.NameSet
   wcProjs : List (String, List Int)
   wcP : Int
   wcCaller : String
@@ -76,16 +76,16 @@ walkAccOfPos st = WalkAcc True [] [] (firstOf st) (secondOf st)
 walkAccOfSites : List Site -> WalkAcc
 walkAccOfSites sites = WalkAcc True [] sites [] []
 
-strCfg : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> WalkCfg
+strCfg : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> Int -> String -> PosTable -> WalkCfg
 strCfg ln comp ctors projs p caller facts =
   WalkCfg WalkStr (NameSet.fromFoldable comp) ctors projs p caller facts NameSet.empty [] ln
 
-siteCfg : LangNames -> List String -> List String -> List (String, List Int) -> String -> PosTable -> WalkCfg
+siteCfg : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> String -> PosTable -> WalkCfg
 siteCfg ln comp ctors projs caller facts =
   WalkCfg WalkSite (NameSet.fromFoldable comp) ctors projs 0 caller facts NameSet.empty [] ln
 
 posCfg : LangNames -> NameSet.NameSet -> String -> PosTable -> WalkCfg
-posCfg ln namesTbl caller facts = WalkCfg WalkPos NameSet.empty [] [] 0 caller facts namesTbl [] ln
+posCfg ln namesTbl caller facts = WalkCfg WalkPos NameSet.empty NameSet.empty [] 0 caller facts namesTbl [] ln
 
 -- | 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
 branchCfg : WalkCfg -> Int -> WalkCfg
@@ -102,7 +102,7 @@ strictSizes cfg =
     _ => True
 
 -- 预算耗尽：边模式记「不完整」，站点模式补盲站点，正性模式无动作。
-exhausted : WalkCfg -> List (String, Int, Int, List Int) -> List String -> WalkAcc -> WalkAcc
+exhausted : WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> WalkAcc -> WalkAcc
 exhausted cfg sizes region acc =
   case cfg.wcMode of
     WalkStr => { acc | waValid = False }
@@ -142,13 +142,13 @@ addEdgeAcc : WalkCfg -> String -> Int -> Span -> WalkAcc -> WalkAcc
 addEdgeAcc cfg callee m sp acc =
   { acc | waEdges = (((cfg.wcCaller, callee), m), sp) :: acc.waEdges }
 
-pushSiteAcc : WalkCfg -> String -> List Expr -> List (String, Int, Int, List Int) -> List String -> Bool -> Span -> WalkAcc -> WalkAcc
+pushSiteAcc : WalkCfg -> String -> List Expr -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Bool -> Span -> WalkAcc -> WalkAcc
 pushSiteAcc cfg callee args sizes region blind sp acc =
   { acc
     | waSites = Site cfg.wcCaller callee args sizes region cfg.wcBranch blind sp :: acc.waSites
   }
 
-walkVar : WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> NodeRef -> WalkAcc -> WalkAcc
+walkVar : WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> NodeRef -> WalkAcc -> WalkAcc
 walkVar cfg sizes region n sp acc =
   case cfg.wcMode of
     WalkStr => if NameSet.member n cfg.wcComp then { acc | waValid = False } else acc
@@ -159,7 +159,7 @@ walkVar cfg sizes region n sp acc =
         acc
     WalkPos => acc
 
-walk : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> WalkAcc -> WalkAcc
+walk : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> WalkAcc -> WalkAcc
 walk fuel cfg sizes region e acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
@@ -170,8 +170,8 @@ walk fuel cfg sizes region e acc =
       EIf@{ cond = c, thenBranch = t, elseBranch = el, .. } =>
         let
           acc1 = walk (fuel - 1) cfg sizes region c acc
-          acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (append (guardThenPosVars cfg.wcLang c) region) t acc1
-        in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars cfg.wcLang c) region) el acc2
+          acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (NameSet.append (NameSet.fromFoldable (guardThenPosVars cfg.wcLang c)) region) t acc1
+        in walk (fuel - 1) (branchCfg cfg 1) sizes (NameSet.append (NameSet.fromFoldable (guardElsePosVars cfg.wcLang c)) region) el acc2
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
       ELet@{ binds, body, rec = _rec_, ref = _sp } => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
       EArrow@{ name = _n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
@@ -193,7 +193,7 @@ walk fuel cfg sizes region e acc =
       EInterp _ _ => acc
       EListLit elems _ => walkArgs (fuel - 1) cfg sizes region elems acc
 
-walkArgs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Expr -> WalkAcc -> WalkAcc
+walkArgs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Expr -> WalkAcc -> WalkAcc
 walkArgs fuel cfg sizes region [] acc = acc
 walkArgs fuel cfg sizes region (a :: rest) acc =
   if fuel <= 0 then
@@ -201,7 +201,7 @@ walkArgs fuel cfg sizes region (a :: rest) acc =
   else
     walkArgs (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region a acc)
 
-walkFields : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List (String, Expr) -> WalkAcc -> WalkAcc
+walkFields : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List (String, Expr) -> WalkAcc -> WalkAcc
 walkFields fuel cfg sizes region [] acc = acc
 walkFields fuel cfg sizes region ((fn, fe) :: rest) acc =
   if fuel <= 0 then
@@ -209,11 +209,11 @@ walkFields fuel cfg sizes region ((fn, fe) :: rest) acc =
   else
     walkFields (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region fe acc)
 
-walkAlts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
+walkAlts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Alt -> WalkAcc -> WalkAcc
 walkAlts fuel cfg sizes region scrut alts acc = walkAltsGo 0 fuel cfg sizes region scrut alts acc
 
 -- | `walkAlts` 的带下标版本：每个 alt 用 `branchCfg` 追一段分支路径。
-walkAltsGo : Int -> Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Alt -> WalkAcc -> WalkAcc
+walkAltsGo : Int -> Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Alt -> WalkAcc -> WalkAcc
 walkAltsGo _i fuel cfg sizes region scrut [] acc = acc
 walkAltsGo i fuel cfg sizes region scrut (a :: rest) acc =
   if fuel <= 0 then
@@ -229,7 +229,7 @@ walkAltsGo i fuel cfg sizes region scrut (a :: rest) acc =
       rest
       (walk (fuel - 1) (branchCfg cfg i) (sizesAfterCase cfg sizes scrut a.altPat) region a.altBody acc)
 
-walkBinds : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Binding -> WalkAcc -> WalkAcc
+walkBinds : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Binding -> WalkAcc -> WalkAcc
 walkBinds fuel cfg sizes region [] acc = acc
 walkBinds fuel cfg sizes region (b :: rest) acc =
   if fuel <= 0 then
@@ -243,7 +243,7 @@ walkBinds fuel cfg sizes region (b :: rest) acc =
       rest
       (walkBinding (fuel - 1) cfg sizes region b acc)
 
-walkBinding : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Binding -> WalkAcc -> WalkAcc
+walkBinding : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Binding -> WalkAcc -> WalkAcc
 walkBinding fuel cfg sizes region b acc =
   if fuel <= 0 then
     acc
@@ -261,7 +261,7 @@ walkBinding fuel cfg sizes region b acc =
           Nothing => acc1
 
 -- | 表达式列表的 walk。
-walkExprs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Expr -> WalkAcc -> WalkAcc
+walkExprs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Expr -> WalkAcc -> WalkAcc
 walkExprs fuel cfg sizes region [] acc = acc
 walkExprs fuel cfg sizes region (e :: rest) acc =
   if fuel <= 0 then
@@ -269,7 +269,7 @@ walkExprs fuel cfg sizes region (e :: rest) acc =
   else
     walkExprs (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region e acc)
 
-walkClauses : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List LocalClause -> WalkAcc -> WalkAcc
+walkClauses : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List LocalClause -> WalkAcc -> WalkAcc
 walkClauses fuel cfg sizes region [] acc = acc
 walkClauses fuel cfg sizes region (c :: rest) acc =
   if fuel <= 0 then
@@ -277,7 +277,7 @@ walkClauses fuel cfg sizes region (c :: rest) acc =
   else
     walkClauses (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region c.lcBody acc)
 
-walkStmts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List DoStmt -> WalkAcc -> WalkAcc
+walkStmts : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List DoStmt -> WalkAcc -> WalkAcc
 walkStmts fuel cfg sizes region [] acc = acc
 walkStmts fuel cfg sizes region (s :: rest) acc =
   if fuel <= 0 then
@@ -289,7 +289,7 @@ walkStmts fuel cfg sizes region (s :: rest) acc =
       DLet binds _sp => walkStmts (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region rest (walkBinds (fuel - 1) cfg sizes region binds acc)
 
 -- 应用：三种模式的入口分派。`WalkPos` 只按名字表标记形参正性，不认 HOF。
-walkCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
+walkCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
 walkCall fuel cfg sizes region fn args sp acc =
   case cfg.wcMode of
     -- 正性模式没有「不完整」这个结论：到点仍按原样标记这一层调用点，再由子遍历收尾。
@@ -300,7 +300,7 @@ walkCall fuel cfg sizes region fn args sp acc =
       else
         walkGroupOrHof fuel cfg sizes region fn args sp acc
 
-walkPosApp : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> WalkAcc -> WalkAcc
+walkPosApp : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Expr -> WalkAcc -> WalkAcc
 walkPosApp fuel cfg sizes region (EVar g gsp) args acc =
   if NameSet.member g cfg.wcNames then
     walkArgs (fuel - 1) cfg sizes region args (posMarkCallee cfg sizes region g 0 args acc)
@@ -310,7 +310,7 @@ walkPosApp fuel cfg sizes region fn args acc =
   walkArgs (fuel - 1) cfg sizes region args (walk (fuel - 1) cfg sizes region fn acc)
 
 -- 组内调用：边模式落关系（证不出则记诊断边 + 标不完整），站点模式落站点。
-walkGroupOrHof : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
+walkGroupOrHof : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
 walkGroupOrHof fuel cfg sizes region fn args sp acc =
   case groupHead cfg.wcComp fn of
     Just callee => walkGroupCall fuel cfg sizes region callee fn args sp acc
@@ -333,7 +333,7 @@ walkGroupOrHof fuel cfg sizes region fn args sp acc =
             Nothing => walkPlainApp (fuel - 1) cfg sizes region fn args acc
         _ => walkPlainApp (fuel - 1) cfg sizes region fn args acc
 
-walkGroupCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
+walkGroupCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> Expr -> List Expr -> Span -> WalkAcc -> WalkAcc
 walkGroupCall fuel cfg sizes region callee fn args sp acc =
   case cfg.wcMode of
     WalkStr =>
@@ -354,14 +354,14 @@ walkGroupCall fuel cfg sizes region callee fn args sp acc =
         (pushSiteAcc cfg callee args sizes region False (exprSpan fn) acc)
     WalkPos => acc
 
-walkPlainApp : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> WalkAcc -> WalkAcc
+walkPlainApp : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Expr -> WalkAcc -> WalkAcc
 walkPlainApp fuel cfg sizes region fn args acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
   else
     walkArgs (fuel - 1) cfg sizes region args (walk (fuel - 1) cfg sizes region fn acc)
 
-walkEAppMap : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> WalkAcc -> WalkAcc
+walkEAppMap : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Expr -> WalkAcc -> WalkAcc
 walkEAppMap fuel cfg sizes region _fn args acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
@@ -390,7 +390,7 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           EListLit _ _ => walkArgs (fuel - 1) cfg sizes region args acc
       _ => walkArgs (fuel - 1) cfg sizes region args acc
 
-walkMapPartialInline : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> List Expr -> Expr -> Span -> WalkAcc -> WalkAcc
+walkMapPartialInline : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> List Expr -> Expr -> Span -> WalkAcc -> WalkAcc
 walkMapPartialInline fuel cfg sizes region g pargs lst cbsp acc =
   if fuel <= 0 then
     exhausted cfg sizes region acc
@@ -416,11 +416,11 @@ hintEdgeAcc cfg sizes args callee sp acc =
     Just m => addEdgeAcc cfg callee m sp acc
 
 -- 正性候选：callee 的每个实参位标记 pos / neg。
-posMarkCallee : WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> Int -> List Expr -> WalkAcc -> WalkAcc
+posMarkCallee : WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> Int -> List Expr -> WalkAcc -> WalkAcc
 posMarkCallee cfg sizes region g i args acc =
   posMarkCalleeGo cfg sizes region g (length args - i) args acc
 
-posMarkCalleeGo : WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> Int -> List Expr -> WalkAcc -> WalkAcc
+posMarkCalleeGo : WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> Int -> List Expr -> WalkAcc -> WalkAcc
 posMarkCalleeGo cfg sizes region g remaining args acc =
   if remaining <= 0 then
     acc
@@ -445,31 +445,31 @@ dropAliases : List String -> List (String, String) -> List (String, String)
 dropAliases [] als = als
 dropAliases (n :: rest) als = dropAliases rest (filter (\p => aliasNameOf p /= n) als)
 
-aliasOf : List String -> (Pat, Expr) -> Maybe (String, String)
+aliasOf : NameSet.NameSet -> (Pat, Expr) -> Maybe (String, String)
 aliasOf comp (PVar g gsp, val) =
   case val of
-    EVar n _nsp => if memName n comp then Just (g, n) else Nothing
+    EVar n _nsp => if NameSet.member n comp then Just (g, n) else Nothing
     _ => Nothing
 aliasOf comp (_, val) = Nothing
 
-inlArgsF : Int -> List String -> List (String, String) -> List Expr -> List Expr
+inlArgsF : Int -> NameSet.NameSet -> List (String, String) -> List Expr -> List Expr
 inlArgsF fuel comp als [] = []
 inlArgsF fuel comp als (a :: rest) =
   inlGoF (fuel - 1) comp als a :: inlArgsF (fuel - 1) comp als rest
 
-inlFieldsF : Int -> List String -> List (String, String) -> List (String, Expr) -> List (String, Expr)
+inlFieldsF : Int -> NameSet.NameSet -> List (String, String) -> List (String, Expr) -> List (String, Expr)
 inlFieldsF fuel comp als [] = []
 inlFieldsF fuel comp als ((fn, fe) :: rest) =
   (fn, inlGoF (fuel - 1) comp als fe) :: inlFieldsF (fuel - 1) comp als rest
 
-inlPartsF : Int -> List String -> List (String, String) -> List InterpPart -> List InterpPart
+inlPartsF : Int -> NameSet.NameSet -> List (String, String) -> List InterpPart -> List InterpPart
 inlPartsF fuel comp als [] = []
 inlPartsF fuel comp als (p :: rest) =
   case p of
     IPText t => IPText t :: inlPartsF (fuel - 1) comp als rest
     IPHole e => IPHole (inlGoF (fuel - 1) comp als e) :: inlPartsF (fuel - 1) comp als rest
 
-inlBindsF : Int -> List String -> List (String, String) -> List Binding -> (List Binding, List (String, String))
+inlBindsF : Int -> NameSet.NameSet -> List (String, String) -> List Binding -> (List Binding, List (String, String))
 inlBindsF fuel comp als [] = ([], als)
 inlBindsF fuel comp als (b :: rest) =
   let
@@ -490,7 +490,7 @@ inlBindsF fuel comp als (b :: rest) =
         restP = inlBindsF (fuel - 1) comp (dropAliases (patBinders b2.bindPat) als) rest
       in (b2 :: firstOf restP, secondOf restP)
 
-inlBindingF : Int -> List String -> List (String, String) -> Binding -> Binding
+inlBindingF : Int -> NameSet.NameSet -> List (String, String) -> Binding -> Binding
 inlBindingF fuel comp als b =
   let
     value =
@@ -506,24 +506,24 @@ inlBindingF fuel comp als b =
   in { b | bindValue = value, bindSig = sig }
 
 -- | 表达式列表的 inlining。
-inlExprsF : Int -> List String -> List (String, String) -> List Expr -> List Expr
+inlExprsF : Int -> NameSet.NameSet -> List (String, String) -> List Expr -> List Expr
 inlExprsF fuel comp als [] = []
 inlExprsF fuel comp als (e :: rest) =
   inlGoF (fuel - 1) comp als e :: inlExprsF (fuel - 1) comp als rest
 
-inlAltsF : Int -> List String -> List (String, String) -> List Alt -> List Alt
+inlAltsF : Int -> NameSet.NameSet -> List (String, String) -> List Alt -> List Alt
 inlAltsF fuel comp als [] = []
 inlAltsF fuel comp als (a :: rest) =
   { a | altBody = inlGoF (fuel - 1) comp (dropAliases (patBinders a.altPat) als) a.altBody }
     :: inlAltsF (fuel - 1) comp als rest
 
-inlClausesF : Int -> List String -> List (String, String) -> List LocalClause -> List LocalClause
+inlClausesF : Int -> NameSet.NameSet -> List (String, String) -> List LocalClause -> List LocalClause
 inlClausesF fuel comp als [] = []
 inlClausesF fuel comp als (c :: rest) =
   { c | lcBody = inlGoF (fuel - 1) comp (dropAliases (concatMap patBinders c.lcPats) als) c.lcBody }
     :: inlClausesF (fuel - 1) comp als rest
 
-inlStmtsF : Int -> List String -> List (String, String) -> List DoStmt -> List DoStmt
+inlStmtsF : Int -> NameSet.NameSet -> List (String, String) -> List DoStmt -> List DoStmt
 inlStmtsF fuel comp als [] = []
 inlStmtsF fuel comp als (s :: rest) =
   case s of
@@ -536,7 +536,7 @@ inlStmtsF fuel comp als (s :: rest) =
         p = inlBindsF (fuel - 1) comp als binds
       in DLet (firstOf p) sp :: inlStmtsF (fuel - 1) comp (secondOf p) rest
 
-inlCtorFieldGroupF : Int -> List String -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Expr
+inlCtorFieldGroupF : Int -> NameSet.NameSet -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Expr
 inlCtorFieldGroupF fuel comp als fields cod sp =
   case fields of
     [] => ECtorFieldGroup [] (inlGoF fuel comp als cod) sp
@@ -546,7 +546,7 @@ inlCtorFieldGroupF fuel comp als fields cod sp =
         (inlGoF fuel comp (dropAliases (inlCtorFieldGroupNames fields) als) cod)
         sp
 
-inlCtorFieldGroupFieldsF : Int -> List String -> List (String, String) -> List (String, Expr) -> List (String, Expr)
+inlCtorFieldGroupFieldsF : Int -> NameSet.NameSet -> List (String, String) -> List (String, Expr) -> List (String, Expr)
 inlCtorFieldGroupFieldsF fuel comp als fields =
   case fields of
     [] => []
@@ -557,7 +557,7 @@ inlCtorFieldGroupNames : List (String, Expr) -> List String
 inlCtorFieldGroupNames [] = []
 inlCtorFieldGroupNames ((name, _) :: rest) = name :: inlCtorFieldGroupNames rest
 
-inlGoF : Int -> List String -> List (String, String) -> Expr -> Expr
+inlGoF : Int -> NameSet.NameSet -> List (String, String) -> Expr -> Expr
 inlGoF fuel comp als e =
   if fuel <= 0 then
     e
@@ -601,23 +601,23 @@ inlGoF fuel comp als e =
       EFloat _ _ => e
 
 inlineAliases : List String -> Expr -> Expr
-inlineAliases comp e = inlGoF (exprBudget 32 e) comp [] e
+inlineAliases comp e = inlGoF (exprBudget 32 e) (NameSet.fromFoldable comp) [] e
 
 -- ---------------------------------------------------------------
 -- 三个消费方：string 边 / 调用站点 / 正性事实。
 -- ---------------------------------------------------------------
-export strClause : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
+export strClause : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> Int -> String -> PosTable -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
 strClause ln comp ctors projs p caller facts clause =
   let
     cfg = strCfg ln comp ctors projs p caller facts
     body = secondOf clause
-    acc = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf clause)) [] body emptyWalkAcc
+    acc = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf clause)) NameSet.empty body emptyWalkAcc
   in (acc.waValid, acc.waEdges)
 
-export siteCollect : LangNames -> List String -> List String -> List (String, List Int) -> ClauseTable -> PosTable -> List Site
+export siteCollect : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> ClauseTable -> PosTable -> List Site
 siteCollect ln comp ctors projs defTbl facts = siteCollectGo ln comp ctors projs defTbl facts comp []
 
-siteCollectGo : LangNames -> List String -> List String -> List (String, List Int) -> ClauseTable -> PosTable -> List String -> List Site -> List Site
+siteCollectGo : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> ClauseTable -> PosTable -> List String -> List Site -> List Site
 siteCollectGo _ comp ctors projs defTbl facts [] acc = acc
 siteCollectGo ln comp ctors projs defTbl facts (f :: rest) acc =
   siteCollectGo
@@ -630,16 +630,16 @@ siteCollectGo ln comp ctors projs defTbl facts (f :: rest) acc =
     rest
     (siteCollectClauses ln comp ctors projs facts f (clausesOfDefTbl f defTbl) acc)
 
-siteCollectClauses : LangNames -> List String -> List String -> List (String, List Int) -> PosTable -> String -> List (List Pat, Expr) -> List Site -> List Site
+siteCollectClauses : LangNames -> List String -> NameSet.NameSet -> List (String, List Int) -> PosTable -> String -> List (List Pat, Expr) -> List Site -> List Site
 siteCollectClauses _ comp ctors projs facts caller [] acc = acc
 siteCollectClauses ln comp ctors projs facts caller (cl :: rest) acc =
   let
     body = inlineAliases comp (secondOf cl)
     cfg = siteCfg ln comp ctors projs caller facts
-    acc2 = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf cl)) [] body (walkAccOfSites acc)
+    acc2 = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf cl)) NameSet.empty body (walkAccOfSites acc)
   in siteCollectClauses ln comp ctors projs facts caller rest acc2.waSites
 
-export posWalk : LangNames -> NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> PosTable -> List String -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+export posWalk : LangNames -> NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> PosTable -> NameSet.NameSet -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posWalk ln namesTbl caller sizes facts region e st =
   let
     cfg = posCfg ln namesTbl caller facts
@@ -651,7 +651,7 @@ posScanClauses _ namesTbl defs facts caller [] st = st
 posScanClauses ln namesTbl defs facts caller (cl :: rest) st =
   let
     sizes = strSizeEntries (firstOf cl)
-    st2 = posWalk ln namesTbl caller sizes facts [] (secondOf cl) st
+    st2 = posWalk ln namesTbl caller sizes facts NameSet.empty (secondOf cl) st
   in posScanClauses ln namesTbl defs facts caller rest st2
 
 export posScanDefs : LangNames -> NameSet.NameSet -> List (String, List (List Pat, Expr)) -> PosTable -> List (String, List (List Pat, Expr)) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))

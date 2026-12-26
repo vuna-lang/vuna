@@ -423,7 +423,7 @@ blindEdges defTbl s =
     (defArity (clausesOfDefTbl s.siteCaller defTbl) - 1)
     (defArity (clausesOfDefTbl s.siteCallee defTbl))
 
-siteEdgeAt : LangNames -> Int -> Int -> List Int -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
+siteEdgeAt : LangNames -> Int -> Int -> List Int -> Site -> NameSet.NameSet -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgeAt ln i j deps s ctors projs facts =
   case nthExpr s.siteArgs j of
     Nothing => []
@@ -437,7 +437,7 @@ nthDeps : List (List Int) -> Int -> List Int
 nthDeps [] i = []
 nthDeps (d :: rest) i = if i <= 0 then d else nthDeps rest (i - 1)
 
-siteEdgesJ : LangNames -> Int -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
+siteEdgesJ : LangNames -> Int -> Int -> List (List Int) -> Site -> NameSet.NameSet -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgesJ ln i count deps s ctors projs facts =
   if count <= 0 then
     []
@@ -446,7 +446,7 @@ siteEdgesJ ln i count deps s ctors projs facts =
       (siteEdgeAt ln i (count - 1) (nthDeps deps (count - 1)) s ctors projs facts)
       (siteEdgesJ ln i (count - 1) deps s ctors projs facts)
 
-siteEdgesI : LangNames -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
+siteEdgesI : LangNames -> Int -> List (List Int) -> Site -> NameSet.NameSet -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgesI ln i deps s ctors projs facts =
   if i <= 0 then
     siteEdgesJ ln 0 (length s.siteArgs) deps s ctors projs facts
@@ -455,18 +455,18 @@ siteEdgesI ln i deps s ctors projs facts =
       (siteEdgesJ ln i (length s.siteArgs) deps s ctors projs facts)
       (siteEdgesI ln (i - 1) deps s ctors projs facts)
 
-siteEdgesOf : LangNames -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Site -> List ScEdge
+siteEdgesOf : LangNames -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Site -> List ScEdge
 siteEdgesOf ln defTbl ctors projs facts s =
   if s.siteBlind then
     blindEdges defTbl s
   else
     siteEdgesI ln (maxBaseOf s.siteSizes) (map (argBases s.siteSizes) s.siteArgs) s ctors projs facts
 
-initialTable : LangNames -> ClauseTable -> List Site -> List String -> List (String, List Int) -> PosTable -> (SctTable, Bool)
+initialTable : LangNames -> ClauseTable -> List Site -> NameSet.NameSet -> List (String, List Int) -> PosTable -> (SctTable, Bool)
 initialTable ln defTbl sites ctors projs facts =
   initialTableGo ln defTbl sites ctors projs facts emptySctTable True
 
-initialTableGo : LangNames -> ClauseTable -> List Site -> List String -> List (String, List Int) -> PosTable -> SctTable -> Bool -> (SctTable, Bool)
+initialTableGo : LangNames -> ClauseTable -> List Site -> NameSet.NameSet -> List (String, List Int) -> PosTable -> SctTable -> Bool -> (SctTable, Bool)
 initialTableGo ln defTbl [] ctors projs facts acc ok = (acc, ok)
 initialTableGo ln defTbl (s :: rest) ctors projs facts acc ok =
   if ok then
@@ -575,7 +575,7 @@ sctGaveUpDetail : String
 sctGaveUpDetail =
   "size-change 图闭包未收敛（每对函数上限 ${strFromInt tableGraphCap} 张图，${strFromInt sctClosureFuel} 轮）"
 
-export sctCheck : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
+export sctCheck : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 sctCheck ln comp defTbl ctors projs facts msg =
   obsCheck "vuna.term.sct" (\_ => sctCheckGo ln comp defTbl ctors projs facts msg)
 
@@ -583,7 +583,7 @@ sctCheck ln comp defTbl ctors projs facts msg =
 countGraphs : SctTable -> Int
 countGraphs = tableSize
 
-sctCheckGo : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
+sctCheckGo : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 sctCheckGo ln comp defTbl ctors projs facts msg =
   let
     sites = siteCollect ln comp ctors projs defTbl facts
@@ -878,7 +878,7 @@ fuelAcceptable ln comp defTbl edges =
       case unguardedCycle unguarded edges of
         (cyc, g) => (if cyc then False else True, g)
 
-export tryFuelThread : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
+export tryFuelThread : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 tryFuelThread ln comp defTbl ctors projs facts msg =
   let
     sites = siteCollect ln comp ctors projs defTbl facts
@@ -917,15 +917,18 @@ upFactHas x y ((a, b) :: rest) =
   if a == x then if b == y then True else upFactHas x y rest else upFactHas x y rest
 
 -- | 新 binder 遮蔽事实里的变量时丢弃该事实；只收集变量对变量的严格比较。
-dropUpFacts : List String -> List (String, String) -> List (String, String)
+dropUpFacts : NameSet.NameSet -> List (String, String) -> List (String, String)
 dropUpFacts names [] = []
 dropUpFacts names ((a, b) :: rest) =
-  if memName a names then
+  if NameSet.member a names then
     dropUpFacts names rest
-  else if memName b names then
+  else if NameSet.member b names then
     dropUpFacts names rest
   else
     (a, b) :: dropUpFacts names rest
+
+dropUpFactsNames : List String -> List (String, String) -> List (String, String)
+dropUpFactsNames names facts = dropUpFacts (NameSet.fromFoldable names) facts
 
 -- | `l op r` 为真时成立的严格上界对；只有 `<` / `>` 直接给出严格关系。
 strictThenPair : LangNames -> String -> List Expr -> Maybe (String, String)
@@ -1099,7 +1102,7 @@ boundAltsRes ln fuel f arity p b sizes facts (a :: rest) =
     (False, 0)
   else
     resAdd
-      (boundWalk ln (fuel - 1) f arity p b sizes (dropUpFacts (patBinders a.altPat) facts) a.altBody)
+      (boundWalk ln (fuel - 1) f arity p b sizes (dropUpFactsNames (patBinders a.altPat) facts) a.altBody)
       (boundAltsRes ln (fuel - 1) f arity p b sizes facts rest)
 
 -- | 遍历局部 clause 函数体；clause 模式遮蔽的事实先丢弃。
@@ -1110,7 +1113,7 @@ boundClausesRes ln fuel f arity p b sizes facts (c :: rest) =
     (False, 0)
   else
     resAdd
-      (boundWalk ln (fuel - 1) f arity p b sizes (dropUpFacts (concatMap patBinders c.lcPats) facts) c.lcBody)
+      (boundWalk ln (fuel - 1) f arity p b sizes (dropUpFactsNames (concatMap patBinders c.lcPats) facts) c.lcBody)
       (boundClausesRes ln (fuel - 1) f arity p b sizes facts rest)
 
 -- | 遍历单个 `let` / `do` 绑定值。
@@ -1132,7 +1135,7 @@ boundBindsRes ln fuel f arity p b sizes facts (bd :: rest) =
   else
     let
       r = boundBindingRes ln (fuel - 1) f arity p b sizes facts bd
-      facts2 = dropUpFacts (patBinders bd.bindPat) facts
+      facts2 = dropUpFactsNames (patBinders bd.bindPat) facts
       more = boundBindsRes ln (fuel - 1) f arity p b sizes facts2 rest
     in (resAdd r (firstOf more), secondOf more)
 
@@ -1147,7 +1150,7 @@ boundStmtsRes ln fuel f arity p b sizes facts (s :: rest) =
       DBind pat e _sp =>
         let
           r = boundWalk ln (fuel - 1) f arity p b sizes facts e
-          facts2 = dropUpFacts (patBinders pat) facts
+          facts2 = dropUpFactsNames (patBinders pat) facts
           more = boundStmtsRes ln (fuel - 1) f arity p b sizes facts2 rest
         in (resAdd r (firstOf more), secondOf more)
       DExpr e _sp =>
@@ -1179,7 +1182,7 @@ boundWalk ln fuel f arity p b sizes facts e =
           _ => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts head) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs)
       EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk ln (fuel - 1) f arity p b sizes (append (strictThenFacts ln c) facts) t) $ boundWalk ln (fuel - 1) f arity p b sizes (append (strictElseFacts ln c) facts) el
       ECase scrut alts _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts scrut) (boundAltsRes ln (fuel - 1) f arity p b sizes facts alts)
-      ELam ns body _sp => boundWalk ln (fuel - 1) f arity p b sizes (dropUpFacts (map firstOf ns) facts) body
+      ELam ns body _sp => boundWalk ln (fuel - 1) f arity p b sizes (dropUpFactsNames (map firstOf ns) facts) body
       ELet@{ binds, body, rec = _rec_, ref = _sp } =>
         let
           br = boundBindsRes ln (fuel - 1) f arity p b sizes facts binds

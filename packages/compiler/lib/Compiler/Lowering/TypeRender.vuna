@@ -3,6 +3,7 @@
 import Base
 import Compiler.Common.Check
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -569,12 +570,12 @@ fallbackStructAnnot dflt =
     Nothing => Nothing
 
 hasDupLabels : List String -> Bool
-hasDupLabels labels = hasDupLabelsGo labels []
+hasDupLabels labels = hasDupLabelsGo labels NameSet.empty
 
-hasDupLabelsGo : List String -> List String -> Bool
+hasDupLabelsGo : List String -> NameSet.NameSet -> Bool
 hasDupLabelsGo [] seen = False
 hasDupLabelsGo (l :: rest) seen =
-  if memName l seen then True else hasDupLabelsGo rest (l :: seen)
+  if NameSet.member l seen then True else hasDupLabelsGo rest (NameSet.insert l seen)
 
 annotStructFieldTerms : Int -> Maybe IrTy -> LwEnv -> List IrBinder -> List (String, Term) -> List IrTy -> Maybe (List IrTy)
 annotStructFieldTerms fuel dflt env binders fields acc =
@@ -910,22 +911,22 @@ tyDeclOf ln defs dataTbl table allDatas unboxed d =
 
 -- 类型声明里引用到的全局族名（去重、首现顺序）。后端据此算跨单元类型依赖。
 export tyDeclRefs : List IrTyDecl -> List String
-tyDeclRefs decls = tyDeclRefsGo (map tyDeclTys decls) []
+tyDeclRefs decls = List.reverse (NameSet.toList (tyDeclRefsGo (map tyDeclTys decls) NameSet.empty))
 
 tyDeclTys : IrTyDecl -> List IrTy
 tyDeclTys (IrVariantDecl name n ctors) = concatMap secondOf ctors
 tyDeclTys (IrRecordDecl@{ name, arity = n, fields, tys }) = tys
 tyDeclTys (IrUnboxedDecl name n ty) = [ty]
 
-tyDeclRefsGo : List (List IrTy) -> List String -> List String
-tyDeclRefsGo [] acc = reverse acc
+tyDeclRefsGo : List (List IrTy) -> NameSet.NameSet -> NameSet.NameSet
+tyDeclRefsGo [] acc = acc
 tyDeclRefsGo (tys :: rest) acc = tyDeclRefsGo rest (foldlTyNames tys acc)
 
-foldlTyNames : List IrTy -> List String -> List String
+foldlTyNames : List IrTy -> NameSet.NameSet -> NameSet.NameSet
 foldlTyNames [] acc = acc
 foldlTyNames (t :: rest) acc = foldlTyNames rest (tyNamesInto t acc)
 
-tyNamesInto : IrTy -> List String -> List String
+tyNamesInto : IrTy -> NameSet.NameSet -> NameSet.NameSet
 tyNamesInto (IrTyVar i) acc = acc
 tyNamesInto IrTyInt acc = acc
 tyNamesInto IrTyStr acc = acc

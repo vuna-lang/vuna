@@ -9,6 +9,7 @@ import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Base.Container.Queue as Queue
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Elab.ClauseTable
 import Base.Data.List as List
 import Compiler.Core.Term
@@ -432,6 +433,10 @@ export record Ec(..) where
   -- 实例表是 `InstStore`（权威列表 + 按头族索引）。
   ecInsts : InstStore
   ecClasses : List DtClass
+  -- | 类字典族名集合（与 `ecClasses` 同步维护；字典族身份查表用）。
+  ecClassDictFams : NameSet.NameSet
+  -- | 方法名 → owning class（与 `ecClasses` 同步维护，首插入胜出）。
+  ecClassMethodTbl : NameIndex.NameIndex DtClass
   -- 统一约束存储：延迟字典目标。
   ecConstraints : ConstraintStore
   ecDefTbl : TermEnv
@@ -500,7 +505,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecDefs (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes classfams classmethods dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -520,11 +525,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecInstList (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes classfams classmethods dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) fam =
+ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes classfams classmethods dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -534,7 +539,7 @@ ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals colle
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecInstsAudit (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes classfams classmethods dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   let
     pairs = NameIndex.toList insts.instsByFamily
     list = insts.instsList
@@ -577,8 +582,30 @@ hasInstSym sym (i :: rest) = i.dtInstSym == sym || hasInstSym sym rest
 export ecAddInstRaw : Ec -> DtInst -> Ec
 ecAddInstRaw ec i = { ec | ecInsts = instStorePush (ecInsts ec) i }
 
+export classDictFamilyName : String -> String
+classDictFamilyName cname = "Dict_${cname}"
+
+export classDictFamilySetOf : List DtClass -> NameSet.NameSet
+classDictFamilySetOf classes =
+  NameSet.fromFoldable (map (\c => classDictFamilyName (dtClassName c)) classes)
+
+classMethodEntriesOf : DtClass -> List (String, DtClass)
+classMethodEntriesOf c = map (\m => (firstOf m, c)) (dtClassMethods c)
+
+export classMethodTableOf : List DtClass -> NameIndex.NameIndex DtClass
+classMethodTableOf classes =
+  NameIndex.fromFoldable (concatMap classMethodEntriesOf classes)
+
 export ecAddClass : Ec -> DtClass -> Ec
-ecAddClass ec c = { ec | ecClasses = append (ecClasses ec) [c] }
+ecAddClass ec c =
+  { ec
+  | ecClasses = append (ecClasses ec) [c],
+    ecClassDictFams = NameSet.insert (classDictFamilyName (dtClassName c)) (ecClassDictFams ec),
+    ecClassMethodTbl = List.foldl (\tbl, m => NameIndex.insertIfAbsent (firstOf m) c tbl) (ecClassMethodTbl ec) (dtClassMethods c)
+  }
+
+export ecClassByMethod : String -> Ec -> Maybe DtClass
+ecClassByMethod name ec = NameIndex.lookup name (ecClassMethodTbl ec)
 
 -- 约束存储读写（所有入口直接使用）。
 
@@ -650,6 +677,8 @@ ecEmptyFor ln =
     False
     instStoreEmpty
     []
+    NameSet.empty
+    NameIndex.empty
     csEmpty
     emptyTermEnv
     emptyTermEnv

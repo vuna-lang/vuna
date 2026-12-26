@@ -6,6 +6,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.FloatBits
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -35,7 +36,7 @@ isDictValue ec (VNeutral n) =
 isDictValue ec _ = False
 
 isDictFamily : Ec -> String -> Bool
-isDictFamily ec g = memName g $ map (\c => dictTypeName (dtClassName c)) $ ecClasses ec
+isDictFamily ec g = NameSet.member g (ecClassDictFams ec)
 
 -- 实例搜索：
 --   1. 先查**局部上下文**里的字典 binder（实例方法体的 tele ctx 字典）；
@@ -173,7 +174,7 @@ viaWrapperData ec fam w wargs =
 -- | 对可去装箱的单构造子包装族，取唯一保留字段的域作为 via 字段类型。
 viaWrapperShape : Ec -> DtData -> List Value -> Maybe Value
 viaWrapperShape ec d wargs =
-  if memName (dtDataName d) $ unboxedFamilySet (ecLangOf ec) $ ecDatas ec then
+  if NameSet.member (dtDataName d) (unboxedFamilySet (ecLangOf ec) (ecDatas ec)) then
     case dtDataCtors d of
       [] => Nothing
       c :: _ => viaFieldType ec d c wargs
@@ -849,13 +850,13 @@ classHasProjection fullClassName short name ec =
 -- 直接构造的名字）退回内建类的规范名。
 findEqClass : String -> Ec -> Maybe DtClass
 findEqClass name ec =
-  case findClassByMethod name (ecClasses ec) of
+  case ecClassByMethod name ec of
     Just c => Just c
     Nothing => findClass (eqClassName (ecLangOf ec)) (ecClasses ec)
 
 findOrdClass : String -> Ec -> Maybe DtClass
 findOrdClass name ec =
-  case findClassByMethod name (ecClasses ec) of
+  case ecClassByMethod name ec of
     Just c => Just c
     Nothing => findClass (ordClassName (ecLangOf ec)) (ecClasses ec)
 

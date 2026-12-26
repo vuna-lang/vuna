@@ -548,7 +548,7 @@ allInNameSet names (x :: rest) = NameSet.member x names && allInNameSet names re
 -- 去装箱判定（候选集 + 环检测）与 datas 相关但与具体声明无关：整趟只算一次。
 export checkViaDataDecls : LangNames -> List (Decl, Span) -> List DtData -> Check Int
 checkViaDataDecls ln decls datas =
-  checkViaDataDeclsGo decls datas (NameSet.fromFoldable (unboxedFamilySet ln datas)) (unboxedInfoOf ln datas)
+  checkViaDataDeclsGo decls datas (unboxedFamilySet ln datas) (unboxedInfoOf ln datas)
 
 checkViaDataDeclsGo : List (Decl, Span) -> List DtData -> NameSet.NameSet -> List (String, DtCtor, Int) -> Check Int
 checkViaDataDeclsGo [] datas fams info = OkC 0
