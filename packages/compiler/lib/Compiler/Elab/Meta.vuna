@@ -8,6 +8,8 @@ import Compiler.Common.Diagnostic
 import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -258,13 +260,13 @@ collectSigs ln decls =
     -- defined 重建表是 O(#sigs × #defined)。
     banned = qualifiedBannedTbl defined
     builtinBanned = topQuantBanned ln []
-  in collectSigsInto ln banned builtinBanned (dataParamKindTbl decls) (HashMap.fromList []) [] decls
+  in collectSigsInto ln banned builtinBanned (dataParamKindTbl decls) NameSet.empty [] decls
 
 -- 声明收集（签名里的自由小写名量化为隐式类型参数，见 `Elab.Sig.quantifyTopSigCtxCachedKinds`）。
 -- banned 集按**签名所属模块**作用域，且是共享缓存：
 -- `banned` 的键是「模块前缀 \t 名字」（`Sig.qualifiedBannedTbl`），`builtinBanned` 是
 -- 全局内建名单，两者都只建一次。
-export collectSigsInto : LangNames -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> List Decl -> Check (List (String, List Expr, Expr, Span))
+export collectSigsInto : LangNames -> NameSet.NameSet -> NameSet.NameSet -> List (String, List Expr) -> NameSet.NameSet -> List (String, List Expr, Expr, Span) -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigsInto _ banned builtinBanned paramKinds seen acc [] = OkC (reverse acc)
 collectSigsInto ln banned builtinBanned paramKinds seen acc (d :: rest) =
   case d of
@@ -288,11 +290,11 @@ collectSigsInto ln banned builtinBanned paramKinds seen acc (d :: rest) =
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
     DEffect@{ name = _name, params = _params, cls = _cls, ops = _ops, ref = _sp } => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
 
-collectSigOne : LangNames -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
+collectSigOne : LangNames -> NameSet.NameSet -> NameSet.NameSet -> List (String, List Expr) -> NameSet.NameSet -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty sp rest =
   if redeclareBannedName ln name then
     tcErr1 sp (CannotRedefineBuiltin name) name
-  else if HashMap.member name seen then
+  else if NameSet.member name seen then
     tcErr1 sp (DuplicateSignature name) name
   else
     collectSigsInto
@@ -300,7 +302,7 @@ collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty sp rest =
       banned
       builtinBanned
       paramKinds
-      (HashMap.insert name True seen)
+      (NameSet.insert name seen)
       ((name, ctx, quantifyTopSigCtxCachedKinds ln (modulePrefixOf name) banned builtinBanned paramKinds ctx ty sp, sp) :: acc)
       rest
 
@@ -368,7 +370,7 @@ dtDataLookup name (d :: rest) = if dtDataName d == name then Just d else dtDataL
 -- （外部/旁路构造的 Ec 没有索引时保证语义不变）。
 export dtDataLookupEc : Ec -> String -> Maybe DtData
 dtDataLookupEc ec name =
-  case HashMap.lookup name (ecDataTbl ec) of
+  case NameIndex.lookup name (ecDataTbl ec) of
     Just d => Just d
     Nothing => dtDataLookup name (ecDatas ec)
 
@@ -386,7 +388,7 @@ dtCtorLookup name (d :: rest) =
 -- 构造子索引的**唯一热路径入口**：查 `ecCtorTbl`（O(1)）。索引随 `ecDatas` 同步维护
 -- （`ecAddData` 插入新族的构造子），因此未命中即「不是构造子」，不需要回落线性扫。
 export dtCtorLookupEc : Ec -> String -> Maybe DtCtor
-dtCtorLookupEc ec name = HashMap.lookup name (ecCtorTbl ec)
+dtCtorLookupEc ec name = NameIndex.lookup name (ecCtorTbl ec)
 
 -- | 按操作构造子规范名找 effect + op 元数据（直接扫 DtEffect 表，不借派生 data 形状）。
 export effectOpOfCtor : Ec -> String -> Maybe (DtEffect, DtEffOp)
