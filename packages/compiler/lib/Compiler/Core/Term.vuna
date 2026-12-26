@@ -423,9 +423,41 @@ termMetaIds t = reverse (secondOf (foldTermPlain collectTermMetaId (False, []) t
 -- ---------------------------------------------------------------
 -- 元变量 / 定义表（解是 level 形态的 Value，可以提到当前上下文里的局部变量）
 -- ---------------------------------------------------------------
--- 热路径入口：查解表的 HashMap Int 索引（O(1)、无 strFromInt 分配）。
-export metaLookup : Int -> HashMap Int Value -> Maybe Value
-metaLookup i t = HashMap.lookup i t
+-- 解索引：元变量编号 → 解值。构造子与底层布局不导出。
+export newtype SolTable : Type where
+  MkSolTable : HashMap Int Value -> SolTable
+
+-- | 空解表。
+export emptySolTable : SolTable
+emptySolTable = MkSolTable (HashMap.fromList [])
+
+-- | 从条目构造；同键首条生效（与 `HashMap.fromList` 一致）。
+export solTableOf : List (Int, Value) -> SolTable
+solTableOf entries = MkSolTable (HashMap.fromList entries)
+
+-- | 插入或覆盖一个解，O(1) 期望。
+export solTableInsert : Int -> Value -> SolTable -> SolTable
+solTableInsert i v (MkSolTable t) = MkSolTable (HashMap.insert i v t)
+
+-- | 批量插入：后面的条目覆盖前面的（与 `HashMap.insertAll` 一致）。
+export solTableInsertAll : List (Int, Value) -> SolTable -> SolTable
+solTableInsertAll entries (MkSolTable t) = MkSolTable (HashMap.insertAll entries t)
+
+-- | 按键查找，O(1) 期望。
+export solTableLookup : Int -> SolTable -> Maybe Value
+solTableLookup i (MkSolTable t) = HashMap.lookup i t
+
+-- | 按键是否存在，O(1) 期望。
+export solTableMember : Int -> SolTable -> Bool
+solTableMember i (MkSolTable t) = HashMap.member i t
+
+-- | 条目数。
+export solTableSize : SolTable -> Nat
+solTableSize (MkSolTable t) = HashMap.size t
+
+-- 热路径入口：查解表索引（O(1)、无 strFromInt 分配）。
+export metaLookup : Int -> SolTable -> Maybe Value
+metaLookup i t = solTableLookup i t
 
 -- 纯 list 场景（只有解表 list、没有索引）的线性兜底；热路径不要用。
 export metaLookupList : Int -> List (Int, Value) -> Maybe Value
@@ -437,7 +469,7 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 -- ---------------------------------------------------------------
 -- 解表是权威数据（前插新解），但**线性查找**在大程序上是 O(#元变量)/次：签名期的元变量
 -- （隐式参数）在 bodies 阶段每次 force/conv 都要查，逐定义成本随元变量数增长 ⇒ check 超线性。
--- 这里把「list（权威）+ HashMap（索引）+ 元变量创建深度索引」打包成一个值沿调用链传递；
+-- 这里把「list（权威）+ SolTable（索引）+ 元变量创建深度索引」打包成一个值沿调用链传递；
 -- 前插新解时同时插入索引，因此查找恒为 O(1)。
 --
 -- 元变量创建深度进入 Sols（`solsDepth`），求解点**就地**检查作用域——
@@ -452,7 +484,7 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 -- `solsEmpty` / `solsFromList` 不含深度，只给 zonk / 显示这类不求解的路径用——
 -- 求解点读到其中的未登记元变量会报内部不变量错误（不拿当前深度顶替）。
 export record Sols(solsTbl, solsList, solsDepth, solsNext, solsLang) where
-  solsTbl : HashMap Int Value
+  solsTbl : SolTable
   solsList : List (Int, Value)
   solsDepth : List (Int, Int)
   -- | 下一个元变量编号：求解器自己造 fresh 尾（行合一）时分配，调用方用它同步 `Ec.ecNext`。
@@ -460,14 +492,14 @@ export record Sols(solsTbl, solsList, solsDepth, solsNext, solsLang) where
   solsLang : LangNames
 
 export solsEmptyWith : LangNames -> Sols
-solsEmptyWith ln = Sols (HashMap.fromList []) [] [] 0 ln
+solsEmptyWith ln = Sols emptySolTable [] [] 0 ln
 
 export solsLangOf : Sols -> LangNames
 solsLangOf (Sols _ _ _ _ ln) = ln
 
 -- 只带解表、不带创建深度的视图：给 zonk / 显示这类不求解的路径用。
 export solsFromListWith : LangNames -> List (Int, Value) -> Sols
-solsFromListWith ln xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs [] (nextAfter 0 xs) ln
+solsFromListWith ln xs = Sols (solTableInsertAll xs emptySolTable) xs [] (nextAfter 0 xs) ln
 
 -- | 解表里已用的最大编号 + 1（`solsFromList` 的编号起点）。
 nextAfter : Int -> List (Int, Value) -> Int
@@ -475,7 +507,7 @@ nextAfter n [] = n
 nextAfter n ((i, _) :: rest) = nextAfter (if i >= n then i + 1 else n) rest
 
 -- Elab 侧构造：解表（list 权威）+ 解索引 + 元变量创建深度段表 + 下一个编号。
-export solsOfWith : LangNames -> HashMap Int Value -> List (Int, Value) -> List (Int, Int) -> Int -> Sols
+export solsOfWith : LangNames -> SolTable -> List (Int, Value) -> List (Int, Int) -> Int -> Sols
 solsOfWith ln t xs d n = Sols t xs d n ln
 
 -- | 造一个当前深度下的 fresh 元变量（行合一的共享尾用）：编号单调递增，深度段跟着登记，
@@ -502,10 +534,10 @@ depthInRuns i ((start, depth) :: rest) = if start <= i then Just depth else dept
 export solsLookup : Int -> Sols -> Maybe Value
 -- 索引与 list 同步维护（`solsCons`/`ecPutSols` 每次前插都插表），所以 miss 就是「未解」，
 -- 不做线性兜底：未解元变量在推断期是**高频**查询，兜底会退化成 O(#解)/次。
-solsLookup i (Sols t xs d _ _) = HashMap.lookup i t
+solsLookup i (Sols t xs d _ _) = solTableLookup i t
 
 export solsCons : Int -> Value -> Sols -> Sols
-solsCons i v (Sols t xs d n ln) = Sols (HashMap.insert i v t) ((i, v) :: xs) d n ln
+solsCons i v (Sols t xs d n ln) = Sols (solTableInsert i v t) ((i, v) :: xs) d n ln
 
 -- 未解 meta / level 扫描的预算：耗尽一律按保守方向回答。项与值共用同一个上限
 -- （262144 远超正常项 / 值的深度与实参长度）。

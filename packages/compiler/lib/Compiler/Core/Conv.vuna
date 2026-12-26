@@ -7,7 +7,6 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.NatView
@@ -745,11 +744,11 @@ stuckPairFind (p :: rest) depth a b =
 stuckPairSeen : List StuckPair -> Sols -> Int -> Value -> Value -> Bool
 stuckPairSeen pairs sols depth a b =
   case stuckPairFind pairs depth a b of
-    Just p => p.pairSols == HashMap.size sols.solsTbl
+    Just p => p.pairSols == solTableSize sols.solsTbl
     Nothing => False
 
 stuckPairCons : Int -> Sols -> Value -> Value -> List StuckPair -> List StuckPair
-stuckPairCons depth sols a b pairs = StuckPair depth (HashMap.size sols.solsTbl) a b :: pairs
+stuckPairCons depth sols a b pairs = StuckPair depth (solTableSize sols.solsTbl) a b :: pairs
 
 -- | 分支体比较入口：入口顺序与 `convFuel` 相同（快速判等 → force → 元变量求解 →
 -- `convBothFuel`），只多一条「同一比较对」的余归纳命中；两侧都折成卡住 case 时带上当前对

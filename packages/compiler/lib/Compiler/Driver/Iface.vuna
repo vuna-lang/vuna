@@ -33,7 +33,6 @@ import Compiler.Elab.Canonical
 import Compiler.Common.Check
 import Compiler.Common.Hash
 import Compiler.Common.Store
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
@@ -528,35 +527,35 @@ ownerIndexOf meta prog =
 -- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
 -- 各做一遍 `filter` 是 O(#模块 × #程序项)；这里整包扫一遍建五张
 -- owner → 项表，逐模块 O(1) 取桶。桶内保持程序原顺序（前插后统一 reverse）。
--- 整包 sols 的 HashMap Int 也只建一次：逐模块切片后重建
--- `HashMap.fromList (dtProgSols prog)` 是 O(#模块 × #sols)。
+-- 整包 sols 的 SolTable 也只建一次：逐模块切片后重建
+-- `solTableOf (dtProgSols prog)` 是 O(#模块 × #sols)。
 record ProgParts where
-  ppSols : HashMap Int Value
-  ppDatas : HashMap String (List DtData)
-  ppEffects : HashMap String (List DtEffect)
-  ppDefs : HashMap String (List DtDef)
-  ppGlobals : HashMap String (List (String, Term))
-  ppInsts : HashMap String (List DtInst)
-  ppClasses : HashMap String (List DtClass)
+  ppSols : SolTable
+  ppDatas : NameIndex.NameIndex (List DtData)
+  ppEffects : NameIndex.NameIndex (List DtEffect)
+  ppDefs : NameIndex.NameIndex (List DtDef)
+  ppGlobals : NameIndex.NameIndex (List (String, Term))
+  ppInsts : NameIndex.NameIndex (List DtInst)
+  ppClasses : NameIndex.NameIndex (List DtClass)
 
-partitionByOwner : (a -> Maybe String) -> List a -> HashMap String (List a)
-partitionByOwner ownerOf xs = reverseBuckets $ partitionByOwnerGo ownerOf xs $ HashMap.fromList []
+partitionByOwner : (a -> Maybe String) -> List a -> NameIndex.NameIndex (List a)
+partitionByOwner ownerOf xs = reverseBuckets $ partitionByOwnerGo ownerOf xs NameIndex.empty
 
-partitionByOwnerGo : (a -> Maybe String) -> List a -> HashMap String (List a) -> HashMap String (List a)
+partitionByOwnerGo : (a -> Maybe String) -> List a -> NameIndex.NameIndex (List a) -> NameIndex.NameIndex (List a)
 partitionByOwnerGo ownerOf [] tbl = tbl
 partitionByOwnerGo ownerOf (x :: rest) tbl =
   case ownerOf x of
     Nothing => partitionByOwnerGo ownerOf rest tbl
-    Just o => partitionByOwnerGo ownerOf rest (HashMap.insert o ((::) x (bucketOf o tbl)) tbl)
+    Just o => partitionByOwnerGo ownerOf rest (NameIndex.insert o ((::) x (bucketOf o tbl)) tbl)
 
-bucketOf : String -> HashMap String (List a) -> List a
+bucketOf : String -> NameIndex.NameIndex (List a) -> List a
 bucketOf name tbl =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just xs => xs
     Nothing => []
 
-reverseBuckets : HashMap String (List a) -> HashMap String (List a)
-reverseBuckets tbl = HashMap.fromList $ map reverseBucket $ HashMap.toList tbl
+reverseBuckets : NameIndex.NameIndex (List a) -> NameIndex.NameIndex (List a)
+reverseBuckets tbl = NameIndex.fromFoldable $ map reverseBucket $ NameIndex.toList tbl
 
 reverseBucket : (String, List a) -> (String, List a)
 reverseBucket (k, xs) = (k, reverse xs)
@@ -564,7 +563,7 @@ reverseBucket (k, xs) = (k, reverse xs)
 progPartsOf : OwnerIndex -> DtProgram -> ProgParts
 progPartsOf oi prog =
   ProgParts
-    (HashMap.fromList (dtProgSols prog))
+    (solTableOf (dtProgSols prog))
     (partitionByOwner (\d => moduleOwnerOf oi (dtDataName d)) (dtProgDatas prog))
     (partitionByOwner (\e => moduleOwnerOf oi (dtEffectName e)) (dtProgEffects prog))
     (partitionByOwner (\d => moduleOwnerOf oi (dtDefName d)) (dtProgDefs prog))
@@ -749,7 +748,7 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
 -- 覆盖性检查：本包模块拥有的 def/data/inst/class/global 必须全部出现在某个模块摘要里
 -- （归属表漏项会让依赖方静默拿到不完整接口，所以写侧宁可失败，不写缓存）。
 -- 内建与入口合成产物按闭合归属显式跳过，不再按名字名单或前缀豁免。
--- 四个成员判断用 `HashMap String Bool`：对每个 artifact 名线性扫 merged 是 O(n²)。
+-- 四个成员判断用 `NameSet`：对每个 artifact 名线性扫 merged 是 O(n²)。
 -- ---------------------------------------------------------------
 coverageIssueOf : OwnerIndex -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> String -> String
 coverageIssueOf oi ourNames inherited merged name =

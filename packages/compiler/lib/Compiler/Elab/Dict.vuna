@@ -7,7 +7,6 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.FloatBits
-import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv

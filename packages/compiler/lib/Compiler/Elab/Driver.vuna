@@ -5,7 +5,6 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Elab.ClauseTable
@@ -63,11 +62,11 @@ unsolvedMeta ec = unsolvedFromRelevant 0 (ecNext ec) (ecSolTbl ec) (relevantMeta
 -- 量化（f : t1 -> List (Pair t1 t2) -> ...），调用点传 Nil 这类多态值时不约束 t2，
 -- 于是留一个只出现在擦除位置的元变量——它对运行时没有意义（codegen 不生成该实参），
 -- 不应算错误。洞（有 goal 的元变量）永远算未解。
-export unsolvedFromRelevant : Int -> Int -> HashMap Int Value -> List Int -> List DtGoal -> Maybe Int
+export unsolvedFromRelevant : Int -> Int -> SolTable -> List Int -> List DtGoal -> Maybe Int
 unsolvedFromRelevant i stop sols relevant goals =
   unsolvedFromRelevantGo (stop - i) stop sols relevant goals
 
-unsolvedFromRelevantGo : Int -> Int -> HashMap Int Value -> List Int -> List DtGoal -> Maybe Int
+unsolvedFromRelevantGo : Int -> Int -> SolTable -> List Int -> List DtGoal -> Maybe Int
 unsolvedFromRelevantGo remaining stop sols relevant goals =
   if remaining <= 0 then
     Nothing

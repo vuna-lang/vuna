@@ -8,7 +8,6 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import Compiler.Common.CompilerObs
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -3636,7 +3635,7 @@ uniqNewLocalMetas ec start seen [] = reverse seen
 uniqNewLocalMetas ec start seen (m :: rest) =
   if m < start then
     uniqNewLocalMetas ec start seen rest
-  else if HashMap.member m (ecSolTbl ec) then
+  else if solTableMember m (ecSolTbl ec) then
     uniqNewLocalMetas ec start seen rest
   else if hasLocalGoal m (ecGoals ec) then
     uniqNewLocalMetas ec start seen rest

@@ -7,7 +7,6 @@ import Base
 import Compiler.Common.Diagnostic
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
@@ -139,10 +138,10 @@ convEc ec depth expected actual =
     OkC sols2 => OkC $ ecPutSolsOf ec sols2
 
 -- 未解元变量：返回第一个未解的编号。
-export unsolvedFrom : Int -> Int -> HashMap Int Value -> Maybe Int
+export unsolvedFrom : Int -> Int -> SolTable -> Maybe Int
 unsolvedFrom i stop sols = unsolvedFromGo (stop - i) stop sols
 
-unsolvedFromGo : Int -> Int -> HashMap Int Value -> Maybe Int
+unsolvedFromGo : Int -> Int -> SolTable -> Maybe Int
 unsolvedFromGo remaining stop sols =
   if remaining <= 0 then
     Nothing
