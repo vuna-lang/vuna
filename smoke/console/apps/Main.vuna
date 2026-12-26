@@ -1,8 +1,0 @@
-import Base
-
-main : () ->{console} Int
-main () =
-  let
-    n = print "hello\n"
-  in
-    natToInt n

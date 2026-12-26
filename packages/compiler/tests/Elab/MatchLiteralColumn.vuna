@@ -1,0 +1,45 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.LangItem
+import Compiler.Frontend.Ast
+import Compiler.Elab.Match as Match
+
+ref : NodeRef
+ref = detachedNodeRef spanEmpty
+
+clauses : List (List Pat, Expr)
+clauses =
+  [
+    ([PVar "a" ref, PInt 0 ref], EInt 1 ref),
+    ([PInt 1 ref, PVar "b" ref], EInt 2 ref),
+    ([PVar "a" ref, PVar "b" ref], EInt 3 ref)
+  ]
+
+isLitTest : String -> Int -> Expr -> Bool
+isLitTest pos n (EApp (EVar "==" _) [EVar p _, EInt m _] _) = p == pos && m == n
+isLitTest _ _ _ = False
+
+secondBranchChecks : Expr -> Bool
+secondBranchChecks (EIf@{ cond = c, .. }) = isLitTest "mc1" 0 c
+secondBranchChecks _ = False
+
+rootBranchChecks : Expr -> Bool
+rootBranchChecks (EIf@{ cond = c, elseBranch = next, .. }) =
+  isLitTest "mc0" 1 c && secondBranchChecks next
+rootBranchChecks _ = False
+
+matchesExpected : Check Expr -> Bool
+matchesExpected (OkC (ELam _ (ELam _ body _) _)) = rootBranchChecks body
+matchesExpected _ = False
+
+-- | @name literal-column
+export case_literal_column : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_literal_column () =
+  let
+    generated = Match.multiToExpr neutralLangNames [] clauses
+    _ = TEnv.check (TExpect.expectTrue "literal-column" (matchesExpected generated) "variable row must not prune later literal heads in the same column")
+  in MkUnit

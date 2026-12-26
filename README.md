@@ -23,8 +23,9 @@ scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
 | PR   | `scripts/gate.sh pr`（CI 自动）          | stage0→stage1→stage2，stage0 与 stage2 `elab .` 通过 |
 | 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `elab .` 通过            |
 
-日常开发在改完并用 `smoke/` 或目标命令手动验证后，以本地门禁为准；类型系统无法覆盖的
-运行时/codegen 行为用 `smoke/` 极少量冒烟（`scripts/smoke.sh`）或 `vuna test` 回归。
+日常开发按目标行为验证后以本地门禁为准：能由类型保证的不写测试；类型保证不了的用所属包
+`vuna test` 单元测试；端到端暂时由自举链覆盖，不维护常驻冒烟目录。正负语料仅作短期过渡，
+需注明去向与删除条件（见 `docs/tooling.md`）。
 PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历史。
 
 ## 目录
@@ -38,7 +39,6 @@ packages/vuna/       单一 vuna 入口应用
 bench/               手动性能基准
 vscode/              编辑器扩展
 docs/                精简后的架构、语言、编译器、工具与流程说明
-smoke/               极少量 runtime/codegen 冒烟程序
 scripts/             门禁、发布与开发脚本
 nix/                 flake 构建图
 ```

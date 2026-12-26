@@ -1,0 +1,36 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.FloatBits as FloatBits
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+parsesTo : String -> Int -> Bool
+parsesTo text want =
+  case FloatBits.parseFloatBits text of
+    Just bits => bits == want
+    Nothing => False
+
+sameRounding : String -> String -> Bool
+sameRounding a b =
+  case FloatBits.parseFloatBits a of
+    Just x =>
+      case FloatBits.parseFloatBits b of
+        Just y => x == y
+        Nothing => False
+    Nothing => False
+
+-- | @name parse-rounding
+export case_parse_rounding : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_parse_rounding () =
+  let
+    _ = checkCase "negative-zero" (parsesTo "-0.0" FloatBits.floatBitsNegativeZero) "preserve sign bit"
+    _ = checkCase "round-same" (sameRounding "260756072.751398313" "260756072.751398312") "round to nearest even"
+    _ = checkCase "round-different" (not (sameRounding "260756072.751398313" "260756072.7513983")) "one ULP apart"
+    _ = checkCase "overflow" (parsesTo "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0" FloatBits.floatBitsPositiveInf) "overflow to +inf"
+    _ = checkCase "underflow" (parsesTo "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001" FloatBits.floatBitsPositiveZero) "underflow to +0"
+    _ = checkCase "show" (FloatBits.showFloatBits (FloatBits.bitsOfFloat 0.1) == "0.1") "show uses 12g"
+  in MkUnit
