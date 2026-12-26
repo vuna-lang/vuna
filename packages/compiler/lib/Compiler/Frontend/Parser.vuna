@@ -3,7 +3,7 @@
 import Base
 import Base.Data.List as List
 import qualified Base.Data.Vec as Vec
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Common.Check
 import Compiler.Common.TupleArity
 import Compiler.Frontend.Ast
@@ -612,13 +612,13 @@ parseImports fuel st =
 record DeclBlock where
   dbOpen : Maybe String
   dbClauses : List (List Pat, Span)
-  dbFirst : HashMap String Span
+  dbFirst : NameIndex.NameIndex Span
   -- | 上一条声明解析失败：它与前后声明的关系不可判，恢复后的第一条声明不判子句规则
   -- （那是解析失败的级联），块状态照常更新，后续声明继续按规则判。
   dbResume : Bool
 
 emptyDeclBlock : DeclBlock
-emptyDeclBlock = DeclBlock Nothing [] (HashMap.fromList []) False
+emptyDeclBlock = DeclBlock Nothing [] NameIndex.empty False
 
 -- 恢复点：跳到下一个声明边界后，先把「边界不可判」标上。
 dbMarkResume : DeclBlock -> DeclBlock
@@ -631,7 +631,7 @@ dbClose b = DeclBlock Nothing [] b.dbFirst b.dbResume
 dbOpenAt : String -> Span -> DeclBlock -> DeclBlock
 dbOpenAt n sp b =
   let
-    first2 = if HashMap.member n b.dbFirst then b.dbFirst else HashMap.insert n sp b.dbFirst
+    first2 = NameIndex.insertIfAbsent n sp b.dbFirst
   in DeclBlock (Just n) [] first2 b.dbResume
 
 dbAddClause : DeclBlock -> List Pat -> Span -> DeclBlock
@@ -667,7 +667,7 @@ shadowDiag n sp firstSp =
 
 reopenDiag : DeclBlock -> String -> Span -> Maybe Diagnostic
 reopenDiag b n sp =
-  case HashMap.lookup n b.dbFirst of
+  case NameIndex.lookup n b.dbFirst of
     Just firstSp => Just (notAdjacentDiag n sp firstSp)
     Nothing => Nothing
 
