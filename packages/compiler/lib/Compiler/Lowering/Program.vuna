@@ -1700,8 +1700,8 @@ prepareProgram env =
     typeNames = map dtDefName (filter (\d => not (NameSet.member (dtDefName d) runtimeTbl)) defs)
     -- 与数据族同名的**运行时值定义**（`data T` 与 `T : Int` 同名）在项里也
     -- 是 `TGlobal T`；这种名字属于值命名空间，不能按「类型级名字」拒绝。
-    runtimeNames = map dtDefName runtime
-    familyTypeNames = filter (\n => not (memName n runtimeNames)) familyNames
+    runtimeNames = NameSet.fromFoldable (map dtDefName runtime)
+    familyTypeNames = filter (\n => not (NameSet.member n runtimeNames)) familyNames
     allTypeNames = append typeNames familyTypeNames
   in Compiler.Common.Check.bind
     (checkNoAxiomRuntime axiomNames runtime)
@@ -1838,7 +1838,7 @@ checkListBridgeDefs bridgeTbl (d :: rest) =
 
 -- | 内建签名里的 `IVar` 必须由外层 `IArrow` 绑定：否则 `BuiltinEnv.ityToTermEnv` 会把它退化成
 -- 同名全局引用（拼错也静默通过）。这里在每次 check 时自证，把「表写错」变成内部错误。
-ivarBound : List String -> BuiltinTy -> Bool
+ivarBound : NameSet.NameSet -> BuiltinTy -> Bool
 ivarBound env ITy = True
 ivarBound env IInt = True
 ivarBound env IStr = True
@@ -1856,24 +1856,24 @@ ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
 ivarBound env (IArrow@{ name = n, implicit, kind, row, dom = a, cod = b }) =
-  ivarBoundRow env row && ivarBound env a && ivarBound (if implicit then n :: env else env) b
-ivarBound env (IVar n) = memName n env
+  ivarBoundRow env row && ivarBound env a && ivarBound (if implicit then NameSet.insert n env else env) b
+ivarBound env (IVar n) = NameSet.member n env
 
-ivarBoundRowArg : List String -> BuiltinRowArg -> Bool
-ivarBoundRowArg env (BRowArgVar n) = memName n env
+ivarBoundRowArg : NameSet.NameSet -> BuiltinRowArg -> Bool
+ivarBoundRowArg env (BRowArgVar n) = NameSet.member n env
 
-ivarBoundRowArgs : List String -> List BuiltinRowArg -> Bool
+ivarBoundRowArgs : NameSet.NameSet -> List BuiltinRowArg -> Bool
 ivarBoundRowArgs env [] = True
 ivarBoundRowArgs env (a :: rest) = ivarBoundRowArg env a && ivarBoundRowArgs env rest
 
-ivarBoundRow : List String -> BuiltinRow -> Bool
+ivarBoundRow : NameSet.NameSet -> BuiltinRow -> Bool
 ivarBoundRow env BRowEmpty = True
-ivarBoundRow env (BRowVar n) = memName n env
+ivarBoundRow env (BRowVar n) = NameSet.member n env
 ivarBoundRow env (BRowLabel _ args tail) = ivarBoundRowArgs env args && ivarBoundRow env tail
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =
-  map intrinsicName (filter (\i => not (ivarBound [] (intrinsicSignature i))) is)
+  map intrinsicName (filter (\i => not (ivarBound NameSet.empty (intrinsicSignature i))) is)
 
 -- | 运行时契约一致性：`Intrinsics` ↔ `Ir.Runtime` ↔ 两个后端的实现表。
 --
@@ -1883,12 +1883,13 @@ intrinsicWithUnboundIvar is =
 checkRuntimeContract : Check Int
 checkRuntimeContract =
   let
-    intrinsicNames = map intrinsicName allIntrinsics
+    intrinsicNames = NameSet.fromFoldable (map intrinsicName allIntrinsics)
+    syntheticNames = NameSet.fromFoldable irRtSyntheticNames
     contractNames = irRtNames
     badIvars = intrinsicWithUnboundIvar allIntrinsics
     extrasInContract =
       filter
-        (\n => if memName n intrinsicNames then False else if memName n irRtSyntheticNames then False else True)
+        (\n => not (NameSet.member n intrinsicNames) && not (NameSet.member n syntheticNames))
         contractNames
   in if listLength badIvars > 0 then
     icInternal "intrinsic `${firstOfList badIvars}` has an unbound type variable in its signature"
@@ -2072,10 +2073,11 @@ orderedDefsGo (n :: rest) tbl acc =
 orderedDeclsOf : List String -> NameIndex.NameIndex IrTyDecl -> Check (List IrTyDecl)
 orderedDeclsOf order tbl =
   let
+    orderSet = NameSet.fromFoldable order
     base = orderedDeclsGo order tbl []
     structNames =
       List.sortBy (\a, b => a <= b)
-        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (memName (firstOf p) order)) (NameIndex.toList tbl)))
+        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (NameSet.member (firstOf p) orderSet)) (NameIndex.toList tbl)))
   in OkC (append base (orderedDeclsGo structNames tbl []))
 
 -- | 类型声明顺序表的累加器。
@@ -2182,8 +2184,9 @@ moduleBucketsOf owners datas defs =
                 defUnit = unitOfOwner defTbl
                 dataUnit = unitOfOwner dataTbl
                 defUnitNames = uniqueNames (map defUnit defNames)
+                defUnitSet = NameSet.fromFoldable defUnitNames
                 dataUnitNames = uniqueNames (map dataUnit dataNames)
-                unitNames = append defUnitNames (filter (\n => not (memName n defUnitNames)) dataUnitNames)
+                unitNames = append defUnitNames (filter (\n => not (NameSet.member n defUnitSet)) dataUnitNames)
               in OkC (map
                 (\n => (n, filter (\d => dataUnit (dtDataName d) == n) datas, filter (\d => defUnit (dtDefName d) == n) defs))
                 unitNames)
@@ -2208,13 +2211,7 @@ checkOwned tbl kind (n :: rest) =
 
 -- | 去重（保留首现顺序）。
 uniqueNames : List String -> List String
-uniqueNames xs = uniqueNamesGo xs []
-
--- | 去重递归（累加器）。
-uniqueNamesGo : List String -> List String -> List String
-uniqueNamesGo [] acc = reverse acc
-uniqueNamesGo (x :: rest) acc =
-  if memName x acc then uniqueNamesGo rest acc else uniqueNamesGo rest (x :: acc)
+uniqueNames xs = NameSet.toList (NameSet.fromFoldable xs)
 
 adjOfDef : LwEnv -> DtDef -> (String, List String)
 adjOfDef env d = (dtDefName d, factsDepsOf env (dtDefName d))
