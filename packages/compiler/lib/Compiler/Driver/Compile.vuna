@@ -453,15 +453,15 @@ closureModsOfRoots raw roots =
 -- 源文件**；按路径去重，不能按模块名——不同依赖包可以各导出一个同名模块，那一层
 -- 歧义必须留给 loader 报 `RN_AmbiguousModule`。
 dedupClosureMods : List ClosureMod -> List ClosureMod
-dedupClosureMods mods = dedupClosureModsGo (HashMap.fromList []) mods
+dedupClosureMods mods = dedupClosureModsGo NameSet.empty mods
 
-dedupClosureModsGo : HashMap.HashMap String Bool -> List ClosureMod -> List ClosureMod
+dedupClosureModsGo : NameSet.NameSet -> List ClosureMod -> List ClosureMod
 dedupClosureModsGo seen [] = []
 dedupClosureModsGo seen (m :: rest) =
-  if HashMap.member m.cmPath seen then
+  if NameSet.member m.cmPath seen then
     dedupClosureModsGo seen rest
   else
-    m :: dedupClosureModsGo (HashMap.insert m.cmPath True seen) rest
+    m :: dedupClosureModsGo (NameSet.insert m.cmPath seen) rest
 
 -- | 某上下文的闭包投影：原始扫描 → 该上下文的 roots → Prelude 边 / 地址。
 contextIfaceModsEff : List ClosureMod -> PackageContext ->{fs, clock, env, EffProcess.process} (List ClosureMod)
@@ -634,7 +634,7 @@ writeAdhocDepIfacesEff : {s : Type} -> MutRef s UnitMemo -> PackageContext -> Li
 writeAdhocDepIfacesEff memo ctx mods neededDeps checked =
   let
     enabled = ifaceWriteEnabled ()
-  in if enabled then writeAdhocPkgs memo ctx checked mods (distinctPkgs neededDeps []) else ()
+  in if enabled then writeAdhocPkgs memo ctx checked mods (distinctPkgs neededDeps) else ()
 
 -- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。
 writeAdhocPkgs : {s : Type} -> MutRef s UnitMemo -> PackageContext -> CheckedPackage -> List ClosureMod -> List String ->{fs, clock, env, EffProcess.process, st s} Unit
@@ -689,10 +689,16 @@ orderClosurePairs pairs = List.sortBy closurePairLess pairs
 pkgEq : String -> ClosureMod -> Bool
 pkgEq p m = m.cmPkg == p
 
-distinctPkgs : List ClosureMod -> List String -> List String
-distinctPkgs [] acc = reverse acc
-distinctPkgs (m :: rest) acc =
-  if memName m.cmPkg acc then distinctPkgs rest acc else distinctPkgs rest (m.cmPkg :: acc)
+distinctPkgs : List ClosureMod -> List String
+distinctPkgs mods = reverse (distinctPkgsGo mods NameSet.empty [])
+
+distinctPkgsGo : List ClosureMod -> NameSet.NameSet -> List String -> List String
+distinctPkgsGo [] _ acc = acc
+distinctPkgsGo (m :: rest) seen acc =
+  if NameSet.member m.cmPkg seen then
+    distinctPkgsGo rest seen acc
+  else
+    distinctPkgsGo rest (NameSet.insert m.cmPkg seen) (m.cmPkg :: acc)
 
 -- | 按固定路径探测一个包的精化单元：存在的读出，缺失的跳过（内部模块可能没有接口）。
 probePairs : {s : Type} -> MutRef s UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, st s} (List (ClosureMod, ElabUnit))
@@ -785,8 +791,16 @@ duplicatePairNames : List (ClosureMod, ElabUnit) -> Bool
 duplicatePairNames pairs = duplicateNamesOf (map (\pair => modNameOf (firstOf pair)) pairs)
 
 duplicateNamesOf : List String -> Bool
-duplicateNamesOf [] = False
-duplicateNamesOf (x :: rest) = memName x rest || duplicateNamesOf rest
+duplicateNamesOf names = secondOf (List.foldl duplicateNamesStep (NameSet.empty, False) names)
+
+duplicateNamesStep : (NameSet.NameSet, Bool) -> String -> (NameSet.NameSet, Bool)
+duplicateNamesStep acc name =
+  let
+    seen = firstOf acc
+    dup = secondOf acc
+  in if dup then (seen, True)
+     else if NameSet.member name seen then (seen, True)
+     else (NameSet.insert name seen, False)
 
 -- 依赖包 p 的对外模块面（按 `mods` 的闭包枚举顺序）。
 exportedDepModsOf : PackageContext -> String -> List ClosureMod -> List ClosureMod
@@ -795,7 +809,7 @@ exportedDepModsOf ctx p mods =
     inPkg = filter (pkgEq p) mods
   in case rootExportsOf p (contextAllRoots ctx) of
     Nothing => inPkg
-    Just names => filter (nameExportedBy names) inPkg
+    Just names => filter (nameExportedBy (NameSet.fromFoldable names)) inPkg
 
 -- 包 p 的 `[export]` 名单；找不到 root ⇒ `Nothing`（不限制导出，等价于「全部模块」）。
 rootExportsOf : String -> List Root -> Maybe (List String)
@@ -805,7 +819,7 @@ rootExportsOf p (r :: rest) = if rootName r == p then r.rootExports else rootExp
 -- | 依赖精化单元按固定路径探测并排序；导出面不全 ⇒ Nothing。
 depIfacePairsEffAt : {s : Type} -> MutRef s UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod ->{fs, clock, env, EffProcess.process, st s} (Maybe (List (ClosureMod, ElabUnit)))
 depIfacePairsEffAt memo raw fuel ctx mods =
-  goPkgsAt memo raw fuel ctx mods (distinctPkgs (depModsOf ctx mods) []) []
+  goPkgsAt memo raw fuel ctx mods (distinctPkgs (depModsOf ctx mods)) []
 
 -- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的形式（与运行时位置表的路径
 -- 前缀规则一致）。接口会被别的包读走，存原始路径会让位置表的归一失败。
@@ -880,7 +894,7 @@ elabTargetChecked ctx target =
 memoReleaseCheckedEff : {s : Type} -> MutRef s UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{st s} Unit
 memoReleaseCheckedEff memo ctx mods units =
   let
-    names = map euNameOf units
+    names = NameSet.fromFoldable (map euNameOf units)
     own = filter (modNameIn names) (selfModsOf ctx mods)
   in let
     _ = mapEff (releaseModEff memo) own
@@ -1086,8 +1100,8 @@ collectClean dirty0 cands =
   in filter (\mi => not (memName (euNameOf mi) dirty)) cands
 
 -- `filter` 谓词（lambda 参数无类型标注时不能读字段）：模块名是否在名单里。
-modNameIn : List String -> ClosureMod -> Bool
-modNameIn names m = memName m.cmName names
+modNameIn : NameSet.NameSet -> ClosureMod -> Bool
+modNameIn names m = NameSet.member m.cmName names
 
 
 -- | 干净模块预置的可见根：`TargetModules` 只认 lib 面；入口与 app 模块面还要本包 `apps/` 根。
@@ -1157,8 +1171,8 @@ shadowAllowed ctx =
     Just _ => True
 
 -- 模块名是否在导出名单里（`filter` 的命名谓词；lambda 参数无类型标注时字段访问不可用）。
-nameExportedBy : List String -> ClosureMod -> Bool
-nameExportedBy names m = memName m.cmName names
+nameExportedBy : NameSet.NameSet -> ClosureMod -> Bool
+nameExportedBy names m = NameSet.member m.cmName names
 
 -- 写侧完整性按**检查目标**判：模块集合目标要求该集合的模块，入口目标要求本次入口闭包
 -- 实际检查到的本包模块。`[export].modules` 不再参与检查面。
@@ -1168,8 +1182,8 @@ requiredOwnOf ctx target checkedNames own =
     Nothing => own
     Just _ =>
       case target of
-        TargetModules names => filter (nameExportedBy names) own
-        TargetAppModules names => filter (nameExportedBy names) own
+        TargetModules names => filter (nameExportedBy (NameSet.fromFoldable names)) own
+        TargetAppModules names => filter (nameExportedBy (NameSet.fromFoldable names)) own
         TargetEntry _ => filter (\m => memName (modNameOf m) checkedNames) own
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
@@ -1258,12 +1272,15 @@ writeIfaceShadowGo memo ctx target checked pre clean =
 
 -- 闭包里没有对应接口产物的模块名（写侧覆盖性诊断）。
 missingNamesOf : List ClosureMod -> List String -> List String
-missingNamesOf [] _ = []
-missingNamesOf (m :: rest) written =
-  if memName m.cmName written then
-    missingNamesOf rest written
+missingNamesOf mods written = missingNamesGo mods (NameSet.fromFoldable written)
+
+missingNamesGo : List ClosureMod -> NameSet.NameSet -> List String
+missingNamesGo [] _ = []
+missingNamesGo (m :: rest) written =
+  if NameSet.member m.cmName written then
+    missingNamesGo rest written
   else
-    m.cmName :: missingNamesOf rest written
+    m.cmName :: missingNamesGo rest written
 
 -- 真正写接口：有 manifest 的包按模块写（入口 `Main` 与 app 模块也在内）。
 -- 每模块按地址只写内容变化的接口对象，覆盖集最后提交。
