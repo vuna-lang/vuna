@@ -227,6 +227,8 @@ record FGen where
   fgNameSuffix : String
   -- | 当前函数体含栈槽分配标记：拆帧后的尾调用会绕过栈槽生命周期，必须禁掉。
   fgHasStackAlloc : Bool
+  -- | 已标量替换的 `MutRef` binder id：其 let 槽直接存当前元素值，读写内联为槽读写。
+  fgScalarMrefs : List Int
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -290,6 +292,18 @@ lookupBinder : IrBinder -> List (IrBinder, Slot) -> Maybe Slot
 lookupBinder _ [] = Nothing
 lookupBinder b (p :: rest) =
   if binderEq b (firstOf p) then Just (secondOf p) else lookupBinder b rest
+
+stripIrCasts : Ir -> Ir
+stripIrCasts (IrCast _ _ inner) = stripIrCasts inner
+stripIrCasts ir = ir
+
+-- | 已标量替换的 `MutRef` 句柄实参 -> 其元素值槽；普通句柄返回 Nothing。
+scalarSlotOf : FGen -> Ir -> Maybe Slot
+scalarSlotOf st ir =
+  case stripIrCasts ir of
+    IrVar b =>
+      if memInt b.irBinderId st.fgScalarMrefs then lookupBinder b st.fgSlots else Nothing
+    _ => Nothing
 
 pushBinder : IrBinder -> Slot -> FGen -> FGen
 pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots }
@@ -2358,31 +2372,38 @@ inlineArityOf sym =
 -- | `st` 原语中可直接内联的简单叶子（读 / 长度 / 清空），`IrRtApp` 与值形态共用。
 stLeafInline : Int -> FGen -> IrRtSym -> List Ir -> Maybe (NRes (List Instr, FGen))
 stLeafInline fuel st (RtC RtPrimMrefReadSt) [cell] =
-  Just (nbind (genExpr fuel st cell) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], secondOf p)))
+  case scalarSlotOf st cell of
+    Just slot => Just (NOk (loadSlot slot, st))
+    Nothing => Just (nbind (genExpr fuel st cell) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], secondOf p)))
 stLeafInline fuel st (RtC RtPrimMrefWriteSt) [cell, val] =
-  Just (nbind (genArgs fuel st [cell, val]) (\p =>
-    let
-      (pInstrs, slots, st1) = p
-    in case slots of
-        [sc, sv] =>
-          let
-            lP = freshLabel st1
-            lDone = firstOf lP
-            bodyInstrs : List Instr
-            bodyInstrs =
-              append (loadReg Rdi sc) (append (loadReg Rsi sv) [
-                (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rsi))),
-                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi (0 - 8))))),
-                (IOp (IMov (OpReg R11) (OpReg R10))),
-                (IOp (IBinReg "and" R11 (OpImm nativeOldFlag))),
-                (IOp (ITest R11 R11)),
-                (IOp (IJcc "jz" lDone)),
-                ICall (nativeRtLabel "write_barrier"),
-                (IOp (ILabel lDone)),
-                (IOp (IMov (OpReg Rax) (OpImm 0)))
-              ])
-          in NOk (append pInstrs bodyInstrs, secondOf lP)
-        _ => internal "runtime symbol arity mismatch: @vuna@prim_mrefWriteSt"))
+  case scalarSlotOf st cell of
+    Just slot =>
+      Just (nbind (genExpr fuel st val) (\p =>
+        NOk (append (firstOf p) (append (storeSlot slot) [(IOp (IMov (OpReg Rax) (OpImm 0)))]), secondOf p)))
+    Nothing =>
+      Just (nbind (genArgs fuel st [cell, val]) (\p =>
+        let
+          (pInstrs, slots, st1) = p
+        in case slots of
+            [sc, sv] =>
+              let
+                lP = freshLabel st1
+                lDone = firstOf lP
+                bodyInstrs : List Instr
+                bodyInstrs =
+                  append (loadReg Rdi sc) (append (loadReg Rsi sv) [
+                    (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rsi))),
+                    (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi (0 - 8))))),
+                    (IOp (IMov (OpReg R11) (OpReg R10))),
+                    (IOp (IBinReg "and" R11 (OpImm nativeOldFlag))),
+                    (IOp (ITest R11 R11)),
+                    (IOp (IJcc "jz" lDone)),
+                    ICall (nativeRtLabel "write_barrier"),
+                    (IOp (ILabel lDone)),
+                    (IOp (IMov (OpReg Rax) (OpImm 0)))
+                  ])
+              in NOk (append pInstrs bodyInstrs, secondOf lP)
+            _ => internal "runtime symbol arity mismatch: @vuna@prim_mrefWriteSt"))
 stLeafInline fuel st (RtC RtPrimDynLenSt) [m] =
   Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8))))], secondOf p)))
 stLeafInline fuel st (RtC RtPrimDynClearSt) [m] =
@@ -3713,17 +3734,30 @@ genExprCore fuel st isTail ir =
       IrBool b => NOk ([(IOp (IMov (OpReg Rax) (OpImm (if b then 1 else 0))))], st)
       IrCast _cFrom _cTo inner => genExprAt (fuel - 1) st isTail inner
       IrLet bs scrut body =>
-        nbind (genExpr (fuel - 1) st scrut) (
+        let
+          rbs = runtimeBinders bs
+          scalarM =
+            case rbs of
+              [b] =>
+                case scrut of
+                  IrRtApp (RtM RtIrStMrefNew) [init] =>
+                    if StRegion.mrefScalarizable b.irBinderId body then Just init else Nothing
+                  _ => Nothing
+              _ => Nothing
+          scrut' =
+            case scalarM of
+              Just init => init
+              Nothing => scrut
+        in nbind (genExpr (fuel - 1) st scrut') (
             \p =>
               let
-                rbs = runtimeBinders bs
                 st1 = secondOf p
               in case rbs of
                 [] =>
                   nbind (genExprAt (fuel - 1) st1 isTail body) (
                       \q =>
                         let
-                          outSt = { (secondOf q) | fgRanges = st.fgRanges }
+                          outSt = { (secondOf q) | fgRanges = st.fgRanges, fgScalarMrefs = st.fgScalarMrefs }
                         in NOk (append (firstOf p) (firstOf q), outSt)
                     )
                 [b] =>
@@ -3732,11 +3766,19 @@ genExprCore fuel st isTail ir =
                     slot = firstOf slotP
                     st2 = secondOf slotP
                     st3 = rememberCallee b scrut st2
-                    st4 = withLetFacts (pushBinderCls b slot (binderCls st1 (Just (valueCls st1 scrut)) b) st3) bs scrut
+                    slotCls =
+                      case scalarM of
+                        Just _ => valueCls st1 scrut'
+                        Nothing => binderCls st1 (Just (valueCls st1 scrut')) b
+                    st4base = withLetFacts (pushBinderCls b slot slotCls st3) bs scrut'
+                    st4 =
+                      case scalarM of
+                        Just _ => { st4base | fgScalarMrefs = b.irBinderId :: st.fgScalarMrefs }
+                        Nothing => st4base
                   in nbind (genExprAt (fuel - 1) st4 isTail body) (
                       \q =>
                         let
-                          outSt = { (secondOf q) | fgRanges = st.fgRanges }
+                          outSt = { (secondOf q) | fgRanges = st.fgRanges, fgScalarMrefs = st.fgScalarMrefs }
                         in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1.fgSlots)
                     )
                 _ => unsupported "native target: let with more than one runtime binder is not supported yet"
@@ -4250,7 +4292,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix (StRegion.irHasStackAlloc body)
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix (StRegion.irHasStackAlloc body) []
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -5235,7 +5277,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
         Nothing
         []
         nameSuffix
-        (StRegion.irHasStackAlloc body)
+        (StRegion.irHasStackAlloc body) []
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
