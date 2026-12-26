@@ -13,8 +13,10 @@ import Compiler.Driver.Compile
 import Compiler.Driver.Compile.NativeStore
 import Compiler.Driver.Dt.Check
 import Compiler.Driver.Dt.Load
+import Compiler.Driver.Owner
 import Compiler.Core.Term
 import Compiler.Elab.Types
+import Compiler.Elab.Meta
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.CompilerId
@@ -43,27 +45,46 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
       ErrC e => (ErrC e)
       OkC pair =>
         let
-          program = (secondOf pair).checkedProgram
+          checked = secondOf pair
+          program = checked.checkedProgram
           entryMain = fromMaybe "" program.dtProgEntryMain
           lang = program.dtProgLang
-          lowered = lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+          owners = lowerOwnersOf checked.checkedSplitMeta program
+          lowered = lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals owners
         in case lowered of
             ErrC e => (ErrC e)
             OkC loweredProgram =>
               runNativeBackend lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) printResult outDir debug
 
 
+-- | 把显式归属表与入口合成分组合成 lowering 的 `LowerOwners`。
+lowerOwnersOf : SplitMeta -> DtProgram -> LowerOwners
+lowerOwnersOf meta prog =
+  LowerOwners
+    (append meta.smDefOwners (artifactOwnerPairs prog.dtProgArtifactOwners))
+    meta.smDataOwners
+    meta.smEntryOwner
+    (map (\c => dictTypeName (dtClassName c)) prog.dtProgClasses)
+
+artifactOwnerPairs : List (String, ArtifactOwner) -> List (String, String)
+artifactOwnerPairs [] = []
+artifactOwnerPairs ((n, o) :: rest) =
+  case o of
+    OwnerModule m => (n, m) :: artifactOwnerPairs rest
+    OwnerEntrySynthetic m => (n, m) :: artifactOwnerPairs rest
+    OwnerCompilerBuiltin => artifactOwnerPairs rest
+
 -- | codegen 的 lowering 入口：模块级装配。
-export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramForCodegen ln entryMain datas defs globals =
+export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners -> Check IrProgram
+lowerProgramForCodegen ln entryMain datas defs globals owners =
   Compiler.Common.Check.bind
-    (mkLwEnv ln datas defs globals "")
-    (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
+    (mkLwEnv ln datas defs globals "" owners.loDictFams)
+    (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
 -- | codegen 的 lowering 入口：固定模块级装配。
-export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{fs, env, EffProcess.process} (Check IrProgram)
-lowerProgramForCodegenEff ln _ctx entryMain datas defs globals =
-  (lowerProgramForCodegen ln entryMain datas defs globals)
+export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
+lowerProgramForCodegenEff ln _ctx entryMain datas defs globals owners =
+  (lowerProgramForCodegen ln entryMain datas defs globals owners)
 
 -- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。

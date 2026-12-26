@@ -19,6 +19,7 @@ import Compiler.Elab.Types
 import Compiler.Core.Term
 import Compiler.Driver.Cache
 import Compiler.Driver.Iface
+import Compiler.Driver.Owner
 import Compiler.Driver.Dt.BuiltinElab
 import Compiler.Driver.Dt.Util
 import Compiler.Driver.Dt.Load
@@ -42,6 +43,8 @@ export record CheckedPackage(..) where
   checkedInherited : List String
   -- 本次检查产生的 warning（loader 的 unused-import + Elab 的 Ec.ecWarnings）。
   checkedWarnings : List Diagnostic
+  -- 声明 / 实例 / 方法投影 / 字典类型的显式归属表；codegen 与 iface 共用，不再按名字前缀推导。
+  checkedSplitMeta : SplitMeta
 
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
 -- （检查缓存写接口摘要用）。库包额外按导出面豁免未使用定义告警。
@@ -83,7 +86,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
                         OkC _ =>
                           let
                             _ = log! "info" "codegen-check-done"
-                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns)
+                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns (splitMetaOf (map (unitOwnersOfModuleWith [] builtin) ownModules) ownDecls))
                   )
       )
 
@@ -119,7 +122,7 @@ dtCheckEntryParts ctx entry =
                         OkC _ =>
                           let
                             _ = log! "info" "codegen-check-done"
-                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns)
+                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns (splitMetaOf (map (unitOwnersOfModuleWith [] []) ownModules) ownDecls))
                   )
       )
 
@@ -221,7 +224,7 @@ dtCheckOursParts ctx resolved deps ifaces =
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
-              in OkC (warns, CheckedPackage assembled ownModules ownDecls (cachedNamesOf deps) warns)
+              in OkC (warns, CheckedPackage assembled ownModules ownDecls (cachedNamesOf deps) warns (splitMetaOf (map (unitOwnersOfModuleWith [] ifaces) ownModules) ownDecls))
           )
     )
 
@@ -343,7 +346,7 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
             \prog =>
               let
                 warns = append s.dsWarns $ append (dtProgWarnings prog) $ incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile $ dtProgDefs prog
-              in Compiler.Common.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
+              in Compiler.Common.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps (append inp.diBuiltinIfaces (append inp.diDepIfaces inp.diCleanIfaces)) prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
           )
     )
 
@@ -370,8 +373,8 @@ dtElabIncrementalCore inp =
 -- 观测：整段的阶段 span 由 `dtCheckScoped` 内的 `vuna.codegen.check` 提供（组装本身
 -- 只是列表 append，不单独计时）——这里再包一层同名 span 只会让 summarize 把同一阶段
 -- 算两遍（嵌套同名的 count / total 都翻倍）。
-dtFinishPackageScoped : List Diagnostic -> List CachedProgram -> List CachedProgram -> DtProgram -> (List Decl, List Module) -> Maybe AuxCache -> Check (Maybe CheckedPackage, Maybe AuxCache)
-dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
+dtFinishPackageScoped : List Diagnostic -> List CachedProgram -> List CachedProgram -> List ElabUnit -> DtProgram -> (List Decl, List Module) -> Maybe AuxCache -> Check (Maybe CheckedPackage, Maybe AuxCache)
+dtFinishPackageScoped loaderWarns depCps cleanCps ifaces prog parts next =
   let
     -- 装配必须与全量路径 `Dt.BuiltinElab.assembleWithIfaces` 同形：依赖 / 干净模块的
     -- datas / defs / globals / insts / classes 全部并入，否则 codegen 拿到的是残缺程序
@@ -397,7 +400,8 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         (dtProgArtifactOwners prog)
         (append (concatMap cachedEffects depCps) $ append (concatMap cachedEffects cleanCps) $ dtProgEffects prog)
     warns = append loaderWarns (dtProgWarnings prog)
-    checked = CheckedPackage assembled (secondOf parts) (firstOf parts) (cachedNamesOf depCps) warns
+    modules = secondOf parts
+    checked = CheckedPackage assembled modules (firstOf parts) (cachedNamesOf depCps) warns (splitMetaOf (map (unitOwnersOfModuleWith [] ifaces) modules) (firstOf parts))
     allDatas =
       append
         (concatMap cachedDatas depCps)

@@ -389,7 +389,7 @@ foldAffineGo nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard 
              nameSet
              rest
              n
-             (IrDef@{ name, arity, deps, ty, body = IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0))), recOk, initGuard = guard, span } :: out)
+             (IrDef@{ name, arity, deps, ty, body = IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0))) body.defUnit, recOk, initGuard = guard, span } :: out)
              names
          else
            foldAffineGo nameSet rest n (d :: out) names
@@ -424,8 +424,9 @@ allIntParams (b :: rest) =
     _ => False
 
 buildFold : String -> String -> Int -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> LoopF -> Fold -> List IrDef
-buildFold name newName n (IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. }) db bs params loop fold =
+buildFold name newName n (d@(IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. })) db bs params loop fold =
   let
+    unit = irDefUnit d
     sBinder = IrBinder (Synthetic.backendBinderId (300 + n)) (IrBUser "acc") False (Just IrTyInt)
     retained = fold.fdRetained
     dRet = fold.fdDelta
@@ -439,12 +440,12 @@ buildFold name newName n (IrDef@{ arity, deps, ty, recOk, initGuard = guard, spa
         affToIr (affAdd (Aff [(sBinder, 1)] 0) fold.fdExitExtra)
     loopBody = IrIf loop.lfCond loopExit call
     newArity = 1 + length retained
-    newDef = IrDef@{ name = newName, arity = newArity, deps = [], ty = Just (intArrowTy newArity), body = IrDefBody (sBinder :: retained) Nothing loopBody, recOk = True, initGuard = False, span }
+    newDef = IrDef@{ name = newName, arity = newArity, deps = [], ty = Just (intArrowTy newArity), body = IrDefBody (sBinder :: retained) Nothing loopBody unit, recOk = True, initGuard = False, span }
     initArgs =
       affToIr (affAdd (entryAff params loop.lfExit) fold.fdInitExtra)
         :: map (\b => IrVar b) retained
     wrapperBody = Synthetic.applyAllIr (IrGlobal newName) initArgs
-    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy wrapperBody, recOk, initGuard = guard, span }
+    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy wrapperBody unit, recOk, initGuard = guard, span }
   in [newDef, wrapper]
 
 entryAff : List IrBinder -> Ir -> Aff
@@ -595,21 +596,22 @@ natGo nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
                (slowName :: (fastName ++ "$loop") :: fastName :: names)
 
 buildNat : String -> String -> String -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> NatSum -> List IrDef
-buildNat name fastName slowName (IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. }) db bs params ns =
+buildNat name fastName slowName (d@(IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. })) db bs params ns =
   let
     countB = nthBinderDflt ns.nsCountIdx params
     sBinder =
       IrBinder (Synthetic.backendBinderId (400 + ns.nsAccIdx)) (IrBUser "acc") False (Just IrTyInt)
     countInt = intifyBinder countB
     fastLoopName = fastName ++ "$loop"
-    fastLoop = IrDef@{ name = fastLoopName, arity = 2, deps = [], ty = Just (intArrowTy 2), body = IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt), recOk = True, initGuard = False, span }
-    fastWrapper = IrDef@{ name = fastName, arity, deps, ty, body = IrDefBody (intifyBinders bs) db.defResultTy $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB], recOk, initGuard = False, span }
+    unit = irDefUnit d
+    fastLoop = IrDef@{ name = fastLoopName, arity = 2, deps = [], ty = Just (intArrowTy 2), body = IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt) unit, recOk = True, initGuard = False, span }
+    fastWrapper = IrDef@{ name = fastName, arity, deps, ty, body = IrDefBody (intifyBinders bs) db.defResultTy (Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB]) unit, recOk, initGuard = False, span }
     slowInner = variantInner name slowName params ns False
-    slowDef = IrDef@{ name = slowName, arity, deps, ty, body = IrDefBody bs db.defResultTy slowInner, recOk, initGuard = False, span }
+    slowDef = IrDef@{ name = slowName, arity, deps, ty, body = IrDefBody bs db.defResultTy slowInner unit, recOk, initGuard = False, span }
     cond = IrRtApp (RtC RtLeInt) [IrVar countB, IrInt natSumLimit]
     fastCall = Synthetic.applyAllIr (IrGlobal fastName) (map (\b => IrVar b) params)
     slowCall = Synthetic.applyAllIr (IrGlobal slowName) (map (\b => IrVar b) params)
-    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy $ IrIf cond fastCall slowCall, recOk, initGuard = guard, span }
+    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy (IrIf cond fastCall slowCall) unit, recOk, initGuard = guard, span }
   in [fastLoop, fastWrapper, slowDef, wrapper]
 
 -- | `s += n; n -= 1` 直到 `n == 0`；退出补回 `n`（入口 n = 0 时 S 就是 acc）。

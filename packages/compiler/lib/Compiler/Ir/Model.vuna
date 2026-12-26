@@ -376,6 +376,9 @@ export record IrDefBody(..) where
   defParams : List IrBinder
   defResultTy : Maybe IrTy
   defExpr : Ir
+  -- | 定义所属代码单元（模块 / 入口单元）：由 Lowering 按显式归属表写入，后端不得再从
+  -- 定义名的点号前缀反推。
+  defUnit : String
 
 
 -- | 把定义体是外层 IrLam 链的形态拆成参数表 + 表达式体。
@@ -383,8 +386,8 @@ export record IrDefBody(..) where
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
-    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body
-    _ => IrDefBody [] Nothing ir
+    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body ""
+    _ => IrDefBody [] Nothing ir ""
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
 export defBodyAsIr : IrDefBody -> Ir
@@ -420,6 +423,9 @@ irDefBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = Just
 
 export irDefBodyParts : IrDef -> IrDefBody
 irDefBodyParts (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = body
+
+export irDefUnit : IrDef -> String
+irDefUnit d = (irDefBodyParts d).defUnit
 
 export irDefParams : IrDef -> List IrBinder
 irDefParams (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = body.defParams
@@ -485,6 +491,9 @@ export record IrShared(..) where
   irSharedRecordFields : List (String, List (Int, String))
   -- | canonical List 族（没有声明时 Nothing）。
   irSharedListFam : Maybe IrListFam
+  -- | 类型类字典族的 canonical 名（由 Elab 的类声明显式派生）；下游按集合判定，
+  -- 不再从 `Dict_` 名字前缀猜测。
+  irSharedDictFams : List String
   -- | 程序是否用到浮点（浮点原语与浮点展示）。
   irSharedUsesFloat : Bool
   -- | 程序是否用到文本日志隐藏原语（决定是否追加文本日志 runtime）。

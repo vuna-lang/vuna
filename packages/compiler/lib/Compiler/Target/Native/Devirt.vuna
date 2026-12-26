@@ -26,25 +26,25 @@ import Compiler.Ir.Synthetic as Synthetic
 -- 而递归字典（`Show (T a)` 的方法体引用 `Show (T a)` 自己的字典）复制出来的方法体里又
 -- 含有对同一个字典的投影，新位置仍然命中——单遍放大成 `devirtDepth` 层扇出，下一遍再从
 -- 上一遍的产物起算。深度上限拦不住它：放大是跨遍的乘积关系，规模不收敛。
-export devirtualizeDefs : List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
-devirtualizeDefs recs defs =
+export devirtualizeDefs : List String -> List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
+devirtualizeDefs dictFams recs defs =
   let
     tbl = HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
-    recDicts = HashMap.ofNames (cyclicDictNames tbl defs)
+    recDicts = HashMap.ofNames (cyclicDictNames dictFams tbl defs)
     foldTbl =
       HashMap.insertAll
         (map (\d => (irDefName d, d)) (filter (\d => not (HashMap.member (irDefName d) recDicts)) defs))
         (HashMap.fromList [])
-  in devirtDefsGo foldTbl recs [] False defs
+  in devirtDefsGo dictFams foldTbl recs [] False defs
 
 -- | 落在字典引用环上的定义名。字典 CAF 的构造子实参里引用的其它字典 CAF 连成有向图，
 -- 环上的节点（含自引用）折叠不收敛，见 `devirtualizeDefs`。
-cyclicDictNames : HashMap String IrDef -> List IrDef -> List String
-cyclicDictNames tbl defs =
+cyclicDictNames : List String -> HashMap String IrDef -> List IrDef -> List String
+cyclicDictNames dictFams tbl defs =
   let
-    dictDefs = filter (\d => isDictCaf tbl d) defs
+    dictDefs = filter (\d => isDictCaf dictFams tbl d) defs
     names = map (\d => irDefName d) dictDefs
-    adj = map (\d => (irDefName d, dictEdges tbl d)) dictDefs
+    adj = map (\d => (irDefName d, dictEdges dictFams tbl d)) dictDefs
     adjT = Analysis.adjTblOf adj
   in case Analysis.groupNames adj names of
     -- 分组内部错时保守处理：所有字典都不折（不折只多一次运行时读字段）。
@@ -59,38 +59,38 @@ cyclicGroup _ group = group
 
 -- | 字典 CAF 的折叠出边：构造子实参里出现的全局名（其它形状的边由 `groupNames` 按
 -- 「节点集合」过滤掉，这里不必预先裁剪）。
-dictEdges : HashMap String IrDef -> IrDef -> List String
-dictEdges tbl d =
-  case dictCafArgs tbl d of
+dictEdges : List String -> HashMap String IrDef -> IrDef -> List String
+dictEdges dictFams tbl d =
+  case dictCafArgs dictFams tbl d of
     Just args => concatMap (\a => Analysis.irGlobalsOf a) args
     Nothing => []
 
 -- | 字典 CAF：零参、体（剥掉 cast / 空 λ）是 `Dict_*` 构造子；返回构造子实参。
-dictCafArgs : HashMap String IrDef -> IrDef -> Maybe (List Ir)
-dictCafArgs tbl d =
+dictCafArgs : List String -> HashMap String IrDef -> IrDef -> Maybe (List Ir)
+dictCafArgs dictFams tbl d =
   case cafCtorOf tbl (irDefName d) of
-    Just (fam, _ctor, args) => if isDictFam fam then Just args else Nothing
+    Just (fam, _ctor, args) => if isDictFam dictFams fam then Just args else Nothing
     Nothing => Nothing
 
 -- | 是否是字典 CAF（判据与 `dictCafArgs` 同源，这里只要真假）。
-isDictCaf : HashMap String IrDef -> IrDef -> Bool
-isDictCaf tbl d =
-  case dictCafArgs tbl d of
+isDictCaf : List String -> HashMap String IrDef -> IrDef -> Bool
+isDictCaf dictFams tbl d =
+  case dictCafArgs dictFams tbl d of
     Just _ => True
     Nothing => False
 
-devirtDefsGo : HashMap String IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
-devirtDefsGo _ _ acc changed [] = (reverse acc, changed)
-devirtDefsGo tbl recs acc changed (d :: rest) =
+devirtDefsGo : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
+devirtDefsGo _ _ _ acc changed [] = (reverse acc, changed)
+devirtDefsGo dictFams tbl recs acc changed (d :: rest) =
   let
-    p = devirtDef tbl recs d
-  in devirtDefsGo tbl recs (firstOf p :: acc) (changed || secondOf p) rest
+    p = devirtDef dictFams tbl recs d
+  in devirtDefsGo dictFams tbl recs (firstOf p :: acc) (changed || secondOf p) rest
 
-devirtDef : HashMap String IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
-devirtDef tbl recs (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = body, recOk = ok, initGuard = guard, span = sp }) =
+devirtDef : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
+devirtDef dictFams tbl recs (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = body, recOk = ok, initGuard = guard, span = sp }) =
   let
-    p = devirtIr tbl recs (64 + 8 * irSize body.defExpr) devirtDepth body.defExpr
-  in (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p), recOk = ok, initGuard = guard, span = sp }, secondOf p)
+    p = devirtIr dictFams tbl recs (64 + 8 * irSize body.defExpr) devirtDepth body.defExpr
+  in (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit, recOk = ok, initGuard = guard, span = sp }, secondOf p)
 
 -- | 折叠深度：字典链（Monad → Applicative → Functor、实例字段 → 方法实现）最多几层。
 --   只限制**规则递归**；结构子项不消耗深度，所以大函数里深层位置的字典照样折。
@@ -99,22 +99,22 @@ devirtDepth = 8
 
 -- | 表达式遍历：先试本节点的字典规则（命中就继续折结果），否则递归子项。
 --   `fuel` 随每次调用递减（终止性判据），`depth` 只在规则命中时递减（限制折叠加深）。
-devirtIr : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
-devirtIr tbl recs fuel depth e =
+devirtIr : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtIr dictFams tbl recs fuel depth e =
   if fuel <= 0 then
     (e, False)
   else if depth <= 0 then
-    devirtKids tbl recs (fuel - 1) 0 e
+    devirtKids dictFams tbl recs (fuel - 1) 0 e
   else
     case e of
       IrProj@{ base = IrGlobal g, family = fam, field = field, resTy = ty } =>
-        case resolveProj tbl recs g fam field of
-          Just v => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) v)
+        case resolveProj dictFams tbl recs g fam field of
+          Just v => markChanged (devirtIr dictFams tbl recs (fuel - 1) (depth - 1) v)
           Nothing => (IrProj@{ base = IrGlobal g, family = fam, field = field, resTy = ty }, False)
       IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts = alts } =>
-        case foldGlobalCase tbl sc alts of
-          Just body => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) body)
-          Nothing => devirtCaseKids tbl recs (fuel - 1) depth ct rt sc alts
+        case foldGlobalCase dictFams tbl sc alts of
+          Just body => markChanged (devirtIr dictFams tbl recs (fuel - 1) (depth - 1) body)
+          Nothing => devirtCaseKids dictFams tbl recs (fuel - 1) depth ct rt sc alts
       IrApp _ _ _ =>
         let
           -- `prim_erase f a…` 是恒等包装：折掉包装并（剥掉类型 cast 后）继续按应用处理，
@@ -125,134 +125,134 @@ devirtIr tbl recs fuel depth e =
         in case head of
           IrRt (RtC RtErase) =>
             case args of
-              x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged $ devirtIr tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
-              [] => devirtKids tbl recs (fuel - 1) depth e
-          _ => devirtKids tbl recs (fuel - 1) depth e
+              x :: rest => if isEmptyList rest then devirtKids dictFams tbl recs (fuel - 1) depth e else markChanged $ devirtIr dictFams tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
+              [] => devirtKids dictFams tbl recs (fuel - 1) depth e
+          _ => devirtKids dictFams tbl recs (fuel - 1) depth e
       IrRtApp (RtC RtErase) args =>
         case args of
-          x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged $ devirtIr tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
-          [] => devirtKids tbl recs (fuel - 1) depth e
+          x :: rest => if isEmptyList rest then devirtKids dictFams tbl recs (fuel - 1) depth e else markChanged $ devirtIr dictFams tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
+          [] => devirtKids dictFams tbl recs (fuel - 1) depth e
       -- 其余构造子没有字典规则，交给通用逐子项遍历；新增 `Ir` 构造子落到这条兜底也是
       -- 安全方向（不折，语义不变）。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-      _ => devirtKids tbl recs (fuel - 1) depth e
+      _ => devirtKids dictFams tbl recs (fuel - 1) depth e
 
 -- | 规则命中后继续折结果，但改写标志恒为真（否则会在递归到新值后丢掉「改过」）。
 markChanged : (Ir, Bool) -> (Ir, Bool)
 markChanged p = (firstOf p, True)
 
 -- | 非字典节点的逐子项遍历（按构造子拆成多条等式，避免在体内再 `case` 分派）。
-devirtKids : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
-devirtKids tbl recs fuel depth (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = args }) =
+devirtKids : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtKids dictFams tbl recs fuel depth (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = args }) =
   let
-    p = devirtList tbl recs fuel depth args
+    p = devirtList dictFams tbl recs fuel depth args
   in (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = firstOf p }, secondOf p)
-devirtKids tbl recs fuel depth (IrProj@{ base = base, family = fam, field = field, resTy = ty }) =
+devirtKids dictFams tbl recs fuel depth (IrProj@{ base = base, family = fam, field = field, resTy = ty }) =
   let
-    p = devirtIr tbl recs fuel depth base
+    p = devirtIr dictFams tbl recs fuel depth base
   in (IrProj@{ base = firstOf p, family = fam, field = field, resTy = ty }, secondOf p)
-devirtKids tbl recs fuel depth (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = ty }) =
+devirtKids dictFams tbl recs fuel depth (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = ty }) =
   let
-    b = devirtIr tbl recs fuel depth base
-    f = devirtFields tbl recs fuel depth fields
+    b = devirtIr dictFams tbl recs fuel depth base
+    f = devirtFields dictFams tbl recs fuel depth fields
   in (IrRecUpd@{ base = firstOf b, family = fam, fields = firstOf f, resTy = ty }, secondOf b || secondOf f)
-devirtKids tbl recs fuel depth (IrRtApp sym args) =
+devirtKids dictFams tbl recs fuel depth (IrRtApp sym args) =
   let
-    p = devirtList tbl recs fuel depth args
+    p = devirtList dictFams tbl recs fuel depth args
   in (IrRtApp sym (firstOf p), secondOf p)
-devirtKids tbl recs fuel depth (IrCast from to inner) =
+devirtKids dictFams tbl recs fuel depth (IrCast from to inner) =
   let
-    p = devirtIr tbl recs fuel depth inner
+    p = devirtIr dictFams tbl recs fuel depth inner
   in (IrCast from to (firstOf p), secondOf p)
-devirtKids tbl recs fuel depth (IrLet bs scrut body) =
+devirtKids dictFams tbl recs fuel depth (IrLet bs scrut body) =
   let
-    s = devirtIr tbl recs fuel depth scrut
-    b = devirtIr tbl recs fuel depth body
+    s = devirtIr dictFams tbl recs fuel depth scrut
+    b = devirtIr dictFams tbl recs fuel depth body
   in (IrLet bs (firstOf s) (firstOf b), secondOf s || secondOf b)
-devirtKids tbl recs fuel depth (IrLam bs rt body) =
+devirtKids dictFams tbl recs fuel depth (IrLam bs rt body) =
   let
-    p = devirtIr tbl recs fuel depth body
+    p = devirtIr dictFams tbl recs fuel depth body
   in (IrLam bs rt (firstOf p), secondOf p)
-devirtKids tbl recs fuel depth (IrApp ty f a) =
+devirtKids dictFams tbl recs fuel depth (IrApp ty f a) =
   let
-    p = devirtIr tbl recs fuel depth f
-    q = devirtIr tbl recs fuel depth a
+    p = devirtIr dictFams tbl recs fuel depth f
+    q = devirtIr dictFams tbl recs fuel depth a
   in (IrApp ty (firstOf p) (firstOf q), secondOf p || secondOf q)
-devirtKids tbl recs fuel depth (IrIf c t el) =
+devirtKids dictFams tbl recs fuel depth (IrIf c t el) =
   let
-    pc = devirtIr tbl recs fuel depth c
-    pt = devirtIr tbl recs fuel depth t
-    pe = devirtIr tbl recs fuel depth el
+    pc = devirtIr dictFams tbl recs fuel depth c
+    pt = devirtIr dictFams tbl recs fuel depth t
+    pe = devirtIr dictFams tbl recs fuel depth el
   in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pc || (secondOf pt || secondOf pe))
-devirtKids tbl recs fuel depth (IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts = alts }) =
-  devirtCaseKids tbl recs fuel depth ct rt sc alts
-devirtKids tbl recs fuel depth (IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca }) =
+devirtKids dictFams tbl recs fuel depth (IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts = alts }) =
+  devirtCaseKids dictFams tbl recs fuel depth ct rt sc alts
+devirtKids dictFams tbl recs fuel depth (IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca }) =
   let
-    ps = devirtIr tbl recs fuel depth sc
-    pz = devirtAltM tbl recs fuel depth z
-    psu = devirtAltM tbl recs fuel depth su
-    pca = devirtAltM tbl recs fuel depth ca
+    ps = devirtIr dictFams tbl recs fuel depth sc
+    pz = devirtAltM dictFams tbl recs fuel depth z
+    psu = devirtAltM dictFams tbl recs fuel depth su
+    pca = devirtAltM dictFams tbl recs fuel depth ca
   in (IrNatCase@{ scrut = firstOf ps, fresh = fr, zero = firstOf pz, succ = firstOf psu, catch = firstOf pca },
     secondOf ps || (secondOf pz || (secondOf psu || secondOf pca)))
-devirtKids tbl recs fuel depth (IrConcatMany xs) =
+devirtKids dictFams tbl recs fuel depth (IrConcatMany xs) =
   let
-    p = devirtList tbl recs fuel depth xs
+    p = devirtList dictFams tbl recs fuel depth xs
   in (IrConcatMany (firstOf p), secondOf p)
-devirtKids _ _ _ _ (IrVar b) = (IrVar b, False)
-devirtKids _ _ _ _ (IrGlobal n) = (IrGlobal n, False)
-devirtKids _ _ _ _ (IrRt sym) = (IrRt sym, False)
-devirtKids _ _ _ _ (IrInt n) = (IrInt n, False)
-devirtKids _ _ _ _ (IrStr s) = (IrStr s, False)
-devirtKids _ _ _ _ (IrBool b) = (IrBool b, False)
-devirtKids _ _ _ _ (IrFloatLit s) = (IrFloatLit s, False)
+devirtKids _ _ _ _ _ (IrVar b) = (IrVar b, False)
+devirtKids _ _ _ _ _ (IrGlobal n) = (IrGlobal n, False)
+devirtKids _ _ _ _ _ (IrRt sym) = (IrRt sym, False)
+devirtKids _ _ _ _ _ (IrInt n) = (IrInt n, False)
+devirtKids _ _ _ _ _ (IrStr s) = (IrStr s, False)
+devirtKids _ _ _ _ _ (IrBool b) = (IrBool b, False)
+devirtKids _ _ _ _ _ (IrFloatLit s) = (IrFloatLit s, False)
 
-devirtCaseKids : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> (Ir, Bool)
-devirtCaseKids tbl recs fuel depth ct rt sc alts =
+devirtCaseKids : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> (Ir, Bool)
+devirtCaseKids dictFams tbl recs fuel depth ct rt sc alts =
   let
-    ps = devirtIr tbl recs fuel depth sc
-    pa = devirtAlts tbl recs fuel depth alts
+    ps = devirtIr dictFams tbl recs fuel depth sc
+    pa = devirtAlts dictFams tbl recs fuel depth alts
   in (IrCase@{ scrutTy = ct, resTy = rt, scrut = firstOf ps, alts = firstOf pa }, secondOf ps || secondOf pa)
 
-devirtList : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
-devirtList _ _ _ _ [] = ([], False)
-devirtList tbl recs fuel depth (x :: rest) =
+devirtList : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
+devirtList _ _ _ _ _ [] = ([], False)
+devirtList dictFams tbl recs fuel depth (x :: rest) =
   let
-    p = devirtIr tbl recs fuel depth x
-    q = devirtList tbl recs fuel depth rest
+    p = devirtIr dictFams tbl recs fuel depth x
+    q = devirtList dictFams tbl recs fuel depth rest
   in (firstOf p :: firstOf q, secondOf p || secondOf q)
 
-devirtFields : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
-devirtFields _ _ _ _ [] = ([], False)
-devirtFields tbl recs fuel depth (p :: rest) =
+devirtFields : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
+devirtFields _ _ _ _ _ [] = ([], False)
+devirtFields dictFams tbl recs fuel depth (p :: rest) =
   let
-    q = devirtIr tbl recs fuel depth (secondOf p)
-    r = devirtFields tbl recs fuel depth rest
+    q = devirtIr dictFams tbl recs fuel depth (secondOf p)
+    r = devirtFields dictFams tbl recs fuel depth rest
   in ((firstOf p, firstOf q) :: firstOf r, secondOf q || secondOf r)
 
-devirtAlts : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List IrAlt -> (List IrAlt, Bool)
-devirtAlts _ _ _ _ [] = ([], False)
-devirtAlts tbl recs fuel depth (a :: rest) =
+devirtAlts : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List IrAlt -> (List IrAlt, Bool)
+devirtAlts _ _ _ _ _ [] = ([], False)
+devirtAlts dictFams tbl recs fuel depth (a :: rest) =
   let
-    p = devirtIr tbl recs fuel depth a.irAltBody
-    q = devirtAlts tbl recs fuel depth rest
+    p = devirtIr dictFams tbl recs fuel depth a.irAltBody
+    q = devirtAlts dictFams tbl recs fuel depth rest
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf p || secondOf q)
 
-devirtAltM : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
-devirtAltM _ _ _ _ Nothing = (Nothing, False)
-devirtAltM tbl recs fuel depth (Just a) =
+devirtAltM : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
+devirtAltM _ _ _ _ _ Nothing = (Nothing, False)
+devirtAltM dictFams tbl recs fuel depth (Just a) =
   let
-    p = devirtIr tbl recs fuel depth a.irAltBody
+    p = devirtIr dictFams tbl recs fuel depth a.irAltBody
   in (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p)), secondOf p)
 
 -- ---------------------------------------------------------------
 -- 字典规则
 -- ---------------------------------------------------------------
 -- | `(IrGlobal caf).field` → CAF 定义体构造子的对应实参。
-resolveProj : HashMap String IrDef -> List (String, List (Int, String)) -> String -> String -> String -> Maybe Ir
-resolveProj tbl recs g fam field =
+resolveProj : List String -> HashMap String IrDef -> List (String, List (Int, String)) -> String -> String -> String -> Maybe Ir
+resolveProj dictFams tbl recs g fam field =
   case cafCtorOf tbl g of
     Just (cfam, _ctor, args) =>
-      if cfam /= fam || not (isDictFam cfam) then
+      if cfam /= fam || not (isDictFam dictFams cfam) then
         Nothing
       else
         case Layout.irRecordPosOf (irSharedRecordFieldsOf fam recs) field of
@@ -264,11 +264,11 @@ resolveProj tbl recs g fam field =
     Nothing => Nothing
 
 -- | `case (IrGlobal caf) of MkDict … → body` → 选中分支、代入构造子实参。
-foldGlobalCase : HashMap String IrDef -> Ir -> List IrAlt -> Maybe Ir
-foldGlobalCase tbl (IrGlobal g) alts =
+foldGlobalCase : List String -> HashMap String IrDef -> Ir -> List IrAlt -> Maybe Ir
+foldGlobalCase dictFams tbl (IrGlobal g) alts =
   case cafCtorOf tbl g of
     Just (cfam, ctor, args) =>
-      if not (isDictFam cfam) then
+      if not (isDictFam dictFams cfam) then
         Nothing
       else
         case findCtorAlt cfam ctor alts of
@@ -277,12 +277,12 @@ foldGlobalCase tbl (IrGlobal g) alts =
     Nothing => Nothing
 -- 只有 `IrGlobal` 会命中字典规则；其它形状（变量 / 投影 / 应用 …）原样放弃。
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-foldGlobalCase _ _ _ = Nothing
+foldGlobalCase _ _ _ _ = Nothing
 
 -- | 只折类型类字典（`Dict_<class>` 家族）的记录：其它 CAF 构造子的投影 / case
 --   不是字典去虚化的目标，交给共享 IR 化简（已知构造子）处理。
-isDictFam : String -> Bool
-isDictFam fam = startsWith "Dict_" fam
+isDictFam : List String -> String -> Bool
+isDictFam dictFams fam = memName fam dictFams
 
 -- | 按构造子名找分支（构造子名带族前缀，`alt.irAltCtor` 就是完整 (族, 构造子)）。
 findCtorAlt : String -> String -> List IrAlt -> Maybe IrAlt

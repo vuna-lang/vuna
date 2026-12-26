@@ -95,7 +95,7 @@ inlineOne defs st (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGua
     started = { st | inlFuel = rwFuelOf (defBodyAsIr body) }
     p = rw (rwFuelOf (defBodyAsIr body)) defs body.defExpr started
     st2 = secondOf p
-    d2 = IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p)), recOk, initGuard = guard, span }
+    d2 = IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit), recOk, initGuard = guard, span }
   in { st2 | inlOut = d2 :: st2.inlOut }
 
 rwFuelOf : Ir -> Int
@@ -741,7 +741,7 @@ tailInlineOne recNames order arities defs st (IrDef@{ name = nm, arity = ar, dep
   else
     let
       p = tailRw 4 recNames order arities defs nm (indexOfName nm order) body.defExpr st
-      d2 = IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p)), recOk, initGuard = guard, span }
+      d2 = IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit), recOk, initGuard = guard, span }
     in { (secondOf p) | tiOut = d2 :: (secondOf p).tiOut }
 
 -- | 只沿尾位置递归：`IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
@@ -1165,7 +1165,7 @@ lsrApply plan (IrDef@{ name, arity = ar, deps, ty, body, recOk, initGuard = guar
         lsrRewriteBody plan body.defExpr
       else
         lsrRewriteCaller (lsrFuelOf body.defExpr) plan body.defExpr
-  in IrDef@{ name, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy expr1), recOk, initGuard = guard, span }
+  in IrDef@{ name, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy expr1 body.defUnit), recOk, initGuard = guard, span }
 
 lsrFuelOf : Ir -> Int
 lsrFuelOf ir = 64 + 8 * irSize ir
@@ -1286,7 +1286,7 @@ simplifyDefs = map simplifyDef
 
 simplifyDef : IrDef -> IrDef
 simplifyDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (simplifyIr body.defExpr)), recOk, initGuard = guard, span }
+  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (simplifyIr body.defExpr) body.defUnit), recOk, initGuard = guard, span }
 
 simplifyIr : Ir -> Ir
 simplifyIr (IrLam bs rt inner) = IrLam bs rt (simplifyIr inner)
@@ -1381,7 +1381,7 @@ inlineFloatLetsDefs ln defs = map (inlineFloatLetsDef ln) defs
 
 inlineFloatLetsDef : LangNames -> IrDef -> IrDef
 inlineFloatLetsDef ln (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (floatLetsIr ln body.defExpr)), recOk, initGuard = guard, span }
+  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (floatLetsIr ln body.defExpr) body.defUnit), recOk, initGuard = guard, span }
 
 floatLetsIr : LangNames -> Ir -> Ir
 floatLetsIr ln (IrLet [b] scrut body) =
@@ -1580,7 +1580,7 @@ mergeTailDef : HashMap String Int -> IrDef -> Int -> (IrDef, Int)
 mergeTailDef arities (IrDef@{ name = n, arity = a, deps, ty, body, recOk, initGuard = guard, span }) k =
   let
     p = mergeTailIr arities body.defExpr k
-  in (IrDef@{ name = n, arity = a, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p)), recOk, initGuard = guard, span }, secondOf p)
+  in (IrDef@{ name = n, arity = a, deps, ty, body = (IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit), recOk, initGuard = guard, span }, secondOf p)
 
 mergeTailIr : HashMap String Int -> Ir -> Int -> (Ir, Int)
 mergeTailIr arities (IrLam bs rt inner) k =
@@ -1687,7 +1687,7 @@ floatDefs defs = map floatDef defs
 
 floatDef : IrDef -> IrDef
 floatDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (floatIr body.defExpr)), recOk, initGuard = guard, span }
+  IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody body.defParams body.defResultTy (floatIr body.defExpr) body.defUnit), recOk, initGuard = guard, span }
 
 floatIr : Ir -> Ir
 floatIr (IrApp ty f a) = floatApp ty (floatIr f) (floatIr a)
@@ -1810,7 +1810,7 @@ cseDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard,
               b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False (Just IrTyOpaque)
             in IrLet [b] expr (replaceCse key b inner)
           Nothing => inner
-  in IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody bs body.defResultTy expr1), recOk, initGuard = guard, span }
+  in IrDef@{ name = nm, arity = ar, deps, ty, body = (IrDefBody bs body.defResultTy expr1 body.defUnit), recOk, initGuard = guard, span }
 
 findCse : List Int -> Ir -> Ir -> Maybe (String, Ir)
 findCse params whole (ir@(IrRtApp _ _)) =

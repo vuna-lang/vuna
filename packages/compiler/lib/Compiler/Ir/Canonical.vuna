@@ -28,7 +28,7 @@ renumberDefFrom next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, spa
   let
     (params2, env1, next1) = canonBinders next emptyBinders body.defParams
     (expr2, next2) = canonIr next1 env1 body.defExpr
-  in (IrDef@{ name, arity, deps, ty, body = IrDefBody params2 body.defResultTy expr2, recOk, initGuard, span }, next2)
+  in (IrDef@{ name, arity, deps, ty, body = IrDefBody params2 body.defResultTy expr2 body.defUnit, recOk, initGuard, span }, next2)
 
 -- | 规范化一个单元里的全部定义（每个定义独立从 1 开始）。
 export canonicalizeUnit : IrUnit -> IrUnit
