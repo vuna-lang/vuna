@@ -5,6 +5,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast
@@ -27,7 +28,7 @@ checkMetricsGo (decl :: rest) n =
 checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> Int -> Check Int
 checkOne (DFamily@{ form = FamilyRecord fields, .. }) name kind sp rest n =
   let
-    names = map fieldName fields
+    names = NameSet.fromFoldable (map fieldName fields)
   in case missingMetricField kind names of
        Nothing => checkMetricsGo rest (n + 1)
        Just bad => tcErr2 sp (MetricBadField name bad) name bad
@@ -52,14 +53,14 @@ kindIsOpaque MetricOpaque = True
 kindIsOpaque _ = False
 
 -- | `field` / `sum` 在 record 上：第一个不存在的字段。
-missingMetricField : MetricKind -> List String -> Maybe String
-missingMetricField (MetricField f) names = if memName f names then Nothing else Just f
+missingMetricField : MetricKind -> NameSet.NameSet -> Maybe String
+missingMetricField (MetricField f) names = if NameSet.member f names then Nothing else Just f
 missingMetricField (MetricSum fs) names = firstMissingSum fs names
 missingMetricField _ _names = Nothing
 
-firstMissingSum : List String -> List String -> Maybe String
+firstMissingSum : List String -> NameSet.NameSet -> Maybe String
 firstMissingSum [] _names = Nothing
-firstMissingSum (f :: rest) names = if memName f names then firstMissingSum rest names else Just f
+firstMissingSum (f :: rest) names = if NameSet.member f names then firstMissingSum rest names else Just f
 
 -- | `field` / `sum` 落在非 record 上：第一个字段就是坏字段（data/newtype 没有命名字段表）。
 fieldOnNonRecord : MetricKind -> Maybe String

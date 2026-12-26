@@ -4,6 +4,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term
@@ -45,15 +46,15 @@ export structFamilyOfFields : List StructField -> String
 structFamilyOfFields fields = structFamilyName (map structFieldLabel fields)
 
 export firstDuplicateFieldName : List (String, a) -> Maybe String
-firstDuplicateFieldName fields = firstDuplicateFieldNameGo fields []
+firstDuplicateFieldName fields = firstDuplicateFieldNameGo fields NameSet.empty
 
-firstDuplicateFieldNameGo : List (String, a) -> List String -> Maybe String
+firstDuplicateFieldNameGo : List (String, a) -> NameSet.NameSet -> Maybe String
 firstDuplicateFieldNameGo [] seen = Nothing
 firstDuplicateFieldNameGo ((name, _) :: rest) seen =
-  if memName name seen then
+  if NameSet.member name seen then
     Just name
   else
-    firstDuplicateFieldNameGo rest (name :: seen)
+    firstDuplicateFieldNameGo rest (NameSet.insert name seen)
 
 export lookupFieldExpr : String -> List (String, Expr) -> Maybe Expr
 lookupFieldExpr name [] = Nothing

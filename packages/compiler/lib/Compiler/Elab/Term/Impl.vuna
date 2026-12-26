@@ -7,6 +7,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Core.Term
@@ -912,14 +913,17 @@ checkUnknownProvided ops clauses =
           in tcErr1 (providedSpanOf c) (RecordUnknownField label) label
 
 checkDuplicateProvided : List String -> List ProvidedClause -> Check Unit
-checkDuplicateProvided _ [] = OkC MkUnit
-checkDuplicateProvided seen (c :: rest) =
+checkDuplicateProvided seen = checkDuplicateProvidedSet (NameSet.fromFoldable seen)
+
+checkDuplicateProvidedSet : NameSet.NameSet -> List ProvidedClause -> Check Unit
+checkDuplicateProvidedSet _ [] = OkC MkUnit
+checkDuplicateProvidedSet seen (c :: rest) =
   let
     ctor = providedCtorOf c
-  in if memName ctor seen then
+  in if NameSet.member ctor seen then
        tcErr0 (providedSpanOf c) RecordDuplicateField
      else
-       checkDuplicateProvided (ctor :: seen) rest
+       checkDuplicateProvidedSet (NameSet.insert ctor seen) rest
 
 checkMissingProvided : List DtEffOp -> List ProvidedClause -> Span -> Check Unit
 checkMissingProvided [] _ _ = OkC MkUnit

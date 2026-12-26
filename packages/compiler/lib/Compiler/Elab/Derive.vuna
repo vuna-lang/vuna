@@ -19,6 +19,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
@@ -74,7 +75,7 @@ anyClassHasMethod [] cls m = False
 anyClassHasMethod (d :: rest) cls m =
   case d of
     DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
-      if tname == cls && memName m (map classMethodName methods) then
+      if tname == cls && NameSet.member m (NameSet.fromFoldable (map classMethodName methods)) then
         True
       else
         anyClassHasMethod rest cls m
@@ -115,19 +116,19 @@ collectDerivings ln all (d :: rest) =
     DEffect@{ .. } => collectDerivings ln all rest
 
 -- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
-recordFieldDependsOn : List String -> FieldDecl -> Bool
+recordFieldDependsOn : NameSet.NameSet -> FieldDecl -> Bool
 recordFieldDependsOn prev f =
   foldExpr (\acc, e => case e of
-    EVar name _ => acc || memName name prev
+    EVar name _ => acc || NameSet.member name prev
     _ => acc) False f.fieldType
 
-recordFieldsDependentGo : List String -> List FieldDecl -> Bool
+recordFieldsDependentGo : NameSet.NameSet -> List FieldDecl -> Bool
 recordFieldsDependentGo prev [] = False
 recordFieldsDependentGo prev (f :: rest) =
-  recordFieldDependsOn prev f || recordFieldsDependentGo (f.fieldName :: prev) rest
+  recordFieldDependsOn prev f || recordFieldsDependentGo (NameSet.insert f.fieldName prev) rest
 
 recordFieldsDependent : List FieldDecl -> Bool
-recordFieldsDependent fields = recordFieldsDependentGo [] fields
+recordFieldsDependent fields = recordFieldsDependentGo NameSet.empty fields
 
 checkRecordDerivings : List FieldDecl -> List String -> NodeRef -> Check Unit
 checkRecordDerivings fields derivings sp =

@@ -16,6 +16,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -761,14 +762,18 @@ checkCovered ctx ec _dd idxs written _alts sp ctors =
     (\missing => if length missing == 0 then OkC CoverProved else tcCoverageMissing sp missing)
 
 missingCtors : Ctx -> Ec -> List Value -> List String -> List DtCtor -> Check (List (String, Maybe Span))
-missingCtors ctx ec idxs written [] = OkC []
-missingCtors ctx ec idxs written (ctor :: rest) =
-  if memName (dtCtorName ctor) written then
-    missingCtors ctx ec idxs written rest
+missingCtors ctx ec idxs written =
+  missingCtorsSet ctx ec idxs (NameSet.fromFoldable written)
+
+missingCtorsSet : Ctx -> Ec -> List Value -> NameSet.NameSet -> List DtCtor -> Check (List (String, Maybe Span))
+missingCtorsSet ctx ec idxs written [] = OkC []
+missingCtorsSet ctx ec idxs written (ctor :: rest) =
+  if NameSet.member (dtCtorName ctor) written then
+    missingCtorsSet ctx ec idxs written rest
   else
     Compiler.Common.Check.bind
       (branchReachable ctx ec idxs ctor)
-      (\reachable => if reachable then Compiler.Common.Check.bind (missingCtors ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtors ctx ec idxs written rest)
+      (\reachable => if reachable then Compiler.Common.Check.bind (missingCtorsSet ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtorsSet ctx ec idxs written rest)
 
 -- | case 收尾：有兜底分支时正常返回；否则跑覆盖率检查。
 export checkCaseDone : Ec -> Ctx -> DtData -> List Value -> List (Pat, Expr) -> Value -> Span -> Term -> List CaseAlt -> Check (Term, Ec)

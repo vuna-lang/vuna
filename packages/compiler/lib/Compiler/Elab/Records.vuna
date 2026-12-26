@@ -6,6 +6,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Elab
 import Compiler.Common.ErrorCatalog.CatalogSupport
@@ -45,15 +46,15 @@ unknownFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordUnknownField fname) [fn
 export duplicateFieldMsg : Span -> Diagnostic
 duplicateFieldMsg sp = withDiagSpan sp (tcMsg RecordDuplicateField [])
 
-hasUnknownFields : List String -> List (String, a) -> Bool
+hasUnknownFields : NameSet.NameSet -> List (String, a) -> Bool
 hasUnknownFields fieldNames [] = False
 hasUnknownFields fieldNames ((n, v) :: rest) =
-  if memName n fieldNames then hasUnknownFields fieldNames rest else True
+  if NameSet.member n fieldNames then hasUnknownFields fieldNames rest else True
 
-export firstUnknownFieldMsg : Span -> List String -> List (String, a) -> Diagnostic
+export firstUnknownFieldMsg : Span -> NameSet.NameSet -> List (String, a) -> Diagnostic
 firstUnknownFieldMsg sp fieldNames [] = unknownFieldMsg sp ""
 firstUnknownFieldMsg sp fieldNames ((n, v) :: rest) =
-  if memName n fieldNames then firstUnknownFieldMsg sp fieldNames rest else unknownFieldMsg sp n
+  if NameSet.member n fieldNames then firstUnknownFieldMsg sp fieldNames rest else unknownFieldMsg sp n
 
 -- 从统一族声明收集记录字段名表（源码侧派生视图，不持久化）。
 export recordTablesOfDecls : List Decl -> List (String, List String)
@@ -157,7 +158,10 @@ desugarPatternFuel fuel records pat =
         else
           case lookupRecordFields name records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-            Just fnames => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\ps => OkC (PCon name ps sp))
+            Just fnames =>
+              let
+                fnameSet = NameSet.fromFoldable fnames
+              in if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnameSet fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnameSet fields) else Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\ps => OkC (PCon name ps sp))
 
 desugarRecordPatternFieldsFuel : Int -> List (String, List String) -> List String -> List (String, Pat) -> Span -> Check (List Pat)
 desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
@@ -197,7 +201,10 @@ desugarExprFuel fuel records e =
         else
           case lookupRecordFields name records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-            Just fnames => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
+            Just fnames =>
+              let
+                fnameSet = NameSet.fromFoldable fnames
+              in if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnameSet fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnameSet fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
       ERecUpdate base fields sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarFieldValueFuel (fuel - 1) records) fields)) (\fs => OkC (ERecUpdate b fs sp)))
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarDoStmtFuel (fuel - 1) records) stmts)) (\s2 => OkC (EDo s2 sp))
       -- 箭头类型的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。

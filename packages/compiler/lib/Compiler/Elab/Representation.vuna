@@ -185,16 +185,18 @@ candidateNames cands = map unboxedCandName cands
 -- | 为每个候选建一条「候选族名 → 它字段类型引用到的候选族名」的依赖边。
 candidateEdges : List DtData -> List String -> List UnboxedCand -> NameIndex.NameIndex (List String)
 candidateEdges datas names cands =
-  List.foldl
-    (\idx, cand => NameIndex.insert (unboxedCandName cand) (candidateRefs datas names cand) idx)
+  let
+    nameSet = NameSet.fromFoldable names
+  in List.foldl
+    (\idx, cand => NameIndex.insert (unboxedCandName cand) (candidateRefs datas nameSet cand) idx)
     NameIndex.empty
     cands
 
 -- | 候选保留字段类型里引用到的其它候选族名（用于递归检测）。
-candidateRefs : List DtData -> List String -> UnboxedCand -> List String
+candidateRefs : List DtData -> NameSet.NameSet -> UnboxedCand -> List String
 candidateRefs _datas names cand =
   case ctorFieldDomainTerm (unboxedCandCtor cand) (unboxedCandIndex cand) of
-    Just dom => filter (\n => memName n names) (termGlobalNames dom)
+    Just dom => filter (\n => NameSet.member n names) (termGlobalNames dom)
     Nothing => []
 
 -- | 在依赖邻接表里查某个节点的后继列表；未知节点返回空表。
