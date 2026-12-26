@@ -4,6 +4,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Apps.Tool.Changed.Model
 
 -- | 一个路径命中的 area 列表。
@@ -46,7 +47,8 @@ areaOfPath path =
 
 -- | 改动集合命中的 area（去重）。
 export areasOf : List FileChange -> List String
-areasOf changes = nubNames (concatMap areasOfChange changes)
+areasOf changes =
+  NameSet.toList (NameSet.fromFoldableLast (concatMap areasOfChange changes))
 
 -- | 内部：单个文件的 area。
 areasOfChange : FileChange -> List String
