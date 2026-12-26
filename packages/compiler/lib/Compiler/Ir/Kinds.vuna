@@ -23,7 +23,8 @@ import Base
 import Base.Data.List as List
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
-import Compiler.Ir.FamilyShape as Layout
+import Compiler.Ir.FamilyShape as Family
+import Compiler.Ir.Layout as Layout
 
 -- ---------------------------------------------------------------
 -- 值的 kind
@@ -58,52 +59,27 @@ irKindIsMissing _ = False
 -- 类型 → kind
 -- ---------------------------------------------------------------
 
-irTyFunSplitGo : Int -> Maybe IrTy -> List IrTy -> Maybe (List IrTy, IrTy)
-irTyFunSplitGo n mty acc =
-  if n <= 0 then
-    case mty of
-      Just cod => Just (reverse acc, cod)
-      Nothing => Nothing
-  else
-    case mty of
-      Just (IrTyArrow _ dom cod) => irTyFunSplitGo (n - 1) (Just cod) (dom :: acc)
-      _ => Nothing
+-- | 值的独立表示类别 → 运行时 kind。类型形状判定在 `Ir.Layout`；这里只做
+--   类别到 `IrKind` 的投影，保留标量/指针类别与四种未知的区分。
+irKindOfValueClass : Layout.IrValueClass -> IrKind
+irKindOfValueClass Layout.IrVInt = KInt
+irKindOfValueClass Layout.IrVBool = KBool
+irKindOfValueClass Layout.IrVStr = KStr
+irKindOfValueClass Layout.IrVFloat = KFloat
+irKindOfValueClass Layout.IrVArray = KRef
+irKindOfValueClass Layout.IrVRef = KRef
+irKindOfValueClass Layout.IrVArrow = KRef
+irKindOfValueClass Layout.IrVBoxed = KRef
+irKindOfValueClass Layout.IrVVariant = KRef
+irKindOfValueClass Layout.IrVProduct = KRef
+irKindOfValueClass Layout.IrVVar = KVar
+irKindOfValueClass Layout.IrVOpaque = KOpaque
+irKindOfValueClass Layout.IrVMissing = KMissing
 
--- | 运行时类型 → kind。`Nothing`（未记录）落 `KMissing`；超深类型按 fuel 收口到
---   `KMissing`（不是伪造一个确定 kind）。
+-- | 运行时类型 → kind。`Nothing`（未记录）落 `KMissing`；超深类型按 `Ir.Layout`
+--   的 fuel 收口到 `KMissing`（不是伪造一个确定 kind）。
 export irKindOfTy : List IrTyDecl -> Maybe IrTy -> IrKind
-irKindOfTy decls mty = irKindOfTyFuel 64 decls mty
-
-irKindOfTyFuel : Int -> List IrTyDecl -> Maybe IrTy -> IrKind
-irKindOfTyFuel fuel decls mty =
-  if fuel <= 0 then
-    KMissing
-  else
-    case mty of
-      Nothing => KMissing
-      Just ty => irKindOfTyGo (fuel - 1) decls ty
-
-irKindOfTyGo : Int -> List IrTyDecl -> IrTy -> IrKind
-irKindOfTyGo fuel decls ty =
-  if fuel <= 0 then
-    KMissing
-  else
-    case ty of
-      IrTyInt => KInt
-      IrTyBool => KBool
-      IrTyStr => KStr
-      IrTyFloat => KFloat
-      IrTyArray _ => KRef
-      IrTyRef _ => KRef
-      IrTyArrow _ _ _ => KRef
-      IrTyVar _ => KVar
-      IrTyOpaque => KOpaque
-      IrTyBoxed => KRef
-      -- 去装箱族：运行时就是它唯一保留字段的表示，按字段类型继续判。
-      IrTyData fam args =>
-        case Layout.irDeclOf fam decls of
-          Just (IrUnboxedDecl _ _ fieldTy) => irKindOfTyGo (fuel - 1) decls (irTySubstVars args fieldTy)
-          _ => KRef
+irKindOfTy decls mty = irKindOfValueClass (Layout.irValueClassOfTy decls mty)
 
 -- ---------------------------------------------------------------
 -- 运行时符号 → kind
@@ -370,7 +346,7 @@ irDefTyNamed name (d :: rest) = if irDefName d == name then irDefTy d else irDef
 --   实参），否则用 scrutinee 自己的 kind。`idx` 是运行时字段序号（跳过擦除位）。
 export irAltBinderKindFallback : List IrTyDecl -> Maybe IrTy -> Maybe (String, String) -> Int -> Maybe IrKind
 irAltBinderKindFallback decls caseTy (Just (fam, ctor)) idx =
-  case Layout.irDeclOf fam decls of
+  case Family.irDeclOf fam decls of
     Just d =>
       case irTyAt (ctorFieldTysOf d ctor) idx of
         Just fieldTy =>
