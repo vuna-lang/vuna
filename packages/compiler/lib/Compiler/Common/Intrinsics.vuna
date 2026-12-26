@@ -730,6 +730,23 @@ natZeroCtor ln = coreItemName ln LiNatZeroCtor
 export natSuccCtor : LangNames -> String
 natSuccCtor ln = coreItemName ln LiNatSuccCtor
 
+-- | Nat 运行时内建的名字（与 `IrRtContractSym` 同源，避免在判定点手写短名）。
+export natAddName : String
+natAddName = irRtContractSymText RtNatAdd
+
+export natSubName : String
+natSubName = irRtContractSymText RtNatSub
+
+export natToIntName : String
+natToIntName = irRtContractSymText RtNatToInt
+
+export natFromIntName : String
+natFromIntName = irRtContractSymText RtNatFromInt
+
+-- | 源码别名 `toInt` 的 canonical 名（经公开导出表解析）。
+export natToIntSourceName : LangNames -> String
+natToIntSourceName ln = backendItemName ln LiNatToIntName
+
 -- | Fin 的完整符号身份（`Prelude.Fin`）；和 Nat 一样运行时表示固定为
 -- 机器整数（FZero=0、FSucc n=n+1 饱和），所以**不生成**变体类型。
 export finTypeName : LangNames -> String
@@ -1301,6 +1318,25 @@ numPlusName ln = classItemName ln LiNumPlusName
 -- | `Nat` 减法的 canonical 名。
 export numMinusName : LangNames -> String
 numMinusName ln = classItemName ln LiNumMinusName
+
+-- | 终止性分析识别的 List 高阶函数 canonical 名（解析自公开导出表）。
+export listMapName : LangNames -> String
+listMapName ln = backendItemName ln LiListMapName
+
+export listFilterName : LangNames -> String
+listFilterName ln = backendItemName ln LiListFilterName
+
+export listConcatMapName : LangNames -> String
+listConcatMapName ln = backendItemName ln LiListConcatMapName
+
+export listMapMaybeName : LangNames -> String
+listMapMaybeName ln = backendItemName ln LiListMapMaybeName
+
+export listFoldlName : LangNames -> String
+listFoldlName ln = backendItemName ln LiListFoldlName
+
+export listFoldrName : LangNames -> String
+listFoldrName ln = backendItemName ln LiListFoldrName
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

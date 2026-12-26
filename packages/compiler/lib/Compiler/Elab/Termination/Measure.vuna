@@ -11,6 +11,7 @@ import Compiler.Frontend.Name
 import Compiler.Frontend.AstWeight
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
+import Compiler.Common.Loc as Loc
 
 export maxInt : Int -> Int -> Int
 maxInt a b = if a >= b then a else b
@@ -756,32 +757,56 @@ sizeOfVarStrict name ((n, base, depth, path) :: rest) =
 -- `map (\v => body) lst`：lambda 绑定 v 视为 lst 的元素（更深的子项），
 -- 让 map 回调里的递归/投影参与下降判定。
 -- ==== 检查器实现（正事实 / 投影 / 调用点关系 / 遍历辅助）====
-export guardPosVar : Expr -> Maybe String
-guardPosVar e =
+export guardPosVar : LangNames -> Expr -> Maybe String
+guardPosVar ln e =
   case e of
     EApp (EVar op osp) args sp =>
-      case cmpOpOf (opBaseName (op)) of
-        -- `<=` / `>=` / `<` 在 Loader 被解析成 `le` / `ge` / `lt` 方法调用，
-        -- 终止性守卫按方法短名识别；裸运算符名保留（Loader 之前的内部生成物）。
-        "le" => guardLE args
-        "ge" => guardGE args
-        "lt" => guardLT args
-        "<=" => guardLE args
-        ">=" => guardGE args
-        "<" => guardLT args
+      case cmpOpOf ln (op) of
+        -- `<=` / `>=` / `<` 在 Loader 被解析成 Ord 类的规范方法投影，终止性守卫按
+        -- canonical 投影名识别；裸符号只保留内建比较原语。
+        "le" => guardLE ln args
+        "ge" => guardGE ln args
+        "lt" => guardLT ln args
+        "<=" => guardLE ln args
+        ">=" => guardGE ln args
+        "<" => guardLT ln args
         _ => Nothing
     _ => Nothing
 
--- Core 的 Int 比较是内建原语（`bi_le_int` …），语义与 `le`/`ge`/`lt`/`gt` 相同：
--- 守卫识别归一到短名，只维护一份口径（两类来源都认）。
-export cmpOpOf : String -> String
-cmpOpOf "bi_le_int" = "le"
-cmpOpOf "bi_ge_int" = "ge"
-cmpOpOf "bi_lt_int" = "lt"
-cmpOpOf "bi_gt_int" = "gt"
-cmpOpOf op = op
+-- Core 的 Int 比较是内建原语（`bi_le_int` …），语义与 Ord 方法相同：
+-- 守卫识别归一到同一口径；Ord 方法只认解析后的类模块前缀下的规范投影。
+export cmpOpOf : LangNames -> String -> String
+cmpOpOf ln op =
+  if op == "bi_le_int" then
+    "le"
+  else if op == "bi_ge_int" then
+    "ge"
+  else if op == "bi_lt_int" then
+    "lt"
+  else if op == "bi_gt_int" then
+    "gt"
+  else if isOrdProjection ln op then
+    ordOpOfShort (lastSeg op)
+  else
+    op
 
--- | 名字按点取最后一段（`Prelude.Class.Ord.le` → `le`）；裸名原样返回。
+isOrdProjection : LangNames -> String -> Bool
+isOrdProjection ln op =
+  let
+    p = Loc.prefixOfName op
+    s = lastSeg op
+  in p /= ""
+       && Loc.prefixOfName (ordClassName ln) == p
+       && (s == "<" || s == "<=" || s == ">" || s == ">=" || s == "lt" || s == "le" || s == "gt" || s == "ge")
+
+ordOpOfShort : String -> String
+ordOpOfShort "<=" = "le"
+ordOpOfShort "<" = "lt"
+ordOpOfShort ">=" = "ge"
+ordOpOfShort ">" = "gt"
+ordOpOfShort s = s
+
+-- | 名字按点取最后一段（`Prelude.Class.Ord.le` → `le`）；仅用于展示 / 诊断。
 export opBaseName : String -> String
 opBaseName name = lastSeg name
 
@@ -795,44 +820,42 @@ lastTwoGo : Expr -> Expr -> List Expr -> (Expr, Expr)
 lastTwoGo a b [] = (a, b)
 lastTwoGo a b (c :: rest) = lastTwoGo b c rest
 
-export guardLE : List Expr -> Maybe String
-guardLE args =
+export guardLE : LangNames -> List Expr -> Maybe String
+guardLE ln args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k _ksp => if k == 0 then varOfExpr lhs else Nothing
+        EInt k _ksp => if k == 0 then varOfExpr ln lhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
-export guardGE : List Expr -> Maybe String
-guardGE args =
+export guardGE : LangNames -> List Expr -> Maybe String
+guardGE ln args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case lhs of
-        EInt k _ksp => if k == 0 then varOfExpr rhs else Nothing
+        EInt k _ksp => if k == 0 then varOfExpr ln rhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
-export guardLT : List Expr -> Maybe String
-guardLT args =
+export guardLT : LangNames -> List Expr -> Maybe String
+guardLT ln args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
-        EInt k _ksp => if k == 1 then varOfExpr lhs else Nothing
+        EInt k _ksp => if k == 1 then varOfExpr ln lhs else Nothing
         _ => Nothing
     Nothing => Nothing
 
-export varOfExpr : Expr -> Maybe String
-varOfExpr (EVar n sp) = Just (n)
+export varOfExpr : LangNames -> Expr -> Maybe String
+varOfExpr ln (EVar n sp) = Just (n)
 -- Nat → Int 的转换是恒等（只换表示）：守卫变量仍按原变量名识别。
-varOfExpr (EApp (EVar c csp) [x] sp) = if isNatCoerceName (c) then varOfExpr x else Nothing
-varOfExpr _ = Nothing
+varOfExpr ln (EApp (EVar c csp) [x] sp) = if isNatCoerceName ln (c) then varOfExpr ln x else Nothing
+varOfExpr ln _ = Nothing
 
-isNatCoerceName : String -> Bool
-isNatCoerceName name =
-  let
-    b = opBaseName name
-  in b == "natToInt" || b == "natFromInt" || b == "toInt"
+isNatCoerceName : LangNames -> String -> Bool
+isNatCoerceName ln name =
+  name == natToIntName || name == natFromIntName || name == natToIntSourceName ln
 
 -- | 正性事实的集合运算：`&&` 的真分支取并、`||` 的真分支取交；
 -- 假分支由德摩根定律对调。
@@ -844,25 +867,25 @@ guardInter [] b = []
 guardInter (x :: rest) b = if memName x b then x :: guardInter rest b else guardInter rest b
 
 -- | 单个比较为真时成立的「正性」：`x > k`（k ≥ 0）/ `x ≥ k`（k ≥ 1）及其字面量在左的写法。
-guardThenPosAtom : String -> List Expr -> Maybe String
-guardThenPosAtom op args =
+guardThenPosAtom : LangNames -> String -> List Expr -> Maybe String
+guardThenPosAtom ln op args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
         EInt k _ksp =>
           if op == "gt" || op == ">" then
-            if k >= 0 then varOfExpr lhs else Nothing
+            if k >= 0 then varOfExpr ln lhs else Nothing
           else if op == "ge" || op == ">=" then
-            if k >= 1 then varOfExpr lhs else Nothing
+            if k >= 1 then varOfExpr ln lhs else Nothing
           else
             Nothing
         _ =>
           case lhs of
             EInt k _ksp =>
               if op == "lt" || op == "<" then
-                if k >= 0 then varOfExpr rhs else Nothing
+                if k >= 0 then varOfExpr ln rhs else Nothing
               else if op == "le" || op == "<=" then
-                if k >= 1 then varOfExpr rhs else Nothing
+                if k >= 1 then varOfExpr ln rhs else Nothing
               else
                 Nothing
             _ => Nothing
@@ -870,25 +893,25 @@ guardThenPosAtom op args =
 
 -- | 单个比较为假时成立的「正性」：`x <= k`（k ≥ 0）为假 ⇒ `x > 0`；
 -- `x < k`（k ≥ 1）为假 ⇒ `x ≥ 1 > 0`。字面量在左的写法按同一口径镜像。
-guardElsePosAtom : String -> List Expr -> Maybe String
-guardElsePosAtom op args =
+guardElsePosAtom : LangNames -> String -> List Expr -> Maybe String
+guardElsePosAtom ln op args =
   case lastTwo args of
     Just (lhs, rhs) =>
       case rhs of
         EInt k _ksp =>
           if op == "le" || op == "<=" then
-            if k >= 0 then varOfExpr lhs else Nothing
+            if k >= 0 then varOfExpr ln lhs else Nothing
           else if op == "lt" || op == "<" then
-            if k >= 1 then varOfExpr lhs else Nothing
+            if k >= 1 then varOfExpr ln lhs else Nothing
           else
             Nothing
         _ =>
           case lhs of
             EInt k _ksp =>
               if op == "ge" || op == ">=" then
-                if k >= 0 then varOfExpr rhs else Nothing
+                if k >= 0 then varOfExpr ln rhs else Nothing
               else if op == "gt" || op == ">" then
-                if k >= 1 then varOfExpr rhs else Nothing
+                if k >= 1 then varOfExpr ln rhs else Nothing
               else
                 Nothing
             _ => Nothing
@@ -896,49 +919,49 @@ guardElsePosAtom op args =
 
 -- | 条件为真时成立的全部正性事实。`a && b` 取并；`a || b` 只有两侧都为真才成立的
 --   事实才可用（取交），否则会把「至少一侧为正」误当成两侧都为正。
-export guardThenPosVars : Expr -> List String
+export guardThenPosVars : LangNames -> Expr -> List String
 -- `a && b` 在 Core 里是 `if a then b else False`：真分支两侧都成立。
-guardThenPosVars (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
-  if isFalseLit el then guardUnion (guardThenPosVars c) (guardThenPosVars t) else []
-guardThenPosVars (EApp (EVar op osp) args sp) =
+guardThenPosVars ln (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
+  if isFalseLit el then guardUnion (guardThenPosVars ln c) (guardThenPosVars ln t) else []
+guardThenPosVars ln (EApp (EVar op osp) args sp) =
   let
-    opn = cmpOpOf (opBaseName (op))
+    opn = cmpOpOf ln (op)
   in if opn == "&&" then
     case args of
-      [a, b] => guardUnion (guardThenPosVars a) (guardThenPosVars b)
+      [a, b] => guardUnion (guardThenPosVars ln a) (guardThenPosVars ln b)
       _ => []
   else if opn == "||" then
     case args of
-      [a, b] => guardInter (guardThenPosVars a) (guardThenPosVars b)
+      [a, b] => guardInter (guardThenPosVars ln a) (guardThenPosVars ln b)
       _ => []
   else
-    case guardThenPosAtom opn args of
+    case guardThenPosAtom ln opn args of
       Just v => [v]
       Nothing => []
-guardThenPosVars _ = []
+guardThenPosVars ln _ = []
 
 -- | 条件为假时成立的全部正性事实：`a || b` 为假 ⇒ 两侧都假（取并）；
 --   `a && b` 为假只说明至少一侧为假（取交）。
-export guardElsePosVars : Expr -> List String
+export guardElsePosVars : LangNames -> Expr -> List String
 -- `a || b` 在 Core 里是 `if a then True else b`：假分支两侧都成立。
-guardElsePosVars (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
-  if isTrueLit t then guardUnion (guardElsePosVars c) (guardElsePosVars el) else []
-guardElsePosVars (EApp (EVar op osp) args sp) =
+guardElsePosVars ln (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
+  if isTrueLit t then guardUnion (guardElsePosVars ln c) (guardElsePosVars ln el) else []
+guardElsePosVars ln (EApp (EVar op osp) args sp) =
   let
-    opn = cmpOpOf (opBaseName (op))
+    opn = cmpOpOf ln (op)
   in if opn == "&&" then
     case args of
-      [a, b] => guardInter (guardElsePosVars a) (guardElsePosVars b)
+      [a, b] => guardInter (guardElsePosVars ln a) (guardElsePosVars ln b)
       _ => []
   else if opn == "||" then
     case args of
-      [a, b] => guardUnion (guardElsePosVars a) (guardElsePosVars b)
+      [a, b] => guardUnion (guardElsePosVars ln a) (guardElsePosVars ln b)
       _ => []
   else
-    case guardElsePosAtom opn args of
+    case guardElsePosAtom ln opn args of
       Just v => [v]
       Nothing => []
-guardElsePosVars _ = []
+guardElsePosVars ln _ = []
 
 isTrueLit : Expr -> Bool
 isTrueLit (EInt k sp) = k /= 0
@@ -1202,45 +1225,41 @@ posVarIn x p caller facts region = memName x region || posHasTbl caller p facts
 
 export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithRel ln p (EApp (EVar op osp) args sp) sizes caller facts region =
-  if isSubOpName ln (op) then arithMinus p args sizes caller facts region else Nothing
+  if isSubOpName ln (op) then arithMinus ln p args sizes caller facts region else Nothing
 arithRel _ p _ sizes caller facts region = Nothing
 
 -- `-` 是 `Prelude.Num.sub` 的方法别名（Loader 在名字解析前替换），
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
 -- | `-` 的两种写法：内建运算符名与 `Prelude.Num.sub` 方法投影（别名替换后）。
 export isSubOpName : LangNames -> String -> Bool
-isSubOpName ln op = op == "-" || op == numMinusName ln || opBaseName op == "natSub"
+isSubOpName ln op = op == "-" || op == numMinusName ln || op == natSubName
 
 -- | `+` 的两种写法：升序计数器由有界计数器判据处理，这里只用于失败诊断定位。
 export isAddOpName : LangNames -> String -> Bool
 isAddOpName ln op = op == "+" || op == numPlusName ln
 
-export arithMinus : Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
-arithMinus p args sizes caller facts region =
+export arithMinus : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+arithMinus ln p args sizes caller facts region =
   case lastTwo args of
     Just (base, rhs) =>
-      case natLitOf rhs of
+      case natLitOf ln rhs of
         Just k => if k > 0 then arithMinusBase p base k sizes caller facts region else Nothing
         Nothing => Nothing
     Nothing => Nothing
 
 -- 自然数字面量：`0` / `Z` / `Zero` 与 `Succ …` / `S …` 链（Core 里是构造子应用）。
-natLitOf : Expr -> Maybe Int
-natLitOf (EInt k sp) = if k >= 0 then Just k else Nothing
-natLitOf (EVar n sp) =
-  let
-    b = opBaseName (n)
-  in if b == "Z" || b == "Zero" then Just 0 else Nothing
-natLitOf (EApp (EVar c csp) [x] sp) =
-  let
-    b = opBaseName (c)
-  in if b == "S" || b == "Succ" then
-    case natLitOf x of
+natLitOf : LangNames -> Expr -> Maybe Int
+natLitOf ln (EInt k sp) = if k >= 0 then Just k else Nothing
+natLitOf ln (EVar n sp) =
+  if n == natZeroCtor ln then Just 0 else Nothing
+natLitOf ln (EApp (EVar c csp) [x] sp) =
+  if c == natSuccCtor ln then
+    case natLitOf ln x of
       Just k => Just (k + 1)
       Nothing => Nothing
   else
     Nothing
-natLitOf _ = Nothing
+natLitOf ln _ = Nothing
 
 export arithMinusBase : Int -> Expr -> Int -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithMinusBase p (EVar x xsp) k sizes caller facts region =
@@ -1398,24 +1417,17 @@ foldLHofSpec = HofSpec 2 1 2
 foldRHofSpec : HofSpec
 foldRHofSpec = HofSpec 2 0 2
 
-export hofSpecOf : String -> Maybe HofSpec
-hofSpecOf name =
-  case splitGlobalKey name of
-    Just g => hofSpecIn (firstOf g) (secondOf g)
-    Nothing => Nothing
-
-hofSpecIn : String -> String -> Maybe HofSpec
-hofSpecIn m b =
-  if m == "Base.Data.List" then
-    if b == "map" || b == "filter" || b == "concatMap" || b == "mapMaybe" then
-      Just unaryHofSpec
-    else
-      case b of
-        "foldl" => Just foldLHofSpec
-        "foldr" => Just foldRHofSpec
-        _ => Nothing
-  else if m == "Prelude.Internal.Result" || m == "Compiler.Common.Check" then
-    if b == "traverse" then Just unaryHofSpec else Nothing
+export hofSpecOf : LangNames -> String -> Maybe HofSpec
+hofSpecOf ln name =
+  if name == listMapName ln
+    || name == listFilterName ln
+    || name == listConcatMapName ln
+    || name == listMapMaybeName ln then
+    Just unaryHofSpec
+  else if name == listFoldlName ln then
+    Just foldLHofSpec
+  else if name == listFoldrName ln then
+    Just foldRHofSpec
   else
     Nothing
 

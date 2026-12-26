@@ -627,22 +627,22 @@ paramIndexGo (p :: rest) name i =
 --
 -- 精化后多子句函数的体先是一层 `case`（子句模式），守卫在各分支里；源码层每个 clause
 -- 的体顶层就是 `if`。两层都看，判定口径保持「这个形参是 fuel」。
-hasFuelGuard : String -> Expr -> Bool
-hasFuelGuard p0 e = hasFuelGuardF (exprBudget 32 e) p0 e
+hasFuelGuard : LangNames -> String -> Expr -> Bool
+hasFuelGuard ln p0 e = hasFuelGuardF ln (exprBudget 32 e) p0 e
 
-hasFuelGuardF : Int -> String -> Expr -> Bool
-hasFuelGuardF fuel p0 e =
+hasFuelGuardF : LangNames -> Int -> String -> Expr -> Bool
+hasFuelGuardF ln fuel p0 e =
   if fuel <= 0 then
     False
   else
     case e of
       EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } =>
-        case guardPosVar c of
+        case guardPosVar ln c of
           Just v => v == p0
-          Nothing => hasFuelGuardF (fuel - 1) p0 t || hasFuelGuardF (fuel - 1) p0 el
-      ECase _scrut alts _sp => anyAltFuelGuardF (fuel - 1) p0 alts
-      ELet@{ binds, body, rec = _rec_, ref = _sp } => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
-      ELam _ns b _sp => hasFuelGuardF (fuel - 1) p0 b
+          Nothing => hasFuelGuardF ln (fuel - 1) p0 t || hasFuelGuardF ln (fuel - 1) p0 el
+      ECase _scrut alts _sp => anyAltFuelGuardF ln (fuel - 1) p0 alts
+      ELet@{ binds, body, rec = _rec_, ref = _sp } => hasFuelGuardF ln (fuel - 1) p0 body || anyBindFuelGuardF ln (fuel - 1) p0 binds
+      ELam _ns b _sp => hasFuelGuardF ln (fuel - 1) p0 b
       EVar _ _ => False
       EInt _ _ => False
       EStr _ _ => False
@@ -658,86 +658,86 @@ hasFuelGuardF fuel p0 e =
       EFloat _ _ => False
       EListLit _ _ => False
 
-anyAltFuelGuardF : Int -> String -> List Alt -> Bool
-anyAltFuelGuardF fuel p0 [] = False
-anyAltFuelGuardF fuel p0 (a :: rest) =
+anyAltFuelGuardF : LangNames -> Int -> String -> List Alt -> Bool
+anyAltFuelGuardF ln fuel p0 [] = False
+anyAltFuelGuardF ln fuel p0 (a :: rest) =
   if fuel <= 0 then
     False
   else
-    hasFuelGuardF (fuel - 1) p0 a.altBody || anyAltFuelGuardF (fuel - 1) p0 rest
+    hasFuelGuardF ln (fuel - 1) p0 a.altBody || anyAltFuelGuardF ln (fuel - 1) p0 rest
 
-anyBindFuelGuardF : Int -> String -> List Binding -> Bool
-anyBindFuelGuardF fuel p0 [] = False
-anyBindFuelGuardF fuel p0 (b :: rest) =
+anyBindFuelGuardF : LangNames -> Int -> String -> List Binding -> Bool
+anyBindFuelGuardF ln fuel p0 [] = False
+anyBindFuelGuardF ln fuel p0 (b :: rest) =
   if fuel <= 0 then
     False
   else
-    bindingHasFuelGuardF (fuel - 1) p0 b || anyBindFuelGuardF (fuel - 1) p0 rest
+    bindingHasFuelGuardF ln (fuel - 1) p0 b || anyBindFuelGuardF ln (fuel - 1) p0 rest
 
-bindingHasFuelGuardF : Int -> String -> Binding -> Bool
-bindingHasFuelGuardF fuel p0 b =
+bindingHasFuelGuardF : LangNames -> Int -> String -> Binding -> Bool
+bindingHasFuelGuardF ln fuel p0 b =
   if fuel <= 0 then
     False
   else
     let
       value =
         case b.bindValue of
-          BVal e => hasFuelGuardF (fuel - 1) p0 e
-          BClauses cs => anyClauseFuelGuardF (fuel - 1) p0 cs
+          BVal e => hasFuelGuardF ln (fuel - 1) p0 e
+          BClauses cs => anyClauseFuelGuardF ln (fuel - 1) p0 cs
     in if value then
       True
     else
       case b.bindSig of
-        Just sig => hasFuelGuardF (fuel - 1) p0 sig.sigType || anyFuelGuardExprsF (fuel - 1) p0 sig.sigCtx
+        Just sig => hasFuelGuardF ln (fuel - 1) p0 sig.sigType || anyFuelGuardExprsF ln (fuel - 1) p0 sig.sigCtx
         Nothing => False
 
 -- | 表达式列表的 fuel-guard 检查。
-anyFuelGuardExprsF : Int -> String -> List Expr -> Bool
-anyFuelGuardExprsF fuel p0 [] = False
-anyFuelGuardExprsF fuel p0 (e :: rest) =
+anyFuelGuardExprsF : LangNames -> Int -> String -> List Expr -> Bool
+anyFuelGuardExprsF ln fuel p0 [] = False
+anyFuelGuardExprsF ln fuel p0 (e :: rest) =
   if fuel <= 0 then
     False
   else
-    hasFuelGuardF (fuel - 1) p0 e || anyFuelGuardExprsF (fuel - 1) p0 rest
+    hasFuelGuardF ln (fuel - 1) p0 e || anyFuelGuardExprsF ln (fuel - 1) p0 rest
 
-anyClauseFuelGuardF : Int -> String -> List LocalClause -> Bool
-anyClauseFuelGuardF fuel p0 [] = False
-anyClauseFuelGuardF fuel p0 (c :: rest) =
+anyClauseFuelGuardF : LangNames -> Int -> String -> List LocalClause -> Bool
+anyClauseFuelGuardF ln fuel p0 [] = False
+anyClauseFuelGuardF ln fuel p0 (c :: rest) =
   if fuel <= 0 then
     False
   else
-    hasFuelGuardF (fuel - 1) p0 c.lcBody || anyClauseFuelGuardF (fuel - 1) p0 rest
+    hasFuelGuardF ln (fuel - 1) p0 c.lcBody || anyClauseFuelGuardF ln (fuel - 1) p0 rest
 
-guardParamGo : List String -> Expr -> Maybe String
-guardParamGo [] body = Nothing
-guardParamGo (n :: rest) body = if hasFuelGuard n body then Just n else guardParamGo rest body
+guardParamGo : LangNames -> List String -> Expr -> Maybe String
+guardParamGo ln [] body = Nothing
+guardParamGo ln (n :: rest) body = if hasFuelGuard ln n body then Just n else guardParamGo ln rest body
 
 -- | 首个 clause 里被 `<= 0` 守卫的形参名（fuel 参数）。
-fuelParamNameOf : String -> HashMap String (List (List Pat, Expr)) -> Maybe String
-fuelParamNameOf name defTbl =
+fuelParamNameOf : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> Maybe String
+fuelParamNameOf ln name defTbl =
   case clausesOfDefTbl name defTbl of
     [] => Nothing
-    cl :: _rest => guardParamGo (paramNamesOf (firstOf cl)) (secondOf cl)
+    cl :: _rest => guardParamGo ln (paramNamesOf (firstOf cl)) (secondOf cl)
 
 -- | callee 的 fuel 实参位置：有守卫时取守卫形参；否则按「与 caller 的 fuel 同名」的
 -- 形参定位（同一组里命名通常一致），都没有则退回第 0 个参数。
-fuelParamIndexOf : String -> String -> HashMap String (List (List Pat, Expr)) -> Maybe Int
-fuelParamIndexOf callee callerFuel defTbl =
+fuelParamIndexOf : LangNames -> String -> String -> HashMap String (List (List Pat, Expr)) -> Maybe Int
+fuelParamIndexOf ln callee callerFuel defTbl =
   case clausesOfDefTbl callee defTbl of
     [] => Just 0
     cl :: _rest =>
       let
         pats = firstOf cl
-      in case fuelParamNameOf callee defTbl of
+      in case fuelParamNameOf ln callee defTbl of
         Just n => paramIndexGo pats n 0
         Nothing =>
           case paramIndexGo pats callerFuel 0 of
             Just i => Just i
             Nothing => Just 0
 
-callerFuelName : String -> HashMap String (List (List Pat, Expr)) -> String
-callerFuelName name defTbl =
-  case fuelParamNameOf name defTbl of
+callerFuelName : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> String
+callerFuelName ln name defTbl =
+  case fuelParamNameOf ln name defTbl of
     Just n => n
     Nothing =>
       case clausesOfDefTbl name defTbl of
@@ -812,7 +812,7 @@ fuelEdgesGo ln comp defTbl (s :: rest) acc =
   let
     inGroup = memName s.siteCallee comp
     mode =
-      case siteFuelStrict ln (paramsOf s.siteCaller defTbl) (fuelParamNameOf s.siteCaller defTbl) (fuelParamIndexOf s.siteCallee (callerFuelName s.siteCaller defTbl) defTbl) s of
+      case siteFuelStrict ln (paramsOf s.siteCaller defTbl) (fuelParamNameOf ln s.siteCaller defTbl) (fuelParamIndexOf ln s.siteCallee (callerFuelName ln s.siteCaller defTbl) defTbl) s of
         Just True => 1
         Just False => 0
         Nothing => 0
@@ -821,16 +821,16 @@ fuelEdgesGo ln comp defTbl (s :: rest) acc =
   in fuelEdgesGo ln comp defTbl rest acc2
 
 -- | 单个成员是否有 `fuel <= 0` 守卫（取首个 clause 里的守卫参数）。
-memberGuarded : String -> HashMap String (List (List Pat, Expr)) -> Bool
-memberGuarded f defTbl =
-  case fuelParamNameOf f defTbl of
+memberGuarded : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> Bool
+memberGuarded ln f defTbl =
+  case fuelParamNameOf ln f defTbl of
     Just _ => True
     Nothing => False
 
-unguardedOf : List String -> HashMap String (List (List Pat, Expr)) -> List String
-unguardedOf [] defTbl = []
-unguardedOf (f :: rest) defTbl =
-  if memberGuarded f defTbl then unguardedOf rest defTbl else f :: unguardedOf rest defTbl
+unguardedOf : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String
+unguardedOf ln [] defTbl = []
+unguardedOf ln (f :: rest) defTbl =
+  if memberGuarded ln f defTbl then unguardedOf ln rest defTbl else f :: unguardedOf ln rest defTbl
 
 -- 只问「有没有环」：严格边也参与，否则同一对之间的严格边会让弱邻接丢失。
 allWeakEdges : List (((String, String), Int), Span) -> List (((String, String), Int), Span)
@@ -856,9 +856,9 @@ unguardedCycle unguarded edges =
 -- | 守卫条件：全组都守卫，或任何环都穿过守卫节点（不含守卫的子图无环）。
 -- 后者覆盖「守卫只写在少数几个入口函数上」的写法，仍然 sound：无限下降必然反复
 -- 经过守卫节点，而守卫节点在 `fuel <= 0` 时直接返回。
-fuelAcceptable : List String -> HashMap String (List (List Pat, Expr)) -> List (((String, String), Int), Span) -> (Bool, GiveUp)
-fuelAcceptable comp defTbl edges =
-  case unguardedOf comp defTbl of
+fuelAcceptable : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List (((String, String), Int), Span) -> (Bool, GiveUp)
+fuelAcceptable ln comp defTbl edges =
+  case unguardedOf ln comp defTbl of
     [] => (True, NoGiveUp)
     unguarded =>
       case unguardedCycle unguarded edges of
@@ -874,7 +874,7 @@ tryFuelThread ln comp defTbl ctors projs facts msg =
   in if strictCount <= 0 then
     ErrC msg
   else
-    case fuelAcceptable comp defTbl edges of
+    case fuelAcceptable ln comp defTbl edges of
       (acceptable, guAccept) =>
         case hasWeakCycle comp edges of
           (cyc, guCycle) =>
@@ -914,13 +914,13 @@ dropUpFacts names ((a, b) :: rest) =
     (a, b) :: dropUpFacts names rest
 
 -- | `l op r` 为真时成立的严格上界对；只有 `<` / `>` 直接给出严格关系。
-strictThenPair : String -> List Expr -> Maybe (String, String)
-strictThenPair op args =
+strictThenPair : LangNames -> String -> List Expr -> Maybe (String, String)
+strictThenPair ln op args =
   case lastTwo args of
     Just (l, r) =>
-      case varOfExpr l of
+      case varOfExpr ln l of
         Just x =>
-          case varOfExpr r of
+          case varOfExpr ln r of
             Just y =>
               if op == "lt" || op == "<" then
                 Just (x, y)
@@ -933,13 +933,13 @@ strictThenPair op args =
     Nothing => Nothing
 
 -- | `l op r` 为假时成立的严格上界对：`l <= r` 假 ⇒ `r < l`；`l >= r` 假 ⇒ `l < r`。
-strictElsePair : String -> List Expr -> Maybe (String, String)
-strictElsePair op args =
+strictElsePair : LangNames -> String -> List Expr -> Maybe (String, String)
+strictElsePair ln op args =
   case lastTwo args of
     Just (l, r) =>
-      case varOfExpr l of
+      case varOfExpr ln l of
         Just x =>
-          case varOfExpr r of
+          case varOfExpr ln r of
             Just y =>
               if op == "le" || op == "<=" then
                 Just (y, x)
@@ -953,47 +953,47 @@ strictElsePair op args =
 
 -- | 条件为真时的严格上界事实：`&&` 的真分支两侧都成立；`||` 的真分支只有一侧
 --   成立，不能给出确定事实。
-strictThenFacts : Expr -> List (String, String)
-strictThenFacts (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
+strictThenFacts : LangNames -> Expr -> List (String, String)
+strictThenFacts ln (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
   case el of
-    EInt k _ksp => if k == 0 then append (strictThenFacts c) (strictThenFacts t) else []
+    EInt k _ksp => if k == 0 then append (strictThenFacts ln c) (strictThenFacts ln t) else []
     _ => []
-strictThenFacts (EApp (EVar op osp) args sp) =
+strictThenFacts ln (EApp (EVar op osp) args sp) =
   let
-    opn = cmpOpOf (opBaseName (op))
+    opn = cmpOpOf ln (op)
   in if opn == "&&" then
     case args of
-      [a, b] => append (strictThenFacts a) (strictThenFacts b)
+      [a, b] => append (strictThenFacts ln a) (strictThenFacts ln b)
       _ => []
   else if opn == "||" then
     []
   else
-    case strictThenPair opn args of
+    case strictThenPair ln opn args of
       Just f => [f]
       Nothing => []
-strictThenFacts _ = []
+strictThenFacts ln _ = []
 
 -- | 条件为假时的严格上界事实：`||` 的假分支两侧都成立；`&&` 的假分支只有一侧
 --   成立，不能给出确定事实。
-strictElseFacts : Expr -> List (String, String)
-strictElseFacts (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
+strictElseFacts : LangNames -> Expr -> List (String, String)
+strictElseFacts ln (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
   case t of
-    EInt k _ksp => if k /= 0 then append (strictElseFacts c) (strictElseFacts el) else []
+    EInt k _ksp => if k /= 0 then append (strictElseFacts ln c) (strictElseFacts ln el) else []
     _ => []
-strictElseFacts (EApp (EVar op osp) args sp) =
+strictElseFacts ln (EApp (EVar op osp) args sp) =
   let
-    opn = cmpOpOf (opBaseName (op))
+    opn = cmpOpOf ln (op)
   in if opn == "||" then
     case args of
-      [a, b] => append (strictElseFacts a) (strictElseFacts b)
+      [a, b] => append (strictElseFacts ln a) (strictElseFacts ln b)
       _ => []
   else if opn == "&&" then
     []
   else
-    case strictElsePair opn args of
+    case strictElsePair ln opn args of
       Just f => [f]
       Nothing => []
-strictElseFacts _ = []
+strictElseFacts ln _ = []
 
 -- | 变量是否就是第 p 个形参本身（而不是它的真子项）。
 sizeBaseIs : Int -> String -> List (String, Int, Int, List Int) -> Bool
@@ -1163,7 +1163,7 @@ boundWalk ln fuel f arity p b sizes facts e =
         in case head of
           EVar g _gsp => if g == f then resAdd (boundCallOk ln p b arity sizes facts cargs, 1) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs) else resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts (EVar g _gsp)) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs)
           _ => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts head) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs)
-      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk ln (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) $ boundWalk ln (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk ln (fuel - 1) f arity p b sizes (append (strictThenFacts ln c) facts) t) $ boundWalk ln (fuel - 1) f arity p b sizes (append (strictElseFacts ln c) facts) el
       ECase scrut alts _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts scrut) (boundAltsRes ln (fuel - 1) f arity p b sizes facts alts)
       ELam ns body _sp => boundWalk ln (fuel - 1) f arity p b sizes (dropUpFacts (map firstOf ns) facts) body
       ELet@{ binds, body, rec = _rec_, ref = _sp } =>
