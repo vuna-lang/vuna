@@ -1,0 +1,90 @@
+-- | 局部绑定环境：最近的 binder 在前，小上下文保持线性扫描，达到阈值后懒建按名索引
+-- （O(1) 期望查找）。按名查找返回当前上下文深度下的 de Bruijn index；遮蔽时新 binder
+-- 覆盖索引中的旧同名项。内部容器布局与构造子不导出。
+
+import Base
+import qualified Base.Container.Map as Map
+import Base.Data.List as List
+import Compiler.Core.Term
+
+export data BindingEnv : Type where
+  MkBindingEnv : List (String, Term) -> Maybe (Map.Map String (Int, Term)) -> BindingEnv
+
+-- | 达到该绑定数后为环境建按名索引；浅上下文避免每次绑定维护哈希表。
+indexThreshold : Int
+indexThreshold = 64
+
+-- | 空绑定环境。
+export empty : BindingEnv
+empty = MkBindingEnv [] Nothing
+
+-- | 在环境头部绑定一个 binder；`level` 是该 binder 的绝对 level（当前环境深度）。
+export bind : Int -> String -> Term -> BindingEnv -> BindingEnv
+bind level name ty (MkBindingEnv items idx) =
+  let
+    items2 = (name, ty) :: items
+  in MkBindingEnv items2 (advanceIndex level name ty items2 idx)
+
+-- | 更新按名索引：尚未建索引时等绑定数到阈值后一次建表。
+advanceIndex : Int -> String -> Term -> List (String, Term) -> Maybe (Map.Map String (Int, Term)) -> Maybe (Map.Map String (Int, Term))
+advanceIndex level name ty items idx =
+  case idx of
+    Just m => Just (Map.insert name (level, ty) m)
+    Nothing =>
+      let
+        n = level + 1
+      in if n < indexThreshold then
+          Nothing
+        else
+          Just (buildIndex items n)
+
+-- | 从最近优先的绑定序列建索引；同名的较新项优先。
+buildIndex : List (String, Term) -> Int -> Map.Map String (Int, Term)
+buildIndex items n = secondOf (List.foldl buildIndexStep (n - 1, Map.empty) items)
+
+buildIndexStep : (Int, Map.Map String (Int, Term)) -> (String, Term) -> (Int, Map.Map String (Int, Term))
+buildIndexStep acc item =
+  let
+    level = firstOf acc
+    m = secondOf acc
+  in (level - 1, Map.insertIfAbsent (firstOf item) (level, secondOf item) m)
+
+-- | 按名查找：返回 `(de Bruijn index, 类型项)`；`depth` 是当前上下文深度。
+export lookup : String -> Int -> BindingEnv -> Maybe (Int, Term)
+lookup name depth (MkBindingEnv items idx) =
+  case idx of
+    Nothing => lookupLinear name items 0
+    Just m =>
+      case Map.lookup name m of
+        Nothing => Nothing
+        Just (level, ty) =>
+          if level < depth then Just (depth - 1 - level, ty) else Nothing
+
+lookupLinear : String -> List (String, Term) -> Int -> Maybe (Int, Term)
+lookupLinear name [] _ = Nothing
+lookupLinear name ((n, ty) :: rest) i =
+  if n == name then Just (i, ty) else lookupLinear name rest (i + 1)
+
+-- | 按最近优先的位置取第 `i` 个 binder。
+export itemAt : Int -> BindingEnv -> Maybe (String, Term)
+itemAt i (MkBindingEnv items _) = itemAtList i items
+
+itemAtList : Int -> List (String, Term) -> Maybe (String, Term)
+itemAtList i [] = Nothing
+itemAtList i (x :: rest) = if i <= 0 then Just x else itemAtList (i - 1) rest
+
+-- | 绑定数量（列表长度；调用点已有 ctxDepth 缓存）。
+export size : BindingEnv -> Int
+size (MkBindingEnv items _) = List.length items
+
+-- | 按最近优先顺序从左到右折叠。
+export foldl : (b -> (String, Term) -> b) -> b -> BindingEnv -> b
+foldl f acc (MkBindingEnv items _) = List.foldl f acc items
+
+-- | 按最近优先顺序从右到左折叠。
+export foldr : ((String, Term) -> b -> b) -> b -> BindingEnv -> b
+foldr f acc (MkBindingEnv items _) = List.foldr f acc items
+
+-- | 展开为最近优先的名字/类型列表（用于局部 binder 快照与求值环境边界）。
+export toList : BindingEnv -> List (String, Term)
+toList (MkBindingEnv items _) = items

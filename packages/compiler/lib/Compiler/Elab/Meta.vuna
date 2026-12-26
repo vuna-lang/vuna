@@ -18,6 +18,7 @@ import Compiler.Common.LangItem
 import Compiler.Elab.Representation
 import Compiler.Elab.Sig
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Common.CompilerObs
@@ -953,7 +954,7 @@ neutralBinderType ctx ec lvl =
   else if idx < 0 then
     Nothing
   else
-    case ctxItemAt idx ctx.ctxItems of
+    case BindingEnv.itemAt idx ctx.ctxItems of
       Nothing => Nothing
       Just item => Just $ varTypeValue (ecLangOf ec) ctx idx $ secondOf item
 
@@ -1020,10 +1021,6 @@ isTypeLikeWithCtx fuel ctx ec v =
       VBool _ => False
       VIf _ _ _ => False
       VFloat _ => False
-
-export ctxItemAt : Int -> List (String, Term) -> Maybe (String, Term)
-ctxItemAt i [] = Nothing
-ctxItemAt i (x :: rest) = if i <= 0 then Just x else ctxItemAt (i - 1) rest
 
 -- ---------------------------------------------------------------
 -- 类型层 / 擦除判据（定义只在这里；上层按需重导出）
@@ -1314,7 +1311,7 @@ nvarOpaqueCtx ln ctx lvl =
   in if idx < 0 then
     False
   else
-    case ctxItemAt idx ctx.ctxItems of
+    case BindingEnv.itemAt idx ctx.ctxItems of
       Just (name, ty) => isFamilyKindValue ln (varTypeValue ln ctx idx ty)
       Nothing => False
 
@@ -1566,12 +1563,18 @@ rigOfLinearValue ec dom = if isLinearType ec dom then Rig1 else RigOmega
 
 -- 外层 context 是否含线性类型（决定是否需要对 λ body 做捕获扫描）。
 export ctxHasLinear : Ec -> Ctx -> Bool
-ctxHasLinear ec ctx = ctxHasLinearItems ec ctx ctx.ctxItems 0
+ctxHasLinear ec ctx =
+  secondOf (BindingEnv.foldl (ctxHasLinearStep ec ctx) (0, False) ctx.ctxItems)
 
-ctxHasLinearItems : Ec -> Ctx -> List (String, Term) -> Int -> Bool
-ctxHasLinearItems ec ctx [] i = False
-ctxHasLinearItems ec ctx ((name, ty) :: rest) i =
-  isLinearType ec (varTypeValue (ecLangOf ec) ctx i ty) || ctxHasLinearItems ec ctx rest (i + 1)
+ctxHasLinearStep : Ec -> Ctx -> (Int, Bool) -> (String, Term) -> (Int, Bool)
+ctxHasLinearStep ec ctx acc item =
+  let
+    i = firstOf acc
+    found = secondOf acc
+  in if found then
+      (i, True)
+    else
+      (i + 1, isLinearType ec (varTypeValue (ecLangOf ec) ctx i (secondOf item)))
 
 -- λ body 是否引用了外层（非本 λ binder）的线性值。ctx 传当前 binder 已入栈的上下文；
 -- 变量 index 与 ctx 的对应：depth 个内层 binder 之后，i > depth 才指向 ctx。
@@ -1581,7 +1584,7 @@ termHasOuterLinear ec ctx t = outerScan ec ctx 0 t
 outerScan : Ec -> Ctx -> Int -> Term -> Bool
 outerScan ec ctx depth (TVar name i _) =
   if i > depth then
-    case ctxItemAt (i - depth) ctx.ctxItems of
+    case BindingEnv.itemAt (i - depth) ctx.ctxItems of
       Just (n, ty) => isLinearType ec (varTypeValue (ecLangOf ec) ctx (i - depth) ty)
       Nothing => False
   else

@@ -14,6 +14,7 @@ import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Elab.Types
+import qualified Compiler.Elab.BindingEnv as BindingEnv
 
 -- | 记录元变量创建点（同 id 覆盖：新记录前插，查找取首个匹配）。
 export recordMetaSpan : Ec -> Int -> Span -> Ec
@@ -42,5 +43,5 @@ newHoleMeta ctx ec sp ty name =
   let
     m = ecNext ec
     p = newMeta ctx ec
-    ec1 = ecAddGoal (secondOf p) (DtGoal m sp ty ctx.ctxItems name)
+    ec1 = ecAddGoal (secondOf p) (DtGoal m sp ty (BindingEnv.toList ctx.ctxItems) name)
   in (firstOf p, recordMetaSpan ec1 m sp)
