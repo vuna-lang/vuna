@@ -6,7 +6,6 @@
 import Base
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
-import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Common.Check
@@ -293,14 +292,10 @@ adhocRootPkgs (root :: rest) =
 
 -- 尾接隐式导入（作为**普通图边**）：`Prelude` 永远可见，没有开关；`Base` 必须显式 import。
 -- 写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
--- | 模块的 import 列表里是否还没有该名字。
-needsImport : List String -> String -> Bool
-needsImport imports name = not (memName name imports)
-
 -- | 给闭包模块补 `Prelude` 隐式导入边。
 appendPreludeImport : ClosureMod -> ClosureMod
 appendPreludeImport m =
-  if m.cmName == "Prelude" || not (needsImport m.cmImports "Prelude") then
+  if m.cmName == "Prelude" || NameSet.member "Prelude" (NameSet.fromFoldable m.cmImports) then
     m
   else
     ClosureMod

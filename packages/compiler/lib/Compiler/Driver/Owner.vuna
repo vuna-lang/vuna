@@ -15,6 +15,7 @@ import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Cache
 import Compiler.Elab.Derive
 import Compiler.Elab.Driver
@@ -184,7 +185,7 @@ moduleTerminationContext ln decls =
 export record SplitMeta(..) where
   smDefOwners : List (String, String)
   smDataOwners : List (String, String)
-  smKnownModules : List String
+  smKnownModules : NameSet.NameSet
   -- | 入口声明所属的单元（`Apps.Main` / 匿名入口的合成单元 `Main`）。
   smEntryOwner : String
   -- 同一份归属表的哈希索引。清单保留给 `Driver.Iface.ownerIndexOf`（它按
@@ -196,7 +197,7 @@ export record SplitMeta(..) where
 export splitMetaOf : List UnitOwners -> List Decl -> SplitMeta
 splitMetaOf units entryDecls =
   let
-    knownModules = map (\u => unitOwnerName u) units
+    knownModules = NameSet.fromFoldable (map (\u => unitOwnerName u) units)
     entryOwned = entryOwnerOf entryDecls
     defOwners =
       append (concatMap (\u => unitOwnerDefs u) units) (splitOwnerEntriesOf entryOwned entryDecls)
@@ -213,11 +214,11 @@ splitMetaOf units entryDecls =
     (NameIndex.fromFoldable dataOwners)
 
 
-export knownModuleOrErr : List String -> String -> String -> Check String
+export knownModuleOrErr : NameSet.NameSet -> String -> String -> Check String
 knownModuleOrErr knownModules what name =
   let
     prefix = modulePrefixOfName name
-  in if memName prefix knownModules then
+  in if NameSet.member prefix knownModules then
     OkC prefix
   else
     icInternal "DT split: `${what}` ${name} has module prefix `${prefix}` but no such module"

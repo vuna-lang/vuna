@@ -9,6 +9,7 @@ import Compiler.Common.ErrorCatalog.Codegen
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.Walk
+import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Compile
 import Compiler.Driver.Compile.NativeStore
@@ -202,15 +203,15 @@ readNativeCacheOne ctx m =
 writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
 writeNativeCachesEff _ _ _ [] = 0
 writeNativeCachesEff ctx mods files writes =
-  writeNativeCachesGo ctx (moduleGraphOf mods) files writes
+  writeNativeCachesGo ctx (moduleGraphOf mods) (NameIndex.fromFoldable files) writes
 
-writeNativeCachesGo : PackageContext -> ModuleGraph -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
+writeNativeCachesGo : PackageContext -> ModuleGraph -> NameIndex.NameIndex String -> List NativeUnitWrite ->{fs, env} Int
 writeNativeCachesGo _ _ _ [] = 0
 writeNativeCachesGo ctx graph files (w :: rest) =
   case lookupModuleGraph w.nuwModule graph of
     Nothing => writeNativeCachesGo ctx graph files rest
     Just m =>
-      case lookupPair (nativeFileOfKey w.nuwModule) files of
+      case NameIndex.lookup (nativeFileOfKey w.nuwModule) files of
         Nothing => writeNativeCachesGo ctx graph files rest
         Just text =>
           let

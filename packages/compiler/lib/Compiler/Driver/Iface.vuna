@@ -241,7 +241,7 @@ preparedForModule : LangNames -> Module -> Check (List Decl)
 preparedForModule ln m = moduleTerminationContext ln (moduleDeclsOf m)
 
 -- 整包写回：每个本包模块都带上自己的终止性上下文。
-preparedElabUnits : LangNames -> List (String, String) -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
+preparedElabUnits : LangNames -> NameIndex.NameIndex String -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
 preparedElabUnits _ _ _ [] = OkC []
 preparedElabUnits ln tbl clean ((m, mi) :: rest) =
   Compiler.Common.Check.bind
@@ -464,7 +464,7 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
 -- ---------------------------------------------------------------
 -- 归属索引（与 codegen 同一规则）：闭合归属先看生产方登记的编译器内建 / 入口合成，
 -- 再看声明归属表（decl/data 表命中，带点名字回落模块前缀）。
--- 用 HashMap 而不是线性 lookupPair：一个包有上千个 global、几十个模块，线性扫描会让
+-- 用领域索引而不是线性查找：一个包有上千个 global、几十个模块，线性扫描会让
 -- 写接口的代价变成 O(#模块 × #声明 × #归属项)。
 -- ---------------------------------------------------------------
 record OwnerIndex where
@@ -540,7 +540,7 @@ ownerIndexOf meta prog =
     meta.smDefOwnerT
     meta.smDataOwnerT
     (NameIndex.fromFoldable (ctorFamilyPairs (dtProgDatas prog)))
-    (NameSet.fromFoldable meta.smKnownModules)
+    meta.smKnownModules
     (NameIndex.fromFoldable (dtProgArtifactOwners prog))
 
 -- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
@@ -668,13 +668,13 @@ export hasMissingDep : List (String, String) -> Bool
 hasMissingDep [] = False
 hasMissingDep ((_, h) :: rest) = h == depMissingHash || hasMissingDep rest
 
-hashOfImportName : List (String, String) -> String -> String
+hashOfImportName : NameIndex.NameIndex String -> String -> String
 hashOfImportName tbl name =
-  case lookupPair name tbl of
+  case NameIndex.lookup name tbl of
     Just h => h
     Nothing => depMissingHash
 
-depHashesOf : List (String, String) -> Module -> List (String, String)
+depHashesOf : NameIndex.NameIndex String -> Module -> List (String, String)
 depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule m)
 
 -- 归属表：干净模块没有源码 decls（由接口预置），归属从接口载荷的闭合产物重建；
@@ -788,7 +788,7 @@ mkElabUnitBase rigs pkg parts prog sources clean norm allocSummary m =
         (defLocsOfDefs norm (cachedDefs cp))
         []
 
-finishElabUnit : List (String, String) -> List ElabUnit -> Module -> ElabUnit -> ElabUnit
+finishElabUnit : NameIndex.NameIndex String -> List ElabUnit -> Module -> ElabUnit -> ElabUnit
 finishElabUnit tbl clean m mi =
   case cleanElabUnitOf clean (euNameOf mi) of
     Just old => old
@@ -817,8 +817,9 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm summaries modules =
     built = map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm (allocSummaryOfList summaries (moduleNameOf m)) m)) modules
     hashes = map (\p => (euNameOf (secondOf p), euIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
+    fullIdx = NameIndex.fromFoldable fullTbl
   in Compiler.Common.Check.bind
-    (preparedElabUnits (dtProgLang prog) fullTbl clean built)
+    (preparedElabUnits (dtProgLang prog) fullIdx clean built)
     (\ifaces => OkC (ifaces, fullTbl))
 
 -- ---------------------------------------------------------------
@@ -970,7 +971,7 @@ elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm sum
               allocSummary = allocSummaryOfList summaries name
               mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm allocSummary m
               tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
-              mi = finishElabUnit tbl [] m mi0
+              mi = finishElabUnit (NameIndex.fromFoldable tbl) [] m mi0
             in Compiler.Common.Check.bind (preparedForModule (dtProgLang prog) m) (
                 \prep =>
                   let

@@ -10,6 +10,7 @@
 
 import Base
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.NameIndex as NameIndex
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph
@@ -351,6 +352,10 @@ cleanSelfOk builtSec (m :: rest) acc =
 -- 一遍没有任何进展 ⇒ 其余模块的依赖不在闭包内，整批拒绝（fuel 只防脏数据）。
 export cleanFixpoint : Int -> List (String, String) -> List ElabUnit -> List ElabUnit -> List ElabUnit
 cleanFixpoint fuel depTbl pending cleanRev =
+  cleanFixpointIdx fuel (NameIndex.fromFoldable depTbl) pending cleanRev
+
+cleanFixpointIdx : Int -> NameIndex.NameIndex String -> List ElabUnit -> List ElabUnit -> List ElabUnit
+cleanFixpointIdx fuel depTbl pending cleanRev =
   if fuel <= 0 then
     append (reverse pending) cleanRev
   else
@@ -362,9 +367,9 @@ cleanFixpoint fuel depTbl pending cleanRev =
         else
           let
             _ = obsCounter "vuna.tool.clean.kept" (length kept)
-          in cleanFixpoint (fuel - 1) depTbl rest (append (reverse kept) cleanRev)
+          in cleanFixpointIdx (fuel - 1) depTbl rest (append (reverse kept) cleanRev)
 
-cleanPass : List (String, String) -> List ElabUnit -> List ElabUnit -> List ElabUnit -> (List ElabUnit, List ElabUnit)
+cleanPass : NameIndex.NameIndex String -> List ElabUnit -> List ElabUnit -> List ElabUnit -> (List ElabUnit, List ElabUnit)
 cleanPass depTbl [] cleanRev acc = ([], reverse acc)
 cleanPass depTbl (m :: rest) cleanRev acc =
   if moduleDepsOk depTbl cleanRev (euDepHashesOf m) then
@@ -430,13 +435,13 @@ cleanIfacesOrEmpty ctx =
           Nothing => []
       )
 
-moduleDepsOk : List (String, String) -> List ElabUnit -> List (String, String) -> Bool
+moduleDepsOk : NameIndex.NameIndex String -> List ElabUnit -> List (String, String) -> Bool
 moduleDepsOk depTbl cleanRev [] = True
 moduleDepsOk depTbl cleanRev ((name, h) :: rest) =
   if h == depMissingHash then
     moduleDepsOk depTbl cleanRev rest
   else
-    case lookupPair name depTbl of
+    case NameIndex.lookup name depTbl of
       Just h2 => h2 == h && moduleDepsOk depTbl cleanRev rest
       Nothing =>
         case cleanHashOf cleanRev name of
