@@ -5,7 +5,10 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.LangItem
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Elab.ClauseTable
+import Compiler.Elab.Termination.PosTable
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
@@ -168,37 +171,44 @@ bindingBinderNames b = patBinders b.bindPat
 refsOfDef : List (List Pat, Expr) -> List String
 refsOfDef clauses = dedup (concatMap (\c => exprRefsB (patsNames (firstOf c)) (secondOf c)) clauses)
 
-mapEdges : HashMap String Bool -> List (String, List (List Pat, Expr)) -> List (String, List String)
+mapEdges : NameSet.NameSet -> List (String, List (List Pat, Expr)) -> List (String, List String)
 mapEdges names [] = []
 mapEdges names (d :: rest) =
-  (firstOf d, filter (\r => HashMap.member r names) (refsOfDef (secondOf d))) :: mapEdges names rest
+  (firstOf d, filter (\r => NameSet.member r names) (refsOfDef (secondOf d))) :: mapEdges names rest
 
 callGraph : List (String, List (List Pat, Expr)) -> List (String, List String)
-callGraph defs = mapEdges (HashMap.ofNames (defNames defs)) defs
+callGraph defs = mapEdges (NameSet.fromFoldable (defNames defs)) defs
 
-adjOf : String -> HashMap String (List String) -> List String
-adjOf n g =
-  case HashMap.lookup n g of
+-- | 调用图 / 反向调用图：名字 → 邻接序列。内部布局与构造子不导出。
+newtype CallGraph : Type where
+  MkCallGraph : NameIndex.NameIndex (List String) -> CallGraph
+
+emptyCallGraph : CallGraph
+emptyCallGraph = MkCallGraph NameIndex.empty
+
+callGraphInsert : String -> List String -> CallGraph -> CallGraph
+callGraphInsert name ns (MkCallGraph idx) = MkCallGraph (NameIndex.insert name ns idx)
+
+adjOf : String -> CallGraph -> List String
+adjOf n (MkCallGraph idx) =
+  case NameIndex.lookup n idx of
     Just xs => xs
     Nothing => []
 
-adjTblOf : List (String, List String) -> HashMap String (List String)
-adjTblOf g = HashMap.insertAll g (HashMap.fromList [])
+adjTblOf : List (String, List String) -> CallGraph
+adjTblOf g = MkCallGraph (NameIndex.fromFoldableLast g)
 
--- 反向邻接表：一次遍历建哈希表（逐边 lookup/replace 转置是 O(#边 × #节点)）。
-reverseAdjOf : List (String, List String) -> HashMap String (List String)
-reverseAdjOf [] = HashMap.fromList []
+-- 反向邻接表：一次遍历建索引（逐边 lookup/replace 转置是 O(#边 × #节点)）。
+reverseAdjOf : List (String, List String) -> CallGraph
+reverseAdjOf [] = emptyCallGraph
 reverseAdjOf ((src, dsts) :: rest) = addSrcs src dsts (reverseAdjOf rest)
 
-addSrcs : String -> List String -> HashMap String (List String) -> HashMap String (List String)
+addSrcs : String -> List String -> CallGraph -> CallGraph
 addSrcs src [] t = t
 addSrcs src (dst :: ds) t =
   let
-    cur =
-      case HashMap.lookup dst t of
-        Just xs => xs
-        Nothing => []
-  in addSrcs src ds (HashMap.insert dst ((::) src cur) t)
+    cur = adjOf dst t
+  in addSrcs src ds (callGraphInsert dst ((::) src cur) t)
 
 replacePair : String -> List String -> List (String, List String) -> List (String, List String)
 replacePair n v [] = []
@@ -233,7 +243,7 @@ graphFuel : List (String, List String) -> List String -> Int
 graphFuel g nodes = 4 * length nodes + 4 * edgeCount g + 16
 
 -- 迭代 DFS 后序：steps 里 (n, False) = 访问，(n, True) = 发射。
-dfsPost : List (String, Bool) -> Int -> HashMap String (List String) -> HashMap String Bool -> List String -> (HashMap String Bool, List String)
+dfsPost : List (String, Bool) -> Int -> CallGraph -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String)
 dfsPost steps fuel g visited post =
   if fuel <= 0 then
     (visited, post)
@@ -241,49 +251,49 @@ dfsPost steps fuel g visited post =
     case steps of
       [] => (visited, post)
       (n, True) :: rest => dfsPost rest (fuel - 1) g visited (n :: post)
-      (n, False) :: rest => if HashMap.member n visited then dfsPost rest (fuel - 1) g visited post else dfsPost (append (map (\m => (m, False)) (adjOf n g)) ((n, True) :: rest)) (fuel - 1) g (HashMap.insert n True visited) post
+      (n, False) :: rest => if NameSet.member n visited then dfsPost rest (fuel - 1) g visited post else dfsPost (append (map (\m => (m, False)) (adjOf n g)) ((n, True) :: rest)) (fuel - 1) g (NameSet.insert n visited) post
 
-dfsAll : List String -> Int -> HashMap String (List String) -> HashMap String Bool -> List String -> List String
+dfsAll : List String -> Int -> CallGraph -> NameSet.NameSet -> List String -> List String
 dfsAll [] fuel g visited post = post
 dfsAll (n :: rest) fuel g visited post =
   if fuel <= 0 then
     post
-  else if HashMap.member n visited then
+  else if NameSet.member n visited then
     dfsAll rest (fuel - 1) g visited post
   else
     case dfsPost [(n, False)] fuel g visited post of
       (v2, p2) => dfsAll rest (fuel - 1) g v2 p2
 
 -- | `Pair ok post`：`ok = False` = DFS 未发射全部节点（fuel 耗尽）。
-postOrder : HashMap String (List String) -> List (String, List String) -> List String -> (Bool, List String)
+postOrder : CallGraph -> List (String, List String) -> List String -> (Bool, List String)
 postOrder gT g nodes =
   let
-    post = dfsAll nodes (graphFuel g nodes) gT (HashMap.fromList []) []
+    post = dfsAll nodes (graphFuel g nodes) gT NameSet.empty []
   in (length post == length nodes, post)
 
-collectComp : List String -> Int -> HashMap String (List String) -> HashMap String Bool -> List String -> (HashMap String Bool, List String, Bool)
+collectComp : List String -> Int -> CallGraph -> NameSet.NameSet -> List String -> (NameSet.NameSet, List String, Bool)
 -- 耗尽：comp 只是前缀，不能当成完整分量。
 collectComp [] fuel rg assigned comp = (assigned, comp, True)
 collectComp (m :: rest) fuel rg assigned comp =
   if fuel <= 0 then
     (assigned, comp, False)
-  else if HashMap.member m assigned then
+  else if NameSet.member m assigned then
     collectComp rest (fuel - 1) rg assigned comp
   else
     collectComp
       (append (adjOf m rg) rest)
       (fuel - 1)
       rg
-      (HashMap.insert m True assigned)
+      (NameSet.insert m assigned)
       (m :: comp)
 
 -- | `Pair ok comps`：`ok = False` 表示某个分量被 fuel 截断。
-sccOf : List String -> Int -> HashMap String (List String) -> HashMap String Bool -> List (List String) -> (Bool, List (List String))
+sccOf : List String -> Int -> CallGraph -> NameSet.NameSet -> List (List String) -> (Bool, List (List String))
 sccOf [] fuel rg assigned comps = (True, comps)
 sccOf (n :: rest) fuel rg assigned comps =
   if fuel <= 0 then
     (False, comps)
-  else if HashMap.member n assigned then
+  else if NameSet.member n assigned then
     sccOf rest (fuel - 1) rg assigned comps
   else
     case collectComp [n] (fuel - 1) rg assigned [] of
@@ -320,7 +330,7 @@ applyCallFields p ((((caller, callee), rel), sp) :: rest) d =
     rest
     (withField (FieldCall $ CallInfo callee "argument ${strFromInt p}" (relText rel) $ Just sp) d)
 
-collectClauses : LangNames -> List (List Pat, Expr) -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
+collectClauses : LangNames -> List (List Pat, Expr) -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectClauses ln [] comp ctors projs p caller facts acc = OkC acc
 collectClauses ln (cl :: rest) comp ctors projs p caller facts acc =
   case firstOf acc of
@@ -331,7 +341,7 @@ collectClauses ln (cl :: rest) comp ctors projs p caller facts acc =
           collectClauses ln rest comp ctors projs p caller facts (True, append (secondOf acc) edges)
         (False, edges) => OkC (False, append (secondOf acc) edges)
 
-collectMeasure : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> Int -> HashMap String (List Int) -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
+collectMeasure : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> Int -> PosTable -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectMeasure ln comp defTbl ctors projs p facts [] acc = OkC acc
 collectMeasure ln comp defTbl ctors projs p facts (n :: rest) acc =
   Compiler.Common.Check.bind
@@ -377,13 +387,13 @@ betterFail p edges best =
   in if rank > best.fcRank then FailCandidate rank p edges else best
 
 -- 同一对 (caller, callee) 的所有调用点都非零 ⇒ 该边严格。
-tryMeasure : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Int -> Int -> Check Int
+tryMeasure : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Int -> Int -> Check Int
 tryMeasure ln comp defTbl ctors projs facts p maxP =
   tryMeasureGo ln comp defTbl ctors projs facts (maxP - p) maxP p [] (emptyFail p) NoGiveUp
 
 -- `gaveUp` 只累积、不提前退出：后面的测度位置仍可能证出终止；全部位置失败后才把
 -- 「放弃」渲染成预算耗尽。
-tryMeasureGo : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Int -> Int -> Int -> List (((String, String), Int), Span) -> FailCandidate -> GiveUp -> Check Int
+tryMeasureGo : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Int -> Int -> Int -> List (((String, String), Int), Span) -> FailCandidate -> GiveUp -> Check Int
 tryMeasureGo ln comp defTbl ctors projs facts remaining maxP lastP lastEdges best gaveUp =
   if remaining <= 0 then
     let
@@ -411,7 +421,7 @@ tryMeasureGo ln comp defTbl ctors projs facts remaining maxP lastP lastEdges bes
 
 -- `factsTbl` 由 `checkSccsWith` 建一次后复用：facts 是程序级表，逐 SCC 重建是
 -- O(#递归 SCC × #facts) 的重复分配。
-checkStrictGroup : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Check Int
+checkStrictGroup : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Check Int
 checkStrictGroup ln comp defTbl ctors projs factsTbl =
   case tryMeasure ln comp defTbl ctors projs factsTbl 0 (maxArityOf comp defTbl) of
     OkC n => OkC n
@@ -423,10 +433,10 @@ checkStrictGroup ln comp defTbl ctors projs factsTbl =
             OkC n => OkC n
             ErrC e3 => sctCheck ln comp defTbl ctors projs factsTbl e3
 
-checkComp : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> HashMap String (List Int) -> Check Int
+checkComp : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> CallGraph -> PosTable -> Check Int
 checkComp ln [] defTbl ctors projs g factsTbl = OkC 0
 checkComp ln (comp@[f]) defTbl ctors projs g factsTbl =
-  if memName f (adjOf f g) then checkStrictGroup ln comp defTbl ctors projs factsTbl else OkC 0
+  if NameSet.member f (NameSet.fromFoldable (adjOf f g)) then checkStrictGroup ln comp defTbl ctors projs factsTbl else OkC 0
 checkComp ln comp defTbl ctors projs g factsTbl = checkStrictGroup ln comp defTbl ctors projs factsTbl
 
 -- 正性事实不动点：每轮至少新增一条事实，否则直接收敛，所以 1024 只是防御上限。
@@ -436,12 +446,12 @@ posFactsFuelBound = 1024
 -- worklist 不动点——首轮扫所有有出边的 caller，之后只重扫「新 facts 的 callee 的
 -- callers」；每轮全量扫描所有 defs 是 check 的最大热点。
 -- 耗尽时返回**部分** facts，必须带 `GaveUp`：部分事实只可能让证明失败，不能当完整结果。
-export computePosFactsWork : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> HashMap String (List String) -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
+export computePosFactsWork : LangNames -> List String -> ClauseTable -> CallGraph -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
 -- 名字集合只建一次：放进不动点循环里会每轮重建一遍 O(#定义) 的表。
 computePosFactsWork ln names defTbl rgT fuel facts work =
-  computePosFactsWorkTbl ln (HashMap.ofNames names) defTbl rgT fuel facts work
+  computePosFactsWorkTbl ln (NameSet.fromFoldable names) defTbl rgT fuel facts work
 
-computePosFactsWorkTbl : LangNames -> HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List String) -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
+computePosFactsWorkTbl : LangNames -> NameSet.NameSet -> ClauseTable -> CallGraph -> Int -> List (String, Int) -> List String -> (List (String, Int), GiveUp)
 computePosFactsWorkTbl ln namesTbl defTbl rgT fuel facts work =
   if fuel <= 0 then
     (facts, GaveUp "正性事实不动点未收敛（上限 ${strFromInt posFactsFuelBound} 轮）")
@@ -486,7 +496,7 @@ checkTerminationGroups ln own ownDecls depDecls tableDecls =
     allDecls = append depDecls ownDecls
     resolved = expandForwarders allDecls
     defs = groupDefs resolved
-    defTbl = HashMap.fromList defs
+    defTbl = clauseTableFromList defs
     ctors = ctorNamesOf (append depDecls tableDecls)
     projs = append (projectionsOf defs) $ fieldProjectionsOf $ append depDecls tableDecls
     g = callGraph defs
@@ -494,12 +504,12 @@ checkTerminationGroups ln own ownDecls depDecls tableDecls =
     nodes = defNames defs
     rgT = reverseAdjOf g
     callerNames = filter (\n => notEmpty (adjOf n gT)) nodes
-    -- own 只建一次哈希表，逐 SCC 的 own 判定是 O(1) 查表（逐 SCC 线性扫是 O(n²)）。
-    ownTbl = HashMap.ofNames own
+    -- own 只建一次集合，逐 SCC 的 own 判定是 O(1) 查表（逐 SCC 线性扫是 O(n²)）。
+    ownTbl = NameSet.fromFoldable own
     _ = log! "debug" "term-facts"
     fuel = graphFuel g nodes
     postR = postOrder gT g nodes
-    compsR = sccOf (secondOf postR) fuel rgT (HashMap.fromList []) []
+    compsR = sccOf (secondOf postR) fuel rgT NameSet.empty []
   in case computePosFactsWork ln nodes defTbl rgT posFactsFuelBound [] callerNames of
     (facts, factsGiveUp) =>
       case firstOf postR of
@@ -518,11 +528,11 @@ checkTerminationGroups ln own ownDecls depDecls tableDecls =
                 (posTblOf facts)
                 factsGiveUp
 
-anyOwnTbl : HashMap String Bool -> List String -> Bool
+anyOwnTbl : NameSet.NameSet -> List String -> Bool
 anyOwnTbl ownTbl [] = False
-anyOwnTbl ownTbl (n :: rest) = if HashMap.member n ownTbl then True else anyOwnTbl ownTbl rest
+anyOwnTbl ownTbl (n :: rest) = if NameSet.member n ownTbl then True else anyOwnTbl ownTbl rest
 
-checkSccsWith : LangNames -> HashMap String Bool -> List (List String) -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List String) -> HashMap String (List Int) -> GiveUp -> Check Int
+checkSccsWith : LangNames -> NameSet.NameSet -> List (List String) -> ClauseTable -> List String -> List (String, List Int) -> CallGraph -> PosTable -> GiveUp -> Check Int
 checkSccsWith ln ownTbl [] defTbl ctors projs g factsTbl factsGiveUp = OkC 0
 checkSccsWith ln ownTbl (comp :: rest) defTbl ctors projs g factsTbl factsGiveUp =
   if anyOwnTbl ownTbl comp then

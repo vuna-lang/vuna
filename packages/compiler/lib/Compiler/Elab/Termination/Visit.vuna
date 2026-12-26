@@ -8,7 +8,9 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Elab.ClauseTable
+import Compiler.Elab.Termination.PosTable
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
@@ -50,8 +52,8 @@ record WalkCfg where
   wcProjs : List (String, List Int)
   wcP : Int
   wcCaller : String
-  wcFacts : HashMap String (List Int)
-  wcNames : HashMap String Bool
+  wcFacts : PosTable
+  wcNames : NameSet.NameSet
   -- 当前下降位置的分支路径：只有 `WalkSite` 在 `EIf` / `case` 处扩展，其余模式恒为空。
   wcBranch : List Int
   wcLang : LangNames
@@ -74,15 +76,15 @@ walkAccOfPos st = WalkAcc True [] [] (firstOf st) (secondOf st)
 walkAccOfSites : List Site -> WalkAcc
 walkAccOfSites sites = WalkAcc True [] sites [] []
 
-strCfg : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> WalkCfg
+strCfg : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> WalkCfg
 strCfg ln comp ctors projs p caller facts =
-  WalkCfg WalkStr comp ctors projs p caller facts (HashMap.fromList []) [] ln
+  WalkCfg WalkStr comp ctors projs p caller facts NameSet.empty [] ln
 
-siteCfg : LangNames -> List String -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> WalkCfg
+siteCfg : LangNames -> List String -> List String -> List (String, List Int) -> String -> PosTable -> WalkCfg
 siteCfg ln comp ctors projs caller facts =
-  WalkCfg WalkSite comp ctors projs 0 caller facts (HashMap.fromList []) [] ln
+  WalkCfg WalkSite comp ctors projs 0 caller facts NameSet.empty [] ln
 
-posCfg : LangNames -> HashMap String Bool -> String -> HashMap String (List Int) -> WalkCfg
+posCfg : LangNames -> NameSet.NameSet -> String -> PosTable -> WalkCfg
 posCfg ln namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl [] ln
 
 -- | 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
@@ -300,7 +302,7 @@ walkCall fuel cfg sizes region fn args sp acc =
 
 walkPosApp : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> Expr -> List Expr -> WalkAcc -> WalkAcc
 walkPosApp fuel cfg sizes region (EVar g gsp) args acc =
-  if HashMap.member g cfg.wcNames then
+  if NameSet.member g cfg.wcNames then
     walkArgs (fuel - 1) cfg sizes region args (posMarkCallee cfg sizes region g 0 args acc)
   else
     walkArgs (fuel - 1) cfg sizes region args (walk (fuel - 1) cfg sizes region (EVar g gsp) acc)
@@ -604,7 +606,7 @@ inlineAliases comp e = inlGoF (exprBudget 32 e) comp [] e
 -- ---------------------------------------------------------------
 -- 三个消费方：string 边 / 调用站点 / 正性事实。
 -- ---------------------------------------------------------------
-export strClause : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
+export strClause : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
 strClause ln comp ctors projs p caller facts clause =
   let
     cfg = strCfg ln comp ctors projs p caller facts
@@ -612,10 +614,10 @@ strClause ln comp ctors projs p caller facts clause =
     acc = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf clause)) [] body emptyWalkAcc
   in (acc.waValid, acc.waEdges)
 
-export siteCollect : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List Site
+export siteCollect : LangNames -> List String -> List String -> List (String, List Int) -> ClauseTable -> PosTable -> List Site
 siteCollect ln comp ctors projs defTbl facts = siteCollectGo ln comp ctors projs defTbl facts comp []
 
-siteCollectGo : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> List Site -> List Site
+siteCollectGo : LangNames -> List String -> List String -> List (String, List Int) -> ClauseTable -> PosTable -> List String -> List Site -> List Site
 siteCollectGo _ comp ctors projs defTbl facts [] acc = acc
 siteCollectGo ln comp ctors projs defTbl facts (f :: rest) acc =
   siteCollectGo
@@ -628,7 +630,7 @@ siteCollectGo ln comp ctors projs defTbl facts (f :: rest) acc =
     rest
     (siteCollectClauses ln comp ctors projs facts f (clausesOfDefTbl f defTbl) acc)
 
-siteCollectClauses : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> List Site -> List Site
+siteCollectClauses : LangNames -> List String -> List String -> List (String, List Int) -> PosTable -> String -> List (List Pat, Expr) -> List Site -> List Site
 siteCollectClauses _ comp ctors projs facts caller [] acc = acc
 siteCollectClauses ln comp ctors projs facts caller (cl :: rest) acc =
   let
@@ -637,14 +639,14 @@ siteCollectClauses ln comp ctors projs facts caller (cl :: rest) acc =
     acc2 = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf cl)) [] body (walkAccOfSites acc)
   in siteCollectClauses ln comp ctors projs facts caller rest acc2.waSites
 
-export posWalk : LangNames -> HashMap String Bool -> String -> List (String, Int, Int, List Int) -> HashMap String (List Int) -> List String -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+export posWalk : LangNames -> NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> PosTable -> List String -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posWalk ln namesTbl caller sizes facts region e st =
   let
     cfg = posCfg ln namesTbl caller facts
     acc = walk (exprBudget 32 e) cfg sizes region e (walkAccOfPos st)
   in (acc.waPos, acc.waNeg)
 
-export posScanClauses : LangNames -> HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+export posScanClauses : LangNames -> NameSet.NameSet -> List (String, List (List Pat, Expr)) -> PosTable -> String -> List (List Pat, Expr) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posScanClauses _ namesTbl defs facts caller [] st = st
 posScanClauses ln namesTbl defs facts caller (cl :: rest) st =
   let
@@ -652,7 +654,7 @@ posScanClauses ln namesTbl defs facts caller (cl :: rest) st =
     st2 = posWalk ln namesTbl caller sizes facts [] (secondOf cl) st
   in posScanClauses ln namesTbl defs facts caller rest st2
 
-export posScanDefs : LangNames -> HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> List (String, List (List Pat, Expr)) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+export posScanDefs : LangNames -> NameSet.NameSet -> List (String, List (List Pat, Expr)) -> PosTable -> List (String, List (List Pat, Expr)) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posScanDefs _ namesTbl defs facts [] st = st
 posScanDefs ln namesTbl defs facts (d :: rest) st =
   posScanDefs
@@ -664,13 +666,13 @@ posScanDefs ln namesTbl defs facts (d :: rest) st =
     (posScanClauses ln namesTbl defs facts (firstOf d) (secondOf d) st)
 
 -- 按名字列表扫描（worklist 不动点用）：只扫受影响的 caller，而不是每轮全量 defs。
-export posScanNames : LangNames -> HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+export posScanNames : LangNames -> NameSet.NameSet -> ClauseTable -> PosTable -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posScanNames ln namesTbl defTbl factsTbl work st =
   let
     scanned = posScanNamesGo ln namesTbl defTbl factsTbl work st
   in (posNormalize (firstOf scanned), posNormalize (secondOf scanned))
 
-posScanNamesGo : LangNames -> HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posScanNamesGo : LangNames -> NameSet.NameSet -> ClauseTable -> PosTable -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
 posScanNamesGo _ namesTbl defTbl factsTbl [] st = st
 posScanNamesGo ln namesTbl defTbl factsTbl (n :: rest) st =
   posScanNamesGo

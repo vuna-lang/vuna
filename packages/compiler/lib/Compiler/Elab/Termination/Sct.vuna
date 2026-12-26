@@ -7,7 +7,10 @@ import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.CompilerObs
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Elab.ClauseTable
+import Compiler.Elab.Termination.PosTable
 import Compiler.Frontend.Ast
 import Compiler.Common.LangItem
 import Compiler.Frontend.AstWalk
@@ -112,24 +115,37 @@ graphsOK (g :: rest) = graphOK g && graphsOK rest
 -- ---------------------------------------------------------------
 -- 原先是扁平的 `List ((String, String), List (List ScEdge))`：每次读表线性扫过全部
 -- pair（按函数名比较）。闭包一轮对每个 (f,g) 的每张图 × 每个 (g,h) 的每张图都要查一次
--- 表，54 个函数的 SCC 上是 10^6 量级的查表 —— 两层 HashMap 把查表降到 O(1)。
+-- 表，54 个函数的 SCC 上是 10^6 量级的查表 —— 两层索引把查表降到 O(1)。
+-- | 二层 SCT 图索引：caller → callee → 图集合。内部布局与构造子不导出。
+newtype SctTable : Type where
+  MkSctTable : NameIndex.NameIndex (NameIndex.NameIndex (List (List ScEdge))) -> SctTable
+
+emptySctTable : SctTable
+emptySctTable = MkSctTable NameIndex.empty
+
 tableGraphCap : Int
 tableGraphCap = 512
 
-tableLookup : String -> String -> HashMap String (HashMap String (List (List ScEdge))) -> Maybe (List (List ScEdge))
-tableLookup f g tbl =
-  case HashMap.lookup f tbl of
+tableLookup : String -> String -> SctTable -> Maybe (List (List ScEdge))
+tableLookup f g (MkSctTable tbl) =
+  case NameIndex.lookup f tbl of
     Nothing => Nothing
-    Just inner => HashMap.lookup g inner
+    Just inner => NameIndex.lookup g inner
 
-tableInsertPair : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
-tableInsertPair f g gs tbl =
+tableNeighbors : String -> SctTable -> List (String, List (List ScEdge))
+tableNeighbors g (MkSctTable tbl) =
+  case NameIndex.lookup g tbl of
+    Nothing => []
+    Just inner => NameIndex.toList inner
+
+tableInsertPair : String -> String -> List (List ScEdge) -> SctTable -> SctTable
+tableInsertPair f g gs (MkSctTable tbl) =
   let
     inner =
-      case HashMap.lookup f tbl of
-        Nothing => HashMap.fromList []
+      case NameIndex.lookup f tbl of
+        Nothing => NameIndex.empty
         Just m => m
-  in HashMap.insert f (HashMap.insert g gs inner) tbl
+  in MkSctTable (NameIndex.insert f (NameIndex.insert g gs inner) tbl)
 
 graphListHas : List ScEdge -> List (List ScEdge) -> Bool
 graphListHas g [] = False
@@ -139,7 +155,7 @@ graphListSubset : List (List ScEdge) -> List (List ScEdge) -> Bool
 graphListSubset [] b = True
 graphListSubset (g :: rest) b = graphListHas g b && graphListSubset rest b
 
-tableAddPair : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
+tableAddPair : String -> String -> List ScEdge -> SctTable -> SctTable
 tableAddPair f g edges tbl =
   let
     gs =
@@ -148,7 +164,7 @@ tableAddPair f g edges tbl =
           Just xs => xs) : List (List ScEdge))
   in tableInsertPair f g (edges :: gs) tbl
 
-tableAdd : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+tableAdd : String -> String -> List ScEdge -> SctTable -> (SctTable, Bool)
 tableAdd f g edges table =
   case tableLookup f g table of
     Nothing => (tableAddPair f g edges table, True)
@@ -160,76 +176,74 @@ tableAdd f g edges table =
       else
         (tableAddPair f g edges table, True)
 
--- | 表里的所有 (caller, callee, 图集合) 条目（顺序由 HashMap 决定，确定）。
-tableEntries : HashMap String (HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
-tableEntries tbl = tableEntriesGo (HashMap.toList tbl)
+-- | 表里的所有 (caller, callee, 图集合) 条目（顺序由底层哈希枚举决定，确定）。
+tableEntries : SctTable -> List ((String, String), List (List ScEdge))
+tableEntries (MkSctTable tbl) = tableEntriesGo (NameIndex.toList tbl)
 
-tableEntriesGo : List (String, HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntriesGo : List (String, NameIndex.NameIndex (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
 tableEntriesGo [] = []
 tableEntriesGo ((f, inner) :: rest) =
-  append (innerEntries f (HashMap.toList inner)) (tableEntriesGo rest)
+  append (innerEntries f (NameIndex.toList inner)) (tableEntriesGo rest)
 
 innerEntries : String -> List (String, List (List ScEdge)) -> List ((String, String), List (List ScEdge))
 innerEntries f [] = []
 innerEntries f ((g, gs) :: xs) = ((f, g), gs) :: innerEntries f xs
 
-tableSize : HashMap String (HashMap String (List (List ScEdge))) -> Int
+tableSize : SctTable -> Int
 tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)
 
 -- ---------------------------------------------------------------
 -- 传递闭包（每轮：对表中每张图 a:(f,g) 与每张图 b:(g,h) 合成加入 (f,h)）
 -- ---------------------------------------------------------------
 -- `(h, hs)` 是右图的条目：合成落到 `(f, h)`，不是 `(f, g)`。
-closureStepHs : String -> List ScEdge -> List (String, List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHs : String -> List ScEdge -> List (String, List (List ScEdge)) -> SctTable -> (SctTable, Bool)
 closureStepHs f a [] acc = (acc, True)
 closureStepHs f a ((h, bs) :: rest) acc =
   case closureStepHsGraphs f h a bs acc of
     (acc2, True) => closureStepHs f a rest acc2
     (acc2, False) => (acc2, False)
 
-closureStepHsGraphs : String -> String -> List ScEdge -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHsGraphs : String -> String -> List ScEdge -> List (List ScEdge) -> SctTable -> (SctTable, Bool)
 closureStepHsGraphs f h a [] acc = (acc, True)
 closureStepHsGraphs f h a (b :: bs) acc =
   case tableAdd f h (composeEdges a b) acc of
     (acc2, True) => closureStepHsGraphs f h a bs acc2
     (acc2, False) => (acc2, False)
 
-closureStepOne : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepOne : String -> String -> List ScEdge -> SctTable -> SctTable -> (SctTable, Bool)
 closureStepOne f g a table acc =
-  case HashMap.lookup g table of
-    Nothing => (acc, True)
-    Just inner => closureStepHs f a (HashMap.toList inner) acc
+  closureStepHs f a (tableNeighbors g table) acc
 
-closureStepGraphs : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepGraphs : String -> String -> List (List ScEdge) -> SctTable -> SctTable -> (SctTable, Bool)
 closureStepGraphs f g [] table acc = (acc, True)
 closureStepGraphs f g (a :: arest) table acc =
   case closureStepOne f g a table acc of
     (acc2, True) => closureStepGraphs f g arest table acc2
     (acc2, False) => (acc2, False)
 
-closureStepGo : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepGo : List ((String, String), List (List ScEdge)) -> SctTable -> SctTable -> (SctTable, Bool)
 closureStepGo [] table acc = (acc, True)
 closureStepGo (((f, g), gs) :: rest) table acc =
   case closureStepGraphs f g gs table acc of
     (acc2, True) => closureStepGo rest table acc2
     (acc2, False) => (acc2, False)
 
-closureStep : HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStep : SctTable -> (SctTable, Bool)
 closureStep table = closureStepGo (tableEntries table) table table
 
 -- 收敛判据与扁平版一致：**pair 数**不再长 && a ⊆ b。不要改成「图总数不变」——
 -- 那会多跑几轮、把幂等但没有严格边的图也并进闭包，判定结果随之变化。
-tableSame : HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
+tableSame : SctTable -> SctTable -> Bool
 tableSame a b = length (tableEntries a) == length (tableEntries b) && tableSubset (tableEntries a) b
 
-tableSubset : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
+tableSubset : List ((String, String), List (List ScEdge)) -> SctTable -> Bool
 tableSubset [] b = True
 tableSubset (((f, g), gs) :: rest) b =
   case tableLookup f g b of
     Nothing => False
     Just gs2 => graphListSubset gs gs2 && tableSubset rest b
 
-closureLoop : HashMap String (HashMap String (List (List ScEdge))) -> Int -> (HashMap String (HashMap String (List (List ScEdge))), Bool, Int)
+closureLoop : SctTable -> Int -> (SctTable, Bool, Int)
 closureLoop table fuel =
   if fuel <= 0 then
     (table, False, fuel)
@@ -245,7 +259,7 @@ closureLoop table fuel =
 -- 实参依赖的 caller 形参位：关系证不出时用它决定落哪些弱边。只按真实依赖落边，
 -- 否则 `f x y = f x (y - 1)` 会凭空得到 0→1 / 1→0 的弱环，把正常程序判失败。
 argBases : List (String, Int, Int, List Int) -> Expr -> List Int
-argBases sizes e = dedupBases (argBasesGo sizes [] e)
+argBases sizes e = dedupBases (argBasesGo sizes NameSet.empty e)
 
 basesUpToGo : Int -> List Int -> List Int
 basesUpToGo i acc = if i <= 0 then 0 :: acc else basesUpToGo (i - 1) (i :: acc)
@@ -264,10 +278,10 @@ dedupBases (x :: rest) = if hasBase x rest then dedupBases rest else x :: dedupB
 bindingPatBinders : Binding -> List String
 bindingPatBinders b = patBinders b.bindPat
 
-argBasesGo : List (String, Int, Int, List Int) -> List String -> Expr -> List Int
+argBasesGo : List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Int
 argBasesGo sizes locals e = argBasesGoF (exprBudget 32 e) sizes locals e
 
-argBasesGoF : Int -> List (String, Int, Int, List Int) -> List String -> Expr -> List Int
+argBasesGoF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Expr -> List Int
 argBasesGoF fuel sizes locals e =
   if fuel <= 0 then
     []
@@ -276,8 +290,8 @@ argBasesGoF fuel sizes locals e =
       EVar n _sp =>
         case sizeOfVarStrict n sizes of
           Just (base, _, _) => [base]
-          Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
-      ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
+          Nothing => if NameSet.member n locals then basesUpTo (maxBaseOf sizes) else []
+      ELam ns body _sp => argBasesGoF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (map firstOf ns)) locals) body
       EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
       EArrow@{ name = _n, implicit = _implicit, qty = _qty, row, dom, cod, ref = _sp } =>
         append (argBasesGoF (fuel - 1) sizes locals dom)
@@ -286,7 +300,7 @@ argBasesGoF fuel sizes locals e =
                      Just r => argBasesGoF (fuel - 1) sizes locals r)
             (argBasesGoF (fuel - 1) sizes locals cod))
       ECtorFieldGroup fields cod _sp => append (argBasesFieldsF (fuel - 1) sizes locals fields) (argBasesGoF (fuel - 1) sizes locals cod)
-      ELet@{ binds, body, rec = _rec_, ref = _sp } => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
+      ELet@{ binds, body, rec = _rec_, ref = _sp } => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (concatMap bindingPatBinders binds)) locals) body)
       ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
       EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => append (argBasesGoF (fuel - 1) sizes locals c) $ append (argBasesGoF (fuel - 1) sizes locals t) $ argBasesGoF (fuel - 1) sizes locals el
       EField base _f _sp => argBasesGoF (fuel - 1) sizes locals base
@@ -301,7 +315,7 @@ argBasesGoF fuel sizes locals e =
       EStr _ _ => []
       EFloat _ _ => []
 
-argBasesArgsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
+argBasesArgsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Expr -> List Int
 argBasesArgsF fuel sizes locals [] = []
 argBasesArgsF fuel sizes locals (a :: rest) =
   if fuel <= 0 then
@@ -309,7 +323,7 @@ argBasesArgsF fuel sizes locals (a :: rest) =
   else
     append (argBasesGoF (fuel - 1) sizes locals a) (argBasesArgsF (fuel - 1) sizes locals rest)
 
-argBasesFieldsF : Int -> List (String, Int, Int, List Int) -> List String -> List (String, Expr) -> List Int
+argBasesFieldsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List (String, Expr) -> List Int
 argBasesFieldsF fuel sizes locals [] = []
 argBasesFieldsF fuel sizes locals ((fn, fe) :: rest) =
   if fuel <= 0 then
@@ -317,7 +331,7 @@ argBasesFieldsF fuel sizes locals ((fn, fe) :: rest) =
   else
     append (argBasesGoF (fuel - 1) sizes locals fe) (argBasesFieldsF (fuel - 1) sizes locals rest)
 
-argBasesBindsF : Int -> List (String, Int, Int, List Int) -> List String -> List Binding -> List Int
+argBasesBindsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Binding -> List Int
 argBasesBindsF fuel sizes locals [] = []
 argBasesBindsF fuel sizes locals (b :: rest) =
   if fuel <= 0 then
@@ -327,7 +341,7 @@ argBasesBindsF fuel sizes locals (b :: rest) =
       (argBasesBindingF (fuel - 1) sizes locals b)
       (argBasesBindsF (fuel - 1) sizes locals rest)
 
-argBasesBindingF : Int -> List (String, Int, Int, List Int) -> List String -> Binding -> List Int
+argBasesBindingF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> Binding -> List Int
 argBasesBindingF fuel sizes locals b =
   if fuel <= 0 then
     []
@@ -342,7 +356,7 @@ argBasesBindingF fuel sizes locals b =
       Nothing => value
 
 -- | 表达式列表的 arg-bases 收集。
-argBasesExprsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
+argBasesExprsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Expr -> List Int
 argBasesExprsF fuel sizes locals [] = []
 argBasesExprsF fuel sizes locals (e :: rest) =
   if fuel <= 0 then
@@ -350,38 +364,38 @@ argBasesExprsF fuel sizes locals (e :: rest) =
   else
     append (argBasesGoF (fuel - 1) sizes locals e) (argBasesExprsF (fuel - 1) sizes locals rest)
 
-argBasesAltsF : Int -> List (String, Int, Int, List Int) -> List String -> List Alt -> List Int
+argBasesAltsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Alt -> List Int
 argBasesAltsF fuel sizes locals [] = []
 argBasesAltsF fuel sizes locals (a :: rest) =
   if fuel <= 0 then
     []
   else
     append
-      (argBasesGoF (fuel - 1) sizes (append (patBinders a.altPat) locals) a.altBody)
+      (argBasesGoF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (patBinders a.altPat)) locals) a.altBody)
       (argBasesAltsF (fuel - 1) sizes locals rest)
 
-argBasesClausesF : Int -> List (String, Int, Int, List Int) -> List String -> List LocalClause -> List Int
+argBasesClausesF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List LocalClause -> List Int
 argBasesClausesF fuel sizes locals [] = []
 argBasesClausesF fuel sizes locals (c :: rest) =
   if fuel <= 0 then
     []
   else
     append
-      (argBasesGoF (fuel - 1) sizes (append (concatMap patBinders c.lcPats) locals) c.lcBody)
+      (argBasesGoF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (concatMap patBinders c.lcPats)) locals) c.lcBody)
       (argBasesClausesF (fuel - 1) sizes locals rest)
 
-argBasesStmtsF : Int -> List (String, Int, Int, List Int) -> List String -> List DoStmt -> List Int
+argBasesStmtsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List DoStmt -> List Int
 argBasesStmtsF fuel sizes locals [] = []
 argBasesStmtsF fuel sizes locals (s :: rest) =
   if fuel <= 0 then
     []
   else
     case s of
-      DBind pat e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes (append (patBinders pat) locals) rest)
+      DBind pat e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (patBinders pat)) locals) rest)
       DExpr e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes locals rest)
-      DLet binds _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesStmtsF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) rest)
+      DLet binds _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesStmtsF (fuel - 1) sizes (NameSet.append (NameSet.fromFoldable (concatMap bindingPatBinders binds)) locals) rest)
 
-argBasesPartsF : Int -> List (String, Int, Int, List Int) -> List String -> List InterpPart -> List Int
+argBasesPartsF : Int -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List InterpPart -> List Int
 argBasesPartsF fuel sizes locals [] = []
 argBasesPartsF fuel sizes locals (p :: rest) =
   if fuel <= 0 then
@@ -403,13 +417,13 @@ blindEdgesI i arity =
   else
     append (blindEdgesJ arity i) (blindEdgesI (i - 1) arity)
 
-blindEdges : HashMap String (List (List Pat, Expr)) -> Site -> List ScEdge
+blindEdges : ClauseTable -> Site -> List ScEdge
 blindEdges defTbl s =
   blindEdgesI
     (defArity (clausesOfDefTbl s.siteCaller defTbl) - 1)
     (defArity (clausesOfDefTbl s.siteCallee defTbl))
 
-siteEdgeAt : LangNames -> Int -> Int -> List Int -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgeAt : LangNames -> Int -> Int -> List Int -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgeAt ln i j deps s ctors projs facts =
   case nthExpr s.siteArgs j of
     Nothing => []
@@ -423,7 +437,7 @@ nthDeps : List (List Int) -> Int -> List Int
 nthDeps [] i = []
 nthDeps (d :: rest) i = if i <= 0 then d else nthDeps rest (i - 1)
 
-siteEdgesJ : LangNames -> Int -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgesJ : LangNames -> Int -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgesJ ln i count deps s ctors projs facts =
   if count <= 0 then
     []
@@ -432,7 +446,7 @@ siteEdgesJ ln i count deps s ctors projs facts =
       (siteEdgeAt ln i (count - 1) (nthDeps deps (count - 1)) s ctors projs facts)
       (siteEdgesJ ln i (count - 1) deps s ctors projs facts)
 
-siteEdgesI : LangNames -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgesI : LangNames -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> PosTable -> List ScEdge
 siteEdgesI ln i deps s ctors projs facts =
   if i <= 0 then
     siteEdgesJ ln 0 (length s.siteArgs) deps s ctors projs facts
@@ -441,18 +455,18 @@ siteEdgesI ln i deps s ctors projs facts =
       (siteEdgesJ ln i (length s.siteArgs) deps s ctors projs facts)
       (siteEdgesI ln (i - 1) deps s ctors projs facts)
 
-siteEdgesOf : LangNames -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Site -> List ScEdge
+siteEdgesOf : LangNames -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Site -> List ScEdge
 siteEdgesOf ln defTbl ctors projs facts s =
   if s.siteBlind then
     blindEdges defTbl s
   else
     siteEdgesI ln (maxBaseOf s.siteSizes) (map (argBases s.siteSizes) s.siteArgs) s ctors projs facts
 
-initialTable : LangNames -> HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+initialTable : LangNames -> ClauseTable -> List Site -> List String -> List (String, List Int) -> PosTable -> (SctTable, Bool)
 initialTable ln defTbl sites ctors projs facts =
-  initialTableGo ln defTbl sites ctors projs facts (HashMap.fromList []) True
+  initialTableGo ln defTbl sites ctors projs facts emptySctTable True
 
-initialTableGo : LangNames -> HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+initialTableGo : LangNames -> ClauseTable -> List Site -> List String -> List (String, List Int) -> PosTable -> SctTable -> Bool -> (SctTable, Bool)
 initialTableGo ln defTbl [] ctors projs facts acc ok = (acc, ok)
 initialTableGo ln defTbl (s :: rest) ctors projs facts acc ok =
   if ok then
@@ -469,7 +483,7 @@ sctClosureFuel : Int
 sctClosureFuel = 240
 
 -- 幂等图的起点必然等于终点（幂等即自合成），所以只检查 `f == g` 的配对。
-sctCheckTable : HashMap String (HashMap String (List (List ScEdge))) -> Bool
+sctCheckTable : SctTable -> Bool
 sctCheckTable tbl = sctCheckEntries (tableEntries tbl)
 
 sctCheckEntries : List ((String, String), List (List ScEdge)) -> Bool
@@ -496,7 +510,7 @@ badGraphText f [] = []
 badGraphText f (g :: rest) =
   if graphOK g then badGraphText f rest else "${f}{${edgesText g}}" :: badGraphText f rest
 
-sctBadText : HashMap String (HashMap String (List (List ScEdge))) -> List String
+sctBadText : SctTable -> List String
 sctBadText tbl = sctBadTextGo (tableEntries tbl)
 
 sctBadTextGo : List ((String, String), List (List ScEdge)) -> List String
@@ -504,7 +518,7 @@ sctBadTextGo [] = []
 sctBadTextGo (((f, g), gs) :: rest) =
   if f == g then append (badGraphText f gs) (sctBadTextGo rest) else sctBadTextGo rest
 
-sctDiag : HashMap String (HashMap String (List (List ScEdge))) -> String
+sctDiag : SctTable -> String
 sctDiag table = joinComma $ dedup $ sctBadText table
 
 -- 盲调用（callee 以值传递 / 遍历预算耗尽）只按弱边计入；单独点名，避免与
@@ -561,15 +575,15 @@ sctGaveUpDetail : String
 sctGaveUpDetail =
   "size-change 图闭包未收敛（每对函数上限 ${strFromInt tableGraphCap} 张图，${strFromInt sctClosureFuel} 轮）"
 
-export sctCheck : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+export sctCheck : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 sctCheck ln comp defTbl ctors projs facts msg =
   obsCheck "vuna.term.sct" (\_ => sctCheckGo ln comp defTbl ctors projs facts msg)
 
 -- | 表内图总数（SCT 规模读数）。
-countGraphs : HashMap String (HashMap String (List (List ScEdge))) -> Int
+countGraphs : SctTable -> Int
 countGraphs = tableSize
 
-sctCheckGo : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+sctCheckGo : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 sctCheckGo ln comp defTbl ctors projs facts msg =
   let
     sites = siteCollect ln comp ctors projs defTbl facts
@@ -713,7 +727,7 @@ guardParamGo ln [] body = Nothing
 guardParamGo ln (n :: rest) body = if hasFuelGuard ln n body then Just n else guardParamGo ln rest body
 
 -- | 首个 clause 里被 `<= 0` 守卫的形参名（fuel 参数）。
-fuelParamNameOf : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> Maybe String
+fuelParamNameOf : LangNames -> String -> ClauseTable -> Maybe String
 fuelParamNameOf ln name defTbl =
   case clausesOfDefTbl name defTbl of
     [] => Nothing
@@ -721,7 +735,7 @@ fuelParamNameOf ln name defTbl =
 
 -- | callee 的 fuel 实参位置：有守卫时取守卫形参；否则按「与 caller 的 fuel 同名」的
 -- 形参定位（同一组里命名通常一致），都没有则退回第 0 个参数。
-fuelParamIndexOf : LangNames -> String -> String -> HashMap String (List (List Pat, Expr)) -> Maybe Int
+fuelParamIndexOf : LangNames -> String -> String -> ClauseTable -> Maybe Int
 fuelParamIndexOf ln callee callerFuel defTbl =
   case clausesOfDefTbl callee defTbl of
     [] => Just 0
@@ -735,7 +749,7 @@ fuelParamIndexOf ln callee callerFuel defTbl =
             Just i => Just i
             Nothing => Just 0
 
-callerFuelName : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> String
+callerFuelName : LangNames -> String -> ClauseTable -> String
 callerFuelName ln name defTbl =
   case fuelParamNameOf ln name defTbl of
     Just n => n
@@ -747,7 +761,7 @@ callerFuelName ln name defTbl =
             [] => ""
             n :: _rest2 => n
 
-paramsOf : String -> HashMap String (List (List Pat, Expr)) -> List String
+paramsOf : String -> ClauseTable -> List String
 paramsOf name defTbl =
   case clausesOfDefTbl name defTbl of
     [] => []
@@ -756,7 +770,7 @@ paramsOf name defTbl =
 -- 单个调用点：callee 的 fuel 实参是否 = caller 的 fuel（False）或 fuel-k（True）。
 -- caller 有守卫时按守卫变量名匹配；没有守卫时按「实参是 caller 的某个形参 / 形参减 k」
 -- 判弱边 / 严格边（这种调用者的环另外由 `fuelAcceptable` 的无守卫子图判定兜住）。
-siteFuelStrict : LangNames -> List String -> Maybe String -> Maybe Int -> Site -> Maybe Bool
+siteFuelStrict : LangNames -> NameSet.NameSet -> Maybe String -> Maybe Int -> Site -> Maybe Bool
 siteFuelStrict ln callerParams callerGuard Nothing site = Nothing
 siteFuelStrict ln callerParams callerGuard (Just i) site =
   case nthExpr site.siteArgs i of
@@ -768,7 +782,7 @@ siteFuelStrict ln callerParams callerGuard (Just i) site =
             EApp (EVar op osp) xs sp =>
               if isSubOpName ln (op) then
                 case xs of
-                  [EVar n nsp, EInt k ksp] => if k > 0 && memName (n) callerParams then Just True else Just False
+                  [EVar n nsp, EInt k ksp] => if k > 0 && NameSet.member n callerParams then Just True else Just False
                   _ => Just False
               else
                 Just False
@@ -801,18 +815,18 @@ siteFuelStrict ln callerParams callerGuard (Just i) site =
             EFloat _ _ => Nothing
             EListLit _ _ => Nothing
 
-fuelEdgesOf : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span)
-fuelEdgesOf ln comp defTbl sites = fuelEdgesGo ln comp defTbl sites []
+fuelEdgesOf : LangNames -> List String -> ClauseTable -> List Site -> List (((String, String), Int), Span)
+fuelEdgesOf ln comp defTbl sites = fuelEdgesGo ln (NameSet.fromFoldable comp) defTbl sites []
 
 -- | 收集调用边：识别出「fuel / fuel-k」的站点标严格边，其余**组内**站点按弱边计入。
 --   把未识别站点当弱边（而不是丢掉）是判据成立的前提：丢掉会让「弱环」在图上消失。
-fuelEdgesGo : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
+fuelEdgesGo : LangNames -> NameSet.NameSet -> ClauseTable -> List Site -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
 fuelEdgesGo ln comp defTbl [] acc = acc
 fuelEdgesGo ln comp defTbl (s :: rest) acc =
   let
-    inGroup = memName s.siteCallee comp
+    inGroup = NameSet.member s.siteCallee comp
     mode =
-      case siteFuelStrict ln (paramsOf s.siteCaller defTbl) (fuelParamNameOf ln s.siteCaller defTbl) (fuelParamIndexOf ln s.siteCallee (callerFuelName ln s.siteCaller defTbl) defTbl) s of
+      case siteFuelStrict ln (NameSet.fromFoldable (paramsOf s.siteCaller defTbl)) (fuelParamNameOf ln s.siteCaller defTbl) (fuelParamIndexOf ln s.siteCallee (callerFuelName ln s.siteCaller defTbl) defTbl) s of
         Just True => 1
         Just False => 0
         Nothing => 0
@@ -821,13 +835,13 @@ fuelEdgesGo ln comp defTbl (s :: rest) acc =
   in fuelEdgesGo ln comp defTbl rest acc2
 
 -- | 单个成员是否有 `fuel <= 0` 守卫（取首个 clause 里的守卫参数）。
-memberGuarded : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> Bool
+memberGuarded : LangNames -> String -> ClauseTable -> Bool
 memberGuarded ln f defTbl =
   case fuelParamNameOf ln f defTbl of
     Just _ => True
     Nothing => False
 
-unguardedOf : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String
+unguardedOf : LangNames -> List String -> ClauseTable -> List String
 unguardedOf ln [] defTbl = []
 unguardedOf ln (f :: rest) defTbl =
   if memberGuarded ln f defTbl then unguardedOf ln rest defTbl else f :: unguardedOf ln rest defTbl
@@ -837,11 +851,11 @@ allWeakEdges : List (((String, String), Int), Span) -> List (((String, String), 
 allWeakEdges [] = []
 allWeakEdges ((((c, g), m), sp) :: rest) = (((c, g), 0), sp) :: allWeakEdges rest
 
-onlyUnguarded : List String -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
+onlyUnguarded : NameSet.NameSet -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
 onlyUnguarded unguarded [] = []
 onlyUnguarded unguarded ((((c, g), m), sp) :: rest) =
-  if memName c unguarded then
-    if memName g unguarded then
+  if NameSet.member c unguarded then
+    if NameSet.member g unguarded then
       (((c, g), m), sp) :: onlyUnguarded unguarded rest
     else
       onlyUnguarded unguarded rest
@@ -851,12 +865,12 @@ onlyUnguarded unguarded ((((c, g), m), sp) :: rest) =
 -- 不含守卫的子图是否有环：有环 ⇒ 存在一条永不触底的路径，判据不成立。
 unguardedCycle : List String -> List (((String, String), Int), Span) -> (Bool, GiveUp)
 unguardedCycle unguarded edges =
-  hasWeakCycle unguarded $ allWeakEdges $ onlyUnguarded unguarded edges
+  hasWeakCycle unguarded $ allWeakEdges $ onlyUnguarded (NameSet.fromFoldable unguarded) edges
 
 -- | 守卫条件：全组都守卫，或任何环都穿过守卫节点（不含守卫的子图无环）。
 -- 后者覆盖「守卫只写在少数几个入口函数上」的写法，仍然 sound：无限下降必然反复
 -- 经过守卫节点，而守卫节点在 `fuel <= 0` 时直接返回。
-fuelAcceptable : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List (((String, String), Int), Span) -> (Bool, GiveUp)
+fuelAcceptable : LangNames -> List String -> ClauseTable -> List (((String, String), Int), Span) -> (Bool, GiveUp)
 fuelAcceptable ln comp defTbl edges =
   case unguardedOf ln comp defTbl of
     [] => (True, NoGiveUp)
@@ -864,7 +878,7 @@ fuelAcceptable ln comp defTbl edges =
       case unguardedCycle unguarded edges of
         (cyc, g) => (if cyc then False else True, g)
 
-export tryFuelThread : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+export tryFuelThread : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Diagnostic -> Check Int
 tryFuelThread ln comp defTbl ctors projs facts msg =
   let
     sites = siteCollect ln comp ctors projs defTbl facts
@@ -1228,7 +1242,7 @@ otherIndices : Int -> Int -> List Int
 otherIndices arity skip = filter (\i => i /= skip) (List.range 0 arity)
 
 -- | 在单个函数的子句里寻找成立的 (counter, 界) 参数组合。
-boundedCounterProof : LangNames -> String -> HashMap String (List (List Pat, Expr)) -> Bool
+boundedCounterProof : LangNames -> String -> ClauseTable -> Bool
 boundedCounterProof ln f defTbl =
   let
     clauses = clausesOfDefTbl f defTbl
@@ -1237,6 +1251,6 @@ boundedCounterProof ln f defTbl =
 
 -- | 有界升序计数器判据的入口：单函数 SCC 且上面三条同时成立时证明终止；
 --   其余形状保持上游诊断（不把「没证出来」升级成「证明不终止」）。
-export tryBoundedCounter : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> Diagnostic -> Check Int
+export tryBoundedCounter : LangNames -> List String -> ClauseTable -> Diagnostic -> Check Int
 tryBoundedCounter ln [f] defTbl msg = if boundedCounterProof ln f defTbl then OkC 0 else ErrC msg
 tryBoundedCounter ln _comp _defTbl msg = ErrC msg
