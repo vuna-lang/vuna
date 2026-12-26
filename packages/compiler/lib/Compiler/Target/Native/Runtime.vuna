@@ -903,12 +903,45 @@ dynGrowFn =
     ]
 
 -- | `dynPush`：rdi = 句柄、rsi = 元素 -> rax = 0。
+--   容量足够时跳过 `dyn_grow`；栈/region 句柄（flags = 1）跳过写屏障。
 dynPushFn : NativeFunc
 dynPushFn =
   rtFunc
     "dyn_push"
     40
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IBinReg "add" Rsi (OpImm 1))), ICall (nativeRtLabel "dyn_grow"), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 2)))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (ILeaMem Rdx Rax 8)), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 2)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 0)))), (IOp (IMov (OpMem (PtrRef PRdx 8)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 8)))),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rcx))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 16)))),
+      (IOp (ICmp (OpReg Rcx) (OpReg Rdx))),
+      (IOp (IJcc "jl" (rawLabel ".Lrt_dyn_push_fast"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "add" Rsi (OpImm 1))),
+      ICall (nativeRtLabel "dyn_grow"),
+      (IOp (ILabel (rawLabel ".Lrt_dyn_push_fast"))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0)))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "shl" Rcx (OpImm 3))),
+      (IOp (ILeaMem Rdx Rax 8)),
+      (IOp (IBinReg "add" Rdx (OpReg Rcx))),
+      (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rcx))),
+      (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "add" Rcx (OpImm 1))),
+      (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpMem (PtrRef PRdx 8)) (OpReg Rcx))),
+      (IOp (ICmp (OpMem (PtrRef PRdx 24)) (OpImm 1))),
+      (IOp (IJcc "je" (rawLabel ".Lrt_dyn_push_done"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))),
+      ICall (nativeRtLabel "write_barrier"),
+      (IOp (ILabel (rawLabel ".Lrt_dyn_push_done"))),
+      (IOp (IMov (OpReg Rax) (OpImm 0)))
+    ]
 
 -- | `dynGet`：rdi = 句柄、rsi = 下标 -> rax = 元素；越界 trap（对 len）。
 dynGetFn : NativeFunc
@@ -918,13 +951,34 @@ dynGetFn =
     0
     [(IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_array_oob")))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi 8)))), (IOp (IJcc "jge" (rawLabel (nativeRtLabel "trap_array_oob")))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (IBinReg "shl" Rsi (OpImm 3))), (IOp (ILeaMem Rdx Rax 8)), (IOp (IMov (OpReg Rax) (OpMemX Rdx Rsi 0)))]
 
--- | `dynSet`：rdi = 句柄、rsi = 下标、rdx = 元素 -> rax = 0；写后登记写屏障。
+-- | `dynSet`：rdi = 句柄、rsi = 下标、rdx = 元素 -> rax = 0；堆句柄写后登记写屏障。
 dynSetFn : NativeFunc
 dynSetFn =
   rtFunc
     "dyn_set"
     32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_array_oob")))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi 8)))), (IOp (IJcc "jge" (rawLabel (nativeRtLabel "trap_array_oob")))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IBinReg "shl" Rsi (OpImm 3))), (IOp (ILeaMem Rcx Rax 8)), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 2)))), (IOp (IMov (OpMemX Rcx Rsi 0) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))),
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_array_oob")))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi 8)))),
+      (IOp (IJcc "jge" (rawLabel (nativeRtLabel "trap_array_oob")))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (IBinReg "shl" Rsi (OpImm 3))),
+      (IOp (ILeaMem Rcx Rax 8)),
+      (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpMemX Rcx Rsi 0) (OpReg Rdx))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))),
+      (IOp (ICmp (OpMem (PtrRef PRax 24)) (OpImm 1))),
+      (IOp (IJcc "je" (rawLabel ".Lrt_dyn_set_done"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))),
+      ICall (nativeRtLabel "write_barrier"),
+      (IOp (ILabel (rawLabel ".Lrt_dyn_set_done"))),
+      (IOp (IMov (OpReg Rax) (OpImm 0)))
+    ]
 
 -- | `dynLen`：rdi = 句柄 -> rax = 已用长度。
 dynLenFn : NativeFunc

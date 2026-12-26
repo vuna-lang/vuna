@@ -2355,36 +2355,76 @@ inlineArityOf sym =
     a = irInlineArity (irRtSymText sym)
   in if a > 0 then a else rtValueArityOf sym
 
+-- | `st` 原语中可直接内联的简单叶子（读 / 长度 / 清空），`IrRtApp` 与值形态共用。
+stLeafInline : Int -> FGen -> IrRtSym -> List Ir -> Maybe (NRes (List Instr, FGen))
+stLeafInline fuel st (RtC RtPrimMrefReadSt) [cell] =
+  Just (nbind (genExpr fuel st cell) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], secondOf p)))
+stLeafInline fuel st (RtC RtPrimMrefWriteSt) [cell, val] =
+  Just (nbind (genArgs fuel st [cell, val]) (\p =>
+    let
+      (pInstrs, slots, st1) = p
+    in case slots of
+        [sc, sv] =>
+          let
+            lP = freshLabel st1
+            lDone = firstOf lP
+            bodyInstrs : List Instr
+            bodyInstrs =
+              append (loadReg Rdi sc) (append (loadReg Rsi sv) [
+                (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rsi))),
+                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi (0 - 8))))),
+                (IOp (IMov (OpReg R11) (OpReg R10))),
+                (IOp (IBinReg "and" R11 (OpImm nativeOldFlag))),
+                (IOp (ITest R11 R11)),
+                (IOp (IJcc "jz" lDone)),
+                ICall (nativeRtLabel "write_barrier"),
+                (IOp (ILabel lDone)),
+                (IOp (IMov (OpReg Rax) (OpImm 0)))
+              ])
+          in NOk (append pInstrs bodyInstrs, secondOf lP)
+        _ => internal "runtime symbol arity mismatch: @vuna@prim_mrefWriteSt"))
+stLeafInline fuel st (RtC RtPrimDynLenSt) [m] =
+  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8))))], secondOf p)))
+stLeafInline fuel st (RtC RtPrimDynClearSt) [m] =
+  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpReg Rax) (OpImm 0)))], secondOf p)))
+stLeafInline _ _ _ _ = Nothing
+
 genRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genRtApp fuel st isTail sym args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    case sym of
-      RtC RtAndThen => genBoolChain (fuel - 1) st args True
-      RtC RtOrElse => genBoolChain (fuel - 1) st args False
-      _ =>
-        case floatTreeOf st sym args of
-          Just instrs => NOk (instrs, st)
-          Nothing =>
-            case floatInline st (irRtSymText sym) args of
-              Just instrs => NOk (instrs, st)
-              Nothing =>
-                case floatCmpInline st (irRtSymText sym) args of
-                  Just instrs => NOk (instrs, st)
-                  Nothing =>
-                    case strInline st (irRtSymText sym) args of
-                      Just p => NOk p
-                      Nothing =>
-                        case genInlineRt st sym args of
-                          Just p => NOk (firstOf p, secondOf p)
-                          Nothing =>
-                            case scalarSlotPlanOf sym args of
-                              Just plan => genScalarSlotOp fuel st plan args
-                              Nothing =>
-                                case nativeRtTarget sym of
-                                  Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
-                                  Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
+    case stLeafInline (fuel - 1) st sym args of
+      Just r => r
+      Nothing =>
+        case sym of
+          RtC RtAndThen => genBoolChain (fuel - 1) st args True
+          RtC RtOrElse => genBoolChain (fuel - 1) st args False
+          _ => genGenericRtApp fuel st isTail sym args
+
+genGenericRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
+genGenericRtApp fuel st isTail sym args =
+  case floatTreeOf st sym args of
+    Just instrs => NOk (instrs, st)
+    Nothing =>
+      case floatInline st (irRtSymText sym) args of
+        Just instrs => NOk (instrs, st)
+        Nothing =>
+          case floatCmpInline st (irRtSymText sym) args of
+            Just instrs => NOk (instrs, st)
+            Nothing =>
+              case strInline st (irRtSymText sym) args of
+                Just p => NOk p
+                Nothing =>
+                  case genInlineRt st sym args of
+                    Just p => NOk (firstOf p, secondOf p)
+                    Nothing =>
+                      case scalarSlotPlanOf sym args of
+                        Just plan => genScalarSlotOp fuel st plan args
+                        Nothing =>
+                          case nativeRtTarget sym of
+                            Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
+                            Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
 
 -- | 标量算子操作数里含调用 / case 时，先把每个实参按顺序求值进槽，再装回寄存器做
 --   一次真正的算术指令（避免因一个操作数不能纯寄存器内联就退回 `call rt_add`）。
@@ -2465,9 +2505,13 @@ genRtValueCall : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, 
 genRtValueCall fuel st isTail sym args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if length args /= rtValueArityOf sym then
-    genApplyHead (fuel - 1) st isTail (IrRt sym) args
   else
+    case stLeafInline (fuel - 1) st sym args of
+      Just r => r
+      Nothing => genRtValueCallNoLeaf fuel st isTail sym args
+
+genRtValueCallNoLeaf : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
+genRtValueCallNoLeaf fuel st isTail sym args =
     case floatTreeOf st sym args of
       -- 部分 / 过度应用：统一走闭包 + `rt_apply`（内联要求饱和）。
       Just instrs => NOk (instrs, st)
@@ -3501,7 +3545,7 @@ lastSlotOf [] = Nothing
 lastSlotOf [s] = Just s
 lastSlotOf (_ :: rest) = lastSlotOf rest
 
--- | `@ir@st@mrefNew init`：在当前帧里开一个 8 字节单元槽，写入初值并返回槽地址。
+-- | `@ir@st@mrefNew init`：在当前帧里开一个 8 字节单元槽与紧邻的 0 屏障头，写入初值并返回单元地址。
 genStackMrefNew : Int -> FGen -> Ir -> NRes (List Instr, FGen)
 genStackMrefNew fuel st init =
   if fuel <= 0 then
@@ -3511,11 +3555,12 @@ genStackMrefNew fuel st init =
         \p =>
           let
             st0 = secondOf p
-            sp = freshSlotCls NClsPtr st0
-            cell = firstOf sp
-            stBase = secondOf sp
-            st1 = { stBase | fgFrame = notePinnedSlot cell stBase.fgFrame }
-            ins = append (firstOf p) (append (storeSlot cell) [(IOp (ILeaMem Rax Rbp (slotOff cell)))])
+            cp = freshSlotCls NClsPtr st0
+            cell = firstOf cp
+            hp = freshSlotCls NClsPtr (secondOf cp)
+            hdr = firstOf hp
+            st1 = pinSlots [cell, hdr] (secondOf hp)
+            ins = append (firstOf p) (append (storeSlot cell) (append [(IOp (IMov (OpMem (slotMem hdr)) (OpImm 0)))] [(IOp (ILeaMem Rax Rbp (slotOff cell)))]))
           in NOk (ins, st1)
       )
 
@@ -3606,18 +3651,30 @@ genRegionScope fuel st body =
       \q =>
         let
           st3 = secondOf q
+          lP = freshLabel st3
+          lDone = firstOf lP
+          enterPart : List Instr
+          enterPart =
+            [
+              (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+              (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
+              (IOp (IMov (OpMem (slotMem res)) (OpImm 0)))
+            ]
+          leavePart : List Instr
+          leavePart =
+            [
+              (IOp (IMov (OpReg Rdi) (OpMem (slotMem ck)))),
+              (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+              (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
+              (IOp (ICmp (OpReg Rdi) (OpReg R10))),
+              (IOp (IJcc "je" lDone)),
+              ICall (nativeRtLabel "st_region_leave"),
+              (IOp (ILabel lDone))
+            ]
+          tailPart = append (storeSlot res) (append leavePart (loadSlot res))
           ins : List Instr
-          ins =
-            append
-              [ICall (nativeRtLabel "st_region_enter")]
-              (append (storeSlot ck)
-                (append [(IOp (IMov (OpMem (slotMem res)) (OpImm 0)))]
-                  (append (firstOf q)
-                    (append (storeSlot res)
-                      (append
-                        [(IOp (IMov (OpReg Rdi) (OpMem (slotMem ck))))]
-                        (append [ICall (nativeRtLabel "st_region_leave")] (loadSlot res)))))))
-        in NOk (ins, st3)
+          ins = append enterPart (append (storeSlot ck) (append (firstOf q) tailPart))
+        in NOk (ins, secondOf lP)
     )
 
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：

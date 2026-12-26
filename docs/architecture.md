@@ -66,8 +66,8 @@ Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后对
 分配改走当前帧栈槽（`MutDynArray` 按分配点容量带内联栈缓冲，超出后从当前 `st` 作用域的
 每 fiber 局部 region bump 扩容，作用域退出恢复检查点并归还整页物理页；同层 `st` 作用域
 之间复用栈槽号），其余路径保持 GC 堆原语。活跃 region `[regionBase, regionTop)` 与活跃
-栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配；栈槽与 region
-随作用域 / 帧释放。
+栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按
+句柄标记跳过堆写屏障；栈槽与 region 随作用域 / 帧释放。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /
