@@ -1,0 +1,58 @@
+-- | 耗时权重表：保留输入顺序的条目与 O(1) 查找索引；构造子与内部布局不导出。
+--
+-- 表语义与 `Test.Schedule.lookupCost` 一致：精确 id 优先，其次 `owner/family/` 默认权重；
+-- 同 id 在条目里重复时首条生效。
+
+import Base
+import Base.Data.List as List
+import Base.Container.Map as Map
+
+export data CostTable : Type where
+  MkCostTable : List (String, Int) -> Map String Int -> CostTable
+
+-- | 空权重表。
+export emptyCostTable : CostTable
+emptyCostTable = MkCostTable [] Map.empty
+
+-- | 从有序条目构造；同 id 的首条生效。
+export costTableFromPairs : List (String, Int) -> CostTable
+costTableFromPairs entries =
+  let
+    idx = List.foldl (\acc, p => Map.insertIfAbsent (firstOf p) (secondOf p) acc) Map.empty entries
+  in MkCostTable entries idx
+
+-- | 有序条目（保留原顺序；供合并、写回与 stale 检查）。
+export costTableToPairs : CostTable -> List (String, Int)
+costTableToPairs (MkCostTable entries _) = entries
+
+-- | 合并两张表：`fresh` 里的同 id 覆盖 `base`，其余条目保持原顺序。
+export mergeCostTables : CostTable -> CostTable -> CostTable
+mergeCostTables base fresh =
+  let
+    freshIdx = costTableIndex fresh
+    kept = filter (\p => not (Map.member (firstOf p) freshIdx)) (costTableToPairs base)
+  in costTableFromPairs (append kept (costTableToPairs fresh))
+
+-- | 内部：取底层查找索引。
+costTableIndex : CostTable -> Map String Int
+costTableIndex (MkCostTable _ idx) = idx
+
+-- | 权重表查表：精确 id 优先，其次该 case 所属 family 的默认权重（`owner/family/`）；
+-- 两者都没有时 `Nothing`（调用方决定回落值）。
+export lookupCost : CostTable -> String -> Maybe Int
+lookupCost table id =
+  let
+    idx = costTableIndex table
+  in case Map.lookup id idx of
+    Just ms => Just ms
+    Nothing =>
+      case familySelectorOf id of
+        Nothing => Nothing
+        Just selector => Map.lookup selector idx
+
+-- | 内部：`owner/family/name` → `owner/family/`；不足三段时没有 family（`Nothing`）。
+familySelectorOf : String -> Maybe String
+familySelectorOf id =
+  case (split "/" id : List String) of
+    owner :: family :: _ :: _ => Just "${owner}/${family}/"
+    _ => Nothing

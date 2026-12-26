@@ -9,6 +9,8 @@
 
 import Base
 import Compiler.Common.EffectCompat
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.Sha1
 import Base.Data.List
 import Compiler.Common.Check
@@ -96,24 +98,36 @@ dedupe (x :: rest) =
     y :: _ => if x == y then dedupe rest else x :: dedupe rest
     [] => [x]
 
+-- | trace 表：保留读入顺序的条目与按 case id 的 O(1) 索引；构造子与布局不导出。
+export data TraceTable : Type where
+  MkTraceTable : List (String, TraceEntry) -> NameIndex.NameIndex TraceEntry -> TraceTable
+
+-- | 空 trace 表。
+export emptyTraceTable : TraceTable
+emptyTraceTable = MkTraceTable [] NameIndex.empty
+
+-- | 内部：由有序条目构造索引（同名首条生效，与旧线性首匹配一致）。
+traceTableOf : List (String, TraceEntry) -> TraceTable
+traceTableOf entries = MkTraceTable entries (NameIndex.fromFoldable entries)
+
 -- | 读整张 trace 表：case id → entry。目录不存在 / 单条解析失败都跳过。
-export loadTrace : String ->{fs} (List (String, TraceEntry))
+export loadTrace : String ->{fs} TraceTable
 loadTrace root =
   let
     dir = traceRoot root
     exists = fileExists dir
   in if not exists then
-      []
+      emptyTraceTable
     else
       let
         isDir = isDirectory dir
       in if not isDir then
-          []
+          emptyTraceTable
         else
           let
             names = effectEntriesToList (readDir dir)
             entries = mapEff (readEntry dir) names
-          in (mapMaybe id entries)
+          in traceTableOf (mapMaybe id entries)
 
 -- | 内部：读一个 trace 文件；首行 `id<TAB>digest`，其余行是模块名。
 readEntry : String -> String ->{fs} (Maybe (String, TraceEntry))
@@ -160,8 +174,9 @@ coveredModules root =
   in (coveredIn table)
 
 -- | 已加载的 trace 表里出现过的模块（避免为覆盖检查再读一遍目录）。
-export coveredIn : List (String, TraceEntry) -> List String
-coveredIn table = nubNames (concatMap entryModules table)
+export coveredIn : TraceTable -> List String
+coveredIn (MkTraceTable entries _) =
+  NameSet.toList (NameSet.fromFoldableLast (concatMap entryModules entries))
 
 -- | 内部：一条 trace 的模块列表。
 entryModules : (String, TraceEntry) -> List String
@@ -169,17 +184,16 @@ entryModules p = (secondOf p).teModules
 
 -- | 改动模块是否全部在 trace 里出现过。出现不了（例如编译器内部模块）时不能收紧。
 export modulesCovered : List String -> List String -> Bool
-modulesCovered changed covered = allCovered changed covered
+modulesCovered changed covered = allCovered changed (NameSet.fromFoldable covered)
 
 -- | 内部：每个改动模块都被某个 trace 覆盖。
-allCovered : List String -> List String -> Bool
+allCovered : List String -> NameSet.NameSet -> Bool
 allCovered [] _ = True
-allCovered (m :: rest) covered = if memName m covered then allCovered rest covered else False
+allCovered (m :: rest) covered = if NameSet.member m covered then allCovered rest covered else False
 
--- | 按 key 查关联表。
-export lookupTrace : String -> List (String, a) -> Maybe a
-lookupTrace _ [] = Nothing
-lookupTrace key ((k, v) :: rest) = if key == k then Just v else lookupTrace key rest
+-- | 按 case id 查 trace 表。
+export lookupTrace : String -> TraceTable -> Maybe TraceEntry
+lookupTrace key (MkTraceTable _ idx) = NameIndex.lookup key idx
 
 -- | 绝对化（仓库根相对输入不变）。
 export absPath : String -> String -> String
@@ -193,7 +207,7 @@ export changedModulesOf : String -> List FileChange ->{fs, env} (List String, Bo
 changedModulesOf root files =
   let
     pairs = mapEff (moduleOfChange root) (filter isCodeFile files)
-  in (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
+  in (NameSet.toList (NameSet.fromFoldableLast (mapMaybe firstOf pairs)), allMapped (map secondOf pairs))
 
 -- | 内部：一个代码文件 → 模块名；非 `.vuna`、匿名或**已被删除**都算映射失败。
 moduleOfChange : String -> FileChange ->{fs, env} (Maybe String, Bool)

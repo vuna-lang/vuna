@@ -9,6 +9,7 @@
 
 import Base
 import Base.Data.List
+import qualified Compiler.Common.NameSet as NameSet
 import Apps.Tool.Changed.Model
 
 -- | 路径是否互相沾到（相等、互为前缀）。
@@ -23,10 +24,27 @@ testChangePaths files = mapMaybe testPathOf files
 testPathOf : FileChange -> Maybe String
 testPathOf f = if kindEq f.fcKind CTest then Just f.fcPath else Nothing
 
+-- | 一次改动 → case 命中的固定作用域；构造子与布局不导出。
+export data TouchScope : Type where
+  MkTouchScope : @{ tsDirs : NameSet.NameSet, tsTestDirs : NameSet.NameSet, tsTestPaths : List String, tsChangedMods : NameSet.NameSet, tsTraceUsable : Bool } -> TouchScope
+
+-- | 由受影响目录、改动文件与 trace 可用性构造一次，供逐 case 复用。
+export touchScopeOf : List String -> List String -> List FileChange -> List String -> Bool -> TouchScope
+touchScopeOf dirs testDirs files changedMods traceUsable =
+  MkTouchScope@{
+    tsDirs = NameSet.fromFoldable dirs,
+    tsTestDirs = NameSet.fromFoldable testDirs,
+    tsTestPaths = testChangePaths files,
+    tsChangedMods = NameSet.fromFoldable changedMods,
+    tsTraceUsable = traceUsable
+  }
+
 -- | case 是否被本次改动命中（只看 owner 与输入路径）。
-export caseTouched : List String -> List String -> List FileChange -> String -> List String -> Bool
-caseTouched dirs testDirs files owner inputs =
-  memName owner dirs || memName owner testDirs || anyPathTouch (testChangePaths files) inputs
+export caseTouched : TouchScope -> String -> List String -> Bool
+caseTouched scope owner inputs =
+  case scope of
+    MkTouchScope@{ tsDirs, tsTestDirs, tsTestPaths, .. } =>
+      inOwnerScopeSet tsDirs tsTestDirs owner || anyPathTouch tsTestPaths inputs
 
 -- | 两条路径列表里是否存在互相沾到的一对。
 anyPathTouch : List String -> List String -> Bool
@@ -46,22 +64,30 @@ anyInput changed (input :: rest) = if pathTouches changed input then True else a
 --   * `Just mods` 只在改动代码能映射到模块名时收紧到 `mods`。
 -- `traceUsable = False` 表示不能收紧：改动的代码文件映射不出模块名（入口文件、语法
 -- 错误等），或某个改动模块没有任何 trace 覆盖（编译器内部模块）。这时按包级跑。
-export caseTouchedTraced : List String -> List String -> List FileChange -> String -> List String -> Maybe (List String) -> List String -> Bool -> Bool
-caseTouchedTraced dirs testDirs files owner inputs traceMods changedMods traceUsable =
-  let
-    inOwnerScope = memName owner dirs || memName owner testDirs
-    pathHit = anyPathTouch (testChangePaths files) inputs
-  in if not (inOwnerScope || pathHit) then
-    False
-  else if pathHit then
-    True
-  else
-    case traceMods of
-      Nothing => True
-      Just [] => True
-      Just mods => if not traceUsable then True else anyModuleHit mods changedMods
+export caseTouchedTraced : TouchScope -> String -> List String -> Maybe (List String) -> Bool
+caseTouchedTraced scope owner inputs traceMods =
+  case scope of
+    MkTouchScope@{ tsDirs, tsTestDirs, tsTestPaths, tsChangedMods, tsTraceUsable } =>
+      let
+        inOwnerScope = inOwnerScopeSet tsDirs tsTestDirs owner
+        pathHit = anyPathTouch tsTestPaths inputs
+      in if not (inOwnerScope || pathHit) then
+        False
+      else if pathHit then
+        True
+      else
+        case traceMods of
+          Nothing => True
+          Just [] => True
+          Just mods => if not tsTraceUsable then True else anyModuleHit mods tsChangedMods
+
+-- | 内部：owner 是否在受影响目录集合里。
+inOwnerScopeSet : NameSet.NameSet -> NameSet.NameSet -> String -> Bool
+inOwnerScopeSet dirs testDirs owner =
+  NameSet.member owner dirs || NameSet.member owner testDirs
 
 -- | 内部：trace 模块与改动模块是否有交集。
-anyModuleHit : List String -> List String -> Bool
+anyModuleHit : List String -> NameSet.NameSet -> Bool
 anyModuleHit [] _ = False
-anyModuleHit (m :: rest) changed = if memName m changed then True else anyModuleHit rest changed
+anyModuleHit (m :: rest) changed =
+  if NameSet.member m changed then True else anyModuleHit rest changed
