@@ -2,6 +2,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 
 -- 位置/路径层。
 --
@@ -312,10 +313,18 @@ locationPathUnder roots dir path =
   stripDotSlashPath $ stripRootsPath roots $ stripPathPrefix dir path
 
 -- | 候选建议：与出错名相似的名字（诊断）。无相似项返回空串。
-export suggest : String -> List String -> String
-suggest name [] = ""
-suggest name (c :: rest) =
-  if _similarName name c then " (did you mean ${c}?)" else suggest name rest
+export suggest : String -> NameSet.NameSet -> String
+suggest name candidates =
+  case NameSet.foldl (suggestStep name) Nothing candidates of
+    Just c => " (did you mean ${c}?)"
+    Nothing => ""
+
+-- | 保留首个相似候选。
+suggestStep : String -> Maybe String -> String -> Maybe String
+suggestStep name found c =
+  case found of
+    Just _ => found
+    Nothing => if _similarName name c then Just c else Nothing
 
 -- | 近似名判定（供 `suggest`）：相等不算（那是精确命中），其余按前缀包含、
 -- 长度差 ≤2 且公共前缀 ≥2 判为相似。

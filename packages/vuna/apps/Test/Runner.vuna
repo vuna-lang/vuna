@@ -7,6 +7,7 @@
 import Base
 import Compiler.Common.EffectCompat
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.EnvVar
 import Apps.EnvVar
 import Compiler.Common.Walk
@@ -1596,7 +1597,7 @@ closureReachableFrom names mods =
     starts =>
       let
         reached = reachableFrom closureModName closureModImports starts mods
-      in filter (\m => memName (closureModName m) reached) mods
+      in filter (\m => NameSet.member (closureModName m) reached) mods
 
 -- | 内部：闭包成员的模块名（`reachableFrom` 的投影）。
 closureModName : ClosureMod -> String

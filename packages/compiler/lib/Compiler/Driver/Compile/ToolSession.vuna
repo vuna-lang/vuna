@@ -10,6 +10,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph
@@ -75,7 +76,7 @@ toolImportNamesOf ctx current imports =
 
 -- 从起点名单沿 header 的 import 边做传递闭包（不读模块文件；header 已在内存）。
 -- 算法与 LSP 的接口闭包共用 `Loader.ClosureGraph.reachableFrom`。
-importClosureOf : List ClosureMod -> List String -> List String
+importClosureOf : List ClosureMod -> List String -> NameSet.NameSet
 importClosureOf mods starts = reachableFrom closureModName closureModImports starts mods
 
 closureModName : ClosureMod -> String
@@ -84,11 +85,11 @@ closureModName m = m.cmName
 closureModImports : ClosureMod -> List String
 closureModImports m = m.cmImports
 
-isNeededMod : List String -> ClosureMod -> Bool
-isNeededMod needed m = memName m.cmName needed
+isNeededMod : NameSet.NameSet -> ClosureMod -> Bool
+isNeededMod needed m = NameSet.member m.cmName needed
 
 -- 闭包里的**依赖包**模块（同包模块由工具链从源码加载，不需要接口）。
-toolDepModsOf : PackageContext -> List ClosureMod -> List String -> List ClosureMod
+toolDepModsOf : PackageContext -> List ClosureMod -> NameSet.NameSet -> List ClosureMod
 toolDepModsOf ctx mods needed = filter (isNeededMod needed) (depModsOf ctx mods)
 
 export depIfacesForToolSource : PackageContext -> String -> String ->{fs, clock, env, EffProcess.process} (Maybe (List ElabUnit))
@@ -119,9 +120,10 @@ ensureIfacesForSource ctx mods table label source =
   let
     header = toolHeaderOfSource ctx label source
     needed = importClosureOf mods (secondOf header)
+    neededOrdered = List.reverse (NameSet.foldl (\acc, n => n :: acc) ([] : List String) needed)
     ownName = firstOf header
     probed = map firstOf table
-    missing = filter (\n => n /= ownName && memName n needed && not (memName n probed)) needed
+    missing = filter (\n => n /= ownName && NameSet.member n needed && not (memName n probed)) neededOrdered
     table2 = fillIfaces ctx mods table missing
     pkgName = contextPackageName ctx
     chosen = filter (pickIface needed ownName) table2
@@ -146,8 +148,8 @@ findIfaceMod _ [] = Nothing
 findIfaceMod name (m :: rest) = if modNameOf m == name then Just m else findIfaceMod name rest
 
 -- | 内部：接口表的筛选谓词（闭包内 + 不是被检查文件自己）。
-pickIface : List String -> String -> (String, Maybe ElabUnit) -> Bool
-pickIface needed ownName pair = firstOf pair /= ownName && memName (firstOf pair) needed
+pickIface : NameSet.NameSet -> String -> (String, Maybe ElabUnit) -> Bool
+pickIface needed ownName pair = firstOf pair /= ownName && NameSet.member (firstOf pair) needed
 
 -- | 内部：接口属于依赖包。
 isDepIfaceOf : String -> (String, Maybe ElabUnit) -> Bool
@@ -172,7 +174,7 @@ closureWeightsForSources ctx mods (path :: rest) =
     text = readFile path
     starts = toolImportsOfSource ctx path text
     more = closureWeightsForSources ctx mods rest
-  in ((1 + natToInt (length (importClosureOf mods starts)), path) :: more)
+  in ((1 + natToInt (NameSet.size (importClosureOf mods starts)), path) :: more)
 
 -- ---------------------------------------------------------------
 -- 工具链（LSP / REPL）会话上下文
@@ -189,7 +191,7 @@ closureWeightsForSources ctx mods (path :: rest) =
 export record ToolContext(..) where
   tcDepIfaces : List ElabUnit
   tcDepHashes : List (String, String)
-  tcNeeded : List String
+  tcNeeded : NameSet.NameSet
   -- 本包模块名集合。LSP 用它把闭包分成「本包模块」（可预置干净接口）与依赖模块；
   -- 由会话建立时直接算好。
   tcOwnNames : List String
@@ -298,7 +300,7 @@ statOfClosureMod m =
 -- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。
 -- 只读 `needed` 里的模块（闭包子集）；`exclude` 是当前正在编辑的模块名（buffer 可能与
 -- 磁盘不同，不能复用它的 iface）。
-export toolCleanOwnModules : PackageContext -> ToolContext -> Int -> Maybe String -> List String ->{fs, clock, env, EffProcess.process} (List ElabUnit)
+export toolCleanOwnModules : PackageContext -> ToolContext -> Int -> Maybe String -> NameSet.NameSet ->{fs, clock, env, EffProcess.process} (List ElabUnit)
 toolCleanOwnModules ctx tool builtSec exclude needed =
   let
     mods = ifaceModsEff ctx
@@ -312,9 +314,9 @@ toolCleanOwnModules ctx tool builtSec exclude needed =
           _ = obsCounter "vuna.tool.clean.read" (length clean)
         in toolCleanGo builtSec tool.tcDepHashes clean []
 
-ownCleanWanted : List String -> Maybe String -> ClosureMod -> Bool
+ownCleanWanted : NameSet.NameSet -> Maybe String -> ClosureMod -> Bool
 ownCleanWanted needed exclude m =
-  memName m.cmName needed && (
+  NameSet.member m.cmName needed && (
       case exclude of
         Just x => m.cmName /= x
         Nothing => True
