@@ -18,6 +18,7 @@ import Compiler.Common.Loc
 import Compiler.Common.ErrorCatalog.Usage
 import Compiler.Common.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
@@ -92,17 +93,18 @@ dedupeFixitiesOf : List Module -> List FixityDecl -> List FixityDecl
 dedupeFixitiesOf modules local =
   dedupeFixitiesGo
     (append (concatMap (\m => map (\d => ("${moduleNameOf m}|${fixityDeclKey d}", d)) (moduleFixitiesOf m)) modules) (map (\d => ("|entry|${fixityDeclKey d}", d)) local))
-    (HashMap.fromList [])
+    NameSet.empty
     []
 
-dedupeFixitiesGo : List (String, FixityDecl) -> HashMap String Int -> List FixityDecl -> List FixityDecl
-dedupeFixitiesGo [] seen acc = reverse acc
+dedupeFixitiesGo : List (String, FixityDecl) -> NameSet.NameSet -> List FixityDecl -> List FixityDecl
+dedupeFixitiesGo [] _ acc = reverse acc
 dedupeFixitiesGo (p :: rest) seen acc =
   let
     key = firstOf p
-  in case HashMap.lookup key seen of
-    Just _ => dedupeFixitiesGo rest seen acc
-    Nothing => dedupeFixitiesGo rest (HashMap.insert key 1 seen) (secondOf p :: acc)
+  in if NameSet.member key seen then
+       dedupeFixitiesGo rest seen acc
+     else
+       dedupeFixitiesGo rest (NameSet.insert key seen) (secondOf p :: acc)
 
 -- | 一处源码（入口文件或模块）可见的 fixity 声明：本处声明 + 这些 import 的闭包。
 -- 闭包 = 直接 import（含自动注入的 Prelude）可达的全部模块；顺序按 import 做确定性 DFS，
@@ -121,7 +123,7 @@ moduleFixitiesVisible modules m =
 fixityClosureModules : List Module -> List Import -> List Module
 fixityClosureModules modules imports =
   reverse
-    (secondOf (fixityClosureGo (fixityClosureFuel modules imports) modules (map importName imports) (HashMap.fromList []) []))
+    (secondOf (fixityClosureGo (fixityClosureFuel modules imports) modules (map importName imports) NameSet.empty []))
 
 -- | 一处源码**显式** import 闭包里的模块（`export module X` 合成的 import 也算显式）。
 --
@@ -138,7 +140,7 @@ fixityClosureFuel : List Module -> List Import -> Int
 fixityClosureFuel modules imports =
   1 + List.length imports + foldl (\n, m => n + List.length (moduleAllImportsOf m)) 0 modules
 
-fixityClosureGo : Int -> List Module -> List String -> HashMap String Bool -> List Module -> (HashMap String Bool, List Module)
+fixityClosureGo : Int -> List Module -> List String -> NameSet.NameSet -> List Module -> (NameSet.NameSet, List Module)
 fixityClosureGo fuel modules names seen acc =
   if fuel <= 0 then
     (seen, acc)
@@ -149,14 +151,14 @@ fixityClosureGo fuel modules names seen acc =
         case resolveModuleName modules name of
           Nothing => fixityClosureGo (fuel - 1) modules rest seen acc
           Just real =>
-            if HashMap.member real seen then
+            if NameSet.member real seen then
               fixityClosureGo (fuel - 1) modules rest seen acc
             else
               case findModule modules real of
                 Nothing => fixityClosureGo (fuel - 1) modules rest seen acc
                 Just m =>
                   let
-                    seen2 = HashMap.insert real True seen
+                    seen2 = NameSet.insert real seen
                     inner = fixityClosureGo (fuel - 1) modules (map importName (moduleAllImportsOf m)) seen2 acc
                   in fixityClosureGo (fuel - 1) modules rest (firstOf inner) (m :: secondOf inner)
 
@@ -610,19 +612,20 @@ filterExportMembers members (e :: rest) =
     (::) e (filterExportMembers members rest)
 
 dedupeExportEntries : List ExportEntry -> List ExportEntry
-dedupeExportEntries entries = dedupeByFullKey entries (HashMap.fromList []) []
+dedupeExportEntries entries = dedupeByFullKey entries NameSet.empty []
 
 exportEntryKey : ExportEntry -> String
 exportEntryKey e = "${e.kind}|${e.public}|${e.target}|${e.parent}"
 
-dedupeByFullKey : List ExportEntry -> HashMap String Int -> List ExportEntry -> List ExportEntry
-dedupeByFullKey [] seen acc = reverse acc
+dedupeByFullKey : List ExportEntry -> NameSet.NameSet -> List ExportEntry -> List ExportEntry
+dedupeByFullKey [] _ acc = reverse acc
 dedupeByFullKey (e :: rest) seen acc =
   let
     key = exportEntryKey e
-  in case HashMap.lookup key seen of
-    Just _ => dedupeByFullKey rest seen acc
-    Nothing => dedupeByFullKey rest (HashMap.insert key 1 seen) (e :: acc)
+  in if NameSet.member key seen then
+       dedupeByFullKey rest seen acc
+     else
+       dedupeByFullKey rest (NameSet.insert key seen) (e :: acc)
 
 explicitExports : List Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
 explicitExports modules prefix decls imports [] = OkC []
@@ -2105,16 +2108,16 @@ unusedImportWarnings ln tbl modules imports decls sourceDecls sourceMacros macro
         let
           -- fixity 判定只需要「源码里出现过的、某个 import 能提供的运算符」；
           -- 全量引用名集合在整包上是 10^5 量级，过滤后通常只有个位数。
-          fixitySet = HashMap.ofNames (visibleFixityOps modules imports)
+          fixitySet = NameSet.fromFoldable (visibleFixityOps modules imports)
           -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一次折叠。
           interpRef = anyDeclRef (\n => n == "interp" || n == interpMethodName ln) sourceDecls
           -- 模板字符串降级会合成 `Prelude.interp`（Resolve.lowerTemplate）：它是
           -- 解析**之后**注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时
           -- 剔除合成名，只被模板串引用的 import 仍报 unused。
           nameSet = declGlobalTbl ln interpRef decls
-          sourceNames = declRefTbl (\n => HashMap.member n fixitySet) sourceDecls
-          macroCallSet = HashMap.ofNames macroCalls
-          macroBodySet = HashMap.ofNames (macroBodyNamesOf sourceMacros)
+          sourceNames = declRefTbl (\n => NameSet.member n fixitySet) sourceDecls
+          macroCallSet = NameSet.fromFoldable macroCalls
+          macroBodySet = NameSet.fromFoldable (macroBodyNamesOf sourceMacros)
         in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports imports))
     )
 
@@ -2134,7 +2137,7 @@ importPublicNames modules imp =
 exportEntryPublic : ExportEntry -> String
 exportEntryPublic e = e.public
 
-unusedImportWarningsGo : ModuleIndex -> List Module -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List Decl -> List String -> List Import -> Check (List Diagnostic)
+unusedImportWarningsGo : ModuleIndex -> List Module -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> List Decl -> List String -> List Import -> Check (List Diagnostic)
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
   OkC []
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
@@ -2171,7 +2174,7 @@ unusedImportDiag imp =
 --
 -- `import` 是让声明生效的唯一手段（含传递闭包，与重排同一条规则）；fixity 声明不进
 -- `Decl`，rename 结果里看不到引用，只能拿源码名比对。
-importProvidesUsedFixity : HashMap String Bool -> List Module -> Import -> Bool
+importProvidesUsedFixity : NameSet.NameSet -> List Module -> Import -> Bool
 importProvidesUsedFixity sourceNames modules imp =
   anyNameIn sourceNames (importFixityOps modules imp)
 
@@ -2214,9 +2217,9 @@ classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []
 classMethodNames (m :: rest) = m.classMethodName :: classMethodNames rest
 
-anyNameIn : HashMap String Bool -> List String -> Bool
+anyNameIn : NameSet.NameSet -> List String -> Bool
 anyNameIn _ [] = False
-anyNameIn s (n :: rest) = if HashMap.member n s then True else anyNameIn s rest
+anyNameIn s (n :: rest) = if NameSet.member n s then True else anyNameIn s rest
 
 -- | 模块是否声明了实例。实例搜索与字典选择发生在 Elab（loader 之后），名字扫描看不到
 -- 「加载这些实例」这件事；声明了实例的模块被 import 就是可见副作用，不算 unused。
@@ -2243,14 +2246,14 @@ importRemovalEdit imp = DiagEdit (importSpan imp) ""
 -- 已解析声明里出现的全部引用目标（值 / 类型 / 构造子位置）。解析期已把可解析的名字
 -- 换成 canonical target；`@vuna@ctor@短名@t1@t2` 形态（重载构造子）展开成它的候选目标。
 -- 直接折叠进集合，不先物化「引用名列表 → 展开后列表 → HashMap.ofNames」三份中间量。
-declGlobalTbl : LangNames -> Bool -> List Decl -> HashMap String Bool
+declGlobalTbl : LangNames -> Bool -> List Decl -> NameSet.NameSet
 declGlobalTbl ln keepInterp decls =
-  foldl (\tbl, d => declRefFold (insertGlobalName ln keepInterp) tbl d) (HashMap.fromList []) decls
+  foldl (\tbl, d => declRefFold (insertGlobalName ln keepInterp) tbl d) NameSet.empty decls
 
-insertGlobalName : LangNames -> Bool -> HashMap String Bool -> String -> HashMap String Bool
+insertGlobalName : LangNames -> Bool -> NameSet.NameSet -> String -> NameSet.NameSet
 insertGlobalName ln keep tbl n =
   foldl
-    (\t, e => if keep || e /= interpMethodName ln then HashMap.insert e True t else t)
+    (\t, e => if keep || e /= interpMethodName ln then NameSet.insert e t else t)
     tbl
     (expandGlobalName n)
 
@@ -2273,10 +2276,10 @@ exportTargetOf : ExportEntry -> String
 exportTargetOf e = e.target
 
 -- | import 导出表里是否有某个 target 出现在本次检查的已解析声明中（不建 target 列表）。
-anyExportTargetIn : HashMap String Bool -> List ExportEntry -> Bool
+anyExportTargetIn : NameSet.NameSet -> List ExportEntry -> Bool
 anyExportTargetIn nameSet [] = False
 anyExportTargetIn nameSet (e :: rest) =
-  if HashMap.member (exportTargetOf e) nameSet then True else anyExportTargetIn nameSet rest
+  if NameSet.member (exportTargetOf e) nameSet then True else anyExportTargetIn nameSet rest
 
 -- | 声明里出现的引用名（不递归展开 over-ctor；构造子/类型/值位置都收集）。
 -- 结构下降统一走 `AstWalk.foldDecl`；这里只负责每个节点“哪些载荷是引用名”。
@@ -2293,11 +2296,11 @@ anyDeclRef pred decls =
   foldl (\found, d => declRefFold (\acc, n => if acc then True else pred n) found d) False decls
 
 -- | 源码声明里满足谓词的引用名集合（unused-import 的 fixity 判定用）。
-declRefTbl : (String -> Bool) -> List Decl -> HashMap String Bool
+declRefTbl : (String -> Bool) -> List Decl -> NameSet.NameSet
 declRefTbl pred decls =
   foldl
-    (\tbl, d => declRefFold (\t, n => if pred n then HashMap.insert n True t else t) tbl d)
-    (HashMap.fromList [])
+    (\tbl, d => declRefFold (\t, n => if pred n then NameSet.insert n t else t) tbl d)
+    NameSet.empty
     decls
 
 declExtraNames : Decl -> List String

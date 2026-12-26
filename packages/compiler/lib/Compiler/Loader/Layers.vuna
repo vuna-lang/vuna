@@ -19,6 +19,7 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.Manifest
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Loader.Modules
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Container.Queue as Queue
 import Base.Data.List as List
 
@@ -29,14 +30,22 @@ usesOfLayer : List Layer -> String -> List String
 usesOfLayer [] name = []
 usesOfLayer (l :: rest) name = if l.layerName == name then l.layerUses else usesOfLayer rest name
 
-closureGo : Int -> List Layer -> Queue String -> List String -> Check (List String)
+closureGo : Int -> List Layer -> Queue String -> NameSet.NameSet -> Check NameSet.NameSet
 closureGo fuel layers todo acc =
   if fuel <= 0 then
     icInternal "layer closure fuel exhausted"
   else
     case Queue.pop todo of
       Nothing => OkC acc
-      Just (n, rest) => if memName n acc then closureGo (fuel - 1) layers rest acc else closureGo (fuel - 1) layers (Queue.pushAll (usesOfLayer layers n) rest) (n :: acc)
+      Just (n, rest) =>
+        if NameSet.member n acc then
+          closureGo (fuel - 1) layers rest acc
+        else
+          closureGo (fuel - 1) layers (pushUses (usesOfLayer layers n) rest) (NameSet.insert n acc)
+
+-- | 把一批名字按顺序入队（第一个先出队）。
+pushUses : List String -> Queue String -> Queue String
+pushUses names q = List.foldl (\acc, n => Queue.push n acc) q names
 
 -- 队列里每个层名最多被弹出一次；重复边会让同一名字重复入队，因此上界是
 -- 「层数 + uses 总数 + 2」（只按层数给界时，宽图会提前截断闭包）。
@@ -48,13 +57,13 @@ usesTotal [] = 0
 usesTotal (l :: rest) = length l.layerUses + usesTotal rest
 
 -- | 一行的许可集：自身层 + uses 的传递闭包。
-allowedByRow : List Layer -> Layer -> Check (List String)
+allowedByRow : List Layer -> Layer -> Check NameSet.NameSet
 allowedByRow layers l =
-  closureGo (closureBound layers) layers (Queue.fromList l.layerUses) [l.layerName]
+  closureGo (closureBound layers) layers (Queue.fromFoldable l.layerUses) (NameSet.insert l.layerName NameSet.empty)
 
-covered : List String -> String -> Bool
-covered [] name = False
-covered (p :: rest) name = isLayerPrefix p name || covered rest name
+covered : NameSet.NameSet -> String -> Bool
+covered allowed name =
+  NameSet.foldl (\found, p => found || isLayerPrefix p name) False allowed
 
 -- | 匹配的所有层取交集：每个匹配行都必须允许 `target` 落在它的许可子树里。
 importAllowed : List Layer -> List Layer -> String -> Check Bool

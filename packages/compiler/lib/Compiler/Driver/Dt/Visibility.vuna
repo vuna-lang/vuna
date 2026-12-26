@@ -7,6 +7,8 @@
 
 import Base
 import Base.Data.List as List
+import qualified Base.Container.Queue as Queue
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Loader.Modules
 
@@ -29,18 +31,26 @@ export importsEdgeCount : List Module -> Int
 importsEdgeCount [] = 0
 importsEdgeCount (m :: rest) = length (importsOfModuleNames m) + importsEdgeCount rest
 
--- | 从起点出发的 import 传递闭包；命中的名字逆序累积在 `visited` 里。
-export closureGo : Int -> List Module -> List String -> List String -> List String
-closureGo fuel mods visited [] = visited
-closureGo fuel mods visited (n :: rest) =
-  if fuel <= 0 then
-    visited
-  else if memName n visited then
-    closureGo fuel mods visited rest
-  else
-    case findModule mods n of
-      Nothing => closureGo (fuel - 1) mods (n :: visited) rest
-      Just m => closureGo (fuel - 1) mods (n :: visited) $ append rest $ importsOfModuleNames m
+-- | 从起点出发的 import 传递闭包（FIFO 遍历，结果集合按 O(1) 成员判定）。
+export closureGo : Int -> ModuleIndex -> List String -> NameSet.NameSet
+closureGo fuel mods starts = closureGoQueue fuel mods (Queue.fromFoldable starts) NameSet.empty
+
+closureGoQueue : Int -> ModuleIndex -> Queue.Queue String -> NameSet.NameSet -> NameSet.NameSet
+closureGoQueue fuel mods todo visited =
+  case Queue.pop todo of
+    Nothing => visited
+    Just (n, rest) =>
+      if fuel <= 0 then
+        visited
+      else if NameSet.member n visited then
+        closureGoQueue (fuel - 1) mods rest visited
+      else
+        case lookupModuleIn n mods of
+          Nothing => closureGoQueue (fuel - 1) mods rest (NameSet.insert n visited)
+          Just m => closureGoQueue (fuel - 1) mods (pushImports (importsOfModuleNames m) rest) (NameSet.insert n visited)
+
+pushImports : List String -> Queue.Queue String -> Queue.Queue String
+pushImports names q = List.foldl (\acc, n => Queue.push n acc) q names
 
 -- | 按 import 闭包过滤 `Project` 的模块表，返回过滤后的 project 与保留下来的模块。
 export filterProjectToImports : String -> Project -> (Project, List Module)
@@ -49,7 +59,7 @@ filterProjectToImports pkg (Project ds imports implicit mods epkg fixes macros e
     entryStarts = map findModuleNameField (append imports implicit)
     ownNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) mods)
     starts = append entryStarts ownNames
-    closed = closureGo (closureFuel mods starts) mods [] starts
-    kept = filter (\m => memName (moduleNameOf m) closed) mods
+    closed = closureGo (closureFuel mods starts) (moduleIndexOf mods) starts
+    kept = filter (\m => NameSet.member (moduleNameOf m) closed) mods
   in (Project ds imports implicit kept epkg fixes macros entryName entryModule entryMain surface,
     kept)
