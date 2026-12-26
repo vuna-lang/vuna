@@ -6,6 +6,7 @@
 import Base
 import Base.Data.List
 import Base.Effect.Process as EffProcess
+import qualified Test.SelectorSet as SelectorSet
 import Test.Env
 
 -- | 用例的隔离级别。
@@ -75,7 +76,7 @@ withMeta m c = { c | caseMeta = m }
 -- | 追加 tag（重复的不再加）。
 export tagCase : String -> Case -> Case
 tagCase tag c =
-  if memName tag c.caseMeta.metaTags then
+  if SelectorSet.member tag (SelectorSet.fromFoldable c.caseMeta.metaTags) then
     c
   else
     withMeta (metaWithTags (append c.caseMeta.metaTags [tag])) c
