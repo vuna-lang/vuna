@@ -36,9 +36,9 @@ export record Site where
 
 -- 遍历预算耗尽或 callee 以值传递时，用「全弱边」占位站点覆盖该 caller 到组内每个
 -- 成员：漏掉的调用边仍留在图上，且不可能贡献严格下降（sound 方向）。
-blindSitesOf : List String -> String -> List (String, Int, Int, List Int) -> List String -> List Int -> List Site
+blindSitesOf : NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> List String -> List Int -> List Site
 blindSitesOf comp caller sizes region branch =
-  map (\g => Site caller g [] sizes region branch True spanEmpty) comp
+  map (\g => Site caller g [] sizes region branch True spanEmpty) (NameSet.toList comp)
 
 data WalkMode : Type where
   WalkStr : WalkMode
@@ -47,7 +47,7 @@ data WalkMode : Type where
 
 record WalkCfg where
   wcMode : WalkMode
-  wcComp : List String
+  wcComp : NameSet.NameSet
   wcCtors : List String
   wcProjs : List (String, List Int)
   wcP : Int
@@ -78,14 +78,14 @@ walkAccOfSites sites = WalkAcc True [] sites [] []
 
 strCfg : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> WalkCfg
 strCfg ln comp ctors projs p caller facts =
-  WalkCfg WalkStr comp ctors projs p caller facts NameSet.empty [] ln
+  WalkCfg WalkStr (NameSet.fromFoldable comp) ctors projs p caller facts NameSet.empty [] ln
 
 siteCfg : LangNames -> List String -> List String -> List (String, List Int) -> String -> PosTable -> WalkCfg
 siteCfg ln comp ctors projs caller facts =
-  WalkCfg WalkSite comp ctors projs 0 caller facts NameSet.empty [] ln
+  WalkCfg WalkSite (NameSet.fromFoldable comp) ctors projs 0 caller facts NameSet.empty [] ln
 
 posCfg : LangNames -> NameSet.NameSet -> String -> PosTable -> WalkCfg
-posCfg ln namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl [] ln
+posCfg ln namesTbl caller facts = WalkCfg WalkPos NameSet.empty [] [] 0 caller facts namesTbl [] ln
 
 -- | 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
 branchCfg : WalkCfg -> Int -> WalkCfg
@@ -151,9 +151,9 @@ pushSiteAcc cfg callee args sizes region blind sp acc =
 walkVar : WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> NodeRef -> WalkAcc -> WalkAcc
 walkVar cfg sizes region n sp acc =
   case cfg.wcMode of
-    WalkStr => if memName n cfg.wcComp then { acc | waValid = False } else acc
+    WalkStr => if NameSet.member n cfg.wcComp then { acc | waValid = False } else acc
     WalkSite =>
-      if memName n cfg.wcComp then
+      if NameSet.member n cfg.wcComp then
         pushSiteAcc cfg n [] sizes region True (nodeRefSpan sp) acc
       else
         acc
@@ -369,8 +369,8 @@ walkEAppMap fuel cfg sizes region _fn args acc =
     case args of
       [cb, lst] =>
         case cb of
-          EApp (EVar g gsp) pargs cbsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g pargs lst (nodeRefSpan cbsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
-          EVar g gsp => if memName g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g [] lst (nodeRefSpan gsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
+          EApp (EVar g gsp) pargs cbsp => if NameSet.member g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g pargs lst (nodeRefSpan cbsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
+          EVar g gsp => if NameSet.member g cfg.wcComp then walkMapPartialInline (fuel - 1) cfg sizes region g [] lst (nodeRefSpan gsp) acc else walkArgs (fuel - 1) cfg sizes region args acc
           EInt _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EStr _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
@@ -448,7 +448,7 @@ dropAliases (n :: rest) als = dropAliases rest (filter (\p => aliasNameOf p /= n
 aliasOf : List String -> (Pat, Expr) -> Maybe (String, String)
 aliasOf comp (PVar g gsp, val) =
   case val of
-    EVar n _nsp => if memName (n) comp then Just (g, n) else Nothing
+    EVar n _nsp => if memName n comp then Just (g, n) else Nothing
     _ => Nothing
 aliasOf comp (_, val) = Nothing
 
