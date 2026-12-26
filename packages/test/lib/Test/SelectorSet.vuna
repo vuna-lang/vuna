@@ -1,0 +1,28 @@
+-- | 测试选择器的集合：按精确名字匹配的 id / tag / cost 过滤器。
+-- 成员判定 O(1) 期望；内部容器布局与构造子不导出。
+
+import Base
+import Base.Container.Set as Set
+
+export data SelectorSet : Type where
+  MkSelectorSet : Set String -> SelectorSet
+
+-- | 空选择集。
+export empty : SelectorSet
+empty = MkSelectorSet Set.empty
+
+-- | 从任意可折叠的名字序列构造；重复名合并。
+export fromFoldable : Foldable t => t String -> SelectorSet
+fromFoldable names = MkSelectorSet (Set.fromFoldable names)
+
+-- | 名字是否被选中，O(1) 期望。
+export member : String -> SelectorSet -> Bool
+member name (MkSelectorSet members) = Set.member name members
+
+-- | 选择集是否为空。
+export isEmpty : SelectorSet -> Bool
+isEmpty (MkSelectorSet members) = Set.isEmpty members
+
+-- | 元素个数。
+export size : SelectorSet -> Nat
+size (MkSelectorSet members) = Set.size members

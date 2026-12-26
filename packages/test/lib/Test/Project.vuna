@@ -3,6 +3,7 @@
 import Base
 import Base.Data.List
 import Test.Case
+import qualified Test.SelectorSet as SelectorSet
 
 -- | 一个测试项目。
 export record CaseSet where
@@ -18,18 +19,22 @@ emptyProject name = CaseSet name []
 -- | 按 id 精确选择（空列表 = 不过滤）。
 export selectIds : List String -> CaseSet -> CaseSet
 selectIds ids p =
-  if listEmpty ids then
+  let
+    selected = SelectorSet.fromFoldable ids
+  in if SelectorSet.isEmpty selected then
     p
   else
-    { p | projectCases = filter (\c => memName (caseNameOf c) ids) p.projectCases }
+    { p | projectCases = filter (\c => SelectorSet.member (caseNameOf c) selected) p.projectCases }
 
 -- | 按 tag 精确选择（空列表 = 不过滤）。
 export selectTags : List String -> CaseSet -> CaseSet
 selectTags tags p =
-  if listEmpty tags then
+  let
+    selected = SelectorSet.fromFoldable tags
+  in if SelectorSet.isEmpty selected then
     p
   else
-    { p | projectCases = filter (\c => hasAnyTag tags (caseTagsOf c)) p.projectCases }
+    { p | projectCases = filter (\c => hasAnyTag selected (caseTagsOf c)) p.projectCases }
 
 -- | 内部：case 的 id（显式投影）。
 caseNameOf : Case -> String
@@ -39,12 +44,8 @@ caseNameOf c = c.caseName
 caseTagsOf : Case -> List String
 caseTagsOf c = c.caseMeta.metaTags
 
--- | 内部：列表是否为空。
-listEmpty : List a -> Bool
-listEmpty [] = True
-listEmpty _ = False
-
--- | 内部：case 是否有任一 tag。
-hasAnyTag : List String -> List String -> Bool
-hasAnyTag [] _ = False
-hasAnyTag (t :: rest) caseTags = if memName t caseTags then True else hasAnyTag rest caseTags
+-- | 内部：case 是否有任一选中的 tag。
+hasAnyTag : SelectorSet.SelectorSet -> List String -> Bool
+hasAnyTag _ [] = False
+hasAnyTag selected (t :: rest) =
+  if SelectorSet.member t selected then True else hasAnyTag selected rest
