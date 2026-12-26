@@ -671,24 +671,54 @@ globalsOfDef tbl name =
     Nothing => []
     Just d => Analysis.irGlobalsOf (irDefBodyParts d).defExpr
 
-reachesTarget : HashMap String IrDef -> Int -> List String -> String -> String -> Bool
-reachesTarget tbl fuel visited target cur =
+canReachTarget : HashMap String IrDef -> Int -> List String -> List String -> String -> Bool
+canReachTarget _ _ _ [] _ = False
+canReachTarget tbl fuel seen frontier target =
   if fuel <= 0 then
     False
-  else if cur == target then
-    True
-  else if memStr cur visited then
-    False
   else
-    foldl
-      (\acc, g => acc || reachesTarget tbl (fuel - 1) (cur :: visited) target g)
-      False
-      (globalsOfDef tbl cur)
+    case frontier of
+      [] => False
+      (cur :: rest) =>
+        if cur == target then
+          True
+        else if memStr cur seen then
+          canReachTarget tbl (fuel - 1) seen rest target
+        else
+          canReachTarget tbl (fuel - 1) (cur :: seen) (append (globalsOfDef tbl cur) rest) target
 
--- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）。
+-- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）：
+--   能（传递地）回到 `name` 的递归名字。
 sccNamesOf : HashMap String IrDef -> String -> List String -> List String
 sccNamesOf tbl name recNames =
-  filter (\g => g == name || reachesTarget tbl 128 [] name g) recNames
+  let
+    fuel = natToInt (HashMap.size tbl) * 2 + 8
+  in filter (\g => g == name || canReachTarget tbl fuel [] [g] name) recNames
+
+hasAllocPrimFuel : Int -> Ir -> Bool
+hasAllocPrimFuel fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrRtApp (RtC RtPrimMrefNewSt) _ => True
+      IrRtApp (RtC RtPrimDynNewSt) _ => True
+      IrApp _ _ _ =>
+        let
+          p = Analysis.flattenApp ir
+          head = firstOf p
+        in case head of
+            IrRt (RtC RtPrimMrefNewSt) => True
+            IrRt (RtC RtPrimDynNewSt) => True
+            _ => anyHasAllocPrim (fuel - 1) (irChildren ir)
+      _ => anyHasAllocPrim (fuel - 1) (irChildren ir)
+
+anyHasAllocPrim : Int -> List Ir -> Bool
+anyHasAllocPrim _ [] = False
+anyHasAllocPrim fuel (x :: rest) = hasAllocPrimFuel fuel x || anyHasAllocPrim fuel rest
+
+hasAllocPrim : Ir -> Bool
+hasAllocPrim ir = hasAllocPrimFuel (64 + 8 * irSize ir) ir
 
 rewriteIr : Int -> HashMap String IrDef -> List String -> Ir -> Ir
 rewriteIr fuel tbl blocked ir = rewriteIrIn fuel tbl blocked False ir
@@ -766,6 +796,6 @@ planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, spa
   let
     recursive = memStr name recNames || Analysis.irMentionsGlobal name body.defExpr
     blocked : List String
-    blocked = if recursive then name :: sccNamesOf tbl name recNames else []
+    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name recNames else []
     expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }
