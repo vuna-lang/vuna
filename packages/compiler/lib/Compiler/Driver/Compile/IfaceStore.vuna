@@ -412,14 +412,18 @@ writeElabUnitOfModEff ctx m st =
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeElabUnits : PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env} Int
-writeElabUnits ctx _ [] = 0
-writeElabUnits ctx mods (st :: rest) =
-  case findClosureMod (euNameOf st) mods of
-    Nothing => writeElabUnits ctx mods rest
+writeElabUnits ctx mods units =
+  writeElabUnitsGo ctx (moduleGraphOf mods) units
+
+writeElabUnitsGo : PackageContext -> ModuleGraph -> List ElabUnit ->{fs, env} Int
+writeElabUnitsGo _ _ [] = 0
+writeElabUnitsGo ctx graph (st :: rest) =
+  case lookupModuleGraph (euNameOf st) graph of
+    Nothing => writeElabUnitsGo ctx graph rest
     Just m =>
       let
         bytes = writeElabUnitOfModEff ctx m st
-        n = writeElabUnits ctx mods rest
+        n = writeElabUnitsGo ctx graph rest
       in (if bytes > 0 then n + 1 else n)
 
 -- | memo 变体：写前回读走同一张表；写成功后把合并了 defLocs 的单元覆盖入表。
@@ -439,12 +443,16 @@ writeElabUnitOfModMemoEff memo ctx m st =
 
 -- | 带会话 memo 的批量写回。
 export writeElabUnitsMemoEff : {s : Type} -> MutRef s UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env, st s} Int
-writeElabUnitsMemoEff memo ctx _ [] = 0
-writeElabUnitsMemoEff memo ctx mods (st :: rest) =
-  case findClosureMod (euNameOf st) mods of
-    Nothing => writeElabUnitsMemoEff memo ctx mods rest
+writeElabUnitsMemoEff memo ctx mods units =
+  writeElabUnitsMemoGo memo ctx (moduleGraphOf mods) units
+
+writeElabUnitsMemoGo : {s : Type} -> MutRef s UnitMemo -> PackageContext -> ModuleGraph -> List ElabUnit ->{fs, env, st s} Int
+writeElabUnitsMemoGo _ _ _ [] = 0
+writeElabUnitsMemoGo memo ctx graph (st :: rest) =
+  case lookupModuleGraph (euNameOf st) graph of
+    Nothing => writeElabUnitsMemoGo memo ctx graph rest
     Just m =>
       let
         bytes = writeElabUnitOfModMemoEff memo ctx m st
-        n = writeElabUnitsMemoEff memo ctx mods rest
+        n = writeElabUnitsMemoGo memo ctx graph rest
       in (if bytes > 0 then n + 1 else n)

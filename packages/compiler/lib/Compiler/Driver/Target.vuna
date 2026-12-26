@@ -65,11 +65,6 @@ export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List
 lowerProgramForCodegenEff ln _ctx entryMain datas defs globals =
   (lowerProgramForCodegen ln entryMain datas defs globals)
 
--- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
-findModByName : String -> List ClosureMod -> Maybe ClosureMod
-findModByName _ [] = Nothing
-findModByName name (m :: rest) = if m.cmName == name then Just m else findModByName name rest
-
 -- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。
 nativeLocNorm : PackageContext -> String -> String -> String
@@ -155,12 +150,17 @@ readNativeCacheOne ctx m =
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
 writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
 writeNativeCachesEff _ _ _ [] = 0
-writeNativeCachesEff ctx mods files (w :: rest) =
-  case findModByName w.nuwModule mods of
-    Nothing => writeNativeCachesEff ctx mods files rest
+writeNativeCachesEff ctx mods files writes =
+  writeNativeCachesGo ctx (moduleGraphOf mods) files writes
+
+writeNativeCachesGo : PackageContext -> ModuleGraph -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
+writeNativeCachesGo _ _ _ [] = 0
+writeNativeCachesGo ctx graph files (w :: rest) =
+  case lookupModuleGraph w.nuwModule graph of
+    Nothing => writeNativeCachesGo ctx graph files rest
     Just m =>
       case lookupPair (nativeFileOfKey w.nuwModule) files of
-        Nothing => writeNativeCachesEff ctx mods files rest
+        Nothing => writeNativeCachesGo ctx graph files rest
         Just text =>
           let
             runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
@@ -169,7 +169,7 @@ writeNativeCachesEff ctx mods files (w :: rest) =
                 ctx
                 m
                 (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
-          in writeNativeCachesEff ctx mods files rest
+          in writeNativeCachesGo ctx graph files rest
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
 writeNativeFiles : String -> List (String, String) ->{fs, EffProcess.process} Int

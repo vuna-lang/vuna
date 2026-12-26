@@ -409,7 +409,8 @@ ifaceModsWithEff ctx pkgs =
     in let
       _ = (log! "info" "iface-mods-phases n=${strFromInt (length assigned)} closure=${strFromInt (closureMs / 1000)}ms assign=direct")
     in let
-        nodes = ifaceGraphOf assigned
+        graph = moduleGraphOf assigned
+        nodes = ifaceGraphOf graph
         stats = graphStats nodes
         layerText =
           case graphLayers nodes of
@@ -839,7 +840,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
     mods = summaryClosureMods raw ctx
     -- 会话图只建一次：节点是当前上下文闭包的接口地址（含依赖包），边是 import。
     -- memo 用它算「还有几个依赖方没读完」，不接管读取顺序。
-    _ = memoSeedGraphEff memo (ifaceNodesOf mods)
+    _ = memoSeedGraphEff memo (ifaceNodesOf (moduleGraphOf mods))
     full = elabFullRequested ()
     r =
       if full then

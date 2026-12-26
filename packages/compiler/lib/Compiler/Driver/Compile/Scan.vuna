@@ -55,10 +55,6 @@ findClosurePkg : String -> List ClosurePkg -> Maybe ClosurePkg
 findClosurePkg _ [] = Nothing
 findClosurePkg n (e :: rest) = if e.peName == n then Just e else findClosurePkg n rest
 
-export findClosureMod : String -> List ClosureMod -> Maybe ClosureMod
-findClosureMod _ [] = Nothing
-findClosureMod n (m :: rest) = if m.cmName == n then Just m else findClosureMod n rest
-
 -- | 扫描模式：`ScanDigest` 只要源摘要（build meta / 编译器身份），不 parse；
 -- `ScanImports` 额外 parse header 取 import 边（接口地址）。
 export data ScanMode(..) : Type where
