@@ -3526,7 +3526,7 @@ genStackDynNew : Int -> FGen -> Int -> NRes (List Instr, FGen)
 genStackDynNew fuel st requestedCap =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if requestedCap > StRegion.stackDynCapacity then
+  else if requestedCap > StRegion.stackDynMaxInlineCapacity then
     let
       hp = allocStackSlots 4 NClsPtr st
       hs = firstOf hp
@@ -3552,7 +3552,7 @@ genStackDynNew fuel st requestedCap =
         _ => internal "stack dyn array handle slots missing"
   else
     let
-      cap = StRegion.stackDynCapacity
+      cap = StRegion.inlineDynCapacity requestedCap
       hp = allocStackSlots 4 NClsPtr st
       hs = firstOf hp
       st1 = secondOf hp
@@ -3578,6 +3578,18 @@ genStackDynNew fuel st requestedCap =
                   ]
               in NOk (ins, st2)
         _ => internal "stack dyn array handle slots missing"
+
+-- | `st` 作用域槽水位：作用域结束时回收期间分配的槽并恢复 binder 映射。
+record SlotScopeMark where
+  ssmSlots : Nat
+  ssmBinders : List (IrBinder, Slot)
+
+markSlotScope : FGen -> SlotScopeMark
+markSlotScope st = SlotScopeMark st.fgFrame.frNext st.fgSlots
+
+restoreSlotScope : FGen -> SlotScopeMark -> FGen
+restoreSlotScope st m =
+  { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders }
 
 -- | 含栈 `MutDynArray` 分配的 `st` 作用域：进入时保存局部 region 检查点，退出时恢复。
 --   作用域体按非尾位置生成，避免尾调用跳过 leave；结果先落到槽里，leave 不触发 GC。
@@ -3726,8 +3738,14 @@ genExprCore fuel st isTail ir =
       IrRecUpd@{ base, family, fields, .. } => genRecUpd (fuel - 1) st base family fields
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
-      -- `st` 作用域标记只做分配分析的词法边界，运行时恒等。
-      IrRtApp (RtM RtIrStScope) [_sid, body] => if StRegion.irHasStackDyn body then genRegionScope (fuel - 1) st body else genExprAt (fuel - 1) st isTail body
+      -- `st` 作用域标记只做分配分析的词法边界，运行时恒等；作用域结束时回收
+      -- 作用域内分配的栈临时槽，供后续同层作用域复用。
+      IrRtApp (RtM RtIrStScope) [_sid, body] =>
+        let
+          mark = markSlotScope st
+        in nbind (if StRegion.irHasStackDyn body then genRegionScope (fuel - 1) st body else genExprAt (fuel - 1) st isTail body) (
+            \q => NOk (firstOf q, restoreSlotScope (secondOf q) mark)
+        )
       IrRtApp (RtM RtIrStMrefNew) [init] => genStackMrefNew (fuel - 1) st init
       IrRtApp (RtM RtIrStDynNew) [IrInt cap] => genStackDynNew (fuel - 1) st cap
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args

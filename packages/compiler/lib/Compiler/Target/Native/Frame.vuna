@@ -6,8 +6,10 @@
 -- 后段的 pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，
 -- 不再各自回看发射器的状态。
 --
--- 槽不复用：槽序号即分配顺序，`frSlots` 是生成槽句柄的分配上界；手写 `rawSlot`
--- 的帧界仍由 `Verify` 兜底。取寄存器 / 复用槽属于寄存器分配，不在这一层。
+-- 槽号可以在不重叠的生命周期内复用：`frSlots` 是整帧的高水位上界，`frNext` 是
+-- 当前分配游标；`trimFrame` 在词法作用域结束时把游标回退到作用域起点，后续分配
+-- 复用这些槽号而帧大小不缩。`noteSlotCls` 对复用槽的 kind 做保守合并。
+-- 手写 `rawSlot` 的帧界仍由 `Verify` 兜底。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
@@ -40,8 +42,10 @@ sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
 export record Frame(..) where
-  -- | 已分配的槽数（生成槽句柄的分配上界）。
+  -- | 帧槽高水位（槽句柄分配上界与帧大小来源）。
   frSlots : Nat
+  -- | 当前槽分配游标；作用域结束后回退以复用槽号。
+  frNext : Nat
   -- | 槽句柄 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
   frKinds : List (Slot, NCls)
   -- | 本函数**来参区**可复用的字节数（调用方压的栈实参 + 对齐洞）。
@@ -62,7 +66,7 @@ export record Frame(..) where
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
 export frameWithSlots : Nat -> Int -> Frame
-frameWithSlots slots argRoom = Frame slots [] argRoom [] [] [] False []
+frameWithSlots slots argRoom = Frame slots slots [] argRoom [] [] [] False []
 
 -- | 还没分配槽的帧。
 export emptyFrame : Int -> Frame
@@ -73,8 +77,10 @@ emptyFrame argRoom = frameWithSlots 0 argRoom
 export allocSlot : Frame -> (Slot, Frame)
 allocSlot f =
   let
-    p = freshSlotId f.frSlots
-  in (MkSlot (firstOf p), { f | frSlots = secondOf p })
+    p = freshSlotId f.frNext
+    next = secondOf p
+    highWater = if next > f.frSlots then next else f.frSlots
+  in (MkSlot (firstOf p), { f | frNext = next, frSlots = highWater })
 
 -- | 一次发 `n` 个槽（按顺序）：手写的固定布局 builder 用它拿到句柄。
 export allocSlots : Int -> Frame -> (List Slot, Frame)
@@ -87,9 +93,53 @@ allocSlots n f =
       q = allocSlots (n - 1) (secondOf p)
     in (firstOf p :: firstOf q, secondOf q)
 
--- | 登记槽的 kind。槽不复用，所以表只增不减。
+-- | 两个 kind 在槽复用后的保守合并：相同保留，否则退到可能是指针的未知类。
+joinNCls : NCls -> NCls -> NCls
+joinNCls a b =
+  case a of
+    NClsPtr => if isPtr b then NClsPtr else NClsMissing
+    NClsStatic => if isStatic b then NClsStatic else NClsMissing
+    NClsScalar => if isScalar b then NClsScalar else NClsMissing
+    NClsVar => if isVar b then NClsVar else NClsMissing
+    NClsOpaque => if isOpaque b then NClsOpaque else NClsMissing
+    NClsMissing => NClsMissing
+    NClsSymbol => if isSymbol b then NClsSymbol else NClsMissing
+
+isPtr : NCls -> Bool
+isPtr NClsPtr = True
+isPtr _ = False
+
+isStatic : NCls -> Bool
+isStatic NClsStatic = True
+isStatic _ = False
+
+isScalar : NCls -> Bool
+isScalar NClsScalar = True
+isScalar _ = False
+
+isVar : NCls -> Bool
+isVar NClsVar = True
+isVar _ = False
+
+isOpaque : NCls -> Bool
+isOpaque NClsOpaque = True
+isOpaque _ = False
+
+isSymbol : NCls -> Bool
+isSymbol NClsSymbol = True
+isSymbol _ = False
+
+noteSlotClsAt : Slot -> NCls -> List (Slot, NCls) -> List (Slot, NCls)
+noteSlotClsAt slot cls [] = [(slot, cls)]
+noteSlotClsAt slot cls (p :: rest) =
+  if sameSlot slot (firstOf p) then
+    (slot, joinNCls (secondOf p) cls) :: rest
+  else
+    p :: noteSlotClsAt slot cls rest
+
+-- | 登记槽的 kind；复用槽做保守合并，避免旧 kind 掩盖新用途或缺 GC 根。
 export noteSlotCls : Slot -> NCls -> Frame -> Frame
-noteSlotCls slot cls f = { f | frKinds = (slot, cls) :: f.frKinds }
+noteSlotCls slot cls f = { f | frKinds = noteSlotClsAt slot cls f.frKinds }
 
 -- | 槽的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
 export slotClsAt : Slot -> List (Slot, NCls) -> NCls
@@ -103,6 +153,14 @@ slotClsOf f sl = slotClsAt sl f.frKinds
 -- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
 export frameBytes : Frame -> Int
 frameBytes f = nativeFrameBytes (natToInt f.frSlots)
+
+-- | 回收高水位 `n` 以上的槽：释放后这些槽可以重新分配，槽表和 pinned 表同步收窄。
+export trimFrame : Nat -> Frame -> Frame
+trimFrame n f =
+  let
+    limit = natToInt n
+    belowSlot slot = slotOf slot < limit
+  in { f | frNext = n, frKinds = filter (\p => belowSlot (firstOf p)) f.frKinds, frPinned = filter belowSlot f.frPinned, frSpills = filter (\p => belowSlot (firstOf p)) f.frSpills, frArgBinds = filter (\p => belowSlot (firstOf p)) f.frArgBinds }
 
 -- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
 export frameWithSaved : List Reg -> Frame -> Frame
