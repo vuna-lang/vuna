@@ -1,7 +1,0 @@
-import Base
-
-main : () ->{console} Int
-main () =
-  let
-    _ = print (strFromInt (1 + 2 * 3) ++ "\n")
-  in 0

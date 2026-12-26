@@ -6,7 +6,7 @@
 nix develop
 # 在副 worktree 内
 git switch -c <type>/<slug> origin/main
-# 改代码；必要时运行 smoke/ 或目标命令
+# 改代码；按需运行目标命令或 vuna test
 scripts/gate.sh local
 git rebase -i origin/main
 # 开 PR；CI 跑 scripts/gate.sh pr（stage0 与 stage2 check）

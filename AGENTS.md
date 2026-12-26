@@ -13,7 +13,7 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 - `packages/prelude/`：Prelude 隐式内建模块；`packages/base/`：标准库
 - `packages/compiler/`：编译器库；`packages/test/`：测试夹具库
 - `packages/vuna/`：单一 `vuna` 应用入口（无 lib）
-- `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
+- `bench/` 手动性能工具；`vscode/` 编辑器扩展
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
 Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `test`）。默认提供者由 vuna home
@@ -44,6 +44,9 @@ Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `te
    角色反推补全。相关但不等价的表示不得折叠（如 `A -> (() ->{r} B)` 与 `A ->{r} B`）。
    表示变更时，构造子、模式匹配、校验、codec 与所有消费方必须同步迁移；派生事实由单一
    来源维护，不在消费点重建猜测。
+10. 正负语料只是过渡态：每个语料必须写明目的、后续去向与删除/改写条件；条件触发时在同一
+    改动内转成类型保证或单元测试，或删除。与锚点 / 版本绑定的兼容语料同时按第 8 条登记
+    `TODO.md`。
 
 ## 门禁
 
@@ -63,8 +66,8 @@ scripts/release/bootstrap.sh bootstrap
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物由
   release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
 - 全仓本地 / PR 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
-- 运行时/codegen 行为用 `smoke/` 极少量程序或目标命令手动验证；只有类型系统无法阻止的
-  关键回归才补最小冒烟。
+- 验证优先级：类型优先；类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链
+  覆盖，不设常驻冒烟目录。过渡语料规则见 `docs/tooling.md`。
 - 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
 - 格式化：`nix fmt`（treefmt，覆盖 nix / toml / shell / json / md / py）。
 
