@@ -10,7 +10,6 @@
 
 import Base
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.ErrorCatalog.Codegen
@@ -66,39 +65,39 @@ evalDtMainCore program =
             case mainVal of
               VInt n => OkC (strFromInt n)
               VNat n => OkC (strFromInt n)
-              VStr _s => OkC (showValue mainVal)
-              VBool _b => OkC (showValue mainVal)
+              VStr _s => OkC (showValue ln mainVal)
+              VBool _b => OkC (showValue ln mainVal)
               VFloat x => OkC (showFloatOf x)
               VCon _c _args =>
                 case natValueToInt ln mainVal of
                   Just n => OkC (strFromInt n)
-                  Nothing => interpMainShow table sols mainVal
-              VType _ => interpMainShow table sols mainVal
-              VPi@{ .. } => interpMainShow table sols mainVal
-              VLam@{ .. } => interpMainShow table sols mainVal
-              VNeutral _ => interpMainShow table sols mainVal
-              VMeta _ _ => interpMainShow table sols mainVal
-              VApp _ _ _ => interpMainShow table sols mainVal
-              VCase _ _ => interpMainShow table sols mainVal
-              VProj@{ .. } => interpMainShow table sols mainVal
-              VRecUpd@{ .. } => interpMainShow table sols mainVal
-              VProjAt _ _ _ => interpMainShow table sols mainVal
-              VIf _ _ _ => interpMainShow table sols mainVal
+                  Nothing => interpMainShow ln table sols mainVal
+              VType _ => interpMainShow ln table sols mainVal
+              VPi@{ .. } => interpMainShow ln table sols mainVal
+              VLam@{ .. } => interpMainShow ln table sols mainVal
+              VNeutral _ => interpMainShow ln table sols mainVal
+              VMeta _ _ => interpMainShow ln table sols mainVal
+              VApp _ _ _ => interpMainShow ln table sols mainVal
+              VCase _ _ => interpMainShow ln table sols mainVal
+              VProj@{ .. } => interpMainShow ln table sols mainVal
+              VRecUpd@{ .. } => interpMainShow ln table sols mainVal
+              VProjAt _ _ _ => interpMainShow ln table sols mainVal
+              VIf _ _ _ => interpMainShow ln table sols mainVal
 
 -- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`
 -- （`Elab.Driver.synthMainShow`），这里对 main 值应用它并打印结果字符串；与编译产物的
 -- main 钩子走同一展示（Show 字典投影）。
-interpMainShow : List (String, Term) -> Sols -> Value -> Check String
-interpMainShow table sols mainVal =
+interpMainShow : LangNames -> TermEnv -> Sols -> Value -> Check String
+interpMainShow ln table sols mainVal =
   case normalize (termEnvOf table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [(mainVal, Rig1)] of
     -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
     -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
     VStr s => OkC s
-    _ => cgErr1 (MainNotValue "") (stuckText mainVal)
+    _ => cgErr1 (MainNotValue "") (stuckText ln mainVal)
 
 -- | 卡住值的展示：只取前 300 字符。未归约项可能很深，诊断给能定位的头部即可。
-export stuckText : Value -> String
-stuckText v = showValueBounded 300 6 v
+export stuckText : LangNames -> Value -> String
+stuckText ln v = showValueBounded ln 300 6 v
 
 -- | main 的动作层类别："Action"（语义非空行的零参箭头入口）/ ""（纯 main）。
 -- 与 Elab/Lowering 共用 `Core.MainEntry` 的行分类，不读语法上的空行构造子。

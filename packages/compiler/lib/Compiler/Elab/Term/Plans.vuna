@@ -33,7 +33,7 @@ structShapeOfValue ec sp expected =
   let
     forced = forceVal ec expected
   in case structRowOfType (ecLangOf ec) forced of
-    Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+    Nothing => tcErr1 sp (StructTypeExpected (showValueAt (ecLangOf ec) 6 forced)) (showValueAt (ecLangOf ec) 6 forced)
     Just rowVal =>
       case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
         StructClosed fields => OkC fields
@@ -132,7 +132,7 @@ elabStructFieldProjection ctx ec baseTerm baseTy fname sp =
   let
     forced = forceVal ec baseTy
   in case structRowOfType (ecLangOf ec) forced of
-       Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+       Nothing => tcErr1 sp (StructTypeExpected (showValueAt (ecLangOf ec) 6 forced)) (showValueAt (ecLangOf ec) 6 forced)
        Just rowVal =>
          case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
            StructSpineClosed shape =>

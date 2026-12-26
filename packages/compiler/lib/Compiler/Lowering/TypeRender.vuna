@@ -100,17 +100,17 @@ renderIrRowTermFuel ln fuel defs row =
 export renderIrRowTerm : LangNames -> TermEnv -> Term -> IrRow
 renderIrRowTerm ln defs row = renderIrRowTermFuel ln 256 defs row
 
-argKeyValue : Value -> String
-argKeyValue (VNeutral (NVar name lvl [])) = "$" ++ name ++ "#" ++ strFromInt lvl
-argKeyValue (VNeutral (NGlobal g [])) = g
-argKeyValue (VMeta m []) = "?" ++ strFromInt m
-argKeyValue v = showValueAt 0 v
+argKeyValue : LangNames -> Value -> String
+argKeyValue _ (VNeutral (NVar name lvl [])) = "$" ++ name ++ "#" ++ strFromInt lvl
+argKeyValue _ (VNeutral (NGlobal g [])) = g
+argKeyValue _ (VMeta m []) = "?" ++ strFromInt m
+argKeyValue ln v = showValueAt ln 0 v
 
-familyKeyValue : Value -> Maybe String
-familyKeyValue v =
+familyKeyValue : LangNames -> Value -> Maybe String
+familyKeyValue ln v =
   case v of
-    VNeutral (NGlobal g sp) => Just (labelWithArgsKey g (map (\p => argKeyValue (firstOf p)) sp))
-    VNeutral (NVar name lvl sp) => Just (labelWithArgsKey ("$" ++ name ++ "#" ++ strFromInt lvl) (map (\p => argKeyValue (firstOf p)) sp))
+    VNeutral (NGlobal g sp) => Just (labelWithArgsKey g (map (\p => argKeyValue ln (firstOf p)) sp))
+    VNeutral (NVar name lvl sp) => Just (labelWithArgsKey ("$" ++ name ++ "#" ++ strFromInt lvl) (map (\p => argKeyValue ln (firstOf p)) sp))
     _ => Nothing
 
 rowEntryKeyValue : LangNames -> Value -> Maybe String
@@ -119,7 +119,7 @@ rowEntryKeyValue ln v =
     VNeutral (NGlobal g sp) =>
       if g == effLabelName ln then
         case sp of
-          famP :: _ => familyKeyValue (firstOf famP)
+          famP :: _ => familyKeyValue ln (firstOf famP)
           [] => Nothing
       else
         Just g

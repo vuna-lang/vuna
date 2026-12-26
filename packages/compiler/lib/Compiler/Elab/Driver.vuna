@@ -1347,7 +1347,7 @@ unsolvedMessage ec m =
       let
         -- 命名洞在诊断里带上名字；位置进 label（不把 `file:line:col` 拼进消息）。
         spot = if g.dtGoalName == "" then "?" else "?" ++ g.dtGoalName
-        goalTy = showValueAt (ctxDepthOf g) g.dtGoalType
+        goalTy = showValueAt (ecLangOf ec) (ctxDepthOf g) g.dtGoalType
         detail = "${spot} with goal ${goalTy}"
       in withMetaCreated
         ec
@@ -1472,7 +1472,7 @@ goalInfoOf ec g =
     ln = ecLangOf ec
   in DtGoalInfo
     g.dtGoalSpan
-    (showValueAt (ctxDepthOf g) (zonkGoal ln (ecSols ec) g.dtGoalType))
+    (showValueAt ln (ctxDepthOf g) (zonkGoal ln (ecSols ec) g.dtGoalType))
     (ctxEntriesOf ln g.dtGoalCtx)
     g.dtGoalName
     (goalSplitsOf ec g.dtGoalCtx)
@@ -1504,7 +1504,7 @@ localBindInfoOf ec b =
     depth = length b.dtLocalBindCtx
     v = eval (ecLangOf ec) (ctxEnvAt b.dtLocalBindCtx 0 depth) (shift 0 1 b.dtLocalBindType)
     v2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
-  in DtLocalBindInfo b.dtLocalBindName b.dtLocalBindSpan (showValueAt depth v2)
+  in DtLocalBindInfo b.dtLocalBindName b.dtLocalBindSpan (showValueAt (ecLangOf ec) depth v2)
 
 -- | 一次工具查询的产物：洞目标 + 局部 binder 类型。
 export record DtElabInfo(..) where
@@ -1531,7 +1531,7 @@ ctxEntriesOf ln items = ctxEntriesAt ln items 0 (length items)
 export ctxEntriesAt : LangNames -> List (String, Term) -> Int -> Int -> List (String, String)
 ctxEntriesAt _ [] idx depth = []
 ctxEntriesAt ln ((name, ty) :: rest) idx depth =
-  (name, showValueAt depth (eval ln (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)))
+  (name, showValueAt ln depth (eval ln (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)))
     :: ctxEntriesAt ln rest (idx + 1) depth
 
 

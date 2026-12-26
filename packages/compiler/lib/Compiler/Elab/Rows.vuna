@@ -91,12 +91,12 @@ shortGlobalName g = lastSeg g
 rowLabelText : Ec -> Value -> String
 rowLabelText ec v =
   case forceVal ec v of
-    VNeutral (NGlobal g sp) => labelHeadArgs (shortGlobalName g) (spineValues sp)
-    _ => showValueAt 6 v
+    VNeutral (NGlobal g sp) => labelHeadArgs (ecLangOf ec) (shortGlobalName g) (spineValues sp)
+    _ => showValueAt (ecLangOf ec) 6 v
 
-labelHeadArgs : String -> List Value -> String
-labelHeadArgs head [] = head
-labelHeadArgs head (a :: rest) = labelHeadArgs (head ++ " " ++ showValueAt 6 a) rest
+labelHeadArgs : LangNames -> String -> List Value -> String
+labelHeadArgs ln head [] = head
+labelHeadArgs ln head (a :: rest) = labelHeadArgs ln (head ++ " " ++ showValueAt ln 6 a) rest
 
 -- | 行条目的标签文本（String 去引号）。
 bareLabelParts : Ec -> Value -> Maybe Value
@@ -170,14 +170,14 @@ unhandledEffectLabel ec expected actual =
 export rowShapeText : Ec -> Int -> Value -> String
 rowShapeText ec fuel row =
   case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel row of
-    Nothing => showValueAt 6 row
+    Nothing => showValueAt (ecLangOf ec) 6 row
     Just s =>
       let
         labels = map (\e => rowEntryTextOf ec e) (rowEntries s)
         base = "[" ++ joinEffectLabels labels ++ "]"
       in case rowTail s of
            RowClosed => base
-           RowOpen t => base ++ " | " ++ showValueAt 6 t
+           RowOpen t => base ++ " | " ++ showValueAt (ecLangOf ec) 6 t
 
 -- 行里不在 `expected` 中的条目。
 rowEntriesNotIn : Ec -> List Value -> List Value -> List Value
@@ -366,7 +366,7 @@ effectRowMismatch ec depth fuel expected actual =
                                else case rowTail actShape of
                                  RowOpen t =>
                                    if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec t) then
-                                     Just ("has unresolved tail " ++ showValueAt 6 t ++ " (actual row " ++ actText ++ ")", expText)
+                                     Just ("has unresolved tail " ++ showValueAt (ecLangOf ec) 6 t ++ " (actual row " ++ actText ++ ")", expText)
                                    else
                                      Just ("actual row " ++ actText ++ " cannot be matched with expected row", expText)
                                  RowClosed =>
@@ -376,7 +376,7 @@ effectRowMismatch ec depth fuel expected actual =
          case effRowAndResult (ecLangOf ec) fActual of
            Just pAct =>
              case convEc ec depth expected (secondOf pAct) of
-               OkC _ => Just ("expression is effectful " ++ rowShapeText ec fuel (firstOf pAct), showValueAt 6 fExpected)
+               OkC _ => Just ("expression is effectful " ++ rowShapeText ec fuel (firstOf pAct), showValueAt (ecLangOf ec) 6 fExpected)
                ErrC _ => Nothing
            Nothing => Nothing
 
