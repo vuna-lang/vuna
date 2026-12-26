@@ -2323,9 +2323,43 @@ relocHandlerChainInstrs suffix =
     (IOp (ILabel (rawLabel ".Lrt_sg_${suffix}_done")))
   ]
 
+-- | 搬迁保存的寄存器值：栈句柄 / 栈地址可能正住在寄存器里，旧栈 munmap 前一起加 delta。
+relocSavedRegInstrs : Int -> List Instr
+relocSavedRegInstrs off =
+  let
+    done = ".Lrt_sg_reg_" ++ strFromInt off ++ "_done"
+  in [
+    (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 off)))),
+    (IOp (ICmp (OpReg R8) (OpReg R13))),
+    (IOp (IJcc "jb" (rawLabel done))),
+    (IOp (ICmp (OpReg R8) (OpReg R14))),
+    (IOp (IJcc "jae" (rawLabel done))),
+    (IOp (IBinReg "add" R8 (OpReg R9))),
+    (IOp (IMov (OpMem (PtrRef PR11 off)) (OpReg R8))),
+    (IOp (ILabel (rawLabel done)))
+  ]
+
+relocSavedRegsInstrs : List Instr
+relocSavedRegsInstrs =
+  concatMap relocSavedRegInstrs ([0, 8, 16, 24, 32, 40, 56, 64, 72, 80, 88, 96, 104] : List Int)
+
+relocSavedR11Instrs : List Instr
+relocSavedR11Instrs =
+  [
+    (IOp (IMov (OpReg R8) (OpRip stackSaveR11Label))),
+    (IOp (ICmp (OpReg R8) (OpReg R13))),
+    (IOp (IJcc "jb" (rawLabel ".Lrt_sg_reg_r11_done"))),
+    (IOp (ICmp (OpReg R8) (OpReg R14))),
+    (IOp (IJcc "jae" (rawLabel ".Lrt_sg_reg_r11_done"))),
+    (IOp (IBinReg "add" R8 (OpReg R9))),
+    (IOp (IMov (OpRip stackSaveR11Label) (OpReg R8))),
+    (IOp (ILabel (rawLabel ".Lrt_sg_reg_r11_done")))
+  ]
+
 -- | `rt_stack_grow`：在函数序言的低水位慢路径被调用。`r10` = 序言完成后期望的
 --   rsp 下界（entry_rsp - (frame + 8)）；返回后 rsp / rbp 已按新映射调整，所有
---   参数寄存器与 callee-saved 原样恢复，栈上活跃帧与指针已搬迁到新栈。
+--   参数寄存器与 callee-saved 原样恢复（其中指向旧栈的栈句柄 / 栈地址同样加 delta），
+--   栈上活跃帧与指针已搬迁到新栈。
 stackGrowFn : NativeFunc
 stackGrowFn =
   rtRawFunc
@@ -2495,37 +2529,47 @@ stackGrowFn =
                 ]
                 (append
                   (relocHandlerChainInstrs "tab")
-                  [
-                    (IOp (IBinReg "add" Rdx (OpImm 1))),
-                    (IOp (IJmp (rawLabel ".Lrt_sg_fibers_loop"))),
-                    (IOp (ILabel (rawLabel ".Lrt_sg_fibers_done"))),
-                    (IOp (IMov (OpReg Rdi) (OpReg Rbx))),
-                    (IOp (IMov (OpReg Rsi) (OpReg R12))),
-                    (IOp (IMov (OpReg Rax) (OpImm (sysNr "munmap")))),
-                    (IOp ISyscall),
-                    (IOp (ILea R11 stackSaveLabel)),
-                    (IOp (IMov (OpReg R9) (OpRip stackGrowDeltaLabel))),
-                    (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 112)))),
-                    (IOp (IBinReg "add" R8 (OpReg R9))),
-                    (IOp (IMov (OpMem (PtrRef PR11 112)) (OpReg R8))),
-                    (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR11 0)))),
-                    (IOp (IMov (OpReg Rbx) (OpMem (PtrRef PR11 8)))),
-                    (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR11 16)))),
-                    (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR11 24)))),
-                    (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR11 32)))),
-                    (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR11 40)))),
-                    (IOp (IMov (OpReg Rbp) (OpMem (PtrRef PR11 48)))),
-                    (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 56)))),
-                    (IOp (IMov (OpReg R9) (OpMem (PtrRef PR11 64)))),
-                    (IOp (IMov (OpReg R10) (OpMem (PtrRef PR11 72)))),
-                    (IOp (IMov (OpReg R12) (OpMem (PtrRef PR11 80)))),
-                    (IOp (IMov (OpReg R13) (OpMem (PtrRef PR11 88)))),
-                    (IOp (IMov (OpReg R14) (OpMem (PtrRef PR11 96)))),
-                    (IOp (IMov (OpReg R15) (OpMem (PtrRef PR11 104)))),
-                    (IOp (IMov (OpReg Rsp) (OpMem (PtrRef PR11 112)))),
-                    (IOp (IMov (OpReg R11) (OpRip stackSaveR11Label))),
-                    (IOp IRet)
-                  ]
+                  (append
+                    [
+                      (IOp (IBinReg "add" Rdx (OpImm 1))),
+                      (IOp (IJmp (rawLabel ".Lrt_sg_fibers_loop"))),
+                      (IOp (ILabel (rawLabel ".Lrt_sg_fibers_done"))),
+                      (IOp (IMov (OpReg Rdi) (OpReg Rbx))),
+                      (IOp (IMov (OpReg Rsi) (OpReg R12))),
+                      (IOp (IMov (OpReg Rax) (OpImm (sysNr "munmap")))),
+                      (IOp ISyscall),
+                      (IOp (ILea R11 stackSaveLabel)),
+                      (IOp (IMov (OpReg R9) (OpRip stackGrowDeltaLabel))),
+                      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 112)))),
+                      (IOp (IBinReg "add" R8 (OpReg R9))),
+                      (IOp (IMov (OpMem (PtrRef PR11 112)) (OpReg R8)))
+                    ]
+                    (append
+                      relocSavedRegsInstrs
+                      (append
+                        relocSavedR11Instrs
+                        [
+                      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR11 0)))),
+                      (IOp (IMov (OpReg Rbx) (OpMem (PtrRef PR11 8)))),
+                      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR11 16)))),
+                      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR11 24)))),
+                      (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR11 32)))),
+                      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR11 40)))),
+                      (IOp (IMov (OpReg Rbp) (OpMem (PtrRef PR11 48)))),
+                      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 56)))),
+                      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR11 64)))),
+                      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR11 72)))),
+                      (IOp (IMov (OpReg R12) (OpMem (PtrRef PR11 80)))),
+                      (IOp (IMov (OpReg R13) (OpMem (PtrRef PR11 88)))),
+                      (IOp (IMov (OpReg R14) (OpMem (PtrRef PR11 96)))),
+                      (IOp (IMov (OpReg R15) (OpMem (PtrRef PR11 104)))),
+                      (IOp (IMov (OpReg Rsp) (OpMem (PtrRef PR11 112)))),
+                      (IOp (IMov (OpReg R11) (OpRip stackSaveR11Label))),
+                      (IOp IRet)
+                        ]
+                      )
+                    )
+                  )
                 )
               )
             )
