@@ -14,6 +14,7 @@
 
 import Base
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -751,7 +752,8 @@ drain fuel st (d :: rest) =
 -- | 代入 / 改写会把新的 `IrGlobal`（字典 CAF、实例方法、克隆本身）带进体里；
 --   deps 必须并上这些新引用，否则 native 模块缓存键沿 `irDefDeps` 展开时会漏依赖。
 depsWithBody : List String -> Ir -> List String
-depsWithBody deps body = List.nubNames (append deps (Analysis.irGlobalsOf body))
+depsWithBody deps body =
+  NameSet.toList (NameSet.fromFoldableLast (append deps (Analysis.irGlobalsOf body)))
 
 replaceDefBody : IrDef -> Ir -> IrDef
 replaceDefBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) expr =

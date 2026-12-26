@@ -18,6 +18,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Ir.Model
@@ -232,8 +233,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
 
 -- | 按出现顺序去重字符串。
 dedupeNames : List String -> List String
-dedupeNames [] = []
-dedupeNames (x :: rest) = if memName x rest then dedupeNames rest else x :: dedupeNames rest
+dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
 
 -- | 查命名 clause 的克隆。
 lookupClone : List ClauseClone -> String -> Maybe ClauseClone

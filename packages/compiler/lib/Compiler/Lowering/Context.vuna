@@ -547,12 +547,8 @@ dataStructNames d =
   in foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d)
 
 dedupSortedNames : List String -> List String
-dedupSortedNames names = List.sortBy (\a, b => a <= b) (dedupNameList names [])
-
-dedupNameList : List String -> List String -> List String
-dedupNameList [] acc = reverse acc
-dedupNameList (n :: rest) acc =
-  if memName n acc then dedupNameList rest acc else dedupNameList rest (n :: acc)
+dedupSortedNames names =
+  List.sortBy (\a, b => a <= b) (NameSet.toList (NameSet.fromFoldable names))
 
 export structNamesOfProgram : List DtData -> List DtDef -> List String
 structNamesOfProgram datas defs =

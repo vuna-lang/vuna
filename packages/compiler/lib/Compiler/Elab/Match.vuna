@@ -462,7 +462,14 @@ familyCoverVerdict ln table (heads@(h :: rest)) =
         names = map firstOf fam
       in case canonHeads fam heads of
         Nothing => CoverUnknown
-        Just canon => if allMem names canon then CoverProved else CoverMissing
+        Just canon =>
+          let
+            canonSet = NameSet.fromFoldable canon
+          in if allInNameSet names canonSet then CoverProved else CoverMissing
+
+allInNameSet : List String -> NameSet.NameSet -> Bool
+allInNameSet [] _ = True
+allInNameSet (x :: rest) names = NameSet.member x names && allInNameSet rest names
 
 -- 是否需要索引族 / 未知族的可达构造子集合：第一列出现「不能按名字判」的构造子头，
 -- 且有变量/通配子句（那是 `clauseCover` 在根列无法给结论的唯一形态）。
@@ -729,7 +736,7 @@ matrixHeads ln clauses =
     heads = ctorHeads clauses
     headSet = NameSet.fromFoldable heads
   in if NameSet.member (natZeroCtor ln) headSet || NameSet.member (natSuccCtor ln) headSet then
-    nubNames $ append heads $ natPatHeads ln clauses
+    NameSet.toList (NameSet.fromFoldableLast (append heads (natPatHeads ln clauses)))
   else
     heads
 

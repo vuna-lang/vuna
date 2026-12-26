@@ -315,7 +315,7 @@ quantifySigGroup : LangNames -> (String -> Bool) -> List (String, List Expr) -> 
 quantifySigGroup ln bannedLocal paramKinds ctx ty sp =
   let
     scan = scanSigExprs paramKinds (append ctx [ty])
-    lower = nubNames scan.stLower
+    lower = NameSet.toList (NameSet.fromFoldableLast scan.stLower)
     names = keepOut bannedLocal $ dropPiBound lower $ piBoundNames ty
   in quantifyTopKindsWith (sigKindOf ln scan sp) names scan ty sp
 

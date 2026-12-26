@@ -7,6 +7,7 @@ import Base.Data.List as List
 import Base.Container.Queue as Queue
 import Compiler.Common.Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Elab.ClauseTable
 import Compiler.Elab.Termination.PosTable
 import Compiler.Frontend.Ast
@@ -31,9 +32,9 @@ export allSame : List Int -> Bool
 allSame [] = True
 allSame (x :: rest) = allEqTo x rest
 
--- | 保序字符串去重（重复名只保留最后一次出现；`Base.nubNames` 的既有入口名）。
+-- | 保序字符串去重（重复名只保留最后一次出现）。
 export dedup : List String -> List String
-dedup names = nubNames names
+dedup names = NameSet.toList (NameSet.fromFoldableLast names)
 
 export joinComma : List String -> String
 joinComma [] = ""
@@ -72,10 +73,6 @@ posTblOf xs = posTableFromFacts xs
 
 posHasTbl : String -> Int -> PosTable -> Bool
 posHasTbl f i tbl = posTableHas f i tbl
-
-memInt : Int -> List Int -> Bool
-memInt i [] = False
-memInt i (x :: rest) = i == x || memInt i rest
 
 export posAdd : String -> Int -> List (String, Int) -> List (String, Int)
 posAdd f i facts = if posHas f i facts then facts else (f, i) :: facts
@@ -116,8 +113,15 @@ posEntryPairs : (String, List Int) -> List (String, Int)
 posEntryPairs (n, is) = map (\i => (n, i)) (dedupInts is)
 
 dedupInts : List Int -> List Int
-dedupInts [] = []
-dedupInts (x :: rest) = if memInt x rest then dedupInts rest else x :: dedupInts rest
+dedupInts xs = dedupIntsRev (reverse xs) IntSet.empty []
+
+dedupIntsRev : List Int -> IntSet.IntSet -> List Int -> List Int
+dedupIntsRev [] _ acc = acc
+dedupIntsRev (x :: rest) seen acc =
+  if IntSet.member x seen then
+    dedupIntsRev rest seen acc
+  else
+    dedupIntsRev rest (IntSet.insert x seen) (x :: acc)
 
 export funDeclsOf : List Decl -> List (String, List Pat, Expr)
 funDeclsOf [] = []
@@ -853,8 +857,10 @@ export guardUnion : List String -> List String -> List String
 guardUnion a b = dedup (append a b)
 
 guardInter : List String -> List String -> List String
-guardInter [] b = []
-guardInter (x :: rest) b = if memName x b then x :: guardInter rest b else guardInter rest b
+guardInter a b =
+  let
+    bSet = NameSet.fromFoldable b
+  in filter (\x => NameSet.member x bSet) a
 
 -- | 单个比较为真时成立的「正性」：`x > k`（k ≥ 0）/ `x ≥ k`（k ≥ 1）及其字面量在左的写法。
 guardThenPosAtom : LangNames -> String -> List Expr -> Maybe String
