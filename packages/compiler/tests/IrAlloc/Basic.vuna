@@ -184,3 +184,203 @@ case_validator_rejects_bad_region () =
       _ = checkCase "bad-region" rej "region fact must reference an enclosing scope"
       _ = checkCase "no-scope-region" rejNoScope "region fact outside any scope must be rejected"
     in MkUnit
+
+-- ---------------------------------------------------------------
+-- 跨函数目的地分配（模块内）
+-- ---------------------------------------------------------------
+xHelper : IrBinder
+xHelper = IrBinder 2 (IrBUser "x") False (Just IrTyInt)
+
+mkPairDef : IrDef
+mkPairDef =
+  IrDef@{
+    name = "mkPair",
+    arity = 1,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) "",
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+mkCall : Ir
+mkCall = IrApp Nothing (IrGlobal "mkPair") (IrInt 5)
+
+consumePairBinder : Ir
+consumePairBinder = IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt }
+
+memStrT : String -> List String -> Bool
+memStrT _ [] = False
+memStrT x (y :: rest) = if x == y then True else memStrT x rest
+
+isDestPlace : IrAllocPlace -> Bool
+isDestPlace IrAllocDestination = True
+isDestPlace _ = False
+
+isAnyFallback : IrAllocPlace -> Bool
+isAnyFallback (IrAllocGcFallback _) = True
+isAnyFallback _ = False
+
+findDefByName : String -> List IrDef -> Maybe IrDef
+findDefByName _ [] = Nothing
+findDefByName name (d :: rest) =
+  if irDefName d == name then Just d else findDefByName name rest
+
+planHelperDefs : List IrDef -> Maybe IrDef
+planHelperDefs defs =
+  findDefByName "mkPair" (Alloc.planAllocations decls defs)
+
+-- | @name cross-function-destination
+export case_cross_function_destination : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_cross_function_destination () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    planned = Alloc.planAllocations decls defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isDestPlace p
+      Nothing => False
+    hasDest = memStrT "mkPair" (Alloc.destinationDefNames planned)
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "dest-place" ok "scoped helper result is destination allocated"
+      _ = checkCase "dest-names" hasDest "planned IR reports destination definition"
+      _ = checkCase "dest-valid" valid "validator accepts destination allocation and call site"
+    in MkUnit
+
+-- | @name dest-out-of-scope-falls-back
+export case_dest_out_of_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_dest_out_of_scope_falls_back () =
+  let
+    callerBody = IrLet [pBinder] mkCall consumePairBinder
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    planned = Alloc.planAllocations decls defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isAnyFallback p
+      Nothing => False
+    noDest = not (memStrT "mkPair" (Alloc.destinationDefNames planned))
+  in
+    let
+      _ = checkCase "fallback" ok "helper called outside scope falls back explicitly"
+      _ = checkCase "no-dest" noDest "out-of-scope helper is not marked destination"
+    in MkUnit
+
+-- | @name dest-escape-falls-back
+export case_dest_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_dest_escape_falls_back () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall (IrVar pBinder)]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    planned = Alloc.planAllocations decls defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isAnyFallback p
+      Nothing => False
+  in
+    checkCase "fallback" ok "helper result escaping scope falls back explicitly"
+
+-- | @name dest-higher-order-falls-back
+export case_dest_higher_order_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_dest_higher_order_falls_back () =
+  let
+    holder = mkDef (IrGlobal "mkPair")
+    planned = Alloc.planAllocations decls [mkPairDef, holder]
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isAnyFallback p
+      Nothing => False
+  in
+    checkCase "fallback" ok "helper referenced as a value falls back explicitly"
+
+recHelper : IrDef
+recHelper =
+  IrDef@{
+    name = "mkRec",
+    arity = 1,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrIf (IrBool True) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) (IrApp Nothing (IrGlobal "mkRec") (IrVar xHelper))) "",
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+-- | @name dest-recursive-falls-back
+export case_dest_recursive_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_dest_recursive_falls_back () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] (IrApp Nothing (IrGlobal "mkRec") (IrInt 5)) consumePairBinder]
+    defs : List IrDef
+    defs = [recHelper, mkDef callerBody]
+    planned = Alloc.planAllocations decls defs
+    helper = findDefByName "mkRec" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isAnyFallback p
+      Nothing => False
+  in
+    checkCase "fallback" ok "recursive helper result falls back explicitly"
+
+placedPairDef : IrDef
+placedPairDef =
+  IrDef@{
+    name = "mkPairPlaced",
+    arity = 1,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced IrAllocDestination (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "",
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+-- | @name dest-validator-rejects-unsafe-call
+export case_dest_validator_rejects_unsafe_call : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_dest_validator_rejects_unsafe_call () =
+  let
+    unsafeCall = IrApp Nothing (IrGlobal "mkPairPlaced") (IrInt 5)
+    unsafeBody = IrLet [pBinder] unsafeCall consumePairBinder
+    safeBody = IrRtApp (RtM RtIrStScope) [IrInt 1, unsafeBody]
+    defsUnsafe : List IrDef
+    defsUnsafe = [placedPairDef, mkDef unsafeBody]
+    defsSafe : List IrDef
+    defsSafe = [placedPairDef, mkDef safeBody]
+    rejUnsafe = case Validate.validateAllocationPlan decls defsUnsafe of
+      OkC _ => False
+      ErrC _ => True
+    okSafe = case Validate.validateAllocationPlan decls defsSafe of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "reject-unsafe-call" rejUnsafe "destination call outside scope is rejected"
+      _ = checkCase "accept-safe-call" okSafe "destination call inside scope is accepted"
+    in MkUnit

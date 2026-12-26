@@ -78,6 +78,7 @@ irTags = allValues
 data IrAllocPlaceTag : Type where
   IrAllocPlaceTagStack : IrAllocPlaceTag
   IrAllocPlaceTagRegion : IrAllocPlaceTag
+  IrAllocPlaceTagDestination : IrAllocPlaceTag
   IrAllocPlaceTagGc : IrAllocPlaceTag
 deriving (Eq, Enumerate)
 
@@ -474,6 +475,7 @@ encAllocPlace fuel place acc =
     case place of
       IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
       IrAllocRegion sid => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (B.encInt sid acc)
+      IrAllocDestination => B.encTagAt irAllocPlaceTags IrAllocPlaceTagDestination acc
       IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
 
 encAllocFallback : Int -> IrAllocFallbackReason -> List String -> List String
@@ -570,6 +572,7 @@ decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur
 decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
 decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
   B.thenPair (B.decInt fuel c) (\sid, c1 => Just (IrAllocRegion sid, c1))
+decAllocPlaceTag IrAllocPlaceTagDestination _ c = Just (IrAllocDestination, c)
 decAllocPlaceTag IrAllocPlaceTagGc fuel c =
   B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
 

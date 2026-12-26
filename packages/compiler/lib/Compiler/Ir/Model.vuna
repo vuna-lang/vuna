@@ -248,10 +248,14 @@ export data IrAllocFallbackReason(..) : Type where
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
   IrAllocRegion : Int -> IrAllocPlace
+  -- | 目的地分配：写入调用方当前活跃的 region（调用链上的目的地）。只允许出现在
+  --   所有调用点都在作用域内且结果不逃出该作用域的模块内被调函数里。
+  IrAllocDestination : IrAllocPlace
   IrAllocGcFallback : IrAllocFallbackReason -> IrAllocPlace
 
 export irAllocPlaceIsRegion : IrAllocPlace -> Bool
 irAllocPlaceIsRegion (IrAllocRegion _) = True
+irAllocPlaceIsRegion IrAllocDestination = True
 irAllocPlaceIsRegion _ = False
 
 
