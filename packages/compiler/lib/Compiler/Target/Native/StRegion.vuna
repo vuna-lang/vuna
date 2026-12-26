@@ -4,9 +4,10 @@
 --   * `expandScopeWrappers` 把 `st` 作用域包装函数（`withST` / `withSTPure` 等
 --     只做 `@ir@st@scope` 转发的单参定义）在调用点展开，保留作用域标记并把
 --     作用域动作放进调用方，使后续内联 / β 归约能看见真正的分配点；
---   * `planStAllocations` 对非递归顶层定义里的局部 `MutRef` / `MutDynArray`
---     分配做逃逸分析：句柄及其派生别名只流向读 / 写 / 属性查询和不会保存它的
---     已知被调时，把分配改写成 `@ir@st@mrefNew` / `@ir@st@dynNew`，由 native
+--   * `planStAllocations` 对局部 `MutRef` / `MutDynArray` 分配做逃逸分析：句柄及其
+--     派生别名只流向读 / 写 / 属性查询和不会保存它的已知被调时，把分配改写成
+--     `@ir@st@mrefNew` / `@ir@st@dynNew`；递归定义里只改写分配作用域不跨同一递归
+--     SCC 调用的分配点，由 native
 --     codegen 落到当前帧的栈槽（`MutDynArray` 带内联栈缓冲，超出后从当前 `st`
 --     作用域的局部 region 扩容）；逃逸或无法证明的路径保持原 GC 堆原语，语义不变。
 --
@@ -482,7 +483,8 @@ checkExpr fuel tbl visited tainted ir =
       IrCtor@{ args, .. } =>
         let p = checkNamedFields (fuel - 1) tbl visited tainted args in (firstOf p && not (secondOf p), False)
       IrProj@{ base, .. } =>
-        let p = checkExpr (fuel - 1) tbl visited tainted base in (firstOf p && not (secondOf p), False)
+        -- newtype 恒等投影（`cell` / `raw`）保持句柄别名身份，不视为逃逸。
+        let p = checkExpr (fuel - 1) tbl visited tainted base in (firstOf p, secondOf p)
       IrRecUpd@{ base, fields, .. } =>
         let
           pb = checkExpr (fuel - 1) tbl visited tainted base
@@ -659,11 +661,40 @@ allocSiteOf ir =
           _ => Nothing
     _ => Nothing
 
-rewriteIr : Int -> HashMap String IrDef -> Ir -> Ir
-rewriteIr fuel tbl ir = rewriteIrIn fuel tbl False ir
+irMentionsAnyName : List String -> Ir -> Bool
+irMentionsAnyName names ir =
+  foldl (\acc, n => acc || Analysis.irMentionsGlobal n ir) False names
 
-rewriteIrIn : Int -> HashMap String IrDef -> Bool -> Ir -> Ir
-rewriteIrIn fuel tbl inScope ir =
+globalsOfDef : HashMap String IrDef -> String -> List String
+globalsOfDef tbl name =
+  case HashMap.lookup name tbl of
+    Nothing => []
+    Just d => Analysis.irGlobalsOf (irDefBodyParts d).defExpr
+
+reachesTarget : HashMap String IrDef -> Int -> List String -> String -> String -> Bool
+reachesTarget tbl fuel visited target cur =
+  if fuel <= 0 then
+    False
+  else if cur == target then
+    True
+  else if memStr cur visited then
+    False
+  else
+    foldl
+      (\acc, g => acc || reachesTarget tbl (fuel - 1) (cur :: visited) target g)
+      False
+      (globalsOfDef tbl cur)
+
+-- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）。
+sccNamesOf : HashMap String IrDef -> String -> List String -> List String
+sccNamesOf tbl name recNames =
+  filter (\g => g == name || reachesTarget tbl 128 [] name g) recNames
+
+rewriteIr : Int -> HashMap String IrDef -> List String -> Ir -> Ir
+rewriteIr fuel tbl blocked ir = rewriteIrIn fuel tbl blocked False ir
+
+rewriteIrIn : Int -> HashMap String IrDef -> List String -> Bool -> Ir -> Ir
+rewriteIrIn fuel tbl blocked inScope ir =
   if fuel <= 0 then
     ir
   else
@@ -676,28 +707,28 @@ rewriteIrIn fuel tbl inScope ir =
       IrBool _ => ir
       IrFloatLit _ => ir
       IrCtor@{ family, ctor, tys, args } =>
-        IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (rewriteIrIn (fuel - 1) tbl inScope) args }
+        IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (rewriteIrIn (fuel - 1) tbl blocked inScope) args }
       IrProj@{ base, family, field, resTy } =>
-        IrProj@{ base = rewriteIrIn (fuel - 1) tbl inScope base, family = family, field = field, resTy = resTy }
+        IrProj@{ base = rewriteIrIn (fuel - 1) tbl blocked inScope base, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>
-        IrRecUpd@{ base = rewriteIrIn (fuel - 1) tbl inScope base, family = family, fields = map (\p => (firstOf p, rewriteIrIn (fuel - 1) tbl inScope (secondOf p))) fields, resTy = resTy }
+        IrRecUpd@{ base = rewriteIrIn (fuel - 1) tbl blocked inScope base, family = family, fields = map (\p => (firstOf p, rewriteIrIn (fuel - 1) tbl blocked inScope (secondOf p))) fields, resTy = resTy }
       IrRtApp (RtM RtIrStScope) [sid, body] =>
-        IrRtApp (RtM RtIrStScope) [sid, rewriteIrIn (fuel - 1) tbl True body]
-      IrRtApp sym args => IrRtApp sym (map (rewriteIrIn (fuel - 1) tbl inScope) args)
-      IrCast from to inner => IrCast from to (rewriteIrIn (fuel - 1) tbl inScope inner)
-      IrLam bs spec body => IrLam bs spec (rewriteIrIn (fuel - 1) tbl inScope body)
-      IrApp ty f a => IrApp ty (rewriteIrIn (fuel - 1) tbl inScope f) (rewriteIrIn (fuel - 1) tbl inScope a)
-      IrIf c t e => IrIf (rewriteIrIn (fuel - 1) tbl inScope c) (rewriteIrIn (fuel - 1) tbl inScope t) (rewriteIrIn (fuel - 1) tbl inScope e)
-      IrConcatMany parts => IrConcatMany (map (rewriteIrIn (fuel - 1) tbl inScope) parts)
+        IrRtApp (RtM RtIrStScope) [sid, rewriteIrIn (fuel - 1) tbl blocked True body]
+      IrRtApp sym args => IrRtApp sym (map (rewriteIrIn (fuel - 1) tbl blocked inScope) args)
+      IrCast from to inner => IrCast from to (rewriteIrIn (fuel - 1) tbl blocked inScope inner)
+      IrLam bs spec body => IrLam bs spec (rewriteIrIn (fuel - 1) tbl blocked inScope body)
+      IrApp ty f a => IrApp ty (rewriteIrIn (fuel - 1) tbl blocked inScope f) (rewriteIrIn (fuel - 1) tbl blocked inScope a)
+      IrIf c t e => IrIf (rewriteIrIn (fuel - 1) tbl blocked inScope c) (rewriteIrIn (fuel - 1) tbl blocked inScope t) (rewriteIrIn (fuel - 1) tbl blocked inScope e)
+      IrConcatMany parts => IrConcatMany (map (rewriteIrIn (fuel - 1) tbl blocked inScope) parts)
       IrCase@{ scrutTy, resTy, scrut, alts } =>
-        IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = rewriteIrIn (fuel - 1) tbl inScope scrut, alts = map (rewriteAlt fuel tbl inScope) alts }
+        IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut, alts = map (rewriteAlt fuel tbl blocked inScope) alts }
       IrNatCase@{ scrut, fresh, zero, succ, catch } =>
-        IrNatCase@{ scrut = rewriteIrIn (fuel - 1) tbl inScope scrut, fresh = fresh, zero = rewriteAltM fuel tbl inScope zero, succ = rewriteAltM fuel tbl inScope succ, catch = rewriteAltM fuel tbl inScope catch }
+        IrNatCase@{ scrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut, fresh = fresh, zero = rewriteAltM fuel tbl blocked inScope zero, succ = rewriteAltM fuel tbl blocked inScope succ, catch = rewriteAltM fuel tbl blocked inScope catch }
       IrLet bs scrut body =>
         let
           rbs = runtimeBindersOf bs
-          rBody = rewriteIrIn (fuel - 1) tbl inScope body
-          rScrut = rewriteIrIn (fuel - 1) tbl inScope scrut
+          rBody = rewriteIrIn (fuel - 1) tbl blocked inScope body
+          rScrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut
         in case rbs of
             [b] =>
               if not inScope then
@@ -705,24 +736,24 @@ rewriteIrIn fuel tbl inScope ir =
               else
                 case allocSiteOf scrut of
                   Just (StMrefSite init) =>
-                    if checkBinderSafe tbl b.irBinderId body then
-                      IrLet bs (IrRtApp (RtM RtIrStMrefNew) [rewriteIrIn (fuel - 1) tbl inScope init]) rBody
+                    if checkBinderSafe tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
+                      IrLet bs (IrRtApp (RtM RtIrStMrefNew) [rewriteIrIn (fuel - 1) tbl blocked inScope init]) rBody
                     else
                       IrLet bs rScrut rBody
                   Just (StDynSite cap) =>
-                    if checkBinderSafe tbl b.irBinderId body then
+                    if checkBinderSafe tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
                       IrLet bs (IrRtApp (RtM RtIrStDynNew) [IrInt cap]) rBody
                     else
                       IrLet bs rScrut rBody
                   Nothing => IrLet bs rScrut rBody
             _ => IrLet bs rScrut rBody
 
-rewriteAlt : Int -> HashMap String IrDef -> Bool -> IrAlt -> IrAlt
-rewriteAlt fuel tbl inScope alt = IrAlt alt.irAltCtor alt.irAltBinders (rewriteIrIn (fuel - 1) tbl inScope alt.irAltBody)
+rewriteAlt : Int -> HashMap String IrDef -> List String -> Bool -> IrAlt -> IrAlt
+rewriteAlt fuel tbl blocked inScope alt = IrAlt alt.irAltCtor alt.irAltBinders (rewriteIrIn (fuel - 1) tbl blocked inScope alt.irAltBody)
 
-rewriteAltM : Int -> HashMap String IrDef -> Bool -> Maybe IrAlt -> Maybe IrAlt
-rewriteAltM _ _ _ Nothing = Nothing
-rewriteAltM fuel tbl inScope (Just alt) = Just (rewriteAlt fuel tbl inScope alt)
+rewriteAltM : Int -> HashMap String IrDef -> List String -> Bool -> Maybe IrAlt -> Maybe IrAlt
+rewriteAltM _ _ _ _ Nothing = Nothing
+rewriteAltM fuel tbl blocked inScope (Just alt) = Just (rewriteAlt fuel tbl blocked inScope alt)
 
 export planStAllocations : List String -> List IrDef -> List IrDef
 planStAllocations recNames defs =
@@ -734,9 +765,7 @@ planDef : HashMap String IrDef -> List String -> IrDef -> IrDef
 planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     recursive = memStr name recNames || Analysis.irMentionsGlobal name body.defExpr
-    expr =
-      if recursive then
-        body.defExpr
-      else
-        rewriteIr (64 + 8 * irSize body.defExpr) tbl body.defExpr
+    blocked : List String
+    blocked = if recursive then name :: sccNamesOf tbl name recNames else []
+    expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }

@@ -62,11 +62,11 @@ canonical target，不硬编码库内路径；解析结果在加载期生成并�
 `st s` 空效应：`s` 是类型级作用域参数，`withST` / `withSTPure`（`Base.Effect.St`）通过
 编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutDynArray s a`
 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
-Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后对非递归函数内可证明不逃逸的
-分配改走当前帧栈槽（`MutDynArray` 按分配点容量带内联栈缓冲，超出后从当前 `st` 作用域的
-每 fiber 局部 region bump 扩容，作用域退出恢复检查点并归还整页物理页；同层 `st` 作用域
-之间复用栈槽号；同函数内只做直接读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC
-堆原语。活跃 region `[regionBase, regionTop)` 与活跃
+Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可证明不逃逸且分配作用域
+不跨同一递归 SCC 调用的分配改走当前帧栈槽（递归的 heap 降级体回退堆原语；`MutDynArray`
+按分配点容量带内联栈缓冲，超出后从当前 `st` 作用域的每 fiber 局部 region bump 扩容，
+作用域退出恢复检查点并归还整页物理页；同层 `st` 作用域之间复用栈槽号；同函数内只做直接
+读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC 堆原语。活跃 region `[regionBase, regionTop)` 与活跃
 栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按
 句柄标记跳过堆写屏障；栈槽与 region 随作用域 / 帧释放。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`

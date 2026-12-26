@@ -222,8 +222,9 @@ record FGen where
   -- | 定义体变体后缀（普通体为空；显式堆栈降级的 native / heap 双体各带唯一后缀，
   --   避免同一模块里嵌套 lambda 的标签撞名）。
   fgNameSuffix : String
-  -- | 当前函数体含栈槽分配标记：拆帧后的尾调用会绕过栈槽生命周期，必须禁掉。
-  fgHasStackAlloc : Bool
+  -- | 当前处于多少个含栈槽分配的 `st` 作用域内：栈作用域活跃时禁掉尾调用
+  --   （拆帧会绕过栈槽生命周期），作用域结束后的尾调用不受影响。
+  fgStackScopeDepth : Int
   -- | 已标量替换的 `MutRef` binder id：其 let 槽直接存当前元素值，读写内联为槽读写。
   fgScalarMrefs : List Int
 
@@ -3703,7 +3704,7 @@ genRegionScope fuel st body =
 genExprAt : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprAt fuel st isTail ir =
   let
-    tailOk = isTail && not st.fgHasStackAlloc
+    tailOk = isTail && st.fgStackScopeDepth == 0
   in case st.fgHeap of
     Just _ => genExprCore fuel st tailOk ir
     Nothing =>
@@ -3837,15 +3838,35 @@ genExprCore fuel st isTail ir =
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
       -- `st` 作用域标记只做分配分析的词法边界，运行时恒等；作用域结束时回收
-      -- 作用域内分配的栈临时槽，供后续同层作用域复用。
+      -- 作用域内分配的栈临时槽，供后续同层作用域复用。栈作用域活跃期间禁尾调用；
+      -- heap 降级体不分配栈槽，直接按堆原语生成并跳过 region 生命周期。
       IrRtApp (RtM RtIrStScope) [_sid, body] =>
         let
           mark = markSlotScope st
-        in nbind (if StRegion.irHasStackDyn body then genRegionScope (fuel - 1) st body else genExprAt (fuel - 1) st isTail body) (
-            \q => NOk (firstOf q, restoreSlotScope (secondOf q) mark)
+          heapMode = heapActive st
+          hasStack = StRegion.irHasStackAlloc body && not heapMode
+          bodySt = if hasStack then { st | fgStackScopeDepth = st.fgStackScopeDepth + 1 } else st
+          genBody =
+            if StRegion.irHasStackDyn body && not heapMode then
+              genRegionScope (fuel - 1) bodySt body
+            else
+              genExprAt (fuel - 1) bodySt isTail body
+        in nbind genBody (
+            \q =>
+              let
+                restored = restoreSlotScope (secondOf q) mark
+              in NOk (firstOf q, { restored | fgStackScopeDepth = st.fgStackScopeDepth })
         )
-      IrRtApp (RtM RtIrStMrefNew) [init] => genStackMrefNew (fuel - 1) st init
-      IrRtApp (RtM RtIrStDynNew) [IrInt cap] => genStackDynNew (fuel - 1) st cap
+      IrRtApp (RtM RtIrStMrefNew) [init] =>
+        if heapActive st then
+          genSaturatedCall (fuel - 1) st (nativeRtLabel "mref_new") [init]
+        else
+          genStackMrefNew (fuel - 1) st init
+      IrRtApp (RtM RtIrStDynNew) [IrInt cap] =>
+        if heapActive st then
+          genSaturatedCall (fuel - 1) st (nativeRtLabel "dyn_new") [IrInt cap]
+        else
+          genStackDynNew (fuel - 1) st cap
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
@@ -4291,7 +4312,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix (StRegion.irHasStackAlloc body) []
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 []
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -5263,7 +5284,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
         Nothing
         []
         nameSuffix
-        (StRegion.irHasStackAlloc body) []
+        0 []
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
