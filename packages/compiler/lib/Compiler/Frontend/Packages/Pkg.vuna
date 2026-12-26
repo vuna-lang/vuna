@@ -28,6 +28,7 @@ import Compiler.Common.Store
 import Compiler.Common.VunaHome
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Container.MutRef
 import Base.Effect.St
 
@@ -38,7 +39,7 @@ import Base.Effect.St
 record RootPackageContext where
   rootPackageSelection : RoleSelection
   -- | workspace 成员目录（已规范化）：成员不能自带 override；用于报错检查。
-  rootPackageMemberDirs : List String
+  rootPackageMemberDirs : NameSet.NameSet
 
 loadDefaultRoleSelection : () ->{fs, env} (Check RoleSelection)
 loadDefaultRoleSelection =
@@ -67,7 +68,7 @@ loadRootPackageContext projectDir =
       ErrC e => (ErrC e)
       OkC manifest =>
         let
-          memberDirs = map (\rel => normalizePath (joinPath project rel)) manifest.manifestMembers
+          memberDirs = NameSet.fromFoldable (map (\rel => normalizePath (joinPath project rel)) manifest.manifestMembers)
         in if length manifest.manifestOverrideDependencies > 0 then
             OkC (RootPackageContext (roleSelectionFromOverride project manifest.manifestOverrideDependencies) memberDirs)
           else
@@ -710,7 +711,7 @@ loadPackage dir =
                   ErrC e => ErrC e
                   OkC package =>
                     if normalizedAbs /= normalizePath project
-                      && memName normalizedAbs rootCtx.rootPackageMemberDirs
+                      && NameSet.member normalizedAbs rootCtx.rootPackageMemberDirs
                       && length package.packageManifest.manifestOverrideDependencies > 0 then
                       pkgPath1 package.packageManifest.manifestPath (OverrideInWorkspaceMember normalizedAbs) normalizedAbs
                     else
@@ -810,14 +811,14 @@ rootIdentityKey : Root -> String
 rootIdentityKey root = "${rootDir root}|${rootName root}|${rootPrefix root}"
 
 dedupeRoots : List Root -> List Root
-dedupeRoots roots = dedupeRootsGo roots []
+dedupeRoots roots = dedupeRootsGo roots NameSet.empty
 
-dedupeRootsGo : List Root -> List String -> List Root
+dedupeRootsGo : List Root -> NameSet.NameSet -> List Root
 dedupeRootsGo [] _ = []
 dedupeRootsGo (root :: rest) seen =
   let
     key = rootIdentityKey root
-  in if memName key seen then dedupeRootsGo rest seen else root :: dedupeRootsGo rest (key :: seen)
+  in if NameSet.member key seen then dedupeRootsGo rest seen else root :: dedupeRootsGo rest (NameSet.insert key seen)
 
 -- | 虚拟 workspace 根的工具上下文：没有单一包身份，模块根 = 各成员的 `lib`（每根按成员
 -- 自己的 `[export]` 限制）。用于 REPL / LSP / 单文件检查这类「只需要一个模块解析环境」的
@@ -848,13 +849,13 @@ dependencyRootOf package =
 -- 包名唯一性由 `checkUniquePackageNames` 在加载期保证（同名 ⇒ 同目录），所以
 -- 按名字去重不会再丢掉不同目录的依赖。
 -- 返回 (更新后的 seen, 根列表)。
-dependencyRoots : List String -> List Package -> (List String, List Root)
+dependencyRoots : NameSet.NameSet -> List Package -> (NameSet.NameSet, List Root)
 dependencyRoots seen [] = (seen, [])
 dependencyRoots seen (package :: rest) =
-  if memName (packageName package) seen then
+  if NameSet.member (packageName package) seen then
     dependencyRoots seen rest
   else
-    case dependencyRoots (packageName package :: seen) (packageDependencies package) of
+    case dependencyRoots (NameSet.insert (packageName package) seen) (packageDependencies package) of
       (seen1, transitive) =>
         case dependencyRoots seen1 rest of
           (seen2, siblings) => (seen2, append transitive (dependencyRootOf package :: siblings))
@@ -874,7 +875,7 @@ packageRoots package =
         Nothing
         (packageLayers package)
         RootLib
-  in case dependencyRoots [selfName] package.packageDependencies of
+  in case dependencyRoots (NameSet.insert selfName NameSet.empty) package.packageDependencies of
     (_seen, roots) => selfRoot :: roots
 
 -- | 模块名 → 文件路径：名字必须落在根的 `rootPrefix` 命名空间里；不带该前缀的名字
@@ -1154,9 +1155,9 @@ packageAppContext pkg =
                     let
                       appPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
                       ctx = packageContext pkg
-                      libNames = map rootName ctx.contextRoots
-                      (_seen, appRoots) = dependencyRoots [] deps
-                      fresh = filter (\r => not (memName (rootName r) libNames)) appRoots
+                      libNames = NameSet.fromFoldable (map rootName ctx.contextRoots)
+                      (_seen, appRoots) = dependencyRoots NameSet.empty deps
+                      fresh = filter (\r => not (NameSet.member (rootName r) libNames)) appRoots
                     in (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
     )
 

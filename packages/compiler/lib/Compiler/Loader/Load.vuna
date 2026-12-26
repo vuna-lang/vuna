@@ -1931,7 +1931,7 @@ resolveProjectKeepingWith release keep0 (Project decls imports implicit modules0
                 (\entryDecls => Compiler.Common.Check.bind
                   (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings ln tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) []))
                   (\entryWarns => Compiler.Common.Check.bind
-                    (resolveModulesKeep ln release keep tbl prep entryModule modules)
+                    (resolveModulesKeep ln release (NameSet.fromFoldable keep) tbl prep entryModule modules)
                     (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain ln)))))))))))
 
 
@@ -2061,10 +2061,10 @@ applyOne : Expr -> Expr -> NodeRef -> Expr
 applyOne (EApp fn args _) x sp = EApp fn (append args [x]) sp
 applyOne f x sp = EApp f [x] sp
 
-resolveModulesKeep : LangNames -> Bool -> List String -> ModuleIndex -> MacroPrep -> String -> List Module -> Check (List Module, List Diagnostic)
+resolveModulesKeep : LangNames -> Bool -> NameSet.NameSet -> ModuleIndex -> MacroPrep -> String -> List Module -> Check (List Module, List Diagnostic)
 resolveModulesKeep _ release keep tbl prep entryModule [] = OkC ([], [])
 resolveModulesKeep ln release keep tbl prep entryModule (m :: rest) =
-  if memName (moduleNameOf m) keep then
+  if NameSet.member (moduleNameOf m) keep then
     Compiler.Common.Check.bind (resolveModulesKeep ln release keep (removeModuleIn (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
     Compiler.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (

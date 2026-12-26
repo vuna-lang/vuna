@@ -1072,35 +1072,35 @@ ownCleanInfoWithMemo memo ctx mods =
 -- 候选接口是否重导出了某个脏模块：导出条目的定义处名以 `<mod>.` 开头。
 -- `export import` 只拷贝条目，所以链式重导出（A→B→Z）的条目目标仍指向最初的定模块，
 -- 用「定义处模块」做脏性传播能一次覆盖直接与间接重导出。
-exportsFromDirty : List String -> ElabUnit -> Bool
+exportsFromDirty : NameSet.NameSet -> ElabUnit -> Bool
 exportsFromDirty dirty mi = anyExportFrom dirty (euExportsOf mi)
 
-anyExportFrom : List String -> List ExportEntry -> Bool
+anyExportFrom : NameSet.NameSet -> List ExportEntry -> Bool
 anyExportFrom dirty [] = False
 anyExportFrom dirty (e :: rest) =
   if fromDirty dirty e.target then True else anyExportFrom dirty rest
 
-fromDirty : List String -> String -> Bool
-fromDirty [] target = False
-fromDirty (d :: rest) target = if startsWith "${d}." target then True else fromDirty rest target
+fromDirty : NameSet.NameSet -> String -> Bool
+fromDirty dirty target =
+  NameSet.foldl (\acc, d => acc || startsWith "${d}." target) False dirty
 
 -- 脏性固定点：接口读不到的同包模块先算脏；重导出了脏模块的也脏（链式重导出逐轮传播）。
 -- 只传播「重导出」边：普通 import 只影响已缓存的实现体（与旧路径一致地复用），
 -- 这样叶子模块改动不会把全体传递依赖都拖进重精化。
-dirtyFix : Int -> List String -> List ElabUnit -> List String
+dirtyFix : Int -> NameSet.NameSet -> List ElabUnit -> NameSet.NameSet
 dirtyFix fuel dirty cands =
   if fuel <= 0 then
     dirty
   else
     let
-      added = map euNameOf (filter (\mi => not (memName (euNameOf mi) dirty) && exportsFromDirty dirty mi) cands)
-    in if length added == 0 then dirty else dirtyFix (fuel - 1) (append added dirty) cands
+      added = map euNameOf (filter (\mi => not (NameSet.member (euNameOf mi) dirty) && exportsFromDirty dirty mi) cands)
+    in if length added == 0 then dirty else dirtyFix (fuel - 1) (List.foldl (\acc, n => NameSet.insert n acc) dirty added) cands
 
 collectClean : List String -> List ElabUnit -> List ElabUnit
 collectClean dirty0 cands =
   let
-    dirty = dirtyFix (length cands + 1) dirty0 cands
-  in filter (\mi => not (memName (euNameOf mi) dirty)) cands
+    dirty = dirtyFix (length cands + 1) (NameSet.fromFoldable dirty0) cands
+  in filter (\mi => not (NameSet.member (euNameOf mi) dirty)) cands
 
 -- `filter` 谓词（lambda 参数无类型标注时不能读字段）：模块名是否在名单里。
 modNameIn : NameSet.NameSet -> ClosureMod -> Bool
@@ -1184,10 +1184,12 @@ requiredOwnOf ctx target checkedNames own =
   case ctx.contextPackage of
     Nothing => own
     Just _ =>
-      case target of
+      let
+        checkedSet = NameSet.fromFoldable checkedNames
+      in case target of
         TargetModules names => filter (nameExportedBy (NameSet.fromFoldable names)) own
         TargetAppModules names => filter (nameExportedBy (NameSet.fromFoldable names)) own
-        TargetEntry _ => filter (\m => memName (modNameOf m) checkedNames) own
+        TargetEntry _ => filter (\m => NameSet.member (modNameOf m) checkedSet) own
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
