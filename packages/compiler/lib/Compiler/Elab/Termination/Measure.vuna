@@ -4,8 +4,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Container.Queue as Queue
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Elab.ClauseTable
+import Compiler.Elab.Termination.PosTable
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.AstWeight
@@ -64,21 +67,11 @@ posHas f i ((g, j) :: rest) =
 
 -- facts 的 O(1) 查找：name → 正位置列表。不动点每轮建一次表（posWalk 逐节点查 facts）；
 -- 逐实参位置线性扫整个 facts 列表会随 def 数增长呈 n²。
-export posTblOf : List (String, Int) -> HashMap String (List Int)
-posTblOf xs = posTblOfGo xs (HashMap.fromList [])
+export posTblOf : List (String, Int) -> PosTable
+posTblOf xs = posTableFromFacts xs
 
-posTblOfGo : List (String, Int) -> HashMap String (List Int) -> HashMap String (List Int)
-posTblOfGo [] tbl = tbl
-posTblOfGo ((f, i) :: rest) tbl =
-  case HashMap.lookup f tbl of
-    Just is => posTblOfGo rest (HashMap.insert f (i :: is) tbl)
-    Nothing => posTblOfGo rest (HashMap.insert f ([i] : List Int) tbl)
-
-posHasTbl : String -> Int -> HashMap String (List Int) -> Bool
-posHasTbl f i tbl =
-  case HashMap.lookup f tbl of
-    Just is => memInt i is
-    Nothing => False
+posHasTbl : String -> Int -> PosTable -> Bool
+posHasTbl f i tbl = posTableHas f i tbl
 
 memInt : Int -> List Int -> Bool
 memInt i [] = False
@@ -103,7 +96,7 @@ posUnion ((f, i) :: rest) b = posUnion rest (posAdd f i b)
 
 -- 表版集合操作：不动点每轮的 filter / 并集 / 相等比较用 name→位置表；
 -- 逐候选线性扫另一个集合在 facts 千级时每轮是 O(n²)。
-export posFilterTbl : List (String, Int) -> HashMap String (List Int) -> List (String, Int)
+export posFilterTbl : List (String, Int) -> PosTable -> List (String, Int)
 posFilterTbl [] neg = []
 posFilterTbl ((f, i) :: rest) neg =
   if posHasTbl f i neg then posFilterTbl rest neg else (f, i) :: posFilterTbl rest neg
@@ -116,8 +109,8 @@ posUnionTbl facts fresh = append fresh $ posFilterTbl facts $ posTblOf fresh
 export posNormalize : List (String, Int) -> List (String, Int)
 posNormalize xs = posTblPairs (posTblOf xs)
 
-posTblPairs : HashMap String (List Int) -> List (String, Int)
-posTblPairs tbl = concatMap posEntryPairs (HashMap.toList tbl)
+posTblPairs : PosTable -> List (String, Int)
+posTblPairs tbl = concatMap posEntryPairs (posTableEntries tbl)
 
 posEntryPairs : (String, List Int) -> List (String, Int)
 posEntryPairs (n, is) = map (\i => (n, i)) (dedupInts is)
@@ -152,28 +145,28 @@ replaceGroup name cls ((n, olds) :: rest) =
 export groupDefs : List Decl -> List (String, List (List Pat, Expr))
 groupDefs decls =
   let
-    stepped = groupDefsGo (HashMap.fromList []) [] (funDeclsOf decls)
+    stepped = groupDefsGo emptyClauseTable [] (funDeclsOf decls)
     tbl = firstOf stepped
     order = secondOf stepped
   in map (
       \n =>
         let
           cls2 =
-            case HashMap.lookup n tbl of
+            case clauseTableLookup n tbl of
               Just cls => reverse cls
               Nothing => []
         in (n, cls2)
     ) (reverse order)
 
--- O(1) 分组：HashMap 累积 clauses（逆序，最后 reverse），order 记录首次出现顺序。
-export groupDefsGo : HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Pat, Expr) -> (HashMap String (List (List Pat, Expr)), List String)
+-- O(1) 分组：域名表累积 clauses（逆序，最后 reverse），order 记录首次出现顺序。
+export groupDefsGo : ClauseTable -> List String -> List (String, List Pat, Expr) -> (ClauseTable, List String)
 groupDefsGo tbl order [] = (tbl, order)
 groupDefsGo tbl order ((name, pats, expr) :: rest) =
   let
     clause = (pats, expr)
-  in case HashMap.lookup name tbl of
-    Just cls => groupDefsGo (HashMap.insert name (clause :: cls) tbl) order rest
-    Nothing => groupDefsGo (HashMap.insert name ([clause] : List (List Pat, Expr)) tbl) (name :: order) rest
+  in case clauseTableLookup name tbl of
+    Just cls => groupDefsGo (clauseTableInsert name (clause :: cls) tbl) order rest
+    Nothing => groupDefsGo (clauseTableInsert name ([clause] : List (List Pat, Expr)) tbl) (name :: order) rest
 
 export defNames : List (String, List (List Pat, Expr)) -> List String
 defNames defs = map firstOf defs
@@ -638,17 +631,14 @@ clausesOfDef name [] = []
 clausesOfDef name ((n, cls) :: rest) = if n == name then cls else clausesOfDef name rest
 
 -- O(1) 版：终止性检查（SCC / measure）用 name→clauses 表，避免逐 SCC 线性扫全部 defs。
-export clausesOfDefTbl : String -> HashMap String (List (List Pat, Expr)) -> List (List Pat, Expr)
-clausesOfDefTbl name tbl =
-  case HashMap.lookup name tbl of
-    Just cls => cls
-    Nothing => []
+export clausesOfDefTbl : String -> ClauseTable -> List (List Pat, Expr)
+clausesOfDefTbl name tbl = clauseTableClauses name tbl
 
 export defArity : List (List Pat, Expr) -> Int
 defArity [] = 0
 defArity (c :: rest) = maxInt (length (firstOf c)) (defArity rest)
 
-export maxArityOf : List String -> HashMap String (List (List Pat, Expr)) -> Int
+export maxArityOf : List String -> ClauseTable -> Int
 maxArityOf [] defTbl = 0
 maxArityOf (n :: rest) defTbl =
   maxInt (defArity (clausesOfDefTbl n defTbl)) (maxArityOf rest defTbl)
@@ -972,7 +962,7 @@ isFalseLit (EInt k sp) = k == 0
 isFalseLit _ = False
 
 -- 一个实参是否「已知为正」：字面量 >0，或变量处于守卫区 / 调用方同位置形参已有正事实。
-export argPositive : List Expr -> Int -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Bool
+export argPositive : List Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Bool
 argPositive args i sizes caller facts region =
   case nthExpr args i of
     Nothing => False
@@ -1220,10 +1210,10 @@ wrapCheck p rest sizes k depth path =
         [] => findWrapField p rest sizes (k + 1)
     False => findWrapField p rest sizes (k + 1)
 
-export posVarIn : String -> Int -> String -> HashMap String (List Int) -> List String -> Bool
+export posVarIn : String -> Int -> String -> PosTable -> List String -> Bool
 posVarIn x p caller facts region = memName x region || posHasTbl caller p facts
 
-export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
 arithRel ln p (EApp (EVar op osp) args sp) sizes caller facts region =
   if isSubOpName ln (op) then arithMinus ln p args sizes caller facts region else Nothing
 arithRel _ p _ sizes caller facts region = Nothing
@@ -1238,7 +1228,7 @@ isSubOpName ln op = op == "-" || op == numMinusName ln || op == natSubName
 export isAddOpName : LangNames -> String -> Bool
 isAddOpName ln op = op == "+" || op == numPlusName ln
 
-export arithMinus : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+export arithMinus : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
 arithMinus ln p args sizes caller facts region =
   case lastTwo args of
     Just (base, rhs) =>
@@ -1261,7 +1251,7 @@ natLitOf ln (EApp (EVar c csp) [x] sp) =
     Nothing
 natLitOf ln _ = Nothing
 
-export arithMinusBase : Int -> Expr -> Int -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+export arithMinusBase : Int -> Expr -> Int -> List (String, Int, Int, List Int) -> String -> PosTable -> List String -> Maybe Int
 arithMinusBase p (EVar x xsp) k sizes caller facts region =
   case sizeOfVarStrict (x) sizes of
     Just sz =>
@@ -1299,7 +1289,7 @@ lastOf (x :: rest) =
     [] => Just x
     _ => lastOf rest
 
-export relOfArg : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+export relOfArg : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> PosTable -> List String -> Maybe Int
 relOfArg ln p (EVar n sp) sizes ctors projs caller facts region =
   case sizeOfVarStrict (n) sizes of
     Just sz =>
@@ -1324,7 +1314,7 @@ relOfArg ln p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
     _ => arithRel ln p a sizes caller facts region
 relOfArg _ p _ sizes ctors projs caller facts region = Nothing
 
-export argRel : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+export argRel : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> PosTable -> List String -> Maybe Int
 argRel ln p args sizes ctors projs caller facts region =
   case nthExpr args p of
     Nothing => Nothing
@@ -1514,20 +1504,26 @@ weakAdjGo comp edges f (g :: rest) =
 weakReachBound : Int
 weakReachBound = 100000
 
-export weakReach : List String -> List (((String, String), Int), Span) -> String -> List String -> List String -> (Bool, GiveUp)
+export weakReach : List String -> List (((String, String), Int), Span) -> String -> Queue.Queue String -> NameSet.NameSet -> (Bool, GiveUp)
 weakReach comp edges start frontier visited =
   weakReachFuel weakReachBound comp edges start frontier visited
 
-export weakReachFuel : Int -> List String -> List (((String, String), Int), Span) -> String -> List String -> List String -> (Bool, GiveUp)
+export weakReachFuel : Int -> List String -> List (((String, String), Int), Span) -> String -> Queue.Queue String -> NameSet.NameSet -> (Bool, GiveUp)
 weakReachFuel fuel comp edges start frontier visited =
   if fuel <= 0 then
     (True, GaveUp "弱环可达性检查超出步数上限（${strFromInt weakReachBound}），按「可能存在环」保守处理")
   else
-    case frontier of
+    case Queue.pop frontier of
       -- 耗尽不能回答「无环」：那会让 `hasWeakCycle` 放过一个环。按保守方向当成「可达」，
       -- 同时带上放弃标记，避免把「没算完」渲染成「证明有环」。
-      [] => (False, NoGiveUp)
-      n :: rest => if n == start then (True, NoGiveUp) else if memName n visited then weakReachFuel (fuel - 1) comp edges start rest visited else weakReachFuel (fuel - 1) comp edges start (append rest (weakAdj comp edges n)) (n :: visited)
+      Nothing => (False, NoGiveUp)
+      Just (n, rest) =>
+        if n == start then
+          (True, NoGiveUp)
+        else if NameSet.member n visited then
+          weakReachFuel (fuel - 1) comp edges start rest visited
+        else
+          weakReachFuel (fuel - 1) comp edges start (Queue.pushAll (weakAdj comp edges n) rest) (NameSet.insert n visited)
 
 export hasWeakCycle : List String -> List (((String, String), Int), Span) -> (Bool, GiveUp)
 hasWeakCycle comp edges = hasWeakCycleGo comp edges comp
@@ -1535,7 +1531,7 @@ hasWeakCycle comp edges = hasWeakCycleGo comp edges comp
 export hasWeakCycleGo : List String -> List (((String, String), Int), Span) -> List String -> (Bool, GiveUp)
 hasWeakCycleGo comp edges [] = (False, NoGiveUp)
 hasWeakCycleGo comp edges (f :: rest) =
-  case weakReach comp edges f (weakAdj comp edges f) [f] of
+  case weakReach comp edges f (Queue.fromFoldable (weakAdj comp edges f)) (NameSet.insert f NameSet.empty) of
     (True, g) => (True, g)
     (False, g1) =>
       case hasWeakCycleGo comp edges rest of

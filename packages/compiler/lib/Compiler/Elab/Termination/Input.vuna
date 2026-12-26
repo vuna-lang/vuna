@@ -20,7 +20,8 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.FloatBits
 import Compiler.Common.Intrinsics
@@ -68,18 +69,18 @@ record DefShape where
 -- 翻译一个体时会对**每个全局调用**查投影表与签名形状；原先这些是 `List` 线性扫描，
 -- 14k 定义的整包上「每次调用扫一遍全部 def 形状」是平方级开销。表一次建好，热路径只查。
 record ConvTables where
-  ctProjs : HashMap String ProjEntry
+  ctProjs : NameIndex.NameIndex ProjEntry
   -- | 投影名集合（判断「这个定义是投影本身」）。
-  ctProjNames : HashMap String Bool
+  ctProjNames : NameSet.NameSet
   -- | 字典符号 → 类名（本包自己的实例）。
-  ctDicts : HashMap String String
-  ctShapes : HashMap String DefShape
-  ctClasses : HashMap String DtClass
+  ctDicts : NameIndex.NameIndex String
+  ctShapes : NameIndex.NameIndex DefShape
+  ctClasses : NameIndex.NameIndex DtClass
   -- | 字典构造子名 → 类。
-  ctCtors : HashMap String DtClass
+  ctCtors : NameIndex.NameIndex DtClass
   -- | record 构造子 → 按位置排列的字段名（`TProj` 的 `tele` 只有位置名，字段身份在
   -- `DtData.dtDataFields`）。
-  ctFields : HashMap String (List String)
+  ctFields : NameIndex.NameIndex (List String)
 
 -- | 调用点改写与参数对齐所需的全部上下文。
 record ConvCtx where
@@ -114,7 +115,7 @@ elabTermInput ln datas classes defs =
     tbl =
       ConvTables
         (tblOfPairs (map projPair projs))
-        (HashMap.ofNames (map peNameOf projs))
+        (NameSet.fromFoldable (map peNameOf projs))
         (tblOfPairs dicts)
         (tblOfPairs (map shapePair shapes))
         (tblOfPairs (map classPair classes))
@@ -136,9 +137,8 @@ ctorPair : DtClass -> (String, DtClass)
 ctorPair c = (dictCtorName (dtClassName c), c)
 
 -- | 同名条目以**首个**为准（与原先的线性查找一致）。
-tblOfPairs : List (String, v) -> HashMap String v
-tblOfPairs [] = HashMap.fromList []
-tblOfPairs (p :: rest) = HashMap.insert (firstOf p) (secondOf p) (tblOfPairs rest)
+tblOfPairs : List (String, v) -> NameIndex.NameIndex v
+tblOfPairs pairs = NameIndex.fromFoldable pairs
 
 groupToDecl : Group -> Decl
 groupToDecl g =
@@ -161,7 +161,7 @@ groupsOfDefGo cc d =
   case dtDefBody d of
     Nothing => []
     Just body =>
-      if HashMap.member (dtDefName d) cc.ccTbl.ctProjNames then
+      if NameSet.member (dtDefName d) cc.ccTbl.ctProjNames then
         []
       else
         case dictFieldsOf cc body of
@@ -177,7 +177,7 @@ dictFieldsOf : ConvCtx -> Term -> Maybe (String, List (Term, Rig))
 dictFieldsOf cc body =
   case peelLams body of
     TCon ctor fields =>
-      case HashMap.lookup ctor cc.ccTbl.ctCtors of
+      case NameIndex.lookup ctor cc.ccTbl.ctCtors of
         Just _ => Just (ctor, fields)
         Nothing => Nothing
     _ => Nothing
@@ -188,7 +188,7 @@ dictFieldGroups cc dictSym dictCtor fields = dictFieldGroupsGo cc dictSym dictCt
 dictFieldGroupsGo : ConvCtx -> String -> String -> List (Term, Rig) -> Int -> List Group
 dictFieldGroupsGo cc dictSym dictCtor [] i = []
 dictFieldGroupsGo cc dictSym dictCtor ((fieldTerm, _) :: rest) i =
-  case HashMap.lookup dictCtor cc.ccTbl.ctCtors of
+  case NameIndex.lookup dictCtor cc.ccTbl.ctCtors of
     Nothing => dictFieldGroupsGo cc dictSym dictCtor rest (i + 1)
     Just cls =>
       case nthAt cls.dtClassMethods i of
@@ -234,7 +234,7 @@ lookupCtorClass (c :: rest) ctor =
   if dictCtorName (dtClassName c) == ctor then Just c else lookupCtorClass rest ctor
 
 lookupDictClass : ConvCtx -> String -> Maybe String
-lookupDictClass cc sym = HashMap.lookup sym cc.ccTbl.ctDicts
+lookupDictClass cc sym = NameIndex.lookup sym cc.ccTbl.ctDicts
 
 -- ---------------------------------------------------------------
 -- 签名形状：隐式非擦除前缀 + 运行时显式参数个数
@@ -410,7 +410,7 @@ tagApply cc ctor vals acc =
 
 appGlobal : ConvCtx -> String -> List Expr -> Expr
 appGlobal cc name args =
-  case HashMap.lookup name cc.ccTbl.ctProjs of
+  case NameIndex.lookup name cc.ccTbl.ctProjs of
     Just pe =>
       case args of
         -- 方法投影：`proj <字典值> <实参...>`。字典值是本包实例时改写成该实例方法的组名。
@@ -419,7 +419,7 @@ appGlobal cc name args =
             EVar rname _ =>
               case lookupDictClass cc (rname) of
                 Just cls =>
-                  case HashMap.lookup cls cc.ccTbl.ctClasses of
+                  case NameIndex.lookup cls cc.ccTbl.ctClasses of
                     Just classTerm =>
                       case nthAt classTerm.dtClassMethods pe.peField of
                         Just (method, _) =>
@@ -437,7 +437,7 @@ appGlobal cc name args =
 -- 已知被调者：丢掉 ctx 字典前缀、按运行时 arity 分组，多余实参继续套应用。
 applyNamed : ConvCtx -> String -> List Expr -> Expr
 applyNamed cc name args =
-  case HashMap.lookup name cc.ccTbl.ctShapes of
+  case NameIndex.lookup name cc.ccTbl.ctShapes of
     Just shape =>
       let
         valueArgs = dropCount shape.dsPrefix args
@@ -478,7 +478,7 @@ recordFieldTable (d :: rest) =
 
 fieldNameAt : ConvCtx -> String -> Int -> List (String, Rig) -> Maybe String
 fieldNameAt cc ctor i tele =
-  case HashMap.lookup ctor cc.ccTbl.ctFields of
+  case NameIndex.lookup ctor cc.ccTbl.ctFields of
     Just names =>
       case nthAt names i of
         Just n => Just n
