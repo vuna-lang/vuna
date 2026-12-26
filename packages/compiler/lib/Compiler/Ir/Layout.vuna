@@ -59,6 +59,8 @@ export data IrValueClass(..) : Type where
   IrVRef : IrValueClass
   IrVArrow : IrValueClass
   IrVBoxed : IrValueClass
+  -- | 纯枚举族：非空且所有构造子零字段，值按立即数 tag 表示。
+  IrVEnum : IrValueClass
   IrVVariant : IrValueClass
   IrVProduct : IrValueClass
   IrVVar : IrValueClass
@@ -330,7 +332,11 @@ irTyLayoutGo fuel decls seen ty =
     IrTyData fam args =>
       case Family.irDeclOf fam decls of
         Nothing => mkTyLayout IrVRef (IrElemFallback IrFallbackUnknownFamily)
-        Just (IrVariantDecl _ _ _) => mkTyLayout IrVVariant IrElemPtr
+        Just (IrVariantDecl _ _ ctors) =>
+          if Family.irCtorsAllNullary ctors then
+            mkTyLayout IrVEnum IrElemScalar
+          else
+            mkTyLayout IrVVariant IrElemPtr
         Just (IrUnboxedDecl _ _ fieldTy) =>
           if irSeenHas 16 (IrTyData fam args) seen then
             mkTyLayout IrVRef (IrElemFallback IrFallbackRecursive)

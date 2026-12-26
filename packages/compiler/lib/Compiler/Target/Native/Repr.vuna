@@ -44,6 +44,7 @@ export data NCls(..) : Type where
 export nClsOfKind : Kinds.IrKind -> NCls
 nClsOfKind Kinds.KInt = NClsScalar
 nClsOfKind Kinds.KBool = NClsScalar
+nClsOfKind Kinds.KEnum = NClsScalar
 nClsOfKind Kinds.KFloat = NClsPtr
 nClsOfKind Kinds.KStr = NClsPtr
 nClsOfKind Kinds.KRef = NClsPtr
