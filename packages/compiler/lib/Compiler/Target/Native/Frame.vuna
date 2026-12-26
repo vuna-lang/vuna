@@ -154,13 +154,14 @@ slotClsOf f sl = slotClsAt sl f.frKinds
 export frameBytes : Frame -> Int
 frameBytes f = nativeFrameBytes (natToInt f.frSlots)
 
--- | 回收高水位 `n` 以上的槽：释放后这些槽可以重新分配，槽表和 pinned 表同步收窄。
+-- | 把分配游标回退到 `n`：其上分配的槽可复用；帧高水位与 pinned 表保持不变（旧作用域
+--   仍靠 pinned 保护其隐式读写槽，槽表按复用重新登记）。
 export trimFrame : Nat -> Frame -> Frame
 trimFrame n f =
   let
     limit = natToInt n
     belowSlot slot = slotOf slot < limit
-  in { f | frNext = n, frKinds = filter (\p => belowSlot (firstOf p)) f.frKinds, frPinned = filter belowSlot f.frPinned, frSpills = filter (\p => belowSlot (firstOf p)) f.frSpills, frArgBinds = filter (\p => belowSlot (firstOf p)) f.frArgBinds }
+  in { f | frNext = n, frKinds = filter (\p => belowSlot (firstOf p)) f.frKinds }
 
 -- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
 export frameWithSaved : List Reg -> Frame -> Frame
