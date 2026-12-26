@@ -24,7 +24,8 @@
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.IntIndex as IntIndex
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
@@ -173,8 +174,8 @@ zipIdxFrom _ [] = []
 zipIdxFrom i (x :: rest) = (i, x) :: zipIdxFrom (i + 1) rest
 
 -- | 标签 -> 块序号（只认块首是标签的块）。
-labelMapOf : List Block -> HashMap String Int
-labelMapOf blocks = HashMap.fromList $ concatMap labelIndexOf $ zipIdxFrom 0 blocks
+labelMapOf : List Block -> NameIndex.NameIndex Int
+labelMapOf blocks = NameIndex.fromFoldable (concatMap labelIndexOf (zipIdxFrom 0 blocks))
 
 labelIndexOf : (Int, Block) -> List (String, Int)
 labelIndexOf p =
@@ -187,31 +188,31 @@ labelIndexOf p =
 -- | 全函数跳转表的目标（`IQuadLabel` 标签 → 块序号，升序去重）。
 -- `IJmpMem` 的后继取这组目标做过近似：只可能少清，不会清掉活值。
 -- 不要把它标成「无后继」——那会丢掉 arm1 的活值。
-tableTargetsOf : List Block -> HashMap String Int -> List Int
+tableTargetsOf : List Block -> NameIndex.NameIndex Int -> List Int
 tableTargetsOf blocks labels =
   foldl (\acc, b => mergeUnion acc (blockTableTargets labels b)) [] blocks
 
-blockTableTargets : HashMap String Int -> Block -> List Int
+blockTableTargets : NameIndex.NameIndex Int -> Block -> List Int
 blockTableTargets labels b =
   foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] (blkInstrs b)
 
-instrTableTarget : HashMap String Int -> Instr -> List Int
-instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (HashMap.lookup (labelString l) labels)
+instrTableTarget : NameIndex.NameIndex Int -> Instr -> List Int
+instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (NameIndex.lookup (labelString l) labels)
 instrTableTarget _ _ = []
 
 -- | 块的后继序号。
-succIndices : HashMap String Int -> List Int -> Int -> Block -> List Int
+succIndices : NameIndex.NameIndex Int -> List Int -> Int -> Block -> List Int
 succIndices labels tableSuccs i b =
   case blockLast b of
-    Just ((IOp (IJmp l))) => maybeToList (HashMap.lookup (labelString l) labels)
+    Just ((IOp (IJmp l))) => maybeToList (NameIndex.lookup (labelString l) labels)
     Just ((IOp (IJmpReg _))) => []
     Just ((IOp (IJmpMem _))) => tableSuccs
     Just (IOp IRet) => []
-    Just ((IOp (IJcc _ l))) => append (maybeToList (HashMap.lookup (labelString l) labels)) [i + 1]
+    Just ((IOp (IJcc _ l))) => append (maybeToList (NameIndex.lookup (labelString l) labels)) [i + 1]
     _ => [i + 1]
 
 -- | 有没有回边（尾递归循环 / 普通循环）：同一帧会被再次使用。
-hasBackwardEdge : List Block -> HashMap String Int -> Bool
+hasBackwardEdge : List Block -> NameIndex.NameIndex Int -> Bool
 hasBackwardEdge blocks labels =
   let
     tableSuccs = tableTargetsOf blocks labels
@@ -232,17 +233,17 @@ blockUses b = foldl (\acc, i => mergeUnion acc (instrSlotReads i)) [] (blkInstrs
 blockDefs : Block -> List Int
 blockDefs b = foldl (\acc, i => mergeUnion acc (instrSlotWrites i)) [] (blkInstrs b)
 
-succLive : HashMap String Int -> List Int -> HashMap Int (List Int) -> Int -> Block -> List Int
+succLive : NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex (List Int) -> Int -> Block -> List Int
 succLive labels tableSuccs live i b =
   foldl (
       \acc, j =>
-        case HashMap.lookup j live of
+        case IntIndex.lookup j live of
           Just s => mergeUnion acc s
           Nothing => acc
     ) [] (succIndices labels tableSuccs i b)
 
 -- | 一轮：**逆块序**重算 live_in（后向数据流逆序传播时直链一轮到底，只有回边要重扫）。
-liveStep : HashMap String Int -> List Int -> List Block -> List (List Int) -> List (List Int) -> HashMap Int (List Int) -> (HashMap Int (List Int), Bool)
+liveStep : NameIndex.NameIndex Int -> List Int -> List Block -> List (List Int) -> List (List Int) -> IntIndex.IntIndex (List Int) -> (IntIndex.IntIndex (List Int), Bool)
 liveStep labels tableSuccs blocks uses defs live =
   foldl (
       \accP, p =>
@@ -251,11 +252,11 @@ liveStep labels tableSuccs blocks uses defs live =
           b = secondOf p
           cur = firstOf accP
           newIn = mergeUnion (withDefault (atIdx i uses) []) $ mergeDiff (succLive labels tableSuccs cur i b) $ withDefault (atIdx i defs) []
-          oldIn = withDefault (HashMap.lookup i cur) []
-        in if newIn == oldIn then accP else (HashMap.insert i newIn cur, True)
+          oldIn = withDefault (IntIndex.lookup i cur) []
+        in if newIn == oldIn then accP else (IntIndex.insert i newIn cur, True)
     ) (live, False) (reverse (zipIdxFrom 0 blocks))
 
-liveFix : Int -> HashMap String Int -> List Int -> List Block -> List (List Int) -> List (List Int) -> HashMap Int (List Int) -> Maybe (HashMap Int (List Int))
+liveFix : Int -> NameIndex.NameIndex Int -> List Int -> List Block -> List (List Int) -> List (List Int) -> IntIndex.IntIndex (List Int) -> Maybe (IntIndex.IntIndex (List Int))
 liveFix fuel labels tableSuccs blocks uses defs live =
   if fuel <= 0 then
     Nothing
@@ -277,12 +278,12 @@ liveOutsAtCalls instrs =
     tableSuccs = tableTargetsOf blocks labels
     uses = map blockUses blocks
     defs = map blockDefs blocks
-    init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
+    init = IntIndex.fromFoldable (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 blocks))
   in case liveFix 64 labels tableSuccs blocks uses defs init of
        Nothing => Nothing
        Just live => Just (concatMap (blockLiveOuts labels tableSuccs live) (zipIdxFrom 0 blocks))
 
-blockLiveOuts : HashMap String Int -> List Int -> HashMap Int (List Int) -> (Int, Block) -> List (String, List Int)
+blockLiveOuts : NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex (List Int) -> (Int, Block) -> List (String, List Int)
 blockLiveOuts labels tableSuccs live p =
   let
     i = firstOf p
@@ -327,19 +328,19 @@ loopCarriedSlots instrs =
     tableSuccs = tableTargetsOf blocks labels
     uses = map blockUsesBeforeDef blocks
     defs = map blockDefs blocks
-    init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
+    init = IntIndex.fromFoldable (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 blocks))
     headers = loopHeaders blocks labels tableSuccs
   in case liveFix 64 labels tableSuccs blocks uses defs init of
     Nothing => []
     Just live =>
-      foldl (\acc, i => mergeUnion acc (withDefault (HashMap.lookup i live) [])) [] headers
+      foldl (\acc, i => mergeUnion acc (withDefault (IntIndex.lookup i live) [])) [] headers
 
-loopHeaders : List Block -> HashMap String Int -> List Int -> List Int
+loopHeaders : List Block -> NameIndex.NameIndex Int -> List Int -> List Int
 loopHeaders blocks labels tableSuccs =
   nubInts
     (concatMap (\p => backTargets labels tableSuccs (firstOf p) (secondOf p)) (zipIdxFrom 0 blocks))
 
-backTargets : HashMap String Int -> List Int -> Int -> Block -> List Int
+backTargets : NameIndex.NameIndex Int -> List Int -> Int -> Block -> List Int
 backTargets labels tableSuccs i b = filter (\j => j <= i) (succIndices labels tableSuccs i b)
 
 nubInts : List Int -> List Int
@@ -349,9 +350,9 @@ nubInts (x :: rest) = if memInt x rest then nubInts rest else x :: nubInts rest
 -- ---------------------------------------------------------------
 -- 重写：在最后一次读之后清零
 -- ---------------------------------------------------------------
-ptrMapOf : List (Slot, NCls) -> HashMap Int Bool
+ptrMapOf : List (Slot, NCls) -> IntIndex.IntIndex Bool
 ptrMapOf slotCls =
-  HashMap.fromList (map (\p => (slotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
+  IntIndex.fromFoldable (map (\p => (slotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
 
 isPtrCls : NCls -> Bool
 isPtrCls NClsScalar = False
@@ -380,7 +381,7 @@ blockHasApply b = foldl (\acc, i => if isApplyCall i then True else acc) False (
 
 -- | 从块的**末尾**往回走（`instrs` 已经 reverse），`live` 是「该指令之后活着的槽」；
 --   返回正向顺序的 `(指令, 该指令之后就死了的槽)`（逐项前插）。
-dyingPoints : HashMap Int Bool -> List Int -> List Instr -> List (Instr, List Int) -> List (Instr, List Int)
+dyingPoints : IntIndex.IntIndex Bool -> List Int -> List Instr -> List (Instr, List Int) -> List (Instr, List Int)
 dyingPoints ptr live [] acc = acc
 dyingPoints ptr live (i :: rest) acc =
   let
@@ -390,7 +391,7 @@ dyingPoints ptr live (i :: rest) acc =
     -- 清零点只能落在读这条指令读到的槽上：`before \ after` 里的槽必定来自 `reads`
     -- （来自后继的那部分在 `after` 里，不会被判为「之后不再读」）。所以只筛 `reads`，
     -- 不必逐条回扫整个活跃集合。
-    died = filter (\o => withDefault (HashMap.lookup o ptr) True && not (memInt o after)) reads
+    died = filter (\o => withDefault (IntIndex.lookup o ptr) True && not (memInt o after)) reads
   in dyingPoints ptr before rest ((i, died) :: acc)
 
 -- | 插入清零：跳过紧跟拆帧 / `ret` 的点，也跳过下一条指令就重写该槽的点。
@@ -415,14 +416,14 @@ emitClears ((i, died) :: rest) =
   in i :: append clears (emitClears rest)
 
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
-readsPtrSlot : HashMap Int Bool -> Instr -> Bool
+readsPtrSlot : IntIndex.IntIndex Bool -> Instr -> Bool
 readsPtrSlot ptr i =
-  foldl (\acc, o => acc || withDefault (HashMap.lookup o ptr) True) False (instrSlotReads i)
+  foldl (\acc, o => acc || withDefault (IntIndex.lookup o ptr) True) False (instrSlotReads i)
 
-blockReadsPtr : HashMap Int Bool -> Block -> Bool
+blockReadsPtr : IntIndex.IntIndex Bool -> Block -> Bool
 blockReadsPtr ptr b = foldl (\acc, i => acc || readsPtrSlot ptr i) False (blkInstrs b)
 
-emitBlock : HashMap Int Bool -> HashMap String Int -> List Int -> HashMap Int (List Int) -> (Int, Block) -> List Instr
+emitBlock : IntIndex.IntIndex Bool -> NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex (List Int) -> (Int, Block) -> List Instr
 emitBlock ptr labels tableSuccs live p =
   let
     i = firstOf p
@@ -523,7 +524,7 @@ clearDeadSlots frame instrs0 =
       let
         uses = map blockUses blocks
         defs = map blockDefs blocks
-        init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
+        init = IntIndex.fromFoldable (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 blocks))
       in case liveFix 64 labels tableSuccs blocks uses defs init of
         Nothing => instrs
         Just live => concatMap (emitBlock ptr labels tableSuccs live) (zipIdxFrom 0 blocks)
