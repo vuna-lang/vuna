@@ -38,6 +38,7 @@ import Compiler.Ir.Tmc
 import Compiler.Ir.Synthetic as Synthetic
 import Compiler.Ir.Simplify as Simplify
 import Compiler.Ir.FamilyShape as Layout
+import Compiler.Ir.Layout as ElemLayout
 import Compiler.Ir.Alias as Alias
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Audit
@@ -2850,7 +2851,7 @@ tmcZeroInstrs (Just ctx) =
 -- | 把刚分配的新构造子接到结果链尾：根为空时记 root；否则写进上一个末字段并记写屏障，
 --   然后把 destination 推进到新对象的末字段。
 tmcLinkInstrs : FGen -> TmcCtx -> Slot -> Int -> (List Instr, FGen)
-tmcLinkInstrs st ctx obj n =
+tmcLinkInstrs st ctx obj lastFieldOff =
   let
     lRootP = freshLabel st
     lRoot = firstOf lRootP
@@ -2875,7 +2876,7 @@ tmcLinkInstrs st ctx obj n =
         (IOp (ILabel lDone)),
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
         (IOp (IMov (OpMem $ slotMem ctx.tmcDest) (OpReg Rax))),
-        (IOp (IMov (OpReg Rax) (OpImm (8 * n)))),
+        (IOp (IMov (OpReg Rax) (OpImm lastFieldOff))),
         (IOp (IMov (OpMem $ slotMem ctx.tmcOff) (OpReg Rax)))
       ] : List Instr)
   in (ins, st2)
@@ -3413,22 +3414,24 @@ genTmcCtor fuel st ctx family ctor args =
                                internal "constructor `${ctor}` applied to the wrong number of arguments"
                              else
                                let
-                                 (allocIns, obj, st2) = genAlloc st1 (1 + n)
-                                 link = tmcLinkInstrs st2 ctx obj n
+                                 (allocIns, obj, st2) = genAlloc st1 (ElemLayout.irBoxedVariantWords n)
+                                 lastFieldOff = ElemLayout.irBoxedVariantFieldOffset (n - 1)
+                                 link = tmcLinkInstrs st2 ctx obj lastFieldOff
                                in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                                    \q =>
-                                     NOk (cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, setObjImm obj (8 * n) 0, firstOf link, firstOf q], secondOf q)
+                                     NOk (cat [pInstrs, allocIns, setObjImm obj ElemLayout.irBoxedVariantTagOffset tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, setObjImm obj lastFieldOff 0, firstOf link, firstOf q], secondOf q)
                                  )
                    Just (IrRecordDecl@{ arity = n, .. }) =>
                      if listLengthI args /= n then
                        internal "record `${family}` constructed with the wrong number of fields"
                      else
                        let
-                         (allocIns, obj, st2) = genAlloc st1 n
-                         link = tmcLinkInstrs st2 ctx obj (n - 1)
+                         (allocIns, obj, st2) = genAlloc st1 (ElemLayout.irBoxedRecordWords n)
+                         lastFieldOff = ElemLayout.irBoxedRecordFieldOffset (n - 1)
+                         link = tmcLinkInstrs st2 ctx obj lastFieldOff
                        in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                            \q =>
-                             NOk (cat [pInstrs, allocIns, storeSlotFields obj 0 pSlots, setObjImm obj (8 * (n - 1)) 0, firstOf link, firstOf q], secondOf q)
+                             NOk (cat [pInstrs, allocIns, storeSlotFields obj ElemLayout.irBoxedRecordFieldsStart pSlots, setObjImm obj lastFieldOff 0, firstOf link, firstOf q], secondOf q)
                          )
                    _ => internal "constructor `${ctor}` has no runtime family: ${family}"
           )
@@ -4296,8 +4299,8 @@ classAtLeast need cls n = if n <= 1 || cls >= need then cls else classAtLeast ne
 tailZero : Int -> Int -> List Instr
 tailZero slots payload =
   map
-    (\i => (IOp (IMov (OpMem (PtrRef PRax (8 * i))) (OpImm 0))))
-    (range slots (classOfPayload payload / 8 - 1))
+    (\i => (IOp (IMov (OpMem (PtrRef PRax (ElemLayout.irWordBytes * i))) (OpImm 0))))
+    (range slots (classOfPayload payload / ElemLayout.irWordBytes - 1))
 
 -- | 分配 `slots` 个 8 字节槽的对象；返回 (分配指令, 对象槽)。
 --   16 / 32 字节类走共享的专用叶子（`alloc16` / `alloc32`）：检查、空闲链与 bump
@@ -4308,7 +4311,7 @@ genAlloc st slots =
     slotP = freshSlot st
     obj = firstOf slotP
     st1 = secondOf slotP
-    payload = 8 * slots
+    payload = ElemLayout.irWordBytes * slots
   in case inlineAllocClass payload of
     Nothing =>
       let
@@ -4326,9 +4329,9 @@ genAlloc st slots =
       in (instrs, obj, st1)
 
 storeSlotFields : Slot -> Int -> List Slot -> List Instr
-storeSlotFields obj idx [] = []
-storeSlotFields obj idx (s :: rest) =
-  append (setObjFromSlotFresh obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
+storeSlotFields obj off [] = []
+storeSlotFields obj off (s :: rest) =
+  append (setObjFromSlotFresh obj off s) (storeSlotFields obj (off + ElemLayout.irWordBytes) rest)
 
 -- | 是否是 tag 0 且无字段的构造子（可共用静态零对象）。
 zeroFieldTagZero : FGen -> String -> String -> Bool
@@ -4402,8 +4405,8 @@ genCtorFinish : Int -> Int -> (List Instr, List Slot, FGen) -> NRes (List Instr,
 genCtorFinish n tag p =
   let
     (pInstrs, pSlots, st) = p
-    (allocIns, obj, st2) = genAlloc st (1 + n)
-    body = cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, getLocal obj]
+    (allocIns, obj, st2) = genAlloc st (ElemLayout.irBoxedVariantWords n)
+    body = cat [pInstrs, allocIns, setObjImm obj ElemLayout.irBoxedVariantTagOffset tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, getLocal obj]
   in NOk (body, st2)
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
@@ -4420,8 +4423,8 @@ genRecordFinish : (List Instr, List Slot, FGen) -> List (Int, String) -> NRes (L
 genRecordFinish p flds =
   let
     (pInstrs, slots, st) = p
-    (allocIns, obj, st2) = genAlloc st (listLengthI flds)
-    body = cat [pInstrs, allocIns, storeSlotFields obj 0 slots, getLocal obj]
+    (allocIns, obj, st2) = genAlloc st (ElemLayout.irBoxedRecordWords (listLengthI flds))
+    body = cat [pInstrs, allocIns, storeSlotFields obj ElemLayout.irBoxedRecordFieldsStart slots, getLocal obj]
   in NOk (body, st2)
 
 genProj : Int -> FGen -> Ir -> String -> String -> NRes (List Instr, FGen)
@@ -4442,7 +4445,7 @@ genProjFinish p idx =
   let
     slotP = freshSlot (secondOf p)
     slot = firstOf slotP
-    body = cat [firstOf p, setLocal slot, getObjField slot (8 * idx)]
+    body = cat [firstOf p, setLocal slot, getObjField slot (ElemLayout.irBoxedRecordFieldOffset idx)]
   in NOk (body, secondOf slotP)
 
 -- | record 更新：分配新对象；逐字段写（被改字段求新值，其余从旧对象复制）。
@@ -4464,7 +4467,7 @@ genRecUpdStart fuel baseInstrs st flds fields =
     let
       baseP = freshSlot st
       baseSlot = firstOf baseP
-      (allocIns, obj, st2) = genAlloc (secondOf baseP) (listLengthI flds)
+      (allocIns, obj, st2) = genAlloc (secondOf baseP) (ElemLayout.irBoxedRecordWords (listLengthI flds))
     in nbind (genUpdFields (fuel - 1) st2 baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, allocIns, firstOf q, getLocal obj], secondOf q))
 
 genUpdFields : Int -> FGen -> Slot -> Slot -> Int -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
@@ -4482,13 +4485,13 @@ genUpdFields fuel st baseSlot obj idx flds fields =
                   let
                     valP = freshSlot (secondOf p)
                     val = firstOf valP
-                  in nbind (genUpdFields (fuel - 1) (secondOf valP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [firstOf p, setLocal val, setObjFromSlot obj (8 * idx) val, firstOf q], secondOf q))
+                  in nbind (genUpdFields (fuel - 1) (secondOf valP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [firstOf p, setLocal val, setObjFromSlot obj (ElemLayout.irBoxedRecordFieldOffset idx) val, firstOf q], secondOf q))
               )
           Nothing =>
             let
               srcP = freshSlot st
               src = firstOf srcP
-            in nbind (genUpdFields (fuel - 1) (secondOf srcP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [getObjField baseSlot (8 * idx), setLocal src, setObjFromSlot obj (8 * idx) src, firstOf q], secondOf q))
+            in nbind (genUpdFields (fuel - 1) (secondOf srcP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [getObjField baseSlot (ElemLayout.irBoxedRecordFieldOffset idx), setLocal src, setObjFromSlot obj (ElemLayout.irBoxedRecordFieldOffset idx) src, firstOf q], secondOf q))
 
 lookupFieldIr : String -> List (String, Ir) -> Maybe Ir
 lookupFieldIr _ [] = Nothing
@@ -4601,7 +4604,7 @@ genVariantAlts fuel st isTail sc ctors alts =
       else
         append
           (getLocal sc)
-          (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0))))] (storeSlot tagSlot))
+          (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx ElemLayout.irBoxedVariantTagOffset))))] (storeSlot tagSlot))
   in case variantDenseArms ctors alts of
     Just arms =>
       nbind
@@ -4727,19 +4730,19 @@ genVariantArm fuel st isTail sc alt =
     internal "native codegen fuel exhausted"
   else
     nbind
-      (bindFields (irAltBodyOf alt) st sc 1 $ runtimeBinders $ irAltBindersOf alt)
+      (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedVariantFieldsStart $ runtimeBinders $ irAltBindersOf alt)
       (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 bindFields : Ir -> FGen -> Slot -> Int -> List IrBinder -> NRes (List Instr, FGen)
 bindFields _ st _ _ [] = NOk ([], st)
-bindFields body st sc idx (b :: rest) =
+bindFields body st sc off (b :: rest) =
   let
     slotP = freshSlot st
     slot = firstOf slotP
     fallback = if scalarUseOf st (binderIdOf b) body then Just NClsScalar else Nothing
   in nbind
-    (bindFields body (pushBinderCls b slot (binderCls st fallback b) (secondOf slotP)) sc (idx + 1) rest)
-    (\q => NOk (cat [getObjField sc (8 * idx), setLocal slot, firstOf q], secondOf q))
+    (bindFields body (pushBinderCls b slot (binderCls st fallback b) (secondOf slotP)) sc (off + ElemLayout.irWordBytes) rest)
+    (\q => NOk (cat [getObjField sc off, setLocal slot, firstOf q], secondOf q))
 
 -- | record 分支只有一个（按字段序绑定）；catch-all 兜底。
 genRecordAlts : Int -> FGen -> Bool -> Slot -> List IrAlt -> NRes (List Instr, FGen)
@@ -4752,7 +4755,7 @@ genRecordAlts fuel st isTail sc alts =
       alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc Nothing alts
-          Just _ => nbind (bindFields (irAltBodyOf alt) st sc 0 $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Slot -> Maybe Slot -> NRes (List Instr, FGen)
 genNatArm _ st _ Nothing _ _ _ = NOk ([], st)
@@ -6295,7 +6298,7 @@ bridgeFn name slots body =
     nativeRuntimeModule
 
 nlistCellBytes : NListDesc -> Int
-nlistCellBytes d = 8 * (1 + d.nlMaxArity)
+nlistCellBytes d = ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords d.nlMaxArity
 
 -- | `getArgs`：`argv[1..argc-1]` -> `List String`（从后往前构造 cons；不含 argv[0]）。
 getArgsFn : NListDesc -> NativeFunc
@@ -6593,20 +6596,20 @@ nhZeroCtorInstrs tag destSlot =
     [(IOp (ILea Rax zeroCtorLabel)), nhStore destSlot (OpReg Rax)]
   else
     [
-      (IOp (IMov (OpReg Rdi) (OpImm 8))),
+      (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 0)))),
       ICall (nativeRtLabel "alloc"),
-      (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm tag))),
+      (IOp (IMov (OpMem (PtrRef PRax ElemLayout.irBoxedVariantTagOffset)) (OpImm tag))),
       nhStore destSlot (OpReg Rax)
     ]
 
 nhDataCtorInstrs : Int -> Nat -> Nat -> Nat -> List Instr
 nhDataCtorInstrs tag paySlot destSlot payloadRegSlot =
   [
-    (IOp (IMov (OpReg Rdi) (OpImm 16))),
+    (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 1)))),
     ICall (nativeRtLabel "alloc"),
-    (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm tag))),
+    (IOp (IMov (OpMem (PtrRef PRax ElemLayout.irBoxedVariantTagOffset)) (OpImm tag))),
     nhLoadTo Rcx payloadRegSlot,
-    (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))),
+    (IOp (IMov (OpMem (PtrRef PRax (ElemLayout.irBoxedVariantFieldOffset 0))) (OpReg Rcx))),
     nhStore destSlot (OpReg Rax)
   ]
 
