@@ -16,6 +16,7 @@ record SelectorRecord where
   srName : String
   srParams : List RecordParam
   srFields : List FieldDecl
+  srFieldSet : NameSet.NameSet
   srClaim : Bool
   srLinear : Bool
   srRef : NodeRef
@@ -64,7 +65,7 @@ selectorRecords (d :: rest) =
       case form of
         FamilyRecord fields =>
           (::)
-            (SelectorRecord name params fields (memName selectorDerivingName derivings) lin ref)
+            (SelectorRecord name params fields (NameSet.fromFoldable (fieldNamesOf fields)) (NameSet.member selectorDerivingName (NameSet.fromFoldable derivings)) lin ref)
             (selectorRecords rest)
         FamilyVariants _ _ _ => selectorRecords rest
     _ => selectorRecords rest
@@ -78,7 +79,7 @@ checkDataSelectors (d :: rest) =
       case form of
         FamilyRecord _ => checkDataSelectors rest
         FamilyVariants _ _ _ =>
-          if memName selectorDerivingName derivings then
+          if NameSet.member selectorDerivingName (NameSet.fromFoldable derivings) then
             rnAt1 (nodeRefSpan ref) (SelectorNotRecord name) name
           else
             checkDataSelectors rest
@@ -114,7 +115,7 @@ ctorNames (c :: rest) = c.ctorName :: ctorNames rest
 fieldOwnerCount : List SelectorRecord -> String -> Int
 fieldOwnerCount [] fieldName = 0
 fieldOwnerCount (r :: rest) fieldName =
-  if memName fieldName (recordFieldNames r) then
+  if NameSet.member fieldName r.srFieldSet then
     1 + fieldOwnerCount rest fieldName
   else
     fieldOwnerCount rest fieldName
@@ -122,7 +123,7 @@ fieldOwnerCount (r :: rest) fieldName =
 fieldClaimCount : List SelectorRecord -> String -> Int
 fieldClaimCount [] fieldName = 0
 fieldClaimCount (r :: rest) fieldName =
-  if r.srClaim && memName fieldName (recordFieldNames r) then
+  if r.srClaim && NameSet.member fieldName r.srFieldSet then
     1 + fieldClaimCount rest fieldName
   else
     fieldClaimCount rest fieldName
@@ -140,7 +141,7 @@ ownersText recs fieldName = joinWithComma (ownersOf recs fieldName)
 ownersOf : List SelectorRecord -> String -> List String
 ownersOf [] fieldName = []
 ownersOf (r :: rest) fieldName =
-  if memName fieldName (recordFieldNames r) then
+  if NameSet.member fieldName r.srFieldSet then
     r.srName :: ownersOf rest fieldName
   else
     ownersOf rest fieldName
@@ -208,7 +209,7 @@ selectorSigType : SelectorRecord -> FieldDecl -> Expr
 selectorSigType r f =
   let
     prev = fieldNamesBefore f.fieldName r.srFields
-    body = substFieldRefs prev [] f.fieldType
+    body = substFieldRefs (NameSet.fromFoldable prev) NameSet.empty f.fieldType
   in paramPis r.srParams f.fieldRef (EArrow@{ name = "p", implicit = False, qty = Nothing, row = Nothing, dom = (recordTypeExpr r), cod = body, ref = f.fieldRef })
 
 fieldNamesBefore : String -> List FieldDecl -> List String
@@ -216,17 +217,17 @@ fieldNamesBefore name [] = []
 fieldNamesBefore name (f :: rest) =
   if f.fieldName == name then [] else f.fieldName :: fieldNamesBefore name rest
 
-substFieldRefs : List String -> List String -> Expr -> Expr
+substFieldRefs : NameSet.NameSet -> NameSet.NameSet -> Expr -> Expr
 substFieldRefs prev bound e =
   case e of
     EVar name sp =>
-      if memName name prev && not (memName name bound) then
+      if NameSet.member name prev && not (NameSet.member name bound) then
         EVar "p.${name}" sp
       else EVar name sp
     EInt n sp => EInt n sp
     EStr s sp => EStr s sp
     EFloat raw sp => EFloat raw sp
-    ELam ps body sp => ELam ps (substFieldRefs prev (append (map firstOf ps) bound) body) sp
+    ELam ps body sp => ELam ps (substFieldRefs prev (NameSet.append (NameSet.fromFoldable (map firstOf ps)) bound) body) sp
     EApp fn args sp => EApp (substFieldRefs prev bound fn) (map (substFieldRefs prev bound) args) sp
     EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } =>
       EArrow@{
@@ -237,7 +238,7 @@ substFieldRefs prev bound e =
            Nothing => Nothing
            Just r => Just (substFieldRefs prev bound r)),
         dom = (substFieldRefs prev bound dom),
-        cod = (substFieldRefs prev (name :: bound) cod),
+        cod = (substFieldRefs prev (NameSet.insert name bound) cod),
         ref = sp
       }
     ECtorFieldGroup fields cod sp =>

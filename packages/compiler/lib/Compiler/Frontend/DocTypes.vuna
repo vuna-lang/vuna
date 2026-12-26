@@ -7,6 +7,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameIndex as NameIndex
 
 -- | 一个已识别的 docstring 块及其源码位置；正文已剥掉标记与公共缩进。
 --
@@ -26,16 +27,13 @@ export record DocTable(..) where
   -- | 模块 docstring（文件顶部、首个 import/声明之前的列 1 doc block）；空串表示没有。
   docTableModuleDoc : String
   -- | 顶层名 -> docstring；没有 doc 的名字不出现。
-  docTableDecls : List (String, String)
+  docTableDecls : NameIndex.NameIndex String
   -- | `父名<TAB>成员名` -> docstring；没有 doc 的成员不出现。
-  docTableMembers : List (String, String)
+  docTableMembers : NameIndex.NameIndex String
 
 -- | 查顶层声明的 docstring；没有 doc 时返回空串（调用方按空串跳过渲染）。
 export docForDecl : DocTable -> String -> String
-docForDecl table name = lookupPair name (docTableDecls table)
-
-
--- | 内部：在 `(键, 值)` 表里取第一个匹配键的值；没有匹配时为空串。
-lookupPair : String -> List (String, String) -> String
-lookupPair key [] = ""
-lookupPair key ((k, v) :: rest) = if k == key then v else lookupPair key rest
+docForDecl table name =
+  case NameIndex.lookup name (docTableDecls table) of
+    Just doc => doc
+    Nothing => ""

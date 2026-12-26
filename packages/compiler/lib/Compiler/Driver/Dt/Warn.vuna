@@ -111,7 +111,7 @@ packageDefsOf pkg mods defs =
   in filter (\d => NameSet.member (prefixOfName (dtDefName d)) ownSet) defs
 
 -- | 本包 `[export]` 的模块面；`Nothing` = 没有导出表（等于全部模块对外）。
-pkgExportedModulesOf : PackageContext -> Maybe (List String)
+pkgExportedModulesOf : PackageContext -> Maybe NameSet.NameSet
 pkgExportedModulesOf ctx =
   case rootOfName (contextPackageName ctx) (contextRoots ctx) of
     Nothing => Nothing
@@ -122,11 +122,10 @@ pkgExportedModulesOf ctx =
 pkgExportedNamesOf : PackageContext -> List Module -> List String
 pkgExportedNamesOf ctx mods =
   let
-    publicMods =
+    publicSet =
       case pkgExportedModulesOf ctx of
-        Nothing => map moduleNameOf mods
+        Nothing => NameSet.fromFoldable (map moduleNameOf mods)
         Just names => names
-    publicSet = NameSet.fromFoldable publicMods
     entries =
       concatMap moduleExportsOf (filter (\m => NameSet.member (moduleNameOf m) publicSet) mods)
   in map exportTargetName entries

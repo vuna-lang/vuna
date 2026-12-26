@@ -810,10 +810,10 @@ exportedDepModsOf ctx p mods =
     inPkg = filter (pkgEq p) mods
   in case rootExportsOf p (contextAllRoots ctx) of
     Nothing => inPkg
-    Just names => filter (nameExportedBy (NameSet.fromFoldable names)) inPkg
+    Just names => filter (nameExportedBy names) inPkg
 
 -- 包 p 的 `[export]` 名单；找不到 root ⇒ `Nothing`（不限制导出，等价于「全部模块」）。
-rootExportsOf : String -> List Root -> Maybe (List String)
+rootExportsOf : String -> List Root -> Maybe NameSet.NameSet
 rootExportsOf _ [] = Nothing
 rootExportsOf p (r :: rest) = if rootName r == p then r.rootExports else rootExportsOf p rest
 

@@ -20,6 +20,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Toml
 import Compiler.Frontend.Name
 import Compiler.Common.ErrorCatalog.Package
@@ -711,18 +712,18 @@ validateDependency path (Dependency alias source hashArg identityArg) =
               Nothing => pkgPath1 path (MissingHash alias) alias
               Just _h => if u == "" then pkgPath1 path (DependencySourceMissing alias) alias else checkHashForm path alias hashArg
 
-validateDepsSeen : String -> List String -> List Dependency -> Check Int
+validateDepsSeen : String -> NameSet.NameSet -> List Dependency -> Check Int
 validateDepsSeen path seen [] = OkC 0
 validateDepsSeen path seen (dep :: rest) =
-  if memName (depAliasOf dep) seen then
+  if NameSet.member (depAliasOf dep) seen then
     pkgPath1 path (DuplicateDependency (depAliasOf dep)) (depAliasOf dep)
   else
     case validateDependency path dep of
       ErrC e => ErrC e
-      OkC _ok => validateDepsSeen path (depAliasOf dep :: seen) rest
+      OkC _ok => validateDepsSeen path (NameSet.insert (depAliasOf dep) seen) rest
 
 validateDependencies : String -> List Dependency -> Check Int
-validateDependencies path deps = validateDepsSeen path [] deps
+validateDependencies path deps = validateDepsSeen path NameSet.empty deps
 
 isOverrideRoleName : String -> Bool
 isOverrideRoleName name = name == "prelude" || name == "base" || name == "test"
@@ -735,10 +736,10 @@ validateOverrideRoleNames path (dep :: rest) =
   else
     pkgPath1 path (OverrideUnknownRole (depAliasOf dep)) (depAliasOf dep)
 
-overrideRoleMissing : List String -> List String -> List String
+overrideRoleMissing : NameSet.NameSet -> List String -> List String
 overrideRoleMissing have [] = []
 overrideRoleMissing have (name :: rest) =
-  if memName name have then overrideRoleMissing have rest else name :: overrideRoleMissing have rest
+  if NameSet.member name have then overrideRoleMissing have rest else name :: overrideRoleMissing have rest
 
 validateOverrideDependencies : String -> List Dependency -> Check Int
 validateOverrideDependencies path [] = OkC 0
@@ -751,7 +752,7 @@ validateOverrideDependencies path deps =
         OkC _ =>
           let
             have = map depAliasOf deps
-            missing = overrideRoleMissing have ["prelude", "base", "test"]
+            missing = overrideRoleMissing (NameSet.fromFoldable have) ["prelude", "base", "test"]
           in if missing == ([] : List String) then OkC 0 else pkgPath1 path (OverrideIncomplete (join ", " missing)) (join ", " missing)
 
 -- ---------------------------------------------------------------- 构造

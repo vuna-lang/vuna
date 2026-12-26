@@ -16,6 +16,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 
 -- ---------------------------------------------------------------
@@ -614,13 +615,13 @@ mapDeclsWith f (d :: rest) =
 -- | 带 binder 作用域的重写：子节点按 `scopedExprChildren` 的规则拿到扩展后的 scope。
 -- `ELet` / `EDo` 的顺序绑定无法由静态表表达，**调用方必须先处理**；走到这里说明
 -- pass 漏了钩子，按内部错误报出（不静默按同一 scope 下降）。
-export mapScopedExpr : (List String -> Expr -> Check Expr) -> List String -> Expr -> Check Expr
+export mapScopedExpr : (NameSet.NameSet -> Expr -> Check Expr) -> NameSet.NameSet -> Expr -> Check Expr
 mapScopedExpr f scope (EVar name sp) = OkC (EVar name sp)
 mapScopedExpr f scope (EInt n sp) = OkC (EInt n sp)
 mapScopedExpr f scope (EStr s sp) = OkC (EStr s sp)
 mapScopedExpr f scope (EFloat raw sp) = OkC (EFloat raw sp)
 mapScopedExpr f scope (ELam params body sp) =
-  Compiler.Common.Check.bind (f (append (map firstOf params) scope) body) (\b => OkC (ELam params b sp))
+  Compiler.Common.Check.bind (f (NameSet.append (NameSet.fromFoldable (map firstOf params)) scope) body) (\b => OkC (ELam params b sp))
 mapScopedExpr f scope (EApp fn args sp) =
   Compiler.Common.Check.bind
     (f scope fn)
@@ -628,7 +629,7 @@ mapScopedExpr f scope (EApp fn args sp) =
 mapScopedExpr f scope (EArrow@{ name, implicit, qty, row, dom, cod, ref = sp }) =
   Compiler.Common.Check.bind
     (f scope dom)
-    (\dom2 => Compiler.Common.Check.bind (mapMaybeExpr (f (name :: scope)) row) (\row2 => Compiler.Common.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = dom2, cod = cod2, ref = sp }))))
+    (\dom2 => Compiler.Common.Check.bind (mapMaybeExpr (f (NameSet.insert name scope)) row) (\row2 => Compiler.Common.Check.bind (f (NameSet.insert name scope) cod) (\cod2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = dom2, cod = cod2, ref = sp }))))
 mapScopedExpr f scope (ECtorFieldGroup fields cod sp) =
   mapScopedCtorFieldGroup f scope fields cod sp
 mapScopedExpr f scope (ECase scrut alts sp) =
@@ -656,45 +657,45 @@ mapScopedExpr f scope (EListLit elems sp) =
 mapScopedExpr f scope (ELet@{ .. }) = icInternal "mapScopedExpr: caller must handle ELet"
 mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle EDo"
 
-mapScopedCtorFieldGroup : (List String -> Expr -> Check Expr) -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+mapScopedCtorFieldGroup : (NameSet.NameSet -> Expr -> Check Expr) -> NameSet.NameSet -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
 mapScopedCtorFieldGroup f scope fields cod sp =
   Compiler.Common.Check.bind (mapScopedCtorFieldTypes f scope fields) (\parsed =>
     case parsed of
       (fields2, scope2) => Compiler.Common.Check.bind (f scope2 cod) (\cod2 => OkC (ECtorFieldGroup fields2 cod2 sp)))
 
-mapScopedCtorFieldTypes : (List String -> Expr -> Check Expr) -> List String -> List (String, Expr) -> Check (List (String, Expr), List String)
+mapScopedCtorFieldTypes : (NameSet.NameSet -> Expr -> Check Expr) -> NameSet.NameSet -> List (String, Expr) -> Check (List (String, Expr), NameSet.NameSet)
 mapScopedCtorFieldTypes _ scope [] = OkC ([], scope)
 mapScopedCtorFieldTypes f scope ((name, ty) :: rest) =
-  Compiler.Common.Check.bind (f scope ty) (\ty2 => Compiler.Common.Check.bind (mapScopedCtorFieldTypes f (name :: scope) rest) (\parsed =>
+  Compiler.Common.Check.bind (f scope ty) (\ty2 => Compiler.Common.Check.bind (mapScopedCtorFieldTypes f (NameSet.insert name scope) rest) (\parsed =>
     case parsed of
       (rest2, scope2) => OkC ((name, ty2) :: rest2, scope2)))
 
 -- | 同 `mapScopedExpr`，但 `case` 分支的模式交给 `pf` 解析（返回解析后的模式与
 -- 引入的 binder）。`ELet` / `EDo` 仍由 pass 自己处理。
-export mapScopedExprPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> Expr -> Check Expr
+export mapScopedExprPat : (NameSet.NameSet -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> NameSet.NameSet -> Expr -> Check Expr
 mapScopedExprPat f pf scope (ECase scrut alts sp) =
   Compiler.Common.Check.bind
     (f scope scrut)
     (\scrut2 => Compiler.Common.Check.bind (mapScopedAltsPat f pf scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
 mapScopedExprPat f pf scope e = mapScopedExpr f scope e
 
-mapScopedAltsPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> List Alt -> Check (List Alt)
+mapScopedAltsPat : (NameSet.NameSet -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> NameSet.NameSet -> List Alt -> Check (List Alt)
 mapScopedAltsPat _ _ _ [] = OkC []
 mapScopedAltsPat f pf scope (a :: rest) =
   Compiler.Common.Check.bind (pf a.altPat) (
       \p =>
         case p of
-          (pat2, bound) => Compiler.Common.Check.bind (f (append bound scope) a.altBody) (\body2 => Compiler.Common.Check.bind (mapScopedAltsPat f pf scope rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
+          (pat2, bound) => Compiler.Common.Check.bind (f (NameSet.append (NameSet.fromFoldable bound) scope) a.altBody) (\body2 => Compiler.Common.Check.bind (mapScopedAltsPat f pf scope rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
     )
 
-mapScopedExprList : (List String -> Expr -> Check Expr) -> List String -> List Expr -> Check (List Expr)
+mapScopedExprList : (NameSet.NameSet -> Expr -> Check Expr) -> NameSet.NameSet -> List Expr -> Check (List Expr)
 mapScopedExprList f scope es = mapExprList (f scope) es
 
-mapScopedAlts : (List String -> Expr -> Check Expr) -> List String -> List Alt -> Check (List Alt)
+mapScopedAlts : (NameSet.NameSet -> Expr -> Check Expr) -> NameSet.NameSet -> List Alt -> Check (List Alt)
 mapScopedAlts _ _ [] = OkC []
 mapScopedAlts f scope (a :: rest) =
   Compiler.Common.Check.bind
-    (f (append (patBinders a.altPat) scope) a.altBody)
+    (f (NameSet.append (NameSet.fromFoldable (patBinders a.altPat)) scope) a.altBody)
     (\body2 => Compiler.Common.Check.bind (mapScopedAlts f scope rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
 
 -- ---------------------------------------------------------------

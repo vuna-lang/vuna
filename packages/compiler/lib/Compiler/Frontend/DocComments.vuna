@@ -14,6 +14,8 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.IntSet as IntSet
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Lexer
 import Compiler.Frontend.DocTypes
@@ -284,7 +286,7 @@ dropLeadingSpacesChars n chars =
 -- | 关联结果：已被占用的目标下标、顶层 doc 表与成员 doc 表。
 record Assign where
   -- | 已被 doc block 占用的目标下标，保证一个目标只收一份 doc。
-  assignUsed : List Int
+  assignUsed : IntSet.IntSet
   -- | 顶层名 -> docstring。
   assignDecls : List (String, String)
   -- | `父名<TAB>成员名` -> docstring。
@@ -292,7 +294,7 @@ record Assign where
 
 -- | 内部：逐块做前置关联，返回累积结果。
 assignBlocks : List Comment -> List (Int, DocTarget) -> List DocBlock -> Assign
-assignBlocks comments targets blocks = assignBlocksGo comments targets blocks (Assign [] [] [])
+assignBlocks comments targets blocks = assignBlocksGo comments targets blocks (Assign IntSet.empty [] [])
 
 -- | 内部：前置关联主循环；成员键是 `父名<TAB>成员名`。
 assignBlocksGo : List Comment -> List (Int, DocTarget) -> List DocBlock -> Assign -> Assign
@@ -318,13 +320,13 @@ assignBlocksGo comments targets (b :: rest) acc =
         comments
         targets
         rest
-        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
+        (Assign (IntSet.insert idx acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
 
 -- | 内部：为该块选第一个合格的前置目标（行号更大、同列、行距不超过 2、中间无其他注释），已占用的目标跳过。
-pickTarget : List Comment -> List (Int, DocTarget) -> List Int -> DocBlock -> Maybe (Int, DocTarget)
+pickTarget : List Comment -> List (Int, DocTarget) -> IntSet.IntSet -> DocBlock -> Maybe (Int, DocTarget)
 pickTarget comments [] used b = Nothing
 pickTarget comments ((idx, t) :: rest) used b =
-  if memInt idx used then
+  if IntSet.member idx used then
     pickTarget comments rest used b
   else if targetLine t > b.docBlockEndLine && targetCol t == b.docBlockCol && targetLine t - b.docBlockEndLine <= 2 && not (commentStartsBetween comments b.docBlockEndLine (targetLine t)) then
     Just (idx, t)
@@ -360,17 +362,17 @@ assignTrailBlocksGo comments targets (b :: rest) acc =
         comments
         targets
         rest
-        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
+        (Assign (IntSet.insert idx acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
 
 -- | 内部：选最近的合格尾随目标（同一行、列在目标右侧）。
-pickTrailTarget : List Comment -> List (Int, DocTarget) -> List Int -> DocBlock -> Maybe (Int, DocTarget)
+pickTrailTarget : List Comment -> List (Int, DocTarget) -> IntSet.IntSet -> DocBlock -> Maybe (Int, DocTarget)
 pickTrailTarget _comments targets used b = pickTrailTargetGo used b targets Nothing
 
 -- | 内部：`pickTrailTarget` 的扫描实现，`best` 保存当前最近的目标。
-pickTrailTargetGo : List Int -> DocBlock -> List (Int, DocTarget) -> Maybe (Int, DocTarget) -> Maybe (Int, DocTarget)
+pickTrailTargetGo : IntSet.IntSet -> DocBlock -> List (Int, DocTarget) -> Maybe (Int, DocTarget) -> Maybe (Int, DocTarget)
 pickTrailTargetGo used b [] best = best
 pickTrailTargetGo used b ((idx, t) :: rest) best =
-  if memInt idx used then
+  if IntSet.member idx used then
     pickTrailTargetGo used b rest best
   else if not (trailAdjacent b t) then
     pickTrailTargetGo used b rest best
@@ -395,11 +397,6 @@ targetAfter t bt =
 -- 会静默改变文档归属。
 trailAdjacent : DocBlock -> DocTarget -> Bool
 trailAdjacent b t = targetLine t == b.docBlockStartLine && targetCol t < b.docBlockCol
-
--- | 内部：整数列表的成员判断。
-memInt : Int -> List Int -> Bool
-memInt n [] = False
-memInt n (x :: rest) = if x == n then True else memInt n rest
 
 -- | 内部：两个行号之间（不含两端）是否有注释起始行；普通注释也阻断关联。
 commentStartsBetween : List Comment -> Int -> Int -> Bool
@@ -512,8 +509,8 @@ docTableOf sf comments =
     assigned2 = assignTrailBlocks comments targets trailBlocks assigned
   in DocTable
     moduleDoc
-    (reverse assigned2.assignDecls)
-    (reverse assigned2.assignMembers)
+    (NameIndex.fromFoldable (reverse assigned2.assignDecls))
+    (NameIndex.fromFoldable (reverse assigned2.assignMembers))
 
 -- | 内部：给目标表编号，供 `assignUsed` 标记已占用目标。
 indexTargets : List DocTarget -> Int -> List (Int, DocTarget) -> List (Int, DocTarget)

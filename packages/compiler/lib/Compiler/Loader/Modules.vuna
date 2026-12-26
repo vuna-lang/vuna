@@ -488,25 +488,35 @@ moduleExportIdxOpt tbl name =
 export openIndicesOf : ModuleIndex -> List String -> List (String, Maybe (NameIndex.NameIndex (List ExportEntry)))
 openIndicesOf tbl names = map (\n => (n, moduleExportIdxOpt tbl n)) names
 
--- 按命名空间查公开名：kinds 是允许的 kind 列表（val / ctor / type）。
-lookupExport : List String -> String -> List ExportEntry -> Maybe ExportEntry
+-- 导出 kind 集合（闭合小表，只在导出表查询里使用）。
+valCtorKinds : NameSet.NameSet
+valCtorKinds = NameSet.insert "ctor" (NameSet.insert "val" NameSet.empty)
+
+typeKinds : NameSet.NameSet
+typeKinds = NameSet.insert "type" NameSet.empty
+
+moduleKinds : NameSet.NameSet
+moduleKinds = NameSet.insert "module" NameSet.empty
+
+-- 按命名空间查公开名：kinds 是允许的 kind 集合（val / ctor / type）。
+lookupExport : NameSet.NameSet -> String -> List ExportEntry -> Maybe ExportEntry
 lookupExport kinds name [] = Nothing
 lookupExport kinds name (e :: rest) =
-  if memName e.kind kinds && e.public == name then Just e else lookupExport kinds name rest
+  if NameSet.member e.kind kinds && e.public == name then Just e else lookupExport kinds name rest
 
 
 -- | 同名值/构造子条目的全部候选（重导出后可能来自不同 target）。
 export findExportValues : List ExportEntry -> String -> List ExportEntry
-findExportValues entries name = filterKinds ["val", "ctor"] name entries
+findExportValues entries name = filterKinds valCtorKinds name entries
 
 export findExportTypes : List ExportEntry -> String -> List ExportEntry
-findExportTypes entries name = filterKinds ["type"] name entries
+findExportTypes entries name = filterKinds typeKinds name entries
 
 
-filterKinds : List String -> String -> List ExportEntry -> List ExportEntry
+filterKinds : NameSet.NameSet -> String -> List ExportEntry -> List ExportEntry
 filterKinds kinds name [] = []
 filterKinds kinds name (e :: rest) =
-  if memName e.kind kinds && e.public == name then
+  if NameSet.member e.kind kinds && e.public == name then
     (::) e (filterKinds kinds name rest)
   else
     filterKinds kinds name rest
@@ -526,21 +536,21 @@ filterCtors name (e :: rest) =
     filterCtors name rest
 
 export findExportType : List ExportEntry -> String -> Maybe ExportEntry
-findExportType entries name = lookupExport ["type"] name entries
+findExportType entries name = lookupExport typeKinds name entries
 
 -- | `export module` 命名空间路径条目（kind = "module"，public 是路径文本）。
 export findExportModule : List ExportEntry -> String -> Maybe ExportEntry
-findExportModule entries name = lookupExport ["module"] name entries
+findExportModule entries name = lookupExport moduleKinds name entries
 
 export findExportModuleIn : NameIndex.NameIndex (List ExportEntry) -> String -> Maybe ExportEntry
-findExportModuleIn idx name = lookupExport ["module"] name (entriesByName name idx)
+findExportModuleIn idx name = lookupExport moduleKinds name (entriesByName name idx)
 
 
 export findExportValuesIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
-findExportValuesIn idx name = filterKinds ["val", "ctor"] name (entriesByName name idx)
+findExportValuesIn idx name = filterKinds valCtorKinds name (entriesByName name idx)
 
 export findExportTypesIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
-findExportTypesIn idx name = filterKinds ["type"] name (entriesByName name idx)
+findExportTypesIn idx name = filterKinds typeKinds name (entriesByName name idx)
 
 
 export findExportCtorsIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
@@ -607,7 +617,7 @@ rootAllows importerPkg root name =
   else
     case root.rootExports of
       Nothing => True
-      Just mods => rootName root == importerPkg || memName name mods
+      Just mods => rootName root == importerPkg || NameSet.member name mods
 
 -- | 按包名查 root（`Nothing` = 没有该包的 root）。`Compile` 与 `Dt` 都从这里取。
 export rootOfName : String -> List Root -> Maybe Root

@@ -12,6 +12,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Cst
@@ -56,35 +57,35 @@ insertCall c (d :: rest) =
 
 -- | 声明里出现的宏调用名（去重，源码顺序）：unused-import 用它判定
 -- 「只被宏调用用到的 import」。
-export macroCallNamesOfDecls : List Decl -> List String
-macroCallNamesOfDecls decls = foldDecls addCall [] decls
+export macroCallNamesOfDecls : List Decl -> NameSet.NameSet
+macroCallNamesOfDecls decls = foldDecls addCall NameSet.empty decls
 
-foldDecls : (List String -> Decl -> List String) -> List String -> List Decl -> List String
+foldDecls : (NameSet.NameSet -> Decl -> NameSet.NameSet) -> NameSet.NameSet -> List Decl -> NameSet.NameSet
 foldDecls _ acc [] = acc
 foldDecls f acc (d :: rest) = foldDecls f (f acc d) rest
 
-addCall : List String -> Decl -> List String
+addCall : NameSet.NameSet -> Decl -> NameSet.NameSet
 addCall acc d = foldDecl addExpr ignorePat acc d
 
-ignorePat : List String -> Pat -> List String
+ignorePat : NameSet.NameSet -> Pat -> NameSet.NameSet
 ignorePat acc _ = acc
 
-addExpr : List String -> Expr -> List String
+addExpr : NameSet.NameSet -> Expr -> NameSet.NameSet
 addExpr acc (EVar name _) = addMacroName name acc
 addExpr acc (EApp (EVar name _) _ _) = addMacroName name acc
 addExpr acc _ = acc
 
-addMacroName : String -> List String -> List String
+addMacroName : String -> NameSet.NameSet -> NameSet.NameSet
 addMacroName name acc =
   case macroNameOf name of
-    Just n => if memName n acc then acc else n :: acc
+    Just n => if NameSet.member n acc then acc else NameSet.insert n acc
     Nothing => acc
 
 -- | 宏模板体里出现的名字（去重）：unused-import 用它判定「只被模板引用的 import」。
-export macroBodyNamesOf : List MacroDecl -> List String
-macroBodyNamesOf [] = []
-macroBodyNamesOf (d :: rest) = append (foldExpr addVarName [] d.macroBody) (macroBodyNamesOf rest)
+export macroBodyNamesOf : List MacroDecl -> NameSet.NameSet
+macroBodyNamesOf [] = NameSet.empty
+macroBodyNamesOf (d :: rest) = NameSet.append (foldExpr addVarName NameSet.empty d.macroBody) (macroBodyNamesOf rest)
 
-addVarName : List String -> Expr -> List String
-addVarName acc (EVar name _) = if memName name acc then acc else name :: acc
+addVarName : NameSet.NameSet -> Expr -> NameSet.NameSet
+addVarName acc (EVar name _) = if NameSet.member name acc then acc else NameSet.insert name acc
 addVarName acc _ = acc
