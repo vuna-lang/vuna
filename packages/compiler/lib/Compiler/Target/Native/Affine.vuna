@@ -14,7 +14,7 @@
 -- 边界：只 import Base 与 `Compiler.Ir.{Analysis,Model,Synthetic}`；不改 ABI。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -368,10 +368,10 @@ dedupeBinders (b :: rest) = if memBinder b rest then dedupeBinders rest else b :
 export foldAffineDefs : List IrDef -> (List IrDef, List String)
 foldAffineDefs defs =
   let
-    nameSet = HashMap.ofNames (map irDefName defs)
+    nameSet = NameSet.fromFoldable (map irDefName defs)
   in foldAffineGo nameSet defs 0 [] []
 
-foldAffineGo : HashMap String Bool -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
+foldAffineGo : NameSet.NameSet -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
 foldAffineGo _ [] _ out names = (reverse out, names)
 foldAffineGo nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard = guard, span })) :: rest) n out names =
   let
@@ -383,7 +383,7 @@ foldAffineGo nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard 
        let
          params = runtimeBindersOf bs
          newName = name ++ "$acc"
-       in if HashMap.member newName nameSet || length params /= arity || not (allIntParams params) then
+       in if NameSet.member newName nameSet || length params /= arity || not (allIntParams params) then
          if name == "loop$sumfast" then
            foldAffineGo
              nameSet
@@ -567,10 +567,10 @@ nthBinder n xs =
 export foldNatSums : List IrDef -> (List IrDef, List String)
 foldNatSums defs =
   let
-    nameSet = HashMap.ofNames (map irDefName defs)
+    nameSet = NameSet.fromFoldable (map irDefName defs)
   in natGo nameSet defs [] []
 
-natGo : HashMap String Bool -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
+natGo : NameSet.NameSet -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
 natGo _ [] out names = (reverse out, names)
 natGo nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
   let
@@ -583,7 +583,7 @@ natGo nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
          params = runtimeBindersOf bs
          fastName = name ++ "$sumfast"
          slowName = name ++ "$sumslow"
-       in if HashMap.member fastName nameSet || HashMap.member slowName nameSet || length params /= arity || not (length bs == length params) then
+       in if NameSet.member fastName nameSet || NameSet.member slowName nameSet || length params /= arity || not (length bs == length params) then
          natGo nameSet rest (d :: out) names
        else
          case natSumOf name arity params inner of

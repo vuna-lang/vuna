@@ -10,7 +10,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 import Compiler.Ir.Sym
@@ -596,14 +596,14 @@ substReadReg d s x = if sameReg d x then s else x
 --   * 标签是跳转目标：别的路径跳到这里时上一条指令没执行过，`test` 必须重建标志位；
 --   * `add`/`sub` 的 OF 与 `test`（恒 0）不同，读 OF 的 `jg`/`jge`/`jl`/`jle` 不折；
 --     逻辑运算同样把 OF 清 0，四类条件都可以折。
-dropRedundantTests : HashMap String Bool -> List Instr -> List Instr
+dropRedundantTests : NameSet.NameSet -> List Instr -> List Instr
 dropRedundantTests targets [] = []
 dropRedundantTests targets (i :: rest) =
   case rest of
     ((IOp (ILabel l))) :: more =>
       case more of
         ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
-          if sameReg r1 r2 && not (HashMap.member (labelString l) targets) && flagReuseSafe cc i r1 then
+          if sameReg r1 r2 && not (NameSet.member (labelString l) targets) && flagReuseSafe cc i r1 then
             i :: (IOp (ILabel l)) :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
           else
             i :: dropRedundantTests targets rest
@@ -793,12 +793,12 @@ switchIndexOk r = not (sameReg r R11) && not (sameReg r Rsp) && not (sameReg r R
 dropUnreachable : List Instr -> List Instr
 dropUnreachable instrs = dropUnreachableGo False (jumpTargets instrs) instrs
 
-dropUnreachableGo : Bool -> HashMap String Bool -> List Instr -> List Instr
+dropUnreachableGo : Bool -> NameSet.NameSet -> List Instr -> List Instr
 dropUnreachableGo _ _ [] = []
 dropUnreachableGo dead targets (i :: rest) =
   case i of
     (IOp (ILabel l)) =>
-      if dead && not (HashMap.member (labelString l) targets) then
+      if dead && not (NameSet.member (labelString l) targets) then
         dropUnreachableGo True targets rest
       else
         i :: dropUnreachableGo False targets rest
@@ -819,14 +819,14 @@ dropUnreachableGo dead targets (i :: rest) =
 
 -- | 被引用的标签集合（`jmp` / `jcc` / `lea` / 跳转表项）。单趟左折建表：
 --   逐项「先算子结果、再判重、再取一次子结果」会把每层算两遍，标签一多就指数增长。
-jumpTargets : List Instr -> HashMap String Bool
-jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) (HashMap.ofNames []) instrs
+jumpTargets : List Instr -> NameSet.NameSet
+jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) NameSet.empty instrs
 
-addJumpTarget : Instr -> HashMap String Bool -> HashMap String Bool
-addJumpTarget ((IOp (IJmp l))) acc = HashMap.insert (labelString l) True acc
-addJumpTarget ((IOp (IJcc _ l))) acc = HashMap.insert (labelString l) True acc
-addJumpTarget ((IOp (ILea _ l))) acc = HashMap.insert l True acc
-addJumpTarget ((IOp (IQuadLabel l))) acc = HashMap.insert (labelString l) True acc
+addJumpTarget : Instr -> NameSet.NameSet -> NameSet.NameSet
+addJumpTarget ((IOp (IJmp l))) acc = NameSet.insert (labelString l) acc
+addJumpTarget ((IOp (IJcc _ l))) acc = NameSet.insert (labelString l) acc
+addJumpTarget ((IOp (ILea _ l))) acc = NameSet.insert l acc
+addJumpTarget ((IOp (IQuadLabel l))) acc = NameSet.insert (labelString l) acc
 addJumpTarget _ acc = acc
 
 immFits32 : Int -> Bool

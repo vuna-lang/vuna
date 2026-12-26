@@ -24,7 +24,7 @@
 -- 边界：只 import Base 与 `Native.{Abi,Frame,Live,Model,Repr}`；不改 ABI 与帧大小。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
@@ -81,24 +81,24 @@ instrSlotOffs _ = []
 
 -- | 槽 → 访问次数，一次遍历算好（逐候选各扫一遍 `instrs` 是 O(候选 × 指令数)，
 --   直线函数全开之后会成为 codegen 的主要开销）。
-slotScoresOf : List Instr -> HashMap Int Int
+slotScoresOf : List Instr -> IntIndex.IntIndex Int
 slotScoresOf instrs =
-  foldl (\acc, off => scoreBump acc off) (HashMap.fromList []) (concatMap instrSlotOffs instrs)
+  foldl (\acc, off => scoreBump acc off) IntIndex.empty (concatMap instrSlotOffs instrs)
 
-scoreBump : HashMap Int Int -> Int -> HashMap Int Int
+scoreBump : IntIndex.IntIndex Int -> Int -> IntIndex.IntIndex Int
 scoreBump tbl off =
-  case HashMap.lookup off tbl of
-    Just n => HashMap.insert off (n + 1) tbl
-    Nothing => HashMap.insert off 1 tbl
+  case IntIndex.lookup off tbl of
+    Just n => IntIndex.insert off (n + 1) tbl
+    Nothing => IntIndex.insert off 1 tbl
 
-slotScoreOf : HashMap Int Int -> Int -> Int
+slotScoreOf : IntIndex.IntIndex Int -> Int -> Int
 slotScoreOf tbl off =
-  case HashMap.lookup off tbl of
+  case IntIndex.lookup off tbl of
     Just n => n
     Nothing => 0
 
 -- | 前 `k` 个最常出现的槽（只收访问次数 > 0 的）。
-pickTop : Int -> List Int -> HashMap Int Int -> List Int
+pickTop : Int -> List Int -> IntIndex.IntIndex Int -> List Int
 pickTop k candidates scores =
   if k <= 0 then
     []
@@ -111,7 +111,7 @@ pickTop k candidates scores =
           score = secondOf p
         in if score <= 0 then [] else slot :: pickTop (k - 1) (withoutInt slot candidates) scores
 
-bestOf : List Int -> HashMap Int Int -> Maybe (Int, Int) -> Maybe (Int, Int)
+bestOf : List Int -> IntIndex.IntIndex Int -> Maybe (Int, Int) -> Maybe (Int, Int)
 bestOf [] _ best = best
 bestOf (s :: rest) scores best =
   let
@@ -457,9 +457,9 @@ promoteLoops frame instrs =
 -- | `mov [slot], rS … mov rD, [slot]`：槽在函数里只出现这两次（纯中转临时），直线段内
 --   又有空闲 scratch 时，把两次内存访问换成寄存器搬运。call/div/syscall 由
 --   `instrWritesReg` 判为写 scratch，自动放弃。
-slotCountOf : HashMap Int Int -> Int -> Int
+slotCountOf : IntIndex.IntIndex Int -> Int -> Int
 slotCountOf counts off =
-  case HashMap.lookup off counts of
+  case IntIndex.lookup off counts of
     Just n => n
     Nothing => 0
 
@@ -522,7 +522,7 @@ straightBetween instrs = foldl (\acc, i => acc && not (blockBoundary i)) True in
 export foldSlotRoundTrips : List Instr -> List Instr
 foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) [] (slotScoresOf instrs) instrs
 
-foldSlotFuel : Int -> List SpillSpan -> HashMap Int Int -> List Instr -> List Instr
+foldSlotFuel : Int -> List SpillSpan -> IntIndex.IntIndex Int -> List Instr -> List Instr
 foldSlotFuel fuel live counts instrs =
   if fuel <= 0 then
     instrs
@@ -532,13 +532,13 @@ foldSlotFuel fuel live counts instrs =
       Just p =>
         let
           span = secondOf p
-        in foldSlotFuel (fuel - 1) (span :: live) (HashMap.insert span.ssSlot 0 counts) (firstOf p)
+        in foldSlotFuel (fuel - 1) (span :: live) (IntIndex.insert span.ssSlot 0 counts) (firstOf p)
 
 -- | 找第一处可折叠的 `mov [slot], rS … mov rD, [slot]`；返回 Nothing 表示没有。
 --   标量槽（`NClsScalar`）的值不会是 GC 根，所以来源可以是任意寄存器；指针槽不折。
 --   `idx` 是当前指令在整段里的下标（折叠不改变指令数，所以下标跨轮稳定）。
 --   `counts` 是槽访问次数表：折叠只删掉该槽的两处访问，成功时把它清零即可，其余槽不变。
-foldSlotOnce : HashMap Int Int -> Int -> List SpillSpan -> List Instr -> Maybe (List Instr, SpillSpan)
+foldSlotOnce : IntIndex.IntIndex Int -> Int -> List SpillSpan -> List Instr -> Maybe (List Instr, SpillSpan)
 foldSlotOnce _ _ _ [] = Nothing
 foldSlotOnce counts idx live (i :: rest) =
   case i of
