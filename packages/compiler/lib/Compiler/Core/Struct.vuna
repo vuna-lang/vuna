@@ -129,7 +129,7 @@ structFieldEntryParts ln v =
     _ => Nothing
 
 -- | 闭行 → 按 label 排序的字段表；开行 / 重复 label / 非 Field 条目分别给出结果。
-export classifyStructRow : HashMap String Term -> Sols -> Int -> Value -> StructRow
+export classifyStructRow : TermEnv -> Sols -> Int -> Value -> StructRow
 classifyStructRow defs sols fuel row =
   let
     ln = solsLangOf sols
@@ -144,7 +144,7 @@ classifyStructRow defs sols fuel row =
           RowClosed =>
             collectStructFields defs sols (fuel - 1) ln (rowEntries shape) []
 
-collectStructFields : HashMap String Term -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
+collectStructFields : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
 collectStructFields defs sols fuel ln entries acc =
   if fuel <= 0 then
     StructNotClosed "fuel"
@@ -162,7 +162,7 @@ collectStructFields defs sols fuel ln entries acc =
               False => collectStructFields defs sols (fuel - 1) ln rest (StructField label ty :: acc)
 
 -- | 结构行静态 spine（闭行或开行）；开行仍保留静态条目供字段查找与偏移证据使用。
-export classifyStructSpine : HashMap String Term -> Sols -> Int -> Value -> StructSpine
+export classifyStructSpine : TermEnv -> Sols -> Int -> Value -> StructSpine
 classifyStructSpine defs sols fuel row =
   let
     ln = solsLangOf sols
@@ -181,7 +181,7 @@ classifyStructSpine defs sols fuel row =
           StructBadEntry why => StructSpineBadEntry why
           StructDuplicate label => StructSpineDuplicate label
 
-collectStructSpineEntries : HashMap String Term -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
+collectStructSpineEntries : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
 collectStructSpineEntries defs sols fuel ln entries acc =
   if fuel <= 0 then
     StructNotClosed "fuel"

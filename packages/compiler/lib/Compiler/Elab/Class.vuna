@@ -1563,7 +1563,7 @@ elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
               \newDefs =>
                 let
                   -- 实例生成的字典/方法定义统一挂**实例声明 span**（`d` 的 span）。
-                  ecTbl = ecPutGlobalsTbl ec1 $ HashMap.insertAll gs $ ecGlobalsTbl ec1
+                  ecTbl = ecPutGlobalsTbl ec1 $ termEnvInsertAll gs $ ecGlobalsTbl ec1
                 in elabInstanceBodiesGo recover rest allDecls classes datas (append globals gs) ecTbl (append newDefs acc)
             )
 
@@ -1573,16 +1573,16 @@ elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
 -- 不进 defTbl），不能伪造一个定义继续往下走。
 export instanceDefsOf : Ec -> Ec -> Maybe Span -> List (String, Term) -> Check (List DtDef)
 instanceDefsOf _ecBefore ecAfter srcSpan gs =
-  instanceDefsGo ecAfter srcSpan (HashMap.fromList gs) (ecDefTbl ecAfter) gs []
+  instanceDefsGo ecAfter srcSpan (termEnvOf gs) (ecDefTbl ecAfter) gs []
 
-instanceDefsGo : Ec -> Maybe Span -> HashMap String Term -> HashMap String Term -> List (String, Term) -> List DtDef -> Check (List DtDef)
+instanceDefsGo : Ec -> Maybe Span -> TermEnv -> TermEnv -> List (String, Term) -> List DtDef -> Check (List DtDef)
 instanceDefsGo ecAfter srcSpan tyTbl bodyTbl [] acc = OkC (reverse acc)
 instanceDefsGo ecAfter srcSpan tyTbl bodyTbl (g :: rest) acc =
   Check.bind
     (defTypeOfTbl tyTbl (firstOf g))
     (\ty => Check.bind (defBodyOf bodyTbl (firstOf g)) (\body => instanceDefsGo ecAfter srcSpan tyTbl bodyTbl rest (DtDef@{ name = firstOf g, ty, body = substDictTerm ecAfter body, span = srcSpan } :: acc)))
 
-export defBodyOf : HashMap String Term -> String -> Check Term
+export defBodyOf : TermEnv -> String -> Check Term
 defBodyOf defs name =
   case defLookup name defs of
     Just body => OkC body
@@ -1621,7 +1621,7 @@ export extraDefsOf : List (String, Term) -> Ec -> List (String, Span) -> List Dt
 extraDefsOf _globals ec srcSpans sourceDefs =
   extraDefsGo (ecGlobalsTbl ec) (HashMap.ofNames (map dtDefName sourceDefs)) srcSpans (ecDefs ec) []
 
-export extraDefsGo : HashMap String Term -> HashMap String Bool -> List (String, Span) -> List (String, Term) -> List DtDef -> Check (List DtDef)
+export extraDefsGo : TermEnv -> HashMap String Bool -> List (String, Span) -> List (String, Term) -> List DtDef -> Check (List DtDef)
 extraDefsGo globalsTbl sourceNames srcSpans [] acc = OkC (reverse acc)
 extraDefsGo globalsTbl sourceNames srcSpans (d :: rest) acc =
   if HashMap.member (firstOf d) sourceNames then
@@ -1635,9 +1635,9 @@ spanOfName : String -> List (String, Span) -> Maybe Span
 spanOfName name [] = Nothing
 spanOfName name ((n, sp) :: rest) = if n == name then Just sp else spanOfName name rest
 
-export defTypeOfTbl : HashMap String Term -> String -> Check Term
+export defTypeOfTbl : TermEnv -> String -> Check Term
 defTypeOfTbl tbl name =
-  case HashMap.lookup name tbl of
+  case termEnvLookup name tbl of
     Just ty => OkC ty
     Nothing => icInternal "generated definition has no type: ${name}"
 

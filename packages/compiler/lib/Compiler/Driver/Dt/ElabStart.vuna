@@ -55,8 +55,8 @@ depStartOfWith ln progs =
     ec2 = addInstsEc ec1 $ dedupInsts $ concatMap cachedInsts progs
     ec3 = addClassesEc ec2 $ dedupClasses $ concatMap cachedClasses progs
     ec4 = ecPutNext ec3 0
-    ec5 = ecPutGlobalsTbl ec4 (HashMap.fromList globals)
-    ec6 = ecPutDefTbl ec5 (HashMap.fromList bodies)
+    ec5 = ecPutGlobalsTbl ec4 (termEnvOf globals)
+    ec6 = ecPutDefTbl ec5 (termEnvOf bodies)
   in (ec6, globals)
 
 dedupEffects : List DtEffect -> List DtEffect

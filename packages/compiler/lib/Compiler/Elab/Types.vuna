@@ -432,8 +432,8 @@ export record Ec(..) where
   ecClasses : List DtClass
   -- 统一约束存储：延迟字典目标。
   ecConstraints : ConstraintStore
-  ecDefTbl : HashMap String Term
-  ecGlobalsTbl : HashMap String Term
+  ecDefTbl : TermEnv
+  ecGlobalsTbl : TermEnv
   ecSolTbl : HashMap Int Value
   ecGlobalsComplete : Bool
   ecClausesTbl : HashMap String (List (List Pat, Expr))
@@ -505,7 +505,7 @@ ecDefs (Ec next sols defs datas dtbl effects etbl runs goals locals collect inst
 
 -- 全局签名（含构造子/族名）的哈希索引：正文类型检查的热路径用它替代线性扫 globals。
 -- 在 `elabBodies` 之前用当时的 globals 建一次；正文期间每精化一个定义就插入它的类型。
-export ecPutGlobalsTbl : Ec -> HashMap String Term -> Ec
+export ecPutGlobalsTbl : Ec -> TermEnv -> Ec
 ecPutGlobalsTbl ec gtbl2 = { ec | ecGlobalsTbl = gtbl2 }
 
 -- 全局表是否已完整建立（bodies 阶段开始前由 elabProgramGo 置 True）。完整时
@@ -649,8 +649,8 @@ ecEmptyFor ln =
     instStoreEmpty
     []
     csEmpty
-    (HashMap.fromList [])
-    (HashMap.fromList [])
+    emptyTermEnv
+    emptyTermEnv
     (HashMap.fromList [])
     False
     (HashMap.fromList [])
@@ -846,13 +846,13 @@ ecAddDef ec d =
       if memDataNameIn (firstOf d) (ecDatas ec) then
         ecDefTbl ec
       else
-        HashMap.insert (firstOf d) (secondOf d) (ecDefTbl ec)
+        termEnvInsert (firstOf d) (secondOf d) (ecDefTbl ec)
   in { ec | ecDefsRev = d :: ecDefsRev ec, ecDefTbl = delta }
 
 export ecRemoveDefTbl : String -> Ec -> Ec
 ecRemoveDefTbl name ec =
   let
-    t = HashMap.remove name (ecDefTbl ec)
+    t = termEnvRemove name (ecDefTbl ec)
   in { ec | ecDefTbl = t }
 
 -- | 构造子的显式 Pi binder 数（模式子模式 / 穷尽性见证用）。
@@ -1207,5 +1207,5 @@ export record DtProgram(..) where
 export solsToTbl : List (Int, Value) -> HashMap Int Value
 solsToTbl sols = HashMap.insertAll sols (HashMap.fromList [])
 
-export ecPutDefTbl : Ec -> HashMap String Term -> Ec
+export ecPutDefTbl : Ec -> TermEnv -> Ec
 ecPutDefTbl ec deftbl2 = { ec | ecDefTbl = deftbl2 }

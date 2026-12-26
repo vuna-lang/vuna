@@ -1590,7 +1590,7 @@ elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Compiler.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec (quantifyLocalSig (ecLangOf ec) (\n => isJust (ctxLookup n ctx) || HashMap.member n (ecGlobalsTbl ec)) ctxExprs ty sp)) (
+    Compiler.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec (quantifyLocalSig (ecLangOf ec) (\n => isJust (ctxLookup n ctx) || termEnvMember n (ecGlobalsTbl ec)) ctxExprs ty sp)) (
         \pt =>
           case pt of
             (tyTerm, _, ec1) =>

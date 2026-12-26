@@ -129,7 +129,7 @@ elabCtors globals fam arity famLin famLevel ec ctors =
   let
     -- 同族构造子共用：`gl` 是 globals + 索引表，`famKind` 是族 kind。
     -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
-    gl = append globals $ HashMap.toList $ ecGlobalsTbl ec
+    gl = append globals $ termEnvToList $ ecGlobalsTbl ec
     famKind =
       case globalLookup fam globals of
         Just k => k

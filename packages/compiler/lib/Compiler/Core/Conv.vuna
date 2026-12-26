@@ -136,7 +136,7 @@ convFuelBase = 4096
 
 -- Nat 构造子应对：两边都能折成整数时按整数判等 / 不等；折不动的开放尾巴才回落到
 -- 逐层比较。
-convNatChains : HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Int -> Check Sols
+convNatChains : TermEnv -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Int -> Check Sols
 convNatChains defs sols depth a b args args2 fuel =
   let
     ln = solsLangOf sols
@@ -149,7 +149,7 @@ convNatChains defs sols depth a b args args2 fuel =
 
 -- 字面量与构造子视图的判等：`VNat 0` 对 `Zero`，`VNat (n+1)` 对 `Succ v`；
 -- 开放尾巴交给 `convFuel`，由视图继续下降。
-convNatLiteral : Int -> HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
+convNatLiteral : Int -> TermEnv -> Sols -> Int -> Int -> Value -> Check Sols
 convNatLiteral fuel defs sols depth n other =
   let
     ln = solsLangOf sols
@@ -163,7 +163,7 @@ convNatLiteral fuel defs sols depth n other =
     NatStuck => mismatchAt depth (VNat n) other
 
 -- 中性脊形态的 Nat 判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
-convNatNeutral : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
+convNatNeutral : Int -> TermEnv -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
 convNatNeutral fuel defs sols depth n1 n2 a b =
   let
     ln = solsLangOf sols
@@ -175,7 +175,7 @@ convNatNeutral fuel defs sols depth n1 n2 a b =
     Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
 
 -- `VApp` 形态的 Nat 判等：折不动的开放尾巴回落到逐分量比较。
-convNatApplied : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Value -> Value -> Value -> Check Sols
+convNatApplied : Int -> TermEnv -> Sols -> Int -> Value -> Value -> Value -> Value -> Value -> Value -> Check Sols
 convNatApplied fuel defs sols depth f x f2 x2 a b =
   let
     ln = solsLangOf sols
@@ -248,7 +248,7 @@ fastSameSols sols (VApp f1 x1 r1) b =
     _ => False
 fastSameSols sols _ b = False
 
-convFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> Check Sols
 convFuel fuel defs sols depth a b =
   if fuel <= 0 then
     icFuel "conv"
@@ -272,7 +272,7 @@ sameIntList [] [] = True
 sameIntList (x :: xs) (y :: ys) = x == y && sameIntList xs ys
 sameIntList _ _ = False
 
-convBothFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convBothFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> Check Sols
 convBothFuel fuel defs sols depth a b =
   let
     ln = solsLangOf sols
@@ -407,7 +407,7 @@ convBothFuel fuel defs sols depth a b =
           _ => mismatchAt depth a b
       VMeta _ _ => mismatchAt depth a b
 
-etaLeftFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> Closure -> Check Sols
+etaLeftFuel : Int -> TermEnv -> Sols -> Int -> Value -> String -> Closure -> Check Sols
 etaLeftFuel fuel defs sols depth a name clo =
   let
     ln = solsLangOf sols
@@ -418,7 +418,7 @@ etaLeftFuel fuel defs sols depth a name clo =
       v = freshVar name depth
     in convFuel (fuel - 1) defs sols (depth + 1) (applyValue ln a v) (applyClosure ln clo v)
 
-etaRightFuel : Int -> HashMap String Term -> Sols -> Int -> String -> Closure -> Value -> Check Sols
+etaRightFuel : Int -> TermEnv -> Sols -> Int -> String -> Closure -> Value -> Check Sols
 etaRightFuel fuel defs sols depth name clo b =
   let
     ln = solsLangOf sols
@@ -429,7 +429,7 @@ etaRightFuel fuel defs sols depth name clo b =
       v = freshVar name depth
     in convFuel (fuel - 1) defs sols (depth + 1) (applyClosure ln clo v) (applyValue ln b v)
 
-convNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
+convNeutralFuel : Int -> TermEnv -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
 convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
   if fuel <= 0 then
     icFuel "conv"
@@ -444,7 +444,7 @@ convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
           NGlobal g2 sp2 => if g == g2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
           _ => mismatchAt depth v1 v2
 
-convSpinesFuel : Int -> HashMap String Term -> Sols -> Int -> List (Value, Rig) -> List (Value, Rig) -> Value -> Value -> Check Sols
+convSpinesFuel : Int -> TermEnv -> Sols -> Int -> List (Value, Rig) -> List (Value, Rig) -> Value -> Value -> Check Sols
 convSpinesFuel fuel defs sols depth [] [] v1 v2 = if fuel <= 0 then icFuel "conv" else OkC sols
 convSpinesFuel fuel defs sols depth (pa :: xs) (pb :: ys) v1 v2 =
   if fuel <= 0 then
@@ -456,7 +456,7 @@ convSpinesFuel fuel defs sols depth (pa :: xs) (pb :: ys) v1 v2 =
 convSpinesFuel fuel defs sols depth _ _ v1 v2 =
   if fuel <= 0 then icFuel "conv" else mismatchAt depth v1 v2
 
-convValueListsFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> Check Sols
+convValueListsFuel : Int -> TermEnv -> Sols -> Int -> List Value -> List Value -> Check Sols
 convValueListsFuel fuel defs sols depth [] [] = if fuel <= 0 then icFuel "conv" else OkC sols
 convValueListsFuel fuel defs sols depth (a :: xs) (b :: ys) =
   if fuel <= 0 then
@@ -485,14 +485,14 @@ rowEntryConcrete : Sols -> Value -> Bool
 rowEntryConcrete sols v = not (hasUnsolvedMetaValue sols v)
 
 -- | 在快照解表上探测两个条目是否定义性相等；解表不回传。
-rowMatchProbeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
+rowMatchProbeFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> Bool
 rowMatchProbeFuel fuel defs sols depth a b =
   case convFuel (fuel - 1) defs sols depth a b of
     OkC _ => True
     ErrC _ => False
 
 -- | 条目列表里是否有与 `x` 定义性相等的具体条目。
-rowContainsProbeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List Value -> Bool
+rowContainsProbeFuel : Int -> TermEnv -> Sols -> Int -> Value -> List Value -> Bool
 rowContainsProbeFuel fuel defs sols depth x entries =
   if fuel <= 0 then
     False
@@ -502,7 +502,7 @@ rowContainsProbeFuel fuel defs sols depth x entries =
       y :: rest => if not (rowEntryConcrete sols y) then rowContainsProbeFuel (fuel - 1) defs sols depth x rest else if rowMatchProbeFuel (fuel - 1) defs sols depth x y then True else rowContainsProbeFuel (fuel - 1) defs sols depth x rest
 
 -- | 集合去重（含未解 meta 的条目不合并）。
-rowDedupFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value
+rowDedupFuel : Int -> TermEnv -> Sols -> Int -> List Value -> List Value
 rowDedupFuel fuel defs sols depth entries =
   if fuel <= 0 then
     entries
@@ -521,7 +521,7 @@ reverseValuesGo [] acc = acc
 reverseValuesGo (x :: xs) acc = reverseValuesGo xs (x :: acc)
 
 -- | 在右侧条目里找第一个与 `x` 合一的条目；成功时提交这次合一并返回剩余条目。
-findRowMatchFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List Value -> Maybe (Sols, List Value)
+findRowMatchFuel : Int -> TermEnv -> Sols -> Int -> Value -> List Value -> Maybe (Sols, List Value)
 findRowMatchFuel fuel defs sols depth x entries =
   if fuel <= 0 then
     Nothing
@@ -537,7 +537,7 @@ findRowMatchFuel fuel defs sols depth x entries =
               Nothing => Nothing
 
 -- | 匹配完共享条目后处理两个尾行：闭侧剩余只能由开侧尾变量吸收。
-convRowTailsFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
+convRowTailsFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
 convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
   if fuel <= 0 then
     icFuel "row"
@@ -554,7 +554,7 @@ convRowTailsFuel fuel defs sols depth r1 r2 left right tail1 tail2 =
 
 -- | 两条尾都开且两边都还有剩余条目：两条尾都是未解元变量时造一个 fresh 共享尾，
 -- 让两侧集合相等；任一尾是刚性行时保持保守失败。
-convRowTailsFreshFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Value -> Value -> Check Sols
+convRowTailsFreshFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Value -> Value -> Check Sols
 convRowTailsFreshFuel fuel _defs sols depth r1 r2 left right t1 t2 =
   if fuel <= 0 then
     icFuel "row"
@@ -581,7 +581,7 @@ convRowTailsFreshFuel fuel _defs sols depth r1 r2 left right t1 t2 =
       _ => mismatchAt depth r1 r2
 
 -- | 逐条为左侧条目找合一对象；找不到的进左剩余，最后交给尾行处理。
-convRowEntriesFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
+convRowEntriesFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> List Value -> List Value -> List Value -> RowTail -> RowTail -> Check Sols
 convRowEntriesFuel fuel defs sols depth r1 r2 todo leftOver right tail1 tail2 =
   if fuel <= 0 then
     icFuel "row"
@@ -601,7 +601,7 @@ rowTailOrNil ln RowClosed = VCon (effRowNilCtor ln) []
 rowTailOrNil _ (RowOpen v) = v
 
 -- | 快路径：书写顺序相同的行按位逐条合一；失败返回 Nothing 交给集合匹配。
-convRowsOrderedMaybe : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> RowTail -> RowTail -> Maybe Sols
+convRowsOrderedMaybe : Int -> TermEnv -> Sols -> Int -> List Value -> List Value -> RowTail -> RowTail -> Maybe Sols
 convRowsOrderedMaybe fuel defs sols depth e1 e2 tail1 tail2 =
   if fuel <= 0 then
     Nothing
@@ -623,7 +623,7 @@ convRowsOrderedMaybe fuel defs sols depth e1 e2 tail1 tail2 =
               ErrC _ => Nothing
 
 -- | 行相等：先走同序快路径，再按集合匹配（去重后共享条目合一、剩余交给尾行）。
-convRowsFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convRowsFuel : Int -> TermEnv -> Sols -> Int -> Value -> Value -> Check Sols
 convRowsFuel fuel defs sols depth r1 r2 =
   if fuel <= 0 then
     icFuel "row"
@@ -644,7 +644,7 @@ convRowsFuel fuel defs sols depth r1 r2 =
 
 -- 卡住的 case 相等：scrutinee 相等 + 每个构造子名的分支绑定数相同且分支体相等。
 -- `pairs` 是祖先路径上正在比较的卡住值对（只有分支体比较往里加，见 `convBranchFuel`）。
-convCaseAltsFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
+convCaseAltsFuel : Int -> List StuckPair -> TermEnv -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
 convCaseAltsFuel fuel pairs defs sols depth [] [] = if fuel <= 0 then icFuel "conv" else OkC sols
 convCaseAltsFuel fuel pairs defs sols depth (a :: rest) (b :: rest2) =
   if fuel <= 0 then
@@ -661,7 +661,7 @@ convCaseAltsFuel fuel pairs defs sols depth (a :: rest) (b :: rest2) =
 convCaseAltsFuel fuel pairs defs sols depth _ _ =
   if fuel <= 0 then icFuel "conv" else tcErr0NoLoc TypeMismatchCaseCount
 
-convCasePairFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value -> List VCaseAlt -> Check Sols
+convCasePairFuel : Int -> List StuckPair -> TermEnv -> Sols -> Int -> Value -> List VCaseAlt -> Value -> List VCaseAlt -> Check Sols
 convCasePairFuel fuel pairs defs sols depth scrut alts scrut2 alts2 =
   if fuel <= 0 then
     icFuel "conv"
@@ -670,7 +670,7 @@ convCasePairFuel fuel pairs defs sols depth scrut alts scrut2 alts2 =
       (convFuel (fuel - 1) defs sols depth scrut scrut2)
       (\sols2 => convCaseAltsFuel (fuel - 1) pairs defs sols2 depth alts alts2)
 
-convOneAltFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> VCaseAlt -> VCaseAlt -> Check Sols
+convOneAltFuel : Int -> List StuckPair -> TermEnv -> Sols -> Int -> VCaseAlt -> VCaseAlt -> Check Sols
 convOneAltFuel fuel pairs defs sols depth a b =
   let
     ln = solsLangOf sols
@@ -754,7 +754,7 @@ stuckPairCons depth sols a b pairs = StuckPair depth (HashMap.size sols.solsTbl)
 -- | 分支体比较入口：入口顺序与 `convFuel` 相同（快速判等 → force → 元变量求解 →
 -- `convBothFuel`），只多一条「同一比较对」的余归纳命中；两侧都折成卡住 case 时带上当前对
 -- 继续下钻，其余形态交给 `convBothFuel`。
-convBranchFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convBranchFuel : Int -> List StuckPair -> TermEnv -> Sols -> Int -> Value -> Value -> Check Sols
 convBranchFuel fuel pairs defs sols depth a b =
   if fuel <= 0 then
     icFuel "conv"
@@ -1105,7 +1105,7 @@ splitAtVals n (x :: xs) =
   case splitAtVals (n - 1) xs of
     (a, b) => ((::) x a, b)
 
-solveMetaHoLegacyFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
+solveMetaHoLegacyFuel : Int -> TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
 solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
   if fuel <= 0 then
     icFuel "conv"
@@ -1136,7 +1136,7 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
       VIf _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VFloat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
 
-solveMetaHeadLegacyFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Value -> List (Value, Rig) -> Check Sols
+solveMetaHeadLegacyFuel : Int -> TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Value -> List (Value, Rig) -> Check Sols
 solveMetaHeadLegacyFuel fuel defs sols depth m sp whole headVal args =
   if fuel <= 0 then
     icFuel "conv"
@@ -1148,7 +1148,7 @@ solveMetaHeadLegacyFuel fuel defs sols depth m sp whole headVal args =
   else
     tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
 
-solveMetaPattern : Int -> HashMap String Term -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
+solveMetaPattern : Int -> TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
 solveMetaPattern fuel defs sols depth m sp rhs =
   if fuel <= 0 then
     icFuel "conv"
@@ -1165,7 +1165,7 @@ solveMetaPattern fuel defs sols depth m sp rhs =
               levels = spineLevels pats
             in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution (solsLangOf sols) rigs pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
 
-solveMetaFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
+solveMetaFuel : Int -> TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
 solveMetaFuel fuel defs sols depth m sp rhs =
   if fuel <= 0 then
     icFuel "conv"
@@ -1188,7 +1188,7 @@ solveMetaFuel fuel defs sols depth m sp rhs =
               _ => solveMetaPattern (fuel - 1) defs sols depth m sp rhs
 
 
-export conv : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+export conv : TermEnv -> Sols -> Int -> Value -> Value -> Check Sols
 conv a1 a2 a3 a4 a5 =
   let
     _ = obsCountAt 3 "vuna.counter.core.conv" 1
@@ -1199,7 +1199,7 @@ conv a1 a2 a3 a4 a5 =
   in convFuel convFuelBase a1 a2 a3 a4 a5
 
 
-export solveMeta : HashMap String Term -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
+export solveMeta : TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
 solveMeta a1 a2 a3 a4 a5 a6 =
   let
     _ = obsCountAt 2 "vuna.counter.meta.solve" 1

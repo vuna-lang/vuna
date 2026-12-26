@@ -583,8 +583,44 @@ export termGlobalNameAt : List String -> Term -> List String
 termGlobalNameAt acc (TGlobal n) = n :: acc
 termGlobalNameAt acc _ = acc
 
-export defLookup : String -> HashMap String Term -> Maybe Term
-defLookup name tbl = HashMap.lookup name tbl
+-- | 名字 → 项 的查找环境（全局定义体 / 全局签名等共用）。构造子与底层布局不导出。
+export newtype TermEnv : Type where
+  MkTermEnv : HashMap String Term -> TermEnv
+
+-- | 空环境。
+export emptyTermEnv : TermEnv
+emptyTermEnv = MkTermEnv (HashMap.fromList [])
+
+-- | 从条目构造；同名的首个条目优先（与 `HashMap.fromList` 一致）。
+export termEnvOf : List (String, Term) -> TermEnv
+termEnvOf entries = MkTermEnv (HashMap.fromList entries)
+
+-- | 批量插入；同名的后出现条目覆盖先出现条目（与 `HashMap.insertAll` 一致）。
+export termEnvInsertAll : List (String, Term) -> TermEnv -> TermEnv
+termEnvInsertAll entries (MkTermEnv tbl) = MkTermEnv (HashMap.insertAll entries tbl)
+
+-- | 插入或覆盖一个条目。
+export termEnvInsert : String -> Term -> TermEnv -> TermEnv
+termEnvInsert name term (MkTermEnv tbl) = MkTermEnv (HashMap.insert name term tbl)
+
+-- | 删除一个条目。
+export termEnvRemove : String -> TermEnv -> TermEnv
+termEnvRemove name (MkTermEnv tbl) = MkTermEnv (HashMap.remove name tbl)
+
+-- | 按名查找。
+export termEnvLookup : String -> TermEnv -> Maybe Term
+termEnvLookup name (MkTermEnv tbl) = HashMap.lookup name tbl
+
+-- | 名字是否存在。
+export termEnvMember : String -> TermEnv -> Bool
+termEnvMember name (MkTermEnv tbl) = HashMap.member name tbl
+
+-- | 展开为无序条目列表（与 HashMap.toList 同口径）。
+export termEnvToList : TermEnv -> List (String, Term)
+termEnvToList (MkTermEnv tbl) = HashMap.toList tbl
+
+export defLookup : String -> TermEnv -> Maybe Term
+defLookup name (MkTermEnv tbl) = HashMap.lookup name tbl
 
 -- 闭合项检查：TVar 只有在被 lambda/Pi 绑定时才允许。
 -- ---------------------------------------------------------------

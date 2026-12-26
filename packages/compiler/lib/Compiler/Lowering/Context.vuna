@@ -62,12 +62,12 @@ export record LwEnv where
   -- 表只替换**查找**，不参与排序：组内成员顺序仍来自 `assembleGroupNames`（源码序）。
   lwDefTbl : HashMap String DtDef
   -- | 有体定义的 delta 表（类型级别名展开；结构记录闭行的行别名在 lowering 里靠它求值）。
-  lwDefBodies : HashMap String Term
+  lwDefBodies : TermEnv
   -- | 运行时定义名集合（擦除前分区一次，之后按名字过滤；分区要逐项 force 类型，不能每次检查重跑）。
   lwRuntimeTbl : HashMap String Bool
   -- 全局名 → **类型项**（与精化器的 `ecGlobalsTbl` 同源）。运行时定义也在 `lwDefTbl`
   -- 里；这张表补的是非 `IrDef` 的名字（class 方法选择子等），只服务 `IrApp` 的节点类型。
-  lwGlobals : HashMap String Term
+  lwGlobals : TermEnv
   -- 定义名 → 使用事实（运行时依赖 + 隐藏原语旗标）；分组与 `IrDef` 都吃它。
   lwFacts : HashMap String TermUse
   -- 当前单元名（check 路径为 ""）。
@@ -656,8 +656,8 @@ defBodyPairs (d :: rest) =
     DtDef@{ name, body, .. } => (name, body) :: defBodyPairs rest
     DtAxiom _ _ _ => defBodyPairs rest
 
-defBodiesOf : List DtDef -> HashMap String Term
-defBodiesOf defs = HashMap.insertAll (defBodyPairs defs) (HashMap.fromList [])
+defBodiesOf : List DtDef -> TermEnv
+defBodiesOf defs = termEnvInsertAll (defBodyPairs defs) emptyTermEnv
 
 -- | 依赖表里的 `strFromFloat` 落成 `Base.Data.Float.floatRender`（否则可达性收集会漏）。
 export factsDepsOf : LwEnv -> String -> List String
@@ -808,7 +808,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit =
     (defTblOf defs)
     (defBodiesOf defs)
     runtimeTbl
-    (strTblOf globals)
+    (termEnvOf globals)
     facts
     unit
     ""
