@@ -3,6 +3,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -424,14 +425,14 @@ validateCtorFieldGroups (Ctor cname ty _ labels csp :: rest) =
         tcErr2 (nodeRefSpan csp) (CtorFieldGroupRequired cname (strFromInt count)) cname (strFromInt count)
       else validateCtorFieldGroups rest
 
-validateDataCtorFieldGroupsGo : List String -> List Decl -> Check Unit
+validateDataCtorFieldGroupsGo : NameSet.NameSet -> List Decl -> Check Unit
 validateDataCtorFieldGroupsGo effectNames decls =
   case decls of
     [] => OkC MkUnit
     d :: rest =>
       case d of
         DFamily@{ name = dname, form = FamilyVariants _ ctors _, .. } =>
-          if memName dname effectNames then
+          if NameSet.member dname effectNames then
             validateDataCtorFieldGroupsGo effectNames rest
           else
             Compiler.Common.Check.bind (validateCtorFieldGroups ctors) (
@@ -443,7 +444,7 @@ validateDataCtorFieldGroupsGo effectNames decls =
 -- `record` 的合成构造子与 `effect` 派生操作族不走这条源码规则。
 export validateDataCtorFieldGroups : List Decl -> Check Unit
 validateDataCtorFieldGroups decls =
-  validateDataCtorFieldGroupsGo (effectFamilyNamesOf decls) decls
+  validateDataCtorFieldGroupsGo (NameSet.fromFoldable (effectFamilyNamesOf decls)) decls
 
 -- Phase B：所有族名都已就位，按源顺序精化构造子（构造子字段可引用任意已声明族，
 -- 含互递归族）。构造子 globals 仍按族逐批追加，索引项里的构造子按源码顺序可见。
@@ -532,7 +533,14 @@ elabDataBodies decls heads globals ec acc =
 -- canonical 族（`Prelude.Bool` / `Prelude.List` / `Prelude.Nat`）只能以固定的
 -- 构造子集合声明：伪造同名族会让精化与 codegen 的 canonical 判定失配，所以必须拒。
 sameCtorSet : List String -> List String -> Bool
-sameCtorSet expected actual = length expected == length actual && allMem expected actual
+sameCtorSet expected actual =
+  let
+    actualSet = NameSet.fromFoldable actual
+  in length expected == length actual && allInNameSet actualSet expected
+
+allInNameSet : NameSet.NameSet -> List String -> Bool
+allInNameSet _ [] = True
+allInNameSet names (x :: rest) = NameSet.member x names && allInNameSet names rest
 
 -- via-field 必须落到显式透明的包装上（`newtype`，或满足形状的透明 record）。
 -- | 遍历 data 声明，校验带 `deriving via` 的声明确实是可去装箱的单字段包装；
@@ -540,16 +548,16 @@ sameCtorSet expected actual = length expected == length actual && allMem expecte
 -- 去装箱判定（候选集 + 环检测）与 datas 相关但与具体声明无关：整趟只算一次。
 export checkViaDataDecls : LangNames -> List (Decl, Span) -> List DtData -> Check Int
 checkViaDataDecls ln decls datas =
-  checkViaDataDeclsGo decls datas (unboxedFamilySet ln datas) (unboxedInfoOf ln datas)
+  checkViaDataDeclsGo decls datas (NameSet.fromFoldable (unboxedFamilySet ln datas)) (unboxedInfoOf ln datas)
 
-checkViaDataDeclsGo : List (Decl, Span) -> List DtData -> List String -> List (String, DtCtor, Int) -> Check Int
+checkViaDataDeclsGo : List (Decl, Span) -> List DtData -> NameSet.NameSet -> List (String, DtCtor, Int) -> Check Int
 checkViaDataDeclsGo [] datas fams info = OkC 0
 checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
   case d of
     DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField, lin = _lin, ref = dsp2, .. } =>
       case form of
         FamilyVariants dataKind _ _ =>
-          if dataIsNewtype dataKind && not (memName dname fams) then
+          if dataIsNewtype dataKind && not (NameSet.member dname fams) then
             tcErr0 (nodeRefSpan dsp2) NewtypeInvalid
           else if viaField && not (dataIsNewtype dataKind) then
             tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyNewtype
@@ -571,12 +579,12 @@ checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
     DEffect@{ .. } => checkViaDataDeclsGo rest datas fams info
 
 -- | `deriving via field` 只属于 `newtype`；形状由 `viaShapeOkWith` 判定。
-viaFieldOk : String -> List DtData -> List String -> List (String, DtCtor, Int) -> Bool
+viaFieldOk : String -> List DtData -> NameSet.NameSet -> List (String, DtCtor, Int) -> Bool
 viaFieldOk dname datas fams info = viaShapeOkWith dname datas fams info
 
-viaShapeOkWith : String -> List DtData -> List String -> List (String, DtCtor, Int) -> Bool
+viaShapeOkWith : String -> List DtData -> NameSet.NameSet -> List (String, DtCtor, Int) -> Bool
 viaShapeOkWith dname datas fams info =
-  if memName dname fams then
+  if NameSet.member dname fams then
     case lookupUnboxedInfo dname info of
       Just (c, idx) =>
         case findDtData dname datas of

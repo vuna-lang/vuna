@@ -5,6 +5,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.ErrorCatalog.Resolve
@@ -52,7 +53,7 @@ export selectorDecls : List Decl -> Check (List Decl)
 selectorDecls decls =
   Compiler.Common.Check.bind
     (checkDataSelectors decls)
-    (\_ => checkClaims (selectorRecords decls) (topLevelNames decls))
+    (\_ => checkClaims (selectorRecords decls) (NameSet.fromFoldable (topLevelNames decls)))
 
 -- | 收集 record 声明（非 record 的声明不贡献选择器）。
 selectorRecords : List Decl -> List SelectorRecord
@@ -149,31 +150,31 @@ joinWithComma [] = ""
 joinWithComma (x :: rest) = if rest == ([] : List String) then x else "${x}, ${joinWithComma rest}"
 
 -- | 逐 record 逐字段判定：生成 / 跳过 / 报错。
-checkClaims : List SelectorRecord -> List String -> Check (List Decl)
+checkClaims : List SelectorRecord -> NameSet.NameSet -> Check (List Decl)
 checkClaims recs topNames = checkClaimsGo recs recs topNames
 
-checkClaimsGo : List SelectorRecord -> List SelectorRecord -> List String -> Check (List Decl)
+checkClaimsGo : List SelectorRecord -> List SelectorRecord -> NameSet.NameSet -> Check (List Decl)
 checkClaimsGo all [] topNames = OkC []
 checkClaimsGo all (r :: rest) topNames =
   Compiler.Common.Check.bind
     (checkRecordClaims all r topNames)
     (\ds => Compiler.Common.Check.bind (checkClaimsGo all rest topNames) (\more => OkC (append ds more)))
 
-checkRecordClaims : List SelectorRecord -> SelectorRecord -> List String -> Check (List Decl)
+checkRecordClaims : List SelectorRecord -> SelectorRecord -> NameSet.NameSet -> Check (List Decl)
 checkRecordClaims all r topNames =
   if r.srLinear then
     if r.srClaim then rnAt1 (nodeRefSpan r.srRef) (SelectorNotRecord r.srName) r.srName else OkC []
   else
     checkFieldClaims all r r.srFields topNames
 
-checkFieldClaims : List SelectorRecord -> SelectorRecord -> List FieldDecl -> List String -> Check (List Decl)
+checkFieldClaims : List SelectorRecord -> SelectorRecord -> List FieldDecl -> NameSet.NameSet -> Check (List Decl)
 checkFieldClaims all r [] topNames = OkC []
 checkFieldClaims all r (f :: rest) topNames =
   Compiler.Common.Check.bind
     (checkOneField all r f topNames)
     (\ds => Compiler.Common.Check.bind (checkFieldClaims all r rest topNames) (\more => OkC (append ds more)))
 
-checkOneField : List SelectorRecord -> SelectorRecord -> FieldDecl -> List String -> Check (List Decl)
+checkOneField : List SelectorRecord -> SelectorRecord -> FieldDecl -> NameSet.NameSet -> Check (List Decl)
 checkOneField all r f topNames =
   let
     fieldName = f.fieldName
@@ -193,7 +194,7 @@ checkOneField all r f topNames =
       (ownersText all fieldName)
   else if not (fieldNameSelected all r fieldName) then
     OkC []
-  else if memName fieldName topNames then
+  else if NameSet.member fieldName topNames then
     rnAt2 (nodeRefSpan r.srRef) (SelectorNameTaken fieldName r.srName) fieldName r.srName
   else
     OkC [selectorSigDecl r f, selectorFunDecl r f]

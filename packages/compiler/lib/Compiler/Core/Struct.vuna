@@ -6,6 +6,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -145,6 +146,10 @@ classifyStructRow defs sols fuel row =
 
 collectStructFields : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
 collectStructFields defs sols fuel ln entries acc =
+  collectStructFieldsSeen defs sols fuel ln entries acc NameSet.empty
+
+collectStructFieldsSeen : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> NameSet.NameSet -> StructRow
+collectStructFieldsSeen defs sols fuel ln entries acc seen =
   if fuel <= 0 then
     StructNotClosed "fuel"
   else
@@ -156,9 +161,10 @@ collectStructFields defs sols fuel ln entries acc =
         in case structFieldEntryParts ln forced of
           Nothing => StructBadEntry (showValueAt ln 6 forced)
           Just (label, ty) =>
-            case memName label (map structFieldLabel acc) of
-              True => StructDuplicate label
-              False => collectStructFields defs sols (fuel - 1) ln rest (StructField label ty :: acc)
+            if NameSet.member label seen then
+              StructDuplicate label
+            else
+              collectStructFieldsSeen defs sols (fuel - 1) ln rest (StructField label ty :: acc) (NameSet.insert label seen)
 
 -- | 结构行静态 spine（闭行或开行）；开行仍保留静态条目供字段查找与偏移证据使用。
 export classifyStructSpine : TermEnv -> Sols -> Int -> Value -> StructSpine
@@ -182,6 +188,10 @@ classifyStructSpine defs sols fuel row =
 
 collectStructSpineEntries : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> StructRow
 collectStructSpineEntries defs sols fuel ln entries acc =
+  collectStructSpineEntriesSeen defs sols fuel ln entries acc NameSet.empty
+
+collectStructSpineEntriesSeen : TermEnv -> Sols -> Int -> LangNames -> List Value -> List StructField -> NameSet.NameSet -> StructRow
+collectStructSpineEntriesSeen defs sols fuel ln entries acc seen =
   if fuel <= 0 then
     StructNotClosed "fuel"
   else
@@ -193,9 +203,10 @@ collectStructSpineEntries defs sols fuel ln entries acc =
         in case structFieldEntryParts ln forced of
           Nothing => StructBadEntry (showValueAt ln 6 forced)
           Just (label, ty) =>
-            case memName label (map structFieldLabel acc) of
-              True => StructDuplicate label
-              False => collectStructSpineEntries defs sols (fuel - 1) ln rest (StructField label ty :: acc)
+            if NameSet.member label seen then
+              StructDuplicate label
+            else
+              collectStructSpineEntriesSeen defs sols (fuel - 1) ln rest (StructField label ty :: acc) (NameSet.insert label seen)
 
 sortStructFields : List StructField -> List StructField
 sortStructFields [] = []
