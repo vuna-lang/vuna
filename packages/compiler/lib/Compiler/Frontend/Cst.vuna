@@ -37,7 +37,7 @@
 -- 本模块的 span 文件字段统一为 `""`，由调用方在需要时注入真实路径。
 
 import Base
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
 import Base.Data.List as List
 import Compiler.Common.CompilerObs
 import Compiler.Common.Check
@@ -623,15 +623,15 @@ holeRootOf node =
 export nestToTreeWithSurface : List CstToken -> List NodeEvent -> List (Int, Int) -> List (Int, Bool) -> List (Int, SectionShape) -> List (Int, Bool) -> List (Int, List CstNode) -> CstNode
 nestToTreeWithSurface toks events parenEntries backticks sections interps holeTrees =
   let
-    parens = HashMap.fromList parenEntries
+    parens = IntIndex.fromFoldable parenEntries
   in applySurfaceTree parens backticks sections interps holeTrees (nestToTree toks events)
 
-applySurfaceTree : HashMap Int Int -> List (Int, Bool) -> List (Int, SectionShape) -> List (Int, Bool) -> List (Int, List CstNode) -> CstNode -> CstNode
+applySurfaceTree : IntIndex.IntIndex Int -> List (Int, Bool) -> List (Int, SectionShape) -> List (Int, Bool) -> List (Int, List CstNode) -> CstNode -> CstNode
 applySurfaceTree parens backticks sections interps holeTrees (CstLeaf t) = CstLeaf t
 applySurfaceTree parens backticks sections interps holeTrees (CstBranch@{ kind, id = nid, span = sp, sem, children = kids, .. }) =
   let
     parenDepth =
-      case HashMap.lookup nid parens of
+      case IntIndex.lookup nid parens of
         Just n => n
         Nothing => 0
     surface =
@@ -665,17 +665,12 @@ lookupHoleTrees nid ((k, trees) :: rest) = if k == nid then Just trees else look
 -- 加载路径不建主树，直接从 parser 的三张表派生（`fixityFactsOfParts`）。
 -- 模板 `"""` 不在这里：只有 Fmt 需要，而 Fmt 有树。
 export record FixityFacts(..) where
-  ffParens : HashMap Int Int
+  ffParens : IntIndex.IntIndex Int
   ffBackticks : List (Int, Bool)
   ffSections : List (Int, SectionShape)
 
--- 空 HashMap 的**字面量**会退化成弱类型变量（没有可泛化的类型实参），所以用一条
--- `-1` 哨兵钉住类型再删掉它：`-1` 是 `noNodeRef` 的 id（永远不查），表确实是空的。
-emptyParenTable : HashMap Int Int
-emptyParenTable = HashMap.remove emptyKey (HashMap.fromList [(emptyKey, 0)])
-
-emptyKey : Int
-emptyKey = 0 - 1
+emptyParenTable : IntIndex.IntIndex Int
+emptyParenTable = IntIndex.empty
 
 export emptyFixityFacts : FixityFacts
 emptyFixityFacts = FixityFacts emptyParenTable [] []
@@ -684,7 +679,7 @@ emptyFixityFacts = FixityFacts emptyParenTable [] []
 -- | 查一个表达式节点的括号层数（没有条目 = 0）。
 export parenDepthOfFacts : FixityFacts -> Int -> Int
 parenDepthOfFacts f nid =
-  case HashMap.lookup nid f.ffParens of
+  case IntIndex.lookup nid f.ffParens of
     Just n => n
     Nothing => 0
 
@@ -758,7 +753,7 @@ fixityFactsOfParts parens backticks sections holeRoots =
 -- 与 `CstIndex` 同值，但不留节点本身：只需要这四项的消费者（格式化器、语义标注）不必为
 -- 「事实挂在节点字段上」付一棵树的代价。空表用 `-1` 哨兵钉住键类型，见 `emptyParenTable`。
 export record SurfaceIndex(..) where
-  siParens : HashMap Int Int
+  siParens : IntIndex.IntIndex Int
   siBackticks : List (Int, Bool)
   siSections : List (Int, SectionShape)
   siInterps : List (Int, Bool)
@@ -774,7 +769,7 @@ surfaceIndexOfParts parens backticks sections interps holeRoots =
     backtickEntries = List.append liveBackticks holes.feBackticks
     sectionEntries = List.append sections holes.feSections
     liveInterps = List.filter (\p => secondOf p) interps
-  in SurfaceIndex (HashMap.fromList parenEntries) backtickEntries sectionEntries liveInterps
+  in SurfaceIndex (IntIndex.fromFoldable parenEntries) backtickEntries sectionEntries liveInterps
 
 
 collectLeavesAt : Int -> CstNode -> List CstToken
@@ -828,10 +823,6 @@ indexStep fuel (n@(CstBranch@{ id = nid, span = sp, surface, .. })) acc =
 indexGoList : Int -> List CstNode -> IndexAcc -> IndexAcc
 indexGoList _ [] acc = acc
 indexGoList fuel (n :: rest) acc = indexGoList fuel rest (indexGo (fuel - 1) n acc)
-
-
--- 空 HashMap 的字面量会退化成弱类型变量（同 `emptyParenTable`）：用一条 `-1` 哨兵钉住
--- 类型再删掉它。
 
 
 renderCstTreeAt : Int -> CstNode -> String

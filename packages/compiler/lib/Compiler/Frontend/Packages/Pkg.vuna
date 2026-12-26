@@ -27,7 +27,7 @@ import Compiler.Frontend.Packages.Roles
 import Compiler.Common.Store
 import Compiler.Common.VunaHome
 import Base.Data.List as List
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Base.Container.MutRef
 import Base.Effect.St
 
@@ -402,7 +402,7 @@ mismatchMessage (Just expected) actual =
 -- 不可变源依赖：定位 store 物化视图（`<store>/pkgs/<digest>`），校验 `.complete` 与出处
 -- 记录（`.origin`）后加载。
 -- 物化视图由 `vuna deps fetch` 写入；check/build 只读，缺失即 `PKG_NotMaterialized`。
-loadStoreDependency : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> Dependency ->{fs, env, st s} (Check Package)
+loadStoreDependency : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> RoleSelection -> Dependency ->{fs, env, st s} (Check Package)
 loadStoreDependency memo storeRoot fuel stack selection dep =
   case depHashOf dep of
     Nothing => pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
@@ -534,7 +534,7 @@ verifyPathHashEff dep dir =
                   detail = "declared ${expected}, actual ${actual}"
                 in (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
-loadDependencyList : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> List Dependency ->{fs, env, st s} (Check (List Package))
+loadDependencyList : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> List Dependency ->{fs, env, st s} (Check (List Package))
 loadDependencyList memo storeRoot fuel stack selection baseDir deps =
   if fuel <= 0 then
     (icFuel "pkg")
@@ -560,7 +560,7 @@ loadDependencyList memo storeRoot fuel stack selection baseDir deps =
                     )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
-loadOneDependency : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> Dependency ->{fs, env, st s} (Check Package)
+loadOneDependency : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> Dependency ->{fs, env, st s} (Check Package)
 loadOneDependency memo storeRoot fuel stack selection baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
@@ -587,22 +587,22 @@ loadOneDependency memo storeRoot fuel stack selection baseDir dep =
 -- 依赖图展开的 memo：同一个目录（diamond 依赖 / 多个父包共享）只读一次 `vuna.toml`。
 -- 键是 `normalizePath` 后的目录；循环检测在查 memo **之前**（同一目录在不同 stack 下
 -- 仍要能判环），memo 只存成功结果。
-emptyPackageMemo : HashMap String Package
-emptyPackageMemo = HashMap.fromList []
+emptyPackageMemo : NameIndex.NameIndex Package
+emptyPackageMemo = NameIndex.empty
 
-memoLookup : {s : Type} -> MutRef s (HashMap String Package) -> String ->{st s} (Maybe Package)
+memoLookup : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String ->{st s} (Maybe Package)
 memoLookup memo dir =
   let
     tbl = MutRef.read memo
-  in (HashMap.lookup dir tbl)
+  in (NameIndex.lookup dir tbl)
 
-memoInsert : {s : Type} -> MutRef s (HashMap String Package) -> String -> Package ->{st s} Unit
+memoInsert : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Package ->{st s} Unit
 memoInsert memo dir pkg =
   let
     tbl = MutRef.read memo
-  in MutRef.write memo (HashMap.insert dir pkg tbl)
+  in MutRef.write memo (NameIndex.insert dir pkg tbl)
 
-loadPackageWalk : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> RoleSelection ->{fs, env, st s} (Check Package)
+loadPackageWalk : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> RoleSelection ->{fs, env, st s} (Check Package)
 loadPackageWalk memo storeRoot fuel stack depName dir selection =
   if fuel <= 0 then
     (icFuel "pkg")
@@ -1218,11 +1218,11 @@ export locateBase : (u : Unit) ->{fs, env} (Check String)
 locateBase _ = locateDefaultRole RoleBase
 
 -- 加载某个包自动注入的角色依赖（按 roleDepsForPackageName 固定顺序）。
-loadRoleDeps : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> String -> RoleSelection ->{fs, env, st s} (Check (List Package))
+loadRoleDeps : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> String -> RoleSelection ->{fs, env, st s} (Check (List Package))
 loadRoleDeps memo storeRoot fuel stack ownerName selection =
   loadRoleList memo storeRoot fuel stack selection (roleDepsForPackageName ownerName)
 
-loadRoleList : {s : Type} -> MutRef s (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> List PackageRole ->{fs, env, st s} (Check (List Package))
+loadRoleList : {s : Type} -> MutRef s (NameIndex.NameIndex Package) -> String -> Int -> List (String, String) -> RoleSelection -> List PackageRole ->{fs, env, st s} (Check (List Package))
 loadRoleList memo storeRoot fuel stack selection [] = (OkC [])
 loadRoleList memo storeRoot fuel stack selection (role :: rest) =
   case roleProviderOf selection role of

@@ -24,7 +24,7 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Lexer
 import Compiler.Common.ErrorCatalog.Resolve
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 
 -- 重排上下文：fixity 表 + 从树派生的表面事实（括号边界按节点 id 查）。
 export record FixityTable where
@@ -55,19 +55,22 @@ fixityOpOf d = d.fixityOp
 -- 全程序唯一：同一运算符只能有一处声明。声明身份的去重由
 -- `Flatten.dedupeFixitiesOf` 按「模块 + 形状 + 位置」完成，这里只判 op 唯一性。
 export checkUniqueFixities : List FixityDecl -> Check (List FixityDecl)
-checkUniqueFixities ds = checkUniqueFixitiesGo ds (HashMap.fromList [])
+checkUniqueFixities ds =
+  let
+    builtinSet = NameSet.fromFoldable builtinFixityOps
+  in checkUniqueFixitiesGo builtinSet ds NameSet.empty
 
-checkUniqueFixitiesGo : List FixityDecl -> HashMap String Int -> Check (List FixityDecl)
-checkUniqueFixitiesGo [] opSeen = OkC []
-checkUniqueFixitiesGo (d :: rest) opSeen =
+checkUniqueFixitiesGo : NameSet.NameSet -> List FixityDecl -> NameSet.NameSet -> Check (List FixityDecl)
+checkUniqueFixitiesGo builtinSet [] opSeen = OkC []
+checkUniqueFixitiesGo builtinSet (d :: rest) opSeen =
   let
     sp = fixitySpan d
-  in if memName d.fixityOp builtinFixityOps then
+  in if NameSet.member d.fixityOp builtinSet then
     onErrDiag (withFixitySpan sp) (rnNoLoc1 (BuiltinFixity d.fixityOp) d.fixityOp)
+  else if NameSet.member d.fixityOp opSeen then
+    onErrDiag (withFixitySpan sp) (rnNoLoc1 (DuplicateFixity d.fixityOp) d.fixityOp)
   else
-    case HashMap.lookup d.fixityOp opSeen of
-      Just _ => onErrDiag (withFixitySpan sp) (rnNoLoc1 (DuplicateFixity d.fixityOp) d.fixityOp)
-      Nothing => Compiler.Common.Check.bind (checkUniqueFixitiesGo rest (HashMap.insert d.fixityOp 1 opSeen)) (\tailDecls => OkC (d :: tailDecls))
+    Compiler.Common.Check.bind (checkUniqueFixitiesGo builtinSet rest (NameSet.insert d.fixityOp opSeen)) (\tailDecls => OkC (d :: tailDecls))
 
 -- iface 来源的声明没有 span：不给假位置（与 `Layers.withImportSpan` 同口径）。
 withFixitySpan : Span -> Diagnostic -> Diagnostic
