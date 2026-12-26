@@ -5,6 +5,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Common.Check
@@ -564,9 +565,9 @@ hasBaseImport [] = False
 hasBaseImport (n :: rest) = if n == "Base" || startsWith "Base." n then True else hasBaseImport rest
 
 -- | 依赖过滤用：入口闭包里真正要用到的依赖模块（字段访问需要类型标注，抽成具名函数）。
-adhocNeededDep : PackageContext -> List String -> ClosureMod -> Bool
+adhocNeededDep : PackageContext -> NameSet.NameSet -> ClosureMod -> Bool
 adhocNeededDep ctx needed m =
-  isDepModOf ctx m && memName (closureName m) needed
+  isDepModOf ctx m && NameSet.member (closureName m) needed
 
 -- | 模块属于包 `p`。
 modInPkg : String -> ClosureMod -> Bool

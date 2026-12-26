@@ -12,6 +12,7 @@ import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Common.ErrorCatalog.Package
 import Base.Container.HashMap as HashMap
 import Compiler.Common.ErrorCatalog
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Lexer
@@ -193,12 +194,9 @@ namespacesOfWithTbl release tbl decls imports =
     cands = ctorCandsOf decls
     openNames = openModuleNames imports
   in Namespaces {
-    nsValues = vals,
-    nsCtors = cts,
-    nsTypes = tys,
-    nsValueSet = HashMap.ofNames vals,
-    nsCtorSet = HashMap.ofNames cts,
-    nsTypeSet = HashMap.ofNames tys,
+    nsValues = NameSet.fromFoldable vals,
+    nsCtors = NameSet.fromFoldable cts,
+    nsTypes = NameSet.fromFoldable tys,
     nsCtorCands = cands,
     nsModuleTbl = tbl,
     nsOpenNames = openNames,
@@ -462,7 +460,7 @@ ctorTargetInFamily modules prefix ns famTarget base =
 -- | 解析类型位置的 target（本模块类型、内建类型、限定名、import 导出的类型）。
 resolveTypeTarget : LangNames -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveTypeTarget ln label prefix ns imports name =
-  if HashMap.member name ns.nsTypeSet then
+  if NameSet.member name ns.nsTypes then
     OkC (mangle prefix name)
   else
     case intrinsicTypeTarget ln name of
@@ -647,7 +645,7 @@ resolveDottedExpr ln modules label prefix ns imports scope name sp =
                   case q of
                     Just e => OkC e
                     Nothing =>
-                      if HashMap.member head ns.nsValueSet then
+                      if NameSet.member head ns.nsValues then
                         OkC (foldFieldChain (EVar (mangle prefix head) sp) rest sp)
                       else if isBuiltinName head then
                         OkC (foldFieldChain (EVar head sp) rest sp)
@@ -676,7 +674,7 @@ dottedFieldSelector prefix ns head (field :: tail) sp =
 -- 不是类型名或导出有歧义时 `Nothing`（调用方回落到原诊断）。
 selectorRecordTarget : String -> Namespaces -> String -> Maybe String
 selectorRecordTarget prefix ns head =
-  if HashMap.member head ns.nsTypeSet then
+  if NameSet.member head ns.nsTypes then
     Just (mangle prefix head)
   else
     case modulesExportingTypeFromIdx ns.nsOpenIdx head of
@@ -768,13 +766,13 @@ export resolveGlobalIn : LangNames -> List Module -> String -> String -> Namespa
 resolveGlobalIn ln modules label prefix ns imports scope name =
   if memName name scope then
     OkC name
-  else if HashMap.member name ns.nsValueSet then
+  else if NameSet.member name ns.nsValues then
     OkC (mangle prefix name)
   else
     case localCtorTargets prefix ns name of
       _t :: _rest => Compiler.Common.Check.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
       [] =>
-        if HashMap.member name ns.nsCtorSet then
+        if NameSet.member name ns.nsCtors then
           OkC (mangle prefix name)
         else if containsDot name then
           resolveQualified ns.nsModuleTbl label imports name
@@ -791,13 +789,13 @@ resolveGlobalIn ln modules label prefix ns imports scope name =
                     \pairs =>
                       case pairs of
                         [] =>
-                          if HashMap.member name ns.nsTypeSet then
+                          if NameSet.member name ns.nsTypes then
                             OkC (mangle prefix name)
                           else
                             Compiler.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                                 \tpairs =>
                                   case tpairs of
-                                    [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") $ onErrDiag (appendMessage (classImportHint name)) $ rnNoLoc1 (UnknownVariable name) name
+                                    [] => onErrDiag (appendMessage "${suggest name (NameSet.append ns.nsValues (NameSet.append ns.nsCtors (NameSet.append ns.nsTypes (NameSet.fromFoldable scope))))}") $ onErrDiag (appendMessage (classImportHint name)) $ rnNoLoc1 (UnknownVariable name) name
                                     _ => Compiler.Common.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
                               )
                         _ =>
@@ -848,7 +846,7 @@ resolveCtorIn ln modules label prefix ns imports name =
         \cands =>
           case cands of
             [] =>
-              if HashMap.member name ns.nsCtorSet then
+              if NameSet.member name ns.nsCtors then
                 OkC (mangle prefix name)
               else if isIntrinsicName name then
                 OkC name
@@ -1407,7 +1405,7 @@ resolveDataDeriving ln modules label prefix ns imports dname name =
 
 resolveTypeName : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveTypeName ln modules label prefix ns imports name =
-  if HashMap.member name ns.nsTypeSet then
+  if NameSet.member name ns.nsTypes then
     OkC (mangle prefix name)
   else
     case intrinsicTypeTarget ln name of
@@ -1426,7 +1424,7 @@ localCtorResult _label prefix ns name =
 -- | 小写名的类型位置解析（隐式量化的类型变量 / 值定义 / 构造子 / 导入类型）。
 resolveLowerTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveLowerTypeName _modules label prefix ns _imports name =
-  if HashMap.member name ns.nsValueSet then
+  if NameSet.member name ns.nsValues then
     OkC (mangle prefix name)
   else
     Compiler.Common.Check.bind (localCtorResult label prefix ns name) (
@@ -1474,7 +1472,7 @@ resolveNonLowerTypeName ln modules label prefix ns imports name =
                       [] =>
                         case resolveCtorIn ln modules label prefix ns imports name of
                           OkC c => OkC c
-                          ErrC e => if HashMap.member name ns.nsValueSet then OkC (mangle prefix name) else ErrC e
+                          ErrC e => if NameSet.member name ns.nsValues then OkC (mangle prefix name) else ErrC e
                       _ => Compiler.Common.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
                 )
     )

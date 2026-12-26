@@ -5,6 +5,7 @@
 -- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Compiler.Loader` 重导出这些入口。
 
 import Base
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Cst
 import Compiler.Common.ErrorCatalog.Load
 import Compiler.Common.Check
@@ -83,14 +84,10 @@ moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = appen
 --   types  = 类型命名空间（data / record / class 的类型名；导出 kind "type"）
 -- 解析位置决定查哪个表：类型位置只查 types；值位置按 values → ctors → types（类型当项）。
 export record Namespaces(..) where
-  nsValues : List String
-  nsCtors : List String
-  nsTypes : List String
-  -- 解析期查找的 O(1) 版本（每个 EVar 都会查这三个集合；list 线性查找在几十万
-  -- 节点上是主要 resolve 成本）。list 字段保留给错误提示的 suggest。
-  nsValueSet : HashMap String Bool
-  nsCtorSet : HashMap String Bool
-  nsTypeSet : HashMap String Bool
+  -- 三个名字集合：O(1) 成员判定，枚举保持原声明顺序（供错误提示的 suggest）。
+  nsValues : NameSet.NameSet
+  nsCtors : NameSet.NameSet
+  nsTypes : NameSet.NameSet
   -- data/record 构造子的候选表（短名 → 未加模块 prefix 的 "Data.Ctor"）。
   -- 同名构造子按族区分；class 方法不在此表（不是族的构造子）。
   nsCtorCands : List (String, String)

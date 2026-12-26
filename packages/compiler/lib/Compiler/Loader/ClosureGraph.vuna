@@ -6,6 +6,10 @@
 
 import Base
 import Base.Data.List as List
+import qualified Base.Container.Sequence as Sequence
+import qualified Base.Container.Stack as Stack
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 
 -- ---------------------------------------------------------------
@@ -33,14 +37,35 @@ export record ClosureMod(..) where
 deriving (Selectors)
 
 -- ---------------------------------------------------------------
+-- 内部索引与工作栈
+-- ---------------------------------------------------------------
+-- | 按名字建首次匹配索引（与线性 findByName 的首个匹配语义一致）。
+nameIndexOf : (a -> String) -> List a -> NameIndex.NameIndex a
+nameIndexOf nameOf nodes =
+  List.foldl (\acc, n => NameIndex.insertIfAbsent (nameOf n) n acc) NameIndex.empty nodes
+
+-- | 把依赖列表按原顺序压到栈顶（第一个依赖先弹出）。
+pushStack : List a -> Stack.Stack a -> Stack.Stack a
+pushStack [] stack = stack
+pushStack (x :: rest) stack = Stack.push x (pushStack rest stack)
+
+-- ---------------------------------------------------------------
 -- 可达名字闭包
 -- ---------------------------------------------------------------
--- | 从 `starts` 沿 `depsOf` 展开可达名字。结果按首次访问的逆序返回（与既有
--- `importClosureOf` / `closureNamesOf` 一致）；不在 `nodes` 里的外部名字保留在结果里，
--- 但不再展开。重复名字只保留一次。
-export reachableFrom : (a -> String) -> (a -> List String) -> List String -> List a -> List String
+-- | 从 `starts` 沿 `depsOf` 展开可达名字。结果集合的枚举顺序按首次访问的逆序
+-- （与既有 `importClosureOf` / `closureNamesOf` 一致）；不在 `nodes` 里的外部名字保留在
+-- 结果里，但不再展开。重复名字只保留一次。
+export reachableFrom : (a -> String) -> (a -> List String) -> List String -> List a -> NameSet.NameSet
 reachableFrom nameOf depsOf starts nodes =
-  reachableGo (closureFuel starts nodes depsOf) nameOf depsOf nodes starts []
+  NameSet.fromFoldable
+    (reachableGo
+      (closureFuel starts nodes depsOf)
+      nameOf
+      depsOf
+      (nameIndexOf nameOf nodes)
+      (Stack.fromFoldable starts)
+      NameSet.empty
+      Sequence.empty)
 
 closureFuel : List String -> List a -> (a -> List String) -> Int
 closureFuel starts nodes depsOf = length starts + length nodes + closureEdges nodes depsOf + 1
@@ -49,20 +74,37 @@ closureEdges : List a -> (a -> List String) -> Int
 closureEdges [] _ = 0
 closureEdges (n :: rest) depsOf = length (depsOf n) + closureEdges rest depsOf
 
-reachableGo : Int -> (a -> String) -> (a -> List String) -> List a -> List String -> List String -> List String
-reachableGo fuel nameOf depsOf nodes work acc =
+reachableGo :
+  Int ->
+  (a -> String) ->
+  (a -> List String) ->
+  NameIndex.NameIndex a ->
+  Stack.Stack String ->
+  NameSet.NameSet ->
+  Sequence.Sequence String ->
+  Sequence.Sequence String
+reachableGo fuel nameOf depsOf nodes work seen order =
   if fuel <= 0 then
-    acc
+    order
   else
-    case work of
-      [] => acc
-      name :: rest =>
-        if memName name acc then
-          reachableGo (fuel - 1) nameOf depsOf nodes rest acc
+    case Stack.pop work of
+      Nothing => order
+      Just (name, rest) =>
+        if NameSet.member name seen then
+          reachableGo (fuel - 1) nameOf depsOf nodes rest seen order
         else
-          case findByName nameOf nodes name of
-            Nothing => reachableGo (fuel - 1) nameOf depsOf nodes rest (name :: acc)
-            Just node => reachableGo (fuel - 1) nameOf depsOf nodes (append (depsOf node) rest) (name :: acc)
+          case NameIndex.lookup name nodes of
+            Nothing =>
+              reachableGo (fuel - 1) nameOf depsOf nodes rest (NameSet.insert name seen) (Sequence.prepend name order)
+            Just node =>
+              reachableGo
+                (fuel - 1)
+                nameOf
+                depsOf
+                nodes
+                (pushStack (depsOf node) rest)
+                (NameSet.insert name seen)
+                (Sequence.prepend name order)
 
 -- ---------------------------------------------------------------
 -- 依赖层（并行调度）
@@ -72,32 +114,32 @@ reachableGo fuel nameOf depsOf nodes work acc =
 export topoLayers : (a -> String) -> (a -> List String) -> List a -> Check (List (List a))
 topoLayers nameOf depsOf nodes =
   let
-    names = map nameOf nodes
-  in topoLayersGo (length nodes + 1) nameOf depsOf names nodes []
+    names = NameSet.fromFoldable (map nameOf nodes)
+  in topoLayersGo (length nodes + 1) nameOf depsOf names NameSet.empty nodes []
 
-topoLayersGo : Int -> (a -> String) -> (a -> List String) -> List String -> List a -> List (List a) -> Check (List (List a))
-topoLayersGo _ _ _ _ [] acc = OkC (reverse acc)
-topoLayersGo fuel nameOf depsOf names pending acc =
+topoLayersGo : Int -> (a -> String) -> (a -> List String) -> NameSet.NameSet -> NameSet.NameSet -> List a -> List (List a) -> Check (List (List a))
+topoLayersGo _ _ _ _ _ [] acc = OkC (reverse acc)
+topoLayersGo fuel nameOf depsOf names done pending acc =
   if fuel <= 0 then
     icInternal "closure: dependency cycle"
   else
     let
-      done = concatMap (map nameOf) acc
-      ready = filter (\n => depsReady nameOf depsOf names done n) pending
+      ready = filter (\n => depsReady depsOf names done n) pending
     in if length ready == 0 then
       icInternal "closure: dependency cycle"
     else
       let
-        rest = filter (\n => not (depsReady nameOf depsOf names done n)) pending
-      in topoLayersGo (fuel - 1) nameOf depsOf names rest (ready :: acc)
+        rest = filter (\n => not (depsReady depsOf names done n)) pending
+        done2 = List.foldl (\accNames, n => NameSet.insert (nameOf n) accNames) done ready
+      in topoLayersGo (fuel - 1) nameOf depsOf names done2 rest (ready :: acc)
 
-depsReady : (a -> String) -> (a -> List String) -> List String -> List String -> a -> Bool
-depsReady _nameOf depsOf names done n = depsReadyGo names done (depsOf n)
+depsReady : (a -> List String) -> NameSet.NameSet -> NameSet.NameSet -> a -> Bool
+depsReady depsOf names done n = depsReadyGo names done (depsOf n)
 
-depsReadyGo : List String -> List String -> List String -> Bool
+depsReadyGo : NameSet.NameSet -> NameSet.NameSet -> List String -> Bool
 depsReadyGo _ _ [] = True
 depsReadyGo names done (d :: rest) =
-  (not (memName d names) || memName d done) && depsReadyGo names done rest
+  (not (NameSet.member d names) || NameSet.member d done) && depsReadyGo names done rest
 
 -- ---------------------------------------------------------------
 -- 依赖序拓扑排序
@@ -106,35 +148,62 @@ depsReadyGo names done (d :: rest) =
 -- 需要跨缓存状态确定时，调用方先把节点排成全序。不在 `nodes` 里的依赖名被忽略。
 export topoOrderBy : (a -> String) -> (a -> List String) -> List a -> List a
 topoOrderBy nameOf depsOf nodes =
-  secondOf (topoVisitAll (length nodes + 1) nameOf depsOf nodes (map nameOf nodes) [] [])
+  secondOf
+    (topoVisitAll
+      (length nodes + 1)
+      nameOf
+      depsOf
+      (nameIndexOf nameOf nodes)
+      (Stack.fromFoldable (map nameOf nodes))
+      NameSet.empty
+      [])
 
-topoVisit : Int -> (a -> String) -> (a -> List String) -> List a -> String -> List String -> List a -> (List String, List a)
-topoVisit fuel nameOf depsOf nodes name visited acc =
+topoVisit :
+  Int ->
+  (a -> String) ->
+  (a -> List String) ->
+  NameIndex.NameIndex a ->
+  String ->
+  NameSet.NameSet ->
+  List a ->
+  (NameSet.NameSet, List a)
+topoVisit fuel nameOf depsOf index name visited acc =
   if fuel <= 0 then
     (visited, acc)
-  else if memName name visited then
+  else if NameSet.member name visited then
     (visited, acc)
   else
-    case findByName nameOf nodes name of
-      Nothing => (name :: visited, acc)
+    case NameIndex.lookup name index of
+      Nothing => (NameSet.insert name visited, acc)
       Just node =>
         let
-          step = topoVisitAll (fuel - 1) nameOf depsOf nodes (depsOf node) (name :: visited) acc
+          step =
+            topoVisitAll
+              (fuel - 1)
+              nameOf
+              depsOf
+              index
+              (Stack.fromFoldable (depsOf node))
+              (NameSet.insert name visited)
+              acc
         in (firstOf step, append (secondOf step) [node])
 
-topoVisitAll : Int -> (a -> String) -> (a -> List String) -> List a -> List String -> List String -> List a -> (List String, List a)
-topoVisitAll fuel nameOf depsOf nodes work visited acc =
+topoVisitAll :
+  Int ->
+  (a -> String) ->
+  (a -> List String) ->
+  NameIndex.NameIndex a ->
+  Stack.Stack String ->
+  NameSet.NameSet ->
+  List a ->
+  (NameSet.NameSet, List a)
+topoVisitAll fuel nameOf depsOf index work visited acc =
   if fuel <= 0 then
     (visited, acc)
   else
-    case work of
-      [] => (visited, acc)
-      name :: rest =>
+    case Stack.pop work of
+      Nothing => (visited, acc)
+      Just (name, rest) =>
         let
-          step = topoVisit fuel nameOf depsOf nodes name visited acc
-        in topoVisitAll (fuel - 1) nameOf depsOf nodes rest (firstOf step) (secondOf step)
-
-findByName : (a -> String) -> List a -> String -> Maybe a
-findByName _ [] _ = Nothing
-findByName nameOf (n :: rest) name =
-  if nameOf n == name then Just n else findByName nameOf rest name
+          step = topoVisit fuel nameOf depsOf index name visited acc
+        in topoVisitAll (fuel - 1) nameOf depsOf index rest (firstOf step) (secondOf step)
