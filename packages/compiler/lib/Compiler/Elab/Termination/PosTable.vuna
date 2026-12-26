@@ -1,0 +1,51 @@
+-- | 正性事实表：函数名 → 正参数位置列表。内部布局与构造子不导出。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+
+export newtype PosTable : Type where
+  MkPosTable : NameIndex.NameIndex (List Int) -> PosTable
+
+-- | 空表。
+export emptyPosTable : PosTable
+emptyPosTable = MkPosTable NameIndex.empty
+
+-- | 插入 / 覆盖某函数的位置列表。
+export posTableInsert : String -> List Int -> PosTable -> PosTable
+posTableInsert name positions (MkPosTable idx) =
+  MkPosTable (NameIndex.insert name positions idx)
+
+-- | 查某函数的位置列表；缺失返回 Nothing。
+export posTableLookup : String -> PosTable -> Maybe (List Int)
+posTableLookup name (MkPosTable idx) = NameIndex.lookup name idx
+
+-- | 某函数是否登记了正位置。
+export posTableMember : String -> PosTable -> Bool
+posTableMember name (MkPosTable idx) = NameIndex.member name idx
+
+-- | 某函数 + 位置是否为正。
+export posTableHas : String -> Int -> PosTable -> Bool
+posTableHas name i tbl =
+  case posTableLookup name tbl of
+    Just is => memPos i is
+    Nothing => False
+
+memPos : Int -> List Int -> Bool
+memPos i [] = False
+memPos i (x :: rest) = i == x || memPos i rest
+
+-- | 按 facts `(函数, 位置)` 列表建表（同函数位置逆序累积，与旧实现同序）。
+export posTableFromFacts : List (String, Int) -> PosTable
+posTableFromFacts facts = posTableFromFactsGo facts emptyPosTable
+
+posTableFromFactsGo : List (String, Int) -> PosTable -> PosTable
+posTableFromFactsGo [] tbl = tbl
+posTableFromFactsGo ((f, i) :: rest) tbl =
+  case posTableLookup f tbl of
+    Just is => posTableFromFactsGo rest (posTableInsert f (i :: is) tbl)
+    Nothing => posTableFromFactsGo rest (posTableInsert f [i] tbl)
+
+-- | 展开为 (函数, 位置列表) 条目（哈希枚举顺序，与旧 `HashMap.toList` 同序）。
+export posTableEntries : PosTable -> List (String, List Int)
+posTableEntries (MkPosTable idx) = NameIndex.toList idx

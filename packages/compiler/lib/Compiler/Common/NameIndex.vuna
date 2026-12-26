@@ -60,10 +60,10 @@ fromFoldableLast entries =
     ordered = fold pairCons [] entries
   in List.foldl (\acc, pair => insert (firstOf pair) (secondOf pair) acc) empty ordered
 
--- | 按哈希枚举顺序展开条目（顺序未定义，仅用于不依赖顺序的遍历）。
+-- | 按底层哈希枚举顺序展开条目（与 `HashMap.toList` 同序）。
 export toList : NameIndex a -> List (String, a)
 toList (MkNameIndex m) =
-  Sequence.foldl (\acc, p => p :: acc) [] (Map.entries m)
+  Sequence.foldr (\p, acc => p :: acc) [] (Map.entries m)
 
 -- | 内部：按原顺序前插条目（fold 累加器辅助）。
 pairCons : (String, a) -> List (String, a) -> List (String, a)
