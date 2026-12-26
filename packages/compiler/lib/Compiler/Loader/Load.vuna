@@ -199,7 +199,7 @@ findOwnFn name (d :: rest) =
     DSig@{ name = n, ctx = _ctx, ty = _ty, ref = _sp } => if n == name then Just name else findOwnFn name rest
     DAxiom@{ name = n, ty = _ty, ref = _sp, .. } => if n == name then Just name else findOwnFn name rest
     DEffect@{ name = _ename, params = _params, cls = _cls, ops, ref = _sp } =>
-      if memName name (map effOpName ops) then Just name else findOwnFn name rest
+      if NameSet.member name (NameSet.fromFoldable (map effOpName ops)) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DFamily@{ .. } => findOwnFn name rest
     DClass@{ .. } => findOwnFn name rest
@@ -733,8 +733,8 @@ exportSpecToItem (ESType name EMNone sp) = XBare name (detachedNodeRef sp)
 exportSpecToItem (ESType name EMAll sp) = XTypeAll name (detachedNodeRef sp)
 exportSpecToItem (ESType name (EMOnly members) sp) = XTypeSome name members (detachedNodeRef sp)
 
-showCycle : String -> List String -> String
-showCycle name stack = joinArrows (reverse (name :: stack))
+showCycle : String -> NameSet.NameSet -> String
+showCycle name stack = joinArrows (NameSet.toList (NameSet.insert name stack))
 
 -- 自动注入的内建层：
 --   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
@@ -856,18 +856,18 @@ modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
 modulesOfLoad (ErrC e) = ErrC e
 modulesOfLoad (OkC pair) = OkC (firstOf pair)
 
-loadAll : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{fs} (Check (List Module))
+loadAll : Int -> RootSet -> String -> Bool -> List Module -> NameSet.NameSet -> List Import ->{fs} (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
-loadAllCore : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{fs} (Check (List Module))
+loadAllCore : Int -> RootSet -> String -> Bool -> List Module -> NameSet.NameSet -> List Import ->{fs} (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
   let
     loaded = loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
   in (modulesOfLoad loaded)
 
 -- | `loadAllCore` 的带缓存形态：`modules` 累加器与 parse 缓存一起穿进穿出。
-loadAllCached : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{fs} (Check (List Module, ParseCache))
+loadAllCached : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> NameSet.NameSet -> List Import ->{fs} (Check (List Module, ParseCache))
 loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
   if fuel <= 0 then
     (icFuel "loader")
@@ -912,14 +912,14 @@ appModuleExistsIn (r :: rest) n =
         exists = fileExists path
       in if exists then True else appModuleExistsIn rest n
 
-loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{fs} (Check (List Module, ParseCache))
+loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> NameSet.NameSet -> Import ->{fs} (Check (List Module, ParseCache))
 loadModule fuel rset importerPkg allowApp modules cache stack imp =
   let
     name = importName imp
     roots = visibleRootsOf rset allowApp importerPkg
   in if fuel <= 0 then
     (icFuel "loader")
-  else if memName name stack then
+  else if NameSet.member name stack then
     onErrDiag (withImportSpan imp) $ ldErr1 (ImportCycle (showCycle name stack)) $ showCycle name stack
   else
     case findModule modules name of
@@ -979,7 +979,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
 -- | `loadModule` 拿到解析结果后的部分：import 校验、import 闭包加载、导出表计算。
 -- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
 -- 导出面按逐定义 `export` 与重导出项计算。
-loadModuleFrom : Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{fs} (Check (List Module, ParseCache))
+loadModuleFrom : Int -> RootSet -> Bool -> List Module -> ParseCache -> NameSet.NameSet -> String -> Root -> (SourceFile, FixityFacts) ->{fs} (Check (List Module, ParseCache))
 loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
@@ -1006,7 +1006,7 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
             ErrC e => (ErrC e)
             OkC implicit =>
               let
-                modulesR = loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
+                modulesR = loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (NameSet.insert name stack) (append imports implicit)
               in case modulesR of
                   ErrC e => (ErrC e)
                   OkC (modules2, cache2) =>
@@ -1094,7 +1094,7 @@ loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
     (contextPackageName ctx)
     allowApp
     preloaded
-    []
+    NameSet.empty
     (append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded)
 
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
@@ -1128,7 +1128,7 @@ loadCleanEntryProject ctx req preloaded entryM =
     rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
     imports = preloadedImports (rootExportsOf ctx) pkg entryModule preloaded
   in let
-    modulesR = loadAllCore loaderFuel rset pkg True preloaded [entryModule] imports
+    modulesR = loadAllCore loaderFuel rset pkg True preloaded (NameSet.insert entryModule NameSet.empty) imports
   in case modulesR of
       ErrC e => (ErrC e)
       OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
@@ -1191,7 +1191,7 @@ loadProjectFromEntrySource ctx req preloaded =
                             ErrC e => (ErrC e)
                             OkC prelim =>
                               let
-                                modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
+                                modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) (NameSet.insert entryModule NameSet.empty) $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
                               in case modulesR of
                                   ErrC e => (ErrC e)
                                   OkC modules =>
@@ -1227,7 +1227,7 @@ loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
         (contextPackageName ctx)
         allowApp
         preloaded
-        []
+        NameSet.empty
         (append entryImports (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded))
   in (
         case modulesR of
@@ -1267,7 +1267,7 @@ loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
                   ErrC e => (ErrC e)
                   OkC implicit =>
                     let
-                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
+                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded NameSet.empty $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
                     in (
                           case modulesR of
                             ErrC e => ErrC e
@@ -1334,7 +1334,7 @@ loadNamedModuleSource mode ctx label name source preloaded =
                   ErrC e => (ErrC e)
                   OkC implicit =>
                     let
-                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
+                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded NameSet.empty $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
                     in case modulesR of
                         ErrC e => (ErrC e)
                         OkC modules =>
@@ -2080,7 +2080,7 @@ resolveModulesKeep ln release keep tbl prep entryModule (m :: rest) =
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
 -- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
-resolveModuleGo : LangNames -> Bool -> ModuleIndex -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
+resolveModuleGo : LangNames -> Bool -> ModuleIndex -> MacroPrep -> Module -> List Module -> NameSet.NameSet -> Check (List Decl) -> Check (Module, List Diagnostic)
 resolveModuleGo ln release tbl prep m rest macroCalls declsR =
   Compiler.Common.Check.bind declsR (
       \decls3 =>
@@ -2105,7 +2105,7 @@ lookupModuleMacros ((n, ds) :: rest) name =
 -- unused import warning：显式 import 未在所属检查单元里被引用。
 -- （自动注入的 Prelude 不参与；判定见 `unusedImportWarnings`。）
 -- ---------------------------------------------------------------
-unusedImportWarnings : LangNames -> ModuleIndex -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> List String -> List String -> Check (List Diagnostic)
+unusedImportWarnings : LangNames -> ModuleIndex -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> NameSet.NameSet -> List String -> Check (List Diagnostic)
 unusedImportWarnings ln tbl modules imports decls sourceDecls sourceMacros macroCalls reexports =
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
@@ -2120,8 +2120,8 @@ unusedImportWarnings ln tbl modules imports decls sourceDecls sourceMacros macro
           -- 剔除合成名，只被模板串引用的 import 仍报 unused。
           nameSet = declGlobalTbl ln interpRef decls
           sourceNames = declRefTbl (\n => NameSet.member n fixitySet) sourceDecls
-          macroCallSet = NameSet.fromFoldable macroCalls
-          macroBodySet = NameSet.fromFoldable (macroBodyNamesOf sourceMacros)
+          macroCallSet = macroCalls
+          macroBodySet = macroBodyNamesOf sourceMacros
         in obsCheck "vuna.resolve.warn.sources" (\_ => obsCheck "vuna.resolve.warn.imports" (\_ => unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls (NameSet.fromFoldable reexports) imports))
     )
 

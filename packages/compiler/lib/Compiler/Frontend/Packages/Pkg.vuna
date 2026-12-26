@@ -108,7 +108,7 @@ export record Root where
   rootName : String
   -- | 该根下模块名的固定前缀（空 = 无前缀）。
   rootPrefix : String
-  rootExports : Maybe (List String)
+  rootExports : Maybe NameSet.NameSet
   rootLayerRules : List Layer
   -- | 本根是库面、入口目录还是测试目录。
   rootKind : RootKind
@@ -265,6 +265,13 @@ packageName package =
 
 export packageExports : Package -> Maybe (List String)
 packageExports package = package.packageManifest.manifestExports
+
+-- | 模块根使用的导出集合视图（与 `packageExports` 同一真源）。
+rootExportsOfPackage : Package -> Maybe NameSet.NameSet
+rootExportsOfPackage package =
+  case packageExports package of
+    Nothing => Nothing
+    Just mods => Just (NameSet.fromFoldable mods)
 
 export packageLayers : Package -> List Layer
 packageLayers package = package.packageManifest.manifestLayers
@@ -841,7 +848,7 @@ dependencyRootOf package =
     (packageDir package)
     (packageName package)
     ""
-    (packageExports package)
+    (rootExportsOfPackage package)
     (packageLayers package)
     RootLib
 

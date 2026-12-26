@@ -8,6 +8,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
@@ -21,6 +22,10 @@ import Compiler.Common.LangItem
 -- | 模板解析 / 模式解析的步数上界。
 macroResolveFuel : Int
 macroResolveFuel = 1073741824
+
+-- | 参数名列表 → 参数集合。
+paramsSet : List String -> NameSet.NameSet
+paramsSet names = NameSet.fromFoldable names
 
 -- ---------------------------------------------------------------
 -- 定义与可见表
@@ -158,22 +163,22 @@ processDeclsGo _ [] acc = OkC (reverse acc)
 processDeclsGo site (d :: rest) acc =
   Compiler.Common.Check.bind
     (checkParams site d)
-    (\_ => Compiler.Common.Check.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Compiler.Common.Check.bind (processExpr macroResolveFuel site d.macroName d.macroParams [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
+    (\_ => Compiler.Common.Check.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Compiler.Common.Check.bind (processExpr macroResolveFuel site d.macroName (paramsSet d.macroParams) [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
 
 -- | 参数表检查。
 checkParams : MacroSite -> MacroDecl -> Check (List String)
-checkParams site d = checkParamsGo site d d.macroParams
+checkParams site d = checkParamsGo site d d.macroParams NameSet.empty
 
 -- | 逐个参数检查重名。
-checkParamsGo : MacroSite -> MacroDecl -> List String -> Check (List String)
-checkParamsGo _ _ [] = OkC []
-checkParamsGo site d (p :: rest) =
+checkParamsGo : MacroSite -> MacroDecl -> List String -> NameSet.NameSet -> Check (List String)
+checkParamsGo _ _ [] _ = OkC []
+checkParamsGo site d (p :: rest) seen =
   if p == "_" then
     rnAt2 (macroDeclSpan d) (DuplicateMacroParam d.macroName p) d.macroName p
-  else if memName p rest then
+  else if NameSet.member p seen then
     rnAt2 (macroDeclSpan d) (DuplicateMacroParam d.macroName p) d.macroName p
   else
-    Compiler.Common.Check.bind (checkParamsGo site d rest) (\_ => OkC (p :: rest))
+    Compiler.Common.Check.bind (checkParamsGo site d rest (NameSet.insert p seen)) (\_ => OkC (p :: rest))
 
 -- ---------------------------------------------------------------
 -- 模板处理：自由名 → 定义点；模板 binder → `#macro…`
@@ -181,7 +186,7 @@ checkParamsGo site d (p :: rest) =
 -- `env` 是模板 binder 的重命名表（原名字 → 卫生名，新的在前）；`params` 是参数洞，
 -- 参数名的出现一律保留（展开期替换）。
 -- | 模板表达式：自由名限定、binder 换卫生名。
-processExpr : Int -> MacroSite -> String -> List String -> List (String, String) -> Expr -> Check Expr
+processExpr : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> Expr -> Check Expr
 processExpr fuel site macroName params env expr =
   if fuel <= 0 then
     icFuel "macro expansion"
@@ -213,7 +218,7 @@ processExpr fuel site macroName params env expr =
                 processRowAndCod env name
               else if isSynthName name then
                 processRowAndCod ((name, name) :: env) name
-              else if memName name params then
+              else if NameSet.member name params then
                 rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
               else
                 let
@@ -249,7 +254,7 @@ processExpr fuel site macroName params env expr =
       EInterp parts ref => Compiler.Common.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
       EListLit elems ref => Compiler.Common.Check.bind (processExprList (fuel - 1) site macroName params env elems) (\es2 => OkC (EListLit es2 ref))
 
-processCtorFieldGroup : Int -> MacroSite -> String -> List String -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+processCtorFieldGroup : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
 processCtorFieldGroup fuel site macroName params env fields cod ref =
   case fields of
     [] => Compiler.Common.Check.bind (processExpr fuel site macroName params env cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 ref))
@@ -261,7 +266,7 @@ processCtorFieldGroup fuel site macroName params env fields cod ref =
             _ => icInternal "processCtorFieldGroup: field group lost"))
 
 -- | 逐项处理模板表达式。
-processExprList : Int -> MacroSite -> String -> List String -> List (String, String) -> List Expr -> Check (List Expr)
+processExprList : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Expr -> Check (List Expr)
 processExprList _ _ _ _ _ [] = OkC []
 processExprList fuel site macroName params env (e :: rest) =
   if fuel <= 0 then
@@ -273,12 +278,12 @@ processExprList fuel site macroName params env (e :: rest) =
 
 -- 自由名：模板 binder 先换名；参数洞原样；洞 / 隐藏原语 / 内部名原样；其余在定义点解析。
 -- | 单个名字：改名 / 参数洞 / 定义点解析。
-processVar : MacroSite -> List String -> List (String, String) -> String -> NodeRef -> Check Expr
+processVar : MacroSite -> NameSet.NameSet -> List (String, String) -> String -> NodeRef -> Check Expr
 processVar site params env name ref =
   case lookupRename name env of
     Just fresh => OkC (EVar fresh ref)
     Nothing =>
-      if memName name params then
+      if NameSet.member name params then
         OkC (EVar name ref)
       else if isHoleName name then
         OkC (EVar name ref)
@@ -291,14 +296,14 @@ processVar site params env name ref =
           head :: _ :: _ =>
             case lookupRename head env of
               Just fresh => OkC (EVar (fresh ++ "." ++ dropNamePrefix (head ++ ".") name) ref)
-              Nothing => if memName head params then OkC (EVar name ref) else qualifyVar site params env name ref
+              Nothing => if NameSet.member head params then OkC (EVar name ref) else qualifyVar site params env name ref
           _ => qualifyVar site params env name ref
 
 -- | 点号名：只有模块限定名才在定义点解析；binder / 参数开头交给换名与参数替换。
-qualifyVar : MacroSite -> List String -> List (String, String) -> String -> NodeRef -> Check Expr
+qualifyVar : MacroSite -> NameSet.NameSet -> List (String, String) -> String -> NodeRef -> Check Expr
 qualifyVar site params env name ref =
   let
-    scope = append params (map firstOf env)
+    scope = NameSet.append params (paramsSet (map firstOf env))
   in Compiler.Common.Check.bind
     (resolveGlobalIn site.macroSiteLang site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports scope name)
     (\resolved => OkC (EVar (qualifyResult name resolved) ref))
@@ -321,14 +326,14 @@ qualifyResult orig resolved =
     orig
 
 -- | λ 参数换卫生名并扩展作用域。
-processLamParams : MacroSite -> String -> List String -> List (String, String) -> List (String, Span) -> List (String, Span) -> Check (List (String, Span), List (String, String))
+processLamParams : MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List (String, Span) -> List (String, Span) -> Check (List (String, Span), List (String, String))
 processLamParams _ _ _ env [] acc = OkC (reverse acc, env)
 processLamParams site macroName params env ((name, sp) :: rest) acc =
   if name == "_" then
     processLamParams site macroName params env rest ((name, sp) :: acc)
   else if isSynthName name then
     processLamParams site macroName params ((name, name) :: env) rest ((name, sp) :: acc)
-  else if memName name params then
+  else if NameSet.member name params then
     rnAt2 sp (MacroParamShadow name macroName) name macroName
   else
     let
@@ -336,7 +341,7 @@ processLamParams site macroName params env ((name, sp) :: rest) acc =
     in processLamParams site macroName params ((name, fresh) :: env) rest ((fresh, sp) :: acc)
 
 -- | case 分支：模式换名 + 分支体处理。
-processAlts : Int -> MacroSite -> String -> List String -> List (String, String) -> List Alt -> Check (List Alt)
+processAlts : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Alt -> Check (List Alt)
 processAlts _ _ _ _ _ [] = OkC []
 processAlts fuel site macroName params env (a :: rest) =
   if fuel <= 0 then
@@ -349,7 +354,7 @@ processAlts fuel site macroName params env (a :: rest) =
       )
 
 -- | 顺序 let 绑定。
-processLetSeq : Int -> MacroSite -> String -> List String -> List (String, String) -> List Binding -> Expr -> Check (List Binding, Expr)
+processLetSeq : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Binding -> Expr -> Check (List Binding, Expr)
 processLetSeq fuel site macroName params env binds body =
   if fuel <= 0 then
     icFuel "macro expansion"
@@ -369,7 +374,7 @@ processLetSeq fuel site macroName params env binds body =
           )
 
 -- | 递归 let 绑定。
-processLetRec : Int -> MacroSite -> String -> List String -> List (String, String) -> List Binding -> Expr -> Check (List Binding, Expr)
+processLetRec : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Binding -> Expr -> Check (List Binding, Expr)
 processLetRec fuel site macroName params env binds body =
   if fuel <= 0 then
     icFuel "macro expansion"
@@ -384,7 +389,7 @@ processLetRec fuel site macroName params env binds body =
       )
 
 -- | 递归组先收集所有 binder 的卫生名。
-collectRecPats : Int -> MacroSite -> String -> List String -> List (String, String) -> List Binding -> Check (List Binding, List (String, String))
+collectRecPats : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Binding -> Check (List Binding, List (String, String))
 collectRecPats _ _ _ _ _ [] = OkC ([], [])
 collectRecPats fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
@@ -402,7 +407,7 @@ collectRecPats fuel site macroName params env (b :: rest) =
       )
 
 -- | 递归组的值处理。
-processRecValues : Int -> MacroSite -> String -> List String -> List (String, String) -> List Binding -> List Binding -> Check (List Binding)
+processRecValues : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Binding -> List Binding -> Check (List Binding)
 processRecValues _ _ _ _ _ [] _ = OkC []
 processRecValues _ _ _ _ _ _ [] = OkC []
 processRecValues fuel site macroName params env (b :: rest) (b2 :: rest2) =
@@ -414,7 +419,7 @@ processRecValues fuel site macroName params env (b :: rest) (b2 :: rest2) =
       (\sig2 => Compiler.Common.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (\value2 => Compiler.Common.Check.bind (processRecValues (fuel - 1) site macroName params env rest rest2) (\tail => OkC (Binding b2.bindPat value2 sig2 b.bindRef :: tail))))
 
 -- | 单条绑定：值 / 签名处理 + 模式换名。
-processBinding : Int -> MacroSite -> String -> List String -> List (String, String) -> Binding -> Check (Binding, List (String, String))
+processBinding : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> Binding -> Check (Binding, List (String, String))
 processBinding fuel site macroName params env b =
   if fuel <= 0 then
     icFuel "macro expansion"
@@ -432,7 +437,7 @@ processBinding fuel site macroName params env b =
       )
 
 -- | 绑定签名处理。
-processBindingSig : Int -> MacroSite -> String -> List String -> List (String, String) -> Maybe BindingSig -> Check (Maybe BindingSig)
+processBindingSig : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> Maybe BindingSig -> Check (Maybe BindingSig)
 processBindingSig _ _ _ _ _ Nothing = OkC Nothing
 processBindingSig fuel site macroName params env (Just s) =
   if fuel <= 0 then
@@ -443,7 +448,7 @@ processBindingSig fuel site macroName params env (Just s) =
       (\ctx2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env s.sigType) (\ty2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- | 绑定右值处理（含局部函数组）。
-processBindingValue : Int -> MacroSite -> String -> List String -> List (String, String) -> BindingValue -> Check BindingValue
+processBindingValue : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> BindingValue -> Check BindingValue
 processBindingValue fuel site macroName params env (BVal e) =
   if fuel <= 0 then
     icFuel "macro expansion"
@@ -460,7 +465,7 @@ processBindingValue fuel site macroName params env (BClauses clauses) =
       (\cs => OkC (BClauses cs))
 
 -- | 局部函数子句处理。
-processClauses : Int -> MacroSite -> String -> List String -> List (String, String) -> List LocalClause -> Check (List LocalClause)
+processClauses : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List LocalClause -> Check (List LocalClause)
 processClauses _ _ _ _ _ [] = OkC []
 processClauses fuel site macroName params env (c :: rest) =
   if fuel <= 0 then
@@ -473,7 +478,7 @@ processClauses fuel site macroName params env (c :: rest) =
       )
 
 -- | 局部函数参数模式处理。
-processLocalPats : Int -> MacroSite -> String -> List String -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
+processLocalPats : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
 processLocalPats _ _ _ _ _ [] = OkC ([], [])
 processLocalPats fuel site macroName params env (p :: rest) =
   if fuel <= 0 then
@@ -491,7 +496,7 @@ processLocalPats fuel site macroName params env (p :: rest) =
       )
 
 -- | do 块语句按顺序处理。
-processDo : Int -> MacroSite -> String -> List String -> List (String, String) -> List DoStmt -> Check (List DoStmt, List (String, String))
+processDo : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List DoStmt -> Check (List DoStmt, List (String, String))
 processDo _ _ _ _ env [] = OkC ([], env)
 processDo fuel site macroName params env (s :: rest) =
   if fuel <= 0 then
@@ -534,7 +539,7 @@ processDo fuel site macroName params env (s :: rest) =
           )
 
 -- | do 里的 let 语句。
-processLetStmt : Int -> MacroSite -> String -> List String -> List (String, String) -> List Binding -> Check (List Binding, List (String, String))
+processLetStmt : Int -> MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Binding -> Check (List Binding, List (String, String))
 processLetStmt _ _ _ _ _ [] = OkC ([], [])
 processLetStmt fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
@@ -555,7 +560,7 @@ processLetStmt fuel site macroName params env (b :: rest) =
 -- 模式：构造子按定义点解析；binder 换成卫生名
 -- ---------------------------------------------------------------
 -- | 模式先按定义点解析构造子，再换 binder 名。
-resolveRenamePat : MacroSite -> String -> List String -> List (String, String) -> Pat -> Check (Pat, List (String, String))
+resolveRenamePat : MacroSite -> String -> NameSet.NameSet -> List (String, String) -> Pat -> Check (Pat, List (String, String))
 resolveRenamePat site macroName params env pat =
   Compiler.Common.Check.bind
     (resolvePatternIn site.macroSiteLang macroResolveFuel site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports pat)
@@ -566,13 +571,13 @@ resolveRenamePat site macroName params env pat =
     )
 
 -- | 模式 binder 换成卫生名。
-renamePat : MacroSite -> String -> List String -> List (String, String) -> Pat -> Check (Pat, List (String, String))
+renamePat : MacroSite -> String -> NameSet.NameSet -> List (String, String) -> Pat -> Check (Pat, List (String, String))
 renamePat site macroName params env (PVar name ref) =
   if name == "_" then
     OkC (PVar name ref, [])
   else if isSynthName name then
     OkC (PVar name ref, [(name, name)])
-  else if memName name params then
+  else if NameSet.member name params then
     rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
   else
     let
@@ -594,7 +599,7 @@ renamePat site macroName params env (PAs name inner ref) =
           case r of
             (p2, added) => OkC (PAs name p2 ref, (name, name) :: added)
       )
-  else if memName name params then
+  else if NameSet.member name params then
     rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
   else
     let
@@ -625,7 +630,7 @@ renamePat site macroName params env (PRecord name fields ref) =
     )
 
 -- | 逐项给模式换名。
-renamePatList : MacroSite -> String -> List String -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
+renamePatList : MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
 renamePatList _ _ _ _ [] = OkC ([], [])
 renamePatList site macroName params env (p :: rest) =
   Compiler.Common.Check.bind (renamePat site macroName params env p) (
@@ -640,7 +645,7 @@ renamePatList site macroName params env (p :: rest) =
     )
 
 -- | record 字段模式换名。
-renamePatFields : MacroSite -> String -> List String -> List (String, String) -> List (String, Pat) -> Check (List (String, Pat), List (String, String))
+renamePatFields : MacroSite -> String -> NameSet.NameSet -> List (String, String) -> List (String, Pat) -> Check (List (String, Pat), List (String, String))
 renamePatFields _ _ _ _ [] = OkC ([], [])
 renamePatFields site macroName params env (f :: rest) =
   Compiler.Common.Check.bind (renamePat site macroName params env (secondOf f)) (

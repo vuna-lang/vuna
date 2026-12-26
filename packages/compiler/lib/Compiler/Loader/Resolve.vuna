@@ -44,6 +44,10 @@ import Compiler.Common.TupleArity
 resolveFuelBound : Int
 resolveFuelBound = 1073741824
 
+-- | 名字列表 → 作用域集合（局部作用域构造的单一入口）。
+namesSet : List String -> NameSet.NameSet
+namesSet names = NameSet.fromFoldable names
+
 -- 内建函数的名字与元数：唯一真源是 `Compiler.Common.Intrinsics`。
 builtinArity : String -> Maybe Int
 builtinArity name =
@@ -198,9 +202,9 @@ namespacesOfWithTbl release tbl decls imports =
     cands = ctorCandsOf decls
     openNames = openModuleNames imports
   in Namespaces {
-    nsValues = NameSet.fromFoldable vals,
-    nsCtors = NameSet.fromFoldable cts,
-    nsTypes = NameSet.fromFoldable tys,
+    nsValues = namesSet vals,
+    nsCtors = namesSet cts,
+    nsTypes = namesSet tys,
     nsCtorCands = cands,
     nsModuleTbl = tbl,
     nsOpenNames = openNames,
@@ -631,7 +635,7 @@ resolveCtorDotted ln modules label prefix ns imports name =
 
 -- 带点表达式的解析：先按「最长可解析模块前缀」尝试限定名/限定值+字段链，
 -- 否则按「变量/顶层名 + 字段链」处理。`p.x`、`M.point.x`、`Compiler.Frontend.Parser.parseSource` 都走这里。
-resolveDottedExpr : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
+resolveDottedExpr : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> String -> NodeRef -> Check Expr
 resolveDottedExpr ln modules label prefix ns imports scope name sp =
   case tupleArityOfFamily name of
     Just a => Compiler.Common.Check.bind (resolveTupleSugar ns a) (\t => OkC (EVar t sp))
@@ -641,7 +645,7 @@ resolveDottedExpr ln modules label prefix ns imports scope name sp =
       in case segs of
         [] => icInternal "empty dotted name"
         head :: rest =>
-          if memName head scope then
+          if NameSet.member head scope then
             OkC (foldFieldChain (EVar head sp) rest sp)
           else
             Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
@@ -766,9 +770,9 @@ isEmptyPaths (_ :: _) = False
 -- 命名空间分开后，本模块声明的**类型名不再抢走同名的导入值**：先查导入的值/构造子，
 -- 再到本模块类型名，最后到导入模块导出的类型名（与类型位置一样，本模块类型名优先）；
 -- 这样 `:type Maybe` / `f Bool` 这类「类型构造子当项」对导入名也成立（REPL 依赖它）。
-export resolveGlobalIn : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> Check String
+export resolveGlobalIn : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> String -> Check String
 resolveGlobalIn ln modules label prefix ns imports scope name =
-  if memName name scope then
+  if NameSet.member name scope then
     OkC name
   else if NameSet.member name ns.nsValues then
     OkC (mangle prefix name)
@@ -799,7 +803,7 @@ resolveGlobalIn ln modules label prefix ns imports scope name =
                             Compiler.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                                 \tpairs =>
                                   case tpairs of
-                                    [] => onErrDiag (appendMessage "${suggest name (NameSet.append ns.nsValues (NameSet.append ns.nsCtors (NameSet.append ns.nsTypes (NameSet.fromFoldable scope))))}") $ onErrDiag (appendMessage (classImportHint name)) $ rnNoLoc1 (UnknownVariable name) name
+                                    [] => onErrDiag (appendMessage "${suggest name (NameSet.append ns.nsValues (NameSet.append ns.nsCtors (NameSet.append ns.nsTypes scope)))}") $ onErrDiag (appendMessage (classImportHint name)) $ rnNoLoc1 (UnknownVariable name) name
                                     _ => Compiler.Common.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
                               )
                         _ =>
@@ -928,7 +932,7 @@ resolvePatAlg ln _fuel modules label prefix ns imports =
     )
     (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
-resolveBindingSig : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Maybe BindingSig -> Check (Maybe BindingSig)
+resolveBindingSig : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Maybe BindingSig -> Check (Maybe BindingSig)
 resolveBindingSig ln fuel modules label prefix ns imports scope Nothing = OkC Nothing
 resolveBindingSig ln fuel modules label prefix ns imports scope (Just s) =
   Compiler.Common.Check.bind
@@ -936,7 +940,7 @@ resolveBindingSig ln fuel modules label prefix ns imports scope (Just s) =
     (\ty2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExprScopedIn ln modules label prefix ns imports scope cx) s.sigCtx)) (\ctx2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- 绑定右值：普通表达式递归；局部函数组逐 clause 解析（参数模式累加到 clause body 的作用域）。
-resolveBindingValue : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> BindingValue -> Check BindingValue
+resolveBindingValue : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> BindingValue -> Check BindingValue
 resolveBindingValue ln fuel modules label prefix ns imports scope (BVal e) =
   Compiler.Common.Check.bind
     (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e)
@@ -947,7 +951,7 @@ resolveBindingValue ln fuel modules label prefix ns imports scope (BClauses clau
     (\cs => OkC (BClauses cs))
 
 -- 局部函数的一个 clause（参数模式列表 + body）；参数绑定累加到 body 的作用域。
-resolveLocalClause : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> LocalClause -> Check LocalClause
+resolveLocalClause : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> LocalClause -> Check LocalClause
 resolveLocalClause ln fuel modules label prefix ns imports scope clause =
   if fuel <= 0 then
     icFuel "resolver"
@@ -955,12 +959,12 @@ resolveLocalClause ln fuel modules label prefix ns imports scope clause =
     Compiler.Common.Check.bind (resolveLocalPats ln (fuel - 1) modules label prefix ns imports clause.lcPats) (
         \p =>
           case p of
-            (pats2, bound) => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports (append bound scope) clause.lcBody) (\body2 => OkC (LocalClause pats2 body2 clause.lcRef clause.lcHead))
+            (pats2, bound) => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports (NameSet.append bound scope) clause.lcBody) (\body2 => OkC (LocalClause pats2 body2 clause.lcRef clause.lcHead))
       )
 
-resolveLocalPats : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List Pat -> Check (List Pat, List String)
+resolveLocalPats : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List Pat -> Check (List Pat, NameSet.NameSet)
 resolveLocalPats ln fuel modules label prefix ns imports [] =
-  if fuel <= 0 then icFuel "resolver" else OkC ([], [])
+  if fuel <= 0 then icFuel "resolver" else OkC ([], NameSet.empty)
 resolveLocalPats ln fuel modules label prefix ns imports (pat :: rest) =
   if fuel <= 0 then
     icFuel "resolver"
@@ -972,11 +976,11 @@ resolveLocalPats ln fuel modules label prefix ns imports (pat :: rest) =
               Compiler.Common.Check.bind (resolveLocalPats ln (fuel - 1) modules label prefix ns imports rest) (
                   \r =>
                     case r of
-                      (rest2, restBound) => OkC ((::) pat2 rest2, append bound restBound)
+                      (rest2, restBound) => OkC ((::) pat2 rest2, NameSet.append (namesSet bound) restBound)
                 )
       )
 
-resolveLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Bool -> List Binding -> Expr -> Check (List Binding, Expr)
+resolveLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Bool -> List Binding -> Expr -> Check (List Binding, Expr)
 resolveLet ln fuel modules label prefix ns imports scope rec_ binds body =
   if fuel <= 0 then
     icFuel "resolver"
@@ -985,7 +989,7 @@ resolveLet ln fuel modules label prefix ns imports scope rec_ binds body =
   else
     resolveLetSeq ln (fuel - 1) modules label prefix ns imports scope binds body
 
-resolveLetSeq : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List Binding -> Expr -> Check (List Binding, Expr)
+resolveLetSeq : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List Binding -> Expr -> Check (List Binding, Expr)
 resolveLetSeq ln fuel modules label prefix ns imports scope binds body =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1001,7 +1005,7 @@ resolveLetSeq ln fuel modules label prefix ns imports scope binds body =
                         \p =>
                           case p of
                             (pat2, bound) =>
-                              Compiler.Common.Check.bind (resolveLetSeq ln (fuel - 1) modules label prefix ns imports (append bound scope) rest body) (
+                              Compiler.Common.Check.bind (resolveLetSeq ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet bound) scope) rest body) (
                                   \r =>
                                     case r of
                                       (binds2, body2) => OkC ((::) (Binding pat2 value2 sig2 binding.bindRef) binds2, body2)
@@ -1011,7 +1015,7 @@ resolveLetSeq ln fuel modules label prefix ns imports scope binds body =
           )
 
 -- 递归 let（where 块）：所有绑定名对全部 value 与 body 可见。
-resolveRecLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List Binding -> Expr -> Check (List Binding, Expr)
+resolveRecLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List Binding -> Expr -> Check (List Binding, Expr)
 resolveRecLet ln fuel modules label prefix ns imports scope binds body =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1020,7 +1024,7 @@ resolveRecLet ln fuel modules label prefix ns imports scope binds body =
       ErrC e => ErrC e
       OkC (names, pairs) =>
         let
-          scope2 = append names scope
+          scope2 = NameSet.append (namesSet names) scope
         in Compiler.Common.Check.bind (resolveRecValues ln (fuel - 1) modules label prefix ns imports scope2 pairs) (\values2 => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope2 body) (\b => OkC (values2, b)))
 
 collectRecBinds : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List Binding -> Check (List String, List Binding)
@@ -1039,7 +1043,7 @@ collectRecBinds ln modules label prefix ns imports (binding :: rest) =
               )
     )
 
-resolveRecValues : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List Binding -> Check (List Binding)
+resolveRecValues : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List Binding -> Check (List Binding)
 resolveRecValues ln fuel modules label prefix ns imports scope [] =
   if fuel <= 0 then icFuel "resolver" else OkC []
 resolveRecValues ln fuel modules label prefix ns imports scope (binding :: rest) =
@@ -1081,11 +1085,11 @@ concatLeft sp acc (e :: rest) = concatLeft sp (EApp (EVar "++" sp) [acc, e] sp) 
 -- scope 放行（`resolveGlobal` 对局部名返回原名）；顶层同名定义会 mangle 成
 -- `Module.name`，不会命中这个检查。
 -- | release 构建里拒绝 debug-only 构造（`assert`/`todo`）；局部同名 binder 由 scope 放行。
-checkDebugConstruct : Bool -> NodeRef -> String -> String -> List String -> Check Expr
+checkDebugConstruct : Bool -> NodeRef -> String -> String -> NameSet.NameSet -> Check Expr
 checkDebugConstruct release sp name resolved scope =
   if release then
     if isDebugOnlyName resolved then
-      if memName name scope then
+      if NameSet.member name scope then
         OkC (EVar resolved sp)
       else
         tcErr1 (nodeRefSpan sp) (DebugConstructInRelease resolved) resolved
@@ -1161,7 +1165,7 @@ normalizeSyntaxNames (EApp (EVar name sp) args asp) =
     _ => Nothing
 normalizeSyntaxNames _ = Nothing
 
-resolveExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> Check Expr
 resolveExpr ln fuel modules label prefix ns imports scope expr =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1170,7 +1174,7 @@ resolveExpr ln fuel modules label prefix ns imports scope expr =
       Just normalized => resolveExpr ln (fuel - 1) modules label prefix ns imports scope normalized
       Nothing => resolveExprRaw ln fuel modules label prefix ns imports scope expr
 
-resolveExprRaw : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveExprRaw : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> Check Expr
 resolveExprRaw ln fuel modules label prefix ns imports scope expr =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1236,7 +1240,7 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
       ERecUpdate base fields sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (ERecUpdate base fields sp)
       EDo stmts sp => resolveDo ln (fuel - 1) modules label prefix ns imports scope stmts (nodeRefSpan sp)
 
-resolveCtorFieldGroupExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+resolveCtorFieldGroupExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
 resolveCtorFieldGroupExpr ln fuel modules label prefix ns imports scope fields cod sp =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1245,7 +1249,7 @@ resolveCtorFieldGroupExpr ln fuel modules label prefix ns imports scope fields c
       [] => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 sp))
       (name, ty) :: rest =>
         Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope ty) (\ty2 =>
-          Compiler.Common.Check.bind (resolveCtorFieldGroupExpr ln (fuel - 1) modules label prefix ns imports (name :: scope) rest cod sp) (\p =>
+          Compiler.Common.Check.bind (resolveCtorFieldGroupExpr ln (fuel - 1) modules label prefix ns imports (NameSet.insert name scope) rest cod sp) (\p =>
             case p of
               ECtorFieldGroup rest2 cod2 _ => OkC (ECtorFieldGroup ((name, ty2) :: rest2) cod2 sp)
               _ => icInternal "resolveCtorFieldGroupExpr: field group lost"))
@@ -1260,7 +1264,7 @@ resolveCtorFieldGroupExpr ln fuel modules label prefix ns imports scope fields c
 -- 块里出现名为 `bind` 的 do-binder 时，后续步骤的 bind 就会被错误地解析到该 binder。
 -- 降级与解析因此合并成一次遍历，链头直接使用块作用域解析好的名字。
 -- | 把 do 块降级成 bind 应用：空块报错，单条裸表达式即块结果，其余走 `resolveDoChain`。
-resolveDo : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List DoStmt -> Span -> Check Expr
+resolveDo : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List DoStmt -> Span -> Check Expr
 resolveDo ln fuel modules label prefix ns imports scope stmts blockSpan =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1281,13 +1285,13 @@ resolveDo ln fuel modules label prefix ns imports scope stmts blockSpan =
 doBindNameCandidates : List String
 doBindNameCandidates = [">>=", "bind"]
 
-resolveDoBind : LangNames -> Span -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Check String
+resolveDoBind : LangNames -> Span -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Check String
 resolveDoBind ln blockSpan modules label prefix ns imports scope =
   resolveDoBindTry ln blockSpan modules label prefix ns imports scope doBindNameCandidates
 
 -- | 逐个候选解析 bind 名：第一个成功即用；全部失败时报最后一个候选的错误。
 -- 失败位置落在 `do` 块（用户书写的唯一锚点），不留给无位置诊断。
-resolveDoBindTry : LangNames -> Span -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List String -> Check String
+resolveDoBindTry : LangNames -> Span -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List String -> Check String
 resolveDoBindTry ln blockSpan modules label prefix ns imports scope [] =
   rnAt1 blockSpan (UnknownVariable ">>=") ">>="
 resolveDoBindTry ln blockSpan modules label prefix ns imports scope [name] =
@@ -1307,7 +1311,7 @@ resolveDoBindTry ln blockSpan modules label prefix ns imports scope (name :: res
 -- 剥标记回退成普通 bind 应用——语义与带标记的降级完全一致。
 -- | 非末条语句的链式降级：逐条解析语句，按 `@vuna@do@bind@...` / `@vuna@do@ignore@...`
 -- 内部标记构造 bind 应用（do-binder 对后续语句可见）。
-resolveDoChain : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> List DoStmt -> Span -> Check Expr
+resolveDoChain : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> String -> List DoStmt -> Span -> Check Expr
 resolveDoChain ln fuel modules label prefix ns imports scope bindName stmts blockSpan =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1316,13 +1320,13 @@ resolveDoChain ln fuel modules label prefix ns imports scope bindName stmts bloc
       [] => psErr0At blockSpan DoBlockNeedsStatement
       [DExpr e sp] => resolveExpr ln (fuel - 1) modules label prefix ns imports scope e
       (DExpr e r) :: rest => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
-      (DBind (PVar name psp) e r) :: rest => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (name :: scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(name, spanAtName name (nodeRefSpan psp))] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+      (DBind (PVar name psp) e r) :: rest => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (NameSet.insert name scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(name, spanAtName name (nodeRefSpan psp))] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
       (DBind (PWild _) e r) :: rest => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
       (DLet binds dr) :: rest =>
         Compiler.Common.Check.bind (resolveDoLet ln (fuel - 1) modules label prefix ns imports scope binds) (
             \r =>
               case r of
-                (binds2, names) => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (ELet@{ binds = binds2, body = tail, rec = False, ref = (detachedNodeRef $ nodeRefSpan dr) }))
+                (binds2, names) => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet names) scope) bindName rest blockSpan) (\tail => OkC (ELet@{ binds = binds2, body = tail, rec = False, ref = (detachedNodeRef $ nodeRefSpan dr) }))
           )
       -- 一般模式绑定：降级成 `bind e (\v -> case v of pat => 后续语句)`。模式拆解借普通
       -- `case`，因此可反驳模式在精化期报穷尽性错误（没有 `MonadFail` 等价物）。
@@ -1330,13 +1334,13 @@ resolveDoChain ln fuel modules label prefix ns imports scope bindName stmts bloc
         Compiler.Common.Check.bind (resolvePatternIn ln resolveFuelBound modules label prefix ns imports pat) (
             \rp =>
               case rp of
-                (pat2, names) => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(doPatternBinderName, spanEmpty)] (ECase (EVar doPatternBinderName (detachedNodeRef spanEmpty)) [Alt pat2 tail noNodeRef] $ detachedNodeRef $ nodeRefSpan r) (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+                (pat2, names) => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope e) (\e2 => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet names) scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(doPatternBinderName, spanEmpty)] (ECase (EVar doPatternBinderName (detachedNodeRef spanEmpty)) [Alt pat2 tail noNodeRef] $ detachedNodeRef $ nodeRefSpan r) (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
           )
 
 -- do 块里的 `let` 语句：绑定按出现顺序解析（与 `let ... in` 同一条顺序作用域规则），
 -- 返回解析后的绑定表与对块内后续语句可见的名字。
 -- | 解析 do 块 `let` 语句的绑定表；返回解析后的绑定与对后续语句可见的名字。
-resolveDoLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List Binding -> Check (List Binding, List String)
+resolveDoLet : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List Binding -> Check (List Binding, List String)
 resolveDoLet ln fuel modules label prefix ns imports scope binds =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1352,7 +1356,7 @@ resolveDoLet ln fuel modules label prefix ns imports scope binds =
                         \p =>
                           case p of
                             (pat2, bound) =>
-                              Compiler.Common.Check.bind (resolveDoLet ln (fuel - 1) modules label prefix ns imports (append bound scope) rest) (
+                              Compiler.Common.Check.bind (resolveDoLet ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet bound) scope) rest) (
                                   \r =>
                                     case r of
                                       (binds2, names) => OkC ((::) (Binding pat2 value2 sig2 binding.bindRef) binds2, append bound names)
@@ -1517,12 +1521,12 @@ resolveDottedTypeName ln modules label prefix ns imports name =
 --     保留原名（精化期按上下文报「无法解析字段」，不再静默吞掉）；
 --   * 非小写头：先按限定类型名 / 构造子的既有路径解析（`M.T` / `Family.Ctor`），失败
 --     才回退到一等选择器。
-resolveDottedTypeExpr : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
+resolveDottedTypeExpr : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> String -> NodeRef -> Check Expr
 resolveDottedTypeExpr ln modules label prefix ns imports bound name sp =
   case splitOnDot name of
     [] => icInternal "empty dotted name"
     head :: rest =>
-      if memName head bound then
+      if NameSet.member head bound then
         OkC (foldFieldChain (EVar head sp) rest sp)
       else if isLowerTypeName head then
         case dottedFieldSelector prefix ns head rest sp of
@@ -1538,7 +1542,7 @@ resolveDottedTypeExpr ln modules label prefix ns imports bound name sp =
 
 -- | 投影基的值层 canonical 名：本模块值 / import 的值按值命名空间解析；解析不到时
 -- 保留原名（交给精化期报无法解析字段，而不是把它当类型变量量化）。
-typeProjectionBase : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> String
+typeProjectionBase : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> String -> String
 typeProjectionBase ln modules label prefix ns imports bound head =
   case resolveGlobalIn ln modules label prefix ns imports bound head of
     OkC n => n
@@ -1549,11 +1553,11 @@ typeProjectionBase ln modules label prefix ns imports bound head =
 -- 是误导。这里先解析头名，未绑定即报 `unknown class`；头名合法时其余实参仍按类型解析。
 resolveConstraintExpr : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> Expr -> Check Expr
 resolveConstraintExpr ln modules label prefix ns imports cx =
-  resolveConstraintExprScopedIn ln modules label prefix ns imports [] cx
+  resolveConstraintExprScopedIn ln modules label prefix ns imports NameSet.empty cx
 
 -- 带作用域的约束解析：局部签名 / class 方法的 ctx 里，类名与实参都要让作用域里的
 -- binder 遮蔽全局名（`Eq a` 的 `a` 是外层变量，不能被解析成同名全局）。
-resolveConstraintExprScopedIn : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveConstraintExprScopedIn : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> Check Expr
 resolveConstraintExprScopedIn ln modules label prefix ns imports bound cx =
   case constraintHeadOf cx of
     Just n =>
@@ -1569,7 +1573,7 @@ constraintHeadOf _ = Nothing
 
 resolveTypeExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> Expr -> Check Expr
 resolveTypeExpr ln fuel modules label prefix ns imports ty =
-  resolveTypeExprScoped ln fuel modules label prefix ns imports [] ty
+  resolveTypeExprScoped ln fuel modules label prefix ns imports NameSet.empty ty
 
 -- 类型表达式里的显式 Pi binder 必须遮蔽同名 import；`bound` 只含 binder 名，
 -- 未绑定的名字才交给 resolveTypeName（本地值定义优先，其次 import 的导出面）。
@@ -1585,7 +1589,7 @@ normalizeTypeSyntaxNames (EApp (EVar name sp) args asp) =
     _ => Nothing
 normalizeTypeSyntaxNames _ = Nothing
 
-resolveTypeExprScoped : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveTypeExprScoped : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> Check Expr
 resolveTypeExprScoped ln fuel modules label prefix ns imports bound ty =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1602,7 +1606,7 @@ invalidTypeExpr ty =
     (withFallbackSpan (exprSpan ty))
     (rnNoLoc1 (InvalidTypeExpression (tyShape ty)) (tyShape ty))
 
-resolveTypeExprScopedRaw : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveTypeExprScopedRaw : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> Check Expr
 resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1617,7 +1621,7 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
             case args of
               [dom, ELam ps body lsp] =>
                 Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound dom) (
-                  \dom2 => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (append (map firstOf ps) bound) body) (
+                  \dom2 => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet (map firstOf ps)) bound) body) (
                     \body2 => OkC (EApp (EVar (sigmaTypeName ln) (detachedNodeRef (nodeRefSpan hsp))) [dom2, ELam ps body2 lsp] (detachedNodeRef (nodeRefSpan sp)))
                   )
                 )
@@ -1630,7 +1634,7 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
       -- 类型位置的 `[label, ...]` 是结构 Row 字面量，不是值层容器字面量收集。
       EListLit elems sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound) elems)) (\es2 => OkC (EListLit es2 sp))
       EVar name sp =>
-        if memName name bound then OkC ty
+        if NameSet.member name bound then OkC ty
         else if isMacroRefName name then
           if macroRefTarget name == internalRowLabelRef then OkC (EVar (effLabelName ln) sp) else OkC (EVar (macroRefTarget name) sp)
         else if name == internalRowLabelRef then
@@ -1649,20 +1653,20 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
                    Nothing => OkC Nothing
                    Just r => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound r) (\r2 => OkC (Just r2)))
                 (\row2 =>
-                  Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = dom2, cod = cod2, ref = sp })))
+                  Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (NameSet.insert name bound) cod) (\cod2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = dom2, cod = cod2, ref = sp })))
             )
       ECtorFieldGroup fields cod sp => resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports bound fields cod sp
       -- 类型级 λ（Sigma 类型语法归一后的 `Sigma A (\x => B)` 等）：binder 名加入 bound。
       ELam params body sp =>
         Compiler.Common.Check.bind
           (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Compiler.Common.Check.sequence (map (checkBinder label) (map firstOf params)))
-          (\_ => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (append (map firstOf params) bound) body) (\body2 => OkC (ELam params body2 sp)))
+          (\_ => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (NameSet.append (namesSet (map firstOf params)) bound) body) (\body2 => OkC (ELam params body2 sp)))
       -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => invalidTypeExpr ty
 
-resolveCtorFieldGroupType : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+resolveCtorFieldGroupType : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
 resolveCtorFieldGroupType ln fuel modules label prefix ns imports bound fields cod sp =
   if fuel <= 0 then
     icFuel "resolver"
@@ -1671,13 +1675,13 @@ resolveCtorFieldGroupType ln fuel modules label prefix ns imports bound fields c
       [] => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 sp))
       (name, ty) :: rest =>
         Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound ty) (\ty2 =>
-          Compiler.Common.Check.bind (resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports (name :: bound) rest cod sp) (\p =>
+          Compiler.Common.Check.bind (resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports (NameSet.insert name bound) rest cod sp) (\p =>
             case p of
               ECtorFieldGroup rest2 cod2 _ => OkC (ECtorFieldGroup ((name, ty2) :: rest2) cod2 sp)
               _ => icInternal "resolveCtorFieldGroupType: field group lost"))
 
 -- | 类型位置的应用节点：头与实参各自按类型表达式解析（`Type` 头的结构放行在调用点）。
-resolveTypeApp : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> List Expr -> NodeRef -> Check Expr
+resolveTypeApp : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> Expr -> List Expr -> NodeRef -> Check Expr
 resolveTypeApp ln fuel modules label prefix ns imports bound fn args sp =
   Compiler.Common.Check.bind
     (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound fn)
@@ -1694,7 +1698,7 @@ resolveCtorSpec ln modules label prefix ns imports dname (Ctor ctor ty arity lab
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveCtorDecl label prefix dname ctor))
     (\c2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity labels r)))
 
-resolveEffectOp : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> EffOp -> Check EffOp
+resolveEffectOp : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> EffOp -> Check EffOp
 resolveEffectOp ln modules label prefix ns imports params op =
   Compiler.Common.Check.bind
     (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports params (effOpType op))
@@ -1711,7 +1715,7 @@ resolveDecl ln modules label prefix ns imports d =
             (\dn =>
               Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports kind) (
                 \kind2 =>
-                  Compiler.Common.Check.bind (resolveRecordParams ln modules label prefix ns imports [] params) (
+                  Compiler.Common.Check.bind (resolveRecordParams ln modules label prefix ns imports NameSet.empty params) (
                     \pp => let params2 = firstOf pp in
                       Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveCtorSpec ln modules label prefix ns imports dname) ctors)) (
                         \ctors2 =>
@@ -1727,7 +1731,7 @@ resolveDecl ln modules label prefix ns imports d =
             (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
             (
               \dn =>
-                Compiler.Common.Check.bind (resolveRecordParams ln modules label prefix ns imports [] params) (
+                Compiler.Common.Check.bind (resolveRecordParams ln modules label prefix ns imports NameSet.empty params) (
                   \pp =>
                     case pp of
                       (params2, boundParams) =>
@@ -1741,7 +1745,7 @@ resolveDecl ln modules label prefix ns imports d =
             )
     DClass@{ name = tname, params, supers, methods, ref = sp } =>
       let
-        bound = map classParamName params
+        bound = namesSet (map classParamName params)
       in Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))
         (\tn => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExprScopedIn ln modules label prefix ns imports bound cx) supers)) (\ss => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveClassMethod ln modules label prefix ns imports bound) methods)) (\ms => OkC (DClass@{ name = tn, params, supers = ss, methods = ms, ref = sp }))))
@@ -1763,23 +1767,23 @@ resolveDecl ln modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix ename))
         (\en =>
           Compiler.Common.Check.bind
-            (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports params op) ops))
+            (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports (namesSet params) op) ops))
             (\ops2 => OkC (DEffect@{ name = en, params, cls, ops = ops2, ref = sp })))
     DFun@{ name, pats, body, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
+        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (namesSet (concatMap secondOf parts)) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
 
 -- 记录参数：后续域与字段类型都可引用前面参数（bound 随参数表推进）。
-resolveRecordParam : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> RecordParam -> Check (RecordParam, List String)
+resolveRecordParam : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> RecordParam -> Check (RecordParam, NameSet.NameSet)
 resolveRecordParam ln modules label prefix ns imports bound (RecordParam name mty) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan (nodeRefOfMaybe mty))) (checkBinder label name))
     (\_ =>
       case mty of
-        Nothing => OkC (RecordParam name Nothing, name :: bound)
+        Nothing => OkC (RecordParam name Nothing, NameSet.insert name bound)
         Just ty =>
-          Compiler.Common.Check.bind (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (RecordParam name (Just ty2), name :: bound))
+          Compiler.Common.Check.bind (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (RecordParam name (Just ty2), NameSet.insert name bound))
     )
 
 -- 记录参数域缺省无 span 时用空区间（诊断仍会由外层声明 span 兜底）。
@@ -1787,11 +1791,11 @@ nodeRefOfMaybe : Maybe Expr -> NodeRef
 nodeRefOfMaybe Nothing = detachedNodeRef spanEmpty
 nodeRefOfMaybe (Just e) = exprRef e
 
-resolveRecordParams : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List RecordParam -> Check (List RecordParam, List String)
+resolveRecordParams : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List RecordParam -> Check (List RecordParam, NameSet.NameSet)
 resolveRecordParams ln modules label prefix ns imports bound params =
   resolveRecordParamsGo ln modules label prefix ns imports bound params []
 
-resolveRecordParamsGo : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List RecordParam -> List RecordParam -> Check (List RecordParam, List String)
+resolveRecordParamsGo : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List RecordParam -> List RecordParam -> Check (List RecordParam, NameSet.NameSet)
 resolveRecordParamsGo ln modules label prefix ns imports bound [] acc = OkC (reverse acc, bound)
 resolveRecordParamsGo ln modules label prefix ns imports bound (p :: rest) acc =
   Compiler.Common.Check.bind
@@ -1802,20 +1806,20 @@ resolveRecordParamsGo ln modules label prefix ns imports bound (p :: rest) acc =
     )
 
 -- 字段按声明顺序解析：每个字段类型的作用域 = 参数 + 更早的字段名。
-resolveRecordFields : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List FieldDecl -> List FieldDecl -> Check (List FieldDecl)
+resolveRecordFields : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> List FieldDecl -> List FieldDecl -> Check (List FieldDecl)
 resolveRecordFields ln modules label prefix ns imports bound [] acc = OkC (reverse acc)
 resolveRecordFields ln modules label prefix ns imports bound (f :: rest) acc =
   Compiler.Common.Check.bind
     (resolveRecordField ln modules label prefix ns imports bound f)
-    (\f2 => resolveRecordFields ln modules label prefix ns imports (fieldName f :: bound) rest (f2 :: acc))
+    (\f2 => resolveRecordFields ln modules label prefix ns imports (NameSet.insert (fieldName f) bound) rest (f2 :: acc))
 
-resolveRecordField : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> FieldDecl -> Check FieldDecl
+resolveRecordField : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> FieldDecl -> Check FieldDecl
 resolveRecordField ln modules label prefix ns imports bound (FieldDecl fname ty r) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
     (\_ => Compiler.Common.Check.bind (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
 
-resolveClassMethod : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> ClassMethod -> Check ClassMethod
+resolveClassMethod : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> NameSet.NameSet -> ClassMethod -> Check ClassMethod
 resolveClassMethod ln modules label prefix ns imports bound (ClassMethod mname ctx ty r) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveTopName label prefix mname))
@@ -1829,7 +1833,7 @@ resolveInstanceMethod ln modules label prefix ns imports (DSig@{ name, ctx, ty, 
 resolveInstanceMethod ln modules label prefix ns imports (DFun@{ name, pats, body, ref = sp }) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkTopName label name))
-    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun@{ name, pats = (map firstOf parts), body = b, ref = sp }))))
+    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (namesSet (concatMap secondOf parts)) body) (\b => OkC (DFun@{ name, pats = (map firstOf parts), body = b, ref = sp }))))
 resolveInstanceMethod ln modules label prefix ns imports _ =
   icInternal "unexpected instance body declaration"
 
@@ -1883,7 +1887,7 @@ resolveDeclWithImplicitScopes : LangNames -> List (String, List String) -> List 
 resolveDeclWithImplicitScopes ln scopes modules label prefix ns imports (DFun@{ name, pats, body, ref = sp }) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-    (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
+    (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (namesSet (append (concatMap secondOf parts) (scopeNamesOf name scopes))) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
 resolveDeclWithImplicitScopes ln scopes modules label prefix ns imports d =
   resolveDecl ln modules label prefix ns imports d
 

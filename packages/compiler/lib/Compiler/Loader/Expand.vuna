@@ -21,6 +21,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
@@ -37,12 +38,12 @@ record ExpandCtx where
   ecEnv : MacroEnv
   ecSite : String
   ecTable : MacroTable
-  ecStack : List String
+  ecStack : NameSet.NameSet
 
 -- | 展开一组声明里的全部宏调用；无宏时逐节点重建 AST、语义与 span 不变。
 export expandDecls : MacroEnv -> String -> MacroTable -> List Decl -> Check (List Decl)
 expandDecls env site table decls =
-  mapDeclsWith (expandDecl (expandFuelBound) (ExpandCtx env site table [])) decls
+  mapDeclsWith (expandDecl (expandFuelBound) (ExpandCtx env site table NameSet.empty)) decls
 
 expandDecl : Int -> ExpandCtx -> Decl -> Check Decl
 expandDecl fuel ctx d =
@@ -114,7 +115,7 @@ expandUserMacro : Int -> ExpandCtx -> MacroDef -> List Expr -> NodeRef -> Check 
 expandUserMacro fuel ctx def args sp =
   let
     key = "${def.macroDefModule}|${def.macroDefName}"
-  in if memName key ctx.ecStack then
+  in if NameSet.member key ctx.ecStack then
     rnAt1 (nodeRefSpan sp) (MacroCycle def.macroDefName) def.macroDefName
   else if length args /= length def.macroDefParams then
     macroArityMismatch def.macroDefName (length def.macroDefParams) args sp
@@ -126,7 +127,7 @@ expandUserMacro fuel ctx def args sp =
               case tableForSite ctx.ecEnv def.macroDefModule of
                 Just t => t
                 Nothing => emptyMacroTable
-            ctx2 = ExpandCtx ctx.ecEnv def.macroDefModule table (key :: ctx.ecStack)
+            ctx2 = ExpandCtx ctx.ecEnv def.macroDefModule table (NameSet.insert key ctx.ecStack)
           in expandExpr fuel ctx2 body
       )
 

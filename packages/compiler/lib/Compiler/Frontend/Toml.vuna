@@ -31,6 +31,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.ErrorCatalog.Package
 import Compiler.Frontend.Lexer as Lexer
 import Base.Data.Bits as Bits
@@ -1011,20 +1012,20 @@ lookupEntryLine section key ((TomlEntry s k v line) :: rest) =
 
 -- | 列出直接挂在 `prefix` 下的子表名（去重、按首次出现顺序）。
 export sectionsUnder : List String -> List TomlEntry -> List String
-sectionsUnder prefix entries = sectionsUnderGo prefix entries []
+sectionsUnder prefix entries = sectionsUnderGo prefix entries NameSet.empty
 
-sectionsUnderGo : List String -> List TomlEntry -> List String -> List String
-sectionsUnderGo prefix [] seen = reverse seen
+sectionsUnderGo : List String -> List TomlEntry -> NameSet.NameSet -> List String
+sectionsUnderGo prefix [] seen = NameSet.toList seen
 sectionsUnderGo prefix ((TomlEntry section key value line) :: rest) seen =
   let
     childName = childSectionOf prefix section
   in case childName of
     Nothing => sectionsUnderGo prefix rest seen
     Just name =>
-      if memName name seen then
+      if NameSet.member name seen then
         sectionsUnderGo prefix rest seen
       else
-        sectionsUnderGo prefix rest (name :: seen)
+        sectionsUnderGo prefix rest (NameSet.insert name seen)
 
 -- section 恰为 `prefix ++ [name]` 时返回 name。
 childSectionOf : List String -> List String -> Maybe String

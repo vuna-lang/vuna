@@ -1557,9 +1557,9 @@ parseBindingValue fuel stStart st nid pat =
 -- 条目 → ELet 绑定：把签名行存进同名定义的 `Binding.bindSig`，并校验布局约束：
 -- 签名必须先于同名定义、不能重复、不能悬空。
 bindingItemsToBinds : List BindingItem -> Check (List Binding)
-bindingItemsToBinds items = bindingBindsGo items [] [] []
+bindingItemsToBinds items = bindingBindsGo items [] NameSet.empty []
 
-bindingBindsGo : List BindingItem -> List (String, List Expr, Expr, NodeRef) -> List String -> List Binding -> Check (List Binding)
+bindingBindsGo : List BindingItem -> List (String, List Expr, Expr, NodeRef) -> NameSet.NameSet -> List Binding -> Check (List Binding)
 bindingBindsGo [] sigs bound acc =
   case firstDanglingSig (reverse sigs) bound of
     Nothing => OkC (reverse acc)
@@ -1569,7 +1569,7 @@ bindingBindsGo [] sigs bound acc =
 bindingBindsGo (item :: rest) sigs bound acc =
   case item of
     BISig@{ name, ctx, ty, ref = sp } =>
-      if memName name bound then
+      if NameSet.member name bound then
         ErrC
           (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigBeforeClause name) [name]))
       else if hasBindingSig name sigs then
@@ -1583,17 +1583,17 @@ bindingBindsGo (item :: rest) sigs bound acc =
         Nothing =>
           case bindingSigOf (patBoundName binding.bindPat) sigs of
             Just (ctx, ty, sp) =>
-              if memName (patBoundName binding.bindPat) bound then
+              if NameSet.member (patBoundName binding.bindPat) bound then
                 ErrC
                   (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigMultiClause (patBoundName binding.bindPat)) [patBoundName binding.bindPat]))
               else
                 bindingBindsGo
                   rest
                   sigs
-                  (patBoundName binding.bindPat :: bound)
+                  (NameSet.insert (patBoundName binding.bindPat) bound)
                   (Binding binding.bindPat binding.bindValue (Just (BindingSig ctx ty sp)) binding.bindRef :: acc)
             Nothing =>
-              bindingBindsGo rest sigs (patBoundName binding.bindPat :: bound) (binding :: acc)
+              bindingBindsGo rest sigs (NameSet.insert (patBoundName binding.bindPat) bound) (binding :: acc)
 
 -- 把相邻同名函数子句合并成一个 `BClauses` 绑定（where/let 多 clause）。
 -- 签名保留在合并后的条目上（`Binding.bindSig` 挂在第一条的 `BClauses` 旁）；不连续的同名子句
@@ -1630,10 +1630,10 @@ hasBindingSig name sigs =
     Just _ => True
     Nothing => False
 
-firstDanglingSig : List (String, List Expr, Expr, NodeRef) -> List String -> Maybe (String, NodeRef)
+firstDanglingSig : List (String, List Expr, Expr, NodeRef) -> NameSet.NameSet -> Maybe (String, NodeRef)
 firstDanglingSig [] bound = Nothing
 firstDanglingSig ((name, _ctx, _ty, sp) :: rest) bound =
-  if memName name bound then firstDanglingSig rest bound else Just (name, sp)
+  if NameSet.member name bound then firstDanglingSig rest bound else Just (name, sp)
 
 -- λ 参数名：绑定块里的函数子句参数必须是简单变量名（模式版本见 parseBindingDef）。
 parseClausePatterns : Int -> PState -> Check (List Pat, PState)
