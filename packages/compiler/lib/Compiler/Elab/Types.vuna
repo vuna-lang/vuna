@@ -8,6 +8,9 @@ import Compiler.Common.Check
 import qualified Compiler.Elab.BindingEnv as BindingEnv
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
+import qualified Compiler.Common.IntIndex as IntIndex
+import qualified Compiler.Common.NameIndex as NameIndex
+import Compiler.Elab.ClauseTable
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -237,7 +240,7 @@ flattenTaggedApp _ = Nothing
 -- | 实例登记表：按登记序排列的权威实例列表，加上按实例头族名（`Dict_<类>`）分桶的派生索引。
 export record InstStore where
   instsList : List DtInst
-  instsByFamily : HashMap String (List DtInst)
+  instsByFamily : NameIndex.NameIndex (List DtInst)
 
 -- 实例头的族名（`Dict_<类>` 全局名）；头不是全局应用时返回空串（理论上实例头都合法）。
 -- | 实例头的字典族名（`Dict_<类>` 全局名）；头不是全局应用时返回空串。
@@ -249,7 +252,7 @@ instFamilyOf i =
 
 -- | 空实例登记表：权威列表与族索引都为空。
 export instStoreEmpty : InstStore
-instStoreEmpty = InstStore [] (HashMap.fromList [])
+instStoreEmpty = InstStore [] NameIndex.empty
 
 -- 按登记序建表（`ecAddInstRaw` 每次 push；总量 ≪ 100，逐步 push 的 O(n²) 可忽略）。
 -- | 按登记序由实例列表构建登记表（逐个 push，实例总量很小）。
@@ -263,18 +266,18 @@ instStorePush store i =
   let
     fam = instFamilyOf i
     bucket =
-      case HashMap.lookup fam store.instsByFamily of
+      case NameIndex.lookup fam store.instsByFamily of
         Just b => b
         Nothing => []
   in InstStore
     (append store.instsList [i])
-    (HashMap.insert fam (append bucket [i]) store.instsByFamily)
+    (NameIndex.insert fam (append bucket [i]) store.instsByFamily)
 
 -- 精确族桶（不回落全表；未知族 = 空表）。
 -- | 精确取某个头族的实例桶；未知族返回空表（不回落全表）。
 instStoreFamily : InstStore -> String -> List DtInst
 instStoreFamily store fam =
-  case HashMap.lookup fam store.instsByFamily of
+  case NameIndex.lookup fam store.instsByFamily of
     Just b => b
     Nothing => []
 
@@ -313,7 +316,7 @@ export record IdAlloc where
 -- 没有进展的目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
 -- 按 id 索引（Hash），否则记录随尝试次数增长后每次查表都要线性扫。
 export record RetryTbl where
-  rtTried : HashMap Int Int
+  rtTried : IntIndex.IntIndex Int
 
 -- | 上一轮收敛结束时的快照：下一 id 与解表数。两者都没变时整轮必然空转，直接跳过。
 export record PassMarker where
@@ -358,10 +361,10 @@ idAllocTake : IdAlloc -> (Int, IdAlloc)
 idAllocTake (IdAlloc n) = (n, IdAlloc (n + 1))
 
 retryLast : Int -> RetryTbl -> Maybe Int
-retryLast cid (RetryTbl t) = HashMap.lookup cid t
+retryLast cid (RetryTbl t) = IntIndex.lookup cid t
 
 retryRecord : Int -> Int -> RetryTbl -> RetryTbl
-retryRecord cid epoch (RetryTbl t) = RetryTbl (HashMap.insert cid epoch t)
+retryRecord cid epoch (RetryTbl t) = RetryTbl (IntIndex.insert cid epoch t)
 
 -- 初始快照的 id / 解表数取 -1：空存储上的第一轮不可能被判为空转。
 passMarkerInitial : PassMarker
@@ -401,10 +404,10 @@ storeAddConstraint (ConstraintStore q ids r p) meta dom span depth =
 -- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录、无上一轮快照。
 export csEmpty : ConstraintStore
 csEmpty =
-  ConstraintStore pendingEmpty (IdAlloc 0) (RetryTbl (HashMap.fromList [])) passMarkerInitial
+  ConstraintStore pendingEmpty (IdAlloc 0) (RetryTbl IntIndex.empty) passMarkerInitial
 
 -- 末尾两个字段是**可重建缓存**（真相始终是列表 / defTbl）：
---   - `ecCtorTbl : HashMap String DtCtor`：构造子名 → DtCtor。`ecDatas` 只经 `ecAddData`
+--   - `ecCtorTbl : NameIndex DtCtor`：构造子名 → DtCtor。`ecDatas` 只经 `ecAddData`
 --     增长，而 `ecAddData` 同步插入该族的构造子，所以索引始终覆盖全部已加载 data；
 --     `ecPutCtorTbl` 只做整表替换，不维护「是否完整」这类派生状态。
 -- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
@@ -415,10 +418,10 @@ export record Ec(..) where
   ecDefsRev : List (String, Term)
   ecDatas : List DtData
   -- | 族名 → DtData（与 `ecDatas` 同步维护的 O(1) 索引；真相仍是 `ecDatas`）。
-  ecDataTbl : HashMap String DtData
+  ecDataTbl : NameIndex.NameIndex DtData
   -- | effect 元数据（按声明顺序）与 O(1) 索引；真相是 `ecEffects`。
   ecEffects : List DtEffect
-  ecEffectTbl : HashMap String DtEffect
+  ecEffectTbl : NameIndex.NameIndex DtEffect
   -- | 元变量创建深度段表：`(起始元变量编号, 深度)` 按编号降序。
   -- 元变量编号单调递增，连续创建的同一深度共享一段；`newMeta` 只在深度变化时追加。
   ecDepthRuns : List (Int, Int)
@@ -436,9 +439,9 @@ export record Ec(..) where
   ecGlobalsTbl : TermEnv
   ecSolTbl : HashMap Int Value
   ecGlobalsComplete : Bool
-  ecClausesTbl : HashMap String (List (List Pat, Expr))
+  ecClausesTbl : ClauseTable
   -- | 构造子名 → DtCtor 的索引（与 `ecDatas` 同步维护；真相仍是 `ecDatas`）。
-  ecCtorTbl : HashMap String DtCtor
+  ecCtorTbl : NameIndex.NameIndex DtCtor
   -- | 族名 / 是否索引族 / (构造子, 显式 Pi binder 数)——`ctorFamilyTable` 的缓存；
   -- 真相仍是 `ecDatas`，`ecAddData` 增量追加。
   ecCtorFamily : List (String, Bool, List (String, Int))
@@ -493,7 +496,7 @@ ecSetLang ec ln = { ec | ecLang = ln }
 export ecLangOf : Ec -> LangNames
 ecLangOf ec = ecLang ec
 
-export ecPutClausesTbl : Ec -> HashMap String (List (List Pat, Expr)) -> Ec
+export ecPutClausesTbl : Ec -> ClauseTable -> Ec
 ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
@@ -534,7 +537,7 @@ ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals colle
 export ecInstsAudit : Ec -> Bool
 ecInstsAudit (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   let
-    pairs = HashMap.toList insts.instsByFamily
+    pairs = NameIndex.toList insts.instsByFamily
     list = insts.instsList
   in bucketCount pairs == length list && allBucketsMatch list pairs
 
@@ -639,9 +642,9 @@ ecEmptyFor ln =
     []
     []
     []
-    (HashMap.fromList [])
+    NameIndex.empty
     []
-    (HashMap.fromList [])
+    NameIndex.empty
     []
     []
     []
@@ -653,8 +656,8 @@ ecEmptyFor ln =
     emptyTermEnv
     (HashMap.fromList [])
     False
-    (HashMap.fromList [])
-    (HashMap.fromList [])
+    emptyClauseTable
+    NameIndex.empty
     []
     False
     []
@@ -898,14 +901,14 @@ dataPairOf : DtData -> (String, DtData)
 dataPairOf d = (dtDataName d, d)
 
 -- | 从 `DtData` 列表建立族名索引（与 `ecDatas` 同序，后出现的同名覆盖前面的）。
-export dataTblOfDatas : List DtData -> HashMap String DtData
-dataTblOfDatas datas = HashMap.insertAll (map dataPairOf datas) (HashMap.fromList [])
+export dataTblOfDatas : List DtData -> NameIndex.NameIndex DtData
+dataTblOfDatas datas = NameIndex.fromFoldableLast (map dataPairOf datas)
 
 export ecAddData : Ec -> DtData -> Ec
 ecAddData ec d =
   let
-    ctortbl2 = HashMap.insertAll (dataCtorPairs d) (ecCtorTbl ec)
-    datatbl2 = HashMap.insertAll [(dtDataName d, d)] (ecDataTbl ec)
+    ctortbl2 = NameIndex.insertAll (dataCtorPairs d) (ecCtorTbl ec)
+    datatbl2 = NameIndex.insert (dtDataName d) d (ecDataTbl ec)
   in { ec
     | ecDatas = append (ecDatas ec) [d],
     ecDataTbl = datatbl2,
@@ -917,30 +920,30 @@ ecAddData ec d =
 export ecAddEffect : Ec -> DtEffect -> Ec
 ecAddEffect ec e =
   let
-    etbl2 = HashMap.insert (dtEffectName e) e (ecEffectTbl ec)
+    etbl2 = NameIndex.insert (dtEffectName e) e (ecEffectTbl ec)
   in { ec
     | ecEffects = append (ecEffects ec) [e],
     ecEffectTbl = etbl2
   }
 
-export ecPutEffectTbl : Ec -> HashMap String DtEffect -> Ec
+export ecPutEffectTbl : Ec -> NameIndex.NameIndex DtEffect -> Ec
 ecPutEffectTbl ec t = { ec | ecEffectTbl = t }
 
-export effectTblOfEffects : List DtEffect -> HashMap String DtEffect
-effectTblOfEffects es = HashMap.insertAll (map (\e => (dtEffectName e, e)) es) (HashMap.fromList [])
+export effectTblOfEffects : List DtEffect -> NameIndex.NameIndex DtEffect
+effectTblOfEffects es = NameIndex.fromFoldableLast (map (\e => (dtEffectName e, e)) es)
 
 export dtEffectLookupEc : Ec -> String -> Maybe DtEffect
-dtEffectLookupEc ec name = HashMap.lookup name (ecEffectTbl ec)
+dtEffectLookupEc ec name = NameIndex.lookup name (ecEffectTbl ec)
 
 -- 构造子索引：名字 → DtCtor（唯一真相仍是 `ecDatas`；表只是可重建缓存）。
-export ctorTblOfDatas : List DtData -> HashMap String DtCtor
-ctorTblOfDatas datas = HashMap.insertAll (concatMap dataCtorPairs datas) (HashMap.fromList [])
+export ctorTblOfDatas : List DtData -> NameIndex.NameIndex DtCtor
+ctorTblOfDatas datas = NameIndex.fromFoldableLast (concatMap dataCtorPairs datas)
 
 dataCtorPairs : DtData -> List (String, DtCtor)
 dataCtorPairs d = map (\c => (dtCtorName c, c)) (dtDataCtors d)
 
 -- 整体替换构造子索引表；只动 `ecCtorTbl`，不碰约束存储。
-export ecPutCtorTbl : Ec -> HashMap String DtCtor -> Ec
+export ecPutCtorTbl : Ec -> NameIndex.NameIndex DtCtor -> Ec
 ecPutCtorTbl ec ctortbl2 = { ec | ecCtorTbl = ctortbl2 }
 
 -- 定义体求值结果没有缓存：按定义记忆化的前置安全检查比命中收益更贵（A/B −2~3%，

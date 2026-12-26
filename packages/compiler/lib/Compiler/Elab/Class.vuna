@@ -4,7 +4,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check as Check
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
@@ -546,7 +546,7 @@ isLowerStart n = isLowerName n
 
 -- 实例 tele：裸变量位置先按类参数 kind 定位（seed），其余变量绑 kind 元变量等实参精化解出。
 -- tele 顺序是自由小写名按出现顺序去重，保留最后一次出现的位置。
-instanceTeleMetas : HashMap String Bool -> List Expr -> List (String, Term) -> Ec -> (List (String, Term), Ec)
+instanceTeleMetas : NameSet.NameSet -> List Expr -> List (String, Term) -> Ec -> (List (String, Term), Ec)
 instanceTeleMetas banned exprs seeds ec =
   teleMetasInit (nubNames $ keepOutBanned banned $ concatMap exprFreeLower exprs) seeds ec
 
@@ -640,10 +640,10 @@ addFreeLower acc (EDo _ _) = acc
 addFreeLower acc (EInterp _ _) = acc
 addFreeLower acc (EListLit _ _) = acc
 
-keepOutBanned : HashMap String Bool -> List String -> List String
+keepOutBanned : NameSet.NameSet -> List String -> List String
 keepOutBanned tbl [] = []
 keepOutBanned tbl (n :: rest) =
-  if HashMap.member n tbl then keepOutBanned tbl rest else (::) n (keepOutBanned tbl rest)
+  if NameSet.member n tbl then keepOutBanned tbl rest else (::) n (keepOutBanned tbl rest)
 
 -- tele 的局部上下文（声明顺序绑定；`TVar 0` = 最内层 tele）。
 instanceTeleCtx : LangNames -> List (String, Term) -> Ctx
@@ -1619,12 +1619,12 @@ elabInstancesGo (d :: rest) classes datas globals ec acc =
 -- 找不到的生成项给 `Nothing`，诊断保持无位置）。
 export extraDefsOf : List (String, Term) -> Ec -> List (String, Span) -> List DtDef -> Check (List DtDef)
 extraDefsOf _globals ec srcSpans sourceDefs =
-  extraDefsGo (ecGlobalsTbl ec) (HashMap.ofNames (map dtDefName sourceDefs)) srcSpans (ecDefs ec) []
+  extraDefsGo (ecGlobalsTbl ec) (NameSet.fromFoldable (map dtDefName sourceDefs)) srcSpans (ecDefs ec) []
 
-export extraDefsGo : TermEnv -> HashMap String Bool -> List (String, Span) -> List (String, Term) -> List DtDef -> Check (List DtDef)
+export extraDefsGo : TermEnv -> NameSet.NameSet -> List (String, Span) -> List (String, Term) -> List DtDef -> Check (List DtDef)
 extraDefsGo globalsTbl sourceNames srcSpans [] acc = OkC (reverse acc)
 extraDefsGo globalsTbl sourceNames srcSpans (d :: rest) acc =
-  if HashMap.member (firstOf d) sourceNames then
+  if NameSet.member (firstOf d) sourceNames then
     extraDefsGo globalsTbl sourceNames srcSpans rest acc
   else
     Check.bind

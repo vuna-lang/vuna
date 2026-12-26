@@ -6,6 +6,9 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Elab.ClauseTable
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -41,17 +44,17 @@ showCounters : List String -> String
 showCounters names =
   join
     ","
-    (map (\p => "${firstOf p}=${secondOf p}") $ List.sortBy (\a => \b => firstOf a < firstOf b) $ HashMap.toList $ countNames names $ HashMap.fromList [])
+    (map (\p => "${firstOf p}=${secondOf p}") $ List.sortBy (\a => \b => firstOf a < firstOf b) $ NameIndex.toList $ countNames names NameIndex.empty)
 
-countNames : List String -> HashMap String Int -> HashMap String Int
+countNames : List String -> NameIndex.NameIndex Int -> NameIndex.NameIndex Int
 countNames [] acc = acc
 countNames (n :: rest) acc =
   let
     cur =
-      case HashMap.lookup n acc of
+      case NameIndex.lookup n acc of
         Just v => v
         Nothing => 0
-  in countNames rest (HashMap.insert n (cur + 1) acc)
+  in countNames rest (NameIndex.insert n (cur + 1) acc)
 
 export unsolvedMeta : Ec -> Maybe Int
 unsolvedMeta ec = unsolvedFromRelevant 0 (ecNext ec) (ecSolTbl ec) (relevantMetas ec) (ecGoals ec)
@@ -326,25 +329,25 @@ applyDeclaredDictSubsts (s :: rest) body =
 
 -- 子句表（名字 → 该函数的全部 clause，源顺序）。bodies 开始时建一次表，查表 O(1)；
 -- 逐定义扫剩余声明求子句是 O(n²)。
-clausesTblOf : List Decl -> HashMap String (List (List Pat, Expr))
-clausesTblOf decls = clausesTblGo decls (HashMap.fromList [])
+clausesTblOf : List Decl -> ClauseTable
+clausesTblOf decls = clausesTblGo decls emptyClauseTable
 
-clausesTblGo : List Decl -> HashMap String (List (List Pat, Expr)) -> HashMap String (List (List Pat, Expr))
+clausesTblGo : List Decl -> ClauseTable -> ClauseTable
 clausesTblGo [] t = t
 clausesTblGo (d :: rest) t =
   case d of
     DFun@{ name = n, pats, body, ref = _sp } =>
       let
         cur =
-          case HashMap.lookup n t of
+          case clauseTableLookup n t of
             Just xs => xs
             Nothing => []
-      in clausesTblGo rest (HashMap.insert n (append cur [(pats, body)]) t)
+      in clausesTblGo rest (clauseTableInsert n (append cur [(pats, body)]) t)
     _ => clausesTblGo rest t
 
 clausesOfTbl : Ec -> List Decl -> String -> List (List Pat, Expr)
 clausesOfTbl ec decls name =
-  case HashMap.lookup name ec.ecClausesTbl of
+  case clauseTableLookup name ec.ecClausesTbl of
     Just cs => cs
     Nothing => clausesFor decls name
 
@@ -481,22 +484,22 @@ export checkAllDefined : List (String, List Expr, Expr, Span) -> List (String, T
 checkAllDefined sigs globals decls =
   checkAllDefinedGo
     sigs
-    (HashMap.ofNames (map firstOf globals))
+    (NameSet.fromFoldable (map firstOf globals))
     (funNamesTbl decls)
     (axiomSpansTbl decls)
 
-checkAllDefinedGo : List (String, List Expr, Expr, Span) -> HashMap String Bool -> HashMap String Bool -> HashMap String Span -> Check (List String)
+checkAllDefinedGo : List (String, List Expr, Expr, Span) -> NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex Span -> Check (List String)
 checkAllDefinedGo [] globalsTbl funTbl axiomTbl = OkC []
 checkAllDefinedGo ((name, ctx, tyExpr, sigSpan) :: rest) globalsTbl funTbl axiomTbl =
-  case HashMap.lookup name axiomTbl of
+  case NameIndex.lookup name axiomTbl of
     Just sp =>
-      if HashMap.member name funTbl then
+      if NameSet.member name funTbl then
         tcErr1 sp (AxiomWithDefinition name) name
       else
         checkAllDefinedGo rest globalsTbl funTbl axiomTbl
     Nothing =>
-      if HashMap.member name funTbl then
-        if HashMap.member name globalsTbl then
+      if NameSet.member name funTbl then
+        if NameSet.member name globalsTbl then
           checkAllDefinedGo rest globalsTbl funTbl axiomTbl
         else
           ErrC $ withFallbackSpan sigSpan $ tcMsg (SignatureNoDef name) [name]
@@ -504,13 +507,12 @@ checkAllDefinedGo ((name, ctx, tyExpr, sigSpan) :: rest) globalsTbl funTbl axiom
         ErrC $ withFallbackSpan sigSpan $ tcMsg (SignatureNoDef name) [name]
 
 -- DFun 名字集合（来源 `Elab.Termination.dfunNames`；表语义 = 集合）。
-funNamesTbl : List Decl -> HashMap String Bool
-funNamesTbl decls = HashMap.ofNames (dfunNames decls)
+funNamesTbl : List Decl -> NameSet.NameSet
+funNamesTbl decls = NameSet.fromFoldable (dfunNames decls)
 
--- `axiom` 声明的名字 → span（保留**首个**声明的 span，与线性首匹配一致：
--- `HashMap.fromList` 同键时先出现的元素覆盖后出现的）。
-axiomSpansTbl : List Decl -> HashMap String Span
-axiomSpansTbl decls = HashMap.fromList (axiomSpanPairs decls)
+-- `axiom` 声明的名字 → span（保留**首个**声明的 span，与线性首匹配一致）。
+axiomSpansTbl : List Decl -> NameIndex.NameIndex Span
+axiomSpansTbl decls = NameIndex.fromFoldable (axiomSpanPairs decls)
 
 axiomSpanPairs : List Decl -> List (String, Span)
 axiomSpanPairs [] = []
@@ -845,7 +847,7 @@ dtEvalExprInInfoCore ln prog expr =
             (globalsTableOf globals)
             (solsToTbl sols)
             True
-            (HashMap.fromList [])
+            emptyClauseTable
             (ctorTblOfDatas datas)
             (ctorFamilyOfDatas datas)
             (datasHaveLinear datas)
@@ -1603,7 +1605,7 @@ dictCandidatesOf ec shown =
     insts = if fam == "" then ecInstList ec else ecInstsFamily ec fam
   in sortCandidates (map (instCandidate shown) insts)
 
--- 诊断候选按名字排序：实例表是 HashMap 桶序，直接输出会让同一错误在不同进程/GC 后
+-- 诊断候选按名字排序：实例表索引桶序不稳定，直接输出会让同一错误在不同进程/GC 后
 -- 产生不同 JSON 顺序。排序只影响展示，不影响实例搜索。
 sortCandidates : List Candidate -> List Candidate
 sortCandidates cs = sortBy candidateLe cs

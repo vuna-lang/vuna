@@ -5,7 +5,8 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
@@ -114,9 +115,9 @@ record SigScan where
 -- | 扫描结果上按名字查的入口。
 record SigScanTbl where
   stLower : List String
-  stArity : HashMap String Int
-  stArgKind : HashMap String Expr
-  stRowTail : HashMap String Bool
+  stArity : NameIndex.NameIndex Int
+  stArgKind : NameIndex.NameIndex Expr
+  stRowTail : NameSet.NameSet
 
 scanSigExprs : List (String, List Expr) -> List Expr -> SigScanTbl
 scanSigExprs paramKinds exprs =
@@ -181,32 +182,32 @@ sigScanTblOf scan =
     (reverse scan.ssLower)
     (maxArityTblOf scan.ssArityList)
     (firstKindTblOf (reverse scan.ssArgKindList))
-    (HashMap.ofNames scan.ssRowTailList)
+    (NameSet.fromFoldable scan.ssRowTailList)
 
-maxArityTblOf : List (String, Int) -> HashMap String Int
-maxArityTblOf [] = HashMap.fromList []
+maxArityTblOf : List (String, Int) -> NameIndex.NameIndex Int
+maxArityTblOf [] = NameIndex.empty
 maxArityTblOf ((k, v) :: rest) =
   let
     tailTbl = maxArityTblOf rest
-  in case HashMap.lookup k tailTbl of
-    Just old => HashMap.insert k (if v >= old then v else old) tailTbl
-    Nothing => HashMap.insert k v tailTbl
+  in case NameIndex.lookup k tailTbl of
+    Just old => NameIndex.insert k (if v >= old then v else old) tailTbl
+    Nothing => NameIndex.insert k v tailTbl
 
-firstKindTblOf : List (String, Expr) -> HashMap String Expr
-firstKindTblOf [] = HashMap.fromList []
+firstKindTblOf : List (String, Expr) -> NameIndex.NameIndex Expr
+firstKindTblOf [] = NameIndex.empty
 firstKindTblOf ((k, v) :: rest) =
   let
     tailTbl = firstKindTblOf rest
-  in if HashMap.member k tailTbl then tailTbl else HashMap.insert k v tailTbl
+  in if NameIndex.member k tailTbl then tailTbl else NameIndex.insert k v tailTbl
 
 sigArityOf : SigScanTbl -> String -> Int
 sigArityOf tbl n =
-  case HashMap.lookup n tbl.stArity of
+  case NameIndex.lookup n tbl.stArity of
     Just v => v
     Nothing => 0
 
 sigArgKindOf : SigScanTbl -> String -> Maybe Expr
-sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
+sigArgKindOf tbl n = NameIndex.lookup n tbl.stArgKind
 
 kindArrowExpr : Int -> Span -> Expr
 kindArrowExpr k sp =
@@ -271,8 +272,8 @@ zipArgKindsGo (dom :: drest) (a :: arest) =
 
 -- 顶层量化要排除的名字集合（本程序定义名 + `Frontend.Name.dtBuiltinNames`），
 -- 哈希集合 O(1) 判定。
-export topQuantBanned : LangNames -> List String -> HashMap String Bool
-topQuantBanned ln defined = HashMap.ofNames (append defined (dtBuiltinNames ln))
+export topQuantBanned : LangNames -> List String -> NameSet.NameSet
+topQuantBanned ln defined = NameSet.fromFoldable (append defined (dtBuiltinNames ln))
 
 -- banned 集按**模块作用域**计算——只排除「与签名同一模块里另有定义」的
 -- 名字。程序级 flatten 后模块边界落在名字的模块前缀（最后一段之前）上；入口文件的
@@ -299,11 +300,9 @@ modulePrefixOf name = prefixOfName name
 --   banned = builtinNames ∪ { n ∈ defined | modulePrefixOf n == modulePrefixOf sigName }
 --   keepOutQualified σ 用内建表 + 键 `modulePrefixOf sigName ++ "\t" ++ n`
 -- 分隔符取 `\t`（标识符只允许字母/数字/下划线/撇号，mangle 前缀只含点，绝不会撞）。
-export qualifiedBannedTbl : List String -> HashMap String Bool
+export qualifiedBannedTbl : List String -> NameSet.NameSet
 qualifiedBannedTbl defined =
-  HashMap.insertAll
-    (map (\n => (qualifiedKey (modulePrefixOf n) n, True)) defined)
-    (HashMap.fromList [])
+  NameSet.fromFoldable (map (\n => qualifiedKey (modulePrefixOf n) n) defined)
 
 qualifiedKey : String -> String -> String
 qualifiedKey prefix name = "${prefix}\t${name}"
@@ -331,17 +330,17 @@ sigKindOf ln scan sp n =
 -- | 箭头效应行的开行尾变量：kind 来自它在行里的位置，不参与应用次数推断。
 sigRowTailKind : LangNames -> SigScanTbl -> Span -> String -> Maybe Expr
 sigRowTailKind ln tbl sp n =
-  if HashMap.member n tbl.stRowTail then
+  if NameSet.member n tbl.stRowTail then
     Just $ EVar (effRowFamilyName ln) $ detachedNodeRef sp
   else
     Nothing
 
 -- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：参数位置 kind > 按应用次数）。
-export quantifyTopSigCtxCachedKinds : LangNames -> String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+export quantifyTopSigCtxCachedKinds : LangNames -> String -> NameSet.NameSet -> NameSet.NameSet -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifyTopSigCtxCachedKinds ln prefix banned builtinBanned paramKinds ctx ty sp =
   quantifySigGroup ln
-    (\n => HashMap.member n builtinBanned || HashMap.member (qualifiedKey prefix n) banned)
+    (\n => NameSet.member n builtinBanned || NameSet.member (qualifiedKey prefix n) banned)
     paramKinds
     ctx
     ty
