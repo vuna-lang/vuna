@@ -8,7 +8,8 @@ import Compiler.Common.ErrorCatalog
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Common.Loc as Loc
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -36,19 +37,19 @@ export record LwEnv where
   lwDatas : List DtData
   -- 数据族名 → 声明（`lwDatas` 的索引）。类型渲染/构造子判定要按名字查存在性，
   -- 热路径上不再每次线性扫全体数据族。
-  lwDataTbl : HashMap String DtData
+  lwDataTbl : NameIndex.NameIndex DtData
   -- 族 → 运行时类型参数槽（声明与实参共用的不动点结果）。
-  lwTyParams : HashMap String (List Int)
+  lwTyParams : NameIndex.NameIndex (List Int)
   -- 族 → (去装箱构造子, 保留字段序号)；去装箱声明判定用。
   lwUnboxedInfo : List (String, DtCtor, Int)
   -- 族 → 规范布局字段表 `(字段序号, 字段源码名)`（按 label 排序；只有 record 表示的族）。
-  lwRecordFields : HashMap String (List (Int, String))
+  lwRecordFields : NameIndex.NameIndex (List (Int, String))
   -- 构造子 → (族名, keep flags)。
-  lwCtors : HashMap String (String, List Bool)
+  lwCtors : NameIndex.NameIndex (String, List Bool)
   -- 构造子 → 不透明字段 flags。
-  lwOpaques : HashMap String (List Bool)
+  lwOpaques : NameIndex.NameIndex (List Bool)
   -- 去装箱族集合。
-  lwUnboxed : HashMap String Bool
+  lwUnboxed : NameSet.NameSet
   -- 程序是否声明 canonical `Base.Data.List.List` 族（桥接内建的放行判据）。
   lwHasListFamily : Bool
   -- 运行时定义表（delta 展开与归属查询用）。
@@ -60,16 +61,16 @@ export record LwEnv where
   -- 为什么要表：`appendGroups` 过去对每个 SCC 都 `filter (memName …) lwDefs`，单点 SCC
   -- 的合成程序是 O(n²)（N=2000/4000/8000 的 codegen 段 89/284/1083 ms，逐档 ×3.2/×3.8）。
   -- 表只替换**查找**，不参与排序：组内成员顺序仍来自 `assembleGroupNames`（源码序）。
-  lwDefTbl : HashMap String DtDef
+  lwDefTbl : NameIndex.NameIndex DtDef
   -- | 有体定义的 delta 表（类型级别名展开；结构记录闭行的行别名在 lowering 里靠它求值）。
   lwDefBodies : TermEnv
   -- | 运行时定义名集合（擦除前分区一次，之后按名字过滤；分区要逐项 force 类型，不能每次检查重跑）。
-  lwRuntimeTbl : HashMap String Bool
+  lwRuntimeTbl : NameSet.NameSet
   -- 全局名 → **类型项**（与精化器的 `ecGlobalsTbl` 同源）。运行时定义也在 `lwDefTbl`
   -- 里；这张表补的是非 `IrDef` 的名字（class 方法选择子等），只服务 `IrApp` 的节点类型。
   lwGlobals : TermEnv
   -- 定义名 → 使用事实（运行时依赖 + 隐藏原语旗标）；分组与 `IrDef` 都吃它。
-  lwFacts : HashMap String TermUse
+  lwFacts : NameIndex.NameIndex TermUse
   -- 当前单元名（check 路径为 ""）。
   lwUnit : String
   -- | 本程序的入口绑定全名（`Apps.Main.main` / 匿名入口的 `main`；"" = 没有入口）。
@@ -263,7 +264,7 @@ recordRuntimeFamilyOf env family =
   if isStructFamilyName family then
     family
   else
-    case HashMap.lookup family env.lwDataTbl of
+    case NameIndex.lookup family env.lwDataTbl of
       Just d =>
         if dtDataIsRecord d then
           case recordStructNameOf d of
@@ -344,9 +345,9 @@ lookupUsedIn [] name = []
 lookupUsedIn (p :: rest) name = if firstOf p == name then secondOf p else lookupUsedIn rest name
 
 -- | 同一张表的哈希索引版本（声明 / 实参渲染用；不动点内部仍用列表）。
-export lookupTyParamsIn : HashMap String (List Int) -> String -> List Int
+export lookupTyParamsIn : NameIndex.NameIndex (List Int) -> String -> List Int
 lookupTyParamsIn tbl name =
-  case HashMap.lookup name tbl of
+  case NameIndex.lookup name tbl of
     Just levels => levels
     Nothing => []
 
@@ -593,9 +594,9 @@ defCtorNames d =
 
 recordStructNameOfCtor : LwEnv -> String -> Maybe String
 recordStructNameOfCtor env name =
-  case HashMap.lookup name env.lwCtors of
+  case NameIndex.lookup name env.lwCtors of
     Just (family, _) =>
-      case HashMap.lookup family env.lwDataTbl of
+      case NameIndex.lookup family env.lwDataTbl of
         Just d => if dtDataIsRecord d then recordStructNameOf d else Nothing
         Nothing => Nothing
     Nothing => Nothing
@@ -670,7 +671,7 @@ factsOf env name = lookupFacts env.lwFacts name
 -- ---------------------------------------------------------------
 -- 共享元数据
 -- ---------------------------------------------------------------
-export lowerSharedOf : LangNames -> List DtData -> List DtDef -> HashMap String TermUse -> List String -> IrShared
+export lowerSharedOf : LangNames -> List DtData -> List DtDef -> NameIndex.NameIndex TermUse -> List String -> IrShared
 lowerSharedOf ln datas defs facts dictFams =
   let
     runtime = rtDatasOf ln datas
@@ -702,14 +703,14 @@ anyDataName pred [] = False
 anyDataName pred (d :: rest) = pred (dtDataName d) || anyDataName pred rest
 
 -- | 是否有任一可见定义命中旗标（隐藏 runtime 段按此按需追加）。
-anyDefFlag : (TermUse -> Bool) -> List DtDef -> HashMap String TermUse -> Bool
+anyDefFlag : (TermUse -> Bool) -> List DtDef -> NameIndex.NameIndex TermUse -> Bool
 anyDefFlag pred [] facts = False
 anyDefFlag pred (d :: rest) facts =
   pred (lookupFacts facts (dtDefName d)) || anyDefFlag pred rest facts
 
-lookupFacts : HashMap String TermUse -> String -> TermUse
+lookupFacts : NameIndex.NameIndex TermUse -> String -> TermUse
 lookupFacts facts name =
-  case HashMap.lookup name facts of
+  case NameIndex.lookup name facts of
     Just f => f
     Nothing => TermUse [] noUseFlags False
 
@@ -734,7 +735,7 @@ findListFamilyData ln [] = Nothing
 findListFamilyData ln (d :: rest) =
   if dtDataName d == listFamilyName ln then Just d else findListFamilyData ln rest
 
--- | 构造子表转成 `HashMap` 条目（值 = `(族名, keep flags)`）。
+-- | 构造子表转成域名条目（值 = `(族名, keep flags)`）。
 ctorStrTblOf : List DtData -> List (String, (String, List Bool))
 ctorStrTblOf datas = map ctorStrEntry (ctorTableOf datas)
 
@@ -763,19 +764,19 @@ mkLwEnv ln datas defs globals unit dictFams =
 -- | 擦除后 Core 的 typed view：运行时 `TVar` 下标归一化；类型面（binder 槽 /
 -- 类型实参 / telescope）原样保留。类型级定义没有运行时项，跳过。
 -- 同时返回运行时定义名集合，后续检查按名字过滤，不再重跑逐项 force 的分区。
-export eraseDefs : LangNames -> List DtDef -> Check (List DtDef, HashMap String Bool)
+export eraseDefs : LangNames -> List DtDef -> Check (List DtDef, NameSet.NameSet)
 eraseDefs ln defs =
   let
     runtimeNames = map dtDefName $ firstOf $ partitionDefs ln (defTable defs) defs
-    runtimeTbl = HashMap.insertAll (map (\n => (n, True)) runtimeNames) (HashMap.fromList [])
+    runtimeTbl = NameSet.fromFoldable runtimeNames
   in Compiler.Common.Check.bind (eraseDefsGo runtimeTbl defs []) (\defs2 => OkC (defs2, runtimeTbl))
 
-eraseDefsGo : HashMap String Bool -> List DtDef -> List DtDef -> Check (List DtDef)
+eraseDefsGo : NameSet.NameSet -> List DtDef -> List DtDef -> Check (List DtDef)
 eraseDefsGo runtimeTbl [] acc = OkC (reverse acc)
 eraseDefsGo runtimeTbl (d :: rest) acc =
   case d of
     DtDef@{ name, ty, body, span = sp } =>
-      if HashMap.member name runtimeTbl then
+      if NameSet.member name runtimeTbl then
         Compiler.Common.Check.bind
           (eraseTerm body)
           (\body2 => eraseDefsGo runtimeTbl rest (DtDef@{ name, ty, body = body2, span = sp } :: acc))
@@ -784,15 +785,15 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
     _ => eraseDefsGo runtimeTbl rest (d :: acc)
 
 -- | 已擦除定义直接建环境（split 路径擦一次后复用，不再二次遍历）。
-export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> HashMap String Bool -> List (String, Term) -> String -> List String -> LwEnv
+export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> NameSet.NameSet -> List (String, Term) -> String -> List String -> LwEnv
 mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
   let
     facts = defFactsTblOf defs
     shared = lowerSharedOf ln datas defs facts dictFams
     runtime = rtDatasOf ln datas
     structNames = structNamesOfProgram datas defs
-    ctorTbl = HashMap.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))
-    opaqueTbl = HashMap.insertAll (structOpaquePairs structNames) (strTblOf (ctorOpaqueTableOf ln runtime))
+    ctorTbl = NameIndex.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))
+    opaqueTbl = NameIndex.insertAll (structOpaquePairs structNames) (strTblOf (ctorOpaqueTableOf ln runtime))
   in LwEnv
     shared
     runtime
@@ -802,7 +803,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     (strTblOf shared.irSharedRecordFields)
     ctorTbl
     opaqueTbl
-    (HashMap.ofNames (unboxedFamilySet ln runtime))
+    (NameSet.fromFoldable (unboxedFamilySet ln runtime))
     (hasDataNamed (listFamilyName ln) datas)
     defs
     origDefs
@@ -817,58 +818,53 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef
-runtimeDefsOf env = filter (\d => HashMap.member (dtDefName d) env.lwRuntimeTbl) env.lwDefs
+runtimeDefsOf env = filter (\d => NameSet.member (dtDefName d) env.lwRuntimeTbl) env.lwDefs
 
 -- | 环境里的运行时定义（擦除前版本；检查路径要在原始项上跑）。
 export runtimeDefsOfOrig : LwEnv -> List DtDef
-runtimeDefsOfOrig env = filter (\d => HashMap.member (dtDefName d) env.lwRuntimeTbl) env.lwOrigDefs
+runtimeDefsOfOrig env = filter (\d => NameSet.member (dtDefName d) env.lwRuntimeTbl) env.lwOrigDefs
 
 -- | 全部定义的使用事实：每个体只遍历一次（依赖与旗标同源）。
-defFactsTblOf : List DtDef -> HashMap String TermUse
+defFactsTblOf : List DtDef -> NameIndex.NameIndex TermUse
 defFactsTblOf defs =
   let
     -- `strFromFloat` 是内建名、不在定义表里；依赖遍历要放行它（落盘时改写成
     -- `Base.Data.Float.floatRender`）。
-    names = nameSetOf ((::) "strFromFloat" (runtimeNamesOf defs))
-  in HashMap.insertAll (map (\d => (dtDefName d, defFactsOf names d)) defs) (HashMap.fromList [])
+    names = NameSet.fromFoldable ((::) "strFromFloat" (runtimeNamesOf defs))
+  in NameIndex.fromFoldableLast (map (\d => (dtDefName d, defFactsOf names d)) defs)
 
-defFactsOf : HashMap String Bool -> DtDef -> TermUse
+defFactsOf : NameSet.NameSet -> DtDef -> TermUse
 defFactsOf names d =
   case dtDefBody d of
     Nothing => TermUse [] noUseFlags False
     Just body => termUseInto names useFlagsOfName body
 
 -- 隐藏原语 → 旗标（`Intrinsics` 的五张清单是唯一真源；各类互不重叠）。
-intrinsicUseFlagsTbl : HashMap String UseFlags
+intrinsicUseFlagsTbl : NameIndex.NameIndex UseFlags
 intrinsicUseFlagsTbl =
-  HashMap.insertAll
+  NameIndex.fromFoldableLast
     (append (map (\n => (n, UseFlags True False False False False)) floatIntrinsicNames) $ append (map (\n => (n, UseFlags False True False False False)) logIntrinsicNames) $ append (map (\n => (n, UseFlags False False True False False)) obsIntrinsicNames) $ append (map (\n => (n, UseFlags False False False True False)) ioIntrinsicNames) $ map (\n => (n, UseFlags False False False False True)) effIntrinsicNames)
-    (HashMap.fromList [])
 
 useFlagsOfName : String -> UseFlags
 useFlagsOfName name =
-  case HashMap.lookup name intrinsicUseFlagsTbl of
+  case NameIndex.lookup name intrinsicUseFlagsTbl of
     Just f => f
     Nothing => noUseFlags
 
 -- 名字 → 定义（重复名时取列表中靠前的那条：head 最后插入、桶内命中即返回，与 `findDtDef` 的「首个匹配」一致）。
-export defTblOf : List DtDef -> HashMap String DtDef
-defTblOf [] = HashMap.fromList []
-defTblOf (d :: rest) = HashMap.insert (dtDefName d) d (defTblOf rest)
+export defTblOf : List DtDef -> NameIndex.NameIndex DtDef
+defTblOf [] = NameIndex.empty
+defTblOf (d :: rest) = NameIndex.insert (dtDefName d) d (defTblOf rest)
 
 -- | 字符串键的关联表（程序级表：一次建好，热路径只查）。
-strTblOf : List (String, v) -> HashMap String v
-strTblOf pairs = HashMap.insertAll pairs (HashMap.fromList [])
+strTblOf : List (String, v) -> NameIndex.NameIndex v
+strTblOf pairs = NameIndex.fromFoldableLast pairs
 
 -- | 数据族名 → 声明（运行时族列表的索引；类型渲染与构造子判定按名字查）。
-dataTblOf : List DtData -> HashMap String DtData
-dataTblOf datas = HashMap.insertAll (map (\d => (dtDataName d, d)) datas) (HashMap.fromList [])
+dataTblOf : List DtData -> NameIndex.NameIndex DtData
+dataTblOf datas = NameIndex.fromFoldableLast (map (\d => (dtDataName d, d)) datas)
 
 -- | 程序里是否有这个名字的数据族（桥接内建的放行判据）。
 export hasDataNamed : String -> List DtData -> Bool
 hasDataNamed name [] = False
 hasDataNamed name (d :: rest) = dtDataName d == name || hasDataNamed name rest
-
-nameSetOf : List String -> HashMap String Bool
-nameSetOf [] = HashMap.fromList []
-nameSetOf (n :: rest) = HashMap.insert n True (nameSetOf rest)
