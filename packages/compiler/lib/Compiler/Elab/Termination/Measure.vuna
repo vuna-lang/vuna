@@ -1380,8 +1380,8 @@ hintArith p [EVar x xsp, EInt k ksp] sizes mode =
       Nothing => Just relUnknownSize
 hintArith p _ sizes mode = Just relNoRelation
 
-export groupHead : List String -> Expr -> Maybe String
-groupHead comp (EVar n sp) = if memName (n) comp then Just (n) else Nothing
+export groupHead : NameSet.NameSet -> Expr -> Maybe String
+groupHead comp (EVar n sp) = if NameSet.member n comp then Just (n) else Nothing
 groupHead comp _ = Nothing
 
 export nthExpr : List Expr -> Int -> Maybe Expr
