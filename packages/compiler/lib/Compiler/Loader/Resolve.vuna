@@ -10,8 +10,8 @@ import Compiler.Common.ErrorCatalog.LexParse
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Common.ErrorCatalog.Package
-import Base.Container.HashMap as HashMap
 import Compiler.Common.ErrorCatalog
+import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWalk
@@ -224,7 +224,7 @@ pairIsDataCtor : List Module -> (String, ExportEntry) -> Bool
 pairIsDataCtor modules p = isDataOrRecordCtorTarget modules (pairExportTarget p)
 
 -- | open import 里同名 data/record 构造子的 target 集合（去重）。
-importedCtorTargets : List Module -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List String)
+importedCtorTargets : List Module -> List (String, Maybe (NameIndex.NameIndex (List ExportEntry))) -> String -> Check (List String)
 importedCtorTargets modules openIdx name =
   Compiler.Common.Check.bind
     (modulesExportingCtorFromIdx openIdx name)
@@ -266,7 +266,7 @@ walkNamespacePathsFuel fuel tbl m segs =
   else
     OkC (m, segs)
 
--- | 在导出表里找最长匹配的点号路径前缀（`HashMap` / `Base.Container.HashMap`），返回 target 与消费的段数。
+-- | 在导出表里找最长匹配的点号路径前缀（`NameIndex` 导出索引），返回 target 与消费的段数。
 longestNamespaceEntry : List ExportEntry -> List String -> Maybe (String, Int)
 longestNamespaceEntry es segs = longestNamespaceEntryGo es segs (List.length segs)
 

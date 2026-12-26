@@ -17,7 +17,7 @@ import Compiler.Common.Walk
 import Compiler.Common.Loc
 import Compiler.Common.ErrorCatalog.Usage
 import Compiler.Common.ErrorCatalog.Resolve
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast
@@ -843,11 +843,11 @@ rootSetFor ctx =
 -- 只缓存成功结果：解析失败照旧报错，不写缓存。
 -- 缓存是与 `modules` 并列的显式累加器（穿进穿出），不是进程级可变全局。
 export record ParseCache(..) where
-  parseCacheEntries : HashMap String (SourceFile, FixityFacts)
+  parseCacheEntries : NameIndex.NameIndex (SourceFile, FixityFacts)
 
 -- | 空缓存：一次加载 / 一个 worker 的起点。
 export emptyParseCache : ParseCache
-emptyParseCache = ParseCache (HashMap.fromList [])
+emptyParseCache = ParseCache NameIndex.empty
 
 -- | 内部：丢掉缓存，只留加载出来的模块表（不需要跨调用复用 parse 结果的入口用）。
 modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
@@ -960,7 +960,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                   -- 测试上下文里可见（`tests/` 可以 import `apps/`），而它的 lib 依赖仍不可见。
                   fromApp = isAppRoot root || isSelfTestModule rset path
                   key = normalizePath path
-                in case HashMap.lookup key cache.parseCacheEntries of
+                in case NameIndex.lookup key cache.parseCacheEntries of
                   Just parsed => loadModuleFrom fuel rset fromApp modules cache stack name root parsed
                   Nothing =>
                       -- `44b_summary_root` 用这行断言「不加载就不 parse」：只在真 parse 时打。
@@ -970,7 +970,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                       parsed = parseFileWithPath path text
                     in case parsed of
                         ErrC e => (ErrC e)
-                        OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (HashMap.insert key parsedFile cache.parseCacheEntries)) stack name root parsedFile
+                        OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (NameIndex.insert key parsedFile cache.parseCacheEntries)) stack name root parsedFile
         else
           onErrDiag (withImportSpan imp) $ ldErr1 (InvalidModuleName name) name
 

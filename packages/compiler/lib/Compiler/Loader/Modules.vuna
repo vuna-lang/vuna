@@ -13,7 +13,6 @@ import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Common.Hash
 import Compiler.Loader.ClosureGraph
-import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
@@ -43,7 +42,7 @@ export record Module(..) where
   moduleOpaqueOf : List String
   -- | 公开名 → 该名字的全部导出条目（保持 `moduleExportsOf` 里的顺序）。解析期按名字
   -- 查导出走这张表；裸导出表线性扫在每次名字解析里都会重扫一遍。
-  moduleExportIndexOf : HashMap String (List ExportEntry)
+  moduleExportIndexOf : NameIndex.NameIndex (List ExportEntry)
   -- | 该模块的 fixity 事实（从树派生）：中缀重排用它判定括号边界。接口加载的模块
   -- 没有源码，是 `emptyFixityFacts`（这些模块的声明已重排过，不再走重排）。
   moduleFixFactsOf : FixityFacts
@@ -51,7 +50,7 @@ export record Module(..) where
   moduleHasInstances : Bool
 
 -- | 模块名索引：名字 → 模块的 O(1) 查找表。构造子与内部布局不导出；重复模块名以后
--- 插入者覆盖（与旧 `HashMap.insertAll` 语义一致）。
+-- 插入者覆盖（与 `NameIndex.insert` 语义一致）。
 export data ModuleIndex : Type where
   MkModuleIndex : NameIndex.NameIndex Module -> ModuleIndex
 
@@ -135,7 +134,7 @@ export record Namespaces(..) where
   nsOpenNames : List String
   -- | `nsOpenNames` 的导出索引（模块名 + `Maybe` 索引）。命名空间创建时算一次，
   -- 逐引用查导出不再为每个 open 模块解析模块名、再查一次模块表。
-  nsOpenIdx : List (String, Maybe (HashMap String (List ExportEntry)))
+  nsOpenIdx : List (String, Maybe (NameIndex.NameIndex (List ExportEntry)))
   -- release 构建模式：Resolve 的 assert/todo 拒绝检查用（显式传入，不读进程环境）。
   nsRelease : Bool
   -- | 当前编译单元所属包（`Frontend.Name.allowsInternalNames` 的判据）。ad-hoc 文件为空串。
@@ -248,12 +247,13 @@ export qualifierCandidates : List Import -> String -> List String
 qualifierCandidates imports q =
   let
     strong =
-      nubNames
-        (append (map importName (filter (\imp => importName imp == q) imports)) $ map importName $ filter (\imp => aliasIs q imp) imports)
+      NameSet.toList
+        (NameSet.fromFoldableLast
+          (append (map importName (filter (\imp => importName imp == q) imports)) $ map importName $ filter (\imp => aliasIs q imp) imports))
   in if notEmptyList strong then
     strong
   else
-    nubNames $ map importName $ filter (\imp => lastSegment (importName imp) == q) imports
+    NameSet.toList (NameSet.fromFoldableLast (map importName (filter (\imp => lastSegment (importName imp) == q) imports)))
 
 aliasIs : String -> Import -> Bool
 aliasIs q imp =
@@ -285,9 +285,9 @@ checkImportAliasSyntax (imp :: rest) =
         onErrDiag (withImportSite (importSpan imp)) (rnNoLoc1 (InvalidModuleAlias alias) alias)
 
 export openModuleNames : List Import -> List String
-openModuleNames imports = nubNames (openModuleNamesAll imports)
+openModuleNames imports = NameSet.toList (NameSet.fromFoldableLast (openModuleNamesAll imports))
 
--- 先按原顺序收集，末尾**一次**去重（逐层 `nubNames` 是 O(n²)）。
+-- 先按原顺序收集，末尾**一次**保序去重（`NameSet.fromFoldableLast`）。
 openModuleNamesAll : List Import -> List String
 openModuleNamesAll [] = []
 openModuleNamesAll (imp :: rest) =
@@ -310,36 +310,36 @@ findImportModule (imp :: rest) name =
 -- 重导出项里 `module X` 对应的 import 名（去重、保持出现顺序）。加载期算好放进
 -- `Module.moduleReexportsOf`，resolve 期并入 used-import 集合。
 export reexportedImportNames : List Import -> List ExportItem -> List String
-reexportedImportNames imports items = reexportedImportNamesGo imports items []
+reexportedImportNames imports items = reexportedImportNamesGo imports items NameSet.empty []
 
-reexportedImportNamesGo : List Import -> List ExportItem -> List String -> List String
-reexportedImportNamesGo imports [] acc = List.reverse acc
-reexportedImportNamesGo imports ((XModule name _) :: rest) acc =
+reexportedImportNamesGo : List Import -> List ExportItem -> NameSet.NameSet -> List String -> List String
+reexportedImportNamesGo imports [] _ acc = List.reverse acc
+reexportedImportNamesGo imports ((XModule name _) :: rest) seen acc =
   case findImportModule imports name of
-    Nothing => reexportedImportNamesGo imports rest acc
+    Nothing => reexportedImportNamesGo imports rest seen acc
     Just m =>
-      if memName m acc then
-        reexportedImportNamesGo imports rest acc
+      if NameSet.member m seen then
+        reexportedImportNamesGo imports rest seen acc
       else
-        reexportedImportNamesGo imports rest ((::) m acc)
-reexportedImportNamesGo imports ((XNamespace name _ _) :: rest) acc =
+        reexportedImportNamesGo imports rest (NameSet.insert m seen) ((::) m acc)
+reexportedImportNamesGo imports ((XNamespace name _ _) :: rest) seen acc =
   case findImportModule imports name of
-    Nothing => reexportedImportNamesGo imports rest acc
+    Nothing => reexportedImportNamesGo imports rest seen acc
     Just m =>
-      if memName m acc then
-        reexportedImportNamesGo imports rest acc
+      if NameSet.member m seen then
+        reexportedImportNamesGo imports rest seen acc
       else
-        reexportedImportNamesGo imports rest ((::) m acc)
+        reexportedImportNamesGo imports rest (NameSet.insert m seen) ((::) m acc)
 -- `export import B (x, T(..))` 的条目带 `B.`（或 alias）前缀：条目由 flatten 解析，本身就
 -- 构成对该 import 的使用（与 `export module B` 同义）。
-reexportedImportNamesGo imports (item :: rest) acc =
+reexportedImportNamesGo imports (item :: rest) seen acc =
   case qualifiedItemImport imports item of
-    Nothing => reexportedImportNamesGo imports rest acc
+    Nothing => reexportedImportNamesGo imports rest seen acc
     Just m =>
-      if memName m acc then
-        reexportedImportNamesGo imports rest acc
+      if NameSet.member m seen then
+        reexportedImportNamesGo imports rest seen acc
       else
-        reexportedImportNamesGo imports rest ((::) m acc)
+        reexportedImportNamesGo imports rest (NameSet.insert m seen) ((::) m acc)
 
 -- 条目名前缀命中的 import 模块名（`XBare "B.x"` → 名为 `B` 的 import）。
 qualifiedItemImport : List Import -> ExportItem -> Maybe String
@@ -459,33 +459,33 @@ normalizeImports modules ((Import nm q al sp) :: rest) =
         Import real q al sp :: normalizeImports modules rest
 
 -- | 导出表的公开名索引（保持原顺序；同名的 val/ctor/type 条目并存）。
-export exportIndexOf : List ExportEntry -> HashMap String (List ExportEntry)
-exportIndexOf entries = exportIndexOfGo entries (HashMap.fromList [])
+export exportIndexOf : List ExportEntry -> NameIndex.NameIndex (List ExportEntry)
+exportIndexOf entries = exportIndexOfGo entries NameIndex.empty
 
-exportIndexOfGo : List ExportEntry -> HashMap String (List ExportEntry) -> HashMap String (List ExportEntry)
+exportIndexOfGo : List ExportEntry -> NameIndex.NameIndex (List ExportEntry) -> NameIndex.NameIndex (List ExportEntry)
 exportIndexOfGo [] idx = idx
 exportIndexOfGo (e :: rest) idx =
   let
     tail = exportIndexOfGo rest idx
-  in HashMap.insert e.public ((::) e (entriesByName e.public tail)) tail
+  in NameIndex.insert e.public ((::) e (entriesByName e.public tail)) tail
 
 -- | 索引里某个公开名的全部条目（无则空）。
-entriesByName : String -> HashMap String (List ExportEntry) -> List ExportEntry
+entriesByName : String -> NameIndex.NameIndex (List ExportEntry) -> List ExportEntry
 entriesByName name idx =
-  case HashMap.lookup name idx of
+  case NameIndex.lookup name idx of
     Just es => es
     Nothing => []
 
 
 -- | 模块名 → 导出索引（未加载的模块返回 `Nothing`，调用方按原来的 `missingModule` 报错）。
-moduleExportIdxOpt : ModuleIndex -> String -> Maybe (HashMap String (List ExportEntry))
+moduleExportIdxOpt : ModuleIndex -> String -> Maybe (NameIndex.NameIndex (List ExportEntry))
 moduleExportIdxOpt tbl name =
   case lookupModuleIn name tbl of
     Just m => Just m.moduleExportIndexOf
     Nothing => Nothing
 
 -- | 命名空间创建时一次性解析 open import 的导出索引。
-export openIndicesOf : ModuleIndex -> List String -> List (String, Maybe (HashMap String (List ExportEntry)))
+export openIndicesOf : ModuleIndex -> List String -> List (String, Maybe (NameIndex.NameIndex (List ExportEntry)))
 openIndicesOf tbl names = map (\n => (n, moduleExportIdxOpt tbl n)) names
 
 -- 按命名空间查公开名：kinds 是允许的 kind 列表（val / ctor / type）。
@@ -532,24 +532,24 @@ findExportType entries name = lookupExport ["type"] name entries
 export findExportModule : List ExportEntry -> String -> Maybe ExportEntry
 findExportModule entries name = lookupExport ["module"] name entries
 
-export findExportModuleIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
+export findExportModuleIn : NameIndex.NameIndex (List ExportEntry) -> String -> Maybe ExportEntry
 findExportModuleIn idx name = lookupExport ["module"] name (entriesByName name idx)
 
 
-export findExportValuesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+export findExportValuesIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
 findExportValuesIn idx name = filterKinds ["val", "ctor"] name (entriesByName name idx)
 
-export findExportTypesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+export findExportTypesIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
 findExportTypesIn idx name = filterKinds ["type"] name (entriesByName name idx)
 
 
-export findExportCtorsIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+export findExportCtorsIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
 findExportCtorsIn idx name = filterCtors name (entriesByName name idx)
 
 
 -- | 通用实现：按顺序扫描每个 open 模块的导出索引，收集 `(模块名, 条目)`；
 -- 模块未加载时按原来的 `missingModule` 报错。
-modulesExportingFromIdx : (HashMap String (List ExportEntry) -> String -> List ExportEntry) -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingFromIdx : (NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry) -> List (String, Maybe (NameIndex.NameIndex (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
 modulesExportingFromIdx pick [] name = OkC []
 modulesExportingFromIdx pick ((m, midx) :: rest) name =
   case midx of
@@ -563,13 +563,13 @@ modulesExportingFromIdx pick ((m, midx) :: rest) name =
             (\more => OkC (append (map (\e => (m, e)) entries) more))
 
 -- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（不再逐模块查模块表）。
-export modulesExportingValueFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+export modulesExportingValueFromIdx : List (String, Maybe (NameIndex.NameIndex (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
 modulesExportingValueFromIdx idxs name = modulesExportingFromIdx findExportValuesIn idxs name
 
-export modulesExportingCtorFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+export modulesExportingCtorFromIdx : List (String, Maybe (NameIndex.NameIndex (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
 modulesExportingCtorFromIdx idxs name = modulesExportingFromIdx findExportCtorsIn idxs name
 
-export modulesExportingTypeFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+export modulesExportingTypeFromIdx : List (String, Maybe (NameIndex.NameIndex (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
 modulesExportingTypeFromIdx idxs name = modulesExportingFromIdx findExportTypesIn idxs name
 
 -- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（唯一实现，列表口径也走这里）。
@@ -676,7 +676,7 @@ walkNamespaceIndex modules m segs = walkNamespaceIndexIn (moduleIndexOf modules)
 export walkNamespaceIndexIn : ModuleIndex -> String -> List String -> Maybe String
 walkNamespaceIndexIn tbl m segs = walkNamespaceIndexInFuel (1 + List.length segs) tbl m segs
 
-export moduleExportIndexOfOf : Module -> HashMap String (List ExportEntry)
+export moduleExportIndexOfOf : Module -> NameIndex.NameIndex (List ExportEntry)
 moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ _ idx _ _) = idx
 
 walkNamespaceIndexInFuel : Int -> ModuleIndex -> String -> List String -> Maybe String
@@ -694,7 +694,7 @@ walkNamespaceIndexInFuel fuel tbl m segs =
             Nothing => Nothing
             Just (target, k) => walkNamespaceIndexInFuel (fuel - 1) tbl target (dropFirst k segs)
 
-longestIndexPrefix : HashMap String (List ExportEntry) -> List String -> Int -> Maybe (String, Int)
+longestIndexPrefix : NameIndex.NameIndex (List ExportEntry) -> List String -> Int -> Maybe (String, Int)
 longestIndexPrefix idx segs k =
   if k <= 0 then
     Nothing
