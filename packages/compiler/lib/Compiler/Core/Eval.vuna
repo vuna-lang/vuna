@@ -10,7 +10,6 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Base.Container.HashMap as HashMap
 import Compiler.Common.FloatBits
 import Compiler.Core.Term
 import Compiler.Core.NatView
@@ -1687,16 +1686,16 @@ normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
 -- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
 -- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
 
-export substSolvedMetasAtTblWith : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+export substSolvedMetasAtTblWith : LangNames -> ArgRigs -> SolTable -> Int -> Term -> Term
 substSolvedMetasAtTblWith ln rigs sols depth t = substMetas (tblSolvedWith ln rigs sols) depth t
 
 
-export substSolvedMetasAtTblFuelWith : LangNames -> ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
+export substSolvedMetasAtTblFuelWith : LangNames -> ArgRigs -> Int -> SolTable -> Int -> Term -> Term
 substSolvedMetasAtTblFuelWith ln rigs fuel sols depth t =
   substMetasFuel fuel (tblSolvedWith ln rigs sols) depth t
 
-tblSolvedWith : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Int -> Maybe Term
+tblSolvedWith : LangNames -> ArgRigs -> SolTable -> Int -> Int -> Maybe Term
 tblSolvedWith ln rigs sols depth m =
-  case HashMap.lookup m sols of
+  case solTableLookup m sols of
     Nothing => Nothing
     Just v => quoteSolvedWith ln rigs depth v

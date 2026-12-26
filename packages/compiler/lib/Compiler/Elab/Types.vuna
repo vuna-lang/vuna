@@ -6,7 +6,6 @@
 import Base
 import Compiler.Common.Check
 import qualified Compiler.Elab.BindingEnv as BindingEnv
-import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.NameIndex as NameIndex
@@ -411,7 +410,7 @@ csEmpty =
 --     增长，而 `ecAddData` 同步插入该族的构造子，所以索引始终覆盖全部已加载 data；
 --     `ecPutCtorTbl` 只做整表替换，不维护「是否完整」这类派生状态。
 -- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
--- 两者只在 `ecPutSols` 一处原子更新；条目数直接取索引的 HashMap 计数，不另存一份。
+-- 两者只在 `ecPutSols` 一处原子更新；条目数直接取 SolTable 计数，不另存一份。
 export record Ec(..) where
   ecNext : Int
   ecSols : List (Int, Value)
@@ -437,7 +436,7 @@ export record Ec(..) where
   ecConstraints : ConstraintStore
   ecDefTbl : TermEnv
   ecGlobalsTbl : TermEnv
-  ecSolTbl : HashMap Int Value
+  ecSolTbl : SolTable
   ecGlobalsComplete : Bool
   ecClausesTbl : ClauseTable
   -- | 构造子名 → DtCtor 的索引（与 `ecDatas` 同步维护；真相仍是 `ecDatas`）。
@@ -654,7 +653,7 @@ ecEmptyFor ln =
     csEmpty
     emptyTermEnv
     emptyTermEnv
-    (HashMap.fromList [])
+    emptySolTable
     False
     emptyClauseTable
     NameIndex.empty
@@ -768,7 +767,7 @@ export ecPutSolsOf : Ec -> Sols -> Ec
 ecPutSolsOf ec sols2 =
   let
     delta = solsDelta (ecSols ec) sols2.solsList
-    soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
+    soltbl2 = solTableInsertAll delta (ecSolTbl ec)
     next2 = if sols2.solsNext >= ec.ecNext then sols2.solsNext else ec.ecNext
   in { ec
     | ecSols = sols2.solsList,
@@ -782,7 +781,7 @@ export ecPutSols : Ec -> List (Int, Value) -> Ec
 ecPutSols ec sols2 =
   let
     delta = solsDelta (ecSols ec) sols2
-    soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
+    soltbl2 = solTableInsertAll delta (ecSolTbl ec)
   in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
 
 -- | 替换一个已解元变量的解（保留解表其余条目与索引同步）。
@@ -790,7 +789,7 @@ export ecReplaceSol : Ec -> Int -> Value -> Ec
 ecReplaceSol ec m v =
   { ec
     | ecSols = (m, v) :: removeSolKey m (ecSols ec),
-    ecSolTbl = HashMap.insert m v (ecSolTbl ec)
+    ecSolTbl = solTableInsert m v (ecSolTbl ec)
   }
 
 removeSolKey : Int -> List (Int, Value) -> List (Int, Value)
@@ -805,9 +804,9 @@ export ecPutDepths : Ec -> List (Int, Int) -> Ec
 ecPutDepths ec ds = { ec | ecDepthRuns = ds }
 
 -- | O(1) 读解表条目数（求解器的 epoch 判据）。
--- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
+-- 解表索引（`ecSolTbl`）的计数由 SolTable 自身 O(1) 维护；不再单独存一份计数。
 export ecSolsCountOf : Ec -> Int
-ecSolsCountOf ec = natToInt $ HashMap.size $ ecSolTbl ec
+ecSolsCountOf ec = natToInt $ solTableSize $ ecSolTbl ec
 
 -- | 记录一轮求解结束时的 (下一 id, 解表数)，供下一轮的空转判据。
 export ecPutPassMarker : Ec -> Ec
@@ -1207,8 +1206,8 @@ export record DtProgram(..) where
   dtProgEffects : List DtEffect
 
 -- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
-export solsToTbl : List (Int, Value) -> HashMap Int Value
-solsToTbl sols = HashMap.insertAll sols (HashMap.fromList [])
+export solsToTbl : List (Int, Value) -> SolTable
+solsToTbl sols = solTableInsertAll sols emptySolTable
 
 export ecPutDefTbl : Ec -> TermEnv -> Ec
 ecPutDefTbl ec deftbl2 = { ec | ecDefTbl = deftbl2 }

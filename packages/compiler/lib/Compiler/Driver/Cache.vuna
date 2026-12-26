@@ -22,7 +22,7 @@ import Compiler.Common.Hash
 import Compiler.Common.Loc
 import Compiler.Core.Canonical
 import Compiler.Elab.Canonical
-import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.IntIndex as IntIndex
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -48,23 +48,23 @@ withCachedOpaque names (CachedProgram datas effects defs globals insts classes _
 -- ---------------------------------------------------------------
 -- 写摘要：按出现点深度内联已解元变量
 -- ---------------------------------------------------------------
-fixTerm : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+fixTerm : LangNames -> ArgRigs -> SolTable -> Int -> Term -> Term
 fixTerm ln rigs tbl depth t = substSolvedMetasAtTblWith ln rigs tbl depth t
 
-fixDef : LangNames -> ArgRigs -> HashMap Int Value -> DtDef -> DtDef
+fixDef : LangNames -> ArgRigs -> SolTable -> DtDef -> DtDef
 fixDef ln rigs tbl (DtDef@{ name = n, ty, body, span = sp }) = DtDef@{ name = n, ty = (fixTerm ln rigs tbl 0 ty), body = (fixTerm ln rigs tbl 0 body), span = sp }
 fixDef ln rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm ln rigs tbl 0 ty) sp
 
-fixCtor : LangNames -> ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
+fixCtor : LangNames -> ArgRigs -> SolTable -> DtCtor -> DtCtor
 fixCtor ln rigs tbl (DtCtor n fam tele ty labels sp) = DtCtor n fam tele (fixTerm ln rigs tbl 0 ty) labels sp
 
-fixFieldMeta : LangNames -> ArgRigs -> HashMap Int Value -> Int -> DtFieldMeta -> DtFieldMeta
+fixFieldMeta : LangNames -> ArgRigs -> SolTable -> Int -> DtFieldMeta -> DtFieldMeta
 fixFieldMeta ln rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm ln rigs tbl (arity + fi) fty)
 
-fixFieldMetas : LangNames -> ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List DtFieldMeta
+fixFieldMetas : LangNames -> ArgRigs -> SolTable -> Int -> List DtFieldMeta -> List DtFieldMeta
 fixFieldMetas ln rigs tbl arity fields = map (\f => fixFieldMeta ln rigs tbl arity f) fields
 
-fixEffectOp : LangNames -> ArgRigs -> HashMap Int Value -> Int -> DtEffOp -> DtEffOp
+fixEffectOp : LangNames -> ArgRigs -> SolTable -> Int -> DtEffOp -> DtEffOp
 fixEffectOp ln rigs tbl arity op =
   DtEffOp
     op.dtEffOpName
@@ -74,7 +74,7 @@ fixEffectOp ln rigs tbl arity op =
     (map (fixTerm ln rigs tbl arity) op.dtEffOpArgs)
     (fixTerm ln rigs tbl arity op.dtEffOpResult)
 
-fixEffect : LangNames -> ArgRigs -> HashMap Int Value -> DtEffect -> DtEffect
+fixEffect : LangNames -> ArgRigs -> SolTable -> DtEffect -> DtEffect
 fixEffect ln rigs tbl eff =
   let
     arity = length eff.dtEffectParams
@@ -85,7 +85,7 @@ fixEffect ln rigs tbl eff =
     (fixTerm ln rigs tbl 0 eff.dtEffectKind)
     (map (fixEffectOp ln rigs tbl arity) eff.dtEffectOps)
 
-fixData : LangNames -> ArgRigs -> HashMap Int Value -> DtData -> DtData
+fixData : LangNames -> ArgRigs -> SolTable -> DtData -> DtData
 fixData ln rigs tbl d =
   let
     shape =
@@ -104,7 +104,7 @@ fixData ln rigs tbl d =
 -- 投影签名是闭合的 Pi 链（`{p} -> {d} -> <方法类型>`）；字段类型精化在**全部类参数** binder
 -- 之下（深度 = 类参数个数；单参数类是 1，多参数 class 必须按个数，否则会被误判 free-var），
 -- 自定义实例时由 `substInstParam` 把类参数换成头实参。
-fixClass : LangNames -> ArgRigs -> HashMap Int Value -> DtClass -> DtClass
+fixClass : LangNames -> ArgRigs -> SolTable -> DtClass -> DtClass
 fixClass ln rigs tbl (DtClass n ps supers projs tys spans) =
   DtClass
     n
@@ -115,12 +115,12 @@ fixClass ln rigs tbl (DtClass n ps supers projs tys spans) =
     spans
 
 -- 实例 telescope：tele 第 i 项在 i 个 tele binder 之下；ctx 域与结果头在全部 tele binder 之下。
-fixTele : LangNames -> ArgRigs -> HashMap Int Value -> Int -> List (String, Term) -> List (String, Term)
+fixTele : LangNames -> ArgRigs -> SolTable -> Int -> List (String, Term) -> List (String, Term)
 fixTele ln rigs tbl depth [] = []
 fixTele ln rigs tbl depth ((n, t) :: rest) =
   (n, fixTerm ln rigs tbl depth t) :: fixTele ln rigs tbl (depth + 1) rest
 
-fixInst : LangNames -> ArgRigs -> HashMap Int Value -> DtInst -> DtInst
+fixInst : LangNames -> ArgRigs -> SolTable -> DtInst -> DtInst
 fixInst ln rigs tbl (DtInst n sym key tele ctxE head sp) =
   let
     nTele = length tele
@@ -134,13 +134,13 @@ fixInst ln rigs tbl (DtInst n sym key tele ctxE head sp) =
     sp
 
 
--- 整包 sols 的 HashMap Int 可能很大（数万条）。接口写侧按模块切片后仍要按**整包**
+-- 整包 sols 的 SolTable 可能很大（数万条）。接口写侧按模块切片后仍要按**整包**
 -- sols 做一次深度 zonk；把表做成显式参数，调用方（Iface 的 `ProgParts`）整包只建一次
 -- （逐模块重建是 O(#模块 × #sols)）。
 
 -- | 接口摘要的 zonk 需要整包签名来还原实参 rig（切片后的 `slice` 只有本模块的
 --   globals/insts，跨模块字典解要由调用方把整包视图传进来）。
-export cachedOfProgramWithRigs : ArgRigs -> HashMap Int Value -> DtProgram -> CachedProgram
+export cachedOfProgramWithRigs : ArgRigs -> SolTable -> DtProgram -> CachedProgram
 cachedOfProgramWithRigs rigs tbl prog =
   let
     ln = dtProgLang prog
@@ -430,29 +430,29 @@ export isFrozenMeta : Int -> Bool
 isFrozenMeta m = m < 0
 
 -- 首次出现 → 冻结 id。已冻结的 id（负）原样保留 ⇒ 冻结幂等。
-frozenTable : String -> List Int -> HashMap Int Int
-frozenTable modName ids = frozenTableGo (frozenMetaSalt modName) 0 (HashMap.fromList []) ids
+frozenTable : String -> List Int -> IntIndex.IntIndex Int
+frozenTable modName ids = frozenTableGo (frozenMetaSalt modName) 0 IntIndex.empty ids
 
-frozenTableGo : Int -> Int -> HashMap Int Int -> List Int -> HashMap Int Int
+frozenTableGo : Int -> Int -> IntIndex.IntIndex Int -> List Int -> IntIndex.IntIndex Int
 frozenTableGo salt next tbl [] = tbl
 frozenTableGo salt next tbl (m :: rest) =
-  if isFrozenMeta m || HashMap.member m tbl then
+  if isFrozenMeta m || IntIndex.member m tbl then
     frozenTableGo salt next tbl rest
   else
-    frozenTableGo salt (next + 1) (HashMap.insert m (frozenMetaId salt next) tbl) rest
+    frozenTableGo salt (next + 1) (IntIndex.insert m (frozenMetaId salt next) tbl) rest
 
-frozenMetaOf : HashMap Int Int -> Int -> Maybe Term
+frozenMetaOf : IntIndex.IntIndex Int -> Int -> Maybe Term
 frozenMetaOf tbl m =
-  case HashMap.lookup m tbl of
+  case IntIndex.lookup m tbl of
     Just f => Just (TMeta f)
     Nothing => Nothing
 
 -- 复用 `Core.Term.substMetasFuel`（唯一的结构遍历真源）；燃料按项规模派生（每节点 4 步，
 -- 覆盖「替换项再下钻一层」）。
-freezeTerm : HashMap Int Int -> Term -> Term
+freezeTerm : IntIndex.IntIndex Int -> Term -> Term
 freezeTerm tbl t = substMetasFuel (4 * termSize t + 64) (\_ => \m => frozenMetaOf tbl m) 0 t
 
-freezeDef : HashMap Int Int -> DtDef -> DtDef
+freezeDef : IntIndex.IntIndex Int -> DtDef -> DtDef
 freezeDef tbl (DtDef@{ name = n, ty, body, span = sp }) = DtDef@{ name = n, ty = (freezeTerm tbl ty), body = (freezeTerm tbl body), span = sp }
 freezeDef tbl (DtAxiom n ty sp) = DtAxiom n (freezeTerm tbl ty) sp
 
