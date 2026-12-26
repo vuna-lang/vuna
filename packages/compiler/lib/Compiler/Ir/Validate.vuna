@@ -96,10 +96,11 @@ validateProgram p =
     u = p.irProgUnit
     shared = p.irProgShared
     defs = concatMap irGroupDefs u.irUnitGroups
+    defNames = NameSet.fromFoldable (map irDefName defs)
   in case u.irUnitEntry of
     Nothing => validateUnit shared u
     Just e =>
-      if not (memName e.irEntryMain (map irDefName defs)) then
+      if not (NameSet.member e.irEntryMain defNames) then
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
       else if not e.irEntryIsAction && (not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
         icInternal "IR entry is classified as a value but carries action metadata"
@@ -425,17 +426,17 @@ checkDeclLayout all d =
     IrVariantDecl name _ _ => OkC 0
 
 recordFieldNamesUnique : List (Int, String) -> Bool
-recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields []
+recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields NameSet.empty
 
-recordFieldNamesUniqueGo : List (Int, String) -> List String -> Bool
+recordFieldNamesUniqueGo : List (Int, String) -> NameSet.NameSet -> Bool
 recordFieldNamesUniqueGo [] _ = True
 recordFieldNamesUniqueGo (p :: rest) seen =
   let
     label = secondOf p
-  in if memName label seen then
+  in if NameSet.member label seen then
        False
      else
-       recordFieldNamesUniqueGo rest (label :: seen)
+       recordFieldNamesUniqueGo rest (NameSet.insert label seen)
 
 unboxedAliasCycle : List IrTyDecl -> String -> Int -> Bool
 unboxedAliasCycle all name n =
@@ -443,10 +444,10 @@ unboxedAliasCycle all name n =
     Just (IrUnboxedDecl _ _ fieldTy) =>
       let
         args = declVarArgs n
-      in unboxedAliasFollow (listLength all + 1) all [name] (irTySubstVars args fieldTy)
+      in unboxedAliasFollow (listLength all + 1) all (NameSet.insert name NameSet.empty) (irTySubstVars args fieldTy)
     _ => False
 
-unboxedAliasFollow : Int -> List IrTyDecl -> List String -> IrTy -> Bool
+unboxedAliasFollow : Int -> List IrTyDecl -> NameSet.NameSet -> IrTy -> Bool
 unboxedAliasFollow fuel all seen ty =
   if fuel <= 0 then
     True
@@ -455,10 +456,10 @@ unboxedAliasFollow fuel all seen ty =
       IrTyData fam args =>
         case Family.irDeclOf fam all of
           Just (IrUnboxedDecl _ _ fieldTy) =>
-            if memName fam seen then
+            if NameSet.member fam seen then
               True
             else
-              unboxedAliasFollow (fuel - 1) all (fam :: seen) (irTySubstVars args fieldTy)
+              unboxedAliasFollow (fuel - 1) all (NameSet.insert fam seen) (irTySubstVars args fieldTy)
           _ => False
       _ => False
 

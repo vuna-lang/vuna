@@ -4,6 +4,7 @@ import Base
 import Base.Data.List as List
 import qualified Base.Data.Vec as Vec
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Common.TupleArity
 import Compiler.Frontend.Ast
@@ -3958,13 +3959,13 @@ patBinderBindings (PStr s _) = []
 
 -- | 从左到右第一个重复绑定：返回第二次出现的 (名字, span)；没有重复返回 Nothing。
 firstRepeatedBinding : List (String, Span) -> Maybe (String, Span)
-firstRepeatedBinding binds = firstRepeatedBindingGo binds []
+firstRepeatedBinding binds = firstRepeatedBindingGo binds NameSet.empty
 
 -- | `firstRepeatedBinding` 的累加器版本（seen = 已出现的名字）。
-firstRepeatedBindingGo : List (String, Span) -> List String -> Maybe (String, Span)
+firstRepeatedBindingGo : List (String, Span) -> NameSet.NameSet -> Maybe (String, Span)
 firstRepeatedBindingGo [] seen = Nothing
 firstRepeatedBindingGo ((name, sp) :: rest) seen =
-  if memName name seen then Just (name, sp) else firstRepeatedBindingGo rest ((::) name seen)
+  if NameSet.member name seen then Just (name, sp) else firstRepeatedBindingGo rest (NameSet.insert name seen)
 
 -- | 非线性格检查：一个绑定作用域的模式列表里出现重复绑定名 → 在第二次出现处报
 -- 语法错误（带位置与名字）；合法时原样返回模式列表（便于与后续解析组合）。

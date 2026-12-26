@@ -6,34 +6,41 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Iface
 import Compiler.Frontend.Ast
 import Compiler.Loader.Modules
 
 -- | 依赖包里缺接口产物的模块名（非空 ⇒ 调用方回退全量路径，避免假 `TC_UnknownName`）。
 export missingDepModules : String -> List Module -> List String -> List String
-missingDepModules pkg [] _ = []
-missingDepModules pkg (m :: rest) ifaceNames =
-  if modulePackageOf m /= pkg && memName (moduleNameOf m) ifaceNames == False then
-    (::) (moduleNameOf m) (missingDepModules pkg rest ifaceNames)
+missingDepModules pkg mods ifaceNames =
+  missingDepModulesGo pkg mods (NameSet.fromFoldable ifaceNames)
+
+missingDepModulesGo : String -> List Module -> NameSet.NameSet -> List String
+missingDepModulesGo pkg [] _ = []
+missingDepModulesGo pkg (m :: rest) ifaceNames =
+  if modulePackageOf m /= pkg && not (NameSet.member (moduleNameOf m) ifaceNames) then
+    (::) (moduleNameOf m) (missingDepModulesGo pkg rest ifaceNames)
   else
-    missingDepModules pkg rest ifaceNames
+    missingDepModulesGo pkg rest ifaceNames
 
 -- | 预置模块表里仍在加载闭包中的模块名（顺序随 `ifaces`）。
 export preloadKeepOf : List ElabUnit -> List Module -> List String
 preloadKeepOf ifaces mods =
-  map euNameOf (filter (\mi => memName (euNameOf mi) (map moduleNameOf mods)) ifaces)
+  let
+    names = NameSet.fromFoldable (map moduleNameOf mods)
+  in map euNameOf (filter (\mi => NameSet.member (euNameOf mi) names) ifaces)
 
 -- | `parts` 里属于依赖包的接口状态。
 export materializedDeps : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedDeps pkg parts ifaces =
   let
-    depNames = map moduleNameOf $ filter (\m => modulePackageOf m /= pkg) $ secondOf parts
-  in filter (\mi => memName (euNameOf mi) depNames) ifaces
+    depNames = NameSet.fromFoldable (map moduleNameOf $ filter (\m => modulePackageOf m /= pkg) $ secondOf parts)
+  in filter (\mi => NameSet.member (euNameOf mi) depNames) ifaces
 
 -- | `parts` 里属于本包的接口状态。
 export materializedOwn : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedOwn pkg parts ifaces =
   let
-    ourNames = map moduleNameOf $ filter (\m => modulePackageOf m == pkg) $ secondOf parts
-  in filter (\mi => memName (euNameOf mi) ourNames) ifaces
+    ourNames = NameSet.fromFoldable (map moduleNameOf $ filter (\m => modulePackageOf m == pkg) $ secondOf parts)
+  in filter (\mi => NameSet.member (euNameOf mi) ourNames) ifaces
