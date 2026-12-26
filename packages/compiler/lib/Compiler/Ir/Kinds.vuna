@@ -37,9 +37,11 @@ export data IrKind(..) : Type where
   KFloat : IrKind
   -- | 未装箱布尔。
   KBool : IrKind
+  -- | 纯枚举族的立即数 tag（含 `Unit`）：不分配对象。
+  KEnum : IrKind
   -- | 字符串（堆值）。
   KStr : IrKind
-  -- | 其它堆引用：data / record / array / 可变单元 / 闭包。
+  -- | 其它堆引用：混合变体族（含零字段构造子的静态零对象）/ record / array / 可变单元 / 闭包。
   KRef : IrKind
   -- | `IrTyOpaque`：擦除后不可命名的值。
   KOpaque : IrKind
@@ -70,6 +72,7 @@ irKindOfValueClass Layout.IrVArray = KRef
 irKindOfValueClass Layout.IrVRef = KRef
 irKindOfValueClass Layout.IrVArrow = KRef
 irKindOfValueClass Layout.IrVBoxed = KRef
+irKindOfValueClass Layout.IrVEnum = KEnum
 irKindOfValueClass Layout.IrVVariant = KRef
 irKindOfValueClass Layout.IrVProduct = KRef
 irKindOfValueClass Layout.IrVVar = KVar
@@ -86,13 +89,13 @@ irKindOfTy decls mty = irKindOfValueClass (Layout.irValueClassOfTy decls mty)
 -- ---------------------------------------------------------------
 -- | 运行时符号的结果 kind：符号名只说了「调什么」，没说「回什么」，这张表补后半句。
 --
--- `RtKUnit` 与 `RtKInt` 在表示上同档（都不分配），但分开记录：效应原语的状态返回
--- 在 Vuna 侧是 unit / Nat 状态，不是参与算术的 Int；合并会让「这个值能不能进整数
--- 运算」的判断失去依据。
+-- `RtKUnit` 与 `RtKInt` 在表示上同档（都不分配），但分开记录：效应原语的 unit 返回
+-- 在 Vuna 侧类型是 `Unit`（纯枚举立即数），不是参与算术的 Int；合并会让「这个值能不能进
+-- 整数运算」与槽 kind 统计失去依据。
 export data IrRtKind(..) : Type where
   -- | 未装箱整数（含 Nat）。
   RtKInt : IrRtKind
-  -- | 效应原语的状态 / unit 返回（表示上与 `RtKInt` 同档）。
+  -- | 效应原语的 unit 返回（纯枚举立即数，与 `RtKInt` 同档）。
   RtKUnit : IrRtKind
   -- | 未装箱布尔（比较类内建的 0/1）。
   RtKBool : IrRtKind
@@ -110,7 +113,7 @@ deriving (Enumerate)
 -- | 运行时符号的结果 kind → 值 kind（后端按统一口径选表示用）。
 export irRtKindToValue : IrRtKind -> IrKind
 irRtKindToValue RtKInt = KInt
-irRtKindToValue RtKUnit = KInt
+irRtKindToValue RtKUnit = KEnum
 irRtKindToValue RtKBool = KBool
 irRtKindToValue RtKFloat = KFloat
 irRtKindToValue RtKRef = KRef
@@ -313,7 +316,7 @@ irKindOfValue decls defs env (IrVar b) =
         Nothing => Just KMissing
     k => Just k
 irKindOfValue decls defs env (IrGlobal name) = Just $ irKindOfTy decls $ irDefTyNamed name defs
-irKindOfValue decls defs env (IrCtor@{ .. }) = Just KRef
+irKindOfValue decls defs env (IrCtor@{ family, .. }) = Just $ irKindOfTy decls (Just (IrTyData family []))
 irKindOfValue decls defs env (IrRecUpd@{ .. }) = Just KRef
 irKindOfValue decls defs env (IrProj@{ resTy, .. }) = Just (irKindOfTy decls resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。

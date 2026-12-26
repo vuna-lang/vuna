@@ -118,6 +118,9 @@ recDecl =
 variantDecl : IrTyDecl
 variantDecl = IrVariantDecl "Choice" 0 [("A", []), ("B", [IrTyInt])]
 
+enumDecl : IrTyDecl
+enumDecl = IrVariantDecl "Color" 0 [("Red", []), ("Green", []), ("Blue", [])]
+
 isScalarElem : Layout.IrElemLayout -> Bool
 isScalarElem Layout.IrElemScalar = True
 isScalarElem _ = False
@@ -295,7 +298,7 @@ isBoundaryWord e =
 export case_fallbacks : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_fallbacks () =
   let
-    decls = ([pointDecl, wrapDecl, hasFnDecl, hasBoxDecl, hasOpaqueDecl, emptyDecl, recDecl, variantDecl] : List IrTyDecl)
+    decls = ([pointDecl, wrapDecl, hasFnDecl, hasBoxDecl, hasOpaqueDecl, emptyDecl, recDecl, variantDecl, enumDecl] : List IrTyDecl)
     wrapStr = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [IrTyStr]))
     wrapProduct = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [pointTy]))
     wrapVar = Layout.irTyLayoutOf decls (Just (IrTyData "Wrap" [IrTyVar 0]))
@@ -305,6 +308,7 @@ case_fallbacks () =
     emptyL = Layout.irTyLayoutOf decls (Just (IrTyData "Empty" []))
     recL = Layout.irTyLayoutOf decls (Just (IrTyData "Rec" []))
     variantL = Layout.irTyLayoutOf decls (Just (IrTyData "Choice" []))
+    enumL = Layout.irTyLayoutOf decls (Just (IrTyData "Color" []))
     _ = checkCase "wrap-str" (isPtrElem wrapStr.irTyElemLayout && wrapStr.irTyValueClass == Layout.IrVStr) "generic transparent wrapper instantiates pointer"
     _ = checkCase "wrap-product" (isPointProduct (inlineOf wrapProduct.irTyElemLayout) || isTransparentWrapProduct wrapProduct.irTyElemLayout) "generic transparent wrapper instantiates product"
     _ = checkCase "wrap-var" (case fallbackOf wrapVar.irTyElemLayout of
@@ -317,7 +321,8 @@ case_fallbacks () =
       Just r => sameFallback r Layout.IrFallbackEmptyProduct
       Nothing => False) "empty product falls back"
     _ = checkCase "recursive-product" (hasNestedReason recL.irTyElemLayout 0 Layout.IrFallbackRecursive) "recursive product falls back explicitly"
-    _ = checkCase "variant-pointer" (isPtrElem variantL.irTyElemLayout && variantL.irTyValueClass == Layout.IrVVariant) "variant stays pointer class"
+    _ = checkCase "variant-pointer" (isPtrElem variantL.irTyElemLayout && variantL.irTyValueClass == Layout.IrVVariant) "mixed variant stays pointer class"
+    _ = checkCase "enum-scalar" (isScalarElem enumL.irTyElemLayout && enumL.irTyValueClass == Layout.IrVEnum && Layout.irElemLeaf enumL.irTyElemLayout && Layout.irElemPtrOffsets enumL.irTyElemLayout == ([] : List Int)) "pure nullary variant is immediate scalar"
     _ = checkCase "fallback-boundary" (isBoundaryFallback fnL.irTyElemLayout) "fallback has explicit boundary"
   in MkUnit
 
@@ -347,20 +352,30 @@ kindCode Kinds.KOpaque = 5
 kindCode Kinds.KMissing = 6
 kindCode Kinds.KVar = 7
 kindCode Kinds.KSymbol = 8
+kindCode Kinds.KEnum = 9
 
 sameKindAs : Kinds.IrKind -> Kinds.IrKind -> Bool
 sameKindAs actual expected = kindCode actual == kindCode expected
+
+ctorKindIs : List IrTyDecl -> Ir -> Kinds.IrKind -> Bool
+ctorKindIs decls ir expected =
+  case Kinds.irKindOfValue decls [] [] ir of
+    Just k => sameKindAs k expected
+    Nothing => False
 
 -- | @name kinds-projection
 export case_kinds : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_kinds () =
   let
-    decls = ([pointDecl, ageDecl, variantDecl] : List IrTyDecl)
+    decls = ([pointDecl, ageDecl, variantDecl, enumDecl] : List IrTyDecl)
     _ = checkCase "int" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyInt)) Kinds.KInt) "Int kind"
     _ = checkCase "float" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyFloat)) Kinds.KFloat) "Float kind preserved"
     _ = checkCase "age" (sameKindAs (Kinds.irKindOfTy decls (Just ageTy)) Kinds.KInt) "unboxed newtype projects field kind"
     _ = checkCase "record" (sameKindAs (Kinds.irKindOfTy decls (Just pointTy)) Kinds.KRef) "record standalone value is pointer kind"
-    _ = checkCase "variant" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyData "Choice" []))) Kinds.KRef) "variant kind"
+    _ = checkCase "variant" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyData "Choice" []))) Kinds.KRef) "mixed variant kind"
+    _ = checkCase "enum" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyData "Color" []))) Kinds.KEnum) "pure enum kind is scalar"
+    _ = checkCase "ctor-enum" (ctorKindIs decls (IrCtor@{ family = "Color", ctor = "Red", tys = Nothing, args = [] }) Kinds.KEnum) "pure enum constructor is scalar"
+    _ = checkCase "ctor-mixed-nullary" (ctorKindIs decls (IrCtor@{ family = "Choice", ctor = "A", tys = Nothing, args = [] }) Kinds.KRef) "mixed variant nullary constructor stays pointer"
     _ = checkCase "var" (sameKindAs (Kinds.irKindOfTy decls (Just (IrTyVar 0))) Kinds.KVar) "var kind"
     _ = checkCase "opaque" (sameKindAs (Kinds.irKindOfTy decls (Just IrTyOpaque)) Kinds.KOpaque) "opaque kind"
     _ = checkCase "missing" (sameKindAs (Kinds.irKindOfTy decls Nothing) Kinds.KMissing) "missing kind"

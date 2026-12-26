@@ -31,6 +31,23 @@ export irDeclCtorsOf : IrTyDecl -> List (String, List IrTy)
 irDeclCtorsOf (IrVariantDecl _ _ ctors) = ctors
 irDeclCtorsOf _ = []
 
+-- | 变体族是否非空且所有构造子都零字段（纯枚举族）。
+--   这类族的值按立即数 tag 表示，不分配对象；共享布局与 native codegen
+--   必须共用这一判据，不能各自重判。
+export irCtorsAllNullary : List (String, List IrTy) -> Bool
+irCtorsAllNullary [] = False
+irCtorsAllNullary ((_, fields) :: rest) =
+  irCtorFieldsNullary fields && irCtorsAllNullaryRest rest
+
+irCtorsAllNullaryRest : List (String, List IrTy) -> Bool
+irCtorsAllNullaryRest [] = True
+irCtorsAllNullaryRest ((_, fields) :: rest) =
+  irCtorFieldsNullary fields && irCtorsAllNullaryRest rest
+
+irCtorFieldsNullary : List IrTy -> Bool
+irCtorFieldsNullary [] = True
+irCtorFieldsNullary _ = False
+
 -- | 构造子在族内的声明序 tag（不在表里返回 `Nothing`）。
 export irCtorTagIn : List (String, List IrTy) -> String -> Maybe Int
 irCtorTagIn ctors ctor = irCtorTagGo ctors ctor 0

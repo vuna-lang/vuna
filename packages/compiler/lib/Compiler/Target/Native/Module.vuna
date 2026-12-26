@@ -4346,22 +4346,8 @@ zeroFieldTagZero st family ctor =
         _ => False
     _ => False
 
--- | 是否全是无字段构造子的变体族（纯枚举）。这类值直接表示为小整数 tag：
---   不分配对象，case 直接比较 scrutinee，GC 的地址区间判据天然忽略这些立即数。
-nullaryVariantFamily : List (String, List IrTy) -> Bool
-nullaryVariantFamily ctors =
-  case ctors of
-    [] => False
-    _ => allNullaryCtors ctors
-
-allNullaryCtors : List (String, List IrTy) -> Bool
-allNullaryCtors [] = True
-allNullaryCtors ((_, fields) :: rest) =
-  case fields of
-    [] => allNullaryCtors rest
-    _ => False
-
--- | 变体构造：纯枚举直接发立即数；其余分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
+-- | 变体构造：纯枚举（判据 `Ir.FamilyShape.irCtorsAllNullary`，与共享布局同源）直接发
+--   立即数 tag，不分配对象，case 直接比较 scrutinee；其余分配 `1 + arity` 槽并写 tag/字段。
 genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genCtor fuel st family ctor args =
   if fuel <= 0 then
@@ -4370,7 +4356,7 @@ genCtor fuel st family ctor args =
     case Layout.irDeclOf family st.fgFams of
       Nothing => internal "unknown data family in native codegen: ${family}"
       Just (IrVariantDecl _ _ ctors) =>
-        if nullaryVariantFamily ctors then
+        if Layout.irCtorsAllNullary ctors then
           case Layout.irCtorTagIn ctors ctor of
             Nothing => internal "unknown constructor in native codegen: ${ctor}"
             Just tag =>
@@ -4599,7 +4585,7 @@ genVariantAlts fuel st isTail sc ctors alts =
     tagP = freshSlotCls NClsScalar st
     tagSlot = firstOf tagP
     setup =
-      if nullaryVariantFamily ctors then
+      if Layout.irCtorsAllNullary ctors then
         append (getLocal sc) (storeSlot tagSlot)
       else
         append

@@ -15,11 +15,12 @@ import Compiler.Ir.Kinds as Kinds
 -- ---------------------------------------------------------------
 -- 计数
 -- ---------------------------------------------------------------
--- | 按 `IrKind` 分开的计数（九个构造子各一栏，未知四类不合并）。
+-- | 按 `IrKind` 分开的计数（十个构造子各一栏，未知四类不合并）。
 export record KindCounts(..) where
   kcInt : Int
   kcFloat : Int
   kcBool : Int
+  kcEnum : Int
   kcStr : Int
   kcRef : Int
   kcOpaque : Int
@@ -29,7 +30,7 @@ export record KindCounts(..) where
 
 -- | 全零计数。
 export kcZero : KindCounts
-kcZero = KindCounts 0 0 0 0 0 0 0 0 0
+kcZero = KindCounts 0 0 0 0 0 0 0 0 0 0
 
 -- | 逐栏相加。
 export kcAdd : KindCounts -> KindCounts -> KindCounts
@@ -38,6 +39,7 @@ kcAdd a b =
     (a.kcInt + b.kcInt)
     (a.kcFloat + b.kcFloat)
     (a.kcBool + b.kcBool)
+    (a.kcEnum + b.kcEnum)
     (a.kcStr + b.kcStr)
     (a.kcRef + b.kcRef)
     (a.kcOpaque + b.kcOpaque)
@@ -50,6 +52,7 @@ export kcBump : IrKind -> KindCounts -> KindCounts
 kcBump Kinds.KInt c = { c | kcInt = c.kcInt + 1 }
 kcBump Kinds.KFloat c = { c | kcFloat = c.kcFloat + 1 }
 kcBump Kinds.KBool c = { c | kcBool = c.kcBool + 1 }
+kcBump Kinds.KEnum c = { c | kcEnum = c.kcEnum + 1 }
 kcBump Kinds.KStr c = { c | kcStr = c.kcStr + 1 }
 kcBump Kinds.KRef c = { c | kcRef = c.kcRef + 1 }
 kcBump Kinds.KOpaque c = { c | kcOpaque = c.kcOpaque + 1 }
