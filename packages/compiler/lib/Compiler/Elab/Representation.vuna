@@ -8,6 +8,8 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -92,9 +94,9 @@ ctorFieldDomainTermGo fuel i t =
 -- | 项是否为函数/Pi 类型：沿「单构造子 + 单保留字段」的 record/alias 头展开，用实参替换
 -- 族参数后继续判；取不到/不唯一/超预算一律保守 `True`（装箱）。
 export termIsFunction : LangNames -> List DtData -> Term -> Bool
-termIsFunction ln datas t = termIsFunctionFuel ln 64 datas [] t
+termIsFunction ln datas t = termIsFunctionFuel ln 64 datas NameSet.empty t
 
-termIsFunctionFuel : LangNames -> Int -> List DtData -> List String -> Term -> Bool
+termIsFunctionFuel : LangNames -> Int -> List DtData -> NameSet.NameSet -> Term -> Bool
 termIsFunctionFuel ln fuel datas seen t =
   if fuel <= 0 then
     True
@@ -108,9 +110,9 @@ termIsFunctionFuel ln fuel datas seen t =
           TGlobal g => termIsFunctionHead ln fuel datas seen g $ map firstOf $ secondOf p
           _ => False
 
-termIsFunctionHead : LangNames -> Int -> List DtData -> List String -> String -> List Term -> Bool
+termIsFunctionHead : LangNames -> Int -> List DtData -> NameSet.NameSet -> String -> List Term -> Bool
 termIsFunctionHead ln fuel datas seen g args =
-  if memName g seen then
+  if NameSet.member g seen then
     False
   else
     case findDtData g datas of
@@ -127,7 +129,7 @@ termIsFunctionHead ln fuel datas seen g args =
                 else
                   case ctorFieldDomainTerm c i of
                     Nothing => True
-                    Just dom => termIsFunctionFuel ln (fuel - 1) datas (g :: seen) (substFamArgs i args dom)
+                    Just dom => termIsFunctionFuel ln (fuel - 1) datas (NameSet.insert g seen) (substFamArgs i args dom)
               _ => False
           _ => False
 
@@ -181,9 +183,12 @@ candidateNames : List UnboxedCand -> List String
 candidateNames cands = map unboxedCandName cands
 
 -- | 为每个候选建一条「候选族名 → 它字段类型引用到的候选族名」的依赖边。
-candidateEdges : List DtData -> List String -> List UnboxedCand -> List (String, List String)
+candidateEdges : List DtData -> List String -> List UnboxedCand -> NameIndex.NameIndex (List String)
 candidateEdges datas names cands =
-  map (\cand => (unboxedCandName cand, candidateRefs datas names cand)) cands
+  List.foldl
+    (\idx, cand => NameIndex.insert (unboxedCandName cand) (candidateRefs datas names cand) idx)
+    NameIndex.empty
+    cands
 
 -- | 候选保留字段类型里引用到的其它候选族名（用于递归检测）。
 candidateRefs : List DtData -> List String -> UnboxedCand -> List String
@@ -193,13 +198,14 @@ candidateRefs _datas names cand =
     Nothing => []
 
 -- | 在依赖邻接表里查某个节点的后继列表；未知节点返回空表。
-lookupNeighbors : String -> List (String, List String) -> List String
-lookupNeighbors name [] = []
-lookupNeighbors name (p :: rest) =
-  if firstOf p == name then secondOf p else lookupNeighbors name rest
+lookupNeighbors : String -> NameIndex.NameIndex (List String) -> List String
+lookupNeighbors name edges =
+  case NameIndex.lookup name edges of
+    Just ns => ns
+    Nothing => []
 
 -- | 沿候选依赖边做有界搜索，判断从 node 出发能否回到 target（燃料耗尽时保守判 True）。
-reachesBackTo : Int -> List (String, List String) -> List String -> String -> String -> Bool
+reachesBackTo : Int -> NameIndex.NameIndex (List String) -> NameSet.NameSet -> String -> String -> Bool
 reachesBackTo fuel edges visited target node =
   if fuel <= 0 then
     True
@@ -207,16 +213,16 @@ reachesBackTo fuel edges visited target node =
     anyReachBack (fuel - 1) edges visited target (lookupNeighbors node edges)
 
 -- | reachesBackTo 的邻居遍历辅助：检查一组后继里是否有能回到 target 的路径。
-anyReachBack : Int -> List (String, List String) -> List String -> String -> List String -> Bool
+anyReachBack : Int -> NameIndex.NameIndex (List String) -> NameSet.NameSet -> String -> List String -> Bool
 anyReachBack fuel edges visited target [] = False
 anyReachBack fuel edges visited target (n :: rest) =
   if n == target then
     True
-  else if memName n visited then
+  else if NameSet.member n visited then
     anyReachBack fuel edges visited target rest
   else if fuel <= 0 then
     True
-  else if reachesBackTo (fuel - 1) edges (n :: visited) target n then
+  else if reachesBackTo (fuel - 1) edges (NameSet.insert n visited) target n then
     True
   else
     anyReachBack (fuel - 1) edges visited target rest
@@ -231,7 +237,7 @@ unboxedInfoOf ln datas =
     fuel = length names + 2
   in map
     (\cand => (unboxedCandName cand, unboxedCandCtor cand, unboxedCandIndex cand))
-    (filter (\cand => not (reachesBackTo fuel edges [unboxedCandName cand] (unboxedCandName cand) (unboxedCandName cand))) cands)
+    (filter (\cand => not (reachesBackTo fuel edges (NameSet.insert (unboxedCandName cand) NameSet.empty) (unboxedCandName cand) (unboxedCandName cand))) cands)
 
 -- | 可去装箱族的名字集合（unboxedInfoOf 的键）。
 export unboxedFamilySet : LangNames -> List DtData -> List String

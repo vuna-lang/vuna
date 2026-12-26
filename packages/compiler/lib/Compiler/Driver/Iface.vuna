@@ -34,6 +34,8 @@ import Compiler.Common.Check
 import Compiler.Common.Hash
 import Compiler.Common.Store
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -448,16 +450,16 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
 -- 写接口的代价变成 O(#模块 × #声明 × #归属项)。
 -- ---------------------------------------------------------------
 record OwnerIndex where
-  oiDef : HashMap String String
-  oiData : HashMap String String
-  oiCtor : HashMap String String
+  oiDef : NameIndex.NameIndex String
+  oiData : NameIndex.NameIndex String
+  oiCtor : NameIndex.NameIndex String
   oiKnown : List String
   -- | 生产方在 `DtProgram.dtProgArtifactOwners` 中登记的归属：共享内建 globals 与
   -- 入口收尾合成定义。没有源码声明，不能从 decl 表推导，也不再用手写名字名单猜测。
-  oiInjected : HashMap String ArtifactOwner
+  oiInjected : NameIndex.NameIndex ArtifactOwner
 
-tblOwner : HashMap String String -> String -> Maybe String
-tblOwner t name = HashMap.lookup name t
+tblOwner : NameIndex.NameIndex String -> String -> Maybe String
+tblOwner t name = NameIndex.lookup name t
 
 prefixOwner : List String -> String -> Maybe String
 prefixOwner knownModules name =
@@ -493,7 +495,7 @@ ctorOwnerOf oi name =
 -- `Nothing` = 无法归属（覆盖性检查报 `unowned`，是真的查不出的编译器缺陷）。
 export artifactOwnerOf : OwnerIndex -> String -> Maybe ArtifactOwner
 artifactOwnerOf oi name =
-  case HashMap.lookup name oi.oiInjected of
+  case NameIndex.lookup name oi.oiInjected of
     Just o => Just o
     Nothing =>
       case defOwnerOf oi name of
@@ -517,11 +519,11 @@ moduleOwnerOf oi name =
 ownerIndexOf : SplitMeta -> DtProgram -> OwnerIndex
 ownerIndexOf meta prog =
   OwnerIndex
-    (HashMap.fromList meta.smDefOwners)
-    (HashMap.fromList meta.smDataOwners)
-    (HashMap.fromList (ctorFamilyPairs (dtProgDatas prog)))
+    meta.smDefOwnerT
+    meta.smDataOwnerT
+    (NameIndex.fromFoldable (ctorFamilyPairs (dtProgDatas prog)))
     meta.smKnownModules
-    (HashMap.fromList (dtProgArtifactOwners prog))
+    (NameIndex.fromFoldable (dtProgArtifactOwners prog))
 
 -- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
 -- 各做一遍 `filter` 是 O(#模块 × #程序项)；这里整包扫一遍建五张
@@ -749,20 +751,20 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
 -- 内建与入口合成产物按闭合归属显式跳过，不再按名字名单或前缀豁免。
 -- 四个成员判断用 `HashMap String Bool`：对每个 artifact 名线性扫 merged 是 O(n²)。
 -- ---------------------------------------------------------------
-coverageIssueOf : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> String -> String
+coverageIssueOf : OwnerIndex -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> String -> String
 coverageIssueOf oi ourNames inherited merged name =
-  if HashMap.member name inherited then
+  if NameSet.member name inherited then
     ""
   else
     case artifactOwnerOf oi name of
       -- 匿名入口（没有命名入口模块）没有接口，入口声明不参与覆盖性判据；
       -- 包入口是普通模块 `Main`，它的产物必须由自己的接口覆盖。
-      Just (OwnerModule o) => if o == entryOwner && not (HashMap.member entryOwner ourNames) then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
+      Just (OwnerModule o) => if o == entryOwner && not (NameSet.member entryOwner ourNames) then "" else if NameSet.member o ourNames then if NameSet.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
       Just OwnerCompilerBuiltin => ""
       Just (OwnerEntrySynthetic _) => ""
       Nothing => "unowned ${name}"
 
-coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
+coverageIssueGo : OwnerIndex -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> List String -> String
 coverageIssueGo oi ourNames inherited merged [] = ""
 coverageIssueGo oi ourNames inherited merged (name :: rest) =
   let
@@ -800,9 +802,9 @@ firstCoverageIssue : OwnerIndex -> List String -> List String -> List ElabUnit -
 firstCoverageIssue oi ourNames inherited ifaces prog =
   let
     merged = elabUnitArtifactNames ifaces
-    mergedTbl = HashMap.ofNames merged
-    ourTbl = HashMap.ofNames ourNames
-    inhTbl = HashMap.ofNames inherited
+    mergedTbl = NameSet.fromFoldable merged
+    ourTbl = NameSet.fromFoldable ourNames
+    inhTbl = NameSet.fromFoldable inherited
     issue = coverageIssueGo oi ourTbl inhTbl mergedTbl (artifactNamesOf prog)
   in if issue == "" then Nothing else Just issue
 

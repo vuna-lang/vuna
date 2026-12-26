@@ -7,6 +7,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Ir.PassTable
@@ -136,21 +137,28 @@ export record GraphStats(..) where
   gsExternal : Int
 
 export graphStats : List GraphNode -> GraphStats
-graphStats nodes = GraphStats (length nodes) (sumDeps nodes) (countExternal nodes [])
+graphStats nodes = GraphStats (length nodes) (sumDeps nodes) (countExternal nodes NameSet.empty)
 
 sumDeps : List GraphNode -> Int
 sumDeps [] = 0
 sumDeps (n :: rest) = length n.gnDeps + sumDeps rest
 
-countExternal : List GraphNode -> List String -> Int
+countExternal : List GraphNode -> NameSet.NameSet -> Int
 countExternal [] _ = 0
 countExternal (n :: rest) seen =
-  countExternalDeps n.gnDeps seen + countExternal rest (append (map extKey n.gnDeps) seen)
+  let
+    st = countExternalDeps n.gnDeps (0, seen)
+  in firstOf st + countExternal rest (secondOf st)
 
-countExternalDeps : List String -> List String -> Int
-countExternalDeps [] _ = 0
-countExternalDeps (d :: rest) seen =
-  (if isExternalKey d && not (memName d seen) then 1 else 0) + countExternalDeps rest (d :: seen)
+countExternalDeps : List String -> (Int, NameSet.NameSet) -> (Int, NameSet.NameSet)
+countExternalDeps [] st = st
+countExternalDeps (d :: rest) st =
+  let
+    count = firstOf st
+    seen = secondOf st
+    seen2 = NameSet.insert d seen
+    count2 = if isExternalKey d && not (NameSet.member d seen) then count + 1 else count
+  in countExternalDeps rest (count2, seen2)
 
 isExternalKey : String -> Bool
 isExternalKey d = startsWith "ext:" d

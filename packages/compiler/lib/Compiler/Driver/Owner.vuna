@@ -15,6 +15,7 @@ import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
 import Base.Container.HashMap as HashMap
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Driver.Cache
 import Compiler.Elab.Derive
 import Compiler.Elab.Driver
@@ -190,8 +191,8 @@ export record SplitMeta(..) where
   -- 同一份归属表的哈希索引。清单保留给 `Driver.Iface.ownerIndexOf`（它按
   -- `Base.Container.HashMap.fromList` 建自己的表），但 codegen 侧逐 def/data 查归属不用线性扫清单
   -- （那是 O(#def × #owner-pairs)）。
-  smDefOwnerT : HashMap String String
-  smDataOwnerT : HashMap String String
+  smDefOwnerT : NameIndex.NameIndex String
+  smDataOwnerT : NameIndex.NameIndex String
 
 export splitMetaOf : List UnitOwners -> List Decl -> SplitMeta
 splitMetaOf units entryDecls =
@@ -209,8 +210,8 @@ splitMetaOf units entryDecls =
     dataOwners
     knownModules
     entryOwned
-    (HashMap.fromList defOwners)
-    (HashMap.fromList dataOwners)
+    (NameIndex.fromFoldable defOwners)
+    (NameIndex.fromFoldable dataOwners)
 
 
 export knownModuleOrErr : List String -> String -> String -> Check String
@@ -224,7 +225,7 @@ knownModuleOrErr knownModules what name =
 
 export splitDataOwnerOf : SplitMeta -> DtData -> Check String
 splitDataOwnerOf meta d =
-  case HashMap.lookup (dtDataName d) meta.smDataOwnerT of
+  case NameIndex.lookup (dtDataName d) meta.smDataOwnerT of
     Just o => OkC o
     Nothing =>
       if containsDot (dtDataName d) then
@@ -234,7 +235,7 @@ splitDataOwnerOf meta d =
 
 export splitDefOwnerOf : SplitMeta -> String -> Check String
 splitDefOwnerOf meta name =
-  case HashMap.lookup name meta.smDefOwnerT of
+  case NameIndex.lookup name meta.smDefOwnerT of
     Just o => OkC o
     Nothing =>
       if containsDot name then

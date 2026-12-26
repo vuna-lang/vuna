@@ -14,6 +14,7 @@ import Compiler.Core.Struct
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Elab.Meta
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Elab.Types
 import Compiler.Elab.Term.Plans
 import Compiler.Elab.BuiltinEnv
@@ -188,9 +189,9 @@ rowEntriesNotIn ec entries expected =
 -- ---------------------------------------------------------------
 -- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
 checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
-checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries []
+checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries NameSet.empty
 
-checkStructRowEntriesGo : Ec -> Span -> List Value -> List String -> Check Unit
+checkStructRowEntriesGo : Ec -> Span -> List Value -> NameSet.NameSet -> Check Unit
 checkStructRowEntriesGo ec sp entries seen =
   case entries of
     [] => OkC MkUnit
@@ -204,10 +205,10 @@ checkStructRowEntriesGo ec sp entries seen =
             Just p =>
               let
                 label = firstOf p
-              in if memName label seen then
+              in if NameSet.member label seen then
                    tcErr1 sp (DuplicateField label) label
                  else
-                   checkStructRowEntriesGo ec sp rest (label :: seen)
+                   checkStructRowEntriesGo ec sp rest (NameSet.insert label seen)
         _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
 
 checkStructRowValue : Ec -> Span -> Value -> Check Unit
