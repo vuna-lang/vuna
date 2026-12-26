@@ -10,6 +10,7 @@ import Compiler.Common.LangItem
 import Compiler.Common.Loc as Loc
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.IntSet as IntSet
 import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -145,8 +146,8 @@ listLength [] = 0
 listLength (x :: rest) = 1 + listLength rest
 
 -- 依赖去重（保持首现顺序）。
-export pushDep : String -> List String -> List String
-pushDep dep deps = if dep == "" then deps else if memName dep deps then deps else append deps [dep]
+export pushDep : String -> NameSet.NameSet -> NameSet.NameSet
+pushDep dep deps = if dep == "" then deps else if NameSet.member dep deps then deps else NameSet.insert dep deps
 
 -- | `Maybe` 过滤映射（`List` 没有现成的 mapMaybe）。
 mapSome : (a -> Maybe b) -> List a -> List b
@@ -325,10 +326,6 @@ typeParamLevelsGo (p :: rest) i =
   else
     typeParamLevelsGo rest (i + 1)
 
-memIntIn : Int -> List Int -> Bool
-memIntIn i [] = False
-memIntIn i (x :: rest) = x == i || memIntIn i rest
-
 export levelSlotIn : List Int -> Int -> Maybe Int
 levelSlotIn levels lvl = levelSlotGoIn levels lvl 0
 
@@ -351,10 +348,10 @@ lookupTyParamsIn tbl name =
     Just levels => levels
     Nothing => []
 
-collectUsedLevels : LangNames -> List Int -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
+collectUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
 collectUsedLevels ln tps table datas lvl v = collectUsedLevelsFuel ln 256 tps table datas lvl v
 
-collectUsedLevelsFuel : LangNames -> Int -> List Int -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
+collectUsedLevelsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
 collectUsedLevelsFuel ln fuel tps table datas lvl v =
   if fuel <= 0 then
     []
@@ -363,7 +360,7 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
       VPi@{ name, implicit, dom, clo, .. } => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
-          NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp))
+          NVar _name lvl2 sp => append (if IntSet.member lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp))
           NGlobal g sp =>
             case findDtData g datas of
               Just _gd => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl (lookupUsedIn table g) (spineValues sp)
@@ -384,7 +381,7 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
       VIf _ _ _ => []
       VFloat _ => []
 
-collectUsedSpineFuel : LangNames -> Int -> List Int -> List (String, List Int) -> List DtData -> Int -> List Value -> List Int
+collectUsedSpineFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> List Value -> List Int
 collectUsedSpineFuel _ fuel _ _ _ _ [] = if fuel <= 0 then [] else []
 collectUsedSpineFuel ln fuel tps table datas lvl (v :: rest) =
   if fuel <= 0 then
@@ -394,7 +391,7 @@ collectUsedSpineFuel ln fuel tps table datas lvl (v :: rest) =
       (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl v)
       (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl rest)
 
-collectFamilyArgsFuel : LangNames -> Int -> List Int -> List (String, List Int) -> List DtData -> Int -> List Int -> List Value -> List Int
+collectFamilyArgsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> List Int -> List Value -> List Int
 collectFamilyArgsFuel ln fuel tps table datas lvl usedPats args =
   if fuel <= 0 then
     []
@@ -406,7 +403,7 @@ collectFamilyArgsFuel ln fuel tps table datas lvl usedPats args =
           Just arg => append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl arg) (collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl rest args)
           Nothing => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl rest args
 
-ctorUsedLevels : LangNames -> List Int -> List (String, List Int) -> List DtData -> List Int -> List (String, Rig) -> Int -> Value -> List Int
+ctorUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> List DtData -> List Int -> List (String, Rig) -> Int -> Value -> List Int
 ctorUsedLevels _ _ _ _ _ [] _ _ = []
 ctorUsedLevels ln tps table datas famLevels ((name, rig) :: rest) lvl v =
   case v of
@@ -438,11 +435,13 @@ ctorUsedLevels ln tps table datas famLevels ((name, rig) :: rest) lvl v =
 dataUsedLevels : LangNames -> DtData -> List (String, List Int) -> List DtData -> List Int
 dataUsedLevels ln d table datas =
   let
+    levelSet = IntSet.fromFoldable (typeParamLevels d)
     raw =
       concatMap
-        (\c => ctorUsedLevels ln (typeParamLevels d) table datas [] (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)))
+        (\c => ctorUsedLevels ln levelSet table datas [] (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)))
         (dtDataCtors d)
-  in filter (\l => memIntIn l raw) (typeParamLevels d)
+    rawSet = IntSet.fromFoldable raw
+  in filter (\l => IntSet.member l rawSet) (typeParamLevels d)
 
 levelListEq : List Int -> List Int -> Bool
 levelListEq [] [] = True
@@ -487,7 +486,7 @@ recordFieldsOf : LangNames -> List DtData -> List (String, List (Int, String))
 recordFieldsOf ln datas =
   map
     (\d => (dtDataName d, recordRtFields d))
-    (filter hasRecordRepr (filter (\d => not (memName (dtDataName d) (unboxedFamilySet ln datas))) datas))
+    (filter hasRecordRepr (filter (\d => not (NameSet.member (dtDataName d) (unboxedFamilySet ln datas))) datas))
 
 -- | Float 展示的唯一实现（`Base.Data.Float.floatRender`）：`Show Float`、`main : Float`
 --   入口与模板插值都落到这里，各后端共用同一份 `%.12g` 渲染。
@@ -497,13 +496,13 @@ floatRenderRefName ln = backendItemName ln LiFloatRenderName
 -- ---------------------------------------------------------------
 -- 结构记录布局族（布局只由排序后的 label 表决定；名字在 Core.Struct 编码）
 -- ---------------------------------------------------------------
-addUniqueName : String -> List String -> List String
-addUniqueName n acc = if memName n acc then acc else n :: acc
+addUniqueName : String -> NameSet.NameSet -> NameSet.NameSet
+addUniqueName n acc = if NameSet.member n acc then acc else NameSet.insert n acc
 
-addStructName : String -> List String -> List String
+addStructName : String -> NameSet.NameSet -> NameSet.NameSet
 addStructName c acc = if isStructFamilyName c then addUniqueName c acc else acc
 
-collectTermStructNamesFuel : Int -> List Term -> List String -> List String
+collectTermStructNamesFuel : Int -> List Term -> NameSet.NameSet -> NameSet.NameSet
 collectTermStructNamesFuel fuel stack acc =
   if fuel <= 0 then
     acc
@@ -521,30 +520,33 @@ collectTermStructNamesFuel fuel stack acc =
               _ => acc
         in collectTermStructNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
 
-foldCaseAltNames : List CaseAlt -> List String -> List String
+foldCaseAltNames : List CaseAlt -> NameSet.NameSet -> NameSet.NameSet
 foldCaseAltNames [] acc = acc
 foldCaseAltNames (alt :: rest) acc =
   foldCaseAltNames rest (addStructName (caseAltName alt) acc)
 
-collectTermStructNames : Term -> List String -> List String
+collectTermStructNames : Term -> NameSet.NameSet -> NameSet.NameSet
 collectTermStructNames t acc = collectTermStructNamesFuel (termSize t + 1) [t] acc
 
 defStructNames : DtDef -> List String
 defStructNames d =
-  case d of
-    DtDef@{ ty, body, .. } =>
-      collectTermStructNames body (collectTermStructNames ty [])
-    DtAxiom _ ty _ => collectTermStructNames ty []
+  let
+    names =
+      case d of
+        DtDef@{ ty, body, .. } =>
+          collectTermStructNames body (collectTermStructNames ty NameSet.empty)
+        DtAxiom _ ty _ => collectTermStructNames ty NameSet.empty
+  in NameSet.toList names
 
 dataStructNames : DtData -> List String
 dataStructNames d =
   let
     acc0 =
       case recordStructNameOf d of
-        Just layout => addUniqueName layout []
-        Nothing => []
+        Just layout => addUniqueName layout NameSet.empty
+        Nothing => NameSet.empty
     acc1 = collectTermStructNames (dtDataKind d) acc0
-  in foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d)
+  in NameSet.toList (foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d))
 
 dedupSortedNames : List String -> List String
 dedupSortedNames names =
@@ -555,7 +557,7 @@ structNamesOfProgram datas defs =
   dedupSortedNames (append (concatMap defStructNames defs) (concatMap dataStructNames datas))
 
 -- | 项里出现过的构造子 / record 族名（不限定 Struct 前缀）。
-collectTermCtorNamesFuel : Int -> List Term -> List String -> List String
+collectTermCtorNamesFuel : Int -> List Term -> NameSet.NameSet -> NameSet.NameSet
 collectTermCtorNamesFuel fuel stack acc =
   if fuel <= 0 then
     acc
@@ -573,20 +575,23 @@ collectTermCtorNamesFuel fuel stack acc =
               _ => acc
         in collectTermCtorNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
 
-foldCaseCtorNames : List CaseAlt -> List String -> List String
+foldCaseCtorNames : List CaseAlt -> NameSet.NameSet -> NameSet.NameSet
 foldCaseCtorNames [] acc = acc
 foldCaseCtorNames (alt :: rest) acc =
   foldCaseCtorNames rest (addUniqueName (caseAltName alt) acc)
 
-collectTermCtorNames : Term -> List String -> List String
+collectTermCtorNames : Term -> NameSet.NameSet -> NameSet.NameSet
 collectTermCtorNames t acc = collectTermCtorNamesFuel (termSize t + 1) [t] acc
 
 defCtorNames : DtDef -> List String
 defCtorNames d =
-  case d of
-    DtDef@{ ty, body, .. } =>
-      collectTermCtorNames body (collectTermCtorNames ty [])
-    DtAxiom _ ty _ => collectTermCtorNames ty []
+  let
+    names =
+      case d of
+        DtDef@{ ty, body, .. } =>
+          collectTermCtorNames body (collectTermCtorNames ty NameSet.empty)
+        DtAxiom _ ty _ => collectTermCtorNames ty NameSet.empty
+  in NameSet.toList names
 
 recordStructNameOfCtor : LwEnv -> String -> Maybe String
 recordStructNameOfCtor env name =
@@ -799,7 +804,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     (strTblOf shared.irSharedRecordFields)
     ctorTbl
     opaqueTbl
-    (NameSet.fromFoldable (unboxedFamilySet ln runtime))
+    (unboxedFamilySet ln runtime)
     (hasDataNamed (listFamilyName ln) datas)
     defs
     origDefs

@@ -5,6 +5,7 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check as Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
@@ -759,20 +760,21 @@ canonicalMethodShort name =
 sameMethodShort : String -> String -> Bool
 sameMethodShort a b = canonicalMethodShort a == canonicalMethodShort b
 
-anySameMethod : String -> List String -> Bool
-anySameMethod name [] = False
-anySameMethod name (k :: rest) = if sameMethodShort name k then True else anySameMethod name rest
+-- | 类方法短名的规范集合（识别 `eq` / `==` 两种写法）。
+knownMethodSet : DtClass -> NameSet.NameSet
+knownMethodSet cls =
+  NameSet.fromFoldable (map (\m => canonicalMethodShort (baseNameOf (firstOf m))) cls.dtClassMethods)
 
 export firstUnknownInstanceMethod : DtClass -> List Decl -> Maybe String
 firstUnknownInstanceMethod cls methods =
-  firstUnknownInstanceMethodGo (map (\m => baseNameOf (firstOf m)) cls.dtClassMethods) methods
+  firstUnknownInstanceMethodGo (knownMethodSet cls) methods
 
-export firstUnknownInstanceMethodGo : List String -> List Decl -> Maybe String
+export firstUnknownInstanceMethodGo : NameSet.NameSet -> List Decl -> Maybe String
 firstUnknownInstanceMethodGo known [] = Nothing
 firstUnknownInstanceMethodGo known (d :: rest) =
   case d of
     DFun@{ name = n, pats = _pats, body = _body, ref = _sp } =>
-      if anySameMethod (baseNameOf n) known then firstUnknownInstanceMethodGo known rest else Just n
+      if NameSet.member (canonicalMethodShort (baseNameOf n)) known then firstUnknownInstanceMethodGo known rest else Just n
     _ => firstUnknownInstanceMethodGo known rest
 
 -- 同一实例里同一类方法只能声明一次。`eq` / `==` 是同一方法的两种写法：同时出现时
@@ -780,21 +782,21 @@ firstUnknownInstanceMethodGo known (d :: rest) =
 -- 同名重复是合法的多 clause（`fmp g (MkBox2 x) = ...` 后接 `fmp g y = ...`）。
 export firstDuplicateInstanceMethod : DtClass -> List Decl -> Maybe (String, Span)
 firstDuplicateInstanceMethod cls methods =
-  firstDuplicateInstanceMethodGo (map (\m => baseNameOf (firstOf m)) cls.dtClassMethods) methods []
+  firstDuplicateInstanceMethodGo (knownMethodSet cls) methods NameIndex.empty
 
-firstDuplicateInstanceMethodGo : List String -> List Decl -> List (String, String) -> Maybe (String, Span)
+firstDuplicateInstanceMethodGo : NameSet.NameSet -> List Decl -> NameIndex.NameIndex String -> Maybe (String, Span)
 firstDuplicateInstanceMethodGo known [] seen = Nothing
 firstDuplicateInstanceMethodGo known (d :: rest) seen =
   case d of
     DFun@{ name = n, pats = _pats, body = _body, ref = sp } =>
       let
         short = baseNameOf n
-      in if anySameMethod short known then
+      in if NameSet.member (canonicalMethodShort short) known then
         let
           canon = canonicalMethodShort short
-        in case lookupPair canon seen of
+        in case NameIndex.lookup canon seen of
           Just prev => if prev == short then firstDuplicateInstanceMethodGo known rest seen else Just (canon, nodeRefSpan sp)
-          Nothing => firstDuplicateInstanceMethodGo known rest ((canon, short) :: seen)
+          Nothing => firstDuplicateInstanceMethodGo known rest (NameIndex.insert canon short seen)
       else
         firstDuplicateInstanceMethodGo known rest seen
     _ => firstDuplicateInstanceMethodGo known rest seen
@@ -840,7 +842,7 @@ classMethodSpanOf : DtClass -> String -> List (Decl, Span) -> Maybe Span
 classMethodSpanOf cls mname decls =
   case findClassDecl (dtClassName cls) decls of
     Just (DClass@{ name = tname, params, supers, methods, ref = tspan }) => findClassMethodSpan mname methods
-    _ => lookupPair mname cls.dtClassMethodSpans
+    _ => NameIndex.lookup mname (NameIndex.fromFoldable cls.dtClassMethodSpans)
 
 -- 实例注册用的头类型：`Dict_C <arg1> .. <argn>`，供实例搜索按头统一。
 export ctorResultType : DtClass -> List Term -> Term

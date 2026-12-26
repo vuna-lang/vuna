@@ -6,6 +6,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Loc
 import Compiler.Core.Term
 
@@ -167,26 +168,26 @@ nilActions actions =
     [] => True
     _ => False
 
-isTeleRef : List (String, Rig) -> Term -> Bool
-isTeleRef tele t =
+isTeleRef : NameSet.NameSet -> Term -> Bool
+isTeleRef teleNames t =
   case t of
-    TVar name _ _ => memName name (map firstOf tele)
+    TVar name _ _ => NameSet.member name teleNames
     _ => False
 
 unshiftTele : Int -> Term -> Term
 unshiftTele n t = if n <= 0 then t else shift 0 (0 - n) t
 
-lowerRecordBodyArgs : Int -> List (String, Rig) -> List (Term, Rig) -> Int -> DList
-lowerRecordBodyArgs fuel tele args next =
+lowerRecordBodyArgs : Int -> List (String, Rig) -> NameSet.NameSet -> List (Term, Rig) -> Int -> DList
+lowerRecordBodyArgs fuel tele teleNames args next =
   if fuel <= 0 then
     DList (map firstOf args) [] next
   else
     case args of
       [] => DList [] [] next
       (arg, rig) :: rest =>
-        if isTeleRef tele arg then
+        if isTeleRef teleNames arg then
           let
-            more = lowerRecordBodyArgs (fuel - 1) tele rest next
+            more = lowerRecordBodyArgs (fuel - 1) tele teleNames rest next
           in DList (arg :: more.dlTerms) more.dlActions more.dlNext
         else
           let
@@ -195,12 +196,12 @@ lowerRecordBodyArgs fuel tele args next =
           in if s.dsAction then
                let
                  binder = freshVarName s.dsNext
-                 more = lowerRecordBodyArgs (fuel - 1) tele rest (s.dsNext + 1)
+                 more = lowerRecordBodyArgs (fuel - 1) tele teleNames rest (s.dsNext + 1)
                  actionTerm = unshiftTele teleN s.dsTerm
                in DList (TGlobal binder :: more.dlTerms) ((actionTerm, binder) :: more.dlActions) more.dlNext
              else
                let
-                 more = lowerRecordBodyArgs (fuel - 1) tele rest s.dsNext
+                 more = lowerRecordBodyArgs (fuel - 1) tele teleNames rest s.dsNext
                in DList (s.dsTerm :: more.dlTerms) more.dlActions more.dlNext
 
 lowerRecUpd : Int -> Int -> Term -> String -> List (String, Rig) -> List Int -> Term -> DStep
@@ -208,10 +209,11 @@ lowerRecUpd fuel next base c tele idxs body =
   let
     bs = lowerCoreFuel (fuel - 1) next base
     teleN = length tele
+    teleNames = NameSet.fromFoldable (map firstOf tele)
   in case body of
        TCon fam args =>
          let
-           ra = lowerRecordBodyArgs (fuel - 1) tele args bs.dsNext
+           ra = lowerRecordBodyArgs (fuel - 1) tele teleNames args bs.dsNext
            rigged = zipRigs args ra.dlTerms
            newBody = TCon fam rigged
            next1 = ra.dlNext

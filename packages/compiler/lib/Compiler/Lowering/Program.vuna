@@ -47,9 +47,7 @@ export module Compiler.Lowering.Entry
 
 -- 小工具
 -- ---------------------------------------------------------------
--- 小名字列表用 `Base.Data.List` 的 `memName` / `lookupPair`；程序级大表（构造子、族、
--- 类型参数槽）在 `LwEnv` 里建一次哈希索引，热路径只查表。
--- 小名字列表用 `Base.Data.List` 的 `memName`；程序级大表在 `LwEnv` 里建一次哈希索引。
+-- 程序级大表（构造子、族、类型参数槽）在 `LwEnv` 里建一次索引，热路径只查表。
 -- | 单元内生成状态（唯一可变量：case / Nat case 的 fresh binder 计数）。
 export record LwSt where
   lwNext : Int

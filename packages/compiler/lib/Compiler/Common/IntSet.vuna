@@ -21,6 +21,10 @@ insert n (MkIntSet s) = MkIntSet (Set.insert n s)
 export member : Int -> IntSet -> Bool
 member n (MkIntSet s) = Set.member n s
 
+-- | 从任意可折叠容器构造集合。
+export fromFoldable : Foldable t => t Int -> IntSet
+fromFoldable xs = fold (\x, acc => insert x acc) empty xs
+
 -- | 元素个数。
 export size : IntSet -> Nat
 size (MkIntSet s) = Set.size s

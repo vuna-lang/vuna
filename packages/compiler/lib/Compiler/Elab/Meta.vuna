@@ -695,7 +695,7 @@ lookupDataHead name (h :: rest) =
 -- 实例搜索发生在隐式 binder 的域是接口字典时：在已注册实例里找头能统一到 `Dict_C args`
 -- 的那一个并插入；找不到 ⇒ 明确缺失诊断。设计见 `docs/reference/compiler/elaboration.md`。
 export dictTypeName : String -> String
-dictTypeName cname = "Dict_${cname}"
+dictTypeName cname = classDictFamilyName cname
 
 export dictCtorName : String -> String
 dictCtorName cname = "MkDict_${cname}"
@@ -836,9 +836,14 @@ fieldBinderGoGo remaining n acc =
 -- | 方法投影全名 → owning class：按类的**方法表**精确匹配，不靠从名字切前缀
 -- （类的完整名是 `<模块>.<类短名>`，投影名是 `<模块>.<方法短名>`，不能简单去尾段）。
 export findClassByMethod : String -> List DtClass -> Maybe DtClass
-findClassByMethod name [] = Nothing
-findClassByMethod name (c :: rest) =
-  if memName name (map firstOf c.dtClassMethods) then Just c else findClassByMethod name rest
+findClassByMethod name classes =
+  findClassByMethodGo name (NameIndex.fromFoldable (concatMap classMethodEntries classes))
+
+classMethodEntries : DtClass -> List (String, DtClass)
+classMethodEntries c = map (\m => (firstOf m, c)) (dtClassMethods c)
+
+findClassByMethodGo : String -> NameIndex.NameIndex DtClass -> Maybe DtClass
+findClassByMethodGo name tbl = NameIndex.lookup name tbl
 
 -- blanket 实例（fallback 实例）判定——头是 `Dict_C x1 .. xn`，且每个 `x` 都是
 -- 本实例自己的**裸 tele 变量**（例如 `instance Show a => Interp a`）。`n` 是 tele 长度，

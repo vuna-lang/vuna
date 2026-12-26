@@ -1187,7 +1187,7 @@ elabCtorFieldsFuel fuel globals ctx ec name fields sp =
             case firstDuplicateFieldName fields of
               Just dup => tcErr2 sp (CtorDuplicateField name dup) name dup
               Nothing =>
-                case firstUnknownCtorField (ctorLabelNames labels) fields of
+                case firstUnknownCtorField (ctorLabelSet labels) fields of
                   Just unknown => tcErr2 sp (CtorUnknownField name unknown) name unknown
                   Nothing =>
                     case firstMissingCtorLabel labels fields of
@@ -1360,7 +1360,8 @@ resolveOpenStructLitTail fuel globals ctx ec fields expected sp =
     Nothing => OkC ec
     Just (m, staticFields) =>
       let
-        extras = filter (\p => not (memStructField (firstOf p) staticFields)) fields
+        staticSet = structFieldNameSet staticFields
+        extras = filter (\p => not (memStructField (firstOf p) staticSet)) fields
       in Compiler.Common.Check.bind (inferStructTailFieldsFuel (fuel - 1) globals ctx ec extras []) (
           \p =>
             let
@@ -4748,10 +4749,13 @@ ctorLabelNames : List CtorFieldLabel -> List String
 ctorLabelNames [] = []
 ctorLabelNames (l :: rest) = l.ctorFieldLabelName :: ctorLabelNames rest
 
-firstUnknownCtorField : List String -> List (String, a) -> Maybe String
+ctorLabelSet : List CtorFieldLabel -> NameSet.NameSet
+ctorLabelSet labels = NameSet.fromFoldable (ctorLabelNames labels)
+
+firstUnknownCtorField : NameSet.NameSet -> List (String, a) -> Maybe String
 firstUnknownCtorField labels [] = Nothing
 firstUnknownCtorField labels ((name, _) :: rest) =
-  if memName name labels then firstUnknownCtorField labels rest else Just name
+  if NameSet.member name labels then firstUnknownCtorField labels rest else Just name
 
 firstMissingCtorLabel : List CtorFieldLabel -> List (String, a) -> Maybe String
 firstMissingCtorLabel [] provided = Nothing
@@ -4795,7 +4799,7 @@ lowerCtorFieldsPat fuel ec pat =
                       tcErr2 (nodeRefSpan sp) (CtorPatternMissingDots cname "0") cname "0"
                   Just labels =>
                     let
-                      names = ctorLabelNames labels
+                      names = ctorLabelSet labels
                     in case firstUnknownCtorField names fields of
                       Just unknown => tcErr2 (nodeRefSpan sp) (CtorUnknownField cname unknown) cname unknown
                       Nothing =>

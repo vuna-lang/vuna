@@ -36,12 +36,12 @@ stmtBinderNames (DLet binds sp) = concatMap bindingPatNames binds
 -- 不再 `append (左子结果) …` 把左子结果复制一遍。重排后的左结合中缀链是左嵌套
 -- （`((a+b)+c)+…`），逐层 append 的复制量会随链深度平方增长（合成
 -- `g = 1 + 1 + …` 的 `vuna.term` 是 O(n²) 分配）。顺序与逐层 append 完全一致。
-stmtRefsOnto : Int -> List String -> DoStmt -> List String -> List String
+stmtRefsOnto : Int -> NameSet.NameSet -> DoStmt -> List String -> List String
 stmtRefsOnto fuel bound (DBind pat e sp) tail = exprRefsOnto (fuel - 1) bound e tail
 stmtRefsOnto fuel bound (DExpr e sp) tail = exprRefsOnto (fuel - 1) bound e tail
 stmtRefsOnto fuel bound (DLet binds sp) tail = exprRefsBindsOnto (fuel - 1) bound binds tail
 
-refsOfStmtsOnto : Int -> List String -> List DoStmt -> List String -> List String
+refsOfStmtsOnto : Int -> NameSet.NameSet -> List DoStmt -> List String -> List String
 refsOfStmtsOnto fuel bound [] tail = tail
 refsOfStmtsOnto fuel bound (st :: rest) tail =
   if fuel <= 0 then
@@ -51,30 +51,30 @@ refsOfStmtsOnto fuel bound (st :: rest) tail =
       (fuel - 1)
       bound
       st
-      (refsOfStmtsOnto (fuel - 1) (append (stmtBinderNames st) bound) rest tail)
+      (refsOfStmtsOnto (fuel - 1) (NameSet.append (NameSet.fromFoldable (stmtBinderNames st)) bound) rest tail)
 
-exprRefsB : List String -> Expr -> List String
+exprRefsB : NameSet.NameSet -> Expr -> List String
 exprRefsB bound e = exprRefsOnto (exprBudget 64 e) bound e []
 
-exprRefsOnto : Int -> List String -> Expr -> List String -> List String
+exprRefsOnto : Int -> NameSet.NameSet -> Expr -> List String -> List String
 exprRefsOnto fuel bound e tail =
   if fuel <= 0 then
     tail
   else
     case e of
-      EVar n _sp => if memName (n) bound then tail else n :: tail
+      EVar n _sp => if NameSet.member n bound then tail else n :: tail
       EInt _n _sp => tail
       EStr _s _sp => tail
-      ELam ns b _sp => exprRefsOnto (fuel - 1) (append (map firstOf ns) bound) b tail
+      ELam ns b _sp => exprRefsOnto (fuel - 1) (NameSet.append (NameSet.fromFoldable (map firstOf ns)) bound) b tail
       EApp fn args _sp => exprRefsOnto (fuel - 1) bound fn (exprRefsListOnto (fuel - 1) bound args tail)
       EArrow@{ name = n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
         exprRefsOnto (fuel - 1) bound dom
-          (exprRefsOnto (fuel - 1) (n :: bound) cod
+          (exprRefsOnto (fuel - 1) (NameSet.insert n bound) cod
             (case row of
                Nothing => tail
-               Just r => exprRefsOnto (fuel - 1) (n :: bound) r tail))
-      ECtorFieldGroup fields cod _sp => fieldsRefsOnto (fuel - 1) bound fields (exprRefsOnto (fuel - 1) (append (map firstOf fields) bound) cod tail)
-      ELet@{ binds, body = b, rec = _rec_, ref = _sp } => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
+               Just r => exprRefsOnto (fuel - 1) (NameSet.insert n bound) r tail))
+      ECtorFieldGroup fields cod _sp => fieldsRefsOnto (fuel - 1) bound fields (exprRefsOnto (fuel - 1) (NameSet.append (NameSet.fromFoldable (map firstOf fields)) bound) cod tail)
+      ELet@{ binds, body = b, rec = _rec_, ref = _sp } => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (NameSet.append (NameSet.fromFoldable (concatMap bindingBinderNames binds)) bound) b tail)
       ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)
       EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => exprRefsOnto (fuel - 1) bound c $ exprRefsOnto (fuel - 1) bound t $ exprRefsOnto (fuel - 1) bound el tail
       EField base _f _sp => exprRefsOnto (fuel - 1) bound base tail
@@ -87,7 +87,7 @@ exprRefsOnto fuel bound e tail =
       EFloat _ _ => tail
       EListLit elems _sp => exprRefsListOnto (fuel - 1) bound elems tail
 
-refsOfInterpOnto : Int -> List String -> List InterpPart -> List String -> List String
+refsOfInterpOnto : Int -> NameSet.NameSet -> List InterpPart -> List String -> List String
 refsOfInterpOnto fuel bound [] tail = tail
 refsOfInterpOnto fuel bound (p :: rest) tail =
   if fuel <= 0 then
@@ -97,7 +97,7 @@ refsOfInterpOnto fuel bound (p :: rest) tail =
       IPText _ => refsOfInterpOnto (fuel - 1) bound rest tail
       IPHole e => exprRefsOnto (fuel - 1) bound e (refsOfInterpOnto (fuel - 1) bound rest tail)
 
-exprRefsBindsOnto : Int -> List String -> List Binding -> List String -> List String
+exprRefsBindsOnto : Int -> NameSet.NameSet -> List Binding -> List String -> List String
 exprRefsBindsOnto fuel bound [] tail = tail
 exprRefsBindsOnto fuel bound (b :: rest) tail =
   if fuel <= 0 then
@@ -105,7 +105,7 @@ exprRefsBindsOnto fuel bound (b :: rest) tail =
   else
     exprRefsBindingOnto (fuel - 1) bound b (exprRefsBindsOnto (fuel - 1) bound rest tail)
 
-exprRefsBindingOnto : Int -> List String -> Binding -> List String -> List String
+exprRefsBindingOnto : Int -> NameSet.NameSet -> Binding -> List String -> List String
 exprRefsBindingOnto fuel bound (Binding pat value sig ref) tail =
   if fuel <= 0 then
     tail
@@ -120,7 +120,7 @@ exprRefsBindingOnto fuel bound (Binding pat value sig ref) tail =
       BClauses cs => exprRefsClausesOnto (fuel - 1) bound cs rest
 
 -- | 表达式列表的引用收集。
-exprRefsListOnto : Int -> List String -> List Expr -> List String -> List String
+exprRefsListOnto : Int -> NameSet.NameSet -> List Expr -> List String -> List String
 exprRefsListOnto fuel bound [] tail = tail
 exprRefsListOnto fuel bound (e :: rest) tail =
   if fuel <= 0 then
@@ -129,7 +129,7 @@ exprRefsListOnto fuel bound (e :: rest) tail =
     exprRefsOnto (fuel - 1) bound e (exprRefsListOnto (fuel - 1) bound rest tail)
 
 -- | record 字段值的引用收集（字段名不是引用）。
-fieldsRefsOnto : Int -> List String -> List (String, Expr) -> List String -> List String
+fieldsRefsOnto : Int -> NameSet.NameSet -> List (String, Expr) -> List String -> List String
 fieldsRefsOnto fuel bound [] tail = tail
 fieldsRefsOnto fuel bound (q :: rest) tail =
   if fuel <= 0 then
@@ -138,7 +138,7 @@ fieldsRefsOnto fuel bound (q :: rest) tail =
     exprRefsOnto (fuel - 1) bound (secondOf q) (fieldsRefsOnto (fuel - 1) bound rest tail)
 
 -- | case 分支（每个分支各自绑定模式名）的引用收集。
-altsRefsOnto : Int -> List String -> List Alt -> List String -> List String
+altsRefsOnto : Int -> NameSet.NameSet -> List Alt -> List String -> List String
 altsRefsOnto fuel bound [] tail = tail
 altsRefsOnto fuel bound (alt :: rest) tail =
   if fuel <= 0 then
@@ -146,11 +146,11 @@ altsRefsOnto fuel bound (alt :: rest) tail =
   else
     exprRefsOnto
       (fuel - 1)
-      (append (patBinders (altPatOf alt)) bound)
+      (NameSet.append (NameSet.fromFoldable (patBinders (altPatOf alt))) bound)
       (altBodyOf alt)
       (altsRefsOnto (fuel - 1) bound rest tail)
 
-exprRefsClausesOnto : Int -> List String -> List LocalClause -> List String -> List String
+exprRefsClausesOnto : Int -> NameSet.NameSet -> List LocalClause -> List String -> List String
 exprRefsClausesOnto fuel bound [] tail = tail
 exprRefsClausesOnto fuel bound (c :: rest) tail =
   if fuel <= 0 then
@@ -158,7 +158,7 @@ exprRefsClausesOnto fuel bound (c :: rest) tail =
   else
     exprRefsOnto
       (fuel - 1)
-      (append (patsNames c.lcPats) bound)
+      (NameSet.append (NameSet.fromFoldable (patsNames c.lcPats)) bound)
       c.lcBody
       (exprRefsClausesOnto (fuel - 1) bound rest tail)
 
@@ -169,7 +169,7 @@ bindingBinderNames : Binding -> List String
 bindingBinderNames b = patBinders b.bindPat
 
 refsOfDef : List (List Pat, Expr) -> List String
-refsOfDef clauses = dedup (concatMap (\c => exprRefsB (patsNames (firstOf c)) (secondOf c)) clauses)
+refsOfDef clauses = dedup (concatMap (\c => exprRefsB (NameSet.fromFoldable (patsNames (firstOf c))) (secondOf c)) clauses)
 
 mapEdges : NameSet.NameSet -> List (String, List (List Pat, Expr)) -> List (String, List String)
 mapEdges names [] = []
@@ -209,31 +209,6 @@ addSrcs src (dst :: ds) t =
   let
     cur = adjOf dst t
   in addSrcs src ds (callGraphInsert dst ((::) src cur) t)
-
-replacePair : String -> List String -> List (String, List String) -> List (String, List String)
-replacePair n v [] = []
-replacePair n v ((k, xs) :: rest) =
-  if k == n then (::) (n, v) rest else (::) (k, xs) (replacePair n v rest)
-
-addEdge : String -> String -> List (String, List String) -> List (String, List String)
--- 注意：这里**不做 dedup**。每个新边都对已累积的依赖表 dedup 是 O(k²)（高扇入
--- 时合计 O(k³)）；去重挪到 transpose 结束后整表做一次（dedupTransposed）。
-addEdge n m acc =
-  case lookupPair n acc of
-    Just xs => replacePair n (m :: xs) acc
-    Nothing => (n, [m]) :: acc
-
-addEdges : String -> List String -> List (String, List String) -> List (String, List String)
-addEdges src [] a = a
-addEdges src (d :: ds) a = addEdges src ds (addEdge d src a)
-
-transposeGo : List (String, List String) -> List (String, List String) -> List (String, List String)
-transposeGo [] acc = acc
-transposeGo ((src, dsts) :: rest) acc = transposeGo rest (addEdges src dsts acc)
-
-dedupTransposed : List (String, List String) -> List (String, List String)
-dedupTransposed [] = []
-dedupTransposed ((n, xs) :: rest) = (n, dedup xs) :: dedupTransposed rest
 
 edgeCount : List (String, List String) -> Int
 edgeCount [] = 0
@@ -330,7 +305,7 @@ applyCallFields p ((((caller, callee), rel), sp) :: rest) d =
     rest
     (withField (FieldCall $ CallInfo callee "argument ${strFromInt p}" (relText rel) $ Just sp) d)
 
-collectClauses : LangNames -> List (List Pat, Expr) -> List String -> List String -> List (String, List Int) -> Int -> String -> PosTable -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
+collectClauses : LangNames -> List (List Pat, Expr) -> List String -> NameSet.NameSet -> List (String, List Int) -> Int -> String -> PosTable -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectClauses ln [] comp ctors projs p caller facts acc = OkC acc
 collectClauses ln (cl :: rest) comp ctors projs p caller facts acc =
   case firstOf acc of
@@ -341,7 +316,7 @@ collectClauses ln (cl :: rest) comp ctors projs p caller facts acc =
           collectClauses ln rest comp ctors projs p caller facts (True, append (secondOf acc) edges)
         (False, edges) => OkC (False, append (secondOf acc) edges)
 
-collectMeasure : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> Int -> PosTable -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
+collectMeasure : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> Int -> PosTable -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectMeasure ln comp defTbl ctors projs p facts [] acc = OkC acc
 collectMeasure ln comp defTbl ctors projs p facts (n :: rest) acc =
   Compiler.Common.Check.bind
@@ -387,13 +362,13 @@ betterFail p edges best =
   in if rank > best.fcRank then FailCandidate rank p edges else best
 
 -- 同一对 (caller, callee) 的所有调用点都非零 ⇒ 该边严格。
-tryMeasure : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Int -> Int -> Check Int
+tryMeasure : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Int -> Int -> Check Int
 tryMeasure ln comp defTbl ctors projs facts p maxP =
   tryMeasureGo ln comp defTbl ctors projs facts (maxP - p) maxP p [] (emptyFail p) NoGiveUp
 
 -- `gaveUp` 只累积、不提前退出：后面的测度位置仍可能证出终止；全部位置失败后才把
 -- 「放弃」渲染成预算耗尽。
-tryMeasureGo : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Int -> Int -> Int -> List (((String, String), Int), Span) -> FailCandidate -> GiveUp -> Check Int
+tryMeasureGo : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Int -> Int -> Int -> List (((String, String), Int), Span) -> FailCandidate -> GiveUp -> Check Int
 tryMeasureGo ln comp defTbl ctors projs facts remaining maxP lastP lastEdges best gaveUp =
   if remaining <= 0 then
     let
@@ -421,7 +396,7 @@ tryMeasureGo ln comp defTbl ctors projs facts remaining maxP lastP lastEdges bes
 
 -- `factsTbl` 由 `checkSccsWith` 建一次后复用：facts 是程序级表，逐 SCC 重建是
 -- O(#递归 SCC × #facts) 的重复分配。
-checkStrictGroup : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> PosTable -> Check Int
+checkStrictGroup : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> PosTable -> Check Int
 checkStrictGroup ln comp defTbl ctors projs factsTbl =
   case tryMeasure ln comp defTbl ctors projs factsTbl 0 (maxArityOf comp defTbl) of
     OkC n => OkC n
@@ -433,7 +408,7 @@ checkStrictGroup ln comp defTbl ctors projs factsTbl =
             OkC n => OkC n
             ErrC e3 => sctCheck ln comp defTbl ctors projs factsTbl e3
 
-checkComp : LangNames -> List String -> ClauseTable -> List String -> List (String, List Int) -> CallGraph -> PosTable -> Check Int
+checkComp : LangNames -> List String -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> CallGraph -> PosTable -> Check Int
 checkComp ln [] defTbl ctors projs g factsTbl = OkC 0
 checkComp ln (comp@[f]) defTbl ctors projs g factsTbl =
   if NameSet.member f (NameSet.fromFoldable (adjOf f g)) then checkStrictGroup ln comp defTbl ctors projs factsTbl else OkC 0
@@ -497,7 +472,7 @@ checkTerminationGroups ln own ownDecls depDecls tableDecls =
     resolved = expandForwarders allDecls
     defs = groupDefs resolved
     defTbl = clauseTableFromList defs
-    ctors = ctorNamesOf (append depDecls tableDecls)
+    ctors = NameSet.fromFoldable (ctorNamesOf (append depDecls tableDecls))
     projs = append (projectionsOf defs) $ fieldProjectionsOf $ append depDecls tableDecls
     g = callGraph defs
     gT = adjTblOf g
@@ -532,7 +507,7 @@ anyOwnTbl : NameSet.NameSet -> List String -> Bool
 anyOwnTbl ownTbl [] = False
 anyOwnTbl ownTbl (n :: rest) = if NameSet.member n ownTbl then True else anyOwnTbl ownTbl rest
 
-checkSccsWith : LangNames -> NameSet.NameSet -> List (List String) -> ClauseTable -> List String -> List (String, List Int) -> CallGraph -> PosTable -> GiveUp -> Check Int
+checkSccsWith : LangNames -> NameSet.NameSet -> List (List String) -> ClauseTable -> NameSet.NameSet -> List (String, List Int) -> CallGraph -> PosTable -> GiveUp -> Check Int
 checkSccsWith ln ownTbl [] defTbl ctors projs g factsTbl factsGiveUp = OkC 0
 checkSccsWith ln ownTbl (comp :: rest) defTbl ctors projs g factsTbl factsGiveUp =
   if anyOwnTbl ownTbl comp then

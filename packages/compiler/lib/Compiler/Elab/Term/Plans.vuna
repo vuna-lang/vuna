@@ -66,22 +66,29 @@ fieldExprSpan name fields fallback =
     Just e => exprSpan e
     Nothing => fallback
 
-export memStructField : String -> List StructField -> Bool
-memStructField label [] = False
-memStructField label (f :: rest) =
-  if f.structFieldLabel == label then True else memStructField label rest
+export structFieldNameSet : List StructField -> NameSet.NameSet
+structFieldNameSet fields = NameSet.fromFoldable (map structFieldLabel fields)
+
+export memStructField : String -> NameSet.NameSet -> Bool
+memStructField label fields = NameSet.member label fields
 
 export firstUnknownStructField : List StructField -> List (String, a) -> Maybe String
-firstUnknownStructField shape [] = Nothing
-firstUnknownStructField shape ((name, _) :: rest) =
-  if memStructField name shape then firstUnknownStructField shape rest else Just name
+firstUnknownStructField shape fields =
+  firstUnknownStructFieldGo (structFieldNameSet shape) fields
+
+firstUnknownStructFieldGo : NameSet.NameSet -> List (String, a) -> Maybe String
+firstUnknownStructFieldGo _ [] = Nothing
+firstUnknownStructFieldGo shape ((name, _) :: rest) =
+  if NameSet.member name shape then firstUnknownStructFieldGo shape rest else Just name
 
 export firstMissingStructField : List StructField -> List (String, a) -> Maybe String
-firstMissingStructField [] provided = Nothing
-firstMissingStructField (f :: rest) provided =
-  case lookupProvidedAny f.structFieldLabel provided of
-    Just _ => firstMissingStructField rest provided
-    Nothing => Just f.structFieldLabel
+firstMissingStructField shape provided =
+  firstMissingStructFieldGo shape (NameSet.fromFoldable (map firstOf provided))
+
+firstMissingStructFieldGo : List StructField -> NameSet.NameSet -> Maybe String
+firstMissingStructFieldGo [] _ = Nothing
+firstMissingStructFieldGo (f :: rest) provided =
+  if NameSet.member f.structFieldLabel provided then firstMissingStructFieldGo rest provided else Just f.structFieldLabel
 
 export lookupProvidedAny : String -> List (String, a) -> Maybe a
 lookupProvidedAny name [] = Nothing
