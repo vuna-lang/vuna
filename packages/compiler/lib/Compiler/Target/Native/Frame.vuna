@@ -61,7 +61,7 @@ export record Frame(..) where
   -- | 帧会被再次进入（递归 SCC 或函数内有回边）：死槽清零才值得付产物成本。
   frReenter : Bool
   -- | 由栈槽分配器隐式读写、普通指令只通过地址访问的槽：死存储删除与 prologue 清洞
-  --   必须保留它们（例如 `MutRef` 单元 / `MutDynArray` 栈缓冲）。
+  --   必须保留它们（例如 `STRef` 单元 / `MutDynArray` 栈缓冲）。
   frPinned : List Slot
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。

@@ -13,7 +13,7 @@ export import Base (Data.not)
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.FloatBits
-import Base.Container.HashMap as HashMap
+import Base.Container.Map as Map
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 export import Base.Data (not)
@@ -466,37 +466,44 @@ termMetaIds t = reverse (secondOf (foldTermPlain collectTermMetaId (False, []) t
 -- ---------------------------------------------------------------
 -- 元变量 / 定义表（解是 level 形态的 Value，可以提到当前上下文里的局部变量）
 -- ---------------------------------------------------------------
+-- | 批量插入重载：后面的条目覆盖前面的。
+insertEntriesLast : Eq k, Hashable k => List (k, v) -> Map.Map k v -> Map.Map k v
+insertEntriesLast entries m =
+  case entries of
+    [] => m
+    (k, v) :: rest => insertEntriesLast rest (Map.insert k v m)
+
 -- 解索引：元变量编号 → 解值。构造子与底层布局不导出。
 export newtype SolTable : Type where
-  MkSolTable : HashMap Int Value -> SolTable
+  MkSolTable : Map.Map Int Value -> SolTable
 
 -- | 空解表。
 export emptySolTable : SolTable
-emptySolTable = MkSolTable (HashMap.fromList [])
+emptySolTable = MkSolTable Map.empty
 
--- | 从条目构造；同键首条生效（与 `HashMap.fromList` 一致）。
+-- | 从条目构造；同键首条生效（与 `Map.fromFoldable` 一致）。
 export solTableOf : List (Int, Value) -> SolTable
-solTableOf entries = MkSolTable (HashMap.fromList entries)
+solTableOf entries = MkSolTable (Map.fromFoldable entries)
 
 -- | 插入或覆盖一个解，O(1) 期望。
 export solTableInsert : Int -> Value -> SolTable -> SolTable
-solTableInsert i v (MkSolTable t) = MkSolTable (HashMap.insert i v t)
+solTableInsert i v (MkSolTable t) = MkSolTable (Map.insert i v t)
 
--- | 批量插入：后面的条目覆盖前面的（与 `HashMap.insertAll` 一致）。
+-- | 批量插入：后面的条目覆盖前面的（与 `Map.insert` 折叠一致）。
 export solTableInsertAll : List (Int, Value) -> SolTable -> SolTable
-solTableInsertAll entries (MkSolTable t) = MkSolTable (HashMap.insertAll entries t)
+solTableInsertAll entries (MkSolTable t) = MkSolTable (insertEntriesLast entries t)
 
 -- | 按键查找，O(1) 期望。
 export solTableLookup : Int -> SolTable -> Maybe Value
-solTableLookup i (MkSolTable t) = HashMap.lookup i t
+solTableLookup i (MkSolTable t) = Map.lookup i t
 
 -- | 按键是否存在，O(1) 期望。
 export solTableMember : Int -> SolTable -> Bool
-solTableMember i (MkSolTable t) = HashMap.member i t
+solTableMember i (MkSolTable t) = Map.member i t
 
 -- | 条目数。
 export solTableSize : SolTable -> Nat
-solTableSize (MkSolTable t) = HashMap.size t
+solTableSize (MkSolTable t) = Map.size t
 
 -- 热路径入口：查解表索引（O(1)、无 strFromInt 分配）。
 export metaLookup : Int -> SolTable -> Maybe Value
@@ -660,42 +667,42 @@ termGlobalNameAt acc _ = acc
 
 -- | 名字 → 项 的查找环境（全局定义体 / 全局签名等共用）。构造子与底层布局不导出。
 export newtype TermEnv : Type where
-  MkTermEnv : HashMap String Term -> TermEnv
+  MkTermEnv : Map.Map String Term -> TermEnv
 
 -- | 空环境。
 export emptyTermEnv : TermEnv
-emptyTermEnv = MkTermEnv (HashMap.fromList [])
+emptyTermEnv = MkTermEnv Map.empty
 
--- | 从条目构造；同名的首个条目优先（与 `HashMap.fromList` 一致）。
+-- | 从条目构造；同名的首个条目优先（与 `Map.fromFoldable` 一致）。
 export termEnvOf : List (String, Term) -> TermEnv
-termEnvOf entries = MkTermEnv (HashMap.fromList entries)
+termEnvOf entries = MkTermEnv (Map.fromFoldable entries)
 
--- | 批量插入；同名的后出现条目覆盖先出现条目（与 `HashMap.insertAll` 一致）。
+-- | 批量插入；同名的后出现条目覆盖先出现条目。
 export termEnvInsertAll : List (String, Term) -> TermEnv -> TermEnv
-termEnvInsertAll entries (MkTermEnv tbl) = MkTermEnv (HashMap.insertAll entries tbl)
+termEnvInsertAll entries (MkTermEnv tbl) = MkTermEnv (insertEntriesLast entries tbl)
 
 -- | 插入或覆盖一个条目。
 export termEnvInsert : String -> Term -> TermEnv -> TermEnv
-termEnvInsert name term (MkTermEnv tbl) = MkTermEnv (HashMap.insert name term tbl)
+termEnvInsert name term (MkTermEnv tbl) = MkTermEnv (Map.insert name term tbl)
 
 -- | 删除一个条目。
 export termEnvRemove : String -> TermEnv -> TermEnv
-termEnvRemove name (MkTermEnv tbl) = MkTermEnv (HashMap.remove name tbl)
+termEnvRemove name (MkTermEnv tbl) = MkTermEnv (Map.remove name tbl)
 
 -- | 按名查找。
 export termEnvLookup : String -> TermEnv -> Maybe Term
-termEnvLookup name (MkTermEnv tbl) = HashMap.lookup name tbl
+termEnvLookup name (MkTermEnv tbl) = Map.lookup name tbl
 
 -- | 名字是否存在。
 export termEnvMember : String -> TermEnv -> Bool
-termEnvMember name (MkTermEnv tbl) = HashMap.member name tbl
+termEnvMember name (MkTermEnv tbl) = Map.member name tbl
 
--- | 展开为无序条目列表（与 HashMap.toList 同口径）。
+-- | 展开为无序条目列表（与 `Map.toList` 同口径）。
 export termEnvToList : TermEnv -> List (String, Term)
-termEnvToList (MkTermEnv tbl) = HashMap.toList tbl
+termEnvToList (MkTermEnv tbl) = Map.toList tbl
 
 export defLookup : String -> TermEnv -> Maybe Term
-defLookup name (MkTermEnv tbl) = HashMap.lookup name tbl
+defLookup name (MkTermEnv tbl) = Map.lookup name tbl
 
 -- 闭合项检查：TVar 只有在被 lambda/Pi 绑定时才允许。
 -- ---------------------------------------------------------------

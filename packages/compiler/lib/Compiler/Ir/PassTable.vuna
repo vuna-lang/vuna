@@ -125,7 +125,7 @@ export nativeStScope : PassSpec
 nativeStScope =
   PassSpec "native.st-scope" "native" "lower" PsProgram PcProgram False True True
 
--- | 非逃逸 `MutRef` / `MutDynArray` 的栈槽 / 局部区域分配计划。
+-- | 非逃逸 `STRef` / `MutDynArray` 的栈槽 / 局部区域分配计划。
 export nativeStPlan : PassSpec
 nativeStPlan =
   PassSpec "native.st-plan" "native" "lower" PsProgram PcProgram False True True

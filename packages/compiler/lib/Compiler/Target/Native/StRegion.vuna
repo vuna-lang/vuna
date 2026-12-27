@@ -4,7 +4,7 @@
 --   * `expandScopeWrappers` 把 `st` 作用域包装函数（`withST` / `withSTPure` 等
 --     只做 `@ir@st@scope` 转发的单参定义）在调用点展开，保留作用域标记并把
 --     作用域动作放进调用方，使后续内联 / β 归约能看见真正的分配点；
---   * `planStAllocations` 对局部 `MutRef` 分配做逃逸分析：句柄及其派生别名只流向读 /
+--   * `planStAllocations` 对局部 `STRef` 分配做逃逸分析：句柄及其派生别名只流向读 /
 --     写 / 属性查询和不会保存它的已知被调时，把分配改写成 `@ir@st@mrefNew`；递归定义
 --     里只改写分配作用域不跨同一递归 SCC 调用的分配点，由 native codegen 落到当前帧的
 --     栈槽；逃逸或无法证明的路径保持原 GC 堆原语，语义不变。`MutArray` / `MutDynArray` /

@@ -5,6 +5,19 @@
 源码里的迁移项写成 `-- BOOTSTRAP-TODO(<version>): …`。
 与版本或锚点绑定的兼容语料也在此登记（目的、后续去向、移除或改写条件）。
 
+## v0.1.1-alpha.11
+
+- `Base.Container.Mut` 仅为旧锚点契约桥接：`Mut` 已迁到 `Base.Mut`，旧 stage0 仍按
+  `Base.Container.Mut` 解析 `Mut.update/new/read` 契约；待发布并钉住新锚点后删除桥接模块、
+  `packages/base/vuna.toml` 导出表条目与源码里的 `BOOTSTRAP-TODO`（允许版本：`v0.1.1-alpha.11`；
+  移除条件：新锚点钉住且旧编译器不再加载当前 Base 源码；验收：`scripts/gate.sh local` 与 PR
+  自举链通过，仓库无 `Base.Container.Mut` 引用）。
+- `Base.Container.MutRef` 仅为旧锚点兼容桥接：实现已收进 `Base.Effect.St.STRef` / `withSTRef*`，
+  但旧锚点及其 Bootstrap 源码仍引用 `Base.Container.MutRef` 的 `MutRef` / `withMutRef*`；待发布
+  并钉住新锚点后把编译器/Test/应用调用点迁到 `STRef` 并删除桥接、导出表条目与源码里的
+  `BOOTSTRAP-TODO`（允许版本：`v0.1.1-alpha.11`；移除条件：新锚点钉住且全仓调用点迁移完成；
+  验收：`scripts/gate.sh local` 与 PR 自举链通过，仓库无 `Base.Container.MutRef` 引用）。
+
 ## v0.1.1-alpha.8
 
 - `Elab.Derive.classMethodOf` 仍回退到旧库的标识符方法名（`eq`/`neq`/`lt`/`le`/`gt`/`ge`），

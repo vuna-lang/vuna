@@ -1,6 +1,6 @@
--- | 不可变数组的核心面：构造、下标、折叠与 `Eq`/`Show`。`Array` 是内建类型构造子，没有
--- data 构造子。`set` 返回**新数组**（copy-on-write），原数组不变；`get` /
--- `set` 越界是宿主 `Invalid_argument`。`HashMap` 只依赖本模块，避免
+-- | 内部存储层：不可变数组的构造、下标、折叠与 `Eq`/`Show` 原语；不跨包公开。
+-- `Array` 是内建类型构造子，没有 data 构造子。`set` 返回**新数组**（copy-on-write），
+-- 原数组不变；`get` / `set` 越界是宿主 `Invalid_argument`。`HashMap` 只依赖本模块，避免
 -- `Array -> MutDynArray -> Effect.Kernel -> HashMap -> Array` 的模块环；`map` / `init` 在
 -- [Base.Container.Array] 里实现。
 

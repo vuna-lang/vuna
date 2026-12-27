@@ -23,7 +23,7 @@ export data IrRtMachineSym(..) : Type where
   RtIrDHandleInline : IrRtMachineSym
   -- | `st s` 作用域标记：`@ir@st@scope scopeId body`，运行时恒等，保留到区域/栈分配分析。
   RtIrStScope : IrRtMachineSym
-  -- | 非逃逸 `MutRef` 单元的栈槽分配（替代 `@vuna@prim_mrefNewSt`）。
+  -- | 非逃逸 `STRef` 单元的栈槽分配（替代 `@vuna@prim_mrefNewSt`）。
   RtIrStMrefNew : IrRtMachineSym
   -- | 非逃逸 `MutDynArray` 句柄/初始数据的栈槽或局部区域分配（替代 `@vuna@prim_dynNewSt`）。
   RtIrStDynNew : IrRtMachineSym

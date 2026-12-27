@@ -79,7 +79,7 @@ export data BuiltinTy(..) : Type where
   -- 内建类型构造子与签名里的类型变量（必须由外层 `IArrow` 绑定；`checkRuntimeContract` 自证）。
   IVar : String -> BuiltinTy
   IArray : BuiltinTy -> BuiltinTy
-  -- `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
+  -- `@vuna@Cell a`：`Base.Effect.St.STRef` 私有的可变单元类型（源码写不出）。
   ICell : BuiltinTy -> BuiltinTy
   -- `@vuna@Mut a`：owned 内联可变值（阶段 2 私有类型，源码写不出）。
   IMut : BuiltinTy -> BuiltinTy
@@ -144,7 +144,7 @@ vecGetName ln = backendItemName ln LiVecGetName
 export vecFlatMarkerName : LangNames -> String
 vecFlatMarkerName ln = backendItemName ln LiVecFlatMarkerName
 
--- | `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
+-- | `@vuna@Cell a`：`Base.Effect.St.STRef` 私有的可变单元类型（源码写不出）。
 export cellTypeName : String
 cellTypeName = "@vuna@Cell"
 
@@ -1092,7 +1092,7 @@ effIntrinsics : List Intrinsic
 -- 内建 ConsoleOp 宿主打印（宿主原语叶子不在行里）。
 -- 带内建 FsOp 行的宿主原语（entry 自动预装用）。
 -- 带内建效应行的宿主原语（Clock/Env/Process/Stdin）。
--- MutRef / MutDynArray 的私有存储原语：类型 `@vuna@Cell a` / `@vuna@MDynArray a`
+-- STRef / MutDynArray 的私有存储原语：类型 `@vuna@Cell a` / `@vuna@MDynArray a`
 -- 不对用户开放，只能由 Base 容器包装；读写挂精确的 `st s` 行标签。
 effIntrinsics =
   [

@@ -47,7 +47,7 @@ bench/programs/
 | t5   | 大对象 churn                            | `gc_array_churn` `gc_large_obj`              |
 | t5   | 晋升 / 老化                             | `gc_promote`                                 |
 | t6   | List 递归与高阶组合                     | `list_recursion` `list_hof`                  |
-| t6   | HashMap / 哈希碰撞                      | `hashmap` `hashmap_remove` `hashmap_collide` |
+| t6   | Map / 哈希碰撞                          | `hashmap` `hashmap_remove` `hashmap_collide` |
 | t6   | Queue                                   | `queue`                                      |
 | t6   | 排序                                    | `sorting` `sort_lib`                         |
 | t7   | 拼接 / repeat / substring               | `micro_concat` `string_ops`                  |
@@ -65,7 +65,7 @@ bench/programs/
 | t9   | HKT / 父类约束 / 单子管线               | `class_hkt`                                  |
 | t9   | 自定义 `Num` / `FromInt`                | `class_num`                                  |
 | t9   | 开行结构泛型字段访问                    | `class_hasfield`                             |
-| t10  | `MutRef`                                | `micro_mut_ref`                              |
+| t10  | `STRef`                                 | `micro_mut_ref`                              |
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                    |
 | t10  | `Mut` owned 内联字段原地更新            | `mut_point_update`                           |
 | t10  | `MutArray` 定长内联数组原地读写         | `mut_array_update`                           |

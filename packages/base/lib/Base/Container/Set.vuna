@@ -2,7 +2,7 @@
 -- 期望 O(1)，`size` 由计数字段 O(1) 读取。枚举顺序未定义；需要稳定顺序时先转成 `Sequence`
 -- 或通过领域层定义顺序。`foldl` / `foldr` 遍历元素，不保证顺序。
 
-import Base.Container.HashMap as HashMap
+import Base.Container.Internal.HashMap as HashMap
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 

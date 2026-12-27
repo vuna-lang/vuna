@@ -1,8 +1,10 @@
--- | 不可变数组的公开面。核心表示与下标/折叠在 [Base.Container.ArrayOps]（`HashMap` 只依赖
--- 那一层，避免与 `MutDynArray` 形成模块环）；本模块补 `map` / `init` 与 `Functor` /
--- `Foldable` 实例。`map` / `init` 构建期走 `MutDynArray`，收尾经 `dynToArray` 一次拷贝。
+-- | 语义容器：不可变 dense 数组（可索引序列）。核心表示与下标/折叠在内部模块
+-- `Base.Container.Internal.ArrayOps`（`HashMap` 只依赖那一层，避免与 `MutDynArray`
+-- 形成模块环）；本模块补 `map` / `init` 与 `Functor` / `Foldable` 实例。
+-- `get` O(1)，`set` / `insertAt` / `removeAt` 返回新数组、O(n) copy-on-write；存储布局与
+-- 底层原语不导出。`map` / `init` 构建期走 `MutDynArray`，收尾经 `dynToArray` 一次拷贝。
 
-export import Base.Container.ArrayOps (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
+export import Base.Container.Internal.ArrayOps (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
 import Base.Container.MutDynArray
 import Base.Effect.St
 

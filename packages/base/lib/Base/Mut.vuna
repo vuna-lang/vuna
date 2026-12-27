@@ -1,0 +1,47 @@
+-- | 所有权模块：内联可变值 `Mut a` 是 owned / unique / affine 的纯所有权句柄，构造器不导出；
+-- 不属于 `st` 作用域状态，也不是通用容器。
+--
+-- 目标契约见 `docs/ownership.md`：`new` 创建由调用方独占的可变值，`update` 消费
+-- token、回调拿只读视图并返回编译期擦除的字段更新意图，`read` 消费并 freeze，
+-- `discard` 显式丢弃。
+--
+-- 具体布局的 `Mut.new` 调用点由编译器降成独立 owned inline block：不进入 GC 堆，嵌套 flat
+-- record / sum、标量 / 指针字与纯枚举按布局树原地存放，GC 通过显式 pointer map 扫描活跃
+-- block。`update` 回调里的字段 / tag 更新意图（含嵌套 record focus 与 sum catch-all）擦除
+-- 为原地写入；`read` 消费并 freeze（非逃逸 record 投影可融合为字段读取，逃逸 record / sum
+-- 在边界物化 boxed 值；标量 / 指针 / 纯枚举直接归还字）。泛型函数值或暂不支持的布局保留
+-- 旧 boxed 克隆 fallback；旧锚点尚未识别这些契约时，`update` 的普通函数体作为分配新值的
+-- 过渡 fallback 执行。
+
+-- | 可变值句柄：运行时表示是隐藏的 `@vuna@Mut a`，构造器不导出。
+export newtype Mut a : Type where
+  Mut : @vuna@Mut a -> Mut a
+
+-- | 内部表示（恒等投影）。
+raw : {a : Type} -> Mut a -> @vuna@Mut a
+raw (Mut r) = r
+
+-- | 由不可变初值创建一个独占可变值。
+export new : {a : Type} -> a -> Mut a
+new x = Mut (@vuna@prim_mutNew x)
+
+-- | 消费 token，用回调返回的结构化更新意图原地更新并返回同一 token。
+-- 回调可写记录更新 `{ view | field = ... }`，或对 sum 视图做 match 并重建构造子
+-- （字段更新与零字段构造子切换擦除为写入）；新编译器识别该契约并擦除回调，
+-- 旧锚点执行函数式重建 fallback。
+export update : {a : Type} -> Mut a -> (a -> a) -> Mut a
+update m f =
+  let
+    view = read m
+  in new (f view)
+
+-- | 读出当前值（消费并 freeze）。
+export read : {a : Type} -> Mut a -> a
+read m = @vuna@prim_mutRead (raw m)
+
+-- | 显式丢弃句柄。
+export discard : {a : Type} -> Mut a -> Unit
+discard m =
+  let
+    _ = @vuna@prim_mutDiscard (raw m)
+  in MkUnit

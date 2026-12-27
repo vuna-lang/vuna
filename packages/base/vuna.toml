@@ -5,22 +5,22 @@ name = "base"
 # base 自己的模块显式 `import Prelude` 使用内建类型与 class，Base 门面供依赖方自动注入。
 
 
-# 标准库的模块面就是公开面：所有 `Base.*` 模块都可跨包 import（叶子模块不设隐藏边界）。
+# 这里只列公开模块；路径含 `Internal` 段的模块是包内实现，不跨包导出。
 # 门面（`Base` / `Base.Data` / `Base.Container` / `Base.Effect`）仍是推荐入口：
-# 它们做扁平重导出，leaf 只在需要具体实现/类型时才 import。
-# 新增 leaf 要同时加进这份名单，否则依赖方会报 `LD_ModuleNotExported`。
+# 它们重导出稳定公开面，leaf 只在需要具体实现/类型时才 import。
+# 新增公开 leaf 要同时加进这份名单，否则依赖方会报 `LD_ModuleNotExported`。
 [export]
 modules = [
   "Base",
   "Base.Container",
   "Base.Container.Array",
-  "Base.Container.ArrayOps",
   "Base.Container.Arena",
-  "Base.Container.HashMap",
   "Base.Container.Map",
+  # BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点 Mut 契约仍按此模块解析；钉新锚点后删除。
   "Base.Container.Mut",
   "Base.Container.MutArray",
   "Base.Container.MutDynArray",
+  # BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点调用点仍引用 MutRef 旧名；钉新锚点后删除。
   "Base.Container.MutRef",
   "Base.Container.Queue",
   "Base.Container.Sequence",
@@ -37,6 +37,5 @@ modules = [
   "Base.Effect.Process",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",
-
-
+  "Base.Mut",
 ]

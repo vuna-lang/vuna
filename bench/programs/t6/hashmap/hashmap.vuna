@@ -1,19 +1,19 @@
--- 哈希基准：base 的 HashMap（小表扁平桶 → 32 叉持久 HAMT）。
+-- 哈希基准：base 的 Map（小表扁平桶 → 32 叉持久 HAMT）。
 
 import Base.Data.List
-import Base.Container.HashMap as HashMap
+import Base.Container.Map as Map
 
 keysFrom : Int -> Int -> List String
 keysFrom i k = if k <= 0 then [] else strFromInt i :: keysFrom (i + 1) (k - 1)
 
-fill : List String -> Int -> HashMap String Int
-fill [] i = HashMap.fromList []
-fill (k :: rest) i = HashMap.insert k (i * 3) (fill rest (i + 1))
+fill : List String -> Int -> Map String Int
+fill [] i = Map.empty
+fill (k :: rest) i = Map.insert k (i * 3) (fill rest (i + 1))
 
-total : List String -> HashMap String Int -> Int
+total : List String -> Map String Int -> Int
 total [] t = 0
 total (k :: rest) t =
-  case HashMap.lookup k t of
+  case Map.lookup k t of
     Nothing => total rest t
     Just v => v + total rest t
 
@@ -22,4 +22,4 @@ main =
   let
     ks = keysFrom 0 5000
     t = fill ks 0
-  in total ks t + natToInt (HashMap.size t)
+  in total ks t + natToInt (Map.size t)

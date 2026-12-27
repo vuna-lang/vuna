@@ -14,10 +14,13 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 
 ## 核心类型与操作
 
-- `Mut a`：owned、unique、affine 的内联可变值。`a` 必须满足 flat 布局；多构造子按 tag +
+- `Mut a`（`Base.Mut`）：owned、unique、affine 的内联可变值。`a` 必须满足 flat 布局；多构造子按 tag +
   最大 payload 的 sum 布局存放；`Mut` 构造子不暴露。`update` 消费并返回 token，回调拿只读
   借用视图并返回编译期擦除的修改意图；`read` 消费 token 并 freeze 成不可变 `a`；可显式
   discard。顶层全局 `Mut` 禁止。
+- `STRef s a`（`Base.Effect.St`）：作用域内可变单元，句柄携带 `st s` 作用域参数 `s`；
+  `withSTRef` / `withSTRefPure` 绑定新鲜作用域，句柄不能逃逸。它与 owned `Mut a` 属于不同的
+  语义轴：共享可变状态由 `st` 作用域约束，纯所有权核心只保留独占 `Mut`。
 - `Ref a`：显式共享不可变间接，指向普通箱化 `a`；可复制、非空（可空用 `Option`），目标不可变。
   目标生命周期由 GC/region 管理。
 - `Borrow` / `BorrowMut s a`：作用域内只读/独占借用视图。由 `withBorrow` / `inout` 绑定新鲜
@@ -26,7 +29,7 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - `Focus` / `Path`：record 字段、位置语法 sum 构造子位置、零字段构造子等 place 投影；
   sum 通过只读视图上的 `match` refine 构造子。修改意图只能作为 `update` 回调内临时描述，
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
-- 内联容器：`Array` / `MutArray` / `MutDynArray` 对 flat 元素内联存储；需要共享/稳定地址/
+- 内联容器：`Array`（不可变 dense 语义容器）/ `MutArray` / `MutDynArray` 对 flat 元素内联存储；需要共享/稳定地址/
   递归边界时显式使用 `Ref`。动态数组扩容搬移内联元素，元素借用失效；逻辑下标稳定。
   `MutArray s a` / `MutDynArray s a` 用作用域 `s` 绑定生命周期，缓冲区是独立 owned block，
   按元素布局描述符（含扁平 pointer map）由 GC 显式扫根；`MutDynArray` 扩容分配新 owned

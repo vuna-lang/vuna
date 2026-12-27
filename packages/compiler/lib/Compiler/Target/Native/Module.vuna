@@ -238,7 +238,7 @@ record FGen where
   -- | 当前处于多少个含栈槽分配的 `st` 作用域内：栈作用域活跃时禁掉尾调用
   --   （拆帧会绕过栈槽生命周期），作用域结束后的尾调用不受影响。
   fgStackScopeDepth : Int
-  -- | 已标量替换的 `MutRef` binder id：其 let 槽直接存当前元素值，读写内联为槽读写。
+  -- | 已标量替换的 `STRef` binder id：其 let 槽直接存当前元素值，读写内联为槽读写。
   fgScalarMrefs : IntSet.IntSet
   -- | 含目的地分配的定义集合（模块内函数级摘要，整程序一次计算）。
   fgDestSet : NameSet.NameSet
@@ -310,7 +310,7 @@ stripIrCasts : Ir -> Ir
 stripIrCasts (IrCast _ _ inner) = stripIrCasts inner
 stripIrCasts ir = ir
 
--- | 已标量替换的 `MutRef` 句柄实参 -> 其元素值槽；普通句柄返回 Nothing。
+-- | 已标量替换的 `STRef` 句柄实参 -> 其元素值槽；普通句柄返回 Nothing。
 scalarSlotOf : FGen -> Ir -> Maybe Slot
 scalarSlotOf st ir =
   case stripIrCasts ir of
