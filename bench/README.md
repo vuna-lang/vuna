@@ -2,20 +2,21 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施                 | 测什么                                                                                                                            | 入口                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、codegen 计数（不统计 `.s` 文本）                                                    | `nix develop -c bash bench/bootstrap.sh`     |
-| `bench/run.sh`       | **生产趟**：每个 tier 示例的最终二进制大小、编译器构建 wall/CPU/RSS、程序运行 wall/CPU/RSS（native vs C）；`--obs` 是独立的观测趟 | `nix develop -c bash bench/run.sh [--obs]`   |
-| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                 | `bash bench/compiler.sh`                     |
-| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                     | `bash bench/native.sh`（需 `result-native`） |
+| 设施                 | 测什么                                                                                                                                    | 入口                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、codegen 计数（不统计 `.s` 文本）                                                            | `nix develop -c bash bench/bootstrap.sh`     |
+| `bench/run.sh`       | **生产趟**：每个 tier 示例的最终二进制大小、编译器构建 wall/CPU/RSS、程序运行 wall/CPU/RSS（native，可选 C 对照）；`--obs` 是独立的观测趟 | `nix develop -c bash bench/run.sh [--obs]`   |
+| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                         | `bash bench/compiler.sh`                     |
+| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                             | `bash bench/native.sh`（需 `result-native`） |
 
 ## 口径
 
-- 每个 benchmark 是一组**同算法**实现：`programs/t<N>/<name>/<name>.vuna`（vuna 源码）、
-  同目录 `<name>.c`（手写 C 对照）与 `<name>.out`（golden）；`t<N>` 是机制分层，见
-  [`programs/TIERS.md`](programs/TIERS.md)。没有 C 对照的用例只记绝对值。
-- **两个对照列 × 三个指标**：`c_ref` / `native` 各自测墙钟、CPU（user+sys）、
-  峰值 RSS；被测后端对有 C 对照的用例给 `vs_c` 比值，三个指标各一组。
+- 每个 benchmark 必须有的是 `programs/t<N>/<name>/<name>.vuna`（vuna 源码）与同目录
+  `<name>.out`（golden）；`t<N>` 是机制分层，见 [`programs/TIERS.md`](programs/TIERS.md)。
+  `<name>.c`（手写 C 对照）是**可选**的：没有 C 程序的用例只做 Vuna 侧的 A/B、产物与零 GC 统计。
+- **两个对照列 × 三个指标**：`native` 总是测量；`c_ref` 仅在存在 `<name>.c` 且未关闭时测量。
+  候选后端的 `vs_c` 比值（墙钟 / CPU / RSS）只是可选的参考属性，记录在 JSON 中，
+  不参与发布基线对比、汇总或排序。
 - **编译器固定 stage2、优化级别固定 `--opt 3`**（与发布链一致；可用 `VUNA_OPT_LEVEL` 覆盖）。
   生产趟的计时样本不打开任何 GC/Obs 诊断；最终二进制大小只记 `prog`，
   不统计 `.s` 文本。
@@ -29,7 +30,7 @@
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
   侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
-- `--no-c-ref` 关闭 C 对照；`--c-ref on` 要求每个用例都有 `<name>.c`。
+- `--no-c-ref` 关闭 C 对照；`--c-ref on` 仅用于显式校验每个用例都有 `<name>.c`（默认 `auto` 不要求）。
 - 超时用于**首次 golden 校验**：`timeout_x × t_ref + 200ms`，夹在 `--timeout-min-ms`
   （1000）与 `--timeout-max-ms`（30000）之间；`t_ref` 取手写 C 的实测耗时，没有 C 对照时
   取第一个可用被测后端的实测耗时。`timeout_x` 缺省按 tier（t5/t6/t10 为 5，其余 3），
@@ -42,8 +43,8 @@
   CPU `wait4` 的 `ru_utime+ru_stime`（微秒级）、峰值 RSS `ru_maxrss`。GNU time 的 `%U/%S`
   只有 10ms 量化、bash 内建 time 是 1ms，5ms 量级的项不够用，所以自带一个 80 行的小工具；
   `nix develop -c bash bench/run.sh` 的 PATH 里已有 cc。
-- `programs/<name>.out` 是 golden：**每个被测产物与手写 C 都必须输出它**，脚本会在计时前
-  各校验一次，输出不一致直接失败（不会拿错误程序刷基线）。
+- `programs/<name>.out` 是 golden：**每个被测产物（以及存在的手写 C 对照）都必须输出它**，
+  脚本会在计时前各校验一次，输出不一致直接失败（不会拿错误程序刷基线）。
 - `programs/<name>.bench` 的 `ops=N` 声明该程序一次运行的**代表性操作数**（算术步、字节、
   分配、`perform` 等，单位写在程序头注释里）。声明后表格与 JSON 都给出
   `ns_per_op = median_ms * 1e6 / N` 与 `cpu_ns_per_op`，同一项在不同后端、不同规模之间
@@ -61,11 +62,11 @@
   不计 RSS）。
 - native 每个 benchmark 另记 `default_stack_ok`：固定 8 MiB soft limit 跑一次、记录能否正常
   退出（探针不参与计时）。自带栈生效时这项应恒为 true；false 说明栈初始化回落到了进程栈。
-- 跨机器只比较 ratio（`wall` / `cpu` / `rss` 各一组）；绝对 ms/KB 不可比。`--check` 默认读
-  对应基线，三个指标都参与判定：超过 `--threshold`（默认 20%）打 `PERF-CHECK-WARN`
-  （软告警、退出 0），超过 `--fail-threshold`（默认 50%）直接失败；同机器另比 `wall` / `cpu` /
-  `rss` 的绝对值，并提示 `default_stack_ok` 的变化。宿主负载只污染墙钟，CPU 与 RSS 的
-  口径不受影响，机器繁忙时以 `cpu` 行为准。
+- 跨机器或跨编译器时绝对 ms/KB 不可比，`--check` 只比产物尺寸；同机器同编译器时再比
+  `wall` / `cpu` / `rss` 的绝对值并提示 `default_stack_ok` 的变化。超过 `--threshold`
+  （默认 20%）打 `PERF-CHECK-WARN`（软告警、退出 0），超过 `--fail-threshold`（默认 50%）
+  直接失败。宿主负载只污染墙钟，CPU 与 RSS 的口径不受影响，机器繁忙时以 `cpu` 行为准。
+  `vs_c` 比值不参与 `--check` 判定。
 - **同 job A/B**：`--save-binaries DIR` 存档本版编译的 native 产物与 `manifest.json`
   （每例记录 `.vuna` / `.out` / sidecar / sidecar `c=` 的 `source_hash` 和二进制 sha256）；
   `--ab-dir DIR` 读上一版存档，只在源码指纹一致时把上一版二进制放进同一轮采样交错运行，
@@ -94,8 +95,6 @@ nix develop -c bash bench/run.sh --only micro_apply --only micro_concat --runs 5
 nix develop -c bash bench/run.sh --check --strict                # WARN 也 exit 1
 nix develop -c bash bench/run.sh --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
 bash bench/record.sh --only programs                                   # 录一份本机读数（不进仓库）
-nix develop -c bash bench/run.sh --runs 5 --warmup 2 --check --ratio-only
-                                                       # 手工 ratio-only 检查：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
 本地已有固定二进制时可直接复用（先 `nix build .#src-vuna-stage2 --out-link result-stage2`；
@@ -116,14 +115,14 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   （顶部只列 >10% 的回退 / 改善（稳态分配另有 4096 B 绝对下限）与零 GC 状态切换，完整数据
   与口径说明折叠在 `<details>` 中）。旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的
   `gc` 派生并上传独立的 zero-gc 资产。
-  回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
+  回归对比的参照是「按发布时间最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。每版另外上传 `bench-binaries-<version>.tar.zst`，下一版
   基线任务下载后在同一个 runner 上与当版二进制交错做 A/B；只有源码指纹一致的用例才比较，
-  摘要的回退/改善只统计同 job A/B CPU/RSS、产物字节与稳态分配，`vs_c` CPU/RSS ratio 仅作参考。
-  发布基线不调用 `bench/run.sh --check` 判定上一版 programs；稳态分配需同时满足 |变化| > 10%
-  与 |Δ| ≥ 4096 B 才进回退/改善榜，同一指标内按绝对变化量降序，稳态分配合计同时给出增减项数
-  与最大单项。
+  摘要的回退/改善只统计同 job A/B CPU/RSS、产物字节与稳态分配；新增基准单列为「新增」，
+  `vs_c` 只作为 JSON 里的可选参考属性，不参与基线对比、汇总或排序。发布基线不调用
+  `bench/run.sh --check` 判定上一版 programs；稳态分配需同时满足 |变化| > 10% 与 |Δ| ≥ 4096 B
+  才进回退/改善榜，同一指标内按绝对变化量降序，稳态分配合计同时给出增减项数与最大单项。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
@@ -135,11 +134,6 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）
   直接失败。不为跨机器/环境差异改阈值；确认是生成质量的真实变化后，下一次发布的读数就是
   新参照，不需要单独的重标提交。宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
-- `--ratio-only` 是发布门禁的口径：墙钟在共享 runner 上只记录；`vs_c` 的 RSS ratio 与产物
-  字节用普通阈值（20% WARN / 50% FAIL），CPU ratio 只判灾难级回退（`--ratio-cpu-fail-threshold`，
-  默认 200%）——CPU 时间随频率与宿主负载整体漂移；当前与 C 的 CPU 都 <2ms 时只报告。
-  硬/软分档见
-  [release.md](../docs/process.md) §7.1。
 - 每个 benchmark 可用同名 `.bench` sidecar 覆盖默认口径：`repeat=N`（一次采样内重复）、
   `c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根 `ffi/*.c`）、`n=...`（C 对照的
   argv）、`cc_flags=...`、`skip=1`。

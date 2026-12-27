@@ -24,21 +24,23 @@
 4. 创建 Release 时上传 `release-published` marker；`perf-baseline.yml` 由 `workflow_run`
    异步触发（也可以在 Actions 里 `workflow_dispatch` 补历史版本/重跑）：下载该版本发布物，
    用发布物里的 `vuna`（stage3 == stage2）跑 programs（生产趟）与 obs（观测趟，native），
-   对比最近一个带基线的历史 Release，把 `readings-<version>-programs.json` /
+   对比按发布时间最近一个带基线的历史 Release，把 `readings-<version>-programs.json` /
    `readings-<version>-obs.json` / `bench-binaries-<version>.tar.zst` /
    `readings-<version>-manifest.json` 挂成 Release 资产，
    并更新 Release 说明里的「性能基线」段（含 native「零 GC 进度」的稳态分配与状态变化对比）。
-   性能对比优先用同 job A/B：上一版存档的 native bench 二进制与本版二进制在同一 runner
-   上交错采样，用例源码哈希一致才比较，不调用旧编译器；CPU/RSS 相对手写 C 的 ratio 只作参考。
+   性能对比只用同 job A/B：上一版存档的 native bench 二进制与本版二进制在同一 runner
+   上交错采样，用例源码哈希一致才比较，不调用旧编译器；benchmark 不要求提供手写 C 程序，
+   CPU/RSS 相对 C 的 ratio 只是 JSON 中可选的参考属性，不参与基线对比、汇总或排序。
    新版本的零 GC 状态直接嵌在 obs 报告（`native.zero_gc` / `summary.zero_gc`，由
    `native.gc.steady` 派生），不额外跑基准、也不再单独上传 zero-gc 资产；缺少 GC 读数的
    用例记 `n/a`，不计入零 GC 状态变化或稳态分配合计。旧版本没有 obs 报告时保留兼容路径：
    从 programs 的 `gc` 派生并上传独立的 zero-gc 资产。
-   说明按同 job A/B 的 CPU/RSS、产物字节与 native 稳态分配统计回退/改善，不调用
-   `bench/run.sh --check` 用仅作参考的 `vs_c` 指标判定；旧版本没有二进制存档时只展示参考指标、
-   不计入回退。顶部只列 |变化| > 10% 的项（稳态分配另要求 |Δ| ≥ 4096 B），同一指标内按绝对
-   变化量降序（回退 / 改善分列）与零 GC 状态切换，稳态分配同时给出持平/增加/减少项数、合计与
-   最大单项；完整数据和口径说明折叠在 `<details>` 中；绝对耗时留在 JSON 资产。
+   说明按同 job A/B 的 CPU/RSS、产物字节与 native 稳态分配统计回退/改善，不用 `vs_c` 判定；
+   旧版本没有二进制存档时不做 A/B 对比、不回退到参考指标。顶部只列 |变化| > 10% 的项
+   （稳态分配另要求 |Δ| ≥ 4096 B），同一指标内按绝对变化量降序（回退 / 改善合并为紧凑表）与
+   零 GC 状态切换，新增基准单列为「新增」不算跳过；稳态分配同时给出持平/增加/减少项数、合计与
+   最大单项。完整数据按用例一行折叠在 `<details>` 中（产物、CPU/RSS A/B、零 GC/稳态分配），
+   口径说明单独折叠；绝对耗时留在 JSON 资产。
    基线失败不影响已发布 Release；基线任务不占用发布时长。仓库关闭了 immutable releases 以支持
    发布后补挂资产；已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release
    `perf-baselines`，这些版本的 Release 说明仍会更新并链接到该存储。

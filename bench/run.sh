@@ -29,16 +29,14 @@
 #     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。
 #   * native 进程由入口自带栈运行（默认 1 MiB 初始虚拟、按需增长，独立于 `ulimit -s`）；`stack_policy`
 #     记进 JSON。
-#   * 对照列：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、CPU、RSS
-#     三套比值；没有 C 对照的用例只记录绝对值。
+#   * 对照列（可选属性）：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、
+#     CPU、RSS 三套比值，仅记录在 JSON 作为参考，不参与发布基线对比；没有 C 对照的用例只记录绝对值。
 #   * 另记最终二进制 `artifact.binary_bytes`、构建
 #     `build{codegen_ms,codegen_cpu_ms,codegen_rss_kb,toolchain_ms,toolchain_cpu_ms,
 #     toolchain_rss_kb}`（二进制由 flake 固定工具链生成，大小跨机器可比；耗时/RSS 只同机
 #     可比，负载波动时看 CPU）。
 #   * 基线是上一版发布的读数（`readings-<version>-…`，见 bench/lib/readings.sh 的解析顺序）；
 #     `--check` 只比本次实际跑的 benchmark，并报告 `new` / `missing`。
-#   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
-#     绝对毫秒只报告。
 #   * A/B（发布基线口径）：`--save-binaries DIR` 存档本版编译的 native 产物和清单
 #     （每例 source_hash + sha256）；`--ab-dir DIR` 读上一版存档，source_hash 相同时与
 #     本版产物在同一 job 内交错采样，输出 `ab` 块（当前/上一版 CPU、RSS、paired ratio）。
@@ -50,10 +48,6 @@ THRESHOLD=20
 FAIL_THRESHOLD=50
 ARTIFACT_THRESHOLD=20
 STRICT=0
-RATIO_ONLY=0
-# ratio-only 下 CPU ratio 的 FAIL 阈值：CPU 时间随频率 / 宿主负载整体漂移，小项尤其不稳，
-# 硬门只收灾难级回退（2×）；RSS 与产物尺寸仍用普通阈值。
-RATIO_CPU_FAIL_THRESHOLD=200
 LIST=0
 JSON_OUT=""
 BASELINE=""
@@ -104,10 +98,8 @@ options:
   --baseline FILE        基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
   --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:native；可重复，也可用 $VUNA_ACCEPT）
-  --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
   --save-binaries DIR    存档本版编译的 native 产物与 manifest.json（供下一版同 job A/B）
   --ab-dir DIR           上一版 `--save-binaries` 目录：源码哈希一致时同 job 交错 A/B
-  --ratio-cpu-fail-threshold N  ratio-only 下 CPU ratio 的 FAIL 阈值（默认 200）
   --threshold N          WARN 阈值，百分比（默认 20）
   --fail-threshold N     FAIL 阈值，百分比（默认 50；超过即 exit 1）
   --artifact-threshold N 产物字节数 WARN 阈值，百分比（默认 20；0 关闭）
@@ -309,19 +301,6 @@ while [ $# -gt 0 ]; do
       CHECK=1
       shift
       ;;
-    --ratio-only)
-      RATIO_ONLY=1
-      shift
-      ;;
-    --ratio-cpu-fail-threshold)
-      [ $# -ge 2 ] || die "--ratio-cpu-fail-threshold needs a value"
-      RATIO_CPU_FAIL_THRESHOLD=$2
-      shift 2
-      ;;
-    --ratio-cpu-fail-threshold=*)
-      RATIO_CPU_FAIL_THRESHOLD=${1#*=}
-      shift
-      ;;
     --threshold)
       [ $# -ge 2 ] || die "--threshold needs a value"
       THRESHOLD=$2
@@ -372,8 +351,6 @@ case $TIMEOUT_MAX_MS in '' | *[!0-9]*) die "--timeout-max-ms must be a non-negat
 case $PROBE_TIMEOUT_MS in '' | *[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
 case $OBS_LEVEL in '' | *[!0-9]*) die "--obs-level must be a non-negative integer" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
-case $RATIO_CPU_FAIL_THRESHOLD in '' | *[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
-[ "$RATIO_CPU_FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--ratio-cpu-fail-threshold must be >= --threshold"
 
 REPO=$PWD
 [ -d "$REPO/bench/programs" ] || die "run from the repo root (bench/programs not found)"
@@ -1577,20 +1554,6 @@ print_artifact_table() {
   done
 }
 
-# 从基线读一个 ratio：kind = wall|cpu|rss。
-baseline_ratio() { # name target kind
-  local name=$1 target=$2 kind=$3 field v
-  case $kind in
-    wall) field=vs_c ;;
-    cpu) field=cpu_vs_c ;;
-    rss) field=rss_vs_c ;;
-    *) return 0 ;;
-  esac
-  v=$(jq -r --arg n "$name" --arg t "$target" --arg f "$field" \
-    '.benchmarks[$n].ratios[$t][$f] // empty' "$BASELINE")
-  printf '%s' "$v"
-}
-
 baseline_abs() { # name target kind(wall|cpu|rss)
   local field=median_ms
   case ${3:-wall} in
@@ -1618,17 +1581,6 @@ judge_delta() { # cur base threshold fail
   }'
 }
 
-# ratio-only：CPU ratio 在测量太小时不判。rusage 只有微秒级、进程启动占大头。
-# 下限：当前与 C 的 CPU 都 >= 2ms。
-cpu_ratio_skip() { # name target
-  local cur=${CPU["$1:$2"]:-0}
-  local ref=${CPU["$1:c_ref"]:-0}
-  awk -v c="$cur" -v r="$ref" 'BEGIN {
-    if (c + 0 < 2 || r + 0 < 2) exit 0
-    exit 1
-  }'
-}
-
 compare_baseline() {
   command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop -c bash bench/run.sh)"
   local base_compiler base_arch base_nproc base_load
@@ -1636,24 +1588,18 @@ compare_baseline() {
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")
   base_load=$(jq -r '.meta.loadavg // "unknown"' "$BASELINE")
-  local same_machine=0 same_host=0
-  [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && same_host=1
-  if [ "$RATIO_ONLY" = 0 ] && [ "$same_host" = 1 ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
+  local same_machine=0
+  if [ "$base_arch" = "$ARCH" ] && [ "$base_nproc" = "$NPROC" ] && [ "$base_compiler" = "$VUNA_VERSION" ]; then
     same_machine=1
   fi
   note ""
   note "== 对比基线 =="
   note "baseline: $BASELINE（$(readings_note_source "$BASELINE_SOURCE")）"
-  if [ "$RATIO_ONLY" = 1 ]; then
-    note "ratio-only（--ratio-only）：判 vs_c CPU / RSS 与产物尺寸；墙钟与绝对毫秒只报告（RSS ratio 在 arch/nproc 不一致时也只报告）"
-  elif [ "$same_machine" = 0 ]; then
-    note "跨口径基线（arch=$base_arch nproc=$base_nproc compiler=$base_compiler；当前 $ARCH/$NPROC/$VUNA_VERSION）：只比 ratio，软告警"
+  if [ "$same_machine" = 0 ]; then
+    note "跨口径基线（arch=$base_arch nproc=$base_nproc compiler=$base_compiler；当前 $ARCH/$NPROC/$VUNA_VERSION）：只比产物尺寸，绝对值仅报告（C 比值不参与比较）"
   fi
   note "loadavg: 基线 $base_load / 当前 $LOADAVG（wall 与 RSS 读数都受宿主负载影响）"
   note "threshold: WARN ${THRESHOLD}% / FAIL ${FAIL_THRESHOLD}% / artifact ${ARTIFACT_THRESHOLD}%"
-  if [ "$RATIO_ONLY" = 1 ]; then
-    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；<2ms 的小项只报告）"
-  fi
   printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' benchmark backend metric cur base delta result
   local warns=0 fails=0 ok=0 news=0 missing=0 accepts=0 name t cur basev delta verdict metric
   for name in "${ORDER[@]}"; do
@@ -1662,46 +1608,8 @@ compare_baseline() {
         printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" wall "-" "-" "-" "skipped(${SKIP["$name:$t"]})"
         continue
       fi
-      # 有 C 对照的用例先比三个 ratio。
-      local metric cur label basev curabs unit
-      if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
-        for metric in wall cpu rss; do
-          case $metric in
-            wall) cur=${C_RATIO["$name:$t"]} ;;
-            cpu) cur=${CPU_C_RATIO["$name:$t"]} ;;
-            rss) cur=${RSS_C_RATIO["$name:$t"]} ;;
-          esac
-          label=$metric
-          basev=$(baseline_ratio "$name" "$t" "$label")
-          if [ -z "$basev" ]; then
-            printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "-" "-" "new"
-            news=$((news + 1))
-            continue
-          fi
-          local ratio_fail=$FAIL_THRESHOLD
-          if [ "$RATIO_ONLY" = 1 ] && [ "$metric" = cpu ]; then ratio_fail=$RATIO_CPU_FAIL_THRESHOLD; fi
-          read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$ratio_fail")"
-          if [ "$same_machine" = 1 ] && [ -n "$(baseline_abs "$name" "$t" "$metric")" ]; then
-            verdict=info
-          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = rss ] && [ "$same_host" = 0 ]; then
-            # 跨机器（arch/nproc 不同）的 RSS ratio 只报告：V8 堆与 ru_maxrss 随宿主规格变化，
-            # 本机 16 核重标的基线在 4 核 CI 上会给出 50%+ 假阳性；产物字节仍是严格判据。
-            verdict=info
-          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = wall ]; then
-            # 墙钟在共享 runner 上受宿主负载影响；ratio-only 只判 CPU / RSS / 产物尺寸。
-            verdict=info
-          elif [ "$RATIO_ONLY" = 1 ] && [ "$metric" = cpu ] && cpu_ratio_skip "$name" "$t"; then
-            # 小项不判：见 cpu_ratio_skip 的下限。
-            verdict=info
-          fi
-          if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
-            if readings_accepted "$name" "$t"; then verdict=accepted; fi
-          fi
-          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; ok) ok=$((ok + 1)) ;; esac
-          printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$label" "${cur}x" "${basev}x" "${delta}%" "$verdict"
-        done
-      fi
-      # 同机器时再比三个指标的绝对值（ratio 会归一化掉整体变慢）。
+      local metric cur basev curabs unit
+      # 同机器时再比三个指标的绝对值；C 比值不参与比较。
       if [ "$same_machine" = 1 ]; then
         for metric in wall cpu rss; do
           case $metric in
