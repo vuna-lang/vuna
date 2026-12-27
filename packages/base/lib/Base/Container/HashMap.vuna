@@ -10,8 +10,10 @@
 -- base 模块不自动注入 Prelude，`==` / `+` / `-` 的方法名与实例需要显式 import。
 
 import Base.Container.ArrayOps
+import Base.Container.MutDynArray as MutDynArray
 import Base.Data.Bits
 import Base.Data.List
+import Base.Effect.St
 -- | 内部：HAMT 节点（构造器不导出）。
 export data Hamt k v : Type where
   -- | 空节点。
@@ -29,6 +31,8 @@ export data HashMap k v : Type where
   HashMapSmall : List (k, v) -> Int -> HashMap k v
   -- | HAMT 根 + 计数字段。
   HashMapTrie : Hamt k v -> Int -> HashMap k v
+  -- | 批量构建的扁平桶表：桶数组 + 掩码（容量 - 1）+ 条目数。
+  HashMapBuckets : Array (List (k, v)) -> Int -> Int -> HashMap k v
 metric size
 
 -- | 空映射（不要求键约束，供语义容器构造空值）。
@@ -262,6 +266,119 @@ _trieFromListGo ((k, v) :: rest) root n =
     HamtNil => _trieFromListGo rest root n
     root2 => _trieFromListGo rest root2 (n + 1)
 
+-- | 内部：把唯一键条目批量插入成 HAMT 根（桶表转回持久表示时用）。
+_trieRootFromListGo : Eq k, Hashable k => List (k, v) -> Hamt k v -> Hamt k v
+_trieRootFromListGo [] root = root
+_trieRootFromListGo ((k, v) :: rest) root =
+  _trieRootFromListGo rest (_insertAtNew 0 13 (hash k) k v root)
+
+_trieRootFromList : Eq k, Hashable k => List (k, v) -> Hamt k v
+_trieRootFromList entries = _trieRootFromListGo entries HamtNil
+
+-- | 内部：批量构建桶表的容量（2 的幂，至少 32，负载因子 <= 1/2）。
+_bucketCapGo : Int -> Int -> Int -> Int
+_bucketCapGo fuel cap n =
+  if fuel <= 0 then
+    cap
+  else if cap >= 2 * n then
+    cap
+  else
+    _bucketCapGo (fuel - 1) (2 * cap) n
+
+_bucketCapOf : Int -> Int
+_bucketCapOf n = _bucketCapGo 24 32 n
+
+-- | 内部：预填 `n` 个空桶。
+_fillBuckets : {s : Type} -> {k : Type} -> {v : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Int
+_fillBuckets buckets n =
+  if n <= 0 then
+    0
+  else
+    let
+      _ = MutDynArray.push buckets ([] : List (k, v))
+    in _fillBuckets buckets (n - 1)
+
+-- | 内部：转成不可变数组（只复制已用前缀）。
+_bucketsFreeze : {s : Type} -> {a : Type} -> MutDynArray.MutDynArray s a ->{st s} Array a
+_bucketsFreeze buckets = @vuna@prim_dynToArraySt (MutDynArray.raw buckets)
+
+-- | 内部：在可变桶表中插入一个条目；已存在时保持原值（首个优先）。
+_bucketAddFirst : Eq k, Hashable k => {s : Type} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
+_bucketAddFirst key value buckets mask =
+  let
+    idx = natFromInt (band (hash key) mask)
+    bucket = MutDynArray.get buckets idx
+  in if _bucketHas key bucket then
+       False
+     else
+       let
+         _ = MutDynArray.set buckets idx ((key, value) :: bucket)
+       in True
+
+-- | 内部：在可变桶表中插入一个条目；已存在时覆盖原值（后者优先）。
+_bucketAddLast : Eq k, Hashable k => {s : Type} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
+_bucketAddLast key value buckets mask =
+  let
+    idx = natFromInt (band (hash key) mask)
+    bucket = MutDynArray.get buckets idx
+  in case _bucketPut key value bucket of
+       (added, bucket2) =>
+         let
+           _ = MutDynArray.set buckets idx bucket2
+         in added
+
+_insertBucketEntriesFirst : Eq k, Hashable k => {s : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
+_insertBucketEntriesFirst buckets mask [] = 0
+_insertBucketEntriesFirst buckets mask ((key, value) :: rest) =
+  let
+    added = _bucketAddFirst key value buckets mask
+  in (if added then 1 else 0) + _insertBucketEntriesFirst buckets mask rest
+
+_insertBucketEntriesLast : Eq k, Hashable k => {s : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
+_insertBucketEntriesLast buckets mask [] = 0
+_insertBucketEntriesLast buckets mask ((key, value) :: rest) =
+  let
+    added = _bucketAddLast key value buckets mask
+  in (if added then 1 else 0) + _insertBucketEntriesLast buckets mask rest
+
+_fromListBucketsFirst : Eq k, Hashable k => List (k, v) -> HashMap k v
+_fromListBucketsFirst entries =
+  let
+    n = natToInt (length entries)
+    cap = _bucketCapOf n
+    mask = cap - 1
+  in MutDynArray.withMutDynArrayPure (\buckets =>
+       let
+         _ = _fillBuckets buckets cap
+         count = _insertBucketEntriesFirst buckets mask entries
+       in HashMapBuckets (_bucketsFreeze buckets) mask count)
+
+_fromListBucketsLast : Eq k, Hashable k => List (k, v) -> HashMap k v
+_fromListBucketsLast entries =
+  let
+    n = natToInt (length entries)
+    cap = _bucketCapOf n
+    mask = cap - 1
+  in MutDynArray.withMutDynArrayPure (\buckets =>
+       let
+         _ = _fillBuckets buckets cap
+         count = _insertBucketEntriesLast buckets mask entries
+       in HashMapBuckets (_bucketsFreeze buckets) mask count)
+
+-- | 内部：桶表 → 条目列表（仅在更新桶表时转回持久 HAMT）。
+_bucketsEntries : Array (List (k, v)) -> List (k, v)
+_bucketsEntries buckets =
+  Base.Container.ArrayOps.foldr (\bucket, acc => Base.Data.List.append bucket acc) [] buckets
+
+_bucketsToTrie : Eq k, Hashable k => HashMap k v -> HashMap k v
+_bucketsToTrie (HashMapBuckets buckets _ n) = HashMapTrie (_trieRootFromList (_bucketsEntries buckets)) n
+_bucketsToTrie other = other
+
+_bucketsGet : Array (List (k, v)) -> Int -> Int -> List (k, v)
+_bucketsGet buckets mask h =
+  Base.Container.ArrayOps.get buckets (natFromInt (band h mask))
+
+
 -- | 内部：替换已存在键的值（调用方保证键存在）；不分配 `(Bool, node)` 返回元组。
 _replaceBottom : Eq k => k -> v -> Hamt k v -> Hamt k v
 _replaceBottom key v node =
@@ -303,7 +420,12 @@ insert key v (HashMapSmall xs n) =
   case _bucketPut key v xs of
     (False, xs2) => HashMapSmall xs2 n
     (True, xs2) => if n < _smallLimit then HashMapSmall xs2 (n + 1) else _trieFromList xs2
-insert key v (HashMapTrie root n) =
+insert key v (HashMapTrie root n) = insertTrie key v root n
+insert key v (HashMapBuckets buckets _ n) =
+  insertTrie key v (_trieRootFromList (_bucketsEntries buckets)) n
+
+insertTrie : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> HashMap k v
+insertTrie key v root n =
   let
     h = hash key
   in case _lookupAt 0 13 h key root of
@@ -320,7 +442,15 @@ insertIfAbsent key v (HashMapSmall xs n) =
     HashMapSmall ((key, v) :: xs) (n + 1)
   else
     _trieFromList ((key, v) :: xs)
-insertIfAbsent key v (HashMapTrie root n) =
+insertIfAbsent key v (HashMapTrie root n) = insertIfAbsentTrie key v root n
+insertIfAbsent key v m@(HashMapBuckets buckets mask n) =
+  if _bucketHas key (_bucketsGet buckets mask (hash key)) then
+    m
+  else
+    insertIfAbsentTrie key v (_trieRootFromList (_bucketsEntries buckets)) n
+
+insertIfAbsentTrie : Eq k, Hashable k => k -> v -> Hamt k v -> Int -> HashMap k v
+insertIfAbsentTrie key v root n =
   case _insertAtNew 0 13 (hash key) key v root of
     HamtNil => HashMapTrie root n
     root2 => HashMapTrie root2 (n + 1)
@@ -360,6 +490,8 @@ _lookupAt shift fuel h key (HamtFull kids) =
 export lookup : Eq k, Hashable k => k -> HashMap k v -> Maybe v
 lookup key (HashMapSmall xs _) = _bucketLookup key xs
 lookup key (HashMapTrie root _) = _lookupAt 0 13 (hash key) key root
+lookup key (HashMapBuckets buckets mask _) =
+  _bucketLookup key (_bucketsGet buckets mask (hash key))
 
 -- | 内部：bottom 里的布尔成员判定；不构造 `Just`，也不搬运值。
 _memberBottom : Eq k => k -> Hamt k v -> Bool
@@ -395,6 +527,8 @@ _memberAt shift fuel h key (HamtFull kids) =
 export member : Eq k, Hashable k => k -> HashMap k v -> Bool
 member key (HashMapSmall xs _) = _bucketHas key xs
 member key (HashMapTrie root _) = _memberAt 0 13 (hash key) key root
+member key (HashMapBuckets buckets mask _) =
+  _bucketHas key (_bucketsGet buckets mask (hash key))
 
 -- | 内部：分支只剩一个桶时直接收回桶；桶查找不依赖层级，安全。
 _collapseKids : Int -> Array (Hamt k v) -> Hamt k v
@@ -546,7 +680,15 @@ remove key (HashMapSmall xs n) =
   case _bucketRemove key xs of
     (False, _) => HashMapSmall xs n
     (True, xs2) => HashMapSmall xs2 (n - 1)
-remove key (HashMapTrie root n) =
+remove key (HashMapTrie root n) = removeTrie key root n
+remove key m@(HashMapBuckets buckets mask n) =
+  if _bucketHas key (_bucketsGet buckets mask (hash key)) then
+    removeTrie key (_trieRootFromList (_bucketsEntries buckets)) n
+  else
+    m
+
+removeTrie : Eq k, Hashable k => k -> Hamt k v -> Int -> HashMap k v
+removeTrie key root n =
   if n <= 0 then
     HashMapTrie root n
   else
@@ -562,13 +704,33 @@ remove key (HashMapTrie root n) =
 
 -- | 批量插入 `Pair` 列表：**后面的条目覆盖前面的**（与 `fromList` 的优先顺序相反）。
 export insertAll : Eq k, Hashable k => List (k, v) -> HashMap k v -> HashMap k v
-insertAll [] t = t
-insertAll ((k, v) :: rest) t = insertAll rest (insert k v t)
+insertAll entries t =
+  case t of
+    HashMapSmall [] _ => fromListLast entries
+    _ => insertAllGo entries t
+
+insertAllGo : Eq k, Hashable k => List (k, v) -> HashMap k v -> HashMap k v
+insertAllGo [] t = t
+insertAllGo ((k, v) :: rest) t = insertAllGo rest (insert k v t)
+
+fromListSmall : Eq k, Hashable k => List (k, v) -> HashMap k v
+fromListSmall [] = HashMapSmall [] 0
+fromListSmall ((k, v) :: rest) = insert k v (fromListSmall rest)
+
+fromListLast : Eq k, Hashable k => List (k, v) -> HashMap k v
+fromListLast entries =
+  if natToInt (length entries) <= _smallLimit then
+    fromListSmall (reverse entries)
+  else
+    _fromListBucketsLast entries
 
 -- | 从 `Pair` 列表构造：**前面的条目优先**（先递归 rest，再插头部），与 [Base.Container.HashMap.insertAll] 的「后者覆盖前者」相反。
 export fromList : Eq k, Hashable k => List (k, v) -> HashMap k v
-fromList [] = HashMapSmall [] 0
-fromList ((k, v) :: rest) = insert k v (fromList rest)
+fromList entries =
+  if natToInt (length entries) <= _smallLimit then
+    fromListSmall entries
+  else
+    _fromListBucketsFirst entries
 
 -- | 名字集合的成员判定表：每个名字映射到 True。
 export ofNames : List String -> HashMap String Bool
@@ -594,6 +756,8 @@ _toListAcc fuel (HamtBranch _ kids) acc =
 export toList : HashMap k v -> List (k, v)
 toList (HashMapSmall xs _) = xs
 toList (HashMapTrie root _) = _toListAcc 13 root []
+toList (HashMapBuckets buckets _ _) =
+  Base.Container.ArrayOps.foldr (\bucket, acc => Base.Data.List.foldr (\p, a => p :: a) acc bucket) [] buckets
 
 -- | 直接从节点折叠，不先物化 List。
 _foldlHamt : (b -> (k, v) -> b) -> b -> Int -> Hamt k v -> b
@@ -628,16 +792,21 @@ _foldrHamt f acc fuel (HamtBranch _ kids) =
 export foldl : (b -> (k, v) -> b) -> b -> HashMap k v -> b
 foldl f acc (HashMapSmall xs _) = Base.Data.List.foldl f acc xs
 foldl f acc (HashMapTrie root _) = _foldlHamt f acc 13 root
+foldl f acc (HashMapBuckets buckets _ _) =
+  Base.Container.ArrayOps.foldl (\a, bucket => Base.Data.List.foldl f a bucket) acc buckets
 
 -- | 从右到左折叠键值对；直接遍历节点，不先 `toList`。
 export foldr : ((k, v) -> b -> b) -> b -> HashMap k v -> b
 foldr f acc (HashMapSmall xs _) = Base.Data.List.foldr f acc xs
 foldr f acc (HashMapTrie root _) = _foldrHamt f acc 13 root
+foldr f acc (HashMapBuckets buckets _ _) =
+  Base.Container.ArrayOps.foldr (\bucket, a => Base.Data.List.foldr f a bucket) acc buckets
 
 -- | 键的个数（`Nat`，计数字段 O(1)）。
 export size : HashMap k v -> Nat
 size (HashMapSmall _ n) = natFromInt n
 size (HashMapTrie _ n) = natFromInt n
+size (HashMapBuckets _ _ n) = natFromInt n
 
 -- 经 `toList` 展示（构造器不导出；fragment 序展开，不保证插入序）。
 instance Show k, Show v => Show (HashMap k v) where

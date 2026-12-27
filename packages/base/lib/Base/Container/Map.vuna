@@ -55,7 +55,8 @@ foldr f acc (MkMap h) = HashMap.foldr (\p, acc2 => f (secondOf p) acc2) acc h
 
 -- | 从键值对的可折叠容器构造；同键以前面的条目为准，O(n)。
 export fromFoldable : Eq k, Hashable k, Foldable t => t (k, v) -> Map k v
-fromFoldable xs = fold (\p, m => insert (firstOf p) (secondOf p) m) empty xs
+fromFoldable xs =
+  MkMap (HashMap.fromList (fold (\p, acc => p :: acc) [] xs))
 
 -- | 按哈希枚举顺序展开键值条目。
 export entries : Map k v -> Sequence (k, v)
