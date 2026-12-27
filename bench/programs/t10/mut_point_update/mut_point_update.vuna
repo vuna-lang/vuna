@@ -1,0 +1,26 @@
+-- Mut Point 原地更新：一次 Mut.new 后在循环中读取字段视图并原地写回 x += 1、y += 2。
+
+import Base.Container.Mut as Mut
+
+record Point where
+  x : Int
+  y : Int
+
+bump : Mut.Mut Point -> Int -> Mut.Mut Point
+bump m k =
+  if k <= 0 then
+    m
+  else
+    let
+      p = Mut.read m
+      m1 = Mut.setWordAt m 0 (p.x + 1)
+      m2 = Mut.setWordAt m1 8 (p.y + 2)
+    in bump m2 (k - 1)
+
+main : Int
+main =
+  let
+    m0 = Mut.new (Point 0 0)
+    m = bump m0 500000
+    p = Mut.read m
+  in p.x * 1000000 + p.y
