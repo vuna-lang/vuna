@@ -1505,6 +1505,133 @@ ctorLinearName ec c =
     Just ctor => dataLinearName ec (dtCtorFamily ctor)
     Nothing => False
 
+-- 仿射 / owned 类型判定（结构保守）：隐藏 `@vuna@Mut` 头与包着它的透明 newtype。
+-- newtype 的字段类型头若仍是仿射类型，则该 newtype 也是仿射类型。
+termHeadGlobal : Term -> Maybe String
+termHeadGlobal t =
+  let
+    p = flattenTermApp t
+  in case firstOf p of
+       TGlobal g => Just g
+       _ => Nothing
+
+dataAffineName : Int -> Ec -> String -> Bool
+dataAffineName fuel ec g =
+  if fuel <= 0 then
+    False
+  else if g == mutTypeName then
+    True
+  else
+    case dtDataLookupEc ec g of
+      Just d =>
+        if dtDataLinear d then
+          False
+        else
+          case d.dtDataShape of
+            DtDataNewtype cs =>
+              case cs of
+                [c] =>
+                  let
+                    n = length (dtCtorTelescope c)
+                  in if n <= 0 then
+                       False
+                     else
+                       case ctorFieldDomainTerm c (n - 1) of
+                         Just dom =>
+                           case termHeadGlobal dom of
+                             Just h => if h == g then False else dataAffineName (fuel - 1) ec h
+                             Nothing => False
+                         Nothing => False
+                _ => False
+            _ => False
+      Nothing => False
+
+export isAffineType : Ec -> Value -> Bool
+isAffineType ec v = isAffineTypeFuel 64 ec v
+
+isAffineTypeFuel : Int -> Ec -> Value -> Bool
+isAffineTypeFuel fuel ec v =
+  if fuel <= 0 then
+    False
+  else
+    case forceVal ec v of
+      VNeutral n =>
+        case n of
+          NGlobal g sp => dataAffineName (fuel - 1) ec g || anyAffineVals (fuel - 1) ec (spineValues sp)
+          NVar _name _lvl _sp => False
+      VCon c args => ctorAffineName (fuel - 1) ec c || anyAffineVals (fuel - 1) ec args
+      VType _ => False
+      VPi@{ .. } => False
+      VLam@{ .. } => False
+      VMeta _ _ => False
+      VApp _ _ _ => False
+      VCase _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
+      VProjAt _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+anyAffineVals : Int -> Ec -> List Value -> Bool
+anyAffineVals fuel ec [] = False
+anyAffineVals fuel ec (v :: rest) = isAffineTypeFuel fuel ec v || anyAffineVals fuel ec rest
+
+ctorAffineName : Int -> Ec -> String -> Bool
+ctorAffineName fuel ec c =
+  case dtCtorLookupEc ec c of
+    Just ctor => dataAffineName fuel ec (dtCtorFamily ctor)
+    Nothing => False
+
+affineHeadAllowed : Ec -> String -> Bool
+affineHeadAllowed ec g =
+  g == mutTypeName || dataAffineName 64 ec g || dataLinearName ec g
+
+-- | 非仿射类型构造子带仿射实参（`List (Mut a)`）：返回该构造子名。
+export affineContainmentOf : Ec -> Value -> Maybe String
+affineContainmentOf ec v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        NGlobal g sp =>
+          if affineHeadAllowed ec g then
+            Nothing
+          else
+            case firstAffineValue 64 ec (spineValues sp) of
+              Just _ => Just g
+              Nothing => Nothing
+        _ => Nothing
+    _ => Nothing
+
+firstAffineValue : Int -> Ec -> List Value -> Maybe Value
+firstAffineValue fuel ec [] = Nothing
+firstAffineValue fuel ec (v :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else if isAffineTypeFuel (fuel - 1) ec v then
+    Just v
+  else
+    firstAffineValue (fuel - 1) ec rest
+
+-- | 顶层签名里任一 binder 域或最终余域出现「非仿射构造子带仿射实参」。
+export affineContainmentInType : Ec -> Value -> Maybe String
+affineContainmentInType ec v = affineContainmentInTypeFuel 64 ec v
+
+affineContainmentInTypeFuel : Int -> Ec -> Value -> Maybe String
+affineContainmentInTypeFuel fuel ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VPi@{ name, dom, clo, .. } =>
+        case affineContainmentOf ec dom of
+          Just head => Just head
+          Nothing => affineContainmentInTypeFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name 0 []
+      _ => affineContainmentOf ec v
+
 -- | 非线性类型构造子带线性实参（`List Token` / `() ->{r} Token`）：返回该构造子名。
 -- `Pi` 与声明为 `linear` 的族豁免。
 export linearContainmentOf : Ec -> Value -> Maybe String
@@ -1548,24 +1675,37 @@ containmentInTypeFuel fuel ec v =
           Nothing => containmentInTypeFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name 0 []
       _ => linearContainmentOf ec v
 
--- Pi 域若线性，binder 必须是 1；否则保留声明量。
+-- Pi 域若线性，binder 必须是 1；若仿射，默认至多一次（可显式 1/0）。
 export rigForLinearDomain : Ec -> Span -> String -> Rig -> Value -> Check Rig
 rigForLinearDomain ec sp name rig dom =
   case linearContainmentOf ec dom of
     Just head => tcErr1 sp (LinearInNonLinearType head) head
     Nothing =>
-      if isLinearType ec dom then
-        case rig of
-          Rig1 => OkC Rig1
-          _ => tcErr1 sp (LinearValueNeedsLinearBinder name) name
-      else
-        OkC rig
+      case affineContainmentOf ec dom of
+        Just head => tcErr1 sp (AffineInNonAffineType head) head
+        Nothing =>
+          if isLinearType ec dom then
+            case rig of
+              Rig1 => OkC Rig1
+              _ => tcErr1 sp (LinearValueNeedsLinearBinder name) name
+          else if isAffineType ec dom then
+            case rig of
+              RigOmega => tcErr1 sp (AffineValueNeedsAffineBinder name) name
+              _ => OkC rig
+          else
+            OkC rig
 
 -- case 分支字段：线性域强制 1（构造侧已经检查过；这里防御手写的不安全值）。
 
--- let 绑定：线性值必须按 1 绑定；其余默认 ω。
+-- let 绑定：线性值按 1，仿射值按至多一次，其余默认 ω。
 export rigOfLinearValue : Ec -> Value -> Rig
-rigOfLinearValue ec dom = if isLinearType ec dom then Rig1 else RigOmega
+rigOfLinearValue ec dom =
+  if isLinearType ec dom then
+    Rig1
+  else if isAffineType ec dom then
+    RigAtMost1
+  else
+    RigOmega
 
 -- 外层 context 是否含线性类型（决定是否需要对 λ body 做捕获扫描）。
 export ctxHasLinear : Ec -> Ctx -> Bool
@@ -1580,7 +1720,9 @@ ctxHasLinearStep ec ctx acc item =
   in if found then
       (i, True)
     else
-      (i + 1, isLinearType ec (varTypeValue (ecLangOf ec) ctx i (secondOf item)))
+      let
+        ty = varTypeValue (ecLangOf ec) ctx i (secondOf item)
+      in (i + 1, isLinearType ec ty || isAffineType ec ty)
 
 -- λ body 是否引用了外层（非本 λ binder）的线性值。ctx 传当前 binder 已入栈的上下文；
 -- 变量 index 与 ctx 的对应：depth 个内层 binder 之后，i > depth 才指向 ctx。
@@ -1591,7 +1733,10 @@ outerScan : Ec -> Ctx -> Int -> Term -> Bool
 outerScan ec ctx depth (TVar name i _) =
   if i > depth then
     case BindingEnv.itemAt (i - depth) ctx.ctxItems of
-      Just (n, ty) => isLinearType ec (varTypeValue (ecLangOf ec) ctx (i - depth) ty)
+      Just (n, ty) =>
+        let
+          v = varTypeValue (ecLangOf ec) ctx (i - depth) ty
+        in isLinearType ec v || isAffineType ec v
       Nothing => False
   else
     False
