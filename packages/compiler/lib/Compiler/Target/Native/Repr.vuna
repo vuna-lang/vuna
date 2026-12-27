@@ -13,6 +13,7 @@
 import Base
 import Base.Data.List as List
 import Compiler.Ir.Model
+import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.Repr as IrRepr
 
@@ -55,7 +56,11 @@ nClsOfKind Kinds.KSymbol = NClsSymbol
 
 -- | 运行时类型 → 槽分类。判据在 `Ir.Kinds`；这里只负责 native 的那一层映射。
 export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
-nKindOfTy decls mty = nClsOfKind (Kinds.irKindOfTy decls mty)
+nKindOfTy decls mty = nKindOfTyIn (Family.irDeclIndexOf decls) mty
+
+-- | 索引版 `nKindOfTy`：热点复用声明索引。
+export nKindOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> NCls
+nKindOfTyIn declIdx mty = nClsOfKind (Kinds.irKindOfTyIn declIdx mty)
 
 -- ---------------------------------------------------------------
 -- 运行时符号 → 分类
@@ -80,16 +85,20 @@ nLookupEnv b (p :: rest) = if nBinderEq b (firstOf p) then Just (secondOf p) els
 --     `nRtCls`）。
 --   其余形状一律以 `Ir.Kinds` 为准（`env` 不传给共享判据：`IrVar` 已被上面拦截）。
 export nValueCls : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
-nValueCls decls defs env (IrVar b) =
+nValueCls decls defs env ir = nValueClsIn (Family.irDeclIndexOf decls) defs env ir
+
+-- | 索引版 `nValueCls`。
+export nValueClsIn : Family.IrDeclIndex -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
+nValueClsIn decls defs env (IrVar b) =
   case b.irBinderTy of
-    Just ty => Just $ nKindOfTy decls $ Just ty
+    Just ty => Just $ nKindOfTyIn decls $ Just ty
     Nothing =>
       case nLookupEnv b env of
         Just cls => Just cls
         Nothing => Just NClsMissing
-nValueCls decls defs env (IrRt _) = Just NClsStatic
-nValueCls decls defs env ir =
-  case Kinds.irKindOfValue decls defs [] ir of
+nValueClsIn decls defs env (IrRt _) = Just NClsStatic
+nValueClsIn decls defs env ir =
+  case Kinds.irKindOfValueIn decls defs [] ir of
     Just k => Just (nClsOfKind k)
     Nothing => Nothing
 
