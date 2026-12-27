@@ -5963,6 +5963,8 @@ record UnitGenCtx where
   ugFloats : List (String, List (Int, String))
   ugAllocSet : NameSet.NameSet
   ugFams : List IrTyDecl
+  -- | `ugFams` 的名字索引（整程序建一次，所有模块共享）。
+  ugFamEnv : FamEnv
   -- | 调试构建：发射 `ILoc` 位置标记。
   ugDebug : Bool
   -- | 类型声明表的摘要（整程序一次）。
@@ -6001,7 +6003,7 @@ genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines
 runUnit : UnitGenCtx -> String -> List IrDef -> List (List (Int, Int, Int)) -> String -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> Bool -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
 runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes cacheable =
   nbind
-    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet (famEnvOf ctx.ugFams) ctx.ugDestSet [] facts ctx.ugDebug ds [] [])
+    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet ctx.ugFamEnv ctx.ugDestSet [] facts ctx.ugDebug ds [] [])
     (
       \p =>
         let
@@ -7622,7 +7624,8 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
         defDigestTbl = NameIndex.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) NameIndex.empty
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
+        famEnv = famEnvOf tyDecls
+        unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls famEnv debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>
