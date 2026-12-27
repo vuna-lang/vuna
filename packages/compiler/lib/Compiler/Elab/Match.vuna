@@ -389,7 +389,11 @@ ctorColumn ln table clauses pos restParams fbSp fuel =
 familyOfCtor : List (String, Bool, List (String, Int)) -> String -> Maybe (Bool, List (String, Int))
 familyOfCtor [] ctor = Nothing
 familyOfCtor ((famName, judged, entries) :: rest) ctor =
-  if NameSet.member ctor (NameSet.fromFoldable (map firstOf entries)) then Just (judged, entries) else familyOfCtor rest ctor
+  if hasCtorNamed ctor entries then Just (judged, entries) else familyOfCtor rest ctor
+
+hasCtorNamed : String -> List (String, Int) -> Bool
+hasCtorNamed _ [] = False
+hasCtorNamed ctor ((name, _) :: rest) = if name == ctor then True else hasCtorNamed ctor rest
 
 familyOfHead : LangNames -> List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
 familyOfHead ln table h =
@@ -412,15 +416,16 @@ overloadFamily ln table h =
         Just e =>
           case e of
             (_nm, _j, ctors) =>
-              if anyIn (NameSet.fromFoldable (map firstOf ctors)) targets then
+              if anyCtorInTargets ctors targets then
                 Just ctors
               else
                 uniqueTargetFamily table targets
         Nothing => uniqueTargetFamily table targets
 
-anyIn : NameSet.NameSet -> List String -> Bool
-anyIn _ [] = False
-anyIn names (t :: rest) = if NameSet.member t names then True else anyIn names rest
+anyCtorInTargets : List (String, Int) -> List String -> Bool
+anyCtorInTargets _ [] = False
+anyCtorInTargets ctors (t :: rest) =
+  if hasCtorNamed t ctors then True else anyCtorInTargets ctors rest
 
 uniqueTargetFamily : List (String, Bool, List (String, Int)) -> List String -> Maybe (List (String, Int))
 uniqueTargetFamily table targets = uniqueTargetFamilyGo table targets Nothing
