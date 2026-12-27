@@ -13,7 +13,7 @@
 --   * `TPHole`：插值洞，存**洞内 token 列表**（由 `lexHoleTokens` 原位词法得到，
 --     位置仍是绝对源码位置）——parser 直接拿这段 token 解析成表达式，无需二次词法。
 -- 洞内注释（`--` / `{- -}`）随洞 token 一起被 `skipTrivia` 跳过：插值洞里的注释
--- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/reference/language/syntax.md。
+-- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/language.md。
 
 import Base
 import Base.Data.Bits as Bits
@@ -374,7 +374,7 @@ commentSpanOf startP endP =
 -- 两者的「空白 / `--` / `{-` 判定」同源，但注释扫描是两份实现：token 路径的
 -- `skipLineComment` / `skipBlockComment` 只推位置、零分配（`skipBlockComment` 因此
 -- 自己写了深度计数）；把 token 路径改成返回 `Pair`（收集注释）实测让大文件
--- `vuna.parse.lex` 慢约 20%，不值（见 performance.md §6.1）。
+-- `vuna.parse.lex` 慢约 20%，不值（见 bench/README.md）。
 -- 字符串/模板里的 `--` 不算注释这条规则只有一份：两条路径都走 `lexOneToken` /
 -- `scanTemplateText`，不再有独立的注释扫描器。
 -- fuel 按字符/注释段递减（所有扫描器都不回传 fuel：主循环与各扫描器各自持有一个

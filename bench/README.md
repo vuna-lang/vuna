@@ -50,12 +50,12 @@
   `ns_per_op = median_ms * 1e6 / N` 与 `cpu_ns_per_op`，同一项在不同后端、不同规模之间
   就有了可比的单位；没有声明则显示 `-`。
 
-读数与解读见 [performance.md](../docs/tooling.md)。
+读数与解读见 [tooling.md](../docs/tooling.md) 与 [process.md](../docs/process.md) 的性能基线流程。
 
 - 每项先 `--warmup` 次预热，再跑 `--runs` 个样本：墙钟与 CPU 取**中位数**，峰值 RSS 取
   **最大值**；每个样本都同时产三个指标。GC 分配/回收与编译器 counter 在单独的 `--obs`
   观测趟采集，不混入生产计时样本。
-- native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/compiler.md) §3），
+- native 只有**直接饱和尾调用**复用栈帧（[compiler.md](../docs/compiler.md)「作用域、分配规划与运行时」），
   非尾深递归吃入口自带栈：`_start` 默认 mmap 1 MiB 初始虚拟栈（`VUNA_NATIVE_STACK_MIB`
   只设初始容量），低水位时按需搬迁增长（上限 128 MiB），与 `ulimit -s` 无关，JSON
   `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS（未触碰的虚拟部分不提交、

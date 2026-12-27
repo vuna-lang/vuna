@@ -1,6 +1,6 @@
 -- native 后端的**文本日志运行时**（`@vuna@log@on` / `@vuna@log@emit` 的真实现）。
 --
--- 口径见 `docs/reference/tooling/logging.md`：
+-- 口径见 `docs/tooling.md`：
 --   * `VUNA_LOG` 阈值（`off`/`none`/`error`/`warn`/`info`/`debug`/`trace` 或整数，
 --     缺省 `warn`；空串与未知值回落 `warn`）；
 --   * `VUNA_LOG_SCOPE` 逗号分隔的模式（无 `.` 的原始前缀 / 有 `.` 的点边界前缀 /

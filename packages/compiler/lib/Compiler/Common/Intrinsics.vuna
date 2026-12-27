@@ -365,7 +365,7 @@ export effSigFnName : String
 effSigFnName = "Prelude.Vuna__sigFn"
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
--- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
+-- （见 docs/language.md）。隐藏 intrinsic：只供精化器引用，
 -- 不对用户源码可见；求值期由 `IntrinsicOp.OpIdentity` 归约成参数本身。
 export primEraseName : String
 primEraseName = "prim_erase"
@@ -397,12 +397,12 @@ stScopePureName = "@vuna@scope@stPure"
 --   * `assert cond "msg" x`：debug-only；失败走 failwith（main 钩子渲染），release
 --     构建由 `Loader.Resolve` 拒绝；
 --   * `todo "msg"`：debug-only 的未实现占位，语义同 assert(False, msg)。
--- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/tooling/logging.md`）。
+-- 用户面调试输出统一走内置宏 `log!`（见 `docs/tooling.md`）。
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
 -- 文本日志（`log!`）隐藏原语
 -- ---------------------------------------------------------------
--- 规范见 `docs/reference/tooling/logging.md`。`log!` 只由 `Loader.Expand` 展开时引用：名字以
+-- 规范见 `docs/tooling.md`。`log!` 只由 `Loader.Expand` 展开时引用：名字以
 -- `@vuna@` 开头 ⇒ `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名、`Compiler.Core.Eval` 归约成
 -- 静默、`Ir.Runtime` 契约与两个后端的实现表对齐。
 --
@@ -968,7 +968,7 @@ entriesConsName ln = classItemName ln LiFromEntriesConsName
 
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/内建名单；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
--- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。
+-- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/compiler.md）。
 baseIntrinsics : List Intrinsic
 -- 效果原语（`prim_*` 名；内部运行时与标准效应实现使用）。
 -- 精化器合成的比较/相等特化名（内部：不对用户源码可见）。
@@ -983,7 +983,7 @@ baseIntrinsics : List Intrinsic
 -- `prim_fail` 抛 Failure（报告器把它渲染成 "vuna: runtime error: ..."）。`@vuna@prim_eff_eprint`
 -- 供工具链的 stderr 报告使用；`prim_fail` 供工具链的 fuel 耗尽路径使用。
 -- 内部 cast（`visible = False`）：只由精化器插入，runtime 是恒等（不产生操作）；
--- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
+-- 运行时位置的不透明擦除依赖值靠它进出（见 docs/language.md）。
 -- 运行时续延：一次性 effect handler，由编译器内部运行时使用。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
