@@ -125,7 +125,13 @@ ityToTermEnv ln env IUnit = TGlobal (unitTypeName ln)
 ityToTermEnv ln env IRow = TGlobal (effRowFamilyName ln)
 ityToTermEnv ln env (IArrow@{ name, implicit, kind, row, dom, cod }) =
   let
-    rig = if implicit then Rig0 else RigOmega
+    rig =
+      if implicit then
+        Rig0
+      else
+        case dom of
+          IMut _ => RigAtMost1
+          _ => RigOmega
     domTerm =
       case kind of
         BBValue => ityToTermEnv ln env dom

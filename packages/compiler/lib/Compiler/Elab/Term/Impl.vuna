@@ -1665,6 +1665,7 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                 domVal = evalCtx (ecLangOf ec) ctx domTerm
                 isTypeDom = isTypeDomain (ecLangOf ec) domVal
                 isLinDom = isLinearType ec domVal
+                isAffDom = isAffineType ec domVal
                 ctx2 = ctxBind name domTerm ctx
                 badQty =
                   case qty of
@@ -1681,7 +1682,18 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                 tcErr1 sp (LinearTypeNeedsOne name) name
               else
                 let
-                  piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
+                  piRig =
+                    if isLinDom then
+                      Rig1
+                    else if implicit then
+                      implicitBinderRig ec domVal
+                    else if isAffDom then
+                      case qty of
+                        Just Q0 => Rig0
+                        Just Q1 => Rig1
+                        _ => RigAtMost1
+                    else
+                      rigOfQty False isTypeDom qty
                 in case rowExpr of
                      Nothing =>
                        Compiler.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ec1 cod) (

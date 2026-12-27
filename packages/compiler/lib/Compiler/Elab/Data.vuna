@@ -26,22 +26,26 @@ import Compiler.Frontend.Name
 --
 -- `gl` 与 `famKind` 由 `elabCtors` 按族算一次再传下来：它们只依赖本族精化开始时的
 -- `globals` / `ec`，而 `elabCtor` 不会改写 `ecGlobalsTbl`，因此同族构造子共用同一份。
--- | 非线性族的 rig-1 字段会被用量检查当成一次性承诺，但族值本身可复制 ⇒ 拒绝。
+-- | 非线性族的 rig-1 / affine 字段会被用量检查当成一次性承诺，但族值本身可复制 ⇒ 拒绝。
 -- 跳过族参数（`arity` 个），检查后面的字段 binder。
-checkFieldLinearity : Bool -> String -> Span -> Ec -> Int -> Term -> Check Int
-checkFieldLinearity famLin fam sp ec remaining ty =
+checkFieldLinearity : Bool -> Bool -> String -> Span -> Ec -> Int -> Term -> Check Int
+checkFieldLinearity famLin famAffine fam sp ec remaining ty =
   if remaining > 0 then
     case ty of
-      TPi@{ cod, .. } => checkFieldLinearity famLin fam sp ec (remaining - 1) cod
+      TPi@{ cod, .. } => checkFieldLinearity famLin famAffine fam sp ec (remaining - 1) cod
       _ => OkC 0
   else
     case ty of
       TPi@{ name, rig, cod, .. } =>
         case rig of
-          Rig1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
-          RigAtMost1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
-          Rig0 => checkFieldLinearity famLin fam sp ec 0 cod
-          RigOmega => checkFieldLinearity famLin fam sp ec 0 cod
+          Rig1 => if famLin then checkFieldLinearity famLin famAffine fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
+          RigAtMost1 =>
+            if famLin || famAffine then
+              checkFieldLinearity famLin famAffine fam sp ec 0 cod
+            else
+              tcErr2 sp (AffineFieldNeedsAffineFamily name fam) name fam
+          Rig0 => checkFieldLinearity famLin famAffine fam sp ec 0 cod
+          RigOmega => checkFieldLinearity famLin famAffine fam sp ec 0 cod
       _ => OkC 0
 
 ctorFieldGroupCount : Expr -> Int
@@ -102,8 +106,8 @@ prepCtorTypeForElab cname sp ty labels =
                  tcErr1 sp (CtorFieldGroupMixed cname) cname
                else OkC expanded
 
-export elabCtor : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
-elabCtor gl famKind fam arity famLin famLevel ec c =
+export elabCtor : List (String, Term) -> Term -> String -> Int -> Bool -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
+elabCtor gl famKind fam arity famLin famAffine famLevel ec c =
   case c of
     Ctor cname tyExpr _arityHint labels csp =>
       Compiler.Common.Check.bind (prepCtorTypeForElab cname (nodeRefSpan csp) tyExpr labels) (
@@ -120,12 +124,12 @@ elabCtor gl famKind fam arity famLin famLevel ec c =
                       let
                         tyTerm = zonkTerm ec1 0 tyTerm0
                       in case resultSpine (dropParams tyTerm) of
-                        (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Compiler.Common.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Compiler.Common.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm labels (Just (nodeRefSpan csp)), ec1)))
+                        (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Compiler.Common.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Compiler.Common.Check.bind (checkFieldLinearity famLin famAffine fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm labels (Just (nodeRefSpan csp)), ec1)))
               )
         )
 
-export elabCtors : List (String, Term) -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
-elabCtors globals fam arity famLin famLevel ec ctors =
+export elabCtors : List (String, Term) -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
+elabCtors globals fam arity famLin famAffine famLevel ec ctors =
   let
     -- 同族构造子共用：`gl` 是 globals + 索引表，`famKind` 是族 kind。
     -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
@@ -134,17 +138,17 @@ elabCtors globals fam arity famLin famLevel ec ctors =
       case globalLookup fam globals of
         Just k => k
         Nothing => TType levelZero
-  in elabCtorsGo gl famKind fam arity famLin famLevel ec ctors
+  in elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec ctors
 
 -- | `elabCtors` 的逐构造子循环（`gl` / `famKind` 已按族算好）。
-elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
-elabCtorsGo gl famKind fam arity famLin famLevel ec [] = OkC ([], ec)
-elabCtorsGo gl famKind fam arity famLin famLevel ec (c :: rest) =
-  Compiler.Common.Check.bind (elabCtor gl famKind fam arity famLin famLevel ec c) (
+elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
+elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec [] = OkC ([], ec)
+elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec (c :: rest) =
+  Compiler.Common.Check.bind (elabCtor gl famKind fam arity famLin famAffine famLevel ec c) (
       \p =>
         case p of
           (dc, ec1) =>
-            Compiler.Common.Check.bind (elabCtorsGo gl famKind fam arity famLin famLevel ec1 rest) (
+            Compiler.Common.Check.bind (elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec1 rest) (
                 \q =>
                   case q of
                     (dcs, ec2) => OkC ((::) dc dcs, ec2)
@@ -473,7 +477,7 @@ elabDataBodies decls heads globals ec acc =
                       in if viaField && not (dataIsNewtype dataKind) then
                         tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyNewtype
                       else
-                        Compiler.Common.Check.bind (elabCtors globals dname arity lin famLevel ec ctors) (
+                        Compiler.Common.Check.bind (elabCtors globals dname arity lin (dataIsNewtype dataKind) famLevel ec ctors) (
                             \q =>
                               case q of
                                 (dctors, ec2) =>
@@ -504,7 +508,7 @@ elabDataBodies decls heads globals ec acc =
                             (nodeRefSpan dsp2)
                         ctorAst = Ctor dname ctorExpr (length fields) Nothing dsp2
                       in Compiler.Common.Check.bind
-                        (elabCtors globals dname arity lin famLevel ec [ctorAst])
+                        (elabCtors globals dname arity lin False famLevel ec [ctorAst])
                         (
                           \q =>
                             case q of
