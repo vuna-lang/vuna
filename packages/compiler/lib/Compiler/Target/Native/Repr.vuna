@@ -56,7 +56,7 @@ nClsOfKind Kinds.KSymbol = NClsSymbol
 
 -- | 运行时类型 → 槽分类。判据在 `Ir.Kinds`；这里只负责 native 的那一层映射。
 export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
-nKindOfTy decls mty = nKindOfTyIn (Family.irDeclIndexOf decls) mty
+nKindOfTy decls mty = nClsOfKind (Kinds.irKindOfTy decls mty)
 
 -- | 索引版 `nKindOfTy`：热点复用调用方已建的声明索引。
 export nKindOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> NCls
@@ -85,22 +85,35 @@ nLookupEnv b (p :: rest) = if nBinderEq b (firstOf p) then Just (secondOf p) els
 --     `nRtCls`）。
 --   其余形状一律以 `Ir.Kinds` 为准（`env` 不传给共享判据：`IrVar` 已被上面拦截）。
 export nValueCls : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
-nValueCls decls defs env ir = nValueClsIn (Family.irDeclIndexOf decls) defs env ir
+nValueCls decls defs env ir =
+  nValueClsUsing
+    (\mty => nKindOfTy decls mty)
+    (\x => Kinds.irKindOfValue decls defs [] x)
+    env
+    ir
 
--- | 索引版 `nValueCls`。
-export nValueClsIn : Family.IrDeclIndex -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
-nValueClsIn decls defs env (IrVar b) =
+nValueClsUsing : (Maybe IrTy -> NCls) -> (Ir -> Maybe Kinds.IrKind) -> List (IrBinder, NCls) -> Ir -> Maybe NCls
+nValueClsUsing kindOfTy kindOfValue env (IrVar b) =
   case b.irBinderTy of
-    Just ty => Just $ nKindOfTyIn decls $ Just ty
+    Just ty => Just $ kindOfTy $ Just ty
     Nothing =>
       case nLookupEnv b env of
         Just cls => Just cls
         Nothing => Just NClsMissing
-nValueClsIn decls defs env (IrRt _) = Just NClsStatic
-nValueClsIn decls defs env ir =
-  case Kinds.irKindOfValueIn decls defs [] ir of
+nValueClsUsing kindOfTy kindOfValue env (IrRt _) = Just NClsStatic
+nValueClsUsing kindOfTy kindOfValue env ir =
+  case kindOfValue ir of
     Just k => Just (nClsOfKind k)
     Nothing => Nothing
+
+-- | 索引版 `nValueCls`。
+export nValueClsIn : Family.IrDeclIndex -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
+nValueClsIn declIdx defs env ir =
+  nValueClsUsing
+    (\mty => nKindOfTyIn declIdx mty)
+    (\x => Kinds.irKindOfValueIn declIdx defs [] x)
+    env
+    ir
 
 -- ---------------------------------------------------------------
 -- 报告（native 槽分类口径）

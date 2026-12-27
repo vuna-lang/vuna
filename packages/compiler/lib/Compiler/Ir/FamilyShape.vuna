@@ -180,4 +180,21 @@ irListShapeOfIndex (Just lf) decls =
 
 -- | 从 `IrListFam` + 类型声明提取 List 形状（线性兼容入口）。
 export irListShapeOf : Maybe IrListFam -> List IrTyDecl -> Maybe IrListShape
-irListShapeOf lf decls = irListShapeOfIndex lf (irDeclIndexOf decls)
+irListShapeOf Nothing _ = Nothing
+irListShapeOf (Just lf) decls =
+  let
+    family = irListFamilyOf lf
+    nilName = irListNilOf lf
+    consName = irListConsOf lf
+  in case irDeclOf family decls of
+    Nothing => Nothing
+    Just d =>
+      case irCtorTagIn (irDeclCtorsOf d) nilName of
+        Nothing => Nothing
+        Just nilTag =>
+          case irCtorTagIn (irDeclCtorsOf d) consName of
+            Nothing => Nothing
+            Just consTag =>
+              case irCtorArityIn (irDeclCtorsOf d) consName of
+                Nothing => Nothing
+                Just consN => Just (IrListShape family nilTag consTag consN)
