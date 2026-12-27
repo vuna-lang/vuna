@@ -29,7 +29,6 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import qualified Compiler.Common.NameIndex as NameIndex
-import qualified Compiler.Common.IntIndex as IntIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Codec
 import Compiler.Ir.Sym
@@ -169,19 +168,24 @@ record DefGen where
   dgStatics : List NativeClosure
   dgSlots : Int
 
+-- | 代码生成共享的类型声明视图：原始列表 + 一次性名字索引。
+record FamEnv where
+  feDecls : List IrTyDecl
+  feIdx : Layout.IrDeclIndex
+
+famEnvOf : List IrTyDecl -> FamEnv
+famEnvOf fams = FamEnv fams (Layout.irDeclIndexOf fams)
+
 record FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
   -- | 本模块的浮点字面量池（binary64 bits → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
   fgFloats : List (Int, String)
   fgSlots : List (IrBinder, Slot)
-  -- | `fgSlots` 的 binder id → 槽索引；作用域切换时与列表一起保存 / 恢复。
-  fgSlotTbl : IntIndex.IntIndex Slot
   -- | 本函数的栈帧：槽数、槽类、来参区间、保存寄存器与 xmm 常驻槽。发射只往这个
   --   值里追加，封帧之后后段 pass、栈图与 `nfFrame` 都从这里读。
   fgFrame : Frame
   fgFams : List IrTyDecl
-  -- | `fgFams` 的名字索引（每个程序建一次，代码生成查声明不再线性扫）。
   fgFamIdx : Layout.IrDeclIndex
   fgNextLabel : Int
   -- | 本次生成中遇到的闭包函数（每个 `IrLam` 值一个），最后并入 `npFuncs`。
@@ -302,9 +306,6 @@ lookupBinder _ [] = Nothing
 lookupBinder b (p :: rest) =
   if binderEq b (firstOf p) then Just (secondOf p) else lookupBinder b rest
 
-lookupBinderIn : IntIndex.IntIndex Slot -> IrBinder -> Maybe Slot
-lookupBinderIn tbl b = IntIndex.lookup b.irBinderId tbl
-
 stripIrCasts : Ir -> Ir
 stripIrCasts (IrCast _ _ inner) = stripIrCasts inner
 stripIrCasts ir = ir
@@ -314,11 +315,11 @@ scalarSlotOf : FGen -> Ir -> Maybe Slot
 scalarSlotOf st ir =
   case stripIrCasts ir of
     IrVar b =>
-      if IntSet.member b.irBinderId st.fgScalarMrefs then lookupBinderIn st.fgSlotTbl b else Nothing
+      if IntSet.member b.irBinderId st.fgScalarMrefs then lookupBinder b st.fgSlots else Nothing
     _ => Nothing
 
 pushBinder : IrBinder -> Slot -> FGen -> FGen
-pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots, fgSlotTbl = IntIndex.insert b.irBinderId slot st.fgSlotTbl }
+pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots }
 
 -- ---------------------------------------------------------------
 -- 槽 kind（GC 栈图的输入）
@@ -511,8 +512,8 @@ isErasedBinder : IrBinder -> Bool
 isErasedBinder b = b.irBinderErased
 
 -- | 结束一个 binder 作用域：只恢复 binder 表；slot/label 计数器不回退（槽不复用）。
-restoreBinderScope : FGen -> FGen -> FGen
-restoreBinderScope st oldSt = { st | fgSlots = oldSt.fgSlots, fgSlotTbl = oldSt.fgSlotTbl }
+restoreBinderScope : FGen -> List (IrBinder, Slot) -> FGen
+restoreBinderScope st slots = { st | fgSlots = slots }
 
 runtimeBinders : List IrBinder -> List IrBinder
 runtimeBinders bs = filter (\b => not (isErasedBinder b)) bs
@@ -749,7 +750,7 @@ directArgOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just $ OpMem $ slotMem slot
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
@@ -1652,7 +1653,7 @@ atomToReg st r (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))]
       Nothing => Nothing
 atomToReg _ r (IrInt n) = Just [(IOp (IMov (OpReg r) (OpImm n)))]
@@ -1728,7 +1729,7 @@ floatTree st (x :: rest) ir =
   case ir of
     IrCast _ _ inner => floatTree st (x :: rest) inner
     IrVar b =>
-      case lookupBinderIn st.fgSlotTbl b of
+      case lookupBinder b st.fgSlots of
         Just slot =>
           if isFloatBindBinder st b then
             Just (x, floatSlotRead st x slot, rest)
@@ -2079,7 +2080,7 @@ genScalarIntoCore _ st pool (IrInt n) =
     r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpImm n)))], rest)
     [] => Nothing
 genScalarIntoCore _ st pool (IrVar b) =
-  case lookupBinderIn st.fgSlotTbl b of
+  case lookupBinder b st.fgSlots of
     Just slot =>
       case pool of
         r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))], rest)
@@ -2759,7 +2760,7 @@ atomOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just $ OpMem $ slotMem slot
       Nothing => Nothing
 atomOperand _ _ = Nothing
@@ -2768,7 +2769,7 @@ atomOperand _ _ = Nothing
 floatAtomToXmm : FGen -> Int -> Ir -> Maybe (List Instr)
 floatAtomToXmm st x (IrCast _ _ inner) = floatAtomToXmm st x inner
 floatAtomToXmm st x (IrVar b) =
-  case lookupBinderIn st.fgSlotTbl b of
+  case lookupBinder b st.fgSlots of
     Just slot =>
       if isFloatBindBinder st b then
         Just (floatSlotRead st x slot)
@@ -2804,7 +2805,7 @@ floatAtomToPtr st r (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))]
       Nothing => Nothing
 floatAtomToPtr st r (IrFloatLit bits) =
@@ -3161,13 +3162,13 @@ nativeHeapCandidate name arity hasFloat body =
     members = ([(name, arity)] : List (String, Int))
   in arity > 0 && not hasFloat && heapGroupShape (64 + 16 * irSize body) [name] members body && heapGroupNonTailGo (64 + 16 * irSize body) [name] members True body
 
-binderFloatFams : List IrTyDecl -> IrBinder -> Bool
+binderFloatFams : FamEnv -> IrBinder -> Bool
 binderFloatFams fams b =
-  case Kinds.irKindOfTy fams b.irBinderTy of
+  case Kinds.irKindOfTyIn fams.feIdx b.irBinderTy of
     Kinds.KFloat => True
     _ => False
 
-heapDefBadFloat : List IrTyDecl -> IrDef -> Bool
+heapDefBadFloat : FamEnv -> IrDef -> Bool
 heapDefBadFloat fams d =
   let
     rbs = runtimeBinders (irDefParams d)
@@ -3203,7 +3204,7 @@ anyDefOk : (IrDef -> Bool) -> List IrDef -> Bool
 anyDefOk _ [] = False
 anyDefOk pred (d :: rest) = pred d || anyDefOk pred rest
 
-heapGroupPlanOf : NameIndex.NameIndex IrDef -> List IrTyDecl -> List String -> Maybe HeapGroupPlan
+heapGroupPlanOf : NameIndex.NameIndex IrDef -> FamEnv -> List String -> Maybe HeapGroupPlan
 heapGroupPlanOf tbl fams names =
   if length names <= 1 then
     Nothing
@@ -3219,13 +3220,13 @@ heapGroupPlanOf tbl fams names =
           nonTailOk = anyDefOk (heapDefNonTailOk names members) ds
         in if aritiesOk && noFloat && shapeOk && nonTailOk then Just (HeapGroupPlan members Nothing) else Nothing
 
-heapPlanOne : NameIndex.NameIndex IrDef -> List IrTyDecl -> List String -> List HeapGroupPlan
+heapPlanOne : NameIndex.NameIndex IrDef -> FamEnv -> List String -> List HeapGroupPlan
 heapPlanOne tbl fams g =
   case heapGroupPlanOf tbl fams g of
     Nothing => []
     Just p => [p]
 
-heapGroupPlansOf : NameIndex.NameIndex IrDef -> List IrTyDecl -> List IrDef -> List HeapGroupPlan
+heapGroupPlansOf : NameIndex.NameIndex IrDef -> FamEnv -> List IrDef -> List HeapGroupPlan
 heapGroupPlansOf tbl fams defs =
   let
     names = map irDefName defs
@@ -3704,14 +3705,13 @@ genStackDynNew fuel st requestedCap =
 record SlotScopeMark where
   ssmSlots : Nat
   ssmBinders : List (IrBinder, Slot)
-  ssmBinderTbl : IntIndex.IntIndex Slot
 
 markSlotScope : FGen -> SlotScopeMark
-markSlotScope st = SlotScopeMark st.fgFrame.frNext st.fgSlots st.fgSlotTbl
+markSlotScope st = SlotScopeMark st.fgFrame.frNext st.fgSlots
 
 restoreSlotScope : FGen -> SlotScopeMark -> FGen
 restoreSlotScope st m =
-  { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders, fgSlotTbl = m.ssmBinderTbl }
+  { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders }
 
 -- | 含栈 `MutDynArray` 分配的 `st` 作用域：进入时保存局部 region 检查点，退出时恢复。
 --   作用域体按非尾位置生成，避免尾调用跳过 leave；结果先落到槽里，leave 不触发 GC。
@@ -3775,7 +3775,7 @@ genExprCore fuel st isTail ir =
   else
     case ir of
       IrVar b =>
-        case lookupBinderIn st.fgSlotTbl b of
+        case lookupBinder b st.fgSlots of
           Just slot => if isFloatBindBinder st b then NOk (boxFloatSlot st slot, st) else NOk (loadSlot slot, st)
           Nothing => internal "unbound runtime binder in native codegen"
       IrGlobal name =>
@@ -3835,7 +3835,7 @@ genExprCore fuel st isTail ir =
                       \q =>
                         let
                           outSt = { (secondOf q) | fgRanges = st.fgRanges, fgScalarMrefs = st.fgScalarMrefs }
-                        in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1)
+                        in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1.fgSlots)
                     )
                 _ => unsupported "native target: let with more than one runtime binder is not supported yet"
           )
@@ -4002,7 +4002,7 @@ genLamApp fuel st isTail bs args body =
           let
             (pInstrs, slots, st2) = p
             st1 = bindLamArgs st2 bs args slots
-          in nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st))
+          in nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
       )
 
 -- | 把已求值到槽的形参绑定进作用域：槽 kind 与「已知被调用者」都跟过来。
@@ -4374,7 +4374,7 @@ genLamValue fuel st isTail place bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] IntIndex.empty (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4890,7 +4890,7 @@ genArm fuel st isTail sc alt =
         let
           slotP = freshSlot st
           slot = firstOf slotP
-        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st))
+        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
       _ => internal "case arm has more than one runtime binder"
 
 -- | 变体分派：纯枚举立即数直接读 slot；其余从对象头取 tag。
@@ -5035,7 +5035,7 @@ genVariantArm fuel st isTail sc alt =
   else
     nbind
       (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedVariantFieldsStart $ runtimeBinders $ irAltBindersOf alt)
-      (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st)))
+      (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 bindFields : Ir -> FGen -> Slot -> Int -> List IrBinder -> NRes (List Instr, FGen)
 bindFields _ st _ _ [] = NOk ([], st)
@@ -5059,7 +5059,7 @@ genRecordAlts fuel st isTail sc alts =
       alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc Nothing alts
-          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st)))
+          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Slot -> Maybe Slot -> NRes (List Instr, FGen)
 genNatArm _ st _ Nothing _ _ _ = NOk ([], st)
@@ -5083,7 +5083,7 @@ genNatArm fuel st isTail (Just alt) mode srcSlot reuseSlot =
             slot = firstOf slotP
             st1 = secondOf slotP
             bindInstrs = if mode == "pred" then append (loadSlot srcSlot) [(IOp (IBin "sub" (OpImm 1)))] else loadSlot srcSlot
-          in nbind (genExprAt (fuel - 1) (pushBinderCls b slot NClsScalar st1) isTail (irAltBodyOf alt)) (\q => NOk (append bindInstrs (append (storeSlot slot) (firstOf q)), restoreBinderScope (secondOf q) st))
+          in nbind (genExprAt (fuel - 1) (pushBinderCls b slot NClsScalar st1) isTail (irAltBodyOf alt)) (\q => NOk (append bindInstrs (append (storeSlot slot) (firstOf q)), restoreBinderScope (secondOf q) st.fgSlots))
       _ => internal "Nat case arm has more than one runtime binder"
 
 hasNatBranch : Maybe IrAlt -> Maybe IrAlt -> Bool
@@ -5097,7 +5097,7 @@ natScrutSlot st (IrVar b) =
   if not $ isScalarCls $ binderCls st Nothing b then
     Nothing
   else
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just slot
       Nothing => Nothing
 natScrutSlot _ _ = Nothing
@@ -5107,7 +5107,7 @@ natScrutSlot _ _ = Nothing
 natPredSlot : FGen -> Ir -> Maybe Slot
 natPredSlot st (IrVar b) =
   if binderReadCount (binderIdOf b) st.fgReads == 1 then
-    case lookupBinderIn st.fgSlotTbl b of
+    case lookupBinder b st.fgSlots of
       Just slot => Just slot
       Nothing => Nothing
   else
@@ -5188,10 +5188,10 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
 bindArgs : Ir -> List IrBinder -> FGen -> NRes (List Instr, FGen)
 bindArgs body bs st = bindArgsGo body bs 0 st
 
-slotsOfBinders : List IrBinder -> IntIndex.IntIndex Slot -> List Slot
+slotsOfBinders : List IrBinder -> List (IrBinder, Slot) -> List Slot
 slotsOfBinders [] _ = []
 slotsOfBinders (b :: rest) slots =
-  case lookupBinderIn slots b of
+  case lookupBinder b slots of
     Just slot => slot :: slotsOfBinders rest slots
     Nothing => slotsOfBinders rest slots
 
@@ -5405,7 +5405,7 @@ genLoopBody fuel st inner name loopLabel =
 
 -- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
 --   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFuncVariant : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
+genDefFuncVariant : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
 genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM forceNative nameSuffix (d@(IrDef@{ name, arity, body = bodyDef, span, .. })) =
   let
     body = bodyDef.defExpr
@@ -5439,17 +5439,15 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         []) : List Instr)
     defLocInstrs = append defILoc ((if defLocLabel == "" then [] else setCurLocInstrs defLocLabel) : List Instr)
     outLabel = nativeFuncLabel name ++ nameSuffix
-    famIdx = Layout.irDeclIndexOf fams
     st0 =
       FGen
         defs
         pool
         fpool
         []
-        IntIndex.empty
         (noteReenter (NameSet.member name recSet) (emptyFrame room))
-        fams
-        famIdx
+        fams.feDecls
+        fams.feIdx
         nextLabel
         []
         modPath
@@ -5533,7 +5531,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
               loopP = freshLabel stB
               loopLabel = if useHeap then heapLoopLabel name else firstOf loopP
               stLP = secondOf loopP
-              paramSlots = slotsOfBinders rbs stB.fgSlotTbl
+              paramSlots = slotsOfBinders rbs stB.fgSlots
               ctxAlloc =
                 if useTmc then
                   let
@@ -5616,7 +5614,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
 heapNativeStackBytes : Int
 heapNativeStackBytes = 1048576
 
-dualHeapDef : List IrTyDecl -> IrDef -> Bool
+dualHeapDef : FamEnv -> IrDef -> Bool
 dualHeapDef fams d =
   let
     name = irDefName d
@@ -5626,7 +5624,7 @@ dualHeapDef fams d =
     Just b =>
       arity > 0 && not (heapDefBadFloat fams d) && not (nativeTmcCandidate name arity b) && nativeHeapCandidate name arity False b
 
-genDefFunc : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDefFunc : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDefFunc defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM d =
   genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM False "" d
 
@@ -5640,7 +5638,7 @@ nativeFuncsInsnCount (f :: rest) = listLengthI f.nfBody + nativeFuncsInsnCount r
 heapDualNativeInsnLimit : Int
 heapDualNativeInsnLimit = 200
 
-genDualDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDualDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDualDef defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM d =
   let
     name = irDefName d
@@ -5676,7 +5674,7 @@ genDualDef defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabe
                       (append heapDg.dgStatics nativeDg.dgStatics)
                       heapDg.dgSlots)
 
-genChosenDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genChosenDef : List IrDef -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genChosenDef defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM d =
   if dualHeapDef fams d then
     genDualDef defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabel pfacts debug heapGroupM d
@@ -5717,7 +5715,7 @@ splitGroupDefsGo names (d :: ds) facts chosen restD restF =
   else
     splitGroupDefsGo names ds restFacts chosen (d :: restD) (curF :: restF)
 
-probeGroupMaxSlots : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
+probeGroupMaxSlots : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
 probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams destSet debug probePlan chosen acc =
   case chosen of
     [] => NOk acc
@@ -5729,7 +5727,7 @@ probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams destSet d
             nextAcc = if dg.dgSlots > acc then dg.dgSlots else acc
           in probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams destSet debug probePlan rest nextAcc
 
-genGroupFinal : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
+genGroupFinal : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
 genGroupFinal _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _destSet _debug _plan [] labels funcs statAcc =
   NOk (funcs, labels, statAcc)
 genGroupFinal defTbl defIdx recSet all pools floats allocSet fams destSet debug plan ((d, f) :: rest) labels funcs statAcc =
@@ -5756,15 +5754,15 @@ genGroupFinal defTbl defIdx recSet all pools floats allocSet fams destSet debug 
         (append funcs dg.dgFuncs)
         (append dg.dgStatics statAcc)
 
-genDefs : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefs defTbl defIdx recSet all pools floats allocSet fams destSet labels pfacts debug defs acc statAcc =
   genDefsGo defTbl defIdx recSet all pools floats allocSet fams destSet labels pfacts debug (heapGroupPlansOf defTbl fams defs) defs acc statAcc
 
-genDefsGo : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGo : NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGo defTbl defIdx recSet all pools floats allocSet fams destSet labels pfacts debug plans defs acc statAcc =
   genDefsGoFuel (listLengthI defs + 1) defTbl defIdx recSet all pools floats allocSet fams destSet labels pfacts debug plans defs acc statAcc
 
-genDefsGoFuel : Int -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> List IrTyDecl -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGoFuel : Int -> NameIndex.NameIndex IrDef -> NameIndex.NameIndex Int -> NameSet.NameSet -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> NameSet.NameSet -> FamEnv -> NameSet.NameSet -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet labels pfacts debug plans defs acc statAcc =
   if fuel <= 0 then
     NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
@@ -6003,7 +6001,7 @@ genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines
 runUnit : UnitGenCtx -> String -> List IrDef -> List (List (Int, Int, Int)) -> String -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> Bool -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
 runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes cacheable =
   nbind
-    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet ctx.ugFams ctx.ugDestSet [] facts ctx.ugDebug ds [] [])
+    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet (famEnvOf ctx.ugFams) ctx.ugDestSet [] facts ctx.ugDebug ds [] [])
     (
       \p =>
         let
