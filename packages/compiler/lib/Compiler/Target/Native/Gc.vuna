@@ -260,7 +260,12 @@ fiberRegionScanILabel = "rt_fiber_region_scan_i"
 
 -- | 一个段表槽的字节数。
 export fiberSlotBytes : Int
-fiberSlotBytes = 120
+fiberSlotBytes = 128
+
+-- | 槽内 owned 容器作用域链头（`MutArray` / `MutDynArray` / `Arena` 的当前 fiber 链）。
+--   放在 128B 槽的尾部，随 fiber 挂起/恢复自然隔离。
+export fiberOwnedScopeHeadOff : Int
+fiberOwnedScopeHeadOff = 120
 
 -- | 槽内 `sp` 偏移（挂起时的保存栈指针）。
 export fiberSpOff : Int
@@ -887,14 +892,17 @@ gcRootScanOf GcRootCards =
 export gcRootScanAll : List Instr
 gcRootScanAll = concatMap (\s => rootScanInstrs (gcRootScanOf s)) allValues
 
--- | 显式扫描活跃 owned `Mut` block 的 pointer map：每个 block header 32 字节
+-- | 显式扫描活跃 owned block 的 pointer map：每个 block header 32 字节
 --   `[next][prev][magic][descriptor]`，payload 从 +32 起；描述符（模块 `.rodata`
---   字面量）`+8` 起依次是 `[payload_bytes][kind][ptr_count][offsets...]`。
+--   字面量）`+8` 起依次是 `[flat_size][root_offset][block_kind][ptr_count][offsets...]`，
+--   根布局树在 `descriptor + 8 + root_offset`。
+--   block_kind 0 = 普通 owned block（按 ptr_count 扫偏移）；1 = 数组数据块
+--   （payload `[count][elements...]`，按 count × stride 重复扫元素 pointer map）。
 gcScanMutBlocksFn : NativeFunc
 gcScanMutBlocksFn =
   rtFunc
     "gc_scan_mut_blocks"
-    64
+    128
     [
       (IOp (IMov (OpReg R10) (OpRip mutBlocksLabel))),
       (IOp (IMov (OpMem (rawSlot 0)) (OpReg R10))),
@@ -907,6 +915,10 @@ gcScanMutBlocksFn =
       (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 24)))),
       (IOp (IMov (OpMem (rawSlot 1)) (OpReg R11))),
       (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 24)))),
+      (IOp (ITest R11 R11)),
+      (IOp (IJcc "jnz" (rawLabel ".Lgc_mut_array"))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 32)))),
       (IOp (IMov (OpMem (rawSlot 4)) (OpReg R11))),
       (IOp (IBinReg "xor" Rax (OpReg Rax))),
       (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
@@ -918,7 +930,7 @@ gcScanMutBlocksFn =
       (IOp (IMov (OpReg R8) (OpReg R10))),
       (IOp (IBinReg "shl" R8 (OpImm 3))),
       (IOp (IBinReg "add" R11 (OpReg R8))),
-      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 32)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 40)))),
       (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))),
       (IOp (IBinReg "add" R9 (OpReg R11))),
       (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR9 0)))),
@@ -927,6 +939,56 @@ gcScanMutBlocksFn =
       (IOp (IBinReg "add" R10 (OpImm 1))),
       (IOp (IMov (OpMem (rawSlot 3)) (OpReg R10))),
       (IOp (IJmp (rawLabel ".Lgc_mut_ptr"))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_array"))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 0)))),
+      (IOp (IMov (OpMem (rawSlot 4)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR11 16)))),
+      (IOp (IBinReg "add" R11 (OpImm 8))),
+      (IOp (IBinReg "add" R11 (OpReg Rcx))),
+      (IOp (IMov (OpMem (rawSlot 6)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 8)))),
+      (IOp (IMov (OpMem (rawSlot 7)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "add" R11 (OpImm 8))),
+      (IOp (IMov (OpMem (rawSlot 8)) (OpReg R11))),
+      (IOp (IBinReg "xor" Rax (OpReg Rax))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_arr_elem"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (ICmp (OpReg R10) (OpMem (rawSlot 4)))),
+      (IOp (IJcc "jae" (rawLabel ".Lgc_mut_next"))),
+      (IOp (IBinReg "xor" Rax (OpReg Rax))),
+      (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_arr_ptr"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 5)))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 32)))),
+      (IOp (ICmp (OpReg R10) (OpReg R11))),
+      (IOp (IJcc "jae" (rawLabel ".Lgc_mut_arr_elem_next"))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg R8) (OpReg R10))),
+      (IOp (IBinReg "shl" R8 (OpImm 3))),
+      (IOp (IBinReg "add" R11 (OpReg R8))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 40)))),
+      (IOp (IMov (OpReg R9) (OpMem (rawSlot 8)))),
+      (IOp (IBinReg "add" R9 (OpReg R11))),
+      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR9 0)))),
+      ICall (nativeRtLabel "gc_try"),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 5)))),
+      (IOp (IBinReg "add" R10 (OpImm 1))),
+      (IOp (IMov (OpMem (rawSlot 5)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lgc_mut_arr_ptr"))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_arr_elem_next"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 8)))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 7)))),
+      (IOp (IBinReg "add" R10 (OpReg R11))),
+      (IOp (IMov (OpMem (rawSlot 8)) (OpReg R10))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (IBinReg "add" R10 (OpImm 1))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lgc_mut_arr_elem"))),
       (IOp (ILabel (rawLabel ".Lgc_mut_next"))),
       (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))),
       (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 0)))),
@@ -934,6 +996,7 @@ gcScanMutBlocksFn =
       (IOp (IJmp (rawLabel ".Lgc_mut_loop"))),
       (IOp (ILabel (rawLabel ".Lgc_mut_done")))
     ]
+
 -- | `gc_collect` 的前半：清零诊断帧、选 minor / full、把 caller-saved
 --   寄存器溢出到帧槽、记下本次栈跨度。
 gcCollectPreamble : List Instr

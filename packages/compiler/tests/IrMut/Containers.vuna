@@ -1,0 +1,170 @@
+import Base
+import Base.Container.Array
+import Base.Container.Arena as Arena
+import Base.Container.MutArray as MutArray
+import Base.Container.MutDynArray as MutDynArray
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+record Point where
+  px : Int
+  py : Int
+  label : String
+
+record Inner where
+  ix : Int
+  text : String
+
+record Outer where
+  inner : Inner
+  oy : Int
+
+data Choice : Type where
+  CA : Int -> Choice
+  CB : Choice
+  CC : Int -> String -> Choice
+
+makeLabel : Int -> String
+makeLabel n = "label-" ++ strFromInt n
+
+forceGc : Int
+forceGc =
+  let
+    a = Array.make 120000 0
+    b = Array.make 120000 1
+  in arrayLength a + arrayLength b
+
+mutArrayBasic : Bool
+mutArrayBasic =
+  MutArray.withMutArrayPure 8 (Outer (Inner 1 "first") 2) (\xs =>
+    let
+      _ = MutArray.set xs 3 (Outer (Inner 7 (makeLabel 7)) 9)
+      o = MutArray.get xs 3
+      first = MutArray.get xs 0
+      n = natToInt (MutArray.size xs)
+      all = MutArray.toList xs
+      count = natToInt (length all)
+    in o.inner.ix == 7 && o.inner.text == "label-7" && o.oy == 9 && first.inner.ix == 1 && n == 8 && count == 8)
+
+pushPoints : {s : Type} -> MutDynArray.MutDynArray s Point -> Int ->{st s} Unit
+pushPoints xs k =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = MutDynArray.push xs (Point k (k * 2) (makeLabel k))
+    in pushPoints xs (k - 1)
+
+updatePointAt : {s : Type} -> MutDynArray.MutDynArray s Point -> Nat ->{st s} Unit
+updatePointAt xs i =
+  let
+    p = MutDynArray.get xs i
+    _ = MutDynArray.set xs i { p | px = p.px + 10 }
+  in MkUnit
+
+mutDynGrowth : Bool
+mutDynGrowth =
+  MutDynArray.withMutDynArrayPure (\xs =>
+    let
+      _ = pushPoints xs 300
+      _ = updatePointAt xs (natFromInt 150)
+      _ = forceGc
+      n = natToInt (MutDynArray.size xs)
+      first = MutDynArray.get xs (natFromInt 0)
+      last = MutDynArray.get xs (natFromInt 299)
+      mid = MutDynArray.get xs (natFromInt 150)
+      arr = fromDynArray xs
+      arrLast = arrayGet arr 299
+      _ = MutDynArray.clear xs
+      n0 = natToInt (MutDynArray.size xs)
+    in n == 300
+        && first.px == 300
+        && first.label == "label-300"
+        && last.px == 1
+        && last.label == "label-1"
+        && mid.px == 160
+        && arrLast.px == 1
+        && n0 == 0)
+
+mutDynSum : Bool
+mutDynSum =
+  MutDynArray.withMutDynArrayPure (\xs =>
+    let
+      _ = MutDynArray.push xs (CC 1 "old")
+      _ = MutDynArray.push xs (CA 5)
+      _ = MutDynArray.push xs CB
+      _ = forceGc
+      _ = MutDynArray.set xs (natFromInt 0) (CC 2 (makeLabel 2))
+      _ = MutDynArray.set xs (natFromInt 1) CB
+      a = MutDynArray.get xs (natFromInt 0)
+      b = MutDynArray.get xs (natFromInt 1)
+      c = MutDynArray.get xs (natFromInt 2)
+      arr = fromDynArray xs
+      z = arrayGet arr (natFromInt 0)
+    in (case a of
+          CC n s => n == 2 && s == "label-2"
+          _ => False)
+        && (case b of
+          CB => True
+          _ => False)
+        && (case c of
+          CB => True
+          _ => False)
+        && (case z of
+          CC n s => n == 2 && s == "label-2"
+          _ => False))
+
+record Node where
+  value : Int
+  nlabel : String
+  nxt : Maybe (Arena.NodeId Node)
+
+buildNodes : {s : Type} -> Arena.Arena s Node -> Int -> Maybe (Arena.NodeId Node) ->{st s} Maybe (Arena.NodeId Node)
+buildNodes a k prev =
+  if k <= 0 then
+    prev
+  else
+    let
+      id = Arena.alloc a (Node k (makeLabel k) prev)
+    in buildNodes a (k - 1) (Just id)
+
+walkNodes : {s : Type} -> Arena.Arena s Node -> Int -> Arena.NodeId Node ->{st s} Int
+walkNodes a k id =
+  if k <= 0 then
+    0
+  else
+    let
+      node = Arena.get a id
+      rest = case node.nxt of
+        Just nid => if node.value <= 1 then 0 else walkNodes a (k - 1) nid
+        Nothing => 0
+    in node.value + strLength node.nlabel + rest
+
+arenaGraph : Bool
+arenaGraph =
+  Arena.withArenaPure (\a =>
+    let
+      rootM = buildNodes a 200 Nothing
+      _ = forceGc
+      n = natToInt (Arena.size a)
+      root = case rootM of
+        Just id => id
+        Nothing => Arena.alloc a (Node 0 "empty" Nothing)
+      total = walkNodes a 200 root
+    in n == 200 && total > 0)
+
+-- | @name mut-containers-e2e
+export case_mut_containers_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_mut_containers_e2e () =
+  let
+    _ = checkCase "mut-array-basic" mutArrayBasic "MutArray fixed-size inline slots"
+    _ = checkCase "mut-dyn-growth" mutDynGrowth "MutDynArray pushes/grows/updates/freeze"
+    _ = checkCase "mut-dyn-sum" mutDynSum "MutDynArray materializes inline sum elements"
+    _ = checkCase "arena-graph" arenaGraph "Arena keeps NodeId stable across growth and GC"
+  in MkUnit

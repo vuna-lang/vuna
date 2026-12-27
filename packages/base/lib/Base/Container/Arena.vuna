@@ -1,0 +1,82 @@
+-- | 作用域内 typed arena：节点按 flat 布局内联在有作用域的缓冲区槽中，递归引用存稳定
+-- `NodeId a`（逻辑下标），扩容搬移槽内容但逻辑下标不变。
+--
+-- `NodeId a` 用节点类型 `a` 作幻影参数：不同节点类型的 id 不能混用。句柄携带作用域
+-- 参数 `s`，不能逃出 `withArena*`；底层缓冲区由编译器按元素 flat 布局生成描述符，不走
+-- GC，扩容移动元素，旧借用失效。
+
+import Base.Effect.St
+
+-- | 稳定的节点索引；类型参数 `a` 绑定所属 arena 的节点类型。
+export newtype NodeId a : Type where
+  NodeId : Int -> NodeId a
+
+-- | 节点索引转裸整数（诊断 / 稳定输出 / 序列化用）。
+export nodeIdToInt : {a : Type} -> NodeId a -> Int
+nodeIdToInt (NodeId i) = i
+
+-- | 从持久化的裸整数重建 typed id；越界 id 由 `get` / `set` 的宿主 trap 拒绝。
+export nodeIdFromInt : {a : Type} -> Int -> NodeId a
+nodeIdFromInt i = NodeId i
+
+-- | typed arena 句柄：运行时表示是隐藏的 `@vuna@MDynArray a`，`s` 运行时擦除。
+export newtype Arena s a : Type where
+  Arena : @vuna@MDynArray a -> Arena s a
+
+raw : {s : Type} -> {a : Type} -> Arena s a -> @vuna@MDynArray a
+raw (Arena r) = r
+
+-- | 分配一个空 arena。
+export new : {s : Type} -> {a : Type} -> () ->{st s} Arena s a
+new () = Arena (@vuna@prim_dynNewSt (natToInt 0))
+
+-- | 分配一个预留容量的空 arena（已用节点数仍为 0）。
+export newWithCapacity : {s : Type} -> {a : Type} -> Nat -> () ->{st s} Arena s a
+newWithCapacity cap () = Arena (@vuna@prim_dynNewSt (natToInt cap))
+
+-- | 追加一个节点，返回其稳定 id（当前逻辑下标）。
+export alloc : {s : Type} -> {a : Type} -> Arena s a -> a ->{st s} NodeId a
+alloc a x =
+  let
+    i = @vuna@prim_dynLenSt (raw a)
+    _ = @vuna@prim_dynPushSt (raw a) x
+  in NodeId i
+
+-- | 按 id 读出节点当前值（边界物化 flat 节点）。
+export get : {s : Type} -> {a : Type} -> Arena s a -> NodeId a ->{st s} a
+get a id =
+  case id of
+    NodeId i => @vuna@prim_dynGetSt (raw a) i
+
+-- | 按 id 原地写节点；id 必须来自同一个 arena 且已分配。
+export set : {s : Type} -> {a : Type} -> Arena s a -> NodeId a -> a ->{st s} Unit
+set a id x =
+  case id of
+    NodeId i =>
+      let
+        _ = @vuna@prim_dynSetSt (raw a) i x
+      in MkUnit
+
+-- | 已分配节点数。
+export size : {s : Type} -> {a : Type} -> Arena s a ->{st s} Nat
+size a =
+  let
+    n = @vuna@prim_dynLenSt (raw a)
+  in natFromInt n
+
+-- | 清空节点（容量保留；既有 NodeId 失效）。
+export clear : {s : Type} -> {a : Type} -> Arena s a ->{st s} Unit
+clear a =
+  let
+    _ = @vuna@prim_dynClearSt (raw a)
+  in MkUnit
+
+-- | 引入一个空 arena 的作用域：结束时释放底层缓冲区。
+export withArena : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s | r} b) ->{ | r} b
+withArena body = withST (\_ => body (new ()))
+
+export withArenaPure : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s} b) -> b
+withArenaPure body = withSTPure (\_ => body (new ()))
+
+export withArenaCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Type} -> Arena s a ->{st s} b) -> b
+withArenaCapacityPure cap body = withSTPure (\_ => body (newWithCapacity cap ()))

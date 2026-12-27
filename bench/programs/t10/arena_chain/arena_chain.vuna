@@ -1,0 +1,31 @@
+-- typed Arena：稳定 NodeId 索引建链并遍历；扩容搬移槽内内联节点，NodeId 不变。
+
+import Base.Effect.St
+import Base.Container.Arena as Arena
+
+fillNodes : {s : Type} -> Arena.Arena s Int -> Int -> Int ->{st s} Unit
+fillNodes a i n =
+  if i >= n then
+    MkUnit
+  else
+    let
+      _ = Arena.alloc a i
+    in fillNodes a (i + 1) n
+
+sumNodes : {s : Type} -> Arena.Arena s Int -> Int -> Int -> Int ->{st s} Int
+sumNodes a i n acc =
+  if i >= n then
+    acc
+  else
+    let
+      v = Arena.get a (Arena.nodeIdFromInt i)
+    in sumNodes a (i + 1) n (acc + v)
+
+main : Int
+main =
+  Arena.withArenaPure (\a =>
+    let
+      n = 100000
+      _ = fillNodes a 0 n
+      total = sumNodes a 0 n 0
+    in total)

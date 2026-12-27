@@ -60,15 +60,18 @@ canonical target，不硬编码库内路径；解析结果在加载期生成并�
 纯函数。`io` 是编译器内部的原语效应标记：对外部世界操作建模，不能被 handler 处理，
 只在程序入口执行；`() ->{} a` 不包含 `io`，普通源码不可命名 `io` 原语。内部可变状态用编译器注入的
 `st s` 空效应：`s` 是类型级作用域参数，`withST` / `withSTPure`（`Base.Effect.St`）通过
-编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutDynArray s a`
-句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
+编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutArray s a` /
+`MutDynArray s a` / `Arena s a` 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的
+闭包不能逃逸，嵌套作用域互不干扰。
 Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可证明不逃逸且分配作用域
-不跨同一递归 SCC 调用的分配改走当前帧栈槽（递归的 heap 降级体回退堆原语；`MutDynArray`
-按分配点容量带内联栈缓冲，超出后从当前 `st` 作用域的每 fiber 局部 region bump 扩容，
-作用域退出恢复检查点并归还整页物理页；同层 `st` 作用域之间复用栈槽号；同函数内只做直接
-读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC 堆原语。活跃 region `[regionBase, regionTop)` 与活跃
-栈/影子栈一样作为保守 GC 的根扫描，栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按
-句柄标记跳过堆写屏障；栈槽与 region 随作用域 / 帧释放。
+不跨同一递归 SCC 调用的分配改走当前帧栈槽（递归的 heap 降级体回退堆原语；同层 `st` 作用域
+之间复用栈槽号；同函数内只做直接读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC
+堆原语。活跃 region `[regionBase, regionTop)` 与活跃栈/影子栈一样作为保守 GC 的根扫描，
+栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按句柄标记跳过堆写屏障；栈槽与 region
+随作用域 / 帧释放。内联容器与 typed arena 的句柄/缓冲区走独立 owned block：元素按
+`Ir.Layout` flat 布局内联存放（记录 stride、布局描述符树与扁平 pointer map），GC 沿活跃
+owned block 链表显式扫根；动态扩容分配新缓冲区、按 stride 搬移并释放旧块，逻辑下标与
+`NodeId` 保持稳定；作用域退出由 `@ir@st@scope` 边界统一释放该层登记的句柄与缓冲区。
 普通 record / data / list 构造子分配在 native 优化之后、代码生成之前由共享 IR 分配规划显式标注
 放置事实：栈、带作用域身份的迭代 region、模块内目的地分配，或带原因（无作用域 / 逃逸 / 未知被调 /
 暂不支持形状）的 GC 回退；只有作用域内生命周期可证明不逃逸的构造点进入 region，native 代码生成只
@@ -160,7 +163,10 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 所有权、借用、内联可变存储与非 GC 生命周期的设计契约见 `docs/ownership.md`。`Ir.Layout` 同时
 提供旧 boxed 路径与 flat 内联查询（含 tag + 最大 payload 的 sum 布局与构造子指针图）；普通
-record/data/闭包的全局单字值 ABI 与数组 packed 表示本阶段不变。`Mut` 的具体布局调用点在
-Lowering 生成布局描述符树并降级为独立 owned inline block（非 GC 分配区 + 显式 pointer map
-根扫描），嵌套 record / sum 按 flat 布局递归转换；`Mut.update` 原地写字段 / tag，`Mut.read`
-在非逃逸 record 投影上与字段读取融合，逃逸 record / sum 在边界物化一次。
+record/data/闭包的全局单字值 ABI 不变，内联容器/arena 通过布局描述符与 pointer map 消费同一份
+flat 布局。`Mut` 的具体布局调用点在 Lowering 生成布局描述符树并降级为独立 owned inline block
+（非 GC 分配区 + 显式 pointer map 根扫描），嵌套 record / sum 按 flat 布局递归转换；
+`Mut.update` 原地写字段 / tag，`Mut.read` 在非逃逸 record 投影上与字段读取融合，逃逸
+record / sum 在边界物化一次。`MutArray` / `MutDynArray` / `Arena` 的分配点在 Lowering 按元素
+flat 布局生成数组数据块描述符（`block_kind=1`，带 stride 与元素 pointer map）并分配 owned
+缓冲区；缓冲区的扩容搬移、元素读写/物化与作用域释放由 native 运行时实现。

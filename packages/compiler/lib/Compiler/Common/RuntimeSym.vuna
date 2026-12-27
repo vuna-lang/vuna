@@ -101,6 +101,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimMutSetWord : IrRtContractSym
   RtPrimMutDiscard : IrRtContractSym
   RtPrimDynNewSt : IrRtContractSym
+  RtPrimDynNewLayout : IrRtContractSym
+  RtPrimDynNewLayoutFill : IrRtContractSym
   RtPrimDynGetSt : IrRtContractSym
   RtPrimDynSetSt : IrRtContractSym
   RtPrimDynPushSt : IrRtContractSym
@@ -264,6 +266,8 @@ irRtContractSymText RtPrimMutPeekWord = "@vuna@prim_mutPeekWord"
 irRtContractSymText RtPrimMutSetWord = "@vuna@prim_mutSetWord"
 irRtContractSymText RtPrimMutDiscard = "@vuna@prim_mutDiscard"
 irRtContractSymText RtPrimDynNewSt = "@vuna@prim_dynNewSt"
+irRtContractSymText RtPrimDynNewLayout = "@vuna@prim_dynNewLayout"
+irRtContractSymText RtPrimDynNewLayoutFill = "@vuna@prim_dynNewLayoutFill"
 irRtContractSymText RtPrimDynGetSt = "@vuna@prim_dynGetSt"
 irRtContractSymText RtPrimDynSetSt = "@vuna@prim_dynSetSt"
 irRtContractSymText RtPrimDynPushSt = "@vuna@prim_dynPushSt"
@@ -427,6 +431,8 @@ irRtContractSymPure RtPrimMutPeekWord = True
 irRtContractSymPure RtPrimMutSetWord = True
 irRtContractSymPure RtPrimMutDiscard = True
 irRtContractSymPure RtPrimDynNewSt = False
+irRtContractSymPure RtPrimDynNewLayout = False
+irRtContractSymPure RtPrimDynNewLayoutFill = False
 irRtContractSymPure RtPrimDynGetSt = False
 irRtContractSymPure RtPrimDynSetSt = False
 irRtContractSymPure RtPrimDynPushSt = False
@@ -587,6 +593,8 @@ rtTargetSupportOf RtPrimMutPeekWord = RtSupportAll
 rtTargetSupportOf RtPrimMutSetWord = RtSupportAll
 rtTargetSupportOf RtPrimMutDiscard = RtSupportAll
 rtTargetSupportOf RtPrimDynNewSt = RtSupportAll
+rtTargetSupportOf RtPrimDynNewLayout = RtSupportAll
+rtTargetSupportOf RtPrimDynNewLayoutFill = RtSupportAll
 rtTargetSupportOf RtPrimDynGetSt = RtSupportAll
 rtTargetSupportOf RtPrimDynSetSt = RtSupportAll
 rtTargetSupportOf RtPrimDynPushSt = RtSupportAll

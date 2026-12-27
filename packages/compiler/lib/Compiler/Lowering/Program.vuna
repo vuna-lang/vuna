@@ -87,6 +87,18 @@ lowerTermFuel fuel env st binders t =
     icFuel "ir-lower"
   else
     case t of
+      TApp@{ .. } =>
+        case containerContractCallOf (lwLangOf env) t of
+          Just call => lowerContainerContract (fuel - 1) env st binders call
+          Nothing => lowerTermFuelCore fuel env st binders t
+      _ => lowerTermFuelCore fuel env st binders t
+
+lowerTermFuelCore : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerTermFuelCore fuel env st binders t =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case t of
       TVar name i _sp =>
         case runtimeBinderAt i binders of
           Just b => if binderErasedOf b then icInternal "erased binder ${name}: runtime idx ${strFromInt i} of ${strFromInt (listLength binders)} binders" else OkC (IrVar b, st)
@@ -1533,6 +1545,172 @@ isUnboxedScrutTy env (Just (IrTyData family _)) = NameSet.member family env.lwUn
 isUnboxedScrutTy _ _ = False
 
 -- ---------------------------------------------------------------
+-- 内联容器 / arena 分配点：按元素 flat 布局生成描述符并分配 owned 缓冲区
+-- ---------------------------------------------------------------
+data MutContainerCall : Type where
+  McCNew : Maybe Term -> MutContainerCall
+  McCNewCap : Maybe Term -> Term -> MutContainerCall
+  McCWith : Maybe Term -> Term -> MutContainerCall
+  McCWithCap : Maybe Term -> Term -> Term -> MutContainerCall
+  McCNewFill : Maybe Term -> Term -> Term -> MutContainerCall
+  McCWithFill : @{ tyTerm : Maybe Term, nTerm : Term, initTerm : Term, bodyTerm : Term } -> MutContainerCall
+
+-- | `erasedArg` 是隐式 `Type` 实参在擦除位上的序号（按签名顺序计数）；分配点只在
+--   具体元素类型上生成 flat 描述符，类型变量/非 flat 形态回退到保守 word 元素。
+nthTermAt : Int -> List Term -> Maybe Term
+nthTermAt i [] = Nothing
+nthTermAt i (t :: rest) = if i <= 0 then Just t else nthTermAt (i - 1) rest
+
+containerContractCallOf : LangNames -> Term -> Maybe MutContainerCall
+containerContractCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      let
+        erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+        rargs = map firstOf (filter runtimeArg args)
+      in if g == mutDynNewName ln then
+           case rargs of
+             [_unit] => Just (McCNew (nthTermAt 1 erased))
+             _ => Nothing
+         else if g == mutDynNewCapacityName ln then
+           case rargs of
+             [cap, _unit] => Just (McCNewCap (nthTermAt 1 erased) cap)
+             _ => Nothing
+         else if g == mutDynWithName ln || g == mutDynWithPureName ln then
+           case rargs of
+             [body] => Just (McCWith (nthTermAt 1 erased) body)
+             _ => Nothing
+         else if g == mutDynWithCapacityPureName ln then
+           case rargs of
+             [cap, body] => Just (McCWithCap (nthTermAt 1 erased) cap body)
+             _ => Nothing
+         else if g == mutArrayNewName ln then
+           case rargs of
+             [n, init, _unit] => Just (McCNewFill (nthTermAt 1 erased) n init)
+             _ => Nothing
+         else if g == mutArrayWithName ln || g == mutArrayWithPureName ln then
+           case rargs of
+             [n, init, body] => Just (McCWithFill@{ tyTerm = nthTermAt 1 erased, nTerm = n, initTerm = init, bodyTerm = body })
+             _ => Nothing
+         else if g == arenaNewName ln then
+           case rargs of
+             [_unit] => Just (McCNew (nthTermAt 1 erased))
+             _ => Nothing
+         else if g == arenaNewCapacityName ln then
+           case rargs of
+             [cap, _unit] => Just (McCNewCap (nthTermAt 1 erased) cap)
+             _ => Nothing
+         else if g == arenaWithName ln || g == arenaWithPureName ln then
+           case rargs of
+             [body] => Just (McCWith (nthTermAt 1 erased) body)
+             _ => Nothing
+         else if g == arenaWithCapacityPureName ln then
+           case rargs of
+             [cap, body] => Just (McCWithCap (nthTermAt 1 erased) cap body)
+             _ => Nothing
+         else
+           Nothing
+    _ => Nothing
+
+mutArrayDescForTerm : LwEnv -> List IrBinder -> Maybe Term -> Check String
+mutArrayDescForTerm env binders tyTerm =
+  Compiler.Common.Check.bind (mutLayoutDecls env) (
+      \decls =>
+        let
+          picked =
+            case tyTerm of
+              Just t =>
+                case mutElemTyConcrete (annotRunTyOf env binders t) of
+                  Just ty =>
+                    case mutOwnedLayoutOfElem (Layout.irFlatLayoutOfTy decls (Just ty)) of
+                      Just (tree, ptrs) => Just (mutArrayElemDescBytes tree ptrs)
+                      Nothing => Nothing
+                  Nothing => Nothing
+              Nothing => Nothing
+        in OkC (case picked of
+                  Just d => d
+                  Nothing =>
+                    mutArrayElemDescBytes MutDescWord [0])
+    )
+
+lowerContainerScope : LwEnv -> LwSt -> List IrBinder -> Term -> Ir -> Check (Ir, LwSt)
+lowerContainerScope env st binders bodyTerm allocIr =
+  Compiler.Common.Check.bind (lowerTerm env st binders bodyTerm) (
+      \pb =>
+        let
+          bodyIr = firstOf pb
+          st1 = secondOf pb
+          sid = st1.lwScope
+          st2 = LwSt st1.lwNext st1.lwBinder (sid + 1)
+          ph = freshIrBinder st2 "__container" (IrTyRef IrTyOpaque)
+          h = firstOf ph
+          st3 = secondOf ph
+          app = IrApp (Just (IrTyOpaque, IrTyOpaque)) bodyIr (IrVar h)
+        in OkC (IrRtApp (RtM RtIrStScope) [IrInt sid, IrLet [h] allocIr app], st3)
+    )
+
+lowerContainerContract : Int -> LwEnv -> LwSt -> List IrBinder -> MutContainerCall -> Check (Ir, LwSt)
+lowerContainerContract fuel env st binders call =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case call of
+      McCNew tyTerm =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              let ir = IrRtApp (RtC RtPrimDynNewLayout) [IrInt 0, IrStr desc]
+              in OkC (ir, st)
+          )
+      McCNewCap tyTerm capTerm =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders capTerm) (
+                  \pc =>
+                    let ir = IrRtApp (RtC RtPrimDynNewLayout) [firstOf pc, IrStr desc]
+                    in OkC (ir, secondOf pc)
+                )
+          )
+      McCWith tyTerm bodyTerm =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              let allocIr = IrRtApp (RtC RtPrimDynNewLayout) [IrInt 0, IrStr desc]
+              in lowerContainerScope env st binders bodyTerm allocIr
+          )
+      McCWithCap tyTerm capTerm bodyTerm =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders capTerm) (
+                  \pc =>
+                    let allocIr = IrRtApp (RtC RtPrimDynNewLayout) [firstOf pc, IrStr desc]
+                    in lowerContainerScope env (secondOf pc) binders bodyTerm allocIr
+                )
+          )
+      McCNewFill tyTerm nTerm initTerm =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders nTerm) (
+                  \pn =>
+                    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf pn) binders initTerm) (
+                        \pi =>
+                          let ir = IrRtApp (RtC RtPrimDynNewLayoutFill) [firstOf pn, firstOf pi, IrStr desc]
+                          in OkC (ir, secondOf pi)
+                      )
+                )
+          )
+      McCWithFill@{ tyTerm, nTerm, initTerm, bodyTerm } =>
+        Compiler.Common.Check.bind (mutArrayDescForTerm env binders tyTerm) (
+            \desc =>
+              Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders nTerm) (
+                  \pn =>
+                    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf pn) binders initTerm) (
+                        \pi =>
+                          let allocIr = IrRtApp (RtC RtPrimDynNewLayoutFill) [firstOf pn, firstOf pi, IrStr desc]
+                          in lowerContainerScope env (secondOf pi) binders bodyTerm allocIr
+                      )
+                )
+          )
+
+-- ---------------------------------------------------------------
 -- Mut.new：按元素布局生成 owned inline block 描述符
 -- ---------------------------------------------------------------
 -- | 识别饱和 `Mut.new x` 调用并取出（隐式类型实参 Type 项, 运行时值实参）。
@@ -1816,15 +1994,23 @@ intWordBytes n =
   ]
 
 -- | 描述符字节串：运行时收到 `IrStr` 的 `.quad len` 头地址，字段从 `ptr+8` 起读。
---   前缀保留下游/GC 消费的扁平指针表：`[flat_size, root_node_offset, ptr_count, ptrs...]`，
+--   前缀保留下游/GC 消费的元数据：`[flat_size, root_node_offset, block_kind, ptr_count, ptrs...]`，
 --   根布局树紧随其后；每个字段 8 字节小端。
-mutOwnedDescBytes : MutDescTree -> List Int -> String
-mutOwnedDescBytes tree ptrs =
+mutOwnedDescBytesKind : Int -> MutDescTree -> List Int -> String
+mutOwnedDescBytesKind blockKind tree ptrs =
   let
     ptrCount = listLength ptrs
-    rootOffset = (3 + ptrCount) * 8
-    meta = ([mutDescFlatSize tree, rootOffset, ptrCount] : List Int)
+    rootOffset = (4 + ptrCount) * 8
+    meta = ([mutDescFlatSize tree, rootOffset, blockKind, ptrCount] : List Int)
   in strPack (concatMap intWordBytes (append (append meta ptrs) (mutDescNodeWords tree)))
+
+mutOwnedDescBytes : MutDescTree -> List Int -> String
+mutOwnedDescBytes tree ptrs = mutOwnedDescBytesKind 0 tree ptrs
+
+-- | 内联容器元素描述符：同一布局树 + pointer map，blockKind = 1 表示缓冲区槽按 count
+--   重复扫描（节点 payload 形状由树驱动）。
+mutArrayElemDescBytes : MutDescTree -> List Int -> String
+mutArrayElemDescBytes tree ptrs = mutOwnedDescBytesKind 1 tree ptrs
 
 ctorTagOf : LwEnv -> String -> Maybe Int
 ctorTagOf env ctor =

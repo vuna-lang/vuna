@@ -35,14 +35,17 @@
   效应标签，参数保留在行 key 中；公开作用域入口是 `Base.Effect.St` 的 `withST` / `withSTPure`。
 - **纯度**：`() ->{} a` 是纯效应函数（与 `() -> a` 等价），普通纯计算不写 `()`；动作入口由
   入口执行，源码不暴露 `runPure`。本地可变状态用 `st s` 空效应，由 `withST` / `withSTPure`
-  （或基于它们的 `withMutRef*` / `withMutDynArray*`）绑定新鲜作用域并只关闭匹配的 `st s`；
-  `MutRef s a` / `MutDynArray s a` 句柄携带作用域参数 `s`，不能逃出作用域，不引入 `io`。
+  （或基于它们的 `withMutRef*` / `withMutArray*` / `withMutDynArray*` / `withArena*`）绑定
+  新鲜作用域并只关闭匹配的 `st s`；`MutRef s a` / `MutArray s a` / `MutDynArray s a` /
+  `Arena s a` 句柄携带作用域参数 `s`，不能逃出作用域，不引入 `io`。内联容器与 arena 的
+  flat 元素/节点内联存放在非 GC owned 缓冲区，动态扩容搬移元素但逻辑下标（含 typed `NodeId`）
+  稳定。
 - **闭合集合**：符号集、错误码、规则集用 enum；需要遍历时 `deriving (Enumerate)` 并用
   穷尽匹配消费。不要用字符串表达闭合集合。
 - **容器分层**：用户面通用容器在 `Base.Container`：`Sequence`（有序序列）、`Stack`、
   `Queue`（FIFO）、`Set`、`Map`；构造子与存储布局不公开，操作顺序、复杂度与可变性契约写在各
-  模块文档；需要遍历/转换时优先用折叠接口而不是解构表示。`Array` / `Mut` / `MutDynArray` /
-  `HashMap` 等属过渡存储层，新代码优先使用语义容器；`List` 保留为显式内部结构存储模块
+  模块文档；需要遍历/转换时优先用折叠接口而不是解构表示。`Array` / `Mut` / `MutArray` /
+  `MutDynArray` / `Arena` / `HashMap` 等属过渡存储层，新代码优先使用语义容器；`List` 保留为显式内部结构存储模块
   （`Base.Data.List`），不再经 `Prelude` / `Base` / `Base.Data` 门面作为通用容器导出。`[]` / `[x, y]`
   是容器字面量，必须由目标类型定向解析为结构族或 `Collection` 实例，不做隐式默认；`::` 仍是
   结构构造/模式语法，不泛化为所有容器的前置协议。Map 使用独立的键值条目字面量 `[:]` /
