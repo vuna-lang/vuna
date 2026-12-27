@@ -1,10 +1,12 @@
 -- | 内联可变值 `Mut a`：owned / unique / affine 的所有权句柄，构造器不导出。
 --
--- 目标契约见 `docs/ownership.md`：`new` 创建由调用方独占的可变值，`read` 消费并
--- freeze，`discard` 显式丢弃；字段更新后续由 `update`/`Focus` 的编译期擦除意图完成。
+-- 目标契约见 `docs/ownership.md`：`new` 创建由调用方独占的可变值，`update` 消费
+-- token、回调拿只读视图并返回编译期擦除的字段更新意图，`read` 消费并 freeze，
+-- `discard` 显式丢弃。
 --
 -- 阶段 2 临时状态：底层运行时以克隆的 boxed 对象作为临时表示；affine 与独占使用检查
--- 尚未接入。`setWordAt` 是按字节偏移写字段字的过渡接口，后续由 `update`/`Focus` 替换；
+-- 尚未接入。编译器把 `update` 回调里的记录 / sum 更新意图擦除为原地字段与 tag 写入；
+-- 旧锚点尚未识别该契约时，`update` 的普通函数体作为正确但分配新值的过渡 fallback 执行。
 -- `read` 当前是零拷贝视图（运行时恒等），临时阶段调用方必须保证读出的值在再次修改同一
 -- 句柄前不再使用。
 
@@ -20,6 +22,13 @@ raw (Mut r) = r
 export new : {a : Type} -> a -> Mut a
 new x = Mut (@vuna@prim_mutNew x)
 
+-- | 消费 token，用回调返回的结构化更新意图原地更新并返回同一 token。
+-- 回调可写记录更新 `{ view | field = ... }`，或对 sum 视图做 match 并重建构造子
+-- （字段更新与零字段构造子切换擦除为写入）；新编译器识别该契约并擦除回调，
+-- 旧锚点执行函数式重建 fallback。
+export update : {a : Type} -> Mut a -> (a -> a) -> Mut a
+update m f = new (f (read m))
+
 -- | 读出当前值（消费并 freeze）。
 export read : {a : Type} -> Mut a -> a
 read m = @vuna@prim_mutRead (raw m)
@@ -30,7 +39,3 @@ discard m =
   let
     _ = @vuna@prim_mutDiscard (raw m)
   in MkUnit
-
--- | 过渡接口：按字节偏移写一个机器字字段，返回同一可变值 token。
-export setWordAt : {a : Type} -> {b : Type} -> Mut a -> Int -> b -> Mut a
-setWordAt m offset value = Mut (@vuna@prim_mutSetWord (raw m) offset value)
