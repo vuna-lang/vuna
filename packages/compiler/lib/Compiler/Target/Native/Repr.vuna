@@ -58,7 +58,7 @@ nClsOfKind Kinds.KSymbol = NClsSymbol
 export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
 nKindOfTy decls mty = nKindOfTyIn (Family.irDeclIndexOf decls) mty
 
--- | 索引版 `nKindOfTy`：热点复用声明索引。
+-- | 索引版 `nKindOfTy`：热点复用调用方已建的声明索引。
 export nKindOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> NCls
 nKindOfTyIn declIdx mty = nClsOfKind (Kinds.irKindOfTyIn declIdx mty)
 
