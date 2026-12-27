@@ -116,9 +116,14 @@ graphsOK (g :: rest) = graphOK g && graphsOK rest
 -- 原先是扁平的 `List ((String, String), List (List ScEdge))`：每次读表线性扫过全部
 -- pair（按函数名比较）。闭包一轮对每个 (f,g) 的每张图 × 每个 (g,h) 的每张图都要查一次
 -- 表，54 个函数的 SCC 上是 10^6 量级的查表 —— 两层索引把查表降到 O(1)。
+-- | 图集合：同时保存原始图顺序（组合语义）与规范形缓存（去重/迭代比较不重复排序）。
+record SctGraphs where
+  sgRaw : List (List ScEdge)
+  sgCanon : List (List ScEdge)
+
 -- | 二层 SCT 图索引：caller → callee → 图集合。内部布局与构造子不导出。
 newtype SctTable : Type where
-  MkSctTable : NameIndex.NameIndex (NameIndex.NameIndex (List (List ScEdge))) -> SctTable
+  MkSctTable : NameIndex.NameIndex (NameIndex.NameIndex SctGraphs) -> SctTable
 
 emptySctTable : SctTable
 emptySctTable = MkSctTable NameIndex.empty
@@ -126,19 +131,19 @@ emptySctTable = MkSctTable NameIndex.empty
 tableGraphCap : Int
 tableGraphCap = 512
 
-tableLookup : String -> String -> SctTable -> Maybe (List (List ScEdge))
-tableLookup f g (MkSctTable tbl) =
+tableLookupGraphs : String -> String -> SctTable -> Maybe SctGraphs
+tableLookupGraphs f g (MkSctTable tbl) =
   case NameIndex.lookup f tbl of
     Nothing => Nothing
     Just inner => NameIndex.lookup g inner
 
-tableNeighbors : String -> SctTable -> List (String, List (List ScEdge))
+tableNeighbors : String -> SctTable -> List (String, SctGraphs)
 tableNeighbors g (MkSctTable tbl) =
   case NameIndex.lookup g tbl of
     Nothing => []
     Just inner => NameIndex.toList inner
 
-tableInsertPair : String -> String -> List (List ScEdge) -> SctTable -> SctTable
+tableInsertPair : String -> String -> SctGraphs -> SctTable -> SctTable
 tableInsertPair f g gs (MkSctTable tbl) =
   let
     inner =
@@ -149,45 +154,51 @@ tableInsertPair f g gs (MkSctTable tbl) =
 
 graphListHas : List ScEdge -> List (List ScEdge) -> Bool
 graphListHas g [] = False
-graphListHas g (x :: rest) = edgesEq g x || graphListHas g rest
+graphListHas g (x :: rest) = edgesEqCanon g x || graphListHas g rest
 
 graphListSubset : List (List ScEdge) -> List (List ScEdge) -> Bool
 graphListSubset [] b = True
 graphListSubset (g :: rest) b = graphListHas g b && graphListSubset rest b
 
-tableAddPair : String -> String -> List ScEdge -> SctTable -> SctTable
-tableAddPair f g edges tbl =
-  let
-    gs =
-      ((case tableLookup f g tbl of
-          Nothing => []
-          Just xs => xs) : List (List ScEdge))
-  in tableInsertPair f g (edges :: gs) tbl
-
 tableAdd : String -> String -> List ScEdge -> SctTable -> (SctTable, Bool)
 tableAdd f g edges table =
-  case tableLookup f g table of
-    Nothing => (tableAddPair f g edges table, True)
+  let
+    ce = canonEdges edges
+  in case tableLookupGraphs f g table of
+    Nothing => (tableInsertPair f g (SctGraphs [edges] [ce]) table, True)
     Just gs =>
-      if graphListHas edges gs then
+      if graphListHas ce gs.sgCanon then
         (table, True)
-      else if length gs >= tableGraphCap then
+      else if length gs.sgRaw >= tableGraphCap then
         (table, False)
       else
-        (tableAddPair f g edges table, True)
+        (tableInsertPair f g (SctGraphs (edges :: gs.sgRaw) (ce :: gs.sgCanon)) table, True)
 
--- | 表里的所有 (caller, callee, 图集合) 条目（顺序由底层哈希枚举决定，确定）。
+-- | 表里的所有 (caller, callee, 图集合) 条目（原始图；顺序由底层哈希枚举决定，确定）。
 tableEntries : SctTable -> List ((String, String), List (List ScEdge))
 tableEntries (MkSctTable tbl) = tableEntriesGo (NameIndex.toList tbl)
 
-tableEntriesGo : List (String, NameIndex.NameIndex (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntriesGo : List (String, NameIndex.NameIndex SctGraphs) -> List ((String, String), List (List ScEdge))
 tableEntriesGo [] = []
 tableEntriesGo ((f, inner) :: rest) =
   append (innerEntries f (NameIndex.toList inner)) (tableEntriesGo rest)
 
-innerEntries : String -> List (String, List (List ScEdge)) -> List ((String, String), List (List ScEdge))
+innerEntries : String -> List (String, SctGraphs) -> List ((String, String), List (List ScEdge))
 innerEntries f [] = []
-innerEntries f ((g, gs) :: xs) = ((f, g), gs) :: innerEntries f xs
+innerEntries f ((g, gs) :: xs) = ((f, g), gs.sgRaw) :: innerEntries f xs
+
+-- | 规范形条目：收敛判据比较用它，避免每轮重新 `canonEdges`。
+tableCanonEntries : SctTable -> List ((String, String), List (List ScEdge))
+tableCanonEntries (MkSctTable tbl) = tableCanonEntriesGo (NameIndex.toList tbl)
+
+tableCanonEntriesGo : List (String, NameIndex.NameIndex SctGraphs) -> List ((String, String), List (List ScEdge))
+tableCanonEntriesGo [] = []
+tableCanonEntriesGo ((f, inner) :: rest) =
+  append (innerCanonEntries f (NameIndex.toList inner)) (tableCanonEntriesGo rest)
+
+innerCanonEntries : String -> List (String, SctGraphs) -> List ((String, String), List (List ScEdge))
+innerCanonEntries f [] = []
+innerCanonEntries f ((g, gs) :: xs) = ((f, g), gs.sgCanon) :: innerCanonEntries f xs
 
 tableSize : SctTable -> Int
 tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)
@@ -196,10 +207,10 @@ tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)
 -- 传递闭包（每轮：对表中每张图 a:(f,g) 与每张图 b:(g,h) 合成加入 (f,h)）
 -- ---------------------------------------------------------------
 -- `(h, hs)` 是右图的条目：合成落到 `(f, h)`，不是 `(f, g)`。
-closureStepHs : String -> List ScEdge -> List (String, List (List ScEdge)) -> SctTable -> (SctTable, Bool)
+closureStepHs : String -> List ScEdge -> List (String, SctGraphs) -> SctTable -> (SctTable, Bool)
 closureStepHs f a [] acc = (acc, True)
 closureStepHs f a ((h, bs) :: rest) acc =
-  case closureStepHsGraphs f h a bs acc of
+  case closureStepHsGraphs f h a bs.sgRaw acc of
     (acc2, True) => closureStepHs f a rest acc2
     (acc2, False) => (acc2, False)
 
@@ -234,14 +245,18 @@ closureStep table = closureStepGo (tableEntries table) table table
 -- 收敛判据与扁平版一致：**pair 数**不再长 && a ⊆ b。不要改成「图总数不变」——
 -- 那会多跑几轮、把幂等但没有严格边的图也并进闭包，判定结果随之变化。
 tableSame : SctTable -> SctTable -> Bool
-tableSame a b = length (tableEntries a) == length (tableEntries b) && tableSubset (tableEntries a) b
+tableSame a b =
+  let
+    ea = tableEntries a
+    eb = tableEntries b
+  in length ea == length eb && tableSubset (tableCanonEntries a) b
 
 tableSubset : List ((String, String), List (List ScEdge)) -> SctTable -> Bool
 tableSubset [] b = True
 tableSubset (((f, g), gs) :: rest) b =
-  case tableLookup f g b of
+  case tableLookupGraphs f g b of
     Nothing => False
-    Just gs2 => graphListSubset gs gs2 && tableSubset rest b
+    Just gs2 => graphListSubset gs gs2.sgCanon && tableSubset rest b
 
 closureLoop : SctTable -> Int -> (SctTable, Bool, Int)
 closureLoop table fuel =

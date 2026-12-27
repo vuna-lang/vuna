@@ -853,22 +853,33 @@ canonicalFamilies ln =
     CanonicalFamily (listFamilyName ln) [listNilCtor ln, listConsCtor ln] FamReprBoxed
   ]
 
--- | 按完整符号查 canonical 族。
+-- | 按完整符号查 canonical 族；未命中时不构造表记录与构造子列表。
 export findCanonicalFamily : LangNames -> String -> Maybe CanonicalFamily
-findCanonicalFamily ln name = findCanonicalFamilyGo name (canonicalFamilies ln)
-
--- | 在类型构造子表里查找短名对应的 canonical 家族（递归）。
-findCanonicalFamilyGo : String -> List CanonicalFamily -> Maybe CanonicalFamily
-findCanonicalFamilyGo name [] = Nothing
-findCanonicalFamilyGo name (f :: rest) =
-  if cfName f == name then Just f else findCanonicalFamilyGo name rest
+findCanonicalFamily ln name =
+  if name == boolTypeName ln then
+    Just (CanonicalFamily (boolTypeName ln) [boolTrueCtor ln, boolFalseCtor ln] FamReprBool)
+  else if name == natTypeName ln then
+    Just (CanonicalFamily (natTypeName ln) [natZeroCtor ln, natSuccCtor ln] FamReprNat)
+  else if name == finTypeName ln then
+    Just (CanonicalFamily (finTypeName ln) [finZeroCtor ln, finSuccCtor ln] FamReprNat)
+  else if name == listFamilyName ln then
+    Just (CanonicalFamily (listFamilyName ln) [listNilCtor ln, listConsCtor ln] FamReprBoxed)
+  else
+    Nothing
 
 -- | 该族的运行时表示类别；非 canonical 族为 `Nothing`。
 export canonicalReprOf : LangNames -> String -> Maybe FamilyRepr
 canonicalReprOf ln name =
-  case findCanonicalFamily ln name of
-    Just f => Just (cfRepr f)
-    Nothing => Nothing
+  if name == boolTypeName ln then
+    Just FamReprBool
+  else if name == natTypeName ln then
+    Just FamReprNat
+  else if name == finTypeName ln then
+    Just FamReprNat
+  else if name == listFamilyName ln then
+    Just FamReprBoxed
+  else
+    Nothing
 
 -- | 运行时表示不是普通 data 变体的 canonical 族（当前为 Bool / Nat）。
 export isUnboxedCanonical : LangNames -> String -> Bool

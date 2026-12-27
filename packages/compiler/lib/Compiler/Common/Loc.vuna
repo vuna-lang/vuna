@@ -284,13 +284,21 @@ joinPath base rel = if startsWith "/" rel then normalizePath rel else normalizeP
 -- 位置路径归一（运行时位置表与诊断共用）
 -- ---------------------------------------------------------------
 
+-- | 内部：`path` 是否以 `prefix/` 开头（不构造拼接字符串）。
+hasDirPrefix : String -> String -> Bool
+hasDirPrefix prefix path =
+  startsWith prefix path
+    && strLength path > strLength prefix
+    && strAt path (strLength prefix) == 47
+
 -- | 去掉 `prefix/` 前缀；不匹配原样返回。
 export stripPathPrefix : String -> String -> String
 stripPathPrefix prefix path =
   if prefix == "" then
     path
-  else if startsWith "${prefix}/" path then
-    strSubstring (strLength "${prefix}/") (strLength path - strLength "${prefix}/") path
+  else if hasDirPrefix prefix path then
+    let n = strLength prefix
+    in strSubstring (n + 1) (strLength path - n - 1) path
   else
     path
 
@@ -298,7 +306,10 @@ stripPathPrefix prefix path =
 export stripRootsPath : List String -> String -> String
 stripRootsPath [] path = path
 stripRootsPath (root :: rest) path =
-  if startsWith "${root}/" path then stripPathPrefix root path else stripRootsPath rest path
+  if hasDirPrefix root path then
+    let n = strLength root
+    in strSubstring (n + 1) (strLength path - n - 1) path
+  else stripRootsPath rest path
 
 -- | 去掉开头的 `./`。
 export stripDotSlashPath : String -> String
