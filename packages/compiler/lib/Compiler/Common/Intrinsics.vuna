@@ -81,6 +81,8 @@ export data BuiltinTy(..) : Type where
   IArray : BuiltinTy -> BuiltinTy
   -- `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
   ICell : BuiltinTy -> BuiltinTy
+  -- `@vuna@Mut a`：owned 内联可变值（阶段 2 私有类型，源码写不出）。
+  IMut : BuiltinTy -> BuiltinTy
   -- `@vuna@MDynArray a`：私有可变长容器类型（源码写不出）。
   IMDynArray : BuiltinTy -> BuiltinTy
   -- `Float` primitive 类型的签名形状。
@@ -146,6 +148,10 @@ vecFlatMarkerName ln = backendItemName ln LiVecFlatMarkerName
 export cellTypeName : String
 cellTypeName = "@vuna@Cell"
 
+-- | `@vuna@Mut a`：owned 内联可变值（阶段 2 私有类型，源码写不出）。
+export mutTypeName : String
+mutTypeName = "@vuna@Mut"
+
 -- | `@vuna@MArray a`：私有定长原地数组类型（源码写不出）。
 export marrayTypeName : String
 marrayTypeName = "@vuna@MArray"
@@ -164,6 +170,7 @@ typeIntrinsicArities ln =
   [
     TypeIntrinsic (arrayTypeName ln) 1,
     TypeIntrinsic cellTypeName 1,
+    TypeIntrinsic mutTypeName 1,
     TypeIntrinsic mdynArrayTypeName 1
   ]
 
@@ -1064,6 +1071,12 @@ effIntrinsics =
     Intrinsic RtPrimMrefNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefReadSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefWriteSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
+    -- `@vuna@Mut` 阶段 2 私有原语：new 克隆可写对象；read 零拷贝 freeze；
+    -- setWord 按字节偏移写一个 word（点字段/顶层字段）；discard 消费 token。
+    Intrinsic RtPrimMutNew (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IMut (IVar "a")) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMutRead (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IVar "a") }) }) OpIdentity False IRtDirect,
+    Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynGetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IVar "a") }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynSetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) }) OpNone False IRtDirect,

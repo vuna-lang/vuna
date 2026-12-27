@@ -93,6 +93,10 @@ export data IrRtContractSym(..) : Type where
   RtPrimMrefNewSt : IrRtContractSym
   RtPrimMrefReadSt : IrRtContractSym
   RtPrimMrefWriteSt : IrRtContractSym
+  RtPrimMutNew : IrRtContractSym
+  RtPrimMutRead : IrRtContractSym
+  RtPrimMutSetWord : IrRtContractSym
+  RtPrimMutDiscard : IrRtContractSym
   RtPrimDynNewSt : IrRtContractSym
   RtPrimDynGetSt : IrRtContractSym
   RtPrimDynSetSt : IrRtContractSym
@@ -249,6 +253,10 @@ irRtContractSymText RtEffTimeUs = "effTimeUs"
 irRtContractSymText RtPrimMrefNewSt = "@vuna@prim_mrefNewSt"
 irRtContractSymText RtPrimMrefReadSt = "@vuna@prim_mrefReadSt"
 irRtContractSymText RtPrimMrefWriteSt = "@vuna@prim_mrefWriteSt"
+irRtContractSymText RtPrimMutNew = "@vuna@prim_mutNew"
+irRtContractSymText RtPrimMutRead = "@vuna@prim_mutRead"
+irRtContractSymText RtPrimMutSetWord = "@vuna@prim_mutSetWord"
+irRtContractSymText RtPrimMutDiscard = "@vuna@prim_mutDiscard"
 irRtContractSymText RtPrimDynNewSt = "@vuna@prim_dynNewSt"
 irRtContractSymText RtPrimDynGetSt = "@vuna@prim_dynGetSt"
 irRtContractSymText RtPrimDynSetSt = "@vuna@prim_dynSetSt"
@@ -405,6 +413,10 @@ irRtContractSymPure RtEffTimeUs = False
 irRtContractSymPure RtPrimMrefNewSt = False
 irRtContractSymPure RtPrimMrefReadSt = False
 irRtContractSymPure RtPrimMrefWriteSt = False
+irRtContractSymPure RtPrimMutNew = True
+irRtContractSymPure RtPrimMutRead = True
+irRtContractSymPure RtPrimMutSetWord = True
+irRtContractSymPure RtPrimMutDiscard = True
 irRtContractSymPure RtPrimDynNewSt = False
 irRtContractSymPure RtPrimDynGetSt = False
 irRtContractSymPure RtPrimDynSetSt = False
@@ -558,6 +570,10 @@ rtTargetSupportOf RtEffTimeUs = RtSupportAll
 rtTargetSupportOf RtPrimMrefNewSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefReadSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefWriteSt = RtSupportAll
+rtTargetSupportOf RtPrimMutNew = RtSupportAll
+rtTargetSupportOf RtPrimMutRead = RtSupportAll
+rtTargetSupportOf RtPrimMutSetWord = RtSupportAll
+rtTargetSupportOf RtPrimMutDiscard = RtSupportAll
 rtTargetSupportOf RtPrimDynNewSt = RtSupportAll
 rtTargetSupportOf RtPrimDynGetSt = RtSupportAll
 rtTargetSupportOf RtPrimDynSetSt = RtSupportAll
