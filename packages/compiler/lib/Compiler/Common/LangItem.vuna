@@ -112,6 +112,23 @@ export data BackendItem(..) : Type where
   LiArenaWithName : BackendItem
   LiArenaWithPureName : BackendItem
   LiArenaWithCapacityPureName : BackendItem
+  -- | 显式共享不可变间接 `Ref` 的创建 / 读取。
+  LiRefNewName : BackendItem
+  LiRefGetName : BackendItem
+  -- | 作用域借用：`BorrowMut` 的仿射身份、借用作用域入口与视图操作 / 归还记录类型。
+  LiBorrowMutTypeName : BackendItem
+  LiBorrowWithName : BackendItem
+  LiBorrowInoutName : BackendItem
+  LiBorrowReadName : BackendItem
+  LiBorrowMutUpdateName : BackendItem
+  LiBorrowedTypeName : BackendItem
+  -- | 内联容器元素作用域借用入口。
+  LiMutArrayWithBorrowAtName : BackendItem
+  LiMutArrayInoutAtName : BackendItem
+  LiMutDynWithBorrowAtName : BackendItem
+  LiMutDynInoutAtName : BackendItem
+  LiArenaWithBorrowAtName : BackendItem
+  LiArenaInoutAtName : BackendItem
 deriving (Enumerate)
 
 -- | 效应标签与 io 结果族：行标签身份、能力判定与标准效应实现共用。
@@ -241,6 +258,20 @@ backendContractSpec LiArenaNewCapacityName = ContractSpec "Base.Container.Arena"
 backendContractSpec LiArenaWithName = ContractSpec "Base.Container.Arena" "" "withArena" CkVal
 backendContractSpec LiArenaWithPureName = ContractSpec "Base.Container.Arena" "" "withArenaPure" CkVal
 backendContractSpec LiArenaWithCapacityPureName = ContractSpec "Base.Container.Arena" "" "withArenaCapacityPure" CkVal
+backendContractSpec LiRefNewName = ContractSpec "Base.Container.Ref" "" "new" CkVal
+backendContractSpec LiRefGetName = ContractSpec "Base.Container.Ref" "" "get" CkVal
+backendContractSpec LiBorrowMutTypeName = ContractSpec "Base.Container.Borrow" "" "BorrowMut" CkType
+backendContractSpec LiBorrowWithName = ContractSpec "Base.Container.Borrow" "" "withBorrow" CkVal
+backendContractSpec LiBorrowInoutName = ContractSpec "Base.Container.Borrow" "" "inout" CkVal
+backendContractSpec LiBorrowReadName = ContractSpec "Base.Container.Borrow" "" "read" CkVal
+backendContractSpec LiBorrowMutUpdateName = ContractSpec "Base.Container.Borrow" "" "update" CkVal
+backendContractSpec LiBorrowedTypeName = ContractSpec "Base.Container.Borrow" "" "Borrowed" CkType
+backendContractSpec LiMutArrayWithBorrowAtName = ContractSpec "Base.Container.MutArray" "" "withBorrowAt" CkVal
+backendContractSpec LiMutArrayInoutAtName = ContractSpec "Base.Container.MutArray" "" "inoutAt" CkVal
+backendContractSpec LiMutDynWithBorrowAtName = ContractSpec "Base.Container.MutDynArray" "" "withBorrowAt" CkVal
+backendContractSpec LiMutDynInoutAtName = ContractSpec "Base.Container.MutDynArray" "" "inoutAt" CkVal
+backendContractSpec LiArenaWithBorrowAtName = ContractSpec "Base.Container.Arena" "" "withBorrowAt" CkVal
+backendContractSpec LiArenaInoutAtName = ContractSpec "Base.Container.Arena" "" "inoutAt" CkVal
 
 -- | 契约描述（唯一清单，按 EffectItem 穷尽匹配）。
 export effectContractSpec : EffectItem -> ContractSpec
@@ -373,6 +404,20 @@ record BackendNames where
   bnArenaWithName : String
   bnArenaWithPureName : String
   bnArenaWithCapacityPureName : String
+  bnRefNewName : String
+  bnRefGetName : String
+  bnBorrowMutTypeName : String
+  bnBorrowWithName : String
+  bnBorrowInoutName : String
+  bnBorrowReadName : String
+  bnBorrowMutUpdateName : String
+  bnBorrowedTypeName : String
+  bnMutArrayWithBorrowAtName : String
+  bnMutArrayInoutAtName : String
+  bnMutDynWithBorrowAtName : String
+  bnMutDynInoutAtName : String
+  bnArenaWithBorrowAtName : String
+  bnArenaInoutAtName : String
 
 -- | EffectNames 的字段与 EffectItem 一一对应。
 record EffectNames where
@@ -510,7 +555,21 @@ backendNamesFrom resolve =
       bnArenaNewCapacityName = resolve LiArenaNewCapacityName,
       bnArenaWithName = resolve LiArenaWithName,
       bnArenaWithPureName = resolve LiArenaWithPureName,
-      bnArenaWithCapacityPureName = resolve LiArenaWithCapacityPureName
+      bnArenaWithCapacityPureName = resolve LiArenaWithCapacityPureName,
+      bnRefNewName = resolve LiRefNewName,
+      bnRefGetName = resolve LiRefGetName,
+      bnBorrowMutTypeName = resolve LiBorrowMutTypeName,
+      bnBorrowWithName = resolve LiBorrowWithName,
+      bnBorrowInoutName = resolve LiBorrowInoutName,
+      bnBorrowReadName = resolve LiBorrowReadName,
+      bnBorrowMutUpdateName = resolve LiBorrowMutUpdateName,
+      bnBorrowedTypeName = resolve LiBorrowedTypeName,
+      bnMutArrayWithBorrowAtName = resolve LiMutArrayWithBorrowAtName,
+      bnMutArrayInoutAtName = resolve LiMutArrayInoutAtName,
+      bnMutDynWithBorrowAtName = resolve LiMutDynWithBorrowAtName,
+      bnMutDynInoutAtName = resolve LiMutDynInoutAtName,
+      bnArenaWithBorrowAtName = resolve LiArenaWithBorrowAtName,
+      bnArenaInoutAtName = resolve LiArenaInoutAtName
     }
 
 effectNamesFrom : (EffectItem -> String) -> EffectNames
@@ -660,6 +719,20 @@ backendItemName ln item =
        LiArenaWithName => bnArenaWithName names
        LiArenaWithPureName => bnArenaWithPureName names
        LiArenaWithCapacityPureName => bnArenaWithCapacityPureName names
+       LiRefNewName => bnRefNewName names
+       LiRefGetName => bnRefGetName names
+       LiBorrowMutTypeName => bnBorrowMutTypeName names
+       LiBorrowWithName => bnBorrowWithName names
+       LiBorrowInoutName => bnBorrowInoutName names
+       LiBorrowReadName => bnBorrowReadName names
+       LiBorrowMutUpdateName => bnBorrowMutUpdateName names
+       LiBorrowedTypeName => bnBorrowedTypeName names
+       LiMutArrayWithBorrowAtName => bnMutArrayWithBorrowAtName names
+       LiMutArrayInoutAtName => bnMutArrayInoutAtName names
+       LiMutDynWithBorrowAtName => bnMutDynWithBorrowAtName names
+       LiMutDynInoutAtName => bnMutDynInoutAtName names
+       LiArenaWithBorrowAtName => bnArenaWithBorrowAtName names
+       LiArenaInoutAtName => bnArenaInoutAtName names
 
 -- | EffectItem → 已解析的 canonical 名字（穷尽匹配）。
 export effectItemName : LangNames -> EffectItem -> String

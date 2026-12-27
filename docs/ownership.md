@@ -23,10 +23,16 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   `withSTRef` / `withSTRefPure` 绑定新鲜作用域，句柄不能逃逸。它与 owned `Mut a` 属于不同的
   语义轴：共享可变状态由 `st` 作用域约束，纯所有权核心只保留独占 `Mut`。
 - `Ref a`：显式共享不可变间接，指向普通箱化 `a`；可复制、非空（可空用 `Option`），目标不可变。
-  目标生命周期由 GC/region 管理。
-- `Borrow` / `BorrowMut s a`：作用域内只读/独占借用视图。由 `withBorrow` / `inout` 绑定新鲜
-  作用域 `s`，不能逃逸；独占借用不可复制，借用期间原 owner 不能 move/freeze/覆盖/扩容。
-  不先引入完整 Rust lifetime/NLL。
+  目标生命周期由 GC/region 管理。公开入口 `Base.Container.Ref`（`new` / `get`，构造子不导出）。
+- `Borrow` / `BorrowMut s a`：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
+  `withBorrow` / `inout` 消费一次 `Mut a` owner 并绑定新鲜作用域 `s`，回调返回 `Borrowed a b`
+  归还 owner；`Borrow.read` 读出只读物化视图而不消费 owner，`BorrowMut.update` 擦除更新意图为
+  原地写入并返回同一视图。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
+  借用期间原 owner 不能 move/freeze/覆盖/扩容（词法检查拒绝回调内直接引用 owner、`let` 别名与
+  字段投影，效果行与仿射用量同时阻止可变访问）。不先引入完整 Rust lifetime/NLL。
+- 容器元素借用：`MutArray` / `MutDynArray` / `Arena` 提供 `withBorrowAt`（只读 `Borrow`）与
+  `inoutAt`（独占 `BorrowMut`），借用回调与原容器使用同一作用域约束；动态容器扩容/清空仍在借用
+  作用域边界之外，旧借用到边界失效。
 - `Focus` / `Path`：record 字段、位置语法 sum 构造子位置、零字段构造子等 place 投影；
   sum 通过只读视图上的 `match` refine 构造子。修改意图只能作为 `update` 回调内临时描述，
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
@@ -42,7 +48,11 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 ## 非 GC 边界
 
 - 不走 GC 回收：`Mut` 外壳、内联数组缓冲区、arena、借用视图、修改意图、flat 无指针值；
-  由栈/region/owned heap 与 drop/free 管理。
+  由栈/region/owned heap 与 drop/free 管理。新编译器把 `withBorrow` / `inout` 的 owner block
+  原地借给回调（不分配临时单元），`Borrow.read` 降成 `mut_read_copy`（物化不释放），
+  `BorrowMut.update` 复用原地写入降级；容器元素借用用 `dyn_elem_load` 载入临时 owned block、
+  `inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用以 `mut_discard` 释放。旧锚点或间接
+  调用保留 `@vuna@Cell` 作用域回退实现，语义一致。
 - GC/region 管理：`Ref` 目标及共享不可变纯值。`Mut`/内联容器中的 `Ref` 指针字段外壳仍可不走
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。owned block 的描述符、
   根扫描与非逃逸读写融合等 native 实现见 [compiler.md](compiler.md)。

@@ -6,6 +6,7 @@
 -- GC，扩容移动元素，旧借用失效。
 
 import Base.Effect.St
+import Base.Container.Borrow as Borrow
 
 -- | 稳定的节点索引；类型参数 `a` 绑定所属 arena 的节点类型。
 export newtype NodeId a : Type where
@@ -70,6 +71,26 @@ clear a =
   let
     _ = @vuna@prim_dynClearSt (raw a)
   in MkUnit
+
+-- | 引入一个节点只读借用作用域；NodeId 保持稳定，回调内原 arena 不可使用。
+export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
+withBorrowAt ar id body =
+  let
+    x = get ar id
+    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
+    r = body (Borrow.fromCell c)
+  in r
+
+-- | 引入一个节点独占借用作用域；回调可 `Borrow.update` 原地更新并在结束时写回节点槽。
+export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
+inoutAt ar id body =
+  let
+    x = get ar id
+    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
+    r = body (Borrow.fromCellMut c)
+    x1 = withSTPure (\_ => @vuna@prim_mrefReadSt c)
+    _ = set ar id x1
+  in r
 
 -- | 引入一个空 arena 的作用域：结束时释放底层缓冲区。
 export withArena : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s | r} b) ->{ | r} b

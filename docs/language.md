@@ -47,6 +47,12 @@
   （`Base.Effect.St`）与 `MutArray s a` / `MutDynArray s a` / `Arena s a` 句柄携带作用域参数
   `s`，不能逃出作用域，不引入 `io`。owned 内联可变值 `Mut a` 属 `Base.Mut` 的纯所有权 API，
   不依赖 `st`；容器存储、布局与生命周期契约见 [ownership.md](ownership.md)。
+- **所有权借用与显式间接**：`Base.Mut` 的 owned `Mut a` 可由
+  `Base.Container.Borrow` 的 `withBorrow` / `inout` 在回调内临时借成只读 `Borrow s a` 或独占
+  `BorrowMut s a`，回调结束归还 `Borrowed a b`；`BorrowMut` 仿射不可复制、借用不可逃逸且回调内
+  不能使用原 owner（`TC_BorrowOwnerUsed`），容器元素用 `withBorrowAt` / `inoutAt`（`MutArray` /
+  `MutDynArray` / `Arena`）。`Base.Container.Ref` 提供可复制、目标不可变的显式共享间接 `Ref a`
+  （`new` / `get`）。借用采用词法作用域规则，不引入完整 lifetime/NLL。
 
 ## 声明与数据
 

@@ -113,6 +113,8 @@ export data TcError(..) : Nat -> Type where
   AffineTopLevel : String -> TcError 1
   AffineInNonAffineType : String -> TcError 1
   AffineFieldNeedsAffineFamily : String -> String -> TcError 2
+  -- 借用作用域内使用了被借用的 owner（move / freeze / 覆盖 / 扩容 / 清空均禁止）。
+  BorrowOwnerUsed : String -> TcError 1
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
   UnhandledEffects : String -> TcError 1
   -- `io` 是原语效应，不能被 handler 处理。
@@ -291,6 +293,7 @@ data TcCode : Type where
   TC_AffineTopLevel : TcCode
   TC_AffineInNonAffineType : TcCode
   TC_AffineFieldNeedsAffineFamily : TcCode
+  TC_BorrowOwnerUsed : TcCode
   TC_UnhandledEffects : TcCode
   TC_EffectRowMismatch : TcCode
   TC_StructRowBadEntry : TcCode
@@ -444,6 +447,7 @@ tcCodeOf (AffineValueNeedsAffineBinder _) = TC_AffineValueNeedsAffineBinder
 tcCodeOf (AffineTopLevel _) = TC_AffineTopLevel
 tcCodeOf (AffineInNonAffineType _) = TC_AffineInNonAffineType
 tcCodeOf (AffineFieldNeedsAffineFamily _ _) = TC_AffineFieldNeedsAffineFamily
+tcCodeOf (BorrowOwnerUsed _) = TC_BorrowOwnerUsed
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (EffectRowMismatch _ _) = TC_EffectRowMismatch
 tcCodeOf (StructRowBadEntry _) = TC_StructRowBadEntry
@@ -671,6 +675,8 @@ tcTemplate TC_AffineTopLevel = "top-level <0> has an affine type (owned values c
 tcTemplate TC_AffineInNonAffineType =
   "non-affine type constructor <0> cannot contain an affine value type"
 tcTemplate TC_AffineFieldNeedsAffineFamily = "field <0> of non-affine family <1> has an affine type"
+tcTemplate TC_BorrowOwnerUsed =
+  "borrow owner <0> cannot be used while a borrow scope is active"
 tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
 tcTemplate TC_EffectRowMismatch =
@@ -786,6 +792,7 @@ tcDesc TC_AffineValueNeedsAffineBinder = "仿射 / owned 值只能在仿射用�
 tcDesc TC_AffineTopLevel = "顶层定义不能是仿射 / owned 类型"
 tcDesc TC_AffineInNonAffineType = "仿射 / owned 值不能进入非仿射类型构造子"
 tcDesc TC_AffineFieldNeedsAffineFamily = "非仿射族的字段不能是仿射 / owned 类型"
+tcDesc TC_BorrowOwnerUsed = "借用作用域内不能使用被借用的 owner"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"

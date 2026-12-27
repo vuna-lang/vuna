@@ -8,6 +8,7 @@
 -- 结束时释放底层缓冲区，句柄无法逃逸。
 
 import Base.Effect.St
+import Base.Container.Borrow as Borrow
 
 -- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`），`s` 运行时擦除。
 export newtype MutDynArray s a : Type where
@@ -60,6 +61,28 @@ clear m =
 -- | 把已用前缀按当前顺序一次拷贝成不可变 `Array` 快照（O(n)）。
 export freeze : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
 freeze m = @vuna@prim_dynToArraySt (raw m)
+
+-- | 引入一个元素只读借用作用域：作用域内只能经 `Borrow.read` 读元素；回调内原容器不可使用，
+-- 因此扩容 / 清空不会在借用存活期间发生（旧借用到作用域边界失效）。
+export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
+withBorrowAt arr i body =
+  let
+    x = get arr i
+    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
+    r = body (Borrow.fromCell c)
+  in r
+
+-- | 引入一个元素独占借用作用域：回调可 `Borrow.update` 原地更新并写回元素槽；原容器在
+-- 回调内不可使用，扩容 / 清空被阻止。
+export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
+inoutAt arr i body =
+  let
+    x = get arr i
+    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
+    r = body (Borrow.fromCellMut c)
+    x1 = withSTPure (\_ => @vuna@prim_mrefReadSt c)
+    _ = set arr i x1
+  in r
 
 -- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b
