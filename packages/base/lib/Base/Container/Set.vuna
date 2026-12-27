@@ -48,7 +48,8 @@ foldr f acc (MkSet h) = HashMap.foldr (\p, acc2 => f (firstOf p) acc2) acc h
 
 -- | 从任意可折叠容器构造；重复元素合并，O(n)。
 export fromFoldable : Eq a, Hashable a, Foldable t => t a -> Set a
-fromFoldable xs = fold (\x, s => insert x s) empty xs
+fromFoldable xs =
+  MkSet (HashMap.fromList (fold (\x, acc => (x, MkUnit) :: acc) [] xs))
 
 -- | 转为序列（顺序未定义，仅用于遍历/迁移）。
 export toSequence : Set a -> Sequence a
