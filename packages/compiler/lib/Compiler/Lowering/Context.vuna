@@ -161,8 +161,8 @@ mapSome f (x :: rest) =
 -- 与 `Elab.Meta.valueOpaqueScoped` 同源；类型声明、构造子实参 cast、case 绑定共用。
 -- 数据族视图传 `lwDatas`（已滤掉 Bool / Nat），但 canonical 无装箱族的过滤在
 -- `isTypeHeadOpaqueFor` 里统一，调用方不需要先滤表。
-isTypeHeadOpaqueDatas : LangNames -> List DtData -> String -> Bool
-isTypeHeadOpaqueDatas ln datas name = isTypeHeadOpaqueFor ln (\n => hasDataNamed n datas) name
+isTypeHeadOpaqueIn : LangNames -> NameIndex.NameIndex DtData -> String -> Bool
+isTypeHeadOpaqueIn ln dataTbl name = isTypeHeadOpaqueFor ln (\n => NameIndex.member n dataTbl) name
 
 -- ---------------------------------------------------------------
 -- 表示判定
@@ -283,22 +283,26 @@ rtDatasOf ln datas = filter (\d => not (isUnboxedCanonical ln (dtDataName d))) d
 -- 判据与 `Elab.Meta.valueOpaqueScoped` 同源（卡住的类型族应用 / 类型族参数）；
 -- cast 插入条件读 `needsRuntimeCastFlag`（与 Elab 插 `prim_erase` 同一谓词）。
 export ctorOpaqueFlagsOf : LangNames -> List DtData -> DtCtor -> List Bool
-ctorOpaqueFlagsOf ln datas c = ctorOpaqueGo ln datas (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) [] []
+ctorOpaqueFlagsOf ln datas c = ctorOpaqueFlagsOfIn ln (dataTblOf datas) c
 
-ctorOpaqueGo : LangNames -> List DtData -> List (String, Rig) -> Int -> Value -> List Int -> List Bool -> List Bool
+-- | 索引版构造子不透明字段 flags：同一数据族表只建一次，逐字段不再查 List。
+export ctorOpaqueFlagsOfIn : LangNames -> NameIndex.NameIndex DtData -> DtCtor -> List Bool
+ctorOpaqueFlagsOfIn ln dataTbl c = ctorOpaqueGo ln dataTbl (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) [] []
+
+ctorOpaqueGo : LangNames -> NameIndex.NameIndex DtData -> List (String, Rig) -> Int -> Value -> List Int -> List Bool -> List Bool
 ctorOpaqueGo _ _ [] lvl v famLevels acc = reverse acc
-ctorOpaqueGo ln datas ((name, rig) :: rest) lvl v famLevels acc =
+ctorOpaqueGo ln dataTbl ((name, rig) :: rest) lvl v famLevels acc =
   case v of
     VPi@{ name = pname, dom, clo, .. } =>
       let
         fieldOpaque =
           opaqueDeclFieldOf ln
-            (\x => valueOpaqueScoped ln (\y => y) False (\l => List.mem l famLevels) (isTypeHeadOpaqueDatas ln datas) lvl famLevels x)
+            (\x => valueOpaqueScoped ln (\y => y) False (\l => List.mem l famLevels) (isTypeHeadOpaqueIn ln dataTbl) lvl famLevels x)
             dom
         flag = needsRuntimeCastFlag rig fieldOpaque
         fam2 = if isFamilyKindValue ln dom then lvl :: famLevels else famLevels
         next = applyClosure ln clo $ VNeutral $ NVar pname lvl []
-      in ctorOpaqueGo ln datas rest (lvl + 1) next fam2 (flag :: acc)
+      in ctorOpaqueGo ln dataTbl rest (lvl + 1) next fam2 (flag :: acc)
     _ => reverse acc
 
 -- 运行时定义的位置行（只对有 span 的定义）。
@@ -348,23 +352,24 @@ lookupTyParamsIn tbl name =
     Just levels => levels
     Nothing => []
 
-collectUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
-collectUsedLevels ln tps table datas lvl v = collectUsedLevelsFuel ln 256 tps table datas lvl v
+collectUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> NameIndex.NameIndex DtData -> Int -> Value -> List Int
+collectUsedLevels ln tps table dataTbl lvl v = collectUsedLevelsFuel ln 256 tps table dataTbl lvl v
 
-collectUsedLevelsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> Value -> List Int
-collectUsedLevelsFuel ln fuel tps table datas lvl v =
+collectUsedLevelsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> NameIndex.NameIndex DtData -> Int -> Value -> List Int
+collectUsedLevelsFuel ln fuel tps table dataTbl lvl v =
   if fuel <= 0 then
     []
   else
     case v of
-      VPi@{ name, implicit, dom, clo, .. } => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
+      VPi@{ name, implicit, dom, clo, .. } => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table dataTbl (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table dataTbl lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table dataTbl (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
-          NVar _name lvl2 sp => append (if IntSet.member lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp))
+          NVar _name lvl2 sp => append (if IntSet.member lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table dataTbl lvl (spineValues sp))
           NGlobal g sp =>
-            case findDtData g datas of
-              Just _gd => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl (lookupUsedIn table g) (spineValues sp)
-              Nothing => collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp)
+            if NameIndex.member g dataTbl then
+              collectFamilyArgsFuel ln (fuel - 1) tps table dataTbl lvl (lookupUsedIn table g) (spineValues sp)
+            else
+              collectUsedSpineFuel ln (fuel - 1) tps table dataTbl lvl (spineValues sp)
       VType _ => []
       VLam@{ .. } => []
       VMeta _ _ => []
@@ -381,18 +386,18 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
       VIf _ _ _ => []
       VFloat _ => []
 
-collectUsedSpineFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> List Value -> List Int
+collectUsedSpineFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> NameIndex.NameIndex DtData -> Int -> List Value -> List Int
 collectUsedSpineFuel _ fuel _ _ _ _ [] = if fuel <= 0 then [] else []
-collectUsedSpineFuel ln fuel tps table datas lvl (v :: rest) =
+collectUsedSpineFuel ln fuel tps table dataTbl lvl (v :: rest) =
   if fuel <= 0 then
     []
   else
     append
-      (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl v)
-      (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl rest)
+      (collectUsedLevelsFuel ln (fuel - 1) tps table dataTbl lvl v)
+      (collectUsedSpineFuel ln (fuel - 1) tps table dataTbl lvl rest)
 
-collectFamilyArgsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> List DtData -> Int -> List Int -> List Value -> List Int
-collectFamilyArgsFuel ln fuel tps table datas lvl usedPats args =
+collectFamilyArgsFuel : LangNames -> Int -> IntSet.IntSet -> List (String, List Int) -> NameIndex.NameIndex DtData -> Int -> List Int -> List Value -> List Int
+collectFamilyArgsFuel ln fuel tps table dataTbl lvl usedPats args =
   if fuel <= 0 then
     []
   else
@@ -400,12 +405,12 @@ collectFamilyArgsFuel ln fuel tps table datas lvl usedPats args =
       [] => []
       i :: rest =>
         case nthValueIn args i of
-          Just arg => append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl arg) (collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl rest args)
-          Nothing => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl rest args
+          Just arg => append (collectUsedLevelsFuel ln (fuel - 1) tps table dataTbl lvl arg) (collectFamilyArgsFuel ln (fuel - 1) tps table dataTbl lvl rest args)
+          Nothing => collectFamilyArgsFuel ln (fuel - 1) tps table dataTbl lvl rest args
 
-ctorUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> List DtData -> List Int -> List (String, Rig) -> Int -> Value -> List Int
+ctorUsedLevels : LangNames -> IntSet.IntSet -> List (String, List Int) -> NameIndex.NameIndex DtData -> List Int -> List (String, Rig) -> Int -> Value -> List Int
 ctorUsedLevels _ _ _ _ _ [] _ _ = []
-ctorUsedLevels ln tps table datas famLevels ((name, rig) :: rest) lvl v =
+ctorUsedLevels ln tps table dataTbl famLevels ((name, rig) :: rest) lvl v =
   case v of
     VPi@{ name = pname, dom, clo, .. } =>
       let
@@ -414,31 +419,31 @@ ctorUsedLevels ln tps table datas famLevels ((name, rig) :: rest) lvl v =
             (\x => x)
             False
             (\l => List.mem l famLevels)
-            (isTypeHeadOpaqueDatas ln datas)
+            (isTypeHeadOpaqueIn ln dataTbl)
             lvl
             famLevels
             dom
         fam2 = if isFamilyKindValue ln dom then lvl :: famLevels else famLevels
         next = applyClosure ln clo $ VNeutral $ NVar pname lvl []
       in if rigIsErased rig then
-        ctorUsedLevels ln tps table datas fam2 rest (lvl + 1) next
+        ctorUsedLevels ln tps table dataTbl fam2 rest (lvl + 1) next
       else if isOpq then
-        ctorUsedLevels ln tps table datas fam2 rest (lvl + 1) next
+        ctorUsedLevels ln tps table dataTbl fam2 rest (lvl + 1) next
       else
         append
-          (collectUsedLevels ln tps table datas lvl dom)
-          (ctorUsedLevels ln tps table datas fam2 rest (lvl + 1) next)
+          (collectUsedLevels ln tps table dataTbl lvl dom)
+          (ctorUsedLevels ln tps table dataTbl fam2 rest (lvl + 1) next)
     -- 不透明字段渲染成独立运行时值，不再引用数据族参数：collect 必须与渲染同步跳过，
     -- 否则 usedTable 与声明 arity 漂移（类型参数个数对不上）。
     _ => []
 
-dataUsedLevels : LangNames -> DtData -> List (String, List Int) -> List DtData -> List Int
-dataUsedLevels ln d table datas =
+dataUsedLevels : LangNames -> DtData -> List (String, List Int) -> NameIndex.NameIndex DtData -> List Int
+dataUsedLevels ln d table dataTbl =
   let
     levelSet = IntSet.fromFoldable (typeParamLevels d)
     raw =
       concatMap
-        (\c => ctorUsedLevels ln levelSet table datas [] (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)))
+        (\c => ctorUsedLevels ln levelSet table dataTbl [] (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)))
         (dtDataCtors d)
     rawSet = IntSet.fromFoldable raw
   in filter (\l => IntSet.member l rawSet) (typeParamLevels d)
@@ -467,16 +472,16 @@ usedSlotCount [] = 0
 usedSlotCount (d :: rest) = length (typeParamLevels d) + usedSlotCount rest
 
 usedTableFix : LangNames -> List DtData -> List (String, List Int) -> List (String, List Int)
-usedTableFix ln datas table = usedTableFixFuel ln (usedFixRounds datas) datas table
+usedTableFix ln datas table = usedTableFixFuel ln (usedFixRounds datas) (dataTblOf datas) datas table
 
-usedTableFixFuel : LangNames -> Int -> List DtData -> List (String, List Int) -> List (String, List Int)
-usedTableFixFuel ln fuel datas table =
+usedTableFixFuel : LangNames -> Int -> NameIndex.NameIndex DtData -> List DtData -> List (String, List Int) -> List (String, List Int)
+usedTableFixFuel ln fuel dataTbl datas table =
   if fuel <= 0 then
     table
   else
     let
-      next = map (\d => (dtDataName d, dataUsedLevels ln d table datas)) datas
-    in if sameLevelTable next table then next else usedTableFixFuel ln (fuel - 1) datas next
+      next = map (\d => (dtDataName d, dataUsedLevels ln d table dataTbl)) datas
+    in if sameLevelTable next table then next else usedTableFixFuel ln (fuel - 1) dataTbl datas next
 
 -- | 族 → 运行时类型参数槽（不动点到稳定；声明与实参共用这一份）。
 tyParamsOf : LangNames -> List DtData -> List (String, List Int)
@@ -753,7 +758,8 @@ ctorTableOf datas =
 
 ctorOpaqueTableOf : LangNames -> List DtData -> List (String, List Bool)
 ctorOpaqueTableOf ln datas =
-  concatMap (\d => map (\c => (dtCtorName c, ctorOpaqueFlagsOf ln datas c)) (dtDataCtors d)) datas
+  let dataTbl = dataTblOf datas
+  in concatMap (\d => map (\c => (dtCtorName c, ctorOpaqueFlagsOfIn ln dataTbl c)) (dtDataCtors d)) datas
 
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
 export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> List String -> Check LwEnv
@@ -866,6 +872,10 @@ strTblOf pairs = NameIndex.fromFoldableLast pairs
 -- | 数据族名 → 声明（运行时族列表的索引；类型渲染与构造子判定按名字查）。
 dataTblOf : List DtData -> NameIndex.NameIndex DtData
 dataTblOf datas = NameIndex.fromFoldableLast (map (\d => (dtDataName d, d)) datas)
+
+-- | 索引版数据族存在性判定。
+export hasDataNamedIn : String -> NameIndex.NameIndex DtData -> Bool
+hasDataNamedIn name dataTbl = NameIndex.member name dataTbl
 
 -- | 程序里是否有这个名字的数据族（桥接内建的放行判据）。
 export hasDataNamed : String -> List DtData -> Bool

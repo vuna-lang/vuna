@@ -3,6 +3,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
 import Compiler.Core.Term
@@ -454,6 +455,17 @@ validateDataCtorFieldGroups decls =
 -- 含互递归族）。构造子 globals 仍按族逐批追加，索引项里的构造子按源码顺序可见。
 export elabDataBodies : List (Decl, Span) -> List DataHead -> List (String, Term) -> Ec -> List DtData -> Check (List DtData, List (String, Term), Ec)
 elabDataBodies decls heads globals ec acc =
+  elabDataBodiesIn decls (dataHeadTblOf heads) globals ec acc
+
+dataHeadTblOf : List DataHead -> NameIndex.NameIndex (Term, Int)
+dataHeadTblOf heads =
+  NameIndex.fromFoldable (map dataHeadPair heads)
+
+dataHeadPair : DataHead -> (String, (Term, Int))
+dataHeadPair h = (h.dataHeadName, (h.dataHeadKind, h.dataHeadArity))
+
+elabDataBodiesIn : List (Decl, Span) -> NameIndex.NameIndex (Term, Int) -> List (String, Term) -> Ec -> List DtData -> Check (List DtData, List (String, Term), Ec)
+elabDataBodiesIn decls heads globals ec acc =
   case decls of
     [] => OkC (reverse acc, globals, ec)
     ds :: rest =>
@@ -463,7 +475,7 @@ elabDataBodies decls heads globals ec acc =
             DFamily@{ name = dname, params, kind = _kindExpr, form, derivings, viaField, lin, ref = dsp2, .. } =>
               case form of
                 FamilyVariants dataKind ctors _style =>
-                  case lookupDataHead dname heads of
+                  case NameIndex.lookup dname heads of
                     Nothing => errAt (nodeRefSpan dsp2) "DT: internal: missing data head for ${dname}"
                     Just (fullKind, arity) =>
                       let
@@ -486,12 +498,12 @@ elabDataBodies decls heads globals ec acc =
                                     shape = if dataIsNewtype dataKind then DtDataNewtype dctors else DtDataVariants dctors
                                     dd = DtData dname tele shape fullKind viaClasses lin
                                   in case canonicalCtorsFor (ecLangOf ec) dname of
-                                    Just expected => if sameCtorSet expected (map dtCtorName dctors) then elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc) else tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
-                                    Nothing => elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc)
+                                    Just expected => if sameCtorSet expected (map dtCtorName dctors) then elabDataBodiesIn rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc) else tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
+                                    Nothing => elabDataBodiesIn rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc)
                               )
                 -- record 声明直接精化，内部保留**合成位置构造子**（构造子名 = record 名）。
                 FamilyRecord fields =>
-                  case lookupDataHead dname heads of
+                  case NameIndex.lookup dname heads of
                     Nothing => errAt (nodeRefSpan dsp2) "DT: internal: missing data head for ${dname}"
                     Just (fullKind, arity) =>
                       let
@@ -523,16 +535,16 @@ elabDataBodies decls heads globals ec acc =
                                             [] => DtDataVariants []
                                         dd = DtData dname tele shape fullKind viaClasses lin
                                       in case canonicalCtorsFor (ecLangOf ec) dname of
-                                        Just expected => if sameCtorSet expected (map dtCtorName dctors) then elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc) else tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
-                                        Nothing => elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc)
+                                        Just expected => if sameCtorSet expected (map dtCtorName dctors) then elabDataBodiesIn rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc) else tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
+                                        Nothing => elabDataBodiesIn rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc)
                                   )
                         )
-            DAxiom@{ .. } => elabDataBodies rest heads globals ec acc
-            DSig@{ .. } => elabDataBodies rest heads globals ec acc
-            DFun@{ .. } => elabDataBodies rest heads globals ec acc
-            DClass@{ .. } => elabDataBodies rest heads globals ec acc
-            DInstance@{ .. } => elabDataBodies rest heads globals ec acc
-            DEffect@{ .. } => elabDataBodies rest heads globals ec acc
+            DAxiom@{ .. } => elabDataBodiesIn rest heads globals ec acc
+            DSig@{ .. } => elabDataBodiesIn rest heads globals ec acc
+            DFun@{ .. } => elabDataBodiesIn rest heads globals ec acc
+            DClass@{ .. } => elabDataBodiesIn rest heads globals ec acc
+            DInstance@{ .. } => elabDataBodiesIn rest heads globals ec acc
+            DEffect@{ .. } => elabDataBodiesIn rest heads globals ec acc
 
 -- canonical 族（`Prelude.Bool` / `Prelude.List` / `Prelude.Nat`）只能以固定的
 -- 构造子集合声明：伪造同名族会让精化与 codegen 的 canonical 判定失配，所以必须拒。

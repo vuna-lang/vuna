@@ -365,13 +365,10 @@ export dtDataLookup : String -> List DtData -> Maybe DtData
 dtDataLookup name [] = Nothing
 dtDataLookup name (d :: rest) = if dtDataName d == name then Just d else dtDataLookup name rest
 
--- | `dtDataLookup` 的 Ec 版本：先查 `ecDataTbl`（O(1)），未命中再回落线性扫
--- （外部/旁路构造的 Ec 没有索引时保证语义不变）。
+-- | `dtDataLookup` 的 Ec 版本：直接查 `ecDataTbl`。`ecDatas` 只经 `ecAddData`
+-- 增长并同步维护索引，因此未命中即「不是数据族」，不再回落扫全表。
 export dtDataLookupEc : Ec -> String -> Maybe DtData
-dtDataLookupEc ec name =
-  case NameIndex.lookup name (ecDataTbl ec) of
-    Just d => Just d
-    Nothing => dtDataLookup name (ecDatas ec)
+dtDataLookupEc ec name = NameIndex.lookup name (ecDataTbl ec)
 
 export findCtorIn : String -> List DtCtor -> Maybe DtCtor
 findCtorIn name [] = Nothing
@@ -883,7 +880,7 @@ litEqName ln tyName = if tyName == strTypeName ln then "bi_eq_str" else "bi_eq_i
 -- （`{f : Type -> Type}`，`class Mapper f` 需要）。其它类型（Int/String/…）仍
 -- 拒绝：隐式实参不参与运行时计算。
 export isIndexDomain : Ec -> Value -> Bool
-isIndexDomain ec dom = isTypeDomain (ecLangOf ec) dom || isDataHead (ecDatas ec) (forceVal ec dom)
+isIndexDomain ec dom = isTypeDomain (ecLangOf ec) dom || isDataHeadEc ec (forceVal ec dom)
 
 -- 隐式 binder 域的**放行判据**（比 isIndexDomain 宽一档）。
 -- 隐式值参数 `{x : a}`（域是类型/索引变量）不被 isIndexDomain 接受：
@@ -1011,7 +1008,7 @@ isTypeLikeWithCtx fuel ctx ec v =
             case neutralBinderType ctx ec lvl of
               Just tyVal => isTypeDomain (ecLangOf ec) tyVal
               Nothing => False
-          NGlobal _g _sp => isDataHead (ecDatas ec) v
+          NGlobal _g _sp => isDataHeadEc ec v
           _ => False
       VMeta _m _sp => True
       VLam@{ .. } => False
@@ -1134,7 +1131,22 @@ export argRigsOfGlobals : TermEnv -> List DtInst -> List DtData -> ArgRigs
 argRigsOfGlobals globals insts datas = ArgRigs (\g => headArgRigsOf globals insts datas g)
 
 export argRigsOfEc : Ec -> ArgRigs
-argRigsOfEc ec = argRigsOfGlobals (ecGlobalsTbl ec) (ecInstList ec) (ecDatas ec)
+argRigsOfEc ec = ArgRigs (\g => headArgRigsOfEc ec g)
+
+headArgRigsOfEc : Ec -> String -> List Rig
+headArgRigsOfEc ec g =
+  case termEnvLookup g (ecGlobalsTbl ec) of
+    Just ty => piPrefixRigs ty
+    Nothing =>
+      case NameIndex.lookup g (ecCtorTbl ec) of
+        Just ctor => map secondOf $ dtCtorTelescope ctor
+        Nothing =>
+          case NameIndex.lookup g (ecDataTbl ec) of
+            Just d => map secondOf $ dtDataParams d
+            Nothing =>
+              case instSignatureRigsIn g (ecInstList ec) of
+                Just rigs => rigs
+                Nothing => []
 
 -- 全局签名是 O(1) 的主路径（含构造子 / 族名 / 实例符号的类型）；
 -- 表缺失时才回退到 datas / insts 的线性扫描。实例符号名含 `$`，源码标识符写不出来，
@@ -1772,6 +1784,14 @@ isDataHead datas (VNeutral n) =
         Nothing => False
     _ => False
 isDataHead datas _ = False
+
+-- | `isDataHead` 的 Ec 版本：直接查 `ecDataTbl`。
+export isDataHeadEc : Ec -> Value -> Bool
+isDataHeadEc ec (VNeutral n) =
+  case n of
+    NGlobal g _sp => NameIndex.member g (ecDataTbl ec)
+    _ => False
+isDataHeadEc ec _ = False
 
 export freshVarValue : String -> Int -> Value
 freshVarValue name level = VNeutral (NVar name level [])
