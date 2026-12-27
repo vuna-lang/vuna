@@ -107,7 +107,8 @@ export posNormalize : List (String, Int) -> List (String, Int)
 posNormalize xs = posTblPairs (posTblOf xs)
 
 posTblPairs : PosTable -> List (String, Int)
-posTblPairs tbl = concatMap posEntryPairs (posTableEntries tbl)
+posTblPairs tbl =
+  posTableFoldr (\n, is, acc => append (posEntryPairs (n, is)) acc) [] tbl
 
 posEntryPairs : (String, List Int) -> List (String, Int)
 posEntryPairs (n, is) = map (\i => (n, i)) (dedupInts is)

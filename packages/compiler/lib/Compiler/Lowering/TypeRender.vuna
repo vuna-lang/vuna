@@ -922,7 +922,11 @@ tyDeclOf ln defs dataTbl table unboxed d =
 
 -- 类型声明里引用到的全局族名（去重、首现顺序）。后端据此算跨单元类型依赖。
 export tyDeclRefs : List IrTyDecl -> List String
-tyDeclRefs decls = List.reverse (NameSet.toList (tyDeclRefsGo (map tyDeclTys decls) NameSet.empty))
+tyDeclRefs decls =
+  NameSet.foldl
+    (\acc, name => name :: acc)
+    []
+    (tyDeclRefsGo (map tyDeclTys decls) NameSet.empty)
 
 tyDeclTys : IrTyDecl -> List IrTy
 tyDeclTys (IrVariantDecl name n ctors) = concatMap secondOf ctors

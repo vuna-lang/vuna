@@ -48,7 +48,7 @@ isEmptyList _ = False
 
 defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
-  NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
 
 -- ---------------------------------------------------------------
 -- 构造子是否产生普通对象分配
@@ -695,7 +695,7 @@ recursiveDefNames defs =
 -- 函数级 region / 分配摘要
 -- ---------------------------------------------------------------
 unionVars : IntSet.IntSet -> IntSet.IntSet -> IntSet.IntSet
-unionVars left right = List.foldl (\acc, x => IntSet.insert x acc) left (IntSet.toList right)
+unionVars left right = IntSet.foldl (\acc, x => IntSet.insert x acc) left right
 
 allVarIdsFuel : Int -> Ir -> IntSet.IntSet -> IntSet.IntSet
 allVarIdsFuel fuel ir acc =

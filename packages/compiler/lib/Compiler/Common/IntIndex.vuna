@@ -21,11 +21,6 @@ insert key value (MkIntIndex m) = MkIntIndex (Map.insert key value m)
 export insertIfAbsent : Int -> a -> IntIndex a -> IntIndex a
 insertIfAbsent key value (MkIntIndex m) = MkIntIndex (Map.insertIfAbsent key value m)
 
--- | 批量插入：后面的条目覆盖前面的。
-export insertAll : List (Int, a) -> IntIndex a -> IntIndex a
-insertAll entries idx =
-  List.foldl (\acc, p => insert (firstOf p) (secondOf p) acc) idx entries
-
 -- | 按键查找，O(1) 期望。
 export lookup : Int -> IntIndex a -> Maybe a
 lookup key (MkIntIndex m) = Map.lookup key m
@@ -53,11 +48,16 @@ fromFoldable entries =
     ordered = fold pairCons [] entries
   in List.foldl (\acc, p => insertIfAbsent (firstOf p) (secondOf p) acc) empty ordered
 
+-- | 从任意可折叠的 (键, 值) 序列构造；同键的后面的条目覆盖前面的。
+export fromFoldableLast : Foldable t => t (Int, a) -> IntIndex a
+fromFoldableLast entries =
+  MkIntIndex (Map.fromFoldable (List.reverse (fold pairCons [] entries)))
+
 -- | 内部：按原顺序前插条目（fold 累加器辅助）。
 pairCons : (Int, a) -> List (Int, a) -> List (Int, a)
 pairCons pair acc = pair :: acc
 
--- | 按底层哈希枚举顺序展开条目（与 `HashMap.toList` 同序）。
-export toList : IntIndex a -> List (Int, a)
-toList (MkIntIndex m) =
-  Sequence.foldr (\p, acc => p :: acc) [] (Map.entries m)
+-- | 按底层哈希枚举顺序从左到右折叠条目，O(n)。
+export foldl : (b -> Int -> a -> b) -> b -> IntIndex a -> b
+foldl f acc (MkIntIndex m) =
+  Sequence.foldl (\acc2, p => f acc2 (firstOf p) (secondOf p)) acc (Map.entries m)

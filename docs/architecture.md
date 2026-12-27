@@ -29,6 +29,15 @@ binary64 bits，Core/IR 只携带该规范 bits，native 以 `.quad` 常量落�
 分为 Core / Class / Protocol / Backend / Effect 五个闭集合，按公开模块导出表解析到
 canonical target，不硬编码库内路径；解析结果在加载期生成并随解析结果缓存。
 
+## 容器分层
+
+容器按三层收敛：`Base.Container` 的 `Sequence` / `Array` / `Stack` / `Queue` / `Set` / `Map` /
+`MutArray` / `MutDynArray` / `Arena` 是语义容器，构造子与布局不公开；`Base.Container.Internal.*`
+（以及显式结构存储 `Base.Data.List`）只作存储实现；编译器与工具中的 `NameSet` / `NameIndex` /
+`IntIndex` / `IntSet` / `BindingEnv` 等是业务结构层，封装领域语义、顺序与复杂度。跨层传递使用
+语义操作或折叠，不跨包泄漏内部表示；`List` 只用于结构递归数据、AST / IR / 诊断列表与显式
+输出边界，不用作通用集合、索引、去重表或工作队列。
+
 ## 包
 
 仓库只有五个包：

@@ -95,8 +95,11 @@ prevDeps Nothing = []
 prevDeps (Just key) = [key]
 
 -- | 依赖层：层内节点互不依赖，可并行；成环 / 空层显式错误（与 `ClosureGraph.topoLayers` 同口径）。
+graphDeps : GraphNode -> NameSet.NameSet
+graphDeps n = n.gnDeps
+
 export graphLayers : List GraphNode -> Check (List (List GraphNode))
-graphLayers nodes = topoLayers gnKey (\n => NameSet.toList n.gnDeps) nodes
+graphLayers nodes = topoLayersSet gnKey graphDeps nodes
 
 -- | 节点的有效性判定：`Hit` = 对象库已有可用产物；`Recompute` = 需要重算。
 -- 这是调度器与对象库之间唯一的契约；节点自身不保存状态。
@@ -147,18 +150,17 @@ countExternal : List GraphNode -> NameSet.NameSet -> Int
 countExternal [] _ = 0
 countExternal (n :: rest) seen =
   let
-    st = countExternalDeps (NameSet.toList n.gnDeps) (0, seen)
+    st = NameSet.foldl countExternalStep (0, seen) n.gnDeps
   in firstOf st + countExternal rest (secondOf st)
 
-countExternalDeps : List String -> (Int, NameSet.NameSet) -> (Int, NameSet.NameSet)
-countExternalDeps [] st = st
-countExternalDeps (d :: rest) st =
+countExternalStep : (Int, NameSet.NameSet) -> String -> (Int, NameSet.NameSet)
+countExternalStep st d =
   let
     count = firstOf st
     seen = secondOf st
     seen2 = NameSet.insert d seen
     count2 = if isExternalKey d && not (NameSet.member d seen) then count + 1 else count
-  in countExternalDeps rest (count2, seen2)
+  in (count2, seen2)
 
 isExternalKey : String -> Bool
 isExternalKey d = startsWith "ext:" d

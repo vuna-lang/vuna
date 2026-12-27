@@ -219,25 +219,20 @@ evictBudgetFuel fuel memo evicts =
 -- | 最久未用的未 pin 条目。
 oldestUnpinned : IntIndex.IntIndex MemoEntry -> Maybe Int
 oldestUnpinned entries =
-  case IntIndex.toList entries of
-    [] => Nothing
-    pairs => oldestGo Nothing (filterUnpinned pairs)
-
--- | 筛出未 pin 的条目。
-filterUnpinned : List (Int, MemoEntry) -> List (Int, MemoEntry)
-filterUnpinned [] = []
-filterUnpinned (p :: rest) =
-  if (secondOf p).mePin == 0 then p :: filterUnpinned rest else filterUnpinned rest
-
--- | 取最早条目（同刻按 key 决定顺序）。
-oldestGo : Maybe (Int, MemoEntry) -> List (Int, MemoEntry) -> Maybe Int
-oldestGo best [] =
-  case best of
+  case IntIndex.foldl oldestUnpinnedStep Nothing entries of
     Nothing => Nothing
     Just pair => Just (firstOf pair)
-oldestGo Nothing (p :: rest) = oldestGo (Just p) rest
-oldestGo (Just best) (p :: rest) =
-  if earlier p best then oldestGo (Just p) rest else oldestGo (Just best) rest
+
+-- | 按最久未用挑选未 pin 候选（同刻按 key 决定顺序）。
+oldestUnpinnedStep : Maybe (Int, MemoEntry) -> Int -> MemoEntry -> Maybe (Int, MemoEntry)
+oldestUnpinnedStep best key entry =
+  if entry.mePin == 0 then
+    case best of
+      Nothing => Just (key, entry)
+      Just b =>
+        if earlier (key, entry) b then Just (key, entry) else Just b
+  else
+    best
 
 -- | `lastUse` 更早，或同刻 key 更小。
 earlier : (Int, MemoEntry) -> (Int, MemoEntry) -> Bool
@@ -278,27 +273,17 @@ evictGenerationFuel fuel memo evicts =
 -- | 两代前、未 pin、无依赖方且未释放的条目。
 generationVictim : IntIndex.IntIndex MemoEntry -> Int -> Maybe Int
 generationVictim entries cutoff =
-  case IntIndex.toList entries of
-    [] => Nothing
-    pairs => generationGo Nothing (filterGeneration cutoff pairs)
+  IntIndex.foldl (generationStep cutoff) Nothing entries
 
--- | 筛出代际淘汰候选。
-filterGeneration : Int -> List (Int, MemoEntry) -> List (Int, MemoEntry)
-filterGeneration cutoff [] = []
-filterGeneration cutoff (p :: rest) =
-  let
-    entry = secondOf p
-  in if entry.mePin == 0 && not entry.meTracked && not entry.meReleased && entry.meGen < cutoff then
-    p :: filterGeneration cutoff rest
+-- | 代际淘汰候选中取最小 key。
+generationStep : Int -> Maybe Int -> Int -> MemoEntry -> Maybe Int
+generationStep cutoff best key entry =
+  if entry.mePin == 0 && not entry.meTracked && not entry.meReleased && entry.meGen < cutoff then
+    case best of
+      Nothing => Just key
+      Just b => Just (if key < b then key else b)
   else
-    filterGeneration cutoff rest
-
--- | 取最小 key 的淘汰候选。
-generationGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
-generationGo best [] = best
-generationGo Nothing (p :: rest) = generationGo (Just (firstOf p)) rest
-generationGo (Just best) (p :: rest) =
-  generationGo (if firstOf p < best then Just (firstOf p) else Just best) rest
+    best
 
 -- | 退出 scope：解除 pin、清扫已释放条目并回到预算内。
 export memoScopeEndPure : UnitMemo -> (UnitMemo, MemoEvicts)
@@ -321,17 +306,14 @@ memoScopeEndPure memo =
 
 -- | 解除一帧 scope 的 pin。
 unpinFrame : UnitMemo -> IntSet.IntSet -> UnitMemo
-unpinFrame memo frame = unpinFrameList memo (IntSet.toList frame)
+unpinFrame memo frame = IntSet.foldl unpinFrameStep memo frame
 
-unpinFrameList : UnitMemo -> List Int -> UnitMemo
-unpinFrameList memo [] = memo
-unpinFrameList memo (key :: rest) =
-  let
-    entries =
-      case IntIndex.lookup key memo.umEntries of
-        Nothing => memo.umEntries
-        Just entry => IntIndex.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries
-  in unpinFrameList { memo | umEntries = entries } rest
+unpinFrameStep : UnitMemo -> Int -> UnitMemo
+unpinFrameStep memo key =
+  case IntIndex.lookup key memo.umEntries of
+    Nothing => memo
+    Just entry =>
+      { memo | umEntries = IntIndex.insert key ({ entry | mePin = decInt entry.mePin }) memo.umEntries }
 
 -- | 清扫已释放且未 pin 的条目。
 sweepReleased : UnitMemo -> (UnitMemo, MemoEvicts)
@@ -350,24 +332,17 @@ sweepReleasedFuel fuel memo evicts =
 -- | 已释放且未 pin 的条目。
 releasedVictim : IntIndex.IntIndex MemoEntry -> Maybe Int
 releasedVictim entries =
-  case IntIndex.toList entries of
-    [] => Nothing
-    pairs => releasedGo Nothing (filterReleased pairs)
+  IntIndex.foldl releasedStep Nothing entries
 
--- | 筛出 released 候选。
-filterReleased : List (Int, MemoEntry) -> List (Int, MemoEntry)
-filterReleased [] = []
-filterReleased (p :: rest) =
-  let
-    entry = secondOf p
-  in if entry.mePin == 0 && entry.meReleased then p :: filterReleased rest else filterReleased rest
-
--- | 取最小 key 的 released 候选。
-releasedGo : Maybe Int -> List (Int, MemoEntry) -> Maybe Int
-releasedGo best [] = best
-releasedGo Nothing (p :: rest) = releasedGo (Just (firstOf p)) rest
-releasedGo (Just best) (p :: rest) =
-  releasedGo (if firstOf p < best then Just (firstOf p) else Just best) rest
+-- | released 候选中取最小 key。
+releasedStep : Maybe Int -> Int -> MemoEntry -> Maybe Int
+releasedStep best key entry =
+  if entry.mePin == 0 && entry.meReleased then
+    case best of
+      Nothing => Just key
+      Just b => Just (if key < b then key else b)
+  else
+    best
 
 -- | 依赖方完成：递减它依赖的每个接口节点；到 0 且未 pin 立即丢，否则等 scope 结束清扫。
 export memoReleasePure : UnitMemo -> Int -> (UnitMemo, MemoEvicts)

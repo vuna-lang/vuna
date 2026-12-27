@@ -541,21 +541,18 @@ ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals colle
 export ecInstsAudit : Ec -> Bool
 ecInstsAudit (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes classfams classmethods dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   let
-    pairs = NameIndex.toList insts.instsByFamily
     list = insts.instsList
-  in bucketCount pairs == length list && allBucketsMatch list pairs
+    audit =
+      NameIndex.foldl
+        (\st, fam, bucket => (firstOf st + length bucket, secondOf st && bucketMatches list fam bucket))
+        (0, True)
+        insts.instsByFamily
+  in firstOf audit == length list && secondOf audit
 
--- | 统计所有族桶里实例条目的总数。
-bucketCount : List (String, List DtInst) -> Int
-bucketCount [] = 0
-bucketCount (p :: rest) = length (secondOf p) + bucketCount rest
-
--- | 校验每个族桶的实例名序列等于权威表按该族过滤后的序列（桶内保序、不漏不重）。
-allBucketsMatch : List DtInst -> List (String, List DtInst) -> Bool
-allBucketsMatch list [] = True
-allBucketsMatch list ((fam, bucket) :: rest) =
+-- | 校验单个族桶的实例名序列等于权威表按该族过滤后的序列（桶内保序、不漏不重）。
+bucketMatches : List DtInst -> String -> List DtInst -> Bool
+bucketMatches list fam bucket =
   instNamesEq (map dtInstSym bucket) (map dtInstSym (filter (\i => instFamilyOf i == fam) list))
-    && allBucketsMatch list rest
 
 -- | 逐项比较两个实例名列表是否相等。
 instNamesEq : List String -> List String -> Bool

@@ -1976,7 +1976,7 @@ safeDataFixEv fuel decls safe =
     safe
   else
     let
-      next = NameSet.fromFoldable (filter (\n => famSafeIn n safe decls) (NameSet.toList safe))
+      next = NameSet.filter (\n => famSafeIn n safe decls) safe
     in if NameSet.size next == NameSet.size safe then safe else safeDataFixEv (fuel - 1) decls next
 
 famSafeIn : String -> NameSet.NameSet -> List IrTyDecl -> Bool
@@ -2868,12 +2868,13 @@ isEvCloneOf base cloneName =
 
 cloneTargetOf : NameSet.NameSet -> String -> Maybe String
 cloneTargetOf names cloneName =
-  cloneTargetOfList (NameSet.toList names) cloneName
-
-cloneTargetOfList : List String -> String -> Maybe String
-cloneTargetOfList [] _ = Nothing
-cloneTargetOfList (n :: rest) cloneName =
-  if isEvCloneOf n cloneName then Just n else cloneTargetOfList rest cloneName
+  NameSet.foldl
+    (\acc, n =>
+      case acc of
+        Just _ => acc
+        Nothing => if isEvCloneOf n cloneName then Just n else Nothing)
+    Nothing
+    names
 
 collectDefsByName : List IrDef -> List String -> List IrDef
 collectDefsByName defs [] = []

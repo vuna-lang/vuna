@@ -3,8 +3,6 @@
 
 import Base
 import Base.Container.Set as Set
-import Base.Container.Sequence as Sequence
-import Base.Data.List as List
 
 export newtype IntSet : Type where
   MkIntSet : Set Int -> IntSet
@@ -50,7 +48,6 @@ size (MkIntSet s) = Set.size s
 export isEmpty : IntSet -> Bool
 isEmpty s = natToInt (size s) == 0
 
--- | 按底层哈希枚举顺序展开元素（仅供遍历；顺序未定义）。
-export toList : IntSet -> List Int
-toList (MkIntSet s) =
-  Sequence.foldr (\x, acc => x :: acc) [] (Set.toSequence s)
+-- | 按底层哈希枚举顺序从左到右折叠元素（顺序未定义），O(n)。
+export foldl : (b -> Int -> b) -> b -> IntSet -> b
+foldl f acc (MkIntSet s) = Set.foldl f acc s

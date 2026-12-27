@@ -3563,7 +3563,11 @@ orderedDeclsOf order tbl =
     base = orderedDeclsGo order tbl []
     structNames =
       List.sortBy (\a, b => a <= b)
-        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (NameSet.member (firstOf p) orderSet)) (NameIndex.toList tbl)))
+        (NameIndex.foldl
+          (\acc, name, _decl =>
+            if isStructFamilyName name && not (NameSet.member name orderSet) then name :: acc else acc)
+          []
+          tbl)
   in OkC (append base (orderedDeclsGo structNames tbl []))
 
 -- | 类型声明顺序表的累加器。

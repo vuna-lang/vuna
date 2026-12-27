@@ -152,25 +152,34 @@ reachableGo fuel nameOf depsOf nodes work seen order =
 -- 供调用方并行执行。图成环 / 没有可运行层 ⇒ 显式内部错误，不静默全起。
 export topoLayers : (a -> String) -> (a -> List String) -> List a -> Check (List (List a))
 topoLayers nameOf depsOf nodes =
+  topoLayersCore nameOf (\names, done, n => depsReady depsOf names done n) nodes
+
+-- | 同 `topoLayers`，依赖直接以 `NameSet` 提供（不先展开成 List）。
+export topoLayersSet : (a -> String) -> (a -> NameSet.NameSet) -> List a -> Check (List (List a))
+topoLayersSet nameOf depsOf nodes =
+  topoLayersCore nameOf (\names, done, n => depsReadySet names done (depsOf n)) nodes
+
+topoLayersCore : (a -> String) -> (NameSet.NameSet -> NameSet.NameSet -> a -> Bool) -> List a -> Check (List (List a))
+topoLayersCore nameOf readyOn nodes =
   let
     names = NameSet.fromFoldable (map nameOf nodes)
-  in topoLayersGo (length nodes + 1) nameOf depsOf names NameSet.empty nodes []
+  in topoLayersGo (length nodes + 1) nameOf readyOn names NameSet.empty nodes []
 
-topoLayersGo : Int -> (a -> String) -> (a -> List String) -> NameSet.NameSet -> NameSet.NameSet -> List a -> List (List a) -> Check (List (List a))
+topoLayersGo : Int -> (a -> String) -> (NameSet.NameSet -> NameSet.NameSet -> a -> Bool) -> NameSet.NameSet -> NameSet.NameSet -> List a -> List (List a) -> Check (List (List a))
 topoLayersGo _ _ _ _ _ [] acc = OkC (reverse acc)
-topoLayersGo fuel nameOf depsOf names done pending acc =
+topoLayersGo fuel nameOf readyOn names done pending acc =
   if fuel <= 0 then
     icInternal "closure: dependency cycle"
   else
     let
-      ready = filter (\n => depsReady depsOf names done n) pending
+      ready = filter (\n => readyOn names done n) pending
     in if length ready == 0 then
       icInternal "closure: dependency cycle"
     else
       let
-        rest = filter (\n => not (depsReady depsOf names done n)) pending
+        rest = filter (\n => not (readyOn names done n)) pending
         done2 = List.foldl (\accNames, n => NameSet.insert (nameOf n) accNames) done ready
-      in topoLayersGo (fuel - 1) nameOf depsOf names done2 rest (ready :: acc)
+      in topoLayersGo (fuel - 1) nameOf readyOn names done2 rest (ready :: acc)
 
 depsReady : (a -> List String) -> NameSet.NameSet -> NameSet.NameSet -> a -> Bool
 depsReady depsOf names done n = depsReadyGo names done (depsOf n)
@@ -179,6 +188,13 @@ depsReadyGo : NameSet.NameSet -> NameSet.NameSet -> List String -> Bool
 depsReadyGo _ _ [] = True
 depsReadyGo names done (d :: rest) =
   (not (NameSet.member d names) || NameSet.member d done) && depsReadyGo names done rest
+
+depsReadySet : NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet -> Bool
+depsReadySet names done deps =
+  NameSet.foldl
+    (\ok, d => (not (NameSet.member d names) || NameSet.member d done) && ok)
+    True
+    deps
 
 -- ---------------------------------------------------------------
 -- 依赖序拓扑排序

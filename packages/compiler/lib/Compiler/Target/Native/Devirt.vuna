@@ -30,12 +30,11 @@ import Compiler.Ir.Synthetic as Synthetic
 export devirtualizeDefs : NameSet.NameSet -> List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
 devirtualizeDefs dictFams recs defs =
   let
-    tbl = NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
+    tbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
     recDicts = NameSet.fromFoldable (cyclicDictNames dictFams tbl defs)
     foldTbl =
-      NameIndex.insertAll
+      NameIndex.fromFoldableLast
         (map (\d => (irDefName d, d)) (filter (\d => not (NameSet.member (irDefName d) recDicts)) defs))
-        NameIndex.empty
   in devirtDefsGo dictFams foldTbl recs [] False defs
 
 -- | 落在字典引用环上的定义名。字典 CAF 的构造子实参里引用的其它字典 CAF 连成有向图，

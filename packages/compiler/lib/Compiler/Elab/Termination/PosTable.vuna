@@ -46,6 +46,6 @@ posTableFromFactsGo ((f, i) :: rest) tbl =
     Just is => posTableFromFactsGo rest (posTableInsert f (i :: is) tbl)
     Nothing => posTableFromFactsGo rest (posTableInsert f [i] tbl)
 
--- | 展开为 (函数, 位置列表) 条目（哈希枚举顺序，与旧 `HashMap.toList` 同序）。
-export posTableEntries : PosTable -> List (String, List Int)
-posTableEntries (MkPosTable idx) = NameIndex.toList idx
+-- | 按哈希枚举顺序从右到左折叠 (函数, 位置列表) 条目。
+export posTableFoldr : (String -> List Int -> b -> b) -> b -> PosTable -> b
+posTableFoldr f acc (MkPosTable idx) = NameIndex.foldr f acc idx

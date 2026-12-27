@@ -97,7 +97,7 @@ stripScopeCast ir = ir
 
 defTblOf : List IrDef -> NameIndex.NameIndex IrDef
 defTblOf defs =
-  NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
 
 -- ---------------------------------------------------------------
 -- 作用域包装函数展开
@@ -503,11 +503,14 @@ canReachTarget tbl fuel seen frontier target =
 
 -- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）：
 --   能（传递地）回到 `name` 的递归名字。
-sccNamesOf : NameIndex.NameIndex IrDef -> String -> List String -> List String
+sccNamesOf : NameIndex.NameIndex IrDef -> String -> NameSet.NameSet -> List String
 sccNamesOf tbl name recNames =
   let
     fuel = natToInt (NameIndex.size tbl) * 2 + 8
-  in filter (\g => g == name || canReachTarget tbl fuel NameSet.empty [g] name) recNames
+  in NameSet.foldr
+       (\g, acc => if g == name || canReachTarget tbl fuel NameSet.empty [g] name then g :: acc else acc)
+       []
+       recNames
 
 hasAllocPrimFuel : Int -> Ir -> Bool
 hasAllocPrimFuel fuel ir =
@@ -613,6 +616,6 @@ planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, spa
   let
     recursive = NameSet.member name recNames || Analysis.irMentionsGlobal name body.defExpr
     blocked : List String
-    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name (NameSet.toList recNames) else []
+    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name recNames else []
     expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }

@@ -148,7 +148,7 @@ collectComps adjT (n :: rest) visited comps =
 -- 名字 → 所属分量（一次构建，O(1) 查）。
 componentTblOf : List (List String) -> NameIndex.NameIndex (List String)
 componentTblOf comps =
-  NameIndex.insertAll (concatMap (\g => map (\n => (n, g)) g) comps) NameIndex.empty
+  NameIndex.fromFoldableLast (concatMap (\g => map (\n => (n, g)) g) comps)
 
 addAllNames : List String -> NameSet.NameSet -> NameSet.NameSet
 addAllNames [] t = t
@@ -194,7 +194,7 @@ orderGroups adjT groups =
   let
     indexed = indexGroups 0 groups []
     groupIdxT = groupIndexTbl indexed
-    grpTbl = IntIndex.insertAll (map (\p => (firstOf p, secondOf p)) indexed) IntIndex.empty
+    grpTbl = IntIndex.fromFoldableLast (map (\p => (firstOf p, secondOf p)) indexed)
     depPairs = map (\p => (firstOf p, groupDepIdx adjT groupIdxT p)) indexed
     revTbl = reverseDepTbl depPairs
     indeg =
@@ -211,9 +211,8 @@ indexGroups i (g :: rest) acc = indexGroups (i + 1) rest ((i, g) :: acc)
 
 groupIndexTbl : List (Int, List String) -> NameIndex.NameIndex Int
 groupIndexTbl indexed =
-  NameIndex.insertAll
+  NameIndex.fromFoldableLast
     (concatMap (\p => map (\n => (n, firstOf p)) (secondOf p)) indexed)
-    NameIndex.empty
 
 -- | 组的下标依赖：把组内各成员在邻接表里的依赖映射成组下标（去重、去自环）。
 -- 不在本单元的依赖已在 `groupNames` 过滤。

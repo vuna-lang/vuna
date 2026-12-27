@@ -68,11 +68,11 @@ record Inl where
 export inlineDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineDefs recNames defs =
   let
-    tbl = NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
+    tbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
     arities =
-      NameIndex.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) NameIndex.empty
+      NameIndex.fromFoldableLast (map (\d => (irDefName d, runtimeArityOfDef d)) defs)
     oks =
-      NameIndex.insertAll (map (\d => (irDefName d, inlinableBodyOfDef d)) defs) NameIndex.empty
+      NameIndex.fromFoldableLast (map (\d => (irDefName d, inlinableBodyOfDef d)) defs)
     st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 (NameSet.fromFoldable recNames) 10000 [] tbl arities oks 0 0 0) defs
     _ = obsCountAt 3 "native.inline.nodes" st.inlNodes
     _ = obsCountAt 3 "native.inline.hits" st.inlHits
@@ -464,7 +464,7 @@ defRuntimeArity tbl n =
 -- | 定义表 → 运行时 arity 表（`-1` = 不是 lambda 体）。
 arityTblOf : List IrDef -> NameIndex.NameIndex Int
 arityTblOf defs =
-  NameIndex.insertAll (map (\d => (irDefName d, runtimeArityOfDef d)) defs) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\d => (irDefName d, runtimeArityOfDef d)) defs)
 
 -- | 可以安全重复求值的标量运行时符号。除法 / 取模只收「除数是非零字面量」的形状
 --   （其余形状会在运行时 trap，重复求值就改变了失败点的位置）。
