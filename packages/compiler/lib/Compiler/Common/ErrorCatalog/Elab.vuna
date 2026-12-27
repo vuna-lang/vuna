@@ -131,7 +131,7 @@ export data TcError(..) : Nat -> Type where
   StructTypeExpected : String -> TcError 1
   -- 结构记录字面量处在推断位置（没有期望行可解）。
   StructLiteralNeedsType : TcError 0
-  -- 容器字面量处在推断位置或目标类型不是结构族 / Collection 可收集类型。
+  -- 容器字面量处在推断位置或目标类型不是结构族 / Collection / FromEntries 可收集类型。
   ContainerLiteralNeedsType : TcError 0
   -- F3 B：release 构建里的 debug-only 构造（assert / todo）。
   DebugConstructInRelease : String -> TcError 1
@@ -685,7 +685,7 @@ tcTemplate TC_StructTypeExpected = "expected a Struct type (got <0>)"
 tcTemplate TC_StructLiteralNeedsType =
   "struct literal needs a known Struct type"
 tcTemplate TC_ContainerLiteralNeedsType =
-  "container literal needs a known target type (structural family or Collection instance)"
+  "container literal needs a known target type (structural family, Collection, or FromEntries instance)"
 tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
@@ -794,7 +794,7 @@ tcDesc TC_DuplicateField = "字段名重复"
 tcDesc TC_StructRowNotClosed = "结构记录的行不是闭行"
 tcDesc TC_StructTypeExpected = "需要 Struct 类型"
 tcDesc TC_StructLiteralNeedsType = "结构记录字面量需要已知的 Struct 类型"
-tcDesc TC_ContainerLiteralNeedsType = "容器字面量需要明确的结构族或 Collection 目标类型"
+tcDesc TC_ContainerLiteralNeedsType = "容器字面量需要明确的结构族、Collection 或 FromEntries 目标类型"
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"
 tcDesc TC_MainEntryUnsupported =

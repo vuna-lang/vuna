@@ -77,6 +77,12 @@ exprWeightF fuel e =
       EDo stmts _ => 1 + doStmtWeightF (fuel - 1) stmts
       EInterp parts _ => 1 + interpWeightF (fuel - 1) parts
       EListLit elems _ => 1 + exprWeightListF (fuel - 1) elems
+      EEntryLit entries _ => 1 + entryWeightsF (fuel - 1) entries
+
+entryWeightsF : Int -> List (Expr, Expr) -> Int
+entryWeightsF fuel [] = 0
+entryWeightsF fuel ((key, value) :: rest) =
+  if fuel <= 0 then 1 else exprWeightF (fuel - 1) key + exprWeightF (fuel - 1) value + entryWeightsF (fuel - 1) rest
 
 exprWeightListF : Int -> List Expr -> Int
 exprWeightListF fuel [] = 0

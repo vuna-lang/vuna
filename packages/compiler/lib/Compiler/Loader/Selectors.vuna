@@ -256,6 +256,7 @@ substFieldRefs prev bound e =
     EDo stmts sp => EDo stmts sp
     EInterp parts sp => EInterp parts sp
     EListLit elems sp => EListLit (map (substFieldRefs prev bound) elems) sp
+    EEntryLit entries sp => EEntryLit (map (\p => (substFieldRefs prev bound (firstOf p), substFieldRefs prev bound (secondOf p))) entries) sp
 
 paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body

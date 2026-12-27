@@ -55,3 +55,9 @@ export class FromFloat a(..) where
 export class Collection c a(..) where
   collectionEmpty : c a
   collectionCons : a -> c a -> c a
+
+-- | 键值条目字面量收集协议：`[:]` / `[k => v, ...]` 由期望类型定向构造为 `c k v`。
+-- 与 `Collection` 分开：`Map` 不复用普通元素序列协议。
+export class FromEntries c k v(..) where
+  entriesEmpty : c k v
+  entriesCons : k -> v -> c k v -> c k v
