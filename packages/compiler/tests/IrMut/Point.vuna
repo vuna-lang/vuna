@@ -1,0 +1,48 @@
+import Base
+import Base.Container.Mut as Mut
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+record Point where
+  x : Int
+  y : Int
+
+initialPoint : Point
+initialPoint = Point 1 2
+
+newReadsInitial : Bool
+newReadsInitial =
+  let
+    m = Mut.new initialPoint
+    p = Mut.read m
+  in p.x == 1 && p.y == 2
+
+setFieldsInPlace : Bool
+setFieldsInPlace =
+  let
+    m0 = Mut.new initialPoint
+    m1 = Mut.setWordAt m0 0 10
+    m2 = Mut.setWordAt m1 8 20
+    p = Mut.read m2
+  in p.x == 10 && p.y == 20 && initialPoint.x == 1 && initialPoint.y == 2
+
+discardPoint : Bool
+discardPoint =
+  let
+    m = Mut.new initialPoint
+    u = Mut.discard m
+  in case u of
+    MkUnit => True
+
+-- | @name mut-point-e2e
+export case_mut_point_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_mut_point_e2e () =
+  let
+    _ = checkCase "new-reads-initial" newReadsInitial "Mut.new clones initial Point"
+    _ = checkCase "set-fields-in-place" setFieldsInPlace "field word writes update x and y without changing source"
+    _ = checkCase "discard" discardPoint "Mut.discard returns Unit"
+  in MkUnit
