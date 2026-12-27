@@ -33,6 +33,8 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Ir.Model
 import Compiler.Ir.Arity as Arity
+import Compiler.Ir.Layout as Layout
+import Compiler.Ir.Mut as Mut
 import Compiler.Ir.Synthetic
 import Compiler.Ir.Canonical
 import Compiler.Ir.EffectDispatch
@@ -112,7 +114,10 @@ lowerTermFuel fuel env st binders t =
                     )
           )
       TLam@{ name, rig, slot, span = sp, body } => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
-      TApp@{ fn = f, arg = a, rig, span = sp } => lowerAppFuel (fuel - 1) env st binders f a rig sp
+      TApp@{ fn = f, arg = a, rig, span = sp } =>
+        case mutUpdateCallOf (lwLangOf env) t of
+          Just p => lowerMutUpdateFuel (fuel - 1) env st binders (firstOf p) (secondOf p)
+          Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
@@ -1495,6 +1500,529 @@ findFlatVecCatchAll (alt :: rest) =
 isUnboxedScrutTy : LwEnv -> Maybe IrTy -> Bool
 isUnboxedScrutTy env (Just (IrTyData family _)) = NameSet.member family env.lwUnboxed
 isUnboxedScrutTy _ _ = False
+
+-- ---------------------------------------------------------------
+-- Mut.update：回调更新意图擦除为原地字段写入
+-- ---------------------------------------------------------------
+-- | 识别饱和 `Mut.update m f` 调用并取出运行时实参（隐式类型实参已在脊中擦除）。
+mutUpdateCallOf : LangNames -> Term -> Maybe (Term, Term)
+mutUpdateCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == mutUpdateName ln then
+        case filter runtimeArg args of
+          [mArg, fArg] => Just (firstOf mArg, firstOf fArg)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 回调 lambda 链的运行时参数与体。
+mutCallbackParts : Term -> Maybe (List LamParam, Term)
+mutCallbackParts t =
+  case collectLamChainIn t of
+    LamChainIn params inner _ => if listLength params > 0 then Just (params, inner) else Nothing
+
+-- | 分配一个带类型的 Lowering binder（源码 / 合成临时都用同一套唯一 id）。
+freshIrBinder : LwSt -> String -> IrTy -> (IrBinder, LwSt)
+freshIrBinder st name ty =
+  let
+    id = st.lwBinder
+    b = mkIrBinderTyped id name ty
+  in (b, LwSt st.lwNext (id + 1) st.lwScope)
+
+-- | 把回调 lambda 链的 binder 表变成 nearest-first 环境；只允许恰好一个运行时视图参数。
+mutCallbackBinders : LwSt -> List LamParam -> IrBinder -> Check (List IrBinder, LwSt)
+mutCallbackBinders st params viewB =
+  mutCallbackBindersGo st params viewB False []
+
+mutCallbackBindersGo : LwSt -> List LamParam -> IrBinder -> Bool -> List IrBinder -> Check (List IrBinder, LwSt)
+mutCallbackBindersGo st [] viewB seen acc =
+  if seen then
+    OkC (acc, st)
+  else
+    cgErr1 (MutUpdateUnsupported "callback must take exactly one readonly view argument") "callback"
+mutCallbackBindersGo st (p :: rest) viewB seen acc =
+  if rigIsErased p.lamParamRig then
+    mutCallbackBindersGo st rest viewB seen (mkIrBinderErased :: acc)
+  else if seen then
+    cgErr1 (MutUpdateUnsupported "callback must take exactly one readonly view argument") "callback"
+  else
+    mutCallbackBindersGo st rest viewB True (viewB :: acc)
+
+-- | `@vuna@Mut a` 的运行时类型是 `IrTyRef a`；取元素视图类型。
+mutElemTyOf : Maybe IrTy -> IrTy
+mutElemTyOf (Just (IrTyRef t)) = t
+mutElemTyOf _ = IrTyOpaque
+
+-- | 回调体内的临时写入计划：绝对字节偏移 + 值表达式 + 值表达式所在 binder 环境。
+record MutWriteSpec where
+  mwsOffset : Int
+  mwsValue : Term
+  mwsBinders : List IrBinder
+
+-- | 已降低、在写前求值的写入项（先求值再写，保持只读视图语义）。
+record MutLoweredValue where
+  mlvOffset : Int
+  mlvBinder : IrBinder
+  mlvIr : Ir
+
+-- | `Mut.update` 需要与 `Ir.Layout` 相同的完整数据类型 + Struct 布局声明。
+mutLayoutDecls : LwEnv -> Check (List IrTyDecl)
+mutLayoutDecls env =
+  Compiler.Common.Check.bind
+    (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas env.lwDatas)
+    (\baseDecls =>
+      let
+        structNames = structNamesOfProgram env.lwDatas env.lwDefs
+      in OkC (append baseDecls (map structIrDeclOf structNames))
+    )
+
+termIsRecUpd : Term -> Bool
+termIsRecUpd (TRecUpd@{ .. }) = True
+termIsRecUpd _ = False
+
+termContainsRecUpd : Term -> Bool
+termContainsRecUpd t = foldTermPlain (\acc, x => acc || termIsRecUpd x) False t
+
+termIsBinderRef : List IrBinder -> Int -> IrBinder -> Bool
+termIsBinderRef binders idx target =
+  case binderAtIn idx binders of
+    Just b => b.irBinderId == target.irBinderId && not b.irBinderErased
+    Nothing => False
+
+mutPathErrorText : Mut.IrMutPathError -> String
+mutPathErrorText (Mut.IrMutNotFlat _) = "target type has no flat layout"
+mutPathErrorText Mut.IrMutExpectedComposite = "focus path expects a composite value"
+mutPathErrorText (Mut.IrMutUnknownField name) = "unknown focus field ${name}"
+mutPathErrorText (Mut.IrMutMissingPos i) = "missing focus position ${strFromInt i}"
+mutPathErrorText Mut.IrMutExpectedSum = "focus path expects a sum value"
+mutPathErrorText Mut.IrMutExpectedCtor = "sum focus requires a constructor step"
+mutPathErrorText (Mut.IrMutUnknownCtor name) = "unknown sum constructor ${name}"
+mutPathErrorText (Mut.IrMutIncompleteCtor name) = "constructor ${name} has payload fields"
+mutPathErrorText Mut.IrMutPointerBoundary = "focus path crosses a pointer field"
+
+mutPlaceForField : List IrTyDecl -> IrTy -> String -> String -> Mut.IrMutPlaceResult
+mutPlaceForField decls elemTy ctor label =
+  let
+    path = ([Mut.IrMutField label] : List Mut.IrMutPathStep)
+  in case Mut.irMutPlaceOfPath decls (Just elemTy) path of
+       Mut.IrMutPlaceOk p => Mut.IrMutPlaceOk p
+       Mut.IrMutPlaceErr e =>
+         case elemTy of
+           IrTyData fam _ =>
+             if fam == ctor then
+               Mut.IrMutPlaceErr e
+             else
+               Mut.irMutPlaceOfPath decls (Just (IrTyData ctor [])) path
+           _ => Mut.irMutPlaceOfPath decls (Just (IrTyData ctor [])) path
+
+isMutWordFieldElem : Mut.IrMutPlace -> Bool
+isMutWordFieldElem p =
+  case p.irMutPlaceKind of
+    Mut.IrMutPlaceField =>
+      case p.irMutPlaceElem of
+        Layout.IrElemScalar => True
+        Layout.IrElemPtr => True
+        _ => False
+    Mut.IrMutPlaceTag => False
+
+isMutWordPlace : Mut.IrMutPlace -> Bool
+isMutWordPlace p =
+  isMutWordFieldElem p && listLength p.irMutPlaceGuards == 0
+
+nthMutArg : Int -> List (Term, Rig) -> Maybe (Term, Rig)
+nthMutArg i xs =
+  if i < 0 then
+    Nothing
+  else
+    case xs of
+      [] => Nothing
+      x :: rest => if i == 0 then Just x else nthMutArg (i - 1) rest
+
+nthMutBinder : Int -> List IrBinder -> Maybe IrBinder
+nthMutBinder i xs =
+  if i < 0 then
+    Nothing
+  else
+    case xs of
+      [] => Nothing
+      x :: rest => if i == 0 then Just x else nthMutBinder (i - 1) rest
+
+mutUpdateCaseParts : Term -> Maybe (Term, List CaseAlt)
+mutUpdateCaseParts (TCase scrut alts) = Just (scrut, alts)
+mutUpdateCaseParts _ = Nothing
+
+mutCaseRootTyOf : LwEnv -> IrTy -> List CaseAlt -> IrTy
+mutCaseRootTyOf env elemTy alts =
+  case firstCaseFamily env alts of
+    Nothing => elemTy
+    Just family =>
+      case elemTy of
+        IrTyData fam _ => if fam == family then elemTy else IrTyData family []
+        _ => IrTyData family []
+
+firstCaseFamily : LwEnv -> List CaseAlt -> Maybe String
+firstCaseFamily env alts =
+  case alts of
+    [] => Nothing
+    alt :: rest =>
+      if caseAltName alt == "" then
+        firstCaseFamily env rest
+      else
+        case NameIndex.lookup (caseAltName alt) env.lwCtors of
+          Just (family, _) => Just family
+          Nothing => firstCaseFamily env rest
+
+mutCaseFieldPlace : List IrTyDecl -> IrTy -> String -> Int -> Mut.IrMutPlaceResult
+mutCaseFieldPlace decls rootTy ctor pos =
+  let
+    path = ([Mut.IrMutCtor ctor, Mut.IrMutPos pos] : List Mut.IrMutPathStep)
+  in Mut.irMutPlaceOfPath decls (Just rootTy) path
+
+mutCaseTagPlace : List IrTyDecl -> IrTy -> String -> Mut.IrMutPlaceResult
+mutCaseTagPlace decls rootTy ctor =
+  let
+    path = ([Mut.IrMutCtor ctor] : List Mut.IrMutPathStep)
+  in Mut.irMutPlaceOfPath decls (Just rootTy) path
+
+mutUpdateCaseAltWrites : LwEnv -> List IrTyDecl -> IrTy -> String -> IrBinder -> List IrBinder -> List IrBinder -> Term -> Check (List MutWriteSpec)
+mutUpdateCaseAltWrites env decls rootTy ctor viewB branchEnv branchPats body =
+  case NameIndex.lookup ctor env.lwCtors of
+    Nothing => cgErr1 (MutUpdateUnsupported "unknown sum constructor ${ctor}") ctor
+    Just (family, keepFlags) =>
+      case body of
+        TCon ctor2 args =>
+          if ctor2 == ctor then
+            Compiler.Common.Check.bind (alignCtorArgs ctor keepFlags args) (
+                \runtimeArgs =>
+                  mutCaseSameCtorWrites env decls rootTy ctor branchEnv branchPats runtimeArgs 0 []
+              )
+          else if listLength args == 0 then
+            case mutCaseTagPlace decls rootTy ctor2 of
+              Mut.IrMutPlaceErr e => cgErr1 (MutUpdateUnsupported (mutPathErrorText e)) ctor2
+              Mut.IrMutPlaceOk place =>
+                case place.irMutPlaceTagValue of
+                  Nothing => cgErr1 (MutUpdateUnsupported "cannot switch to non-nullary constructor ${ctor2}") ctor2
+                  Just tag =>
+                    case place.irMutPlaceKind of
+                      Mut.IrMutPlaceTag =>
+                        OkC [MutWriteSpec place.irMutPlaceOffset (TInt tag) branchEnv]
+                      Mut.IrMutPlaceField =>
+                        cgErr1 (MutUpdateUnsupported "cannot switch to non-nullary constructor ${ctor2}") ctor2
+          else
+            cgErr1 (MutUpdateUnsupported "sum update cannot change constructor payloads") ctor2
+        TVar _ idx _ =>
+          if termIsBinderRef branchEnv idx viewB then
+            OkC []
+          else
+            cgErr1 (MutUpdateUnsupported "sum branch must rebuild the matched constructor from the readonly view") ctor
+        _ => cgErr1 (MutUpdateUnsupported "sum branch must rebuild the matched constructor from the readonly view") ctor
+
+mutCaseSameCtorWrites : LwEnv -> List IrTyDecl -> IrTy -> String -> List IrBinder -> List IrBinder -> List (Term, Rig) -> Int -> List MutWriteSpec -> Check (List MutWriteSpec)
+mutCaseSameCtorWrites env decls rootTy ctor branchEnv branchPats args pos acc =
+  case args of
+    [] => OkC (reverse acc)
+    arg :: rest =>
+      let
+        valTerm = firstOf arg
+        unchanged =
+          case nthMutBinder pos branchPats of
+            Just b =>
+              case valTerm of
+                TVar _ idx _ => termIsBinderRef branchEnv idx b
+                _ => False
+            Nothing => False
+      in if unchanged then
+           mutCaseSameCtorWrites env decls rootTy ctor branchEnv branchPats rest (pos + 1) acc
+         else if termContainsRecUpd valTerm then
+           cgErr1 (MutUpdateUnsupported "nested record update in Mut.update callback is not supported yet") ctor
+         else
+           case mutCaseFieldPlace decls rootTy ctor pos of
+             Mut.IrMutPlaceErr e => cgErr1 (MutUpdateUnsupported (mutPathErrorText e)) ctor
+             Mut.IrMutPlaceOk place =>
+               if not (isMutWordFieldElem place) then
+                 cgErr1 (MutUpdateUnsupported "sum field ${strFromInt pos} is not a word-sized inline field") ctor
+               else
+                 mutCaseSameCtorWrites env decls rootTy ctor branchEnv branchPats rest (pos + 1) (MutWriteSpec place.irMutPlaceOffset valTerm branchEnv :: acc)
+
+mutUpdateWrites : LwEnv -> List IrTyDecl -> IrTy -> List IrBinder -> IrBinder -> Term -> Check (List MutWriteSpec)
+mutUpdateWrites env decls elemTy bodyBinders viewB body =
+  case body of
+    TRecUpd@{ base, ctor, tele, idxs, body = rebuild } =>
+      case base of
+        TVar _ idx _ =>
+          if termIsBinderRef bodyBinders idx viewB then
+            mutRecordWrites env decls elemTy bodyBinders ctor tele idxs rebuild
+          else
+            cgErr1 (MutUpdateUnsupported "record update base must be the readonly view") "record update base"
+        _ => cgErr1 (MutUpdateUnsupported "record update base must be the readonly view") "record update base"
+    TVar _ idx _ =>
+      if termIsBinderRef bodyBinders idx viewB then
+        OkC []
+      else
+        cgErr1 (MutUpdateUnsupported "callback must return a record update expression") "callback body"
+    _ => cgErr1 (MutUpdateUnsupported "callback must return a record update expression") "callback body"
+
+mutRecordWrites : LwEnv -> List IrTyDecl -> IrTy -> List IrBinder -> String -> List (String, Rig) -> List Int -> Term -> Check (List MutWriteSpec)
+mutRecordWrites env decls elemTy bodyBinders ctor tele idxs rebuild =
+  case NameIndex.lookup ctor env.lwRecordFields of
+    Nothing => cgErr1 (MutUpdateUnsupported "record update on non-record family ${ctor}") ctor
+    Just fields =>
+      case NameIndex.lookup ctor env.lwCtors of
+        Nothing => cgErr1 (MutUpdateUnsupported "missing constructor shape for ${ctor}") ctor
+        Just (family, keepFlags) =>
+          case rebuild of
+            TCon _c2 args =>
+              Compiler.Common.Check.bind (alignCtorArgs ctor keepFlags args) (
+                  \runtimeArgs =>
+                    if listLength idxs == 0 then
+                      cgErr1 (MutUpdateUnsupported "record update has no changed fields") ctor
+                    else
+                      mutRecordWritesGo env decls elemTy bodyBinders ctor fields tele runtimeArgs idxs
+                )
+            _ => cgErr1 (MutUpdateUnsupported "record update body is not a constructor application") ctor
+
+mutRecordWritesGo : LwEnv -> List IrTyDecl -> IrTy -> List IrBinder -> String -> List (Int, String) -> List (String, Rig) -> List (Term, Rig) -> List Int -> Check (List MutWriteSpec)
+mutRecordWritesGo env decls elemTy bodyBinders ctor fields tele runtimeArgs idxs =
+  case idxs of
+    [] => OkC []
+    fi :: rest =>
+      case recordDeclPosOf fi fields of
+        Nothing => cgErr1 (MutUpdateUnsupported "updated field ${strFromInt fi} has no runtime slot") ctor
+        Just declPos =>
+          case nthMutArg declPos runtimeArgs of
+            Nothing => cgErr1 (MutUpdateUnsupported "updated field ${strFromInt fi} has no runtime argument") ctor
+            Just arg =>
+              let
+                valTerm = firstOf arg
+              in if termContainsRecUpd valTerm then
+                   cgErr1 (MutUpdateUnsupported "nested record update in Mut.update callback is not supported yet") ctor
+                 else
+                   Compiler.Common.Check.bind (recordFieldNameAt fi fields) (
+                       \label =>
+                         case mutPlaceForField decls elemTy ctor label of
+                           Mut.IrMutPlaceErr e => cgErr1 (MutUpdateUnsupported (mutPathErrorText e)) label
+                           Mut.IrMutPlaceOk place =>
+                             if not (isMutWordPlace place) then
+                               cgErr1 (MutUpdateUnsupported "field ${label} is not a word-sized inline field (nested inline fields / sums are not supported yet)") label
+                             else
+                               Compiler.Common.Check.bind
+                                 (mutRecordWritesGo env decls elemTy bodyBinders ctor fields tele runtimeArgs rest)
+                                 (\more =>
+                                   OkC (MutWriteSpec place.irMutPlaceOffset valTerm (recordAltBindersIn tele bodyBinders) :: more)
+                                 )
+                     )
+
+lowerMutWriteValues : Int -> LwEnv -> LwSt -> List MutWriteSpec -> List MutLoweredValue -> Check (List MutLoweredValue, LwSt)
+lowerMutWriteValues fuel env st specs acc =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case specs of
+      [] => OkC (reverse acc, st)
+      w :: rest =>
+        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st w.mwsBinders w.mwsValue) (
+            \p =>
+              case p of
+                (vIr, st1) =>
+                  let
+                    vTy = maybeOpaqueTy (annotRunTyOf env w.mwsBinders w.mwsValue)
+                    fb = freshIrBinder st1 "__mutVal" vTy
+                  in lowerMutWriteValues (fuel - 1) env (secondOf fb) rest (MutLoweredValue w.mwsOffset (firstOf fb) vIr :: acc)
+          )
+
+mutSetWordCall : IrBinder -> Int -> IrBinder -> Ir
+mutSetWordCall mB offset valueB =
+  Synthetic.applyAllIr (IrRt (RtC RtPrimMutSetWord)) [IrVar mB, IrInt offset, IrVar valueB]
+
+mutReadCall : IrBinder -> Ir
+mutReadCall mB =
+  IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtPrimMutRead)) (IrVar mB)
+
+buildMutWriteSeq : IrBinder -> List MutLoweredValue -> Ir
+buildMutWriteSeq mB values =
+  case values of
+    [] => IrVar mB
+    v :: rest =>
+      IrLet
+        []
+        (mutSetWordCall mB v.mlvOffset v.mlvBinder)
+        (buildMutWriteSeq mB rest)
+
+mutValueLet : MutLoweredValue -> Ir -> Ir
+mutValueLet v acc = IrLet [v.mlvBinder] v.mlvIr acc
+
+buildMutValueLets : List MutLoweredValue -> Ir -> Ir
+buildMutValueLets values body = foldr mutValueLet body values
+
+lowerMutCaseAlts : Int -> LwEnv -> List IrTyDecl -> IrTy -> List IrBinder -> IrBinder -> IrBinder -> LwSt -> List CaseAlt -> List IrAlt -> Check (List IrAlt, LwSt)
+lowerMutCaseAlts fuel env decls rootTy bodyBinders viewB mB st alts acc =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case alts of
+      [] => OkC (reverse acc, st)
+      alt :: rest =>
+        if caseAltName alt == "" then
+          cgErr1 (MutUpdateUnsupported "catch-all pattern in Mut.update sum callback is not supported yet") "case"
+        else
+          case NameIndex.lookup (caseAltName alt) env.lwCtors of
+            Nothing => cgErr1 (MutUpdateUnsupported "unknown sum constructor ${caseAltName alt}") (caseAltName alt)
+            Just (family, keepFlags) =>
+              Compiler.Common.Check.bind
+                (altEnvCheckedIn st (caseAltName alt) bodyBinders (binderPairs (caseAltBinders alt)) keepFlags)
+                (\bound =>
+                  Compiler.Common.Check.bind (ctorKeptFieldTys env (caseAltName alt)) (
+                      \fieldTys =>
+                        let
+                          argTys = map (irTySubstVars (irTyDataArgsOf (Just rootTy))) fieldTys
+                          typed = typedPats argTys (aePatsOf bound)
+                          bound2 = retagAltEnv bound typed
+                          branchEnv = aeEnvOf bound2
+                          stBranch = aeStOf bound2
+                          runtimeFamily = recordRuntimeFamilyOf env family
+                          runtimeCtor = if isStructFamilyName runtimeFamily then runtimeFamily else caseAltName alt
+                        in Compiler.Common.Check.bind (recordAltBindersInLayout env family typed) (
+                            \altBinders =>
+                              Compiler.Common.Check.bind
+                                (mutUpdateCaseAltWrites env decls rootTy (caseAltName alt) viewB branchEnv typed (caseAltBody alt))
+                                (\writes =>
+                                  Compiler.Common.Check.bind
+                                    (lowerMutWriteValues (fuel - 1) env stBranch writes [])
+                                    (\pv =>
+                                      let
+                                        lowered = firstOf pv
+                                        st2 = secondOf pv
+                                        branchBody = buildMutValueLets lowered (buildMutWriteSeq mB lowered)
+                                        irAlt = IrAlt (Just (runtimeFamily, runtimeCtor)) altBinders branchBody
+                                      in lowerMutCaseAlts
+                                          (fuel - 1)
+                                          env
+                                          decls
+                                          rootTy
+                                          bodyBinders
+                                          viewB
+                                          mB
+                                          st2
+                                          rest
+                                          (irAlt :: acc)
+                                    )
+                                )
+                          )
+                    )
+                )
+
+lowerMutUpdateCaseBody : Int -> LwEnv -> LwSt -> List IrTyDecl -> IrTy -> List IrBinder -> IrBinder -> IrBinder -> Maybe IrTy -> Term -> List CaseAlt -> Check (Ir, LwSt)
+lowerMutUpdateCaseBody fuel env st decls elemTy bodyBinders viewB mB mutTy scrut alts =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case scrut of
+      TVar _ idx _ =>
+        if termIsBinderRef bodyBinders idx viewB then
+          let
+            rootTy = mutCaseRootTyOf env elemTy alts
+          in Compiler.Common.Check.bind
+               (lowerMutCaseAlts (fuel - 1) env decls rootTy bodyBinders viewB mB st alts [])
+               (\pa =>
+                 let
+                   altsIr = firstOf pa
+                   st1 = secondOf pa
+                 in OkC
+                   (IrCase@{
+                      scrutTy = Just rootTy,
+                      resTy = Just (maybeOpaqueTy mutTy),
+                      scrut = IrVar viewB,
+                      alts = altsIr
+                    }, st1)
+               )
+        else
+          cgErr1 (MutUpdateUnsupported "case in Mut.update callback must match the readonly view") "case"
+      _ => cgErr1 (MutUpdateUnsupported "case in Mut.update callback must match the readonly view") "case"
+
+lowerMutUpdateFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Check (Ir, LwSt)
+lowerMutUpdateFuel fuel env st outer mTerm fTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (mutLayoutDecls env) (
+        \decls =>
+          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st outer mTerm) (
+              \pm =>
+                case pm of
+                  (mIr, st1) =>
+                    let
+                      mutTy = annotRunTyOf env outer mTerm
+                      elemTy = mutElemTyOf mutTy
+                      pMB = freshIrBinder st1 "__mut" (maybeOpaqueTy mutTy)
+                      mBinder = firstOf pMB
+                      st2 = secondOf pMB
+                      pView = freshIrBinder st2 "__mutView" elemTy
+                      viewBinder = firstOf pView
+                      st3 = secondOf pView
+                    in case mutCallbackParts fTerm of
+                         Nothing => cgErr1 (MutUpdateUnsupported "callback must be a lambda") "callback"
+                         Just parts =>
+                           Compiler.Common.Check.bind (mutCallbackBinders st3 (firstOf parts) viewBinder) (
+                               \pb =>
+                                 let
+                                   lambdaBinders = firstOf pb
+                                   st4 = secondOf pb
+                                   bodyBinders = append lambdaBinders outer
+                                 in case mutUpdateCaseParts (secondOf parts) of
+                                      Just cp =>
+                                        Compiler.Common.Check.bind
+                                          (lowerMutUpdateCaseBody
+                                            (fuel - 1)
+                                            env
+                                            st4
+                                            decls
+                                            elemTy
+                                            bodyBinders
+                                            viewBinder
+                                            mBinder
+                                            mutTy
+                                            (firstOf cp)
+                                            (secondOf cp))
+                                          (\pi =>
+                                            let
+                                              bodyIr = firstOf pi
+                                              st5 = secondOf pi
+                                            in OkC
+                                              (IrLet
+                                                [mBinder]
+                                                mIr
+                                                (IrLet [viewBinder] (mutReadCall mBinder) bodyIr), st5)
+                                          )
+                                      Nothing =>
+                                        Compiler.Common.Check.bind
+                                          (mutUpdateWrites env decls elemTy bodyBinders viewBinder (secondOf parts))
+                                          (\writes =>
+                                            Compiler.Common.Check.bind
+                                              (lowerMutWriteValues (fuel - 1) env st4 writes [])
+                                              (\pv =>
+                                                let
+                                                  lowered = firstOf pv
+                                                  st5 = secondOf pv
+                                                  result =
+                                                    if listLength lowered == 0 then
+                                                      IrLet [mBinder] mIr (IrVar mBinder)
+                                                    else
+                                                      IrLet
+                                                        [mBinder]
+                                                        mIr
+                                                        (IrLet
+                                                          [viewBinder]
+                                                          (mutReadCall mBinder)
+                                                          (buildMutValueLets lowered (buildMutWriteSeq mBinder lowered))
+                                                        )
+                                                in OkC (result, st5)
+                                              )
+                                          )
+                             )
+              )
+    )
 
 -- ---------------------------------------------------------------
 -- record 更新
