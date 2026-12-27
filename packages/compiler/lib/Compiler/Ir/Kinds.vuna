@@ -82,7 +82,7 @@ irKindOfValueClass Layout.IrVMissing = KMissing
 -- | 运行时类型 → kind。`Nothing`（未记录）落 `KMissing`；超深类型按 `Ir.Layout`
 --   的 fuel 收口到 `KMissing`（不是伪造一个确定 kind）。
 export irKindOfTy : List IrTyDecl -> Maybe IrTy -> IrKind
-irKindOfTy decls mty = irKindOfTyIn (Family.irDeclIndexOf decls) mty
+irKindOfTy decls mty = irKindOfValueClass (Layout.irValueClassOfTy decls mty)
 
 -- | 索引版类型 kind：复用调用方已建的声明索引。
 export irKindOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> IrKind
@@ -317,40 +317,44 @@ irKindEnvLookup id (p :: rest) =
 -- 合成 / 擦除后的 Lam 形参可能真的没有类型可推（D125）。
 export irKindOfValue : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
 irKindOfValue decls defs env ir =
-  irKindOfValueIn (Family.irDeclIndexOf decls) defs env ir
+  irKindOfValueUsing (\mty => irKindOfTy decls mty) defs env ir
 
 -- | 索引版值 kind；全部类型查表复用同一份声明索引。
 export irKindOfValueIn : Family.IrDeclIndex -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
-irKindOfValueIn decls defs env (IrVar b) =
-  case irKindOfTyIn decls b.irBinderTy of
+irKindOfValueIn declIdx defs env ir =
+  irKindOfValueUsing (\mty => irKindOfTyIn declIdx mty) defs env ir
+
+irKindOfValueUsing : (Maybe IrTy -> IrKind) -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
+irKindOfValueUsing kindOfTy defs env (IrVar b) =
+  case kindOfTy b.irBinderTy of
     KMissing =>
       case irKindEnvLookup b.irBinderId env of
         Just k => Just k
         Nothing => Just KMissing
     k => Just k
-irKindOfValueIn decls defs env (IrGlobal name) = Just $ irKindOfTyIn decls $ irDefTyNamed name defs
-irKindOfValueIn decls defs env (IrCtor@{ family, .. }) = Just $ irKindOfTyIn decls (Just (IrTyData family []))
-irKindOfValueIn decls defs env (IrAllocPlaced _ inner) = irKindOfValueIn decls defs env inner
-irKindOfValueIn decls defs env (IrRecUpd@{ .. }) = Just KRef
-irKindOfValueIn decls defs env (IrProj@{ resTy, .. }) = Just (irKindOfTyIn decls resTy)
+irKindOfValueUsing kindOfTy defs env (IrGlobal name) = Just $ kindOfTy $ irDefTyNamed name defs
+irKindOfValueUsing kindOfTy defs env (IrCtor@{ family, .. }) = Just $ kindOfTy (Just (IrTyData family []))
+irKindOfValueUsing kindOfTy defs env (IrAllocPlaced _ inner) = irKindOfValueUsing kindOfTy defs env inner
+irKindOfValueUsing kindOfTy defs env (IrRecUpd@{ .. }) = Just KRef
+irKindOfValueUsing kindOfTy defs env (IrProj@{ resTy, .. }) = Just (kindOfTy resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。
-irKindOfValueIn decls defs env (IrRt _) = Just KRef
-irKindOfValueIn decls defs env (IrRtApp sym _) = Just $ irRtKindToValue $ irRtKind $ irRtSymText sym
-irKindOfValueIn decls defs env (IrCast _ to _) = Just (irKindOfTyIn decls to)
-irKindOfValueIn decls defs env (IrInt _) = Just KInt
-irKindOfValueIn decls defs env (IrStr _) = Just KStr
-irKindOfValueIn decls defs env (IrBool _) = Just KBool
-irKindOfValueIn decls defs env (IrFloatLit _) = Just KFloat
-irKindOfValueIn decls defs env (IrLam _ _ _) = Just KRef
-irKindOfValueIn decls defs env (IrApp appTy _ _) =
+irKindOfValueUsing kindOfTy defs env (IrRt _) = Just KRef
+irKindOfValueUsing kindOfTy defs env (IrRtApp sym _) = Just $ irRtKindToValue $ irRtKind $ irRtSymText sym
+irKindOfValueUsing kindOfTy defs env (IrCast _ to _) = Just (kindOfTy to)
+irKindOfValueUsing kindOfTy defs env (IrInt _) = Just KInt
+irKindOfValueUsing kindOfTy defs env (IrStr _) = Just KStr
+irKindOfValueUsing kindOfTy defs env (IrBool _) = Just KBool
+irKindOfValueUsing kindOfTy defs env (IrFloatLit _) = Just KFloat
+irKindOfValueUsing kindOfTy defs env (IrLam _ _ _) = Just KRef
+irKindOfValueUsing kindOfTy defs env (IrApp appTy _ _) =
   case appTy of
-    Just p => Just $ irKindOfTyIn decls $ Just $ secondOf p
+    Just p => Just $ kindOfTy $ Just $ secondOf p
     Nothing => Just KMissing
-irKindOfValueIn decls defs env (IrCase@{ resTy, .. }) = Just (irKindOfTyIn decls resTy)
-irKindOfValueIn decls defs env (IrNatCase@{ .. }) = Just KInt
-irKindOfValueIn decls defs env (IrConcatMany _) = Just KStr
-irKindOfValueIn decls defs env (IrLet _ _ _) = Nothing
-irKindOfValueIn decls defs env (IrIf _ _ _) = Nothing
+irKindOfValueUsing kindOfTy defs env (IrCase@{ resTy, .. }) = Just (kindOfTy resTy)
+irKindOfValueUsing kindOfTy defs env (IrNatCase@{ .. }) = Just KInt
+irKindOfValueUsing kindOfTy defs env (IrConcatMany _) = Just KStr
+irKindOfValueUsing kindOfTy defs env (IrLet _ _ _) = Nothing
+irKindOfValueUsing kindOfTy defs env (IrIf _ _ _) = Nothing
 
 irDefTyNamed : String -> List IrDef -> Maybe IrTy
 irDefTyNamed _ [] = Nothing
@@ -362,20 +366,28 @@ irDefTyNamed name (d :: rest) = if irDefName d == name then irDefTy d else irDef
 -- | 分支 binder 的 kind fallback：有构造子就按字段类型（代入 scrutinee 的运行时类型
 --   实参），否则用 scrutinee 自己的 kind。`idx` 是运行时字段序号（跳过擦除位）。
 export irAltBinderKindFallback : List IrTyDecl -> Maybe IrTy -> Maybe (String, String) -> Int -> Maybe IrKind
-irAltBinderKindFallback decls caseTy mctor idx =
-  irAltBinderKindFallbackIn (Family.irDeclIndexOf decls) caseTy mctor idx
+irAltBinderKindFallback decls =
+  irAltBinderKindFallbackUsing
+    (\fam => Family.irDeclOf fam decls)
+    (\mty => irKindOfTy decls mty)
 
 -- | 索引版分支 binder kind fallback。
 export irAltBinderKindFallbackIn : Family.IrDeclIndex -> Maybe IrTy -> Maybe (String, String) -> Int -> Maybe IrKind
-irAltBinderKindFallbackIn decls caseTy (Just (fam, ctor)) idx =
-  case Family.irDeclOfIndex fam decls of
+irAltBinderKindFallbackIn declIdx =
+  irAltBinderKindFallbackUsing
+    (\fam => Family.irDeclOfIndex fam declIdx)
+    (\mty => irKindOfTyIn declIdx mty)
+
+irAltBinderKindFallbackUsing : (String -> Maybe IrTyDecl) -> (Maybe IrTy -> IrKind) -> Maybe IrTy -> Maybe (String, String) -> Int -> Maybe IrKind
+irAltBinderKindFallbackUsing declOf kindOfTy caseTy (Just (fam, ctor)) idx =
+  case declOf fam of
     Just d =>
       case irTyAt (ctorFieldTysOf d ctor) idx of
         Just fieldTy =>
-          Just $ irKindOfTyIn decls $ Just $ irTySubstVars (irTyDataArgsOf caseTy) fieldTy
-        Nothing => Just (irKindOfTyIn decls caseTy)
-    Nothing => Just (irKindOfTyIn decls caseTy)
-irAltBinderKindFallbackIn decls caseTy Nothing idx = Just (irKindOfTyIn decls caseTy)
+          Just $ kindOfTy $ Just $ irTySubstVars (irTyDataArgsOf caseTy) fieldTy
+        Nothing => Just (kindOfTy caseTy)
+    Nothing => Just (kindOfTy caseTy)
+irAltBinderKindFallbackUsing declOf kindOfTy caseTy Nothing idx = Just (kindOfTy caseTy)
 
 ctorFieldTysOf : IrTyDecl -> String -> List IrTy
 ctorFieldTysOf (IrVariantDecl _ _ ctors) ctor = ctorFieldsIn ctor ctors
