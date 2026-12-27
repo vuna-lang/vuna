@@ -411,6 +411,49 @@ foldTermAlts : (acc -> Term -> acc) -> acc -> List CaseAlt -> acc
 foldTermAlts f acc [] = acc
 foldTermAlts f acc (alt :: rest) = foldTermAlts f (foldTermPlain f acc (caseAltBody alt)) rest
 
+-- | 全子项折叠（含 λ 类型槽 / Pi 行；与 `termAllChildren` 同构，不构造子项列表）。
+export foldTermAll : (acc -> Term -> acc) -> acc -> Term -> acc
+foldTermAll f acc t =
+  let
+    acc1 = f acc t
+  in case t of
+    TVar _ _ _ => acc1
+    TMeta _ => acc1
+    TGlobal _ => acc1
+    TType _ => acc1
+    TInt _ => acc1
+    TStr _ => acc1
+    TFloat _ => acc1
+    TBool _ => acc1
+    TNat _ => acc1
+    TPi@{ row, dom, cod, .. } =>
+      foldTermAll f (foldTermAll f (foldTermAll f acc1 row) dom) cod
+    TLam@{ slot, body, .. } => foldTermAll f (foldTermAllSlot f acc1 slot) body
+    TApp@{ fn = fr, arg = a, .. } => foldTermAll f (foldTermAll f acc1 fr) a
+    TCon _ args => foldTermAllArgs f acc1 args
+    TCase scrut alts => foldTermAllAlts f (foldTermAll f acc1 scrut) alts
+    TProj@{ base, .. } => foldTermAll f acc1 base
+    TProjAt base offset fieldTy =>
+      foldTermAll f (foldTermAll f (foldTermAll f acc1 base) offset) fieldTy
+    TRecUpd@{ base, body, .. } => foldTermAll f (foldTermAll f acc1 base) body
+    TIf c th el => foldTermAll f (foldTermAll f (foldTermAll f acc1 c) th) el
+
+foldTermAllSlot : (acc -> Term -> acc) -> acc -> LamSlot -> acc
+foldTermAllSlot f acc slot =
+  foldTermAllMaybe f (foldTermAllMaybe f acc slot.lamBinderTy) slot.lamResultTy
+
+foldTermAllMaybe : (acc -> Term -> acc) -> acc -> Maybe Term -> acc
+foldTermAllMaybe f acc Nothing = acc
+foldTermAllMaybe f acc (Just t) = foldTermAll f acc t
+
+foldTermAllArgs : (acc -> Term -> acc) -> acc -> List (Term, Rig) -> acc
+foldTermAllArgs f acc [] = acc
+foldTermAllArgs f acc ((a, _) :: rest) = foldTermAllArgs f (foldTermAll f acc a) rest
+
+foldTermAllAlts : (acc -> Term -> acc) -> acc -> List CaseAlt -> acc
+foldTermAllAlts f acc [] = acc
+foldTermAllAlts f acc (alt :: rest) = foldTermAllAlts f (foldTermAll f acc (caseAltBody alt)) rest
+
 -- | 项里的元变量编号（前序、含重复；不进入 λ slot 注记，与 `foldTermPlain` 一致）。
 collectTermMetaId : (Bool, List Int) -> Term -> (Bool, List Int)
 collectTermMetaId st (TMeta m) = (True, m :: secondOf st)

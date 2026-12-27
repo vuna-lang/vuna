@@ -518,23 +518,14 @@ addUniqueName n acc = if NameSet.member n acc then acc else NameSet.insert n acc
 addStructName : String -> NameSet.NameSet -> NameSet.NameSet
 addStructName c acc = if isStructFamilyName c then addUniqueName c acc else acc
 
-collectTermStructNamesFuel : Int -> List Term -> NameSet.NameSet -> NameSet.NameSet
-collectTermStructNamesFuel fuel stack acc =
-  if fuel <= 0 then
-    acc
-  else
-    case stack of
-      [] => acc
-      t :: rest =>
-        let
-          acc1 =
-            case t of
-              TCon c _ => addStructName c acc
-              TProj@{ ctor = c, .. } => addStructName c acc
-              TRecUpd@{ ctor = c, .. } => addStructName c acc
-              TCase _ alts => foldCaseAltNames alts acc
-              _ => acc
-        in collectTermStructNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
+collectTermStructNamesStep : NameSet.NameSet -> Term -> NameSet.NameSet
+collectTermStructNamesStep acc t =
+  case t of
+    TCon c _ => addStructName c acc
+    TProj@{ ctor = c, .. } => addStructName c acc
+    TRecUpd@{ ctor = c, .. } => addStructName c acc
+    TCase _ alts => foldCaseAltNames alts acc
+    _ => acc
 
 foldCaseAltNames : List CaseAlt -> NameSet.NameSet -> NameSet.NameSet
 foldCaseAltNames [] acc = acc
@@ -542,7 +533,7 @@ foldCaseAltNames (alt :: rest) acc =
   foldCaseAltNames rest (addStructName (caseAltName alt) acc)
 
 collectTermStructNames : Term -> NameSet.NameSet -> NameSet.NameSet
-collectTermStructNames t acc = collectTermStructNamesFuel (termSize t + 1) [t] acc
+collectTermStructNames t acc = foldTermAll collectTermStructNamesStep acc t
 
 defStructNames : DtDef -> List String
 defStructNames d =
@@ -573,23 +564,14 @@ structNamesOfProgram datas defs =
   dedupSortedNames (append (concatMap defStructNames defs) (concatMap dataStructNames datas))
 
 -- | 项里出现过的构造子 / record 族名（不限定 Struct 前缀）。
-collectTermCtorNamesFuel : Int -> List Term -> NameSet.NameSet -> NameSet.NameSet
-collectTermCtorNamesFuel fuel stack acc =
-  if fuel <= 0 then
-    acc
-  else
-    case stack of
-      [] => acc
-      t :: rest =>
-        let
-          acc1 =
-            case t of
-              TCon c _ => addUniqueName c acc
-              TProj@{ ctor = c, .. } => addUniqueName c acc
-              TRecUpd@{ ctor = c, .. } => addUniqueName c acc
-              TCase _ alts => foldCaseCtorNames alts acc
-              _ => acc
-        in collectTermCtorNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
+collectTermCtorNamesStep : NameSet.NameSet -> Term -> NameSet.NameSet
+collectTermCtorNamesStep acc t =
+  case t of
+    TCon c _ => addUniqueName c acc
+    TProj@{ ctor = c, .. } => addUniqueName c acc
+    TRecUpd@{ ctor = c, .. } => addUniqueName c acc
+    TCase _ alts => foldCaseCtorNames alts acc
+    _ => acc
 
 foldCaseCtorNames : List CaseAlt -> NameSet.NameSet -> NameSet.NameSet
 foldCaseCtorNames [] acc = acc
@@ -597,7 +579,7 @@ foldCaseCtorNames (alt :: rest) acc =
   foldCaseCtorNames rest (addUniqueName (caseAltName alt) acc)
 
 collectTermCtorNames : Term -> NameSet.NameSet -> NameSet.NameSet
-collectTermCtorNames t acc = collectTermCtorNamesFuel (termSize t + 1) [t] acc
+collectTermCtorNames t acc = foldTermAll collectTermCtorNamesStep acc t
 
 defCtorNames : DtDef -> List String
 defCtorNames d =
@@ -690,6 +672,10 @@ factsOf env name = lookupFacts env.lwFacts name
 -- ---------------------------------------------------------------
 export lowerSharedOf : LangNames -> List DtData -> List DtDef -> NameIndex.NameIndex TermUse -> List String -> IrShared
 lowerSharedOf ln datas defs facts dictFams =
+  lowerSharedWithStructNames ln datas defs facts dictFams (structNamesOfProgram datas defs)
+
+lowerSharedWithStructNames : LangNames -> List DtData -> List DtDef -> NameIndex.NameIndex TermUse -> List String -> List String -> IrShared
+lowerSharedWithStructNames ln datas defs facts dictFams structNames =
   let
     runtime = rtDatasOf ln datas
     locRows = mapSome locRowPair defs
@@ -698,7 +684,6 @@ lowerSharedOf ln datas defs facts dictFams =
     -- tracing / 观测运行时也引用 Unix，所以它们的旗标同样触发宿主运行时。
     usesIo = anyDefFlag (\f => f.termUseFlags.useFlagsIo) defs facts || usesTrace || usesObs
     usesEff = anyDefFlag (\f => f.termUseFlags.useFlagsEff) defs facts
-    structNames = structNamesOfProgram datas defs
   in IrShared
     (append (recordFieldsOf ln runtime) (structRecordFieldsOf structNames))
     (listFamOf ln runtime)
@@ -807,9 +792,9 @@ export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef 
 mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
   let
     facts = defFactsTblOf defs
-    shared = lowerSharedOf ln datas defs facts dictFams
-    runtime = rtDatasOf ln datas
     structNames = structNamesOfProgram datas defs
+    shared = lowerSharedWithStructNames ln datas defs facts dictFams structNames
+    runtime = rtDatasOf ln datas
     ctorTbl = NameIndex.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))
     opaqueTbl = NameIndex.insertAll (structOpaquePairs structNames) (strTblOf (ctorOpaqueTableOf ln runtime))
   in LwEnv
