@@ -29,6 +29,7 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.IntIndex as IntIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Codec
 import Compiler.Ir.Sym
@@ -174,10 +175,14 @@ record FGen where
   -- | 本模块的浮点字面量池（binary64 bits → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
   fgFloats : List (Int, String)
   fgSlots : List (IrBinder, Slot)
+  -- | `fgSlots` 的 binder id → 槽索引；作用域切换时与列表一起保存 / 恢复。
+  fgSlotTbl : IntIndex.IntIndex Slot
   -- | 本函数的栈帧：槽数、槽类、来参区间、保存寄存器与 xmm 常驻槽。发射只往这个
   --   值里追加，封帧之后后段 pass、栈图与 `nfFrame` 都从这里读。
   fgFrame : Frame
   fgFams : List IrTyDecl
+  -- | `fgFams` 的名字索引（每个程序建一次，代码生成查声明不再线性扫）。
+  fgFamIdx : Layout.IrDeclIndex
   fgNextLabel : Int
   -- | 本次生成中遇到的闭包函数（每个 `IrLam` 值一个），最后并入 `npFuncs`。
   fgLams : List NativeFunc
@@ -297,6 +302,9 @@ lookupBinder _ [] = Nothing
 lookupBinder b (p :: rest) =
   if binderEq b (firstOf p) then Just (secondOf p) else lookupBinder b rest
 
+lookupBinderIn : IntIndex.IntIndex Slot -> IrBinder -> Maybe Slot
+lookupBinderIn tbl b = IntIndex.lookup b.irBinderId tbl
+
 stripIrCasts : Ir -> Ir
 stripIrCasts (IrCast _ _ inner) = stripIrCasts inner
 stripIrCasts ir = ir
@@ -306,11 +314,11 @@ scalarSlotOf : FGen -> Ir -> Maybe Slot
 scalarSlotOf st ir =
   case stripIrCasts ir of
     IrVar b =>
-      if IntSet.member b.irBinderId st.fgScalarMrefs then lookupBinder b st.fgSlots else Nothing
+      if IntSet.member b.irBinderId st.fgScalarMrefs then lookupBinderIn st.fgSlotTbl b else Nothing
     _ => Nothing
 
 pushBinder : IrBinder -> Slot -> FGen -> FGen
-pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots }
+pushBinder b slot st = { st | fgSlots = (b, slot) :: st.fgSlots, fgSlotTbl = IntIndex.insert b.irBinderId slot st.fgSlotTbl }
 
 -- ---------------------------------------------------------------
 -- 槽 kind（GC 栈图的输入）
@@ -331,7 +339,7 @@ isScalarCls _ = False
 -- | 绑定点声明的类型是 `Float`（拆箱候选）。
 isFloatTy : FGen -> Maybe IrTy -> Bool
 isFloatTy st mty =
-  case Kinds.irKindOfTy st.fgFams mty of
+  case Kinds.irKindOfTyIn st.fgFamIdx mty of
     Kinds.KFloat => True
     _ => False
 
@@ -371,7 +379,7 @@ isFloatParamBinder : FGen -> IrBinder -> Bool
 isFloatParamBinder st b = isFloatTy st b.irBinderTy
 
 clsOfTy : FGen -> Maybe IrTy -> NCls
-clsOfTy st mty = nKindOfTy st.fgFams mty
+clsOfTy st mty = nKindOfTyIn st.fgFamIdx mty
 
 -- | binder 的 kind：声明类型优先；`Missing` 用绑定点的推断值，`Opaque` / `Var`
 --   在拿到**标量使用证据**时也按标量算（特化克隆的形参类型被擦除，但使用点能证明
@@ -379,7 +387,7 @@ clsOfTy st mty = nKindOfTy st.fgFams mty
 binderCls : FGen -> Maybe NCls -> IrBinder -> NCls
 binderCls st fallback b =
   let
-    declared = nKindOfTy st.fgFams b.irBinderTy
+    declared = nKindOfTyIn st.fgFamIdx b.irBinderTy
   in case declared of
     NClsMissing =>
       case fallback of
@@ -490,12 +498,12 @@ valueCls st (IrVar b) = binderCls st Nothing b
 -- 顶层函数 / CAF 的值形态：直接查定义表取声明类型，不再线性扫定义表。
 valueCls st (IrGlobal name) =
   case NameIndex.lookup name st.fgDefTbl of
-    Just d => nClsOfKind $ Kinds.irKindOfTy st.fgFams $ irDefTy d
+    Just d => nClsOfKind $ Kinds.irKindOfTyIn st.fgFamIdx $ irDefTy d
     Nothing => NClsMissing
 valueCls st (IrCast from to _) =
   if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then NClsScalar else NClsMissing
 valueCls st ir =
-  case nValueCls st.fgFams st.fgDefs [] ir of
+  case nValueClsIn st.fgFamIdx st.fgDefs [] ir of
     Just cls => cls
     Nothing => NClsMissing
 
@@ -503,8 +511,8 @@ isErasedBinder : IrBinder -> Bool
 isErasedBinder b = b.irBinderErased
 
 -- | 结束一个 binder 作用域：只恢复 binder 表；slot/label 计数器不回退（槽不复用）。
-restoreBinderScope : FGen -> List (IrBinder, Slot) -> FGen
-restoreBinderScope st slots = { st | fgSlots = slots }
+restoreBinderScope : FGen -> FGen -> FGen
+restoreBinderScope st oldSt = { st | fgSlots = oldSt.fgSlots, fgSlotTbl = oldSt.fgSlotTbl }
 
 runtimeBinders : List IrBinder -> List IrBinder
 runtimeBinders bs = filter (\b => not (isErasedBinder b)) bs
@@ -741,7 +749,7 @@ directArgOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just $ OpMem $ slotMem slot
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
@@ -1644,7 +1652,7 @@ atomToReg st r (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))]
       Nothing => Nothing
 atomToReg _ r (IrInt n) = Just [(IOp (IMov (OpReg r) (OpImm n)))]
@@ -1720,7 +1728,7 @@ floatTree st (x :: rest) ir =
   case ir of
     IrCast _ _ inner => floatTree st (x :: rest) inner
     IrVar b =>
-      case lookupBinder b st.fgSlots of
+      case lookupBinderIn st.fgSlotTbl b of
         Just slot =>
           if isFloatBindBinder st b then
             Just (x, floatSlotRead st x slot, rest)
@@ -2071,7 +2079,7 @@ genScalarIntoCore _ st pool (IrInt n) =
     r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpImm n)))], rest)
     [] => Nothing
 genScalarIntoCore _ st pool (IrVar b) =
-  case lookupBinder b st.fgSlots of
+  case lookupBinderIn st.fgSlotTbl b of
     Just slot =>
       case pool of
         r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))], rest)
@@ -2751,7 +2759,7 @@ atomOperand st (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just $ OpMem $ slotMem slot
       Nothing => Nothing
 atomOperand _ _ = Nothing
@@ -2760,7 +2768,7 @@ atomOperand _ _ = Nothing
 floatAtomToXmm : FGen -> Int -> Ir -> Maybe (List Instr)
 floatAtomToXmm st x (IrCast _ _ inner) = floatAtomToXmm st x inner
 floatAtomToXmm st x (IrVar b) =
-  case lookupBinder b st.fgSlots of
+  case lookupBinderIn st.fgSlotTbl b of
     Just slot =>
       if isFloatBindBinder st b then
         Just (floatSlotRead st x slot)
@@ -2796,7 +2804,7 @@ floatAtomToPtr st r (IrVar b) =
   if isFloatBindBinder st b then
     Nothing
   else
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))]
       Nothing => Nothing
 floatAtomToPtr st r (IrFloatLit bits) =
@@ -3508,7 +3516,7 @@ genTmcCtor fuel st ctx family ctor args =
             \p =>
               let
                 (pInstrs, pSlots, st1) = p
-              in case Layout.irDeclOf family st1.fgFams of
+              in case Layout.irDeclOfIndex family st1.fgFamIdx of
                    Just (IrVariantDecl _ _ ctors) =>
                      case Layout.irCtorTagIn ctors ctor of
                        Nothing => internal "unknown constructor in native codegen: ${ctor}"
@@ -3696,13 +3704,14 @@ genStackDynNew fuel st requestedCap =
 record SlotScopeMark where
   ssmSlots : Nat
   ssmBinders : List (IrBinder, Slot)
+  ssmBinderTbl : IntIndex.IntIndex Slot
 
 markSlotScope : FGen -> SlotScopeMark
-markSlotScope st = SlotScopeMark st.fgFrame.frNext st.fgSlots
+markSlotScope st = SlotScopeMark st.fgFrame.frNext st.fgSlots st.fgSlotTbl
 
 restoreSlotScope : FGen -> SlotScopeMark -> FGen
 restoreSlotScope st m =
-  { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders }
+  { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders, fgSlotTbl = m.ssmBinderTbl }
 
 -- | 含栈 `MutDynArray` 分配的 `st` 作用域：进入时保存局部 region 检查点，退出时恢复。
 --   作用域体按非尾位置生成，避免尾调用跳过 leave；结果先落到槽里，leave 不触发 GC。
@@ -3766,7 +3775,7 @@ genExprCore fuel st isTail ir =
   else
     case ir of
       IrVar b =>
-        case lookupBinder b st.fgSlots of
+        case lookupBinderIn st.fgSlotTbl b of
           Just slot => if isFloatBindBinder st b then NOk (boxFloatSlot st slot, st) else NOk (loadSlot slot, st)
           Nothing => internal "unbound runtime binder in native codegen"
       IrGlobal name =>
@@ -3826,7 +3835,7 @@ genExprCore fuel st isTail ir =
                       \q =>
                         let
                           outSt = { (secondOf q) | fgRanges = st.fgRanges, fgScalarMrefs = st.fgScalarMrefs }
-                        in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1.fgSlots)
+                        in NOk (append (firstOf p) (append (storeSlot slot) (firstOf q)), restoreBinderScope outSt st1)
                     )
                 _ => unsupported "native target: let with more than one runtime binder is not supported yet"
           )
@@ -3993,7 +4002,7 @@ genLamApp fuel st isTail bs args body =
           let
             (pInstrs, slots, st2) = p
             st1 = bindLamArgs st2 bs args slots
-          in nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st.fgSlots))
+          in nbind (genExprAt (fuel - 1) st1 isTail body) (\q => NOk (append pInstrs (firstOf q), restoreBinderScope (secondOf q) st))
       )
 
 -- | 把已求值到槽的形参绑定进作用域：槽 kind 与「已知被调用者」都跟过来。
@@ -4365,7 +4374,7 @@ genLamValue fuel st isTail place bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] IntIndex.empty (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4645,7 +4654,7 @@ storeSlotFields obj off (s :: rest) =
 -- | 是否是 tag 0 且无字段的构造子（可共用静态零对象）。
 zeroFieldTagZero : FGen -> String -> String -> Bool
 zeroFieldTagZero st family ctor =
-  case Layout.irDeclOf family st.fgFams of
+  case Layout.irDeclOfIndex family st.fgFamIdx of
     Just (IrVariantDecl _ _ ctors) =>
       case Layout.irCtorTagIn ctors ctor of
         Just 0 =>
@@ -4662,7 +4671,7 @@ genCtor fuel st place family ctor args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    case Layout.irDeclOf family st.fgFams of
+    case Layout.irDeclOfIndex family st.fgFamIdx of
       Nothing => internal "unknown data family in native codegen: ${family}"
       Just (IrVariantDecl _ _ ctors) =>
         if Layout.irCtorsAllNullary ctors then
@@ -4727,7 +4736,7 @@ genProj fuel st base family field =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    case Layout.irDeclOf family st.fgFams of
+    case Layout.irDeclOfIndex family st.fgFamIdx of
       Nothing => internal "unknown record family in native codegen: ${family}"
       Just (IrRecordDecl@{ fields = flds, .. }) =>
         case Layout.irRecordPosOf flds field of
@@ -4749,7 +4758,7 @@ genRecUpd fuel st base family fields =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    case Layout.irDeclOf family st.fgFams of
+    case Layout.irDeclOfIndex family st.fgFamIdx of
       Nothing => internal "unknown record family in native codegen: ${family}"
       Just (IrRecordDecl@{ fields = flds, .. }) => nbind (genExpr (fuel - 1) st base) (\p => genRecUpdStart fuel (firstOf p) (secondOf p) flds fields)
       _ => internal "family `${family}` is not a record"
@@ -4818,7 +4827,7 @@ genCaseAlts fuel st isTail caseTy sc alts =
     case caseFamilyOf caseTy alts of
       Nothing => genDefault fuel st isTail sc Nothing alts
       Just family =>
-        case Layout.irDeclOf family st.fgFams of
+        case Layout.irDeclOfIndex family st.fgFamIdx of
           Nothing => internal "unknown data family in native codegen: ${family}"
           Just (IrVariantDecl _ _ ctors) => genVariantAlts fuel st isTail sc ctors alts
           Just (IrRecordDecl@{ .. }) => genRecordAlts fuel st isTail sc alts
@@ -4881,7 +4890,7 @@ genArm fuel st isTail sc alt =
         let
           slotP = freshSlot st
           slot = firstOf slotP
-        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
+        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st))
       _ => internal "case arm has more than one runtime binder"
 
 -- | 变体分派：纯枚举立即数直接读 slot；其余从对象头取 tag。
@@ -5026,7 +5035,7 @@ genVariantArm fuel st isTail sc alt =
   else
     nbind
       (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedVariantFieldsStart $ runtimeBinders $ irAltBindersOf alt)
-      (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+      (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st)))
 
 bindFields : Ir -> FGen -> Slot -> Int -> List IrBinder -> NRes (List Instr, FGen)
 bindFields _ st _ _ [] = NOk ([], st)
@@ -5050,7 +5059,7 @@ genRecordAlts fuel st isTail sc alts =
       alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc Nothing alts
-          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Slot -> Maybe Slot -> NRes (List Instr, FGen)
 genNatArm _ st _ Nothing _ _ _ = NOk ([], st)
@@ -5074,7 +5083,7 @@ genNatArm fuel st isTail (Just alt) mode srcSlot reuseSlot =
             slot = firstOf slotP
             st1 = secondOf slotP
             bindInstrs = if mode == "pred" then append (loadSlot srcSlot) [(IOp (IBin "sub" (OpImm 1)))] else loadSlot srcSlot
-          in nbind (genExprAt (fuel - 1) (pushBinderCls b slot NClsScalar st1) isTail (irAltBodyOf alt)) (\q => NOk (append bindInstrs (append (storeSlot slot) (firstOf q)), restoreBinderScope (secondOf q) st.fgSlots))
+          in nbind (genExprAt (fuel - 1) (pushBinderCls b slot NClsScalar st1) isTail (irAltBodyOf alt)) (\q => NOk (append bindInstrs (append (storeSlot slot) (firstOf q)), restoreBinderScope (secondOf q) st))
       _ => internal "Nat case arm has more than one runtime binder"
 
 hasNatBranch : Maybe IrAlt -> Maybe IrAlt -> Bool
@@ -5088,7 +5097,7 @@ natScrutSlot st (IrVar b) =
   if not $ isScalarCls $ binderCls st Nothing b then
     Nothing
   else
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just slot
       Nothing => Nothing
 natScrutSlot _ _ = Nothing
@@ -5098,7 +5107,7 @@ natScrutSlot _ _ = Nothing
 natPredSlot : FGen -> Ir -> Maybe Slot
 natPredSlot st (IrVar b) =
   if binderReadCount (binderIdOf b) st.fgReads == 1 then
-    case lookupBinder b st.fgSlots of
+    case lookupBinderIn st.fgSlotTbl b of
       Just slot => Just slot
       Nothing => Nothing
   else
@@ -5179,10 +5188,10 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
 bindArgs : Ir -> List IrBinder -> FGen -> NRes (List Instr, FGen)
 bindArgs body bs st = bindArgsGo body bs 0 st
 
-slotsOfBinders : List IrBinder -> List (IrBinder, Slot) -> List Slot
+slotsOfBinders : List IrBinder -> IntIndex.IntIndex Slot -> List Slot
 slotsOfBinders [] _ = []
 slotsOfBinders (b :: rest) slots =
-  case lookupBinder b slots of
+  case lookupBinderIn slots b of
     Just slot => slot :: slotsOfBinders rest slots
     Nothing => slotsOfBinders rest slots
 
@@ -5430,14 +5439,17 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         []) : List Instr)
     defLocInstrs = append defILoc ((if defLocLabel == "" then [] else setCurLocInstrs defLocLabel) : List Instr)
     outLabel = nativeFuncLabel name ++ nameSuffix
+    famIdx = Layout.irDeclIndexOf fams
     st0 =
       FGen
         defs
         pool
         fpool
         []
+        IntIndex.empty
         (noteReenter (NameSet.member name recSet) (emptyFrame room))
         fams
+        famIdx
         nextLabel
         []
         modPath
@@ -5521,7 +5533,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
               loopP = freshLabel stB
               loopLabel = if useHeap then heapLoopLabel name else firstOf loopP
               stLP = secondOf loopP
-              paramSlots = slotsOfBinders rbs stB.fgSlots
+              paramSlots = slotsOfBinders rbs stB.fgSlotTbl
               ctxAlloc =
                 if useTmc then
                   let
