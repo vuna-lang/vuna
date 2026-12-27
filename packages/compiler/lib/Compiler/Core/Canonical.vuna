@@ -1,7 +1,7 @@
 -- | Core 项（`Term`）的规范编码 + 解析器（内容寻址的哈希输入格式）。
 -- Compiler.Core.Canonical：Core `Term` 的规范字节编码（哈希输入侧）。
 --
--- 关键规范化（见 docs/reference/compiler/cache.md）：
+-- 关键规范化（见 docs/compiler.md）：
 --   * **span 不参与编码**：`TVar` 的位置只影响诊断，不影响语义；换行/移动代码不让
 --     依赖方的接口哈希变化；
 --   * 构造子按闭合 tag enum 的 `allValues` 声明序编号（`TermTag` / `RigTag`）；

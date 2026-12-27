@@ -1,6 +1,6 @@
 -- x86-64 SysV 的调用约定、栈帧、字符串对象布局、稳定命名。
 --
--- 平台契约（见 docs/reference/backends/native.md）：
+-- 平台契约（见 docs/compiler.md）：
 --   * 参数寄存器按序 rdi, rsi, rdx, rcx, r8, r9；返回 rax；
 --   * 每个函数 `push rbp; mov rbp, rsp; sub rsp, frame`，frame 为 16 的倍数；
 --   * 所有 binder / 中间值走 `[rbp - 8*(slot+1)]`；热点循环携带的标量槽由
