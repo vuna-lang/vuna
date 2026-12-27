@@ -1,0 +1,36 @@
+-- | 内联可变值 `Mut a`：owned / unique / affine 的所有权句柄，构造器不导出。
+--
+-- 目标契约见 `docs/ownership.md`：`new` 创建由调用方独占的可变值，`read` 消费并
+-- freeze，`discard` 显式丢弃；字段更新后续由 `update`/`Focus` 的编译期擦除意图完成。
+--
+-- 阶段 2 临时状态：底层运行时以克隆的 boxed 对象作为临时表示；affine 与独占使用检查
+-- 尚未接入。`setWordAt` 是按字节偏移写字段字的过渡接口，后续由 `update`/`Focus` 替换；
+-- `read` 当前是零拷贝视图（运行时恒等），临时阶段调用方必须保证读出的值在再次修改同一
+-- 句柄前不再使用。
+
+-- | 可变值句柄：运行时表示是隐藏的 `@vuna@Mut a`，构造器不导出。
+export newtype Mut a : Type where
+  Mut : @vuna@Mut a -> Mut a
+
+-- | 内部表示（恒等投影）。
+raw : {a : Type} -> Mut a -> @vuna@Mut a
+raw (Mut r) = r
+
+-- | 由不可变初值创建一个独占可变值。
+export new : {a : Type} -> a -> Mut a
+new x = Mut (@vuna@prim_mutNew x)
+
+-- | 读出当前值（消费并 freeze）。
+export read : {a : Type} -> Mut a -> a
+read m = @vuna@prim_mutRead (raw m)
+
+-- | 显式丢弃句柄。
+export discard : {a : Type} -> Mut a -> Unit
+discard m =
+  let
+    _ = @vuna@prim_mutDiscard (raw m)
+  in MkUnit
+
+-- | 过渡接口：按字节偏移写一个机器字字段，返回同一可变值 token。
+export setWordAt : {a : Type} -> {b : Type} -> Mut a -> Int -> b -> Mut a
+setWordAt m offset value = Mut (@vuna@prim_mutSetWord (raw m) offset value)
