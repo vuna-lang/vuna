@@ -37,8 +37,9 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   由栈/region/owned heap 与 drop/free 管理。
 - GC/region 管理：`Ref` 目标及共享不可变纯值。`Mut`/内联容器中的 `Ref` 指针字段外壳仍可不走
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。当前 native 实现把
-  浅 flat record / sum、标量 / 指针字与纯枚举的 `Mut` 放进独立 owned block 分配区，活跃
-  block 链表用布局描述符的 pointer map 作为 GC 根来源扫描；泛型函数值或嵌套布局暂回退旧
+  嵌套 flat record / sum、标量 / 指针字与纯枚举的 `Mut` 放进独立 owned block 分配区，布局
+  描述符树驱动 boxed ⇄ inline 转换，活跃 block 链表用根 pointer map 作为 GC 根来源扫描；
+  非逃逸 `Mut.read` record 投影融合为字段读取，泛型函数值或递归/fallback 布局仍回退旧
   boxed 克隆。
 - 指针字段只能替换，不能透过 `Ref` 深改目标；覆盖 `Ref` 字段按写屏障处理旧引用。
 - freeze 首版允许在边界做一次布局物化以保持当前单字值 ABI；每次 `update`/字段修改零分配。

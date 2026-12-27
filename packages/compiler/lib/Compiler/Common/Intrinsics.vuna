@@ -1380,6 +1380,10 @@ mutUpdateName ln = backendItemName ln LiMutUpdateName
 export mutNewName : LangNames -> String
 mutNewName ln = backendItemName ln LiMutNewName
 
+-- | `Mut.read` 的 canonical 名（Lowering 对浅 record 物化做字段读取 + 构造融合）。
+export mutReadName : LangNames -> String
+mutReadName ln = backendItemName ln LiMutReadName
+
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String
 dispatchIdIntrinsicName = "effectId"
