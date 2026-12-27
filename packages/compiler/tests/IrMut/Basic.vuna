@@ -286,6 +286,107 @@ isPointerBoundary result =
     Mut.IrMutPlaceErr Mut.IrMutPointerBoundary => True
     _ => False
 
+isSetYOp : Mut.IrMutOpResult -> Bool
+isSetYOp result =
+  case result of
+    Mut.IrMutOpOk (Mut.IrMutOpSetWord guards off (IrInt 7)) =>
+      guardsEmpty guards && off == 8
+    _ => False
+
+isChoiceC1Op : Mut.IrMutOpResult -> Bool
+isChoiceC1Op result =
+  case result of
+    Mut.IrMutOpOk (Mut.IrMutOpSetWord guards off (IrStr "hi")) =>
+      singleGuard guards 0 2 && off == 16
+    _ => False
+
+isSetTagAOp : Mut.IrMutOpResult -> Bool
+isSetTagAOp result =
+  case result of
+    Mut.IrMutOpOk (Mut.IrMutOpSetTag guards off tag) =>
+      guardsEmpty guards && off == 0 && tag == 0
+    _ => False
+
+isChoiceC1PtrOp : Mut.IrMutOpResult -> Bool
+isChoiceC1PtrOp result =
+  case result of
+    Mut.IrMutOpOk (Mut.IrMutOpSetWord guards off (IrStr "hey")) =>
+      singleGuard guards 0 2 && off == 16
+    _ => False
+
+isSeqXYOp : Mut.IrMutOpResult -> Bool
+isSeqXYOp result =
+  case result of
+    Mut.IrMutOpOk (Mut.IrMutOpSeq [Mut.IrMutOpSetWord g1 o1 (IrInt 1), Mut.IrMutOpSetWord g2 o2 (IrInt 2)]) =>
+      guardsEmpty g1 && guardsEmpty g2 && o1 == 0 && o2 == 8
+    _ => False
+
+isWholeValueError : Mut.IrMutOpResult -> Bool
+isWholeValueError result =
+  case result of
+    Mut.IrMutOpErr (Mut.IrMutIntentWholeValue 0) => True
+    _ => False
+
+isWrongTargetError : Mut.IrMutOpResult -> Bool
+isWrongTargetError result =
+  case result of
+    Mut.IrMutOpErr (Mut.IrMutIntentWrongTarget 0) => True
+    _ => False
+
+isPathExpectedSumError : Mut.IrMutOpResult -> Bool
+isPathExpectedSumError result =
+  case result of
+    Mut.IrMutOpErr (Mut.IrMutIntentPath 0 (Mut.IrMutExpectedSum)) => True
+    _ => False
+
+isIncompleteCtorPathError : Mut.IrMutOpResult -> Bool
+isIncompleteCtorPathError result =
+  case result of
+    Mut.IrMutOpErr (Mut.IrMutIntentPath 0 (Mut.IrMutIncompleteCtor "C")) => True
+    _ => False
+
+isSeqSecondPathError : Mut.IrMutOpResult -> Bool
+isSeqSecondPathError result =
+  case result of
+    Mut.IrMutOpErr (Mut.IrMutIntentPath 1 (Mut.IrMutUnknownField "z")) => True
+    _ => False
+
+-- | @name mut-intent-lower
+export case_mut_intent_lower : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_mut_intent_lower () =
+  let
+    _ = checkCase "set-field-point-y"
+        (isSetYOp (Mut.irMutLowerIntent allDecls (Just pointTy) (Mut.IrMutSetField [Mut.IrMutField "y"] (IrInt 7))))
+        "field intent lowers to offset word write without guards"
+    _ = checkCase "set-field-sum-guarded"
+        (isChoiceC1Op (Mut.irMutLowerIntent allDecls (Just choiceTy) (Mut.IrMutSetField [Mut.IrMutCtor "C", Mut.IrMutPos 1] (IrStr "hi"))))
+        "sum field intent carries tag guard and absolute offset"
+    _ = checkCase "set-pointer-field"
+        (isChoiceC1PtrOp (Mut.irMutLowerIntent allDecls (Just boxTy) (Mut.IrMutSetField [Mut.IrMutField "c", Mut.IrMutCtor "C", Mut.IrMutPos 1] (IrStr "hey"))))
+        "pointer target is replaceable as a word"
+    _ = checkCase "set-tag-nullary"
+        (isSetTagAOp (Mut.irMutLowerIntent allDecls (Just choiceTy) (Mut.IrMutSetTag "A")))
+        "nullary ctor intent lowers to tag write"
+    _ = checkCase "seq-order"
+        (isSeqXYOp (Mut.irMutLowerIntent allDecls (Just pointTy) (Mut.IrMutSeq [Mut.IrMutSetField [Mut.IrMutField "x"] (IrInt 1), Mut.IrMutSetField [Mut.IrMutField "y"] (IrInt 2)])))
+        "sequence preserves write order"
+    _ = checkCase "whole-value-rejected"
+        (isWholeValueError (Mut.irMutLowerIntent allDecls (Just pointTy) (Mut.IrMutSetField [] (IrInt 1))))
+        "empty path is whole-value replace, not a field write"
+    _ = checkCase "set-field-on-tag-place"
+        (isWrongTargetError (Mut.irMutLowerIntent allDecls (Just choiceTy) (Mut.IrMutSetField [Mut.IrMutCtor "A"] (IrInt 1))))
+        "field intent on tag place rejected"
+    _ = checkCase "set-tag-on-product"
+        (isPathExpectedSumError (Mut.irMutLowerIntent allDecls (Just pointTy) (Mut.IrMutSetTag "A")))
+        "tag intent on product wraps path error"
+    _ = checkCase "set-tag-payload-ctor"
+        (isIncompleteCtorPathError (Mut.irMutLowerIntent allDecls (Just choiceTy) (Mut.IrMutSetTag "C")))
+        "switching to payload ctor is rejected until payload intent exists"
+    _ = checkCase "seq-error-index"
+        (isSeqSecondPathError (Mut.irMutLowerIntent allDecls (Just pointTy) (Mut.IrMutSeq [Mut.IrMutSetField [Mut.IrMutField "x"] (IrInt 1), Mut.IrMutSetField [Mut.IrMutField "z"] (IrInt 2)])))
+        "sequence path errors retain child index"
+  in MkUnit
+
 -- | @name mut-focus-path
 export case_mut_focus_path : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_mut_focus_path () =
