@@ -4,7 +4,7 @@
 -- 目标类型定向收集；`Map` 不复用普通元素序列字面量协议，同键以最后的条目为准。
 
 import Base.Container.Internal.HashMap as HashMap
-import Base.Container.Sequence as Sequence
+import Base.Container.Internal.Sequence as Sequence
 import Base.Data.List as List
 
 export newtype Map k v : Type where
@@ -61,8 +61,10 @@ fromFoldable xs =
 
 -- | 按哈希枚举顺序展开键值条目。
 export entries : Map k v -> Sequence (k, v)
-entries (MkMap h) = Sequence.fromList (HashMap.toList h)
+entries (MkMap h) = Sequence.fromListRaw (HashMap.toList h)
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点下 Core.Term.termEnvToList 仍走 `Map.toList`；
+-- 新锚点钉住后改为不物化 List 的语义折叠并删除本桥接。
 -- | 按哈希枚举顺序展开键值列表，不经过 `Sequence`。
 export toList : Map k v -> List (k, v)
 toList (MkMap h) = HashMap.toList h

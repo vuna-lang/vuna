@@ -1,11 +1,10 @@
 -- | 作用域内定长可变数组：flat 元素内联存放在非 GC 的 owned 缓冲区中，下标越界 trap。
 --
--- 句柄携带作用域参数 `s`，长度固定；`get` / `set` 原地读写，`toList` 在边界按元素布局
--- 物化为结构 List（flat record / sum 元素在边界物化一次）。具体元素布局的 `new` 与
--- `withMutArray*` 由编译器按 flat 布局生成描述符；旧锚点或泛型回退路径保留普通箱化元素
--- 的等价语义。扩容/借用失效规则不适用于定长数组；`MutDynArray` 负责扩容。
+-- 句柄携带作用域参数 `s`，长度固定；`get` / `set` 原地读写，`freeze` 在边界按元素布局一次
+-- 物化为不可变语义容器 `Array`（flat record / sum 元素在边界物化一次）。具体元素布局的
+-- `new` 与 `withMutArray*` 由编译器按 flat 布局生成描述符；旧锚点或泛型回退路径保留普通箱化
+-- 元素的等价语义。扩容/借用失效规则不适用于定长数组；`MutDynArray` 负责扩容。
 
-import Base.Data.List
 import Base.Effect.St
 
 -- | 定长容器句柄：运行时表示是隐藏的 `@vuna@MDynArray a`，`s` 运行时擦除。
@@ -50,21 +49,9 @@ size m =
     n = @vuna@prim_dynLenSt (raw m)
   in natFromInt n
 
--- | 把全部元素按顺序复制成列表。
-export toList : {s : Type} -> {a : Type} -> MutArray s a ->{st s} (List a)
-toList m =
-  let
-    n = size m
-  in toListFrom m 0 (natToInt n) []
-
-toListFrom : {s : Type} -> {a : Type} -> MutArray s a -> Int -> Int -> List a ->{st s} (List a)
-toListFrom m i k acc =
-  if k <= 0 then
-    reverse acc
-  else
-    let
-      x = get m (natFromInt i)
-    in toListFrom m (i + 1) (k - 1) (x :: acc)
+-- | 把全部元素按顺序一次拷贝成不可变 `Array` 快照（O(n)）。
+export freeze : {s : Type} -> {a : Type} -> MutArray s a ->{st s} Array a
+freeze m = @vuna@prim_dynToArraySt (raw m)
 
 -- | 引入一个定长容器的作用域：结束时释放底层缓冲区。
 export withMutArray : {a : Type} -> {b : Type} -> Nat -> a -> ({s : Type} -> MutArray s a ->{st s | r} b) ->{ | r} b

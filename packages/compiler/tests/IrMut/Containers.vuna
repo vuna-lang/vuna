@@ -48,8 +48,8 @@ mutArrayBasic =
       o = MutArray.get xs 3
       first = MutArray.get xs 0
       n = natToInt (MutArray.size xs)
-      all = MutArray.toList xs
-      count = natToInt (length all)
+      snapshot = MutArray.freeze xs
+      count = natToInt (Array.length snapshot)
     in o.inner.ix == 7 && o.inner.text == "label-7" && o.oy == 9 && first.inner.ix == 1 && n == 8 && count == 8)
 
 pushPoints : {s : Type} -> MutDynArray.MutDynArray s Point -> Int ->{st s} Unit
@@ -79,7 +79,7 @@ mutDynGrowth =
       first = MutDynArray.get xs (natFromInt 0)
       last = MutDynArray.get xs (natFromInt 299)
       mid = MutDynArray.get xs (natFromInt 150)
-      arr = fromDynArray xs
+      arr = MutDynArray.freeze xs
       arrLast = arrayGet arr 299
       _ = MutDynArray.clear xs
       n0 = natToInt (MutDynArray.size xs)
@@ -105,7 +105,7 @@ mutDynSum =
       a = MutDynArray.get xs (natFromInt 0)
       b = MutDynArray.get xs (natFromInt 1)
       c = MutDynArray.get xs (natFromInt 2)
-      arr = fromDynArray xs
+      arr = MutDynArray.freeze xs
       z = arrayGet arr (natFromInt 0)
     in (case a of
           CC n s => n == 2 && s == "label-2"

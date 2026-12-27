@@ -345,10 +345,10 @@ pendingPop q =
     Just (c, rest) => Just (c, PendQueue rest)
 
 pendingReplace : List Constraint -> PendQueue
-pendingReplace items = PendQueue (Queue.fromList items)
+pendingReplace items = PendQueue (Queue.fromFoldable items)
 
 pendingListOf : PendQueue -> List Constraint
-pendingListOf q = Queue.toList q.pqItems
+pendingListOf q = Queue.foldr (\c, acc => c :: acc) [] q.pqItems
 
 pendingCountOf : PendQueue -> Int
 pendingCountOf q = natToInt (Queue.size q.pqItems)
