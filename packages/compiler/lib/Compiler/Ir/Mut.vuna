@@ -35,6 +35,8 @@ export record IrMutPlace(..) where
   irMutPlaceField : Maybe Layout.IrFieldLayout
   irMutPlaceTargetTy : Maybe IrTy
   irMutPlaceGuards : List IrMutTagGuard
+  -- | 仅 `IrMutPlaceTag` 携带目标构造子 tag；字段 place 为 `Nothing`。
+  irMutPlaceTagValue : Maybe Int
 
 export data IrMutPathError(..) : Type where
   -- | 根类型不是 flat 布局，保留布局层的显式回退原因。
@@ -52,6 +54,27 @@ export data IrMutPlaceResult(..) : Type where
   IrMutPlaceOk : IrMutPlace -> IrMutPlaceResult
   IrMutPlaceErr : IrMutPathError -> IrMutPlaceResult
 
+-- | 临时更新意图：只存在于 update 回调内，后续由 lowering 擦除成写入计划。
+export data IrMutIntent(..) : Type where
+  IrMutSetField : List IrMutPathStep -> Ir -> IrMutIntent
+  IrMutSetTag : String -> IrMutIntent
+  IrMutSeq : List IrMutIntent -> IrMutIntent
+
+-- | 擦除后的写入计划：带 tag guards 的绝对偏移写入 / tag 写入。
+export data IrMutOp(..) : Type where
+  IrMutOpSetWord : List IrMutTagGuard -> Int -> Ir -> IrMutOp
+  IrMutOpSetTag : List IrMutTagGuard -> Int -> Int -> IrMutOp
+  IrMutOpSeq : List IrMutOp -> IrMutOp
+
+export data IrMutIntentError(..) : Type where
+  IrMutIntentPath : Int -> IrMutPathError -> IrMutIntentError
+  IrMutIntentWrongTarget : Int -> IrMutIntentError
+  IrMutIntentWholeValue : Int -> IrMutIntentError
+
+export data IrMutOpResult(..) : Type where
+  IrMutOpOk : IrMutOp -> IrMutOpResult
+  IrMutOpErr : IrMutIntentError -> IrMutOpResult
+
 -- | 从根类型解析一条 focus 路径。空路径返回根 place（offset 0，无字段）。
 export irMutPlaceOfPath : List IrTyDecl -> Maybe IrTy -> List IrMutPathStep -> IrMutPlaceResult
 irMutPlaceOfPath decls mty steps =
@@ -63,7 +86,7 @@ irMutWalk : List IrTyDecl -> Layout.IrElemLayout -> Int -> List IrMutTagGuard ->
 irMutWalk decls elem base guards steps =
   case steps of
     [] =>
-      IrMutPlaceOk (IrMutPlace IrMutPlaceField base elem Nothing Nothing (reverse guards))
+      IrMutPlaceOk (IrMutPlace IrMutPlaceField base elem Nothing Nothing (reverse guards) Nothing)
     (IrMutCtor name :: rest) =>
       case elem of
         Layout.IrElemSum s =>
@@ -79,7 +102,8 @@ irMutWalk decls elem base guards steps =
                       Layout.IrElemScalar
                       Nothing
                       Nothing
-                      (reverse guards))
+                      (reverse guards)
+                      (Just c.irCtorTag))
                 else
                   IrMutPlaceErr (IrMutIncompleteCtor name)
               else
@@ -118,7 +142,8 @@ irMutAfterField decls f base guards rest =
            f.irFieldElem
            (Just f)
            (Just f.irFieldType)
-           (reverse guards))
+           (reverse guards)
+           Nothing)
      else
        case f.irFieldElem of
          Layout.IrElemPtr => IrMutPlaceErr IrMutPointerBoundary
@@ -129,3 +154,41 @@ irMutAfterField decls f base guards rest =
 isListEmpty : List a -> Bool
 isListEmpty [] = True
 isListEmpty _ = False
+
+-- | 把临时更新意图解析成擦除后的写入计划；这是 update 回调编译期的唯一出口。
+export irMutLowerIntent : List IrTyDecl -> Maybe IrTy -> IrMutIntent -> IrMutOpResult
+irMutLowerIntent decls mty intent = irMutLowerIntentAt 0 decls mty intent
+
+irMutLowerIntentAt : Int -> List IrTyDecl -> Maybe IrTy -> IrMutIntent -> IrMutOpResult
+irMutLowerIntentAt idx decls mty intent =
+  case intent of
+    IrMutSetField steps value =>
+      case irMutPlaceOfPath decls mty steps of
+        IrMutPlaceErr e => IrMutOpErr (IrMutIntentPath idx e)
+        IrMutPlaceOk p =>
+          case p.irMutPlaceKind of
+            IrMutPlaceTag => IrMutOpErr (IrMutIntentWrongTarget idx)
+            IrMutPlaceField =>
+              case p.irMutPlaceField of
+                Nothing => IrMutOpErr (IrMutIntentWholeValue idx)
+                Just _ => IrMutOpOk (IrMutOpSetWord p.irMutPlaceGuards p.irMutPlaceOffset value)
+    IrMutSetTag ctorName =>
+      case irMutPlaceOfPath decls mty [IrMutCtor ctorName] of
+        IrMutPlaceErr e => IrMutOpErr (IrMutIntentPath idx e)
+        IrMutPlaceOk p =>
+          case p.irMutPlaceKind of
+            IrMutPlaceField => IrMutOpErr (IrMutIntentWrongTarget idx)
+            IrMutPlaceTag =>
+              case p.irMutPlaceTagValue of
+                Nothing => IrMutOpErr (IrMutIntentWrongTarget idx)
+                Just tag => IrMutOpOk (IrMutOpSetTag p.irMutPlaceGuards p.irMutPlaceOffset tag)
+    IrMutSeq items => irMutLowerSeq decls mty items 0 []
+
+irMutLowerSeq : List IrTyDecl -> Maybe IrTy -> List IrMutIntent -> Int -> List IrMutOp -> IrMutOpResult
+irMutLowerSeq decls mty items idx acc =
+  case items of
+    [] => IrMutOpOk (IrMutOpSeq (reverse acc))
+    item :: rest =>
+      case irMutLowerIntentAt idx decls mty item of
+        IrMutOpErr e => IrMutOpErr e
+        IrMutOpOk op => irMutLowerSeq decls mty rest (idx + 1) (op :: acc)
