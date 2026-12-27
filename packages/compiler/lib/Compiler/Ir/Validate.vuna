@@ -12,7 +12,6 @@ import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.NameIndex as NameIndex
-import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
@@ -553,33 +552,28 @@ checkScopedDefs (d :: rest) =
     Just body =>
       let
         scope = irDefParams d
-        scopeIds = insertScopeIds scope IntSet.empty
       in Compiler.Common.Check.bind
         (checkBinderTypesPresent scope)
         (\_ => Compiler.Common.Check.bind
-          (checkScopedWork (scopedFuelOf body + 1) [(scope, scopeIds, body)])
+          (checkScopedWork (scopedFuelOf body + 1) [(scope, body)])
           (\_ => checkScopedDefs rest))
-
-insertScopeIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
-insertScopeIds [] ids = ids
-insertScopeIds (b :: rest) ids = insertScopeIds rest (IntSet.insert b.irBinderId ids)
 
 scopedFuelOf : Ir -> Int
 scopedFuelOf body = 8 * irSize body + 64
 
-checkScopedWork : Int -> List (List IrBinder, IntSet.IntSet, Ir) -> Check Int
+checkScopedWork : Int -> List (List IrBinder, Ir) -> Check Int
 checkScopedWork fuel work =
   if fuel <= 0 then
     icFuel "ir-scope"
   else
     case work of
       [] => OkC 0
-      (scope, scopeIds, ir) :: rest =>
+      (scope, ir) :: rest =>
         case ir of
           IrVar b =>
             if b.irBinderErased then
               icInternal "erased binder reached runtime IR"
-            else if not (IntSet.member b.irBinderId scopeIds) then
+            else if not (memBinder b scope) then
               icInternal "IR variable references a binder outside its scope"
             else if not (binderHasTy b) then
               icInternal "IR variable has no runtime type slot"
@@ -587,7 +581,7 @@ checkScopedWork fuel work =
               checkScopedWork (fuel - 1) rest
           _ =>
             Compiler.Common.Check.bind (checkNodeSlots ir) (
-              \_ => checkScopedWork (fuel - 1) (append (scopedChildren scope scopeIds ir) rest)
+              \_ => checkScopedWork (fuel - 1) (append (scopedChildren scope ir) rest)
             )
 
 binderHasTy : IrBinder -> Bool
@@ -657,51 +651,47 @@ checkAltMTypesPresent Nothing = OkC 0
 checkAltMTypesPresent (Just alt) = checkBinderTypesPresent (irAltBindersOf alt)
 
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
--- 作用域同时携带 binder 列表（恢复子作用域）与 id 集合（变量成员判定 O(1)）。
-scopedChildren : List IrBinder -> IntSet.IntSet -> Ir -> List (List IrBinder, IntSet.IntSet, Ir)
-scopedChildren scope scopeIds (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, scopeIds, a)) args
-scopedChildren scope scopeIds (IrAllocPlaced _ inner) = [(scope, scopeIds, inner)]
-scopedChildren scope scopeIds (IrProj@{ base, family, field, .. }) = [(scope, scopeIds, base)]
-scopedChildren scope scopeIds (IrRecUpd@{ base, family, fields, .. }) =
-  (scope, scopeIds, base) :: map (\p => (scope, scopeIds, secondOf p)) fields
-scopedChildren scope scopeIds (IrRtApp sym args) = map (\a => (scope, scopeIds, a)) args
-scopedChildren scope scopeIds (IrCast cFrom cTo inner) = [(scope, scopeIds, inner)]
-scopedChildren scope scopeIds (IrLet bs scrut body) =
-  let
-    scope2 = append bs scope
-    scopeIds2 = insertScopeIds bs scopeIds
-  in [(scope, scopeIds, scrut), (scope2, scopeIds2, body)]
-scopedChildren scope scopeIds (IrLam bs _ body) =
-  let
-    scope2 = append bs scope
-    scopeIds2 = insertScopeIds bs scopeIds
-  in [(scope2, scopeIds2, body)]
-scopedChildren scope scopeIds (IrApp _ f a) = [(scope, scopeIds, f), (scope, scopeIds, a)]
-scopedChildren scope scopeIds (IrIf c th el) = [(scope, scopeIds, c), (scope, scopeIds, th), (scope, scopeIds, el)]
-scopedChildren scope scopeIds (IrCase@{ scrut, alts, .. }) = (scope, scopeIds, scrut) :: altWork scope scopeIds alts
-scopedChildren scope scopeIds (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
+scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)
+scopedChildren scope (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, a)) args
+scopedChildren scope (IrAllocPlaced _ inner) = [(scope, inner)]
+scopedChildren scope (IrProj@{ base, family, field, .. }) = [(scope, base)]
+scopedChildren scope (IrRecUpd@{ base, family, fields, .. }) =
+  (scope, base) :: map (\p => (scope, secondOf p)) fields
+scopedChildren scope (IrRtApp sym args) = map (\a => (scope, a)) args
+scopedChildren scope (IrCast cFrom cTo inner) = [(scope, inner)]
+scopedChildren scope (IrLet bs scrut body) = [(scope, scrut), (append bs scope, body)]
+scopedChildren scope (IrLam bs _ body) = [(append bs scope, body)]
+scopedChildren scope (IrApp _ f a) = [(scope, f), (scope, a)]
+scopedChildren scope (IrIf c th el) = [(scope, c), (scope, th), (scope, el)]
+scopedChildren scope (IrCase@{ scrut, alts, .. }) = (scope, scrut) :: altWork scope alts
+scopedChildren scope (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
   append
-    [(scope, scopeIds, scrut)]
-    (append (altWork scope scopeIds (maybeAlts zero)) $ append (altWork scope scopeIds (maybeAlts succ)) $ altWork scope scopeIds $ maybeAlts catch)
-scopedChildren scope scopeIds (IrConcatMany parts) = map (\a => (scope, scopeIds, a)) parts
-scopedChildren scope scopeIds (IrVar b) = []
-scopedChildren scope scopeIds (IrGlobal name) = []
-scopedChildren scope scopeIds (IrRt sym) = []
-scopedChildren scope scopeIds (IrInt n) = []
-scopedChildren scope scopeIds (IrStr s) = []
-scopedChildren scope scopeIds (IrBool b) = []
-scopedChildren scope scopeIds (IrFloatLit raw) = []
+    [(scope, scrut)]
+    (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)
+scopedChildren scope (IrConcatMany parts) = map (\a => (scope, a)) parts
+scopedChildren scope (IrVar b) = []
+scopedChildren scope (IrGlobal name) = []
+scopedChildren scope (IrRt sym) = []
+scopedChildren scope (IrInt n) = []
+scopedChildren scope (IrStr s) = []
+scopedChildren scope (IrBool b) = []
+scopedChildren scope (IrFloatLit raw) = []
 
 maybeAlts : Maybe IrAlt -> List IrAlt
 maybeAlts Nothing = []
 maybeAlts (Just alt) = [alt]
 
-altWork : List IrBinder -> IntSet.IntSet -> List IrAlt -> List (List IrBinder, IntSet.IntSet, Ir)
-altWork scope scopeIds [] = []
-altWork scope scopeIds (alt :: rest) =
-  let
-    bs = irAltBindersOf alt
-  in (append bs scope, insertScopeIds bs scopeIds, irAltBodyOf alt) :: altWork scope scopeIds rest
+altWork : List IrBinder -> List IrAlt -> List (List IrBinder, Ir)
+altWork scope [] = []
+altWork scope (alt :: rest) =
+  (append (irAltBindersOf alt) scope, irAltBodyOf alt) :: altWork scope rest
+
+memBinder : IrBinder -> List IrBinder -> Bool
+memBinder b [] = False
+memBinder b (x :: rest) = if sameBinder b x then True else memBinder b rest
+
+sameBinder : IrBinder -> IrBinder -> Bool
+sameBinder = sameBinderId
 
 
 -- ---------------------------------------------------------------
