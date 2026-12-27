@@ -441,30 +441,54 @@ data IrLayoutMode : Type where
   IrLayoutFlat : IrLayoutMode
 
 export irTyLayoutOf : List IrTyDecl -> Maybe IrTy -> IrTyLayout
-irTyLayoutOf decls mty = irTyLayoutModeFuel IrLayoutBoxed 64 decls [] mty
+irTyLayoutOf decls mty = irTyLayoutOfIn (Family.irDeclIndexOf decls) mty
+
+-- | 索引版 `irTyLayoutOf`：调用方已有声明索引时复用，不再每次重建。
+export irTyLayoutOfIn : Family.IrDeclIndex -> Maybe IrTy -> IrTyLayout
+irTyLayoutOfIn decls mty = irTyLayoutModeFuel IrLayoutBoxed 64 decls [] mty
 
 -- | 新内联存储（`Mut`/内联容器）使用的 flat 布局：variant 是 max-union
 --   inline sum，递归/闭包/未知类型显式 fallback。旧 boxed ABI 仍走
 --   `irTyLayoutOf`，两个查询共用同一套几何构建器。
 export irFlatTyLayoutOf : List IrTyDecl -> Maybe IrTy -> IrTyLayout
-irFlatTyLayoutOf decls mty = irTyLayoutModeFuel IrLayoutFlat 64 decls [] mty
+irFlatTyLayoutOf decls mty = irFlatTyLayoutOfIn (Family.irDeclIndexOf decls) mty
+
+-- | 索引版 `irFlatTyLayoutOf`。
+export irFlatTyLayoutOfIn : Family.IrDeclIndex -> Maybe IrTy -> IrTyLayout
+irFlatTyLayoutOfIn decls mty = irTyLayoutModeFuel IrLayoutFlat 64 decls [] mty
 
 export irFlatLayoutOfTy : List IrTyDecl -> Maybe IrTy -> IrElemLayout
 irFlatLayoutOfTy decls mty = (irFlatTyLayoutOf decls mty).irTyElemLayout
 
+-- | 索引版 `irFlatLayoutOfTy`。
+export irFlatLayoutOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> IrElemLayout
+irFlatLayoutOfTyIn decls mty = (irFlatTyLayoutOfIn decls mty).irTyElemLayout
+
 export irElemLayoutOfTy : List IrTyDecl -> Maybe IrTy -> IrElemLayout
 irElemLayoutOfTy decls mty = (irTyLayoutOf decls mty).irTyElemLayout
+
+-- | 索引版 `irElemLayoutOfTy`。
+export irElemLayoutOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> IrElemLayout
+irElemLayoutOfTyIn decls mty = (irTyLayoutOfIn decls mty).irTyElemLayout
 
 export irTyLayoutOfTy : List IrTyDecl -> IrTy -> IrTyLayout
 irTyLayoutOfTy decls ty = irTyLayoutOf decls (Just ty)
 
+-- | 索引版 `irTyLayoutOfTy`。
+export irTyLayoutOfTyIn : Family.IrDeclIndex -> IrTy -> IrTyLayout
+irTyLayoutOfTyIn decls ty = irTyLayoutOfIn decls (Just ty)
+
 export irValueClassOfTy : List IrTyDecl -> Maybe IrTy -> IrValueClass
 irValueClassOfTy decls mty = (irTyLayoutOf decls mty).irTyValueClass
+
+-- | 索引版 `irValueClassOfTy`。
+export irValueClassOfTyIn : Family.IrDeclIndex -> Maybe IrTy -> IrValueClass
+irValueClassOfTyIn decls mty = (irTyLayoutOfIn decls mty).irTyValueClass
 
 mkTyLayout : IrValueClass -> IrElemLayout -> IrTyLayout
 mkTyLayout cls elem = IrTyLayout cls elem
 
-irTyLayoutModeFuel : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> Maybe IrTy -> IrTyLayout
+irTyLayoutModeFuel : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> Maybe IrTy -> IrTyLayout
 irTyLayoutModeFuel mode fuel decls seen mty =
   if fuel <= 0 then
     mkTyLayout IrVMissing (IrElemFallback IrFallbackDepth)
@@ -473,7 +497,7 @@ irTyLayoutModeFuel mode fuel decls seen mty =
       Nothing => mkTyLayout IrVMissing (IrElemFallback IrFallbackMissing)
       Just ty => irTyLayoutModeGo mode (fuel - 1) decls seen ty
 
-irTyLayoutModeGo : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> IrTy -> IrTyLayout
+irTyLayoutModeGo : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> IrTy -> IrTyLayout
 irTyLayoutModeGo mode fuel decls seen ty =
   case ty of
     IrTyInt => mkTyLayout IrVInt IrElemScalar
@@ -487,7 +511,7 @@ irTyLayoutModeGo mode fuel decls seen ty =
     IrTyVar _ => mkTyLayout IrVVar (IrElemFallback IrFallbackTypeVar)
     IrTyOpaque => mkTyLayout IrVOpaque (IrElemFallback IrFallbackOpaque)
     IrTyData fam args =>
-      case Family.irDeclOf fam decls of
+      case Family.irDeclOfIndex fam decls of
         Nothing => mkTyLayout IrVRef (IrElemFallback IrFallbackUnknownFamily)
         Just (IrVariantDecl _ _ ctors) =>
           let cls = if Family.irCtorsAllNullary ctors then IrVEnum else IrVVariant
@@ -519,7 +543,7 @@ irTyLayoutModeGo mode fuel decls seen ty =
           else
             irProductTyLayout mode fuel decls ((IrTyData fam args) :: seen) fam args fields tys
 
-irProductTyLayout : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (Int, String) -> List IrTy -> IrTyLayout
+irProductTyLayout : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> String -> List IrTy -> List (Int, String) -> List IrTy -> IrTyLayout
 irProductTyLayout mode fuel decls seen family args fields tys =
   if irListEmpty fields then
     mkTyLayout IrVProduct (IrElemFallback IrFallbackEmptyProduct)
@@ -541,7 +565,7 @@ data IrProductBuild : Type where
   IrProductBuilt : IrProductLayout -> IrProductBuild
   IrProductAil : IrLayoutFallback -> IrProductBuild
 
-irProductBuild : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List (Int, String) -> List IrTy -> Int -> IrProductAcc -> IrProductBuild
+irProductBuild : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> String -> List (Int, String) -> List IrTy -> Int -> IrProductAcc -> IrProductBuild
 irProductBuild mode fuel decls seen family fields tys idx acc =
   case fields of
     [] =>
@@ -586,7 +610,7 @@ data IrSumBuild : Type where
   IrSumBuilt : IrSumLayout -> IrSumBuild
   IrSumAil : IrLayoutFallback -> IrSumBuild
 
-irSumTyLayout : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> IrTyLayout
+irSumTyLayout : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> IrTyLayout
 irSumTyLayout mode fuel decls seen family args ctors =
   let cls = if Family.irCtorsAllNullary ctors then IrVEnum else IrVVariant
   in if irListEmpty ctors then
@@ -598,7 +622,7 @@ irSumTyLayout mode fuel decls seen family args ctors =
          IrSumBuilt s => mkTyLayout cls (IrElemSum s)
          IrSumAil r => mkTyLayout cls (IrElemFallback r)
 
-irSumBuildCtors : IrLayoutMode -> Int -> List IrTyDecl -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> Int -> List IrCtorLayout -> IrSumBuild
+irSumBuildCtors : IrLayoutMode -> Int -> Family.IrDeclIndex -> List IrTy -> String -> List IrTy -> List (String, List IrTy) -> Int -> List IrCtorLayout -> IrSumBuild
 irSumBuildCtors mode fuel decls seen family args ctors idx acc =
   case ctors of
     [] =>
