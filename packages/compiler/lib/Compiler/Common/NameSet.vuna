@@ -15,11 +15,16 @@ empty = MkNameSet Set.empty Sequence.empty
 
 -- | 加入名字；已存在时保持原顺序与原集合语义，O(1) 期望。
 export insert : String -> NameSet -> NameSet
-insert name (MkNameSet members orderRev) =
-  if Set.member name members then
-    MkNameSet members orderRev
-  else
-    MkNameSet (Set.insert name members) (Sequence.prepend name orderRev)
+insert name s =
+  case s of
+    MkNameSet members orderRev =>
+      let
+        before = Set.size members
+        members2 = Set.insert name members
+      in if Set.size members2 == before then
+           s
+         else
+           MkNameSet members2 (Sequence.prepend name orderRev)
 
 -- | 成员判定，O(1) 期望。
 export member : String -> NameSet -> Bool

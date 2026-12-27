@@ -14,6 +14,10 @@ fromRaw xs = MkSequence xs (natToInt (List.length xs))
 rawItems : Sequence a -> List a
 rawItems (MkSequence xs _) = xs
 
+-- | 从列表直接构造，不反转为 Foldable 再重建。
+export fromList : List a -> Sequence a
+fromList xs = fromRaw xs
+
 -- | 空序列。
 export empty : Sequence a
 empty = MkSequence [] 0

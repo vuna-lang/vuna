@@ -6,7 +6,7 @@ import Base.Container.HashMap as HashMap
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
-export data Set a : Type where
+export newtype Set a : Type where
   MkSet : HashMap.HashMap a Unit -> Set a
 
 -- | 内部：判断左侧元素是否都在右侧集合中。
@@ -40,19 +40,23 @@ isEmpty s = natToInt (size s) == 0
 
 -- | 从左到右折叠（顺序未定义），O(n)。
 export foldl : (b -> a -> b) -> b -> Set a -> b
-foldl f acc (MkSet h) = List.foldl f acc (List.map (\p => firstOf p) (HashMap.toList h))
+foldl f acc (MkSet h) = HashMap.foldl (\acc2, p => f acc2 (firstOf p)) acc h
 
 -- | 从右到左折叠（顺序未定义），O(n)。
 export foldr : (a -> b -> b) -> b -> Set a -> b
-foldr f acc (MkSet h) = List.foldr f acc (List.map (\p => firstOf p) (HashMap.toList h))
+foldr f acc (MkSet h) = HashMap.foldr (\p, acc2 => f (firstOf p) acc2) acc h
 
 -- | 从任意可折叠容器构造；重复元素合并，O(n)。
 export fromFoldable : Eq a, Hashable a, Foldable t => t a -> Set a
 fromFoldable xs = fold (\x, s => insert x s) empty xs
 
--- | 转为有序序列（顺序未定义，仅用于遍历/迁移）。
+-- | 转为序列（顺序未定义，仅用于遍历/迁移）。
 export toSequence : Set a -> Sequence a
-toSequence (MkSet h) = Sequence.fromFoldable (List.map (\p => firstOf p) (HashMap.toList h))
+toSequence (MkSet h) = Sequence.fromList (HashMap.foldr (\p, acc => firstOf p :: acc) [] h)
+
+-- | 展开为列表（顺序未定义）。
+export toList : Set a -> List a
+toList (MkSet h) = HashMap.foldr (\p, acc => firstOf p :: acc) [] h
 
 instance Show a => Show (Set a) where
   show s = "Set " `++` show (List.map (\p => firstOf p) (HashMap.toList (rawSet s)))

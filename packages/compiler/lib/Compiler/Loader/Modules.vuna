@@ -51,7 +51,7 @@ export record Module(..) where
 
 -- | 模块名索引：名字 → 模块的 O(1) 查找表。构造子与内部布局不导出；重复模块名以后
 -- 插入者覆盖（与 `NameIndex.insert` 语义一致）。
-export data ModuleIndex : Type where
+export newtype ModuleIndex : Type where
   MkModuleIndex : NameIndex.NameIndex Module -> ModuleIndex
 
 -- | 空模块索引。

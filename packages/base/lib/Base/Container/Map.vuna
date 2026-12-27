@@ -6,7 +6,7 @@ import Base.Container.HashMap as HashMap
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
-export data Map k v : Type where
+export newtype Map k v : Type where
   MkMap : HashMap.HashMap k v -> Map k v
 
 -- | 内部：取底层哈希表；仅供本模块函数与实例使用。
@@ -47,11 +47,11 @@ isEmpty m = natToInt (size m) == 0
 
 -- | 从左到右折叠值（顺序未定义），O(n)。
 export foldl : (b -> v -> b) -> b -> Map k v -> b
-foldl f acc (MkMap h) = List.foldl (\acc2, p => f acc2 (secondOf p)) acc (HashMap.toList h)
+foldl f acc (MkMap h) = HashMap.foldl (\acc2, p => f acc2 (secondOf p)) acc h
 
 -- | 从右到左折叠值（顺序未定义），O(n)。
 export foldr : (v -> b -> b) -> b -> Map k v -> b
-foldr f acc (MkMap h) = List.foldr (\p, acc2 => f (secondOf p) acc2) acc (HashMap.toList h)
+foldr f acc (MkMap h) = HashMap.foldr (\p, acc2 => f (secondOf p) acc2) acc h
 
 -- | 从键值对的可折叠容器构造；同键以前面的条目为准，O(n)。
 export fromFoldable : Eq k, Hashable k, Foldable t => t (k, v) -> Map k v
@@ -59,7 +59,11 @@ fromFoldable xs = fold (\p, m => insert (firstOf p) (secondOf p) m) empty xs
 
 -- | 按哈希枚举顺序展开键值条目。
 export entries : Map k v -> Sequence (k, v)
-entries (MkMap h) = Sequence.fromFoldable (HashMap.toList h)
+entries (MkMap h) = Sequence.fromList (HashMap.toList h)
+
+-- | 按哈希枚举顺序展开键值列表，不经过 `Sequence`。
+export toList : Map k v -> List (k, v)
+toList (MkMap h) = HashMap.toList h
 
 instance Show k, Show v => Show (Map k v) where
   show m = "Map " `++` show (HashMap.toList (rawMap m))
