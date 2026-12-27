@@ -1,13 +1,51 @@
 # 流程与门禁
 
+本页是开发、门禁、发版与质量策略的唯一真源；硬不变量见 [AGENTS.md](../AGENTS.md)，编译器
+阶段与自举链细节见 [compiler.md](compiler.md)，工具用法见 [tooling.md](tooling.md)。
+
+## 门禁
+
+```console
+# 本地：stage0 检查全仓
+scripts/gate.sh local
+
+# PR 的 stage0 测试（CI 同样执行）
+scripts/gate.sh stage0-test
+
+# PR：stage0 检查 + stage0 测试 + stage0 → stage1 → stage2 构建 + stage2 检查
+scripts/gate.sh pr
+
+# 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过
+scripts/release/bootstrap.sh bootstrap
+```
+
+- 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
+- 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
+  不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物
+  由 release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
+- 全仓本地 / PR 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
+- 本地开发循环的快速验证用 stage0：`nix develop -c stage0-vuna test <包目录>`，不用 stage1
+  验证。验证优先级：类型优先；类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链
+  覆盖，不设常驻冒烟目录。过渡语料规则见 [tooling.md](tooling.md)。
+- 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
+- 格式化：`nix fmt`（treefmt，覆盖 nix / toml / shell / json / md / py）。
+
 ## 开发与 PR
 
 1. 在副 worktree 内从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交（主工作区只读）。
-2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
-3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与 `verify / stage2` 并行执行：stage0 检查全仓，stage0-test 用 stage0 跑 `test --all`，stage2 经 stage0→stage1→stage2 构建并用 stage2 检查全仓（`verify / gate` 聚合三者结果），并把 stage1 / stage2 推送到 Cachix，发版时直接复用缓存。
-4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定 issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或 `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
+2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），
+   不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
+3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与 `verify / stage2`
+   并行执行：stage0 检查全仓，stage0-test 用 stage0 跑 `test --all`，stage2 经
+   stage0→stage1→stage2 构建并用 stage2 检查全仓（`verify / gate` 聚合三者结果），并把
+   stage1 / stage2 推送到 Cachix，发版时直接复用缓存。
+4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
+   issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或
+   `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
 
-提交信息：`type(scope): 中文描述`，一次提交只做一件事。
+提交信息：`type(scope): 中文描述`，一次提交只做一件事。分支名用 `feat/`、`fix/`、`docs/`、
+`chore/`、`refactor/`、`test/`。`pre-commit` 可用 `git config core.hooksPath .githooks` 启用
+（treefmt，非 Vuna 源码）。
 
 ## 发版
 
@@ -52,5 +90,5 @@
   或大规模 golden 用例。
 - 正负语料只是过渡态，仅用于新旧语法兼容、新老编译器兼容、bug 修复验证或类型保证落地前的
   快速修复；写入时必须注明目的、后续去向与删除/改写条件，条件触发时同一改动内转换或删除
-  （见 `docs/tooling.md`）。
+  （见 [tooling.md](tooling.md)）。
 - 效应边界与单一入口由阶段检查和类型检查守住；工具链只有一个可执行入口。
