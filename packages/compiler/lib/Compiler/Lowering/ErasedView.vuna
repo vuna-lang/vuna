@@ -43,6 +43,15 @@ countKept (k :: rest) = if k then 1 + countKept rest else countKept rest
 binderKept : Binder -> Bool
 binderKept b = not $ rigIsErased $ binderRigOf b
 
+-- | 把 binder 列表（外→内）压到上下文最前（最近绑定在前），不构造中间 map/reverse。
+prependKept : List Bool -> List Binder -> List Bool
+prependKept ctx [] = ctx
+prependKept ctx (b :: rest) = prependKept (binderKept b :: ctx) rest
+
+prependErased : List Bool -> List a -> List Bool
+prependErased ctx [] = ctx
+prependErased ctx (_ :: rest) = prependErased (False :: ctx) rest
+
 -- ---------------------------------------------------------------
 -- 擦除归一化
 -- ---------------------------------------------------------------
@@ -96,7 +105,7 @@ eraseTermIn allowErased ctx t =
       let
         -- `Lowering` 对 record update 的 tele 一律用擦除占位，只 lower 被更新的字段实参；
         -- 未更新字段的 binder 引用保留原下标（不会被 lower）。
-        ctx2 = append (reverse (map (\_ => False) tele)) ctx
+        ctx2 = prependErased ctx tele
       in Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx base)
         (\base2 => Compiler.Common.Check.bind (eraseTermIn True ctx2 body) (\body2 => OkC (TRecUpd@{ base = base2, ctor = c, tele, idxs, body = body2 })))
@@ -112,7 +121,7 @@ eraseAlts : Bool -> List Bool -> List CaseAlt -> Check (List CaseAlt)
 eraseAlts allowErased ctx [] = OkC []
 eraseAlts allowErased ctx ((CaseAlt name bs body) :: rest) =
   let
-    ctx2 = append (reverse (map binderKept bs)) ctx
+    ctx2 = prependKept ctx bs
   in Compiler.Common.Check.bind
     (eraseTermIn allowErased ctx2 body)
     (\body2 => Compiler.Common.Check.bind (eraseAlts allowErased ctx rest) (\rest2 => OkC (CaseAlt name bs body2 :: rest2)))
@@ -186,5 +195,5 @@ validateErasedAlts : List Bool -> List CaseAlt -> Check Int
 validateErasedAlts ctx [] = OkC 0
 validateErasedAlts ctx ((CaseAlt _ bs body) :: rest) =
   Compiler.Common.Check.bind
-    (validateErasedIn (append (reverse (map binderKept bs)) ctx) body)
+    (validateErasedIn (prependKept ctx bs) body)
     (\_ => validateErasedAlts ctx rest)

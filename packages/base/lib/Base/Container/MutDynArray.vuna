@@ -19,6 +19,10 @@ raw (MutDynArray r) = r
 export new : {s : Type} -> {a : Type} -> () ->{st s} (MutDynArray s a)
 new () = MutDynArray (@vuna@prim_dynNewSt (natToInt 0))
 
+-- | 分配一个预留容量的空容器（长度仍为 0，不触发增长拷贝）。
+export newWithCapacity : {s : Type} -> {a : Type} -> Nat -> () ->{st s} (MutDynArray s a)
+newWithCapacity cap () = MutDynArray (@vuna@prim_dynNewSt (natToInt cap))
+
 -- | 按下标读元素；越界是宿主 trap。
 export get : {s : Type} -> {a : Type} -> MutDynArray s a -> Nat ->{st s} a
 get m i = @vuna@prim_dynGetSt (raw m) (natToInt i)
@@ -72,6 +76,9 @@ toListFrom m i k acc =
 export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b
 withMutDynArray body = withST (\_ => body (new ()))
 
--- | 纯端点：body 只带 `st s`，执行完丢弃容器。
 export withMutDynArrayPure : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s} b) -> b
 withMutDynArrayPure body = withSTPure (\_ => body (new ()))
+
+-- | 纯端点，但预分配容量，避免构造期 `push` 逐次扩容。
+export withMutDynArrayCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Type} -> MutDynArray s a ->{st s} b) -> b
+withMutDynArrayCapacityPure cap body = withSTPure (\_ => body (newWithCapacity cap ()))

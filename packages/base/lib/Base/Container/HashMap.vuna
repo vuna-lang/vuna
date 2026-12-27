@@ -321,11 +321,14 @@ _bucketAddLast key value buckets mask =
   let
     idx = natFromInt (band (hash key) mask)
     bucket = MutDynArray.get buckets idx
-  in case _bucketPut key value bucket of
-       (added, bucket2) =>
-         let
-           _ = MutDynArray.set buckets idx bucket2
-         in added
+  in if _bucketHas key bucket then
+       let
+         _ = MutDynArray.set buckets idx (_bucketReplace key value bucket)
+       in False
+     else
+       let
+         _ = MutDynArray.set buckets idx ((key, value) :: bucket)
+       in True
 
 _insertBucketEntriesFirst : Eq k, Hashable k => {s : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
 _insertBucketEntriesFirst buckets mask [] = 0
@@ -347,7 +350,7 @@ _fromListBucketsFirst entries =
     n = natToInt (length entries)
     cap = _bucketCapOf n
     mask = cap - 1
-  in MutDynArray.withMutDynArrayPure (\buckets =>
+  in MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
        let
          _ = _fillBuckets buckets cap
          count = _insertBucketEntriesFirst buckets mask entries
@@ -359,7 +362,7 @@ _fromListBucketsLast entries =
     n = natToInt (length entries)
     cap = _bucketCapOf n
     mask = cap - 1
-  in MutDynArray.withMutDynArrayPure (\buckets =>
+  in MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
        let
          _ = _fillBuckets buckets cap
          count = _insertBucketEntriesLast buckets mask entries
