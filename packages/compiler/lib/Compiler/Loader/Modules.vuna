@@ -445,6 +445,13 @@ exportsOfIn tbl name =
     Just m => OkC (moduleExportsOf m)
     Nothing => missingModule name
 
+-- | 表版本的导出索引：解析期按名字查导出，不扫整张 `moduleExportsOf`。
+export exportsIndexIn : ModuleIndex -> String -> Check (NameIndex.NameIndex (List ExportEntry))
+exportsIndexIn tbl name =
+  case findModuleIn tbl name of
+    Just m => OkC m.moduleExportIndexOf
+    Nothing => missingModule name
+
 -- | 把 import 里写的路径名归一成真实模块名。加载后的模块表按真实模块名索引，后续按 import 名查模块表的地方
 -- （未使用 import 告警、层检查、构造子族查找）必须看到同一套名字。
 export normalizeImports : List Module -> List Import -> List Import
@@ -544,6 +551,10 @@ findExportModule entries name = lookupExport moduleKinds name entries
 
 export findExportModuleIn : NameIndex.NameIndex (List ExportEntry) -> String -> Maybe ExportEntry
 findExportModuleIn idx name = lookupExport moduleKinds name (entriesByName name idx)
+
+-- | 索引版 `findExportType`。
+export findExportTypeIn : NameIndex.NameIndex (List ExportEntry) -> String -> Maybe ExportEntry
+findExportTypeIn idx name = lookupExport typeKinds name (entriesByName name idx)
 
 
 export findExportValuesIn : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry

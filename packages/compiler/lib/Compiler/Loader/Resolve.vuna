@@ -265,27 +265,27 @@ walkNamespacePathsFuel fuel tbl m segs =
   if fuel <= 0 then
     icFuel "namespace path"
   else if notEmptyList segs then
-    Compiler.Common.Check.bind (exportsOfIn tbl m) (
-        \es =>
-          case longestNamespaceEntry es segs of
+    Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+        \idx =>
+          case longestNamespaceEntryIn idx segs of
             Nothing => OkC (m, segs)
             Just (target, k) => walkNamespacePathsFuel (fuel - 1) tbl target (dropSegs k segs)
       )
   else
     OkC (m, segs)
 
--- | 在导出表里找最长匹配的点号路径前缀（`NameIndex` 导出索引），返回 target 与消费的段数。
-longestNamespaceEntry : List ExportEntry -> List String -> Maybe (String, Int)
-longestNamespaceEntry es segs = longestNamespaceEntryGo es segs (List.length segs)
+-- | 在导出索引里找最长匹配的点号路径前缀，返回 target 与消费的段数。
+longestNamespaceEntryIn : NameIndex.NameIndex (List ExportEntry) -> List String -> Maybe (String, Int)
+longestNamespaceEntryIn idx segs = longestNamespaceEntryGo idx segs (List.length segs)
 
-longestNamespaceEntryGo : List ExportEntry -> List String -> Int -> Maybe (String, Int)
-longestNamespaceEntryGo es segs k =
+longestNamespaceEntryGo : NameIndex.NameIndex (List ExportEntry) -> List String -> Int -> Maybe (String, Int)
+longestNamespaceEntryGo idx segs k =
   if k <= 0 then
     Nothing
   else
-    case findExportModule es $ joinDots $ takeSegs k segs of
+    case findExportModuleIn idx $ joinDots $ takeSegs k segs of
       Just e => Just (e.target, k)
-      Nothing => longestNamespaceEntryGo es segs (k - 1)
+      Nothing => longestNamespaceEntryGo idx segs (k - 1)
 
 -- | 把名字的前缀解析成若干「目标模块 + 剩余段」候选：先找最长真实 import 前缀
 -- （强/弱限定候选），再逐候选走命名空间路径。歧义留到成员查找之后再判定。
@@ -356,15 +356,15 @@ firstModuleOf fallback [] = fallback
 firstModuleOf fallback ((m, _) :: _) = m
 
 -- | 在候选模块里按短名收集导出条目（只接受剩余段恰好是 `[base]` 的候选）。
-entryHits : (List ExportEntry -> String -> List ExportEntry) -> ModuleIndex -> List (String, List String) -> String -> Check (List (String, ExportEntry))
+entryHits : (NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry) -> ModuleIndex -> List (String, List String) -> String -> Check (List (String, ExportEntry))
 entryHits pick tbl [] base = OkC []
 entryHits pick tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Compiler.Common.Check.bind (exportsOfIn tbl m) (
-            \es =>
-              case pick es base of
+        Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+            \idx =>
+              case pick idx base of
                 [] => entryHits pick tbl more base
                 entries => Compiler.Common.Check.bind (entryHits pick tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
@@ -372,16 +372,16 @@ entryHits pick tbl ((m, rest) :: more) base =
         entryHits pick tbl more base
     _ => entryHits pick tbl more base
 
-pickValueEntries : List ExportEntry -> String -> List ExportEntry
-pickValueEntries es base =
-  case findExportValues es base of
-    [] => findExportTypes es base
+pickValueEntries : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
+pickValueEntries idx base =
+  case findExportValuesIn idx base of
+    [] => findExportTypesIn idx base
     entries => entries
 
-pickTypeEntries : List ExportEntry -> String -> List ExportEntry
-pickTypeEntries es base =
-  case findExportTypes es base of
-    [] => findExportValues es base
+pickTypeEntries : NameIndex.NameIndex (List ExportEntry) -> String -> List ExportEntry
+pickTypeEntries idx base =
+  case findExportTypesIn idx base of
+    [] => findExportValuesIn idx base
     entries => entries
 
 resolveQualified : ModuleIndex -> String -> List Import -> String -> Check String
@@ -549,9 +549,9 @@ ctorEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Compiler.Common.Check.bind (exportsOfIn tbl m) (
-            \es =>
-              case findExportCtors es member of
+        Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+            \idx =>
+              case findExportCtorsIn idx member of
                 [] => ctorEntryHits tbl more base
                 entries => Compiler.Common.Check.bind (ctorEntryHits tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
@@ -710,9 +710,9 @@ pathEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Compiler.Common.Check.bind (exportsOfIn tbl m) (
-            \es =>
-              case pickValueEntries es base of
+        Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+            \idx =>
+              case pickValueEntries idx base of
                 [] => pathEntryHits tbl more base
                 entries => Compiler.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, ([] : List String))) entries) hits))
           )
@@ -720,9 +720,9 @@ pathEntryHits tbl ((m, rest) :: more) base =
         pathEntryHits tbl more base
     member :: tail =>
       if member == base then
-        Compiler.Common.Check.bind (exportsOfIn tbl m) (
-            \es =>
-              case findExportValues es base of
+        Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+            \idx =>
+              case findExportValuesIn idx base of
                 [] => pathEntryHits tbl more base
                 entries => Compiler.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, tail)) entries) hits))
           )
