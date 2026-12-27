@@ -151,6 +151,8 @@ ityToTermEnv ln env (IVec n a) =
     span = spanEmpty
   }
 ityToTermEnv ln env (ICell elem) = TApp@{ fn = TGlobal cellTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
+ityToTermEnv ln env (IMut elem) =
+  TApp@{ fn = TGlobal mutTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMDynArray elem) =
   TApp@{ fn = TGlobal mdynArrayTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 

@@ -1850,6 +1850,7 @@ ivarBound env (IList e) = ivarBound env e
 ivarBound env (IArray e) = ivarBound env e
 ivarBound env (IVec n a) = ivarBound env n && ivarBound env a
 ivarBound env (ICell e) = ivarBound env e
+ivarBound env (IMut e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
