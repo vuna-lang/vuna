@@ -160,4 +160,6 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 所有权、借用、内联可变存储与非 GC 生命周期的设计契约见 `docs/ownership.md`。`Ir.Layout` 同时
 提供旧 boxed 路径与 flat 内联查询（含 tag + 最大 payload 的 sum 布局与构造子指针图）；普通
-record/data/闭包的全局单字值 ABI 与数组 packed 表示本阶段不变。
+record/data/闭包的全局单字值 ABI 与数组 packed 表示本阶段不变。`Mut` 的具体布局调用点在
+Lowering 生成布局描述符并降级为独立 owned inline block（非 GC 分配区 + 显式 pointer map
+根扫描），`Mut.update` 原地写字段 / tag，`Mut.read` 在 record / sum 边界物化一次。

@@ -1088,10 +1088,14 @@ effIntrinsics =
     Intrinsic RtPrimMrefNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefReadSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMrefWriteSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
-    -- `@vuna@Mut` 阶段 2 私有原语：new 克隆可写对象；read 零拷贝 freeze；
+    -- `@vuna@Mut` 私有原语：旧 `mutNew` 克隆可写对象（泛型/函数值 fallback）；
+    -- `mutNewOwned` 按 `Lowering` 生成的布局描述符创建 owned inline block；read 物化 / 归还；
     -- setWord 按字节偏移写一个 word（点字段/顶层字段）；discard 消费 token。
     Intrinsic RtPrimMutNew (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IMut (IVar "a")) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMutNewOwned (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IArrow@{ name = "meta", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IMut (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMutAlloc (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) OpNone False IRtDirect,
     Intrinsic RtPrimMutRead (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IVar "a") }) }) OpIdentity False IRtDirect,
+    Intrinsic RtPrimMutPeekWord (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
@@ -1371,6 +1375,10 @@ listFoldrName ln = backendItemName ln LiListFoldrName
 -- | `Mut.update` 的 canonical 名（Lowering 擦除其回调更新意图）。
 export mutUpdateName : LangNames -> String
 mutUpdateName ln = backendItemName ln LiMutUpdateName
+
+-- | `Mut.new` 的 canonical 名（Lowering 按元素布局降成 owned inline block）。
+export mutNewName : LangNames -> String
+mutNewName ln = backendItemName ln LiMutNewName
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

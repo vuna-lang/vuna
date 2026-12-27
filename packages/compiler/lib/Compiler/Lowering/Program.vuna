@@ -115,9 +115,20 @@ lowerTermFuel fuel env st binders t =
           )
       TLam@{ name, rig, slot, span = sp, body } => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
       TApp@{ fn = f, arg = a, rig, span = sp } =>
-        case mutUpdateCallOf (lwLangOf env) t of
-          Just p => lowerMutUpdateFuel (fuel - 1) env st binders (firstOf p) (secondOf p)
-          Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
+        case mutNewCallOf (lwLangOf env) t of
+          Just p =>
+            Compiler.Common.Check.bind (lowerMutNewOwnedMaybe (fuel - 1) env st binders t (firstOf p) (secondOf p)) (
+              \owned =>
+                case owned of
+                  Just res => OkC res
+                  Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
+            )
+          Nothing =>
+            case mutUpdateCallOf (lwLangOf env) t of
+              Just p =>
+                case p of
+                  (mTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders mTerm fTerm tyTerm
+              Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
@@ -1502,16 +1513,311 @@ isUnboxedScrutTy env (Just (IrTyData family _)) = NameSet.member family env.lwUn
 isUnboxedScrutTy _ _ = False
 
 -- ---------------------------------------------------------------
+-- Mut.new：按元素布局生成 owned inline block 描述符
+-- ---------------------------------------------------------------
+-- | 识别饱和 `Mut.new x` 调用并取出（隐式类型实参 Type 项, 运行时值实参）。
+mutNewCallOf : LangNames -> Term -> Maybe (Maybe Term, Term)
+mutNewCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == mutNewName ln then
+        case filter runtimeArg args of
+          [xArg] =>
+            let erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+            in case erased of
+                 tyTerm :: _ => Just (Just tyTerm, firstOf xArg)
+                 [] => Just (Nothing, firstOf xArg)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+mutWordFieldOk : Layout.IrFieldLayout -> Bool
+mutWordFieldOk f =
+  case f.irFieldElem of
+    Layout.IrElemScalar => True
+    Layout.IrElemPtr => True
+    _ => False
+
+mutWordFieldsOk : List Layout.IrFieldLayout -> Int -> Bool
+mutWordFieldsOk [] _ = True
+mutWordFieldsOk (f :: rest) expected =
+  f.irFieldOffset == expected && mutWordFieldOk f && mutWordFieldsOk rest (expected + 8)
+
+mutCtorWordOk : Layout.IrCtorLayout -> Bool
+mutCtorWordOk c =
+  let p = c.irCtorPayload
+  in p.irProductSize == 8 * listLength p.irProductFields && mutWordFieldsOk p.irProductFields 0
+
+mutCtorsWordOk : List Layout.IrCtorLayout -> Bool
+mutCtorsWordOk [] = True
+mutCtorsWordOk (c :: rest) = mutCtorWordOk c && mutCtorsWordOk rest
+
+mutCtorsAllNullary : List Layout.IrCtorLayout -> Bool
+mutCtorsAllNullary [] = True
+mutCtorsAllNullary (c :: rest) =
+  listLength c.irCtorPayload.irProductFields == 0 && mutCtorsAllNullary rest
+
+-- | 把 flat 元素布局投影成运行时 owned block 描述符三元组：
+--   `(payload bytes, kind, pointer offsets)`；kind 0=标量字 / 1=指针字 / 2=浅 record /
+--   3=浅 sum（tag + 最大 union payload）/ 4=纯枚举立即数 tag。嵌套 inline 与回退形状
+--   返回 `Nothing`，由调用点保留旧 boxed fallback 路径。
+mutOwnedLayoutOfElem : Layout.IrElemLayout -> Maybe (Int, Int, List Int)
+mutOwnedLayoutOfElem elem =
+  case elem of
+    Layout.IrElemScalar => Just (8, 0, [])
+    Layout.IrElemPtr => Just (8, 1, [0])
+    Layout.IrElemInline p =>
+      if p.irProductSize == 8 * listLength p.irProductFields && mutWordFieldsOk p.irProductFields 0 then
+        Just (p.irProductSize, 2, p.irProductPtrOffsets)
+      else
+        Nothing
+    Layout.IrElemSum s =>
+      if mutCtorsAllNullary s.irSumCtors then
+        Just (8, 4, [])
+      else if mutCtorsWordOk s.irSumCtors then
+        Just (s.irSumSize, 3, Layout.irElemPtrOffsets elem)
+      else
+        Nothing
+    Layout.IrElemFallback _ => Nothing
+
+maybeList : Maybe a -> List a
+maybeList Nothing = []
+maybeList (Just x) = [x]
+
+mutElemTyConcrete : Maybe IrTy -> Maybe IrTy
+mutElemTyConcrete (Just t) =
+  case t of
+    IrTyOpaque => Nothing
+    IrTyVar _ => Nothing
+    _ => Just t
+mutElemTyConcrete Nothing = Nothing
+
+mutElemTyOfUnboxed : List IrTyDecl -> IrTy -> Maybe IrTy
+mutElemTyOfUnboxed decls ty =
+  case ty of
+    IrTyRef t => Just t
+    IrTyData fam args =>
+      case lookupUnboxedDecl decls fam of
+        Just fieldTy =>
+          case irTySubstVars args fieldTy of
+            IrTyRef inner => Just inner
+            _ => Nothing
+        Nothing => Nothing
+    _ => Nothing
+
+lookupUnboxedDecl : List IrTyDecl -> String -> Maybe IrTy
+lookupUnboxedDecl [] _ = Nothing
+lookupUnboxedDecl (d :: rest) fam =
+  case d of
+    IrUnboxedDecl name _ fieldTy => if name == fam then Just fieldTy else lookupUnboxedDecl rest fam
+    _ => lookupUnboxedDecl rest fam
+
+mutOwnedLayoutCandidates : LwEnv -> List IrBinder -> List IrTyDecl -> Maybe Term -> Term -> Term -> List IrTy
+mutOwnedLayoutCandidates env binders decls tyArg whole xTerm =
+  let fromTypeArg =
+        case tyArg of
+          Just tyTerm => mutElemTyConcrete (annotRunTyOf env binders tyTerm)
+          Nothing => Nothing
+      fromX = mutElemTyConcrete (annotRunTyOf env binders xTerm)
+      fromWhole =
+        case annotRunTyOf env binders whole of
+          Just mutTy => mutElemTyOfUnboxed decls mutTy
+          Nothing => Nothing
+  in append (maybeList fromTypeArg) (append (maybeList fromX) (maybeList fromWhole))
+
+mutOwnedLayoutOf : LwEnv -> List IrBinder -> Maybe Term -> Term -> Term -> Check (Maybe (Int, Int, List Int))
+mutOwnedLayoutOf env binders tyArg whole xTerm =
+  Compiler.Common.Check.bind (mutLayoutDecls env) (
+      \decls =>
+        let cands = mutOwnedLayoutCandidates env binders decls tyArg whole xTerm
+        in OkC (mutOwnedLayoutTry decls cands)
+  )
+
+mutOwnedLayoutTry : List IrTyDecl -> List IrTy -> Maybe (Int, Int, List Int)
+mutOwnedLayoutTry _ [] = Nothing
+mutOwnedLayoutTry decls (ty :: rest) =
+  let elem = Layout.irFlatLayoutOfTy decls (Just ty)
+  in case mutOwnedLayoutOfElem elem of
+       Just info => Just info
+       Nothing => mutOwnedLayoutTry decls rest
+
+intWordBytes : Int -> List Int
+intWordBytes n =
+  [
+    bitAnd n 255,
+    bitAnd (bitShr n 8) 255,
+    bitAnd (bitShr n 16) 255,
+    bitAnd (bitShr n 24) 255,
+    bitAnd (bitShr n 32) 255,
+    bitAnd (bitShr n 40) 255,
+    bitAnd (bitShr n 48) 255,
+    bitAnd (bitShr n 56) 255
+  ]
+
+-- | 描述符字节串：运行时收到 `IrStr` 的 `.quad len` 头地址，字段从 `ptr+8` 起读；
+--   `[payload_bytes, kind, ptr_count, ptr_offset...]`，每个字段 8 字节小端。
+mutOwnedDescBytes : Int -> Int -> List Int -> String
+mutOwnedDescBytes payloadBytes kind ptrs =
+  strPack (concatMap intWordBytes (payloadBytes :: kind :: listLength ptrs :: ptrs))
+
+ctorTagOf : LwEnv -> String -> Maybe Int
+ctorTagOf env ctor =
+  case NameIndex.lookup ctor env.lwCtors of
+    Just (family, _) =>
+      case NameIndex.lookup family env.lwDataTbl of
+        Just d => ctorTagInList ctor (dtDataCtors d) 0
+        Nothing => Nothing
+    Nothing => Nothing
+
+ctorTagInList : String -> List DtCtor -> Int -> Maybe Int
+ctorTagInList _ [] _ = Nothing
+ctorTagInList ctor (c :: rest) i =
+  if dtCtorName c == ctor then Just i else ctorTagInList ctor rest (i + 1)
+
+-- | 把直接构造子实参降低为平坦字段值（record 按布局重排）。返回 `(可选 tag, 字段值列表)`。
+mutCtorFieldsOf : Int -> LwEnv -> LwSt -> List IrBinder -> Int -> String -> List (Term, Rig) -> Check (Maybe (Maybe Int, List Ir, LwSt))
+mutCtorFieldsOf fuel env st binders kind ctor args =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case NameIndex.lookup ctor env.lwCtors of
+      Nothing => OkC Nothing
+      Just (family, keepFlags) =>
+        case NameIndex.lookup ctor env.lwOpaques of
+          Nothing => OkC Nothing
+          Just opqs =>
+            case kind of
+              2 =>
+                case NameIndex.lookup family env.lwRecordFields of
+                  Nothing => OkC Nothing
+                  Just _ =>
+                    case alignCtorArgs ctor keepFlags args of
+                      ErrC _ => OkC Nothing
+                      OkC runtimeArgs =>
+                        Compiler.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
+                            \reordered =>
+                              Compiler.Common.Check.bind
+                                (lowerConArgsFuel (fuel - 1) env st binders (ctorOpaqueKeptFlags keepFlags opqs) reordered)
+                                (\p => OkC (Just (Nothing, firstOf p, secondOf p)))
+                        )
+              3 =>
+                if NameIndex.member family env.lwRecordFields then
+                  OkC Nothing
+                else
+                  case ctorTagOf env ctor of
+                    Nothing => OkC Nothing
+                    Just tag =>
+                      case alignCtorArgs ctor keepFlags args of
+                        ErrC _ => OkC Nothing
+                        OkC runtimeArgs =>
+                          Compiler.Common.Check.bind
+                            (lowerConArgsFuel (fuel - 1) env st binders (ctorOpaqueKeptFlags keepFlags opqs) runtimeArgs)
+                            (\p => OkC (Just (Just tag, firstOf p, secondOf p)))
+              4 =>
+                if NameIndex.member family env.lwRecordFields then
+                  OkC Nothing
+                else
+                  case alignCtorArgs ctor keepFlags args of
+                    ErrC _ => OkC Nothing
+                    OkC runtimeArgs =>
+                      case runtimeArgs of
+                        [] =>
+                          case ctorTagOf env ctor of
+                            Just tag => OkC (Just (Just tag, [], st))
+                            Nothing => OkC Nothing
+                        _ => OkC Nothing
+              _ => OkC Nothing
+
+mutCtorWriteSeq : LwSt -> IrBinder -> Int -> List Ir -> (Ir, LwSt)
+mutCtorWriteSeq st mB offset fields =
+  case fields of
+    [] => (IrVar mB, st)
+    fieldIr :: rest =>
+      case freshIrBinder st "__mutInit" IrTyOpaque of
+        (b, st1) =>
+          let
+            tailP = mutCtorWriteSeq st1 mB (offset + 8) rest
+            tail = firstOf tailP
+          in (IrLet [b] fieldIr (IrLet [] (mutSetWordCall mB offset b) tail), secondOf tailP)
+
+-- | `Mut.new (Ctor …)`：直接把字段写入 owned block，避免先分配一个会被丢掉的 boxed 源对象。
+mutNewCtorFused : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Int -> Int -> List Int -> Check (Maybe (Ir, LwSt))
+mutNewCtorFused fuel env st binders xTerm payloadBytes kind ptrs =
+  case xTerm of
+    TCon ctor args =>
+      Compiler.Common.Check.bind (mutCtorFieldsOf (fuel - 1) env st binders kind ctor args) (
+          \parts =>
+            case parts of
+              Nothing => OkC Nothing
+              Just (maybeTag, fieldIrs, st1) =>
+                let
+                  pMB = freshIrBinder st1 "__mutNew" IrTyOpaque
+                  mB = firstOf pMB
+                  st2 = secondOf pMB
+                  fieldStart = case kind of
+                    3 => 8
+                    4 => 8
+                    _ => 0
+                  fieldsP = mutCtorWriteSeq st2 mB fieldStart fieldIrs
+                  fieldsIr = firstOf fieldsP
+                  st3 = secondOf fieldsP
+                  withTag =
+                    case maybeTag of
+                      Nothing => fieldsIr
+                      Just tag =>
+                        IrLet
+                          []
+                          (Synthetic.applyAllIr (IrRt (RtC RtPrimMutSetWord)) [IrVar mB, IrInt 0, IrInt tag])
+                          fieldsIr
+                  descIr = IrStr (mutOwnedDescBytes payloadBytes kind ptrs)
+                  allocIr = IrRtApp (RtC RtPrimMutAlloc) [descIr]
+                in OkC (Just (IrLet [mB] allocIr withTag, st3))
+      )
+    _ => OkC Nothing
+
+lowerMutNewOwnedMaybe : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Maybe Term -> Term -> Check (Maybe (Ir, LwSt))
+lowerMutNewOwnedMaybe fuel env st binders whole tyArg xTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (mutOwnedLayoutOf env binders tyArg whole xTerm) (
+        \info =>
+          case info of
+            Nothing => OkC Nothing
+            Just (payloadBytes, kind, ptrs) =>
+              Compiler.Common.Check.bind (mutNewCtorFused (fuel - 1) env st binders xTerm payloadBytes kind ptrs) (
+                  \fused =>
+                    case fused of
+                      Just res => OkC (Just res)
+                      Nothing =>
+                        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders xTerm) (
+                            \p =>
+                              OkC
+                                (Just
+                                  (IrRtApp
+                                    (RtC RtPrimMutNewOwned)
+                                    [firstOf p, IrStr (mutOwnedDescBytes payloadBytes kind ptrs)],
+                                    secondOf p))
+                        )
+              )
+    )
+
+-- ---------------------------------------------------------------
 -- Mut.update：回调更新意图擦除为原地字段写入
 -- ---------------------------------------------------------------
 -- | 识别饱和 `Mut.update m f` 调用并取出运行时实参（隐式类型实参已在脊中擦除）。
-mutUpdateCallOf : LangNames -> Term -> Maybe (Term, Term)
+mutUpdateCallOf : LangNames -> Term -> Maybe (Term, Term, Maybe Term)
 mutUpdateCallOf ln t =
   case flattenAppSpine t of
     (TGlobal g, args) =>
       if g == mutUpdateName ln then
         case filter runtimeArg args of
-          [mArg, fArg] => Just (firstOf mArg, firstOf fArg)
+          [mArg, fArg] =>
+            let erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+            in case erased of
+                 tyTerm :: _ => Just (firstOf mArg, firstOf fArg, Just tyTerm)
+                 [] => Just (firstOf mArg, firstOf fArg, Nothing)
           _ => Nothing
       else
         Nothing
@@ -1836,9 +2142,21 @@ mutSetWordCall : IrBinder -> Int -> IrBinder -> Ir
 mutSetWordCall mB offset valueB =
   Synthetic.applyAllIr (IrRt (RtC RtPrimMutSetWord)) [IrVar mB, IrInt offset, IrVar valueB]
 
-mutReadCall : IrBinder -> Ir
-mutReadCall mB =
-  IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtPrimMutRead)) (IrVar mB)
+-- | `Mut.update` 回调里的只读视图：record / 浅 sum 的句柄直接指向元素载荷起点，
+-- 投影 / tag 读取复用同一表示；标量 / 指针 / 纯枚举的立即数表示用非消费字读取出值。
+-- 视图不消费、不冻结、不释放目标。
+mutViewCall : List IrTyDecl -> IrTy -> IrBinder -> Ir
+mutViewCall decls elemTy mB =
+  case Layout.irFlatLayoutOfTy decls (Just elemTy) of
+    Layout.IrElemSum s =>
+      if mutCtorsAllNullary s.irSumCtors then
+        IrRtApp (RtC RtPrimMutPeekWord) [IrVar mB, IrInt 0]
+      else
+        IrVar mB
+    Layout.IrElemInline _ => IrVar mB
+    Layout.IrElemScalar => IrRtApp (RtC RtPrimMutPeekWord) [IrVar mB, IrInt 0]
+    Layout.IrElemPtr => IrRtApp (RtC RtPrimMutPeekWord) [IrVar mB, IrInt 0]
+    Layout.IrElemFallback _ => IrVar mB
 
 buildMutWriteSeq : IrBinder -> List MutLoweredValue -> Ir
 buildMutWriteSeq mB values =
@@ -1941,8 +2259,32 @@ lowerMutUpdateCaseBody fuel env st decls elemTy bodyBinders viewB mB mutTy scrut
           cgErr1 (MutUpdateUnsupported "case in Mut.update callback must match the readonly view") "case"
       _ => cgErr1 (MutUpdateUnsupported "case in Mut.update callback must match the readonly view") "case"
 
-lowerMutUpdateFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Check (Ir, LwSt)
-lowerMutUpdateFuel fuel env st outer mTerm fTerm =
+mutUpdateElemTy : List IrTyDecl -> LwEnv -> List IrBinder -> Maybe IrTy -> Term -> Maybe Term -> IrTy
+mutUpdateElemTy decls env binders mutTy fTerm tyArg =
+  let fromMut =
+        case mutTy of
+          Just t => mutElemTyOfUnboxed decls t
+          Nothing => Nothing
+  in case fromMut of
+       Just t => t
+       Nothing =>
+         let fromTyArg =
+               case tyArg of
+                 Just tyTerm => mutElemTyConcrete (annotRunTyOf env binders tyTerm)
+                 Nothing => Nothing
+         in case fromTyArg of
+              Just t => t
+              Nothing =>
+                case mutCallbackParts fTerm of
+                  Just parts =>
+                    case secondOf parts of
+                      TCase _ alts => mutCaseRootTyOf env IrTyOpaque alts
+                      TRecUpd@{ ctor, .. } => IrTyData ctor []
+                      _ => IrTyOpaque
+                  Nothing => IrTyOpaque
+
+lowerMutUpdateFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Maybe Term -> Check (Ir, LwSt)
+lowerMutUpdateFuel fuel env st outer mTerm fTerm tyArg =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -1954,7 +2296,7 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm =
                   (mIr, st1) =>
                     let
                       mutTy = annotRunTyOf env outer mTerm
-                      elemTy = mutElemTyOf mutTy
+                      elemTy = mutUpdateElemTy decls env outer mutTy fTerm tyArg
                       pMB = freshIrBinder st1 "__mut" (maybeOpaqueTy mutTy)
                       mBinder = firstOf pMB
                       st2 = secondOf pMB
@@ -1993,7 +2335,7 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm =
                                               (IrLet
                                                 [mBinder]
                                                 mIr
-                                                (IrLet [viewBinder] (mutReadCall mBinder) bodyIr), st5)
+                                                (IrLet [viewBinder] (mutViewCall decls elemTy mBinder) bodyIr), st5)
                                           )
                                       Nothing =>
                                         Compiler.Common.Check.bind
@@ -2014,7 +2356,7 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm =
                                                         mIr
                                                         (IrLet
                                                           [viewBinder]
-                                                          (mutReadCall mBinder)
+                                                          (mutViewCall decls elemTy mBinder)
                                                           (buildMutValueLets lowered (buildMutWriteSeq mBinder lowered))
                                                         )
                                                 in OkC (result, st5)
