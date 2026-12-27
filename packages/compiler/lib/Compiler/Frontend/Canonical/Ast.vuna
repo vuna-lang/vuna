@@ -147,6 +147,7 @@ data ExprTag : Type where
   ExprTagCtorFieldGroup : ExprTag
   ExprTagCtorFields : ExprTag
   ExprTagListLit : ExprTag
+  ExprTagEntryLit : ExprTag
 deriving (Eq, Enumerate)
 
 exprTags : List ExprTag
@@ -275,6 +276,14 @@ encStrListGo [] acc = acc
 encStrListGo (x :: rest) acc = encStr x (encStrListGo rest acc)
 
 -- | 表达式表（`EApp` 实参 / `DSig` 约束 / `DInstance` 上下文）。
+encEntryExprList : List (Expr, Expr) -> List String -> List String
+encEntryExprList xs acc = "[${strFromInt (lenOf xs)}:" :: encEntryExprListGo xs acc
+
+-- | `(键, 值)` 表达式表的递归主体（计数头由 `encEntryExprList` 写）。
+encEntryExprListGo : List (Expr, Expr) -> List String -> List String
+encEntryExprListGo [] acc = acc
+encEntryExprListGo ((key, value) :: rest) acc = encExpr key (encExpr value (encEntryExprListGo rest acc))
+
 encExprList : List Expr -> List String -> List String
 encExprList xs acc = "[${strFromInt (lenOf xs)}:" :: encExprListGo xs acc
 
@@ -536,6 +545,7 @@ encExpr (ECtorFieldGroup fields cod _) acc =
 encExpr (ECtorFields name fields _) acc =
   encTagAt exprTags ExprTagCtorFields $ encStr name $ encStrExprList fields acc
 encExpr (EListLit elems _) acc = encTagAt exprTags ExprTagListLit (encExprList elems acc)
+encExpr (EEntryLit entries _) acc = encTagAt exprTags ExprTagEntryLit (encEntryExprList entries acc)
 
 -- | `Ctor` 的规范编码：data 构造子：名字 / 类型 / arity；`span` 丢弃。
 -- 单构造子记录（`Ctor` / `FieldDecl` / `ClassParam` / `ClassMethod`）的 tag 恒为 0（结构上
@@ -753,6 +763,7 @@ decExpr fuel bytes =
             Just ExprTagCtorFieldGroup => thenPair (decList decStrExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFieldGroup v1 v2 (detachedNodeRef noSpan), b3)))
             Just ExprTagCtorFields => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFields v1 v2 (detachedNodeRef noSpan), b3)))
             Just ExprTagListLit => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => Just (EListLit v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagEntryLit => thenPair (decEntryExprList (fuel - 1) b1) (\v1, b2 => Just (EEntryLit v1 (detachedNodeRef noSpan), b2))
       )
 
 -- | 解析 effect 操作表（元素数 + fuel 双重递减）。
@@ -1084,6 +1095,31 @@ decExprListItems fuel n bytes acc =
     case decExpr (fuel - 1) bytes of
       Nothing => Nothing
       Just (x, b1) => decExprListItems (fuel - 1) (n - 1) b1 (x :: acc)
+
+-- | 解析键值条目表达式表（`EEntryLit`）。
+decEntryExprList : Int -> Cur -> Maybe (List (Expr, Expr), Cur)
+decEntryExprList fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    case decListHead fuel bytes of
+      Nothing => Nothing
+      Just (n, b1) => decEntryExprListItems (fuel - 1) n b1 []
+
+-- | 键值条目表达式表的解析循环（条目数 + fuel 双重递减）。
+decEntryExprListItems : Int -> Int -> Cur -> List (Expr, Expr) -> Maybe (List (Expr, Expr), Cur)
+decEntryExprListItems fuel n bytes acc =
+  if fuel <= 0 then
+    Nothing
+  else if n <= 0 then
+    Just (reverse acc, bytes)
+  else
+    case decExpr (fuel - 1) bytes of
+      Nothing => Nothing
+      Just (key, b1) =>
+        case decExpr (fuel - 1) b1 of
+          Nothing => Nothing
+          Just (value, b2) => decEntryExprListItems (fuel - 1) (n - 1) b2 ((key, value) :: acc)
 
 -- | 解析模式表（`PCon` 实参 / `DFun` 参数）。
 decPatList : Int -> Cur -> Maybe (List Pat, Cur)

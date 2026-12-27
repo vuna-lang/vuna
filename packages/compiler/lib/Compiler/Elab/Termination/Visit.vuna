@@ -192,6 +192,7 @@ walk fuel cfg sizes region e acc =
       EFloat _ _ => acc
       EInterp _ _ => acc
       EListLit elems _ => walkArgs (fuel - 1) cfg sizes region elems acc
+      EEntryLit entries _ => walkArgs (fuel - 1) cfg sizes region (entryExprs entries) acc
 
 walkArgs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Expr -> WalkAcc -> WalkAcc
 walkArgs fuel cfg sizes region [] acc = acc
@@ -388,6 +389,7 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           EInterp _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EFloat _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EListLit _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EEntryLit _ _ => walkArgs (fuel - 1) cfg sizes region args acc
       _ => walkArgs (fuel - 1) cfg sizes region args acc
 
 walkMapPartialInline : Int -> WalkCfg -> List (String, Int, Int, List Int) -> NameSet.NameSet -> String -> List Expr -> Expr -> Span -> WalkAcc -> WalkAcc
@@ -456,6 +458,11 @@ inlArgsF : Int -> NameSet.NameSet -> List (String, String) -> List Expr -> List 
 inlArgsF fuel comp als [] = []
 inlArgsF fuel comp als (a :: rest) =
   inlGoF (fuel - 1) comp als a :: inlArgsF (fuel - 1) comp als rest
+
+inlEntriesF : Int -> NameSet.NameSet -> List (String, String) -> List (Expr, Expr) -> List (Expr, Expr)
+inlEntriesF fuel comp als [] = []
+inlEntriesF fuel comp als ((key, value) :: rest) =
+  (inlGoF (fuel - 1) comp als key, inlGoF (fuel - 1) comp als value) :: inlEntriesF (fuel - 1) comp als rest
 
 inlFieldsF : Int -> NameSet.NameSet -> List (String, String) -> List (String, Expr) -> List (String, Expr)
 inlFieldsF fuel comp als [] = []
@@ -595,6 +602,7 @@ inlGoF fuel comp als e =
       EDo stmts sp => EDo (inlStmtsF (fuel - 1) comp als stmts) sp
       EInterp parts sp => EInterp (inlPartsF (fuel - 1) comp als parts) sp
       EListLit elems sp => EListLit (inlArgsF (fuel - 1) comp als elems) sp
+      EEntryLit entries sp => EEntryLit (inlEntriesF (fuel - 1) comp als entries) sp
       -- 叶子形态没有别名可内联，原样返回。
       EInt _ _ => e
       EStr _ _ => e

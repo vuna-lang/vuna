@@ -1,6 +1,7 @@
 -- | 语义容器：持久不可变键值映射。构造子与哈希存储布局不导出；`insert` / `lookup` /
 -- `member` / `remove` 期望 O(1)，`size` 由计数字段 O(1) 读取。枚举顺序未定义；键值条目用
--- `entries` 取出 `Sequence (k, v)`。`Map` 不复用普通元素序列字面量协议，暂不提供 Map 字面量。
+-- `entries` 取出 `Sequence (k, v)`。字面量 `[:]` / `[k => v, ...]` 通过 `FromEntries`
+-- 目标类型定向收集；`Map` 不复用普通元素序列字面量协议，同键以最后的条目为准。
 
 import Base.Container.HashMap as HashMap
 import Base.Container.Sequence as Sequence
@@ -78,6 +79,10 @@ instance Eq k, Hashable k => Functor (Map k) where
 
 instance Foldable (Map k) where
   fold f z m = foldr f z m
+
+instance Eq k, Hashable k => FromEntries Map k v where
+  entriesEmpty = empty
+  entriesCons key value m = insert key value m
 
 -- | 内部：判断左侧条目是否都在右侧映射中且值相等。
 entriesMatch : Eq k, Hashable k, Eq v => List (k, v) -> Map k v -> Bool

@@ -50,6 +50,9 @@ export data ClassItem(..) : Type where
   LiCollectionTypeName : ClassItem
   LiCollectionEmptyName : ClassItem
   LiCollectionConsName : ClassItem
+  LiFromEntriesTypeName : ClassItem
+  LiFromEntriesEmptyName : ClassItem
+  LiFromEntriesConsName : ClassItem
   LiEqClassName : ClassItem
   LiOrdClassName : ClassItem
   LiNumClassName : ClassItem
@@ -169,6 +172,9 @@ classContractSpec LiFromFloatMethodName = ContractSpec "Prelude" "FromFloat" "fr
 classContractSpec LiCollectionTypeName = ContractSpec "Prelude" "" "Collection" CkType
 classContractSpec LiCollectionEmptyName = ContractSpec "Prelude" "Collection" "collectionEmpty" CkCtor
 classContractSpec LiCollectionConsName = ContractSpec "Prelude" "Collection" "collectionCons" CkCtor
+classContractSpec LiFromEntriesTypeName = ContractSpec "Prelude" "" "FromEntries" CkType
+classContractSpec LiFromEntriesEmptyName = ContractSpec "Prelude" "FromEntries" "entriesEmpty" CkCtor
+classContractSpec LiFromEntriesConsName = ContractSpec "Prelude" "FromEntries" "entriesCons" CkCtor
 classContractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
 classContractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
 classContractSpec LiNumClassName = ContractSpec "Prelude" "" "Num" CkType
@@ -285,6 +291,9 @@ record ClassNames where
   clnCollectionTypeName : String
   clnCollectionEmptyName : String
   clnCollectionConsName : String
+  clnFromEntriesTypeName : String
+  clnFromEntriesEmptyName : String
+  clnFromEntriesConsName : String
   clnEqClassName : String
   clnOrdClassName : String
   clnNumClassName : String
@@ -401,6 +410,9 @@ classNamesFrom resolve =
       clnCollectionTypeName = resolve LiCollectionTypeName,
       clnCollectionEmptyName = resolve LiCollectionEmptyName,
       clnCollectionConsName = resolve LiCollectionConsName,
+      clnFromEntriesTypeName = resolve LiFromEntriesTypeName,
+      clnFromEntriesEmptyName = resolve LiFromEntriesEmptyName,
+      clnFromEntriesConsName = resolve LiFromEntriesConsName,
       clnEqClassName = resolve LiEqClassName,
       clnOrdClassName = resolve LiOrdClassName,
       clnNumClassName = resolve LiNumClassName,
@@ -534,6 +546,9 @@ classItemName ln item =
        LiCollectionTypeName => clnCollectionTypeName names
        LiCollectionEmptyName => clnCollectionEmptyName names
        LiCollectionConsName => clnCollectionConsName names
+       LiFromEntriesTypeName => clnFromEntriesTypeName names
+       LiFromEntriesEmptyName => clnFromEntriesEmptyName names
+       LiFromEntriesConsName => clnFromEntriesConsName names
        LiEqClassName => clnEqClassName names
        LiOrdClassName => clnOrdClassName names
        LiNumClassName => clnNumClassName names

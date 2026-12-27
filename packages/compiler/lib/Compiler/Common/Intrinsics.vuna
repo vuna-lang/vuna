@@ -954,6 +954,18 @@ collectionEmptyName ln = classItemName ln LiCollectionEmptyName
 export collectionConsName : LangNames -> String
 collectionConsName ln = classItemName ln LiCollectionConsName
 
+-- | 键值条目字面量收集 class `FromEntries` 的 canonical 名。
+export fromEntriesTypeName : LangNames -> String
+fromEntriesTypeName ln = classItemName ln LiFromEntriesTypeName
+
+-- | `FromEntries` 的零条目构造方法投影 canonical 名。
+export entriesEmptyName : LangNames -> String
+entriesEmptyName ln = classItemName ln LiFromEntriesEmptyName
+
+-- | `FromEntries` 的非零条目构造方法投影 canonical 名。
+export entriesConsName : LangNames -> String
+entriesConsName ln = classItemName ln LiFromEntriesConsName
+
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/内建名单；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
 -- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。

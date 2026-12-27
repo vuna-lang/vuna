@@ -1237,6 +1237,7 @@ inferEFuelRest fuel globals ctx ec expr =
           Nothing =>
             case expr of
               EListLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
+              EEntryLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
               _ => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
@@ -1338,6 +1339,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
       EListLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
+      EEntryLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
 
 
 inferStructTailFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> List (String, Value) -> Check (List (String, Value), Ec)
@@ -1976,6 +1978,16 @@ collectionLitExpr ln [] sp = EVar (collectionEmptyName ln) (detachedNodeRef sp)
 collectionLitExpr ln (e :: rest) sp =
   EApp (EVar (collectionConsName ln) (detachedNodeRef sp)) [e, collectionLitExpr ln rest sp] (detachedNodeRef sp)
 
+-- | 键值条目字面量按期望类型定向收集到 FromEntries；条目按源码顺序折叠，后面的条目
+-- 位于外层（Map 实例用 insert，因此同键以最后条目为准）。
+entryLitExpr : LangNames -> List (Expr, Expr) -> Span -> Expr
+entryLitExpr ln entries sp = entryLitGo ln entries (EVar (entriesEmptyName ln) (detachedNodeRef sp)) sp
+
+entryLitGo : LangNames -> List (Expr, Expr) -> Expr -> Span -> Expr
+entryLitGo _ [] acc _ = acc
+entryLitGo ln ((key, value) :: rest) acc sp =
+  entryLitGo ln rest (EApp (EVar (entriesConsName ln) (detachedNodeRef sp)) [key, value, acc] (detachedNodeRef sp)) sp
+
 -- | 期望类型若是动作 `() ->{r} a`，字面量收集的结果类型是 `a`。
 litExpectedResult : Ec -> Value -> Value
 litExpectedResult ec expected =
@@ -2022,6 +2034,28 @@ checkListLitFuel fuel globals ctx ec elems sp expected =
              Nothing => tcErr0 sp ContainerLiteralNeedsType
              Just _ =>
                checkEFuel (fuel - 1) globals ctx ec (collectionLitExpr ln elems sp) expected
+
+-- | 期望类型去掉动作外层后是否是二元类型族应用 `c k v`（FromEntries 目标的形状）。
+entryTargetOf : Ec -> Value -> Maybe (Value, Value)
+entryTargetOf ec expected =
+  case forceVal ec expected of
+    VNeutral (NGlobal fam args) =>
+      case args of
+        [(key, _), (value, _)] => Just (key, value)
+        _ => Nothing
+    _ => Nothing
+
+checkEntryLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Expr, Expr) -> Span -> Value -> Check (Term, Ec)
+checkEntryLitFuel fuel globals ctx ec entries sp expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    let
+      ln = ecLangOf ec
+      target = litExpectedResult ec expected
+    in case entryTargetOf ec target of
+         Nothing => tcErr0 sp ContainerLiteralNeedsType
+         Just _ => checkEFuel (fuel - 1) globals ctx ec (entryLitExpr ln entries sp) expected
 
 -- | 开行尾：闭行（`Nil`）给 `Nothing`，尾变量给 `Just 变量`。
 openRowTail : Expr -> Maybe Expr
@@ -2150,6 +2184,7 @@ expandArgListLit : Ec -> Value -> Expr -> Check Expr
 expandArgListLit ec dom a =
   case a of
     EListLit _ _ => OkC a
+    EEntryLit _ _ => OkC a
     _ =>
       case listLitElems a of
         Just elems => expandListLit ec (listLitFamily ec (forceVal ec dom)) elems (exprSpan a)
@@ -2621,6 +2656,7 @@ checkEFuelNormal fuel globals ctx ec expr expected =
   else
     case expr of
       EListLit elems sp => checkListLitFuel fuel globals ctx ec elems (nodeRefSpan sp) expected
+      EEntryLit entries sp => checkEntryLitFuel fuel globals ctx ec entries (nodeRefSpan sp) expected
       _ => checkEFuelNormalNonList fuel globals ctx ec expr expected
 
 checkEFuelNormalNonList : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
@@ -2741,6 +2777,7 @@ isPureValueSurface (ECtorFields _ _ _) = True
 isPureValueSurface (ERecUpdate _ _ _) = True
 isPureValueSurface (EInterp _ _) = True
 isPureValueSurface (EListLit _ _) = True
+isPureValueSurface (EEntryLit _ _) = True
 isPureValueSurface _ = False
 
 -- | 结果类型由头部决定的形态：先推断一次就能判断它是不是动作（不必对同一条
@@ -2787,6 +2824,7 @@ exprFormName (EDo _ _) = "EDo"
 exprFormName (EInterp _ _) = "EInterp"
 exprFormName (EFloat _ _) = "EFloat"
 exprFormName (EListLit _ _) = "EListLit"
+exprFormName (EEntryLit _ _) = "EEntryLit"
 
 checkEFuelNoRow : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuelNoRow fuel globals ctx ec expr expected =
@@ -2941,6 +2979,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
   else
     case expr of
       EListLit elems sp => checkListLitFuel fuel globals ctx ec elems (nodeRefSpan sp) expected
+      EEntryLit entries sp => checkEntryLitFuel fuel globals ctx ec entries (nodeRefSpan sp) expected
       EVar name sp =>
         if isHoleName (name) then
           let
@@ -3399,6 +3438,18 @@ expandLocalFunsF fuel ec e =
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (expandDoStmtF (fuel - 1) ec) stmts)) (\stmts2 => OkC (EDo stmts2 sp))
       EInterp _ _ => OkC e
       EListLit elems sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (expandLocalFunsF (fuel - 1) ec) elems)) (\es2 => OkC (EListLit es2 sp))
+      EEntryLit entries sp => Compiler.Common.Check.bind (expandLocalFunsEntriesF (fuel - 1) ec entries) (\es2 => OkC (EEntryLit es2 sp))
+
+expandLocalFunsEntriesF : Int -> Ec -> List (Expr, Expr) -> Check (List (Expr, Expr))
+expandLocalFunsEntriesF _ _ [] = OkC []
+expandLocalFunsEntriesF fuel ec ((key, value) :: rest) =
+  Compiler.Common.Check.bind
+    (expandLocalFunsF fuel ec key)
+    (\key2 => Compiler.Common.Check.bind
+      (expandLocalFunsF fuel ec value)
+      (\value2 => Compiler.Common.Check.bind
+        (expandLocalFunsEntriesF fuel ec rest)
+        (\rest2 => OkC ((key2, value2) :: rest2))))
 
 expandBindingF : Int -> Ec -> Binding -> Check Binding
 expandBindingF fuel ec b =
@@ -4264,6 +4315,7 @@ checkTypeFuel fuel globals ctx ec expr =
       EInterp _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EFloat _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EListLit _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EEntryLit _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
 
 checkTypeInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
 checkTypeInferFuel fuel globals ctx ec expr =
@@ -4454,6 +4506,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
           EInterp _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EFloat _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EListLit _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EEntryLit _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
 
 -- | 逐个头实参按其类参数 kind 检查。
 -- 逐个头实参按其类参数 kind 检查（N>=1 参数 class；实例头与签名约束共用）。

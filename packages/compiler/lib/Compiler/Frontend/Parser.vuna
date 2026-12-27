@@ -3119,7 +3119,42 @@ parseListExpr fuel st =
   else
     Compiler.Common.Check.bind
       (expectSym st "[")
-      (\st1 => if atSym st1 "]" then let st2 = advance st1 in OkC (EListLit [] (detachedNodeRef $ spanOf st st2), st2) else Compiler.Common.Check.step (parseListExprElems (fuel - 1) st1) (\elems, st2 => OkC (EListLit elems (detachedNodeRef (spanOf st st2)), st2)))
+      (\st1 =>
+        if atSym st1 "]" then
+          let st2 = advance st1
+          in OkC (EListLit [] (detachedNodeRef $ spanOf st st2), st2)
+        else if atSym st1 ":" then
+          Compiler.Common.Check.bind (expectSym st1 ":") (\st2 => Compiler.Common.Check.bind (expectSym st2 "]") (\st3 => OkC (EEntryLit [] (detachedNodeRef $ spanOf st st3), st3)))
+        else
+          Compiler.Common.Check.step (parseExpr (fuel - 1) st1) (
+            \first, st2 =>
+              if atSym st2 "=>" then
+                Compiler.Common.Check.bind (expectSym st2 "=>") (\st3 => Compiler.Common.Check.step (parseExpr (fuel - 1) st3) (\value, st4 => Compiler.Common.Check.step (parseEntryExprTail (fuel - 1) st4 [(first, value)]) (\entries, st5 => OkC (EEntryLit entries (detachedNodeRef $ spanOf st st5), st5))))
+              else if atSym st2 "," then
+                Compiler.Common.Check.step (parseListExprElems (fuel - 1) (advance st2)) (\rest, st3 => OkC (EListLit ((::) first rest) (detachedNodeRef $ spanOf st st3), st3))
+              else if atSym st2 "]" then
+                let st3 = advance st2
+                in OkC (EListLit [first] (detachedNodeRef $ spanOf st st3), st3)
+              else
+                ps0 st2 ExpectedCommaOrBracket
+          )
+      )
+
+parseEntryExprTail : Int -> PState -> List (Expr, Expr) -> Check (List (Expr, Expr), PState)
+parseEntryExprTail fuel st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if atSym st "," then
+    let st1 = advance st
+    in Compiler.Common.Check.step (parseExpr (fuel - 1) st1) (
+         \key, st2 =>
+           Compiler.Common.Check.bind (expectSym st2 "=>") (\st3 => Compiler.Common.Check.step (parseExpr (fuel - 1) st3) (\value, st4 => parseEntryExprTail (fuel - 1) st4 ((key, value) :: acc)))
+       )
+  else if atSym st "]" then
+    let st1 = advance st
+    in OkC (reverse acc, st1)
+  else
+    ps0 st ExpectedCommaOrBracket
 
 parseListExprElems : Int -> PState -> Check (List Expr, PState)
 parseListExprElems fuel st =

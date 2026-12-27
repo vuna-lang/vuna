@@ -86,6 +86,7 @@ exprRefsOnto fuel bound e tail =
       EInterp parts _sp => refsOfInterpOnto (fuel - 1) bound parts tail
       EFloat _ _ => tail
       EListLit elems _sp => exprRefsListOnto (fuel - 1) bound elems tail
+      EEntryLit entries _sp => exprRefsListOnto (fuel - 1) bound (entryExprs entries) tail
 
 refsOfInterpOnto : Int -> NameSet.NameSet -> List InterpPart -> List String -> List String
 refsOfInterpOnto fuel bound [] tail = tail

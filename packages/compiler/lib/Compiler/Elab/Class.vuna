@@ -640,6 +640,7 @@ addFreeLower acc (ERecUpdate _ _ _) = acc
 addFreeLower acc (EDo _ _) = acc
 addFreeLower acc (EInterp _ _) = acc
 addFreeLower acc (EListLit _ _) = acc
+addFreeLower acc (EEntryLit _ _) = acc
 
 keepOutBanned : NameSet.NameSet -> List String -> List String
 keepOutBanned tbl [] = []
