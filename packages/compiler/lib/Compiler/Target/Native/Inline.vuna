@@ -73,10 +73,60 @@ inlineDefs recNames defs =
       NameIndex.fromFoldableLast (map (\d => (irDefName d, runtimeArityOfDef d)) defs)
     oks =
       NameIndex.fromFoldableLast (map (\d => (irDefName d, inlinableBodyOfDef d)) defs)
-    st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 (NameSet.fromFoldable recNames) 10000 [] tbl arities oks 0 0 0) defs
+    startId = maxIntOf 10000 (defsMaxBinderId defs + 1)
+    st = foldl (\s, d => inlineOne defs s d) (Inl 0 0 (NameSet.fromFoldable recNames) startId [] tbl arities oks 0 0 0) defs
     _ = obsCountAt 3 "native.inline.nodes" st.inlNodes
     _ = obsCountAt 3 "native.inline.hits" st.inlHits
   in (reverse st.inlOut, st.inlCount > 0)
+
+maxIntOf : Int -> Int -> Int
+maxIntOf a b = if a > b then a else b
+
+-- | 整个程序里已用的最大 binder id：内联 freshen 的起始 id 必须高于它，且第二遍
+--   inline 要接着已有 freshen 结果继续分配，避免跨遍复用 id。
+defsMaxBinderId : List IrDef -> Int
+defsMaxBinderId defs = foldl (\m, d => maxIntOf m (defMaxBinderId d)) 0 defs
+
+defMaxBinderId : IrDef -> Int
+defMaxBinderId (IrDef@{ body, .. }) =
+  maxIntOf (maxBinderList body.defParams) (irMaxBinderId body.defExpr)
+
+maxInt3 : Int -> Int -> Int -> Int
+maxInt3 a b c = maxIntOf a (maxIntOf b c)
+
+maxBinderList : List IrBinder -> Int
+maxBinderList [] = 0
+maxBinderList (b :: rest) = maxIntOf b.irBinderId (maxBinderList rest)
+
+irMaxBinderId : Ir -> Int
+irMaxBinderId ir =
+  case ir of
+    IrVar b => b.irBinderId
+    IrLet bs scrut body =>
+      maxInt3 (maxBinderList bs) (irMaxBinderId scrut) (irMaxBinderId body)
+    IrLam bs _ body => maxIntOf (maxBinderList bs) (irMaxBinderId body)
+    IrCase@{ scrut, alts, .. } =>
+      maxIntOf (irMaxBinderId scrut) (altMaxBinderId alts)
+    IrNatCase@{ scrut, zero, succ, catch, .. } =>
+      maxIntOf
+        (irMaxBinderId scrut)
+        (maxIntOf
+          (altMaxBinderIdMaybe zero)
+          (maxIntOf (altMaxBinderIdMaybe succ) (altMaxBinderIdMaybe catch)))
+    _ => irListMaxBinderId (irChildren ir)
+
+irListMaxBinderId : List Ir -> Int
+irListMaxBinderId [] = 0
+irListMaxBinderId (x :: rest) = maxIntOf (irMaxBinderId x) (irListMaxBinderId rest)
+
+altMaxBinderId : List IrAlt -> Int
+altMaxBinderId [] = 0
+altMaxBinderId (IrAlt _ bs body :: rest) =
+  maxInt3 (maxBinderList bs) (irMaxBinderId body) (altMaxBinderId rest)
+
+altMaxBinderIdMaybe : Maybe IrAlt -> Int
+altMaxBinderIdMaybe Nothing = 0
+altMaxBinderIdMaybe (Just (IrAlt _ bs body)) = maxIntOf (maxBinderList bs) (irMaxBinderId body)
 
 runtimeArityOfDef : IrDef -> Int
 runtimeArityOfDef d = length (runtimeBindersOf (irDefParams d))
@@ -368,12 +418,16 @@ tryInline _defs name args st =
                else if not (allInlinableArg st.inlArity args) then
                  Nothing
                else
-                 case inlineReps st.inlNext rbs args inner of
-                   (subs, lets, next2) =>
-                     let
-                       body2 = wrapInlineLets lets $ inlineBody subs inner
-                       st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
-                     in Just (body2, st2)
+                 let
+                   freshBody = freshenIr st.inlNext [] inner
+                   innerF = firstOf freshBody
+                   nextF = secondOf freshBody
+                 in case inlineReps nextF rbs args innerF of
+                      (subs, lets, next2) =>
+                        let
+                          body2 = wrapInlineLets lets $ inlineBody subs innerF
+                          st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
+                        in Just (body2, st2)
           _ => Nothing
       _ => Nothing
 
@@ -627,7 +681,7 @@ inlineReps next (b :: brest) (a :: arest) inner =
       case b.irBinderTy of
         Just ty => Just ty
         Nothing => Just IrTyOpaque
-    fresh = IrBinder (Synthetic.backendBinderId next2) (IrBUser ("inline" ++ strFromInt next2)) False freshTy
+    fresh = IrBinder next2 (IrBUser ("inline" ++ strFromInt next2)) False freshTy
     bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
   in if uses == 0 then
     if pureCond a then ((b.irBinderId, a) :: subs, lets, next2) else bindFresh
@@ -686,6 +740,133 @@ inlineAltM reps (Just alt) = Just (inlineAlt reps alt)
 lookupId : Int -> List (Int, Ir) -> Maybe Ir
 lookupId _ [] = Nothing
 lookupId id (p :: rest) = if firstOf p == id then Just (secondOf p) else lookupId id rest
+
+-- ---------------------------------------------------------------
+-- 内联时 freshen 被调体内部 binder（同一被调在多个调用点内联不能复用 id）
+-- ---------------------------------------------------------------
+lookupRen : Int -> List (Int, Int) -> Maybe Int
+lookupRen _ [] = Nothing
+lookupRen id (p :: rest) = if firstOf p == id then Just (secondOf p) else lookupRen id rest
+
+renameIrBinder : List (Int, Int) -> IrBinder -> IrBinder
+renameIrBinder ren b =
+  case lookupRen b.irBinderId ren of
+    Just id2 => IrBinder id2 b.irBinderName b.irBinderErased b.irBinderTy
+    Nothing => b
+
+freshenBinders : Int -> List IrBinder -> (List IrBinder, List (Int, Int), Int)
+freshenBinders next [] = ([], [], next)
+freshenBinders next (b :: rest) =
+  if b.irBinderErased then
+    let
+      (bs, r, nx) = freshenBinders next rest
+    in (b :: bs, r, nx)
+  else
+    let
+      id2 = next
+      b2 = IrBinder id2 b.irBinderName b.irBinderErased b.irBinderTy
+      (bs, r, nx) = freshenBinders (next + 1) rest
+    in (b2 :: bs, (b.irBinderId, id2) :: r, nx)
+
+freshenAlt : Int -> List (Int, Int) -> IrAlt -> (IrAlt, Int)
+freshenAlt next ren (IrAlt ctor bs body) =
+  let
+    (bs2, ren2, nx) = freshenBinders next bs
+    newRen = append ren2 ren
+    pb = freshenIr nx newRen body
+  in (IrAlt ctor bs2 (firstOf pb), secondOf pb)
+
+freshenAltM : Int -> List (Int, Int) -> Maybe IrAlt -> (Maybe IrAlt, Int)
+freshenAltM next _ Nothing = (Nothing, next)
+freshenAltM next ren (Just a) =
+  let p = freshenAlt next ren a
+  in (Just (firstOf p), secondOf p)
+
+freshenIr : Int -> List (Int, Int) -> Ir -> (Ir, Int)
+freshenIr next ren ir =
+  case ir of
+    IrVar b => (IrVar (renameIrBinder ren b), next)
+    IrGlobal name => (IrGlobal name, next)
+    IrCtor@{ family, ctor, tys, args } =>
+      let p = freshenList next ren args
+      in (IrCtor@{ family, ctor, tys, args = firstOf p }, secondOf p)
+    IrProj@{ base, family, field, resTy } =>
+      let p = freshenIr next ren base
+      in (IrProj@{ base = firstOf p, family, field, resTy }, secondOf p)
+    IrRecUpd@{ base, family, fields, resTy } =>
+      let pb = freshenIr next ren base
+          pf = freshenFields (secondOf pb) ren fields
+      in (IrRecUpd@{ base = firstOf pb, family, fields = firstOf pf, resTy }, secondOf pf)
+    IrRt sym => (IrRt sym, next)
+    IrRtApp sym args =>
+      let p = freshenList next ren args
+      in (IrRtApp sym (firstOf p), secondOf p)
+    IrCast from to inner =>
+      let p = freshenIr next ren inner
+      in (IrCast from to (firstOf p), secondOf p)
+    IrInt n => (IrInt n, next)
+    IrStr s => (IrStr s, next)
+    IrBool b => (IrBool b, next)
+    IrFloatLit raw => (IrFloatLit raw, next)
+    IrLet bs scrut body =>
+      let
+        ps = freshenIr next ren scrut
+        (bs2, ren2, nx) = freshenBinders (secondOf ps) bs
+        newRen = append ren2 ren
+        pb = freshenIr nx newRen body
+      in (IrLet bs2 (firstOf ps) (firstOf pb), secondOf pb)
+    IrLam bs spec body =>
+      let
+        (bs2, ren2, nx) = freshenBinders next bs
+        newRen = append ren2 ren
+        pb = freshenIr nx newRen body
+      in (IrLam bs2 spec (firstOf pb), secondOf pb)
+    IrApp ty f a =>
+      let pf = freshenIr next ren f
+          pa = freshenIr (secondOf pf) ren a
+      in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
+    IrIf c t e =>
+      let pc = freshenIr next ren c
+          pt = freshenIr (secondOf pc) ren t
+          pe = freshenIr (secondOf pt) ren e
+      in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pe)
+    IrCase@{ scrutTy, resTy, scrut, alts } =>
+      let ps = freshenIr next ren scrut
+          pa = freshenAlts (secondOf ps) ren alts
+      in (IrCase@{ scrutTy, resTy, scrut = firstOf ps, alts = firstOf pa }, secondOf pa)
+    IrNatCase@{ scrut, fresh, zero, succ, catch } =>
+      let ps = freshenIr next ren scrut
+          pz = freshenAltM (secondOf ps) ren zero
+          psu = freshenAltM (secondOf pz) ren succ
+          pc = freshenAltM (secondOf psu) ren catch
+      in (IrNatCase@{ scrut = firstOf ps, fresh, zero = firstOf pz, succ = firstOf psu, catch = firstOf pc }, secondOf pc)
+    IrConcatMany parts =>
+      let p = freshenList next ren parts
+      in (IrConcatMany (firstOf p), secondOf p)
+    IrAllocPlaced place inner =>
+      let p = freshenIr next ren inner
+      in (IrAllocPlaced place (firstOf p), secondOf p)
+
+freshenList : Int -> List (Int, Int) -> List Ir -> (List Ir, Int)
+freshenList next _ [] = ([], next)
+freshenList next ren (x :: rest) =
+  let px = freshenIr next ren x
+      pr = freshenList (secondOf px) ren rest
+  in (firstOf px :: firstOf pr, secondOf pr)
+
+freshenFields : Int -> List (Int, Int) -> List (String, Ir) -> (List (String, Ir), Int)
+freshenFields next _ [] = ([], next)
+freshenFields next ren (p :: rest) =
+  let pv = freshenIr next ren (secondOf p)
+      pr = freshenFields (secondOf pv) ren rest
+  in ((firstOf p, firstOf pv) :: firstOf pr, secondOf pr)
+
+freshenAlts : Int -> List (Int, Int) -> List IrAlt -> (List IrAlt, Int)
+freshenAlts next _ [] = ([], next)
+freshenAlts next ren (a :: rest) =
+  let pa = freshenAlt next ren a
+      pr = freshenAlts (secondOf pa) ren rest
+  in (firstOf pa :: firstOf pr, secondOf pr)
 
 -- ---------------------------------------------------------------
 -- 小工具
