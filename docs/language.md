@@ -55,6 +55,13 @@
   `[k => v, ...]`，由目标类型按 `FromEntries` 协议收集，同键以最后的条目为准，不复用普通元素
   序列协议。`String.split` / `lines` 通过 `Collection` 按目标类型构造容器，`join` / `unlines`
   接收任意 `Foldable` 容器。
+- **业务结构层**：编译器 / 工具中的集合、索引、作用域等用领域 newtype 隐藏存储与构造子
+  （如 `NameSet` / `NameIndex` / `IntIndex` / `IntSet` / `BindingEnv`），同包内按领域语义提供
+  查找、插入、过滤、保序折叠与批量构造；消费方使用 `foldl` / `foldr` / `filter` 或
+  `fromFoldable` / `fromFoldableLast`，不把内部 `Set` / `Map` / `List` 当作接口，也不在热路径
+  先展开成 `List` 再二次遍历。`List` 只保留给确实需要归纳形状的数据模型、AST / IR / 诊断与
+  CLI 输出边界，或工具查询的显式上下文快照；需要 `List` 输出时在消费边界物化，不在领域结构
+  层暴露通用 `toList`。
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有
   ad-hoc 上下文并自动获得 `Prelude`，`Base` 需显式 import。记录、class / 实例、参数化 `deriving`、
   模式匹配与效应 handler 的完整规则以编译器类型检查和 `packages/compiler/lib` 源码为准。

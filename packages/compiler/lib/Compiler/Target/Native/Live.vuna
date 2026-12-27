@@ -85,7 +85,8 @@ twoSorted ma Nothing = oneSorted ma
 twoSorted (Just a) (Just b) = IntSet.insert b (IntSet.insert a IntSet.empty)
 
 sortedSlots : IntSet.IntSet -> List Int
-sortedSlots slots = List.sortBy (\a, b => a <= b) (IntSet.toList slots)
+sortedSlots slots =
+  List.sortBy (\a, b => a <= b) (IntSet.foldl (\acc, x => x :: acc) [] slots)
 
 -- ---------------------------------------------------------------
 -- 槽集合（**升序** Int 列表；并 / 差都是线性归并）

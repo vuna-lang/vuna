@@ -47,6 +47,18 @@ export foldl : (b -> String -> b) -> b -> NameSet -> b
 foldl f acc (MkNameSet _ orderRev) =
   Sequence.foldr (\name, inner => f inner name) acc orderRev
 
+-- | 按首次插入顺序从右到左折叠，O(n)。
+export foldr : (String -> b -> b) -> b -> NameSet -> b
+foldr f acc (MkNameSet _ orderRev) =
+  Sequence.foldl (\acc2, name => f name acc2) acc orderRev
+
+-- | 保留满足谓词的名字，保持首次插入顺序，O(n) 期望。
+export filter : (String -> Bool) -> NameSet -> NameSet
+filter pred (MkNameSet _ orderRev) =
+  let
+    kept = Sequence.filter pred orderRev
+  in MkNameSet (Set.fromFoldable kept) kept
+
 -- | 从任意可折叠容器按枚举顺序构造；重复名只保留首次出现。
 export fromFoldable : Foldable t => t String -> NameSet
 fromFoldable names =

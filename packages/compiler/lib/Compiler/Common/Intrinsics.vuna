@@ -1255,7 +1255,7 @@ typeHasIoAction _ = False
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。
 intrinsicTbl : NameIndex.NameIndex Intrinsic
 intrinsicTbl =
-  NameIndex.insertAll (map (\i => (intrinsicName i, i)) allIntrinsics) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\i => (intrinsicName i, i)) allIntrinsics)
 
 -- | Prelude `io` 原语层公开声明名 → 隐藏宿主叶子。
 -- 普通用户不能命名这些 Prelude 名（Loader 只对第一方包放行），源码层签名在
@@ -1305,7 +1305,7 @@ ioPrimitiveAliasPairs =
 
 ioPrimitiveAliasTbl : NameIndex.NameIndex String
 ioPrimitiveAliasTbl =
-  NameIndex.insertAll (map (\p => (firstOf p, secondOf p)) ioPrimitiveAliasPairs) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\p => (firstOf p, secondOf p)) ioPrimitiveAliasPairs)
 
 isIoPrimitiveAliasName : String -> Bool
 isIoPrimitiveAliasName name = NameIndex.member name ioPrimitiveAliasTbl

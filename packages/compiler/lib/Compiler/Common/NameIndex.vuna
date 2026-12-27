@@ -22,12 +22,9 @@ export insertIfAbsent : String -> a -> NameIndex a -> NameIndex a
 insertIfAbsent name value (MkNameIndex m) = MkNameIndex (Map.insertIfAbsent name value m)
 
 -- | 批量插入：后面的条目覆盖前面的（与 `HashMap.insertAll` 同义）。
-export insertAll : List (String, a) -> NameIndex a -> NameIndex a
+export insertAll : Foldable t => t (String, a) -> NameIndex a -> NameIndex a
 insertAll entries idx =
-  if isEmpty idx then
-    fromFoldableLast entries
-  else
-    List.foldl (\acc, p => insert (firstOf p) (secondOf p) acc) idx entries
+  fold (\p, apply => \acc => apply (insert (firstOf p) (secondOf p) acc)) (\acc => acc) entries idx
 
 -- | 删除键；不存在时原样返回。
 export remove : String -> NameIndex a -> NameIndex a
@@ -58,10 +55,15 @@ export fromFoldableLast : Foldable t => t (String, a) -> NameIndex a
 fromFoldableLast entries =
   MkNameIndex (Map.fromFoldable (List.reverse (fold pairCons [] entries)))
 
--- | 按底层哈希枚举顺序展开条目（与 `HashMap.toList` 同序）。
-export toList : NameIndex a -> List (String, a)
-toList (MkNameIndex m) =
-  Sequence.foldr (\p, acc => p :: acc) [] (Map.entries m)
+-- | 按底层哈希枚举顺序从左到右折叠条目，O(n)。
+export foldl : (b -> String -> a -> b) -> b -> NameIndex a -> b
+foldl f acc (MkNameIndex m) =
+  Sequence.foldl (\acc2, p => f acc2 (firstOf p) (secondOf p)) acc (Map.entries m)
+
+-- | 按底层哈希枚举顺序从右到左折叠条目，O(n)。
+export foldr : (String -> a -> b -> b) -> b -> NameIndex a -> b
+foldr f acc (MkNameIndex m) =
+  Sequence.foldr (\p, acc2 => f (firstOf p) (secondOf p) acc2) acc (Map.entries m)
 
 -- | 内部：按原顺序前插条目（fold 累加器辅助）。
 pairCons : (String, a) -> List (String, a) -> List (String, a)

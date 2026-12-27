@@ -558,7 +558,7 @@ defStructNames d =
         DtDef@{ ty, body, .. } =>
           collectTermStructNames body (collectTermStructNames ty NameSet.empty)
         DtAxiom _ ty _ => collectTermStructNames ty NameSet.empty
-  in NameSet.toList names
+  in NameSet.foldr (\name, acc => name :: acc) [] names
 
 dataStructNames : DtData -> List String
 dataStructNames d =
@@ -568,11 +568,16 @@ dataStructNames d =
         Just layout => addUniqueName layout NameSet.empty
         Nothing => NameSet.empty
     acc1 = collectTermStructNames (dtDataKind d) acc0
-  in NameSet.toList (foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d))
+  in NameSet.foldr
+       (\name, acc => name :: acc)
+       []
+       (foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d))
 
 dedupSortedNames : List String -> List String
 dedupSortedNames names =
-  List.sortBy (\a, b => a <= b) (NameSet.toList (NameSet.fromFoldable names))
+  List.sortBy
+    (\a, b => a <= b)
+    (NameSet.foldr (\name, acc => name :: acc) [] (NameSet.fromFoldable names))
 
 export structNamesOfProgram : List DtData -> List DtDef -> List String
 structNamesOfProgram datas defs =
@@ -604,7 +609,7 @@ defCtorNames d =
         DtDef@{ ty, body, .. } =>
           collectTermCtorNames body (collectTermCtorNames ty NameSet.empty)
         DtAxiom _ ty _ => collectTermCtorNames ty NameSet.empty
-  in NameSet.toList names
+  in NameSet.foldr (\name, acc => name :: acc) [] names
 
 recordStructNameOfCtor : LwEnv -> String -> Maybe String
 recordStructNameOfCtor env name =

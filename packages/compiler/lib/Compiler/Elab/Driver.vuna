@@ -43,7 +43,11 @@ showCounters : List String -> String
 showCounters names =
   join
     ","
-    (map (\p => "${firstOf p}=${secondOf p}") $ List.sortBy (\a => \b => firstOf a < firstOf b) $ NameIndex.toList $ countNames names NameIndex.empty)
+    (map (\p => "${firstOf p}=${secondOf p}") $ List.sortBy (\a => \b => firstOf a < firstOf b) $ countNamePairs names)
+
+countNamePairs : List String -> List (String, Int)
+countNamePairs names =
+  NameIndex.foldl (\acc, name, count => (name, count) :: acc) [] (countNames names NameIndex.empty)
 
 countNames : List String -> NameIndex.NameIndex Int -> NameIndex.NameIndex Int
 countNames [] acc = acc

@@ -574,10 +574,11 @@ bucketOf name tbl =
     Nothing => []
 
 reverseBuckets : NameIndex.NameIndex (List a) -> NameIndex.NameIndex (List a)
-reverseBuckets tbl = NameIndex.fromFoldable $ map reverseBucket $ NameIndex.toList tbl
+reverseBuckets tbl = NameIndex.fromFoldable (reverseBucketPairs tbl)
 
-reverseBucket : (String, List a) -> (String, List a)
-reverseBucket (k, xs) = (k, reverse xs)
+reverseBucketPairs : NameIndex.NameIndex (List a) -> List (String, List a)
+reverseBucketPairs tbl =
+  NameIndex.foldr (\k, xs, acc => (k, reverse xs) :: acc) [] tbl
 
 progPartsOf : OwnerIndex -> DtProgram -> ProgParts
 progPartsOf oi prog =

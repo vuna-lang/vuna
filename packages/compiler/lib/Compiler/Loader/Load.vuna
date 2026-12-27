@@ -734,7 +734,11 @@ exportSpecToItem (ESType name EMAll sp) = XTypeAll name (detachedNodeRef sp)
 exportSpecToItem (ESType name (EMOnly members) sp) = XTypeSome name members (detachedNodeRef sp)
 
 showCycle : String -> NameSet.NameSet -> String
-showCycle name stack = joinArrows (NameSet.toList (NameSet.insert name stack))
+showCycle name stack =
+  NameSet.foldr
+    (\n, acc => if acc == "" then n else "${n} -> ${acc}")
+    ""
+    (NameSet.insert name stack)
 
 -- 自动注入的内建层：
 --   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，

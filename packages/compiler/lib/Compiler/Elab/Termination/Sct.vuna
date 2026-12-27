@@ -141,7 +141,7 @@ tableNeighbors : String -> SctTable -> List (String, SctGraphs)
 tableNeighbors g (MkSctTable tbl) =
   case NameIndex.lookup g tbl of
     Nothing => []
-    Just inner => NameIndex.toList inner
+    Just inner => NameIndex.foldr (\k, v, acc => (k, v) :: acc) [] inner
 
 tableInsertPair : String -> String -> SctGraphs -> SctTable -> SctTable
 tableInsertPair f g gs (MkSctTable tbl) =
@@ -182,29 +182,25 @@ tableAddSorted f g edges table = tableAddWithCanon f g edges (compactEdges edges
 
 -- | 表里的所有 (caller, callee, 图集合) 条目（原始图；顺序由底层哈希枚举决定，确定）。
 tableEntries : SctTable -> List ((String, String), List (List ScEdge))
-tableEntries (MkSctTable tbl) = tableEntriesGo (NameIndex.toList tbl)
+tableEntries (MkSctTable tbl) =
+  NameIndex.foldr (\f, inner, acc => append (innerEntries f inner) acc) [] tbl
 
-tableEntriesGo : List (String, NameIndex.NameIndex SctGraphs) -> List ((String, String), List (List ScEdge))
-tableEntriesGo [] = []
-tableEntriesGo ((f, inner) :: rest) =
-  append (innerEntries f (NameIndex.toList inner)) (tableEntriesGo rest)
+innerEntries : String -> NameIndex.NameIndex SctGraphs -> List ((String, String), List (List ScEdge))
+innerEntries f inner = NameIndex.foldr (innerEntriesStep f) [] inner
 
-innerEntries : String -> List (String, SctGraphs) -> List ((String, String), List (List ScEdge))
-innerEntries f [] = []
-innerEntries f ((g, gs) :: xs) = ((f, g), gs.sgRaw) :: innerEntries f xs
+innerEntriesStep : String -> String -> SctGraphs -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge))
+innerEntriesStep f g gs acc = ((f, g), gs.sgRaw) :: acc
 
 -- | 规范形条目：收敛判据比较用它，避免每轮重新 `canonEdges`。
 tableCanonEntries : SctTable -> List ((String, String), List (List ScEdge))
-tableCanonEntries (MkSctTable tbl) = tableCanonEntriesGo (NameIndex.toList tbl)
+tableCanonEntries (MkSctTable tbl) =
+  NameIndex.foldr (\f, inner, acc => append (innerCanonEntries f inner) acc) [] tbl
 
-tableCanonEntriesGo : List (String, NameIndex.NameIndex SctGraphs) -> List ((String, String), List (List ScEdge))
-tableCanonEntriesGo [] = []
-tableCanonEntriesGo ((f, inner) :: rest) =
-  append (innerCanonEntries f (NameIndex.toList inner)) (tableCanonEntriesGo rest)
+innerCanonEntries : String -> NameIndex.NameIndex SctGraphs -> List ((String, String), List (List ScEdge))
+innerCanonEntries f inner = NameIndex.foldr (innerCanonEntriesStep f) [] inner
 
-innerCanonEntries : String -> List (String, SctGraphs) -> List ((String, String), List (List ScEdge))
-innerCanonEntries f [] = []
-innerCanonEntries f ((g, gs) :: xs) = ((f, g), gs.sgCanon) :: innerCanonEntries f xs
+innerCanonEntriesStep : String -> String -> SctGraphs -> List ((String, String), List (List ScEdge)) -> List ((String, String), List (List ScEdge))
+innerCanonEntriesStep f g gs acc = ((f, g), gs.sgCanon) :: acc
 
 tableSize : SctTable -> Int
 tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)

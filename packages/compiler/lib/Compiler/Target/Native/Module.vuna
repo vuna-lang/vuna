@@ -1061,9 +1061,10 @@ cafCount (_ :: rest) = 1 + cafCount rest
 -- | 一个 CAF 体里可达的其它 CAF（体引用闭包；`irDefDeps` 含已擦除引用，不跟）。
 cafDepsOf : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> List String
 cafDepsOf fuel tbl nameSet name =
-  filter
-    (\m => m /= name && NameSet.member m nameSet)
-    (NameSet.toList (cafReach fuel tbl [name] NameSet.empty))
+  NameSet.foldr
+    (\m, acc => if m /= name && NameSet.member m nameSet then m :: acc else acc)
+    []
+    (cafReach fuel tbl [name] NameSet.empty)
 
 cafReach : Int -> NameIndex.NameIndex IrDef -> List String -> NameSet.NameSet -> NameSet.NameSet
 cafReach fuel tbl work seen =
@@ -3263,7 +3264,9 @@ heapSlotIndexOfOff off = (0 - off) / 8 - 2
 
 sortUniqueInts : List Int -> List Int
 sortUniqueInts xs =
-  List.sortBy (\a, b => a <= b) (IntSet.toList (IntSet.fromFoldable xs))
+  List.sortBy
+    (\a, b => a <= b)
+    (IntSet.foldl (\acc, x => x :: acc) [] (IntSet.fromFoldable xs))
 
 lookupCallLive : String -> List (String, List Int) -> Maybe (List Int)
 lookupCallLive _ [] = Nothing
@@ -6346,7 +6349,7 @@ funcFactsOf funcs = map funcFacts funcs
 
 refsTblOf : List FuncFacts -> NameIndex.NameIndex (List String)
 refsTblOf facts =
-  NameIndex.insertAll (map (\x => (ffLabelOf x, ffRefsOf x)) facts) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\x => (ffLabelOf x, ffRefsOf x)) facts)
 
 -- | 从种子标签出发，沿指令里的标签引用做闭包：一次建表 + 逐项 `member`，
 -- 每个函数体只展开一次。预算 = 种子数 + 标签引用边数（每个名字最多入栈一次）。
@@ -7642,7 +7645,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     auditLines = order.nosAuditLines
   in NativeBuildOutcome (
       let
-        defDigestTbl = NameIndex.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) NameIndex.empty
+        defDigestTbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, defDigestOf d)) finalDefs)
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
         famEnv = famEnvOf tyDecls

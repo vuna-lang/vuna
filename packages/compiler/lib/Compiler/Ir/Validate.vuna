@@ -809,7 +809,7 @@ checkPlace scopes place =
 -- ---------------------------------------------------------------
 defTblOfAlloc : List IrDef -> NameIndex.NameIndex IrDef
 defTblOfAlloc defs =
-  NameIndex.insertAll (map (\d => (irDefName d, d)) defs) NameIndex.empty
+  NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
 
 runtimeBindersOfAlloc : List IrBinder -> List IrBinder
 runtimeBindersOfAlloc [] = []

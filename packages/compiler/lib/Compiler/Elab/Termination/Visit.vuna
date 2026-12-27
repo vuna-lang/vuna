@@ -38,7 +38,7 @@ export record Site where
 -- 成员：漏掉的调用边仍留在图上，且不可能贡献严格下降（sound 方向）。
 blindSitesOf : NameSet.NameSet -> String -> List (String, Int, Int, List Int) -> NameSet.NameSet -> List Int -> List Site
 blindSitesOf comp caller sizes region branch =
-  map (\g => Site caller g [] sizes region branch True spanEmpty) (NameSet.toList comp)
+  NameSet.foldr (\g, acc => Site caller g [] sizes region branch True spanEmpty :: acc) [] comp
 
 data WalkMode : Type where
   WalkStr : WalkMode
