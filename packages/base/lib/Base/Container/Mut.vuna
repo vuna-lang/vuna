@@ -4,11 +4,11 @@
 -- token、回调拿只读视图并返回编译期擦除的字段更新意图，`read` 消费并 freeze，
 -- `discard` 显式丢弃。
 --
--- 阶段 2 临时状态：底层运行时以克隆的 boxed 对象作为临时表示；affine 与独占使用检查
--- 尚未接入。编译器把 `update` 回调里的记录 / sum 更新意图擦除为原地字段与 tag 写入；
--- 旧锚点尚未识别该契约时，`update` 的普通函数体作为正确但分配新值的过渡 fallback 执行。
--- `read` 当前是零拷贝视图（运行时恒等），临时阶段调用方必须保证读出的值在再次修改同一
--- 句柄前不再使用。
+-- 阶段 2 临时状态：底层运行时以克隆的 boxed 对象作为临时表示；编译器已把隐藏 `@vuna@Mut`
+-- 及其透明 newtype 视为仿射 / unique 类型（至多使用一次，可丢弃，禁止顶层全局与非仿射容器）。
+-- 编译器把 `update` 回调里的记录 / sum 更新意图擦除为原地字段与 tag 写入；旧锚点尚未识别
+-- 该契约时，`update` 的普通函数体作为正确但分配新值的过渡 fallback 执行。`read` 当前是
+-- 零拷贝视图（运行时恒等），临时阶段调用方必须保证读出的值在再次修改同一句柄前不再使用。
 
 -- | 可变值句柄：运行时表示是隐藏的 `@vuna@Mut a`，构造器不导出。
 export newtype Mut a : Type where
@@ -27,7 +27,10 @@ new x = Mut (@vuna@prim_mutNew x)
 -- （字段更新与零字段构造子切换擦除为写入）；新编译器识别该契约并擦除回调，
 -- 旧锚点执行函数式重建 fallback。
 export update : {a : Type} -> Mut a -> (a -> a) -> Mut a
-update m f = new (f (read m))
+update m f =
+  let
+    view = read m
+  in new (f view)
 
 -- | 读出当前值（消费并 freeze）。
 export read : {a : Type} -> Mut a -> a
