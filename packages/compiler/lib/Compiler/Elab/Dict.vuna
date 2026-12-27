@@ -167,7 +167,7 @@ viaWrapperOf ec fam arg =
 -- | 在数据表里查包装族，并在它允许给定字典族时继续按形状取 via 字段类型。
 viaWrapperData : Ec -> String -> String -> List Value -> Maybe Value
 viaWrapperData ec fam w wargs =
-  case findDtData w (ecDatas ec) of
+  case dtDataLookupEc ec w of
     Nothing => Nothing
     Just d => if viaAllowsFam ec d fam then viaWrapperShape ec d wargs else Nothing
 

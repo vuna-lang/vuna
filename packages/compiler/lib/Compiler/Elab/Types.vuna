@@ -874,7 +874,7 @@ export ecAddDef : Ec -> (String, Term) -> Ec
 ecAddDef ec d =
   let
     delta =
-      if memDataNameIn (firstOf d) (ecDatas ec) then
+      if NameIndex.member (firstOf d) (ecDataTbl ec) then
         ecDefTbl ec
       else
         termEnvInsert (firstOf d) (secondOf d) (ecDefTbl ec)

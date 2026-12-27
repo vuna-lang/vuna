@@ -2445,12 +2445,11 @@ lowerUnitCheckedFrom env unitDatas defs =
 lowerUnitPrepared : LwEnv -> List DtData -> List DtDef -> Check IrUnit
 lowerUnitPrepared env unitDatas defs =
   let
-    datas = env.lwDatas
     runtime = partitionRuntimeDefs (lwLangOf env) defs
     structNames = unitStructNames env unitDatas defs
   in Compiler.Common.Check.bind (groupDefs env runtime) (
       \groups =>
-        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo datas unitDatas) (
+        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo unitDatas) (
             \baseDecls =>
               let
                 decls = append baseDecls (map structIrDeclOf structNames)
