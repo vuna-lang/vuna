@@ -71,7 +71,7 @@ fromFoldableLast names =
         )
         (Set.empty, ([] : List String))
         reversed
-  in List.foldl (\acc, name => insert name acc) empty (secondOf state)
+  in MkNameSet (firstOf state) (Sequence.fromFoldable (List.reverse (secondOf state)))
 
 -- | 按首次插入顺序展开为列表，O(n)。
 export toList : NameSet -> List String
