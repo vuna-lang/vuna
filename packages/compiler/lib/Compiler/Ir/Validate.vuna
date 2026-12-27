@@ -12,6 +12,7 @@ import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
@@ -22,16 +23,30 @@ import Compiler.Ir.Sym
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Codegen
 
+-- | 单元 / 程序校验共享的只读索引。声明表与共享构造子形状表都只在入口建一次，
+-- 逐节点校验只查表，不再反复线性扫 `List IrTyDecl` / `irSharedCtorShapes`。
+record VerifyCtx where
+  vcShared : IrShared
+  vcDecls : Family.IrDeclIndex
+  vcCtorShapes : Family.IrCtorShapeIndex
+
+verifyCtxOf : IrShared -> List IrTyDecl -> VerifyCtx
+verifyCtxOf shared decls =
+  VerifyCtx shared (Family.irDeclIndexOf decls) (Family.irCtorShapeIndexOf shared.irSharedCtorShapes)
+
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
 -- 运行时符号已声明且 arity 一致。分组自洽用一次线性扫描，不重跑 SCC。
 export validateUnit : IrShared -> IrUnit -> Check Int
-validateUnit shared u =
+validateUnit shared u = validateUnitWith (verifyCtxOf shared u.irUnitTyDecls) u
+
+validateUnitWith : VerifyCtx -> IrUnit -> Check Int
+validateUnitWith ctx u =
   let
     defs = concatMap irGroupDefs u.irUnitGroups
     nameTbl = NameSet.fromFoldable (map irDefName defs)
   in Compiler.Common.Check.bind
     (checkUniqueDefNames defs)
-    (\_ => Compiler.Common.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Compiler.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Compiler.Common.Check.bind (checkScopedUnit u) (\_ => Compiler.Common.Check.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
+    (\_ => Compiler.Common.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Compiler.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Compiler.Common.Check.bind (checkScopedUnit u) (\_ => Compiler.Common.Check.bind (validateTyDeclsIn ctx.vcDecls u.irUnitTyDecls) (\_ => checkBinderTys ctx u.irUnitTyDecls defs)))))
 
 -- 依赖可见性：组内成员可以互引；跨组引用只能指向已经产出的组。
 checkGroupOrder : List IrGroup -> NameSet.NameSet -> Check Int
@@ -96,17 +111,18 @@ validateProgram p =
   let
     u = p.irProgUnit
     shared = p.irProgShared
+    ctx = verifyCtxOf shared u.irUnitTyDecls
     defs = concatMap irGroupDefs u.irUnitGroups
     defNames = NameSet.fromFoldable (map irDefName defs)
   in case u.irUnitEntry of
-    Nothing => validateUnit shared u
+    Nothing => validateUnitWith ctx u
     Just e =>
       if not (NameSet.member e.irEntryMain defNames) then
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
       else if not e.irEntryIsAction && (not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
         icInternal "IR entry is classified as a value but carries action metadata"
       else
-        validateUnit shared u
+        validateUnitWith ctx u
 
 isEmptyStrList : List String -> Bool
 isEmptyStrList [] = True
@@ -142,28 +158,28 @@ firstUnsupported target ((sym, _) :: rest) =
 -- ---------------------------------------------------------------
 -- 注解只能挂在运行时 binder 上（擦除占位必须 `Nothing`）；`IrTyData` 的实参个数
 -- 要与本单元声明的运行时类型参数个数一致。跨单元类型只递归检查实参，不检查 arity。
-checkBinderTys : IrShared -> List IrTyDecl -> List IrDef -> Check Int
-checkBinderTys shared decls [] = OkC 0
-checkBinderTys shared decls (d :: rest) =
+checkBinderTys : VerifyCtx -> List IrTyDecl -> List IrDef -> Check Int
+checkBinderTys ctx decls [] = OkC 0
+checkBinderTys ctx decls (d :: rest) =
   Compiler.Common.Check.bind (checkDefArityMatchesParams d) (
       \_ =>
-        Compiler.Common.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
+        Compiler.Common.Check.bind (checkDefTy ctx.vcDecls (irDefName d) (irDefTy d)) (
             \_ =>
               Compiler.Common.Check.bind (checkDefArityVsSig d) (
-                  \_ => checkBinderTysOfDef shared decls d rest
+                  \_ => checkBinderTysOfDef ctx decls d rest
                 )
           )
     )
 
 -- 定义参数表、结果类型槽与体节点（含后续定义）的 binder 类型校验。
-checkBinderTysOfDef : IrShared -> List IrTyDecl -> IrDef -> List IrDef -> Check Int
-checkBinderTysOfDef shared decls d rest =
+checkBinderTysOfDef : VerifyCtx -> List IrTyDecl -> IrDef -> List IrDef -> Check Int
+checkBinderTysOfDef ctx decls d rest =
   let
     bodyDef = irDefBodyParts d
-  in Compiler.Common.Check.bind (checkBinderTysOf decls bodyDef.defParams) (
+  in Compiler.Common.Check.bind (checkBinderTysOf ctx.vcDecls bodyDef.defParams) (
       \_ =>
-        Compiler.Common.Check.bind (checkIrTyM decls bodyDef.defResultTy) (
-            \_ => Compiler.Common.Check.bind (checkBinderTysWork shared (8 * irSize bodyDef.defExpr + 64) decls [bodyDef.defExpr]) (\_ => checkBinderTys shared decls rest)
+        Compiler.Common.Check.bind (checkIrTyM ctx.vcDecls bodyDef.defResultTy) (
+            \_ => Compiler.Common.Check.bind (checkBinderTysWork ctx (8 * irSize bodyDef.defExpr + 64) [bodyDef.defExpr]) (\_ => checkBinderTys ctx decls rest)
           )
     )
 
@@ -200,24 +216,24 @@ irTyArrowArity : IrTy -> Int
 irTyArrowArity (IrTyArrow _ _ cod) = 1 + irTyArrowArity cod
 irTyArrowArity _ = 0
 
-checkDefTy : List IrTyDecl -> String -> Maybe IrTy -> Check Int
+checkDefTy : Family.IrDeclIndex -> String -> Maybe IrTy -> Check Int
 checkDefTy decls _ Nothing = OkC 0
 checkDefTy decls name (Just ty) =
   case checkTyArity decls ty of
     ErrC _ => icInternal "definition `${name}` has an invalid runtime signature"
     OkC n => OkC n
 
-checkBinderTysWork : IrShared -> Int -> List IrTyDecl -> List Ir -> Check Int
-checkBinderTysWork shared fuel decls work =
+checkBinderTysWork : VerifyCtx -> Int -> List Ir -> Check Int
+checkBinderTysWork ctx fuel work =
   if fuel <= 0 then
     icFuel "ir-binder-ty"
   else
     case work of
       [] => OkC 0
-      ir :: rest => Compiler.Common.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
+      ir :: rest => Compiler.Common.Check.bind (checkNodeBinderTys ctx ir) (\_ => checkBinderTysWork ctx (fuel - 1) (append (irChildren ir) rest))
 
-checkNodeBinderTys : IrShared -> List IrTyDecl -> Ir -> Check Int
-checkNodeBinderTys shared decls ir =
+checkNodeBinderTys : VerifyCtx -> Ir -> Check Int
+checkNodeBinderTys ctx ir =
   case ir of
     IrVar b =>
       if b.irBinderErased then
@@ -225,67 +241,67 @@ checkNodeBinderTys shared decls ir =
       else
         case b.irBinderTy of
           Nothing => icInternal "IR variable binder has no runtime type slot"
-          Just ty => checkTyArity decls ty
+          Just ty => checkTyArity ctx.vcDecls ty
     IrGlobal _ => OkC 0
     IrRt _ => OkC 0
     IrInt _ => OkC 0
     IrStr _ => OkC 0
     IrBool _ => OkC 0
     IrFloatLit _ => OkC 0
-    IrCtor@{ family, ctor, tys, args } => checkCtorTys shared decls family ctor tys (listLength args)
-    IrAllocPlaced _ inner => checkNodeBinderTys shared decls inner
-    IrProj@{ resTy, .. } => checkNodeTy decls "projection" resTy
-    IrRecUpd@{ resTy, .. } => checkNodeTy decls "update" resTy
+    IrCtor@{ family, ctor, tys, args } => checkCtorTys ctx family ctor tys (listLength args)
+    IrAllocPlaced _ inner => checkNodeBinderTys ctx inner
+    IrProj@{ resTy, .. } => checkNodeTy ctx.vcDecls "projection" resTy
+    IrRecUpd@{ resTy, .. } => checkNodeTy ctx.vcDecls "update" resTy
     IrRtApp _ _ => OkC 0
     IrCast from to _ =>
-      Compiler.Common.Check.bind (checkNodeTy decls "cast source" from) (\_ => checkNodeTy decls "cast target" to)
-    IrLet bs scrut body => checkBinderTysOf decls bs
+      Compiler.Common.Check.bind (checkNodeTy ctx.vcDecls "cast source" from) (\_ => checkNodeTy ctx.vcDecls "cast target" to)
+    IrLet bs scrut body => checkBinderTysOf ctx.vcDecls bs
     IrLam bs spec _ =>
       if anyErasedBinder bs then
         icInternal "IR lambda carries an erased binder placeholder"
       else
-        Compiler.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" spec.irLamResultTy)
-    IrApp appTy _ _ => checkAppTy decls appTy
+        Compiler.Common.Check.bind (checkBinderTysOf ctx.vcDecls bs) (\_ => checkNodeTy ctx.vcDecls "lambda" spec.irLamResultTy)
+    IrApp appTy _ _ => checkAppTy ctx.vcDecls appTy
     IrIf _ _ _ => OkC 0
     IrCase@{ scrutTy = caseTy, resTy = resultTy, alts, .. } =>
       Compiler.Common.Check.bind
-        (checkNodeTy decls "case scrutinee" caseTy)
-        (\_ => Compiler.Common.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
+        (checkNodeTy ctx.vcDecls "case scrutinee" caseTy)
+        (\_ => Compiler.Common.Check.bind (checkNodeTy ctx.vcDecls "case" resultTy) (\_ => checkAltBinderTys ctx.vcDecls alts))
     IrNatCase@{ zero, succ, catch, .. } =>
       Compiler.Common.Check.bind
-        (checkAltBinderTysM decls zero)
-        (\_ => Compiler.Common.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
+        (checkAltBinderTysM ctx.vcDecls zero)
+        (\_ => Compiler.Common.Check.bind (checkAltBinderTysM ctx.vcDecls succ) (\_ => checkAltBinderTysM ctx.vcDecls catch))
     IrConcatMany _ => OkC 0
 
-checkAppTy : List IrTyDecl -> Maybe (IrTy, IrTy) -> Check Int
+checkAppTy : Family.IrDeclIndex -> Maybe (IrTy, IrTy) -> Check Int
 checkAppTy decls Nothing = icInternal "IR application has an empty runtime type slot"
 checkAppTy decls (Just p) =
   Compiler.Common.Check.bind (checkTyArity decls (firstOf p)) (\_ => checkTyArity decls (secondOf p))
 
-checkCtorTys : IrShared -> List IrTyDecl -> String -> String -> Maybe (List IrTy) -> Int -> Check Int
-checkCtorTys shared decls family ctor tys nargs =
-  Compiler.Common.Check.bind (checkTyArityListM decls tys) (
+checkCtorTys : VerifyCtx -> String -> String -> Maybe (List IrTy) -> Int -> Check Int
+checkCtorTys ctx family ctor tys nargs =
+  Compiler.Common.Check.bind (checkTyArityListM ctx.vcDecls tys) (
       \_ =>
         let
           typeArityOk =
-            case tyDeclArityOf decls family of
+            case tyDeclArityOfIndex ctx.vcDecls family of
               Just n =>
                 case tys of
                   Just ts => listLength ts == n
                   Nothing => True
               Nothing => True
-        in if typeArityOk then checkCtorArity shared family ctor nargs else icInternal "constructor application has the wrong runtime type argument count for `${family}`"
+        in if typeArityOk then checkCtorArity ctx family ctor nargs else icInternal "constructor application has the wrong runtime type argument count for `${family}`"
     )
 
-checkTyArityListM : List IrTyDecl -> Maybe (List IrTy) -> Check Int
+checkTyArityListM : Family.IrDeclIndex -> Maybe (List IrTy) -> Check Int
 checkTyArityListM decls Nothing = OkC 0
 checkTyArityListM decls (Just tys) = checkTyArityList decls tys
 
 -- | 构造子的运行时字段数从**程序级** shared 表取（split 后单元声明表只含本单元，
 --   跨单元构造子在 `decls` 里查不到）。查不到 = IR 引用了未声明的构造子。
-checkCtorArity : IrShared -> String -> String -> Int -> Check Int
-checkCtorArity shared family ctor nargs =
-  case irSharedCtorShapeOf ctor shared.irSharedCtorShapes of
+checkCtorArity : VerifyCtx -> String -> String -> Int -> Check Int
+checkCtorArity ctx family ctor nargs =
+  case Family.irCtorShapeOfIndex ctor ctx.vcCtorShapes of
     Nothing => icInternal "IR references an undeclared constructor: `${ctor}`"
     Just (fam, flags) =>
       if fam == family then
@@ -299,13 +315,13 @@ countKeptFlags : List Bool -> Int
 countKeptFlags [] = 0
 countKeptFlags (k :: rest) = if k then 1 + countKeptFlags rest else countKeptFlags rest
 
-checkIrTyM : List IrTyDecl -> Maybe IrTy -> Check Int
+checkIrTyM : Family.IrDeclIndex -> Maybe IrTy -> Check Int
 checkIrTyM decls Nothing = OkC 0
 checkIrTyM decls (Just ty) = checkTyArity decls ty
 
 -- | 节点自身的类型槽必填：Lowering 与各 pass 都填 `Just`（不可命名时落
 --   `IrTyOpaque`）。空槽意味着某个 pass 又把类型清空了，后端只能按形状猜。
-checkNodeTy : List IrTyDecl -> String -> Maybe IrTy -> Check Int
+checkNodeTy : Family.IrDeclIndex -> String -> Maybe IrTy -> Check Int
 checkNodeTy decls what Nothing = icInternal "IR node `${what}` has an empty runtime type slot"
 checkNodeTy decls what (Just ty) = checkTyArity decls ty
 
@@ -313,7 +329,7 @@ anyErasedBinder : List IrBinder -> Bool
 anyErasedBinder [] = False
 anyErasedBinder (b :: rest) = if b.irBinderErased then True else anyErasedBinder rest
 
-checkBinderTysOf : List IrTyDecl -> List IrBinder -> Check Int
+checkBinderTysOf : Family.IrDeclIndex -> List IrBinder -> Check Int
 checkBinderTysOf decls bs =
   Compiler.Common.Check.bind (checkBinderIds bs) (\_ => checkBinderTysList decls bs)
 
@@ -335,7 +351,7 @@ memBinderId id [] = False
 memBinderId id (b :: rest) =
   if b.irBinderErased then memBinderId id rest else b.irBinderId == id || memBinderId id rest
 
-checkBinderTysList : List IrTyDecl -> List IrBinder -> Check Int
+checkBinderTysList : Family.IrDeclIndex -> List IrBinder -> Check Int
 checkBinderTysList decls [] = OkC 0
 checkBinderTysList decls (b :: rest) =
   if b.irBinderErased then
@@ -347,23 +363,23 @@ checkBinderTysList decls (b :: rest) =
       Nothing => icInternal "runtime binder has no runtime type slot"
       Just ty => Compiler.Common.Check.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
 
-checkAltBinderTys : List IrTyDecl -> List IrAlt -> Check Int
+checkAltBinderTys : Family.IrDeclIndex -> List IrAlt -> Check Int
 checkAltBinderTys decls [] = OkC 0
 checkAltBinderTys decls (alt :: rest) =
   Compiler.Common.Check.bind
     (checkBinderTysOf decls (irAltBindersOf alt))
     (\_ => checkAltBinderTys decls rest)
 
-checkAltBinderTysM : List IrTyDecl -> Maybe IrAlt -> Check Int
+checkAltBinderTysM : Family.IrDeclIndex -> Maybe IrAlt -> Check Int
 checkAltBinderTysM decls Nothing = OkC 0
 checkAltBinderTysM decls (Just alt) = checkBinderTysOf decls (irAltBindersOf alt)
 
-checkTyArity : List IrTyDecl -> IrTy -> Check Int
+checkTyArity : Family.IrDeclIndex -> IrTy -> Check Int
 checkTyArity decls ty = checkTyArityIn decls Nothing ty
 
 -- | `slots` 是「本声明允许的类型参数槽个数」：`Nothing` = 当前位置没有可核对的上界
 --   （签名 / binder 注解里的槽已被 Lowering 替换成实参，残留即为 bug）。
-checkTyArityIn : List IrTyDecl -> Maybe Int -> IrTy -> Check Int
+checkTyArityIn : Family.IrDeclIndex -> Maybe Int -> IrTy -> Check Int
 checkTyArityIn decls slots (IrTyVar i) =
   if i < 0 then
     icInternal "negative runtime type parameter slot"
@@ -382,7 +398,7 @@ checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyArrow _ d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
 checkTyArityIn decls slots (IrTyData fam args) =
-  case tyDeclArityOf decls fam of
+  case tyDeclArityOfIndex decls fam of
     Just n =>
       if listLength args == n then
         checkTyArityListIn decls slots args
@@ -391,10 +407,10 @@ checkTyArityIn decls slots (IrTyData fam args) =
           "binder type annotation has the wrong type argument count for `${fam}` (expected ${strFromInt n}, got ${strFromInt (listLength args)})"
     Nothing => checkTyArityListIn decls slots args
 
-checkTyArityList : List IrTyDecl -> List IrTy -> Check Int
+checkTyArityList : Family.IrDeclIndex -> List IrTy -> Check Int
 checkTyArityList decls tys = checkTyArityListIn decls Nothing tys
 
-checkTyArityListIn : List IrTyDecl -> Maybe Int -> List IrTy -> Check Int
+checkTyArityListIn : Family.IrDeclIndex -> Maybe Int -> List IrTy -> Check Int
 checkTyArityListIn decls slots [] = OkC 0
 checkTyArityListIn decls slots (t :: rest) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots t) (\_ => checkTyArityListIn decls slots rest)
@@ -402,29 +418,32 @@ checkTyArityListIn decls slots (t :: rest) =
 -- | 声明体里的槽必须落在该声明自己的 arity 内（后端把它们渲染成 `'a<i>`，
 --   越界即产物里出现未绑定的类型变量）。
 export validateTyDecls : List IrTyDecl -> Check Int
-validateTyDecls decls = validateTyDeclsGo decls decls
+validateTyDecls decls = validateTyDeclsIn (Family.irDeclIndexOf decls) decls
 
-validateTyDeclsGo : List IrTyDecl -> List IrTyDecl -> Check Int
-validateTyDeclsGo all [] = OkC 0
-validateTyDeclsGo all (d :: rest) =
-  Compiler.Common.Check.bind (checkDeclSlots all d) (\_ => Compiler.Common.Check.bind (checkDeclLayout all d) (\_ => validateTyDeclsGo all rest))
+validateTyDeclsIn : Family.IrDeclIndex -> List IrTyDecl -> Check Int
+validateTyDeclsIn declIdx decls = validateTyDeclsGo declIdx decls
+
+validateTyDeclsGo : Family.IrDeclIndex -> List IrTyDecl -> Check Int
+validateTyDeclsGo declIdx [] = OkC 0
+validateTyDeclsGo declIdx (d :: rest) =
+  Compiler.Common.Check.bind (checkDeclSlots declIdx d) (\_ => Compiler.Common.Check.bind (checkDeclLayout declIdx d) (\_ => validateTyDeclsGo declIdx rest))
 
 -- | 声明的布局输入自洽：record 字段名唯一（布局投影按名字查表，重名会产生歧义），
 --   透明包装链不得形成直接别名环。无法内联的合法积（如递归 record）是显式回退，
 --   不是声明错误。
-checkDeclLayout : List IrTyDecl -> IrTyDecl -> Check Int
-checkDeclLayout all d =
+checkDeclLayout : Family.IrDeclIndex -> IrTyDecl -> Check Int
+checkDeclLayout declIdx d =
   case d of
     IrRecordDecl@{ name, fields, .. } =>
       if recordFieldNamesUnique fields then
-        checkLayoutGeometry all name 0
+        checkLayoutGeometry declIdx name 0
       else
         icInternal "record declaration `${name}` has duplicate runtime field labels"
     IrUnboxedDecl name n _ =>
-      if unboxedAliasCycle all name n
+      if unboxedAliasCycle declIdx name n
       then icInternal "transparent unboxed declaration `${name}` forms an alias cycle"
-      else checkLayoutGeometry all name n
-    IrVariantDecl name n _ => checkLayoutGeometry all name n
+      else checkLayoutGeometry declIdx name n
+    IrVariantDecl name n _ => checkLayoutGeometry declIdx name n
 
 recordFieldNamesUnique : List (Int, String) -> Bool
 recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields NameSet.empty
@@ -439,38 +458,38 @@ recordFieldNamesUniqueGo (p :: rest) seen =
      else
        recordFieldNamesUniqueGo rest (NameSet.insert label seen)
 
-unboxedAliasCycle : List IrTyDecl -> String -> Int -> Bool
-unboxedAliasCycle all name n =
-  case Family.irDeclOf name all of
+unboxedAliasCycle : Family.IrDeclIndex -> String -> Int -> Bool
+unboxedAliasCycle declIdx name n =
+  case Family.irDeclOfIndex name declIdx of
     Just (IrUnboxedDecl _ _ fieldTy) =>
       let
         args = declVarArgs n
-      in unboxedAliasFollow (listLength all + 1) all (NameSet.insert name NameSet.empty) (irTySubstVars args fieldTy)
+      in unboxedAliasFollow (Family.irDeclCount declIdx + 1) declIdx (NameSet.insert name NameSet.empty) (irTySubstVars args fieldTy)
     _ => False
 
-unboxedAliasFollow : Int -> List IrTyDecl -> NameSet.NameSet -> IrTy -> Bool
-unboxedAliasFollow fuel all seen ty =
+unboxedAliasFollow : Int -> Family.IrDeclIndex -> NameSet.NameSet -> IrTy -> Bool
+unboxedAliasFollow fuel declIdx seen ty =
   if fuel <= 0 then
     True
   else
     case ty of
       IrTyData fam args =>
-        case Family.irDeclOf fam all of
+        case Family.irDeclOfIndex fam declIdx of
           Just (IrUnboxedDecl _ _ fieldTy) =>
             if NameSet.member fam seen then
               True
             else
-              unboxedAliasFollow (fuel - 1) all (NameSet.insert fam seen) (irTySubstVars args fieldTy)
+              unboxedAliasFollow (fuel - 1) declIdx (NameSet.insert fam seen) (irTySubstVars args fieldTy)
           _ => False
       _ => False
 
-checkLayoutGeometry : List IrTyDecl -> String -> Int -> Check Int
-checkLayoutGeometry all name n =
+checkLayoutGeometry : Family.IrDeclIndex -> String -> Int -> Check Int
+checkLayoutGeometry declIdx name n =
   let
     args = declVarArgs n
     ty = IrTyData name args
-    elem = Layout.irElemLayoutOfTy all (Just ty)
-    flat = Layout.irFlatLayoutOfTy all (Just ty)
+    elem = Layout.irElemLayoutOfTyIn declIdx (Just ty)
+    flat = Layout.irFlatLayoutOfTyIn declIdx (Just ty)
   in if Layout.irElemWellFormed elem && Layout.irElemWellFormed flat then
        OkC 0
      else
@@ -482,30 +501,27 @@ declVarArgs n = declVarArgsGo 0 n
 declVarArgsGo : Int -> Int -> List IrTy
 declVarArgsGo i n = if i >= n then [] else IrTyVar i :: declVarArgsGo (i + 1) n
 
-checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
-checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors
-checkDeclSlots all (IrRecordDecl@{ name, arity = n, fields, tys }) =
+checkDeclSlots : Family.IrDeclIndex -> IrTyDecl -> Check Int
+checkDeclSlots declIdx (IrVariantDecl name n ctors) = checkDeclCtorSlots declIdx name n ctors
+checkDeclSlots declIdx (IrRecordDecl@{ name, arity = n, fields, tys }) =
   if listLength fields == listLength tys && listLength fields == n then
-    checkTyArityListIn all (Just n) tys
+    checkTyArityListIn declIdx (Just n) tys
   else
     icInternal "record declaration `${name}` has inconsistent layout/arity/type slots"
-checkDeclSlots all (IrUnboxedDecl name n ty) = checkTyArityIn all (Just n) ty
+checkDeclSlots declIdx (IrUnboxedDecl name n ty) = checkTyArityIn declIdx (Just n) ty
 
-checkDeclCtorSlots : List IrTyDecl -> String -> Int -> List (String, List IrTy) -> Check Int
-checkDeclCtorSlots all name n [] = OkC 0
-checkDeclCtorSlots all name n ((ctor, tys) :: rest) =
+checkDeclCtorSlots : Family.IrDeclIndex -> String -> Int -> List (String, List IrTy) -> Check Int
+checkDeclCtorSlots declIdx name n [] = OkC 0
+checkDeclCtorSlots declIdx name n ((ctor, tys) :: rest) =
   Compiler.Common.Check.bind
-    (checkTyArityListIn all (Just n) tys)
-    (\_ => checkDeclCtorSlots all name n rest)
+    (checkTyArityListIn declIdx (Just n) tys)
+    (\_ => checkDeclCtorSlots declIdx name n rest)
 
-tyDeclArityOf : List IrTyDecl -> String -> Maybe Int
-tyDeclArityOf [] fam = Nothing
-tyDeclArityOf ((IrVariantDecl name n ctors) :: rest) fam =
-  if name == fam then Just n else tyDeclArityOf rest fam
-tyDeclArityOf ((IrRecordDecl@{ name, arity = n, fields, tys }) :: rest) fam =
-  if name == fam then Just n else tyDeclArityOf rest fam
-tyDeclArityOf ((IrUnboxedDecl name n ty) :: rest) fam =
-  if name == fam then Just n else tyDeclArityOf rest fam
+tyDeclArityOfIndex : Family.IrDeclIndex -> String -> Maybe Int
+tyDeclArityOfIndex declIdx fam =
+  case Family.irDeclOfIndex fam declIdx of
+    Just d => Just (Family.irDeclArity d)
+    Nothing => Nothing
 
 listLength : List a -> Int
 listLength [] = 0
@@ -537,28 +553,33 @@ checkScopedDefs (d :: rest) =
     Just body =>
       let
         scope = irDefParams d
+        scopeIds = insertScopeIds scope IntSet.empty
       in Compiler.Common.Check.bind
         (checkBinderTypesPresent scope)
         (\_ => Compiler.Common.Check.bind
-          (checkScopedWork (scopedFuelOf body + 1) [(scope, body)])
+          (checkScopedWork (scopedFuelOf body + 1) [(scope, scopeIds, body)])
           (\_ => checkScopedDefs rest))
+
+insertScopeIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
+insertScopeIds [] ids = ids
+insertScopeIds (b :: rest) ids = insertScopeIds rest (IntSet.insert b.irBinderId ids)
 
 scopedFuelOf : Ir -> Int
 scopedFuelOf body = 8 * irSize body + 64
 
-checkScopedWork : Int -> List (List IrBinder, Ir) -> Check Int
+checkScopedWork : Int -> List (List IrBinder, IntSet.IntSet, Ir) -> Check Int
 checkScopedWork fuel work =
   if fuel <= 0 then
     icFuel "ir-scope"
   else
     case work of
       [] => OkC 0
-      (scope, ir) :: rest =>
+      (scope, scopeIds, ir) :: rest =>
         case ir of
           IrVar b =>
             if b.irBinderErased then
               icInternal "erased binder reached runtime IR"
-            else if not (memBinder b scope) then
+            else if not (IntSet.member b.irBinderId scopeIds) then
               icInternal "IR variable references a binder outside its scope"
             else if not (binderHasTy b) then
               icInternal "IR variable has no runtime type slot"
@@ -566,7 +587,7 @@ checkScopedWork fuel work =
               checkScopedWork (fuel - 1) rest
           _ =>
             Compiler.Common.Check.bind (checkNodeSlots ir) (
-              \_ => checkScopedWork (fuel - 1) (append (scopedChildren scope ir) rest)
+              \_ => checkScopedWork (fuel - 1) (append (scopedChildren scope scopeIds ir) rest)
             )
 
 binderHasTy : IrBinder -> Bool
@@ -636,47 +657,51 @@ checkAltMTypesPresent Nothing = OkC 0
 checkAltMTypesPresent (Just alt) = checkBinderTypesPresent (irAltBindersOf alt)
 
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
-scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)
-scopedChildren scope (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, a)) args
-scopedChildren scope (IrAllocPlaced _ inner) = [(scope, inner)]
-scopedChildren scope (IrProj@{ base, family, field, .. }) = [(scope, base)]
-scopedChildren scope (IrRecUpd@{ base, family, fields, .. }) =
-  (scope, base) :: map (\p => (scope, secondOf p)) fields
-scopedChildren scope (IrRtApp sym args) = map (\a => (scope, a)) args
-scopedChildren scope (IrCast cFrom cTo inner) = [(scope, inner)]
-scopedChildren scope (IrLet bs scrut body) = [(scope, scrut), (append bs scope, body)]
-scopedChildren scope (IrLam bs _ body) = [(append bs scope, body)]
-scopedChildren scope (IrApp _ f a) = [(scope, f), (scope, a)]
-scopedChildren scope (IrIf c th el) = [(scope, c), (scope, th), (scope, el)]
-scopedChildren scope (IrCase@{ scrut, alts, .. }) = (scope, scrut) :: altWork scope alts
-scopedChildren scope (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
+-- 作用域同时携带 binder 列表（恢复子作用域）与 id 集合（变量成员判定 O(1)）。
+scopedChildren : List IrBinder -> IntSet.IntSet -> Ir -> List (List IrBinder, IntSet.IntSet, Ir)
+scopedChildren scope scopeIds (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, scopeIds, a)) args
+scopedChildren scope scopeIds (IrAllocPlaced _ inner) = [(scope, scopeIds, inner)]
+scopedChildren scope scopeIds (IrProj@{ base, family, field, .. }) = [(scope, scopeIds, base)]
+scopedChildren scope scopeIds (IrRecUpd@{ base, family, fields, .. }) =
+  (scope, scopeIds, base) :: map (\p => (scope, scopeIds, secondOf p)) fields
+scopedChildren scope scopeIds (IrRtApp sym args) = map (\a => (scope, scopeIds, a)) args
+scopedChildren scope scopeIds (IrCast cFrom cTo inner) = [(scope, scopeIds, inner)]
+scopedChildren scope scopeIds (IrLet bs scrut body) =
+  let
+    scope2 = append bs scope
+    scopeIds2 = insertScopeIds bs scopeIds
+  in [(scope, scopeIds, scrut), (scope2, scopeIds2, body)]
+scopedChildren scope scopeIds (IrLam bs _ body) =
+  let
+    scope2 = append bs scope
+    scopeIds2 = insertScopeIds bs scopeIds
+  in [(scope2, scopeIds2, body)]
+scopedChildren scope scopeIds (IrApp _ f a) = [(scope, scopeIds, f), (scope, scopeIds, a)]
+scopedChildren scope scopeIds (IrIf c th el) = [(scope, scopeIds, c), (scope, scopeIds, th), (scope, scopeIds, el)]
+scopedChildren scope scopeIds (IrCase@{ scrut, alts, .. }) = (scope, scopeIds, scrut) :: altWork scope scopeIds alts
+scopedChildren scope scopeIds (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
   append
-    [(scope, scrut)]
-    (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)
-scopedChildren scope (IrConcatMany parts) = map (\a => (scope, a)) parts
-scopedChildren scope (IrVar b) = []
-scopedChildren scope (IrGlobal name) = []
-scopedChildren scope (IrRt sym) = []
-scopedChildren scope (IrInt n) = []
-scopedChildren scope (IrStr s) = []
-scopedChildren scope (IrBool b) = []
-scopedChildren scope (IrFloatLit raw) = []
+    [(scope, scopeIds, scrut)]
+    (append (altWork scope scopeIds (maybeAlts zero)) $ append (altWork scope scopeIds (maybeAlts succ)) $ altWork scope scopeIds $ maybeAlts catch)
+scopedChildren scope scopeIds (IrConcatMany parts) = map (\a => (scope, scopeIds, a)) parts
+scopedChildren scope scopeIds (IrVar b) = []
+scopedChildren scope scopeIds (IrGlobal name) = []
+scopedChildren scope scopeIds (IrRt sym) = []
+scopedChildren scope scopeIds (IrInt n) = []
+scopedChildren scope scopeIds (IrStr s) = []
+scopedChildren scope scopeIds (IrBool b) = []
+scopedChildren scope scopeIds (IrFloatLit raw) = []
 
 maybeAlts : Maybe IrAlt -> List IrAlt
 maybeAlts Nothing = []
 maybeAlts (Just alt) = [alt]
 
-altWork : List IrBinder -> List IrAlt -> List (List IrBinder, Ir)
-altWork scope [] = []
-altWork scope (alt :: rest) =
-  (append (irAltBindersOf alt) scope, irAltBodyOf alt) :: altWork scope rest
-
-memBinder : IrBinder -> List IrBinder -> Bool
-memBinder b [] = False
-memBinder b (x :: rest) = if sameBinder b x then True else memBinder b rest
-
-sameBinder : IrBinder -> IrBinder -> Bool
-sameBinder = sameBinderId
+altWork : List IrBinder -> IntSet.IntSet -> List IrAlt -> List (List IrBinder, IntSet.IntSet, Ir)
+altWork scope scopeIds [] = []
+altWork scope scopeIds (alt :: rest) =
+  let
+    bs = irAltBindersOf alt
+  in (append bs scope, insertScopeIds bs scopeIds, irAltBodyOf alt) :: altWork scope scopeIds rest
 
 
 -- ---------------------------------------------------------------
@@ -684,17 +709,20 @@ sameBinder = sameBinderId
 -- ---------------------------------------------------------------
 export validateAllocationPlan : List IrTyDecl -> List IrDef -> Check Int
 validateAllocationPlan decls defs =
-  Compiler.Common.Check.bind (checkAllocDefs decls defs) (\_ => checkDestCallSiteDefs defs)
+  let
+    declIdx = Family.irDeclIndexOf decls
+    sizedDefs = map (\d => (d, 64 + 8 * irSize (irDefBodyParts d).defExpr)) defs
+  in Compiler.Common.Check.bind (checkAllocDefs declIdx sizedDefs) (\_ => checkDestCallSiteDefs sizedDefs)
 
-checkAllocDefs : List IrTyDecl -> List IrDef -> Check Int
+checkAllocDefs : Family.IrDeclIndex -> List (IrDef, Int) -> Check Int
 checkAllocDefs _ [] = OkC 0
-checkAllocDefs decls (d :: rest) =
+checkAllocDefs declIdx ((d, fuel) :: rest) =
   let body = (irDefBodyParts d).defExpr in
   Compiler.Common.Check.bind
-    (checkAllocExpr decls [] (64 + 8 * irSize body) body)
-    (\_ => checkAllocDefs decls rest)
+    (checkAllocExpr declIdx [] fuel body)
+    (\_ => checkAllocDefs declIdx rest)
 
-checkAllocExpr : List IrTyDecl -> List Int -> Int -> Ir -> Check Int
+checkAllocExpr : Family.IrDeclIndex -> List Int -> Int -> Ir -> Check Int
 checkAllocExpr decls scopes fuel ir =
   if fuel <= 0 then
     icInternal "allocation plan validation fuel exhausted"
@@ -703,24 +731,24 @@ checkAllocExpr decls scopes fuel ir =
       IrAllocPlaced place inner =>
         case inner of
           IrCtor@{ family, ctor, args, .. } =>
-            if not (Alloc.irCtorAllocates decls family ctor) then
+            if not (Alloc.irCtorAllocatesIn decls family ctor) then
               icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
             else
-              Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (fuel - 1) args)
+              Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocList decls scopes (fuel - 1) args)
           IrLam bs _ body =>
             if not (Alloc.irLamAllocatesEnv bs body) then
               icInternal "allocation fact wraps a non-allocating lambda"
             else
-              Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocExpr decls [] (fuel - 1) body)
+              Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocExpr decls [] (fuel - 1) body)
           _ =>
             if Alloc.irRuntimeAllocOp inner then
               case place of
                 IrAllocStack => icInternal "runtime allocation cannot use stack placement"
-                _ => Compiler.Common.Check.bind (checkPlace decls scopes place) (\_ => checkAllocList decls scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
+                _ => Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocList decls scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
             else
               icInternal "allocation fact does not wrap an allocating operation"
       IrCtor@{ family, ctor, args, .. } =>
-        if Alloc.irCtorAllocates decls family ctor then
+        if Alloc.irCtorAllocatesIn decls family ctor then
           icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
         else
           checkAllocList decls scopes (fuel - 1) args
@@ -758,7 +786,7 @@ checkAllocExpr decls scopes fuel ir =
       _ =>
         checkAllocList decls scopes (fuel - 1) (irChildren ir)
 
-checkAllocList : List IrTyDecl -> List Int -> Int -> List Ir -> Check Int
+checkAllocList : Family.IrDeclIndex -> List Int -> Int -> List Ir -> Check Int
 checkAllocList _ _ _ [] = OkC 0
 checkAllocList decls scopes fuel (x :: rest) =
   if fuel <= 0 then
@@ -768,8 +796,8 @@ checkAllocList decls scopes fuel (x :: rest) =
       (checkAllocExpr decls scopes (fuel - 1) x)
       (\_ => checkAllocList decls scopes (fuel - 1) rest)
 
-checkPlace : List IrTyDecl -> List Int -> IrAllocPlace -> Check Int
-checkPlace decls scopes place =
+checkPlace : List Int -> IrAllocPlace -> Check Int
+checkPlace scopes place =
   case place of
     IrAllocStack => OkC 0
     IrAllocRegion sid =>
@@ -804,19 +832,20 @@ runtimeArityOfAllocDef tbl name =
     Just d => length (runtimeBindersOfAlloc (irDefParams d))
     Nothing => -1
 
-checkDestCallSiteDefs : List IrDef -> Check Int
-checkDestCallSiteDefs defs =
+checkDestCallSiteDefs : List (IrDef, Int) -> Check Int
+checkDestCallSiteDefs sizedDefs =
   let
+    defs = map firstOf sizedDefs
     destDefs = Alloc.destinationDefNameSet defs
     tbl = defTblOfAlloc defs
-  in checkDestCallSiteDefsGo destDefs tbl defs
+  in checkDestCallSiteDefsGo destDefs tbl sizedDefs
 
-checkDestCallSiteDefsGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrDef -> Check Int
+checkDestCallSiteDefsGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (IrDef, Int) -> Check Int
 checkDestCallSiteDefsGo _ _ [] = OkC 0
-checkDestCallSiteDefsGo destDefs tbl (d :: rest) =
+checkDestCallSiteDefsGo destDefs tbl ((d, fuel) :: rest) =
   let body = (irDefBodyParts d).defExpr in
   Compiler.Common.Check.bind
-    (checkDestCallSites destDefs tbl (64 + 8 * irSize body) False body)
+    (checkDestCallSites destDefs tbl fuel False body)
     (\_ => checkDestCallSiteDefsGo destDefs tbl rest)
 
 checkDestCallSites : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Int -> Bool -> Ir -> Check Int

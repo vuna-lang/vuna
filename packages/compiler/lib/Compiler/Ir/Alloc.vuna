@@ -57,19 +57,29 @@ export irCtorAllocates : List IrTyDecl -> String -> String -> Bool
 irCtorAllocates decls family ctor =
   case Family.irDeclOf family decls of
     Nothing => False
-    Just (IrRecordDecl@{ .. }) => True
-    Just (IrUnboxedDecl _ _ _) => False
-    Just (IrVariantDecl _ _ ctors) =>
-      if Family.irCtorsAllNullary ctors then
-        False
-      else
-        case Family.irCtorTagIn ctors ctor of
-          Just 0 =>
-            case Family.irCtorArityIn ctors ctor of
-              Just 0 => False
-              _ => True
-          Just _ => True
-          Nothing => True
+    Just d => irCtorAllocatesDecl d ctor
+
+-- | 索引版构造子分配判定：声明已按族名建表，逐节点校验不再扫声明表。
+export irCtorAllocatesIn : Family.IrDeclIndex -> String -> String -> Bool
+irCtorAllocatesIn declIdx family ctor =
+  case Family.irDeclOfIndex family declIdx of
+    Nothing => False
+    Just d => irCtorAllocatesDecl d ctor
+
+irCtorAllocatesDecl : IrTyDecl -> String -> Bool
+irCtorAllocatesDecl (IrRecordDecl@{ .. }) _ = True
+irCtorAllocatesDecl (IrUnboxedDecl _ _ _) _ = False
+irCtorAllocatesDecl (IrVariantDecl _ _ ctors) ctor =
+  if Family.irCtorsAllNullary ctors then
+    False
+  else
+    case Family.irCtorTagIn ctors ctor of
+      Just 0 =>
+        case Family.irCtorArityIn ctors ctor of
+          Just 0 => False
+          _ => True
+      Just _ => True
+      Nothing => True
 
 -- ---------------------------------------------------------------
 -- 字符串与数组运行时构造分配
