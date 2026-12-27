@@ -3,7 +3,7 @@
 -- 或通过领域层定义顺序。`foldl` / `foldr` 遍历元素，不保证顺序。
 
 import Base.Container.Internal.HashMap as HashMap
-import Base.Container.Sequence as Sequence
+import Base.Container.Internal.Sequence as Sequence
 import Base.Data.List as List
 
 export newtype Set a : Type where
@@ -51,13 +51,9 @@ export fromFoldable : Eq a, Hashable a, Foldable t => t a -> Set a
 fromFoldable xs =
   MkSet (HashMap.fromList (fold (\x, acc => (x, MkUnit) :: acc) [] xs))
 
--- | 转为序列（顺序未定义，仅用于遍历/迁移）。
+-- | 转为序列（顺序未定义，仅用于遍历）。
 export toSequence : Set a -> Sequence a
-toSequence (MkSet h) = Sequence.fromList (HashMap.foldr (\p, acc => firstOf p :: acc) [] h)
-
--- | 展开为列表（顺序未定义）。
-export toList : Set a -> List a
-toList (MkSet h) = HashMap.foldr (\p, acc => firstOf p :: acc) [] h
+toSequence (MkSet h) = Sequence.fromListRaw (HashMap.foldr (\p, acc => firstOf p :: acc) [] h)
 
 instance Show a => Show (Set a) where
   show s = "Set " `++` show (List.map (\p => firstOf p) (HashMap.toList (rawSet s)))

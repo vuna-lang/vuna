@@ -3,11 +3,11 @@
 -- flat 元素按布局内联存放在非 GC 的 owned 缓冲区中（缓冲区描述符带精确 pointer map 供
 -- GC 显式扫根）；`push` 原地追加，容量不足时按倍数增长并把内联元素搬到新缓冲区，逻辑
 -- 下标保持不变、旧借用失效（借用规则由借用层执行）。`size` 是已用长度，`clear` 保留
--- 容量。分配与读写要求行里精确的 `st s`；`withMutDynArray` / `withMutDynArrayPure` 通过
--- `withST` / `withSTPure` 绑定全新作用域并在结束时释放底层缓冲区，句柄无法逃逸。
+-- 容量，`freeze` 把已用前缀一次拷贝成不可变 `Array`。分配与读写要求行里精确的 `st s`；
+-- `withMutDynArray` / `withMutDynArrayPure` 通过 `withST` / `withSTPure` 绑定全新作用域并在
+-- 结束时释放底层缓冲区，句柄无法逃逸。
 
 import Base.Effect.St
-import Base.Data.List
 
 -- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`），`s` 运行时擦除。
 export newtype MutDynArray s a : Type where
@@ -57,22 +57,9 @@ clear m =
     _ = @vuna@prim_dynClearSt (raw m)
   in MkUnit
 
--- | 把已用前缀复制成列表（按当前顺序）。
-export toList : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} (List a)
-toList m =
-  let
-    n = size m
-  in toListFrom m 0 (natToInt n) []
-
--- | 内部：`toList` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-toListFrom : {s : Type} -> {a : Type} -> MutDynArray s a -> Int -> Int -> List a ->{st s} (List a)
-toListFrom m i k acc =
-  if k <= 0 then
-    reverse acc
-  else
-    let
-      x = get m (natFromInt i)
-    in toListFrom m (i + 1) (k - 1) (x :: acc)
+-- | 把已用前缀按当前顺序一次拷贝成不可变 `Array` 快照（O(n)）。
+export freeze : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
+freeze m = @vuna@prim_dynToArraySt (raw m)
 
 -- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b

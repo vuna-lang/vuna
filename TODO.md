@@ -17,6 +17,16 @@
   并钉住新锚点后把编译器/Test/应用调用点迁到 `STRef` 并删除桥接、导出表条目与源码里的
   `BOOTSTRAP-TODO`（允许版本：`v0.1.1-alpha.11`；移除条件：新锚点钉住且全仓调用点迁移完成；
   验收：`scripts/gate.sh local` 与 PR 自举链通过，仓库无 `Base.Container.MutRef` 引用）。
+- `Base.Container.Map.toList` 仍保留为旧锚点兼容桥接：编译器 `Core.Term.termEnvToList`
+  在旧锚点下只能用 `Map.toList`，改走 `Map.entries` 折叠会引入额外 Sequence/List 物化；待
+  新锚点钉住后把该调用迁到不额外物化 List 的语义折叠并删除桥接与源码里的 `BOOTSTRAP-TODO`
+  （允许版本：`v0.1.1-alpha.11`；移除条件：新锚点钉住且仓库无 `Map.toList` 引用；验收：
+  `scripts/gate.sh local` 与 PR 自举链通过，`Core.Term` 不再用 `Map.toList`）。
+- `Base.Container.Array` 的 `fromList` / `toList` 仍保留为旧锚点兼容桥接：Test.Session /
+  Test.Engine 仍调用旧锚点提供的数组转换接口，Array 基准也以 `fromList` 为入口；待新锚点钉住后
+  把 Test/bench 迁到 Array 语义构造/快照并删除桥接与源码里的 `BOOTSTRAP-TODO`（允许版本：
+  `v0.1.1-alpha.11`；移除条件：新锚点钉住且仓库无 `Array.fromList` / `Array.toList` 调用；
+  验收：`scripts/gate.sh local` 与 PR 自举链通过，仓库无 `Array.fromList` / `Array.toList` 引用）。
 
 ## v0.1.1-alpha.8
 

@@ -4,13 +4,15 @@
 -- `get` O(1)，`set` / `insertAt` / `removeAt` 返回新数组、O(n) copy-on-write；存储布局与
 -- 底层原语不导出。`map` / `init` 构建期走 `MutDynArray`，收尾经 `dynToArray` 一次拷贝。
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.11): `fromList` / `toList` 仍供旧锚点下的 Test/bench 调用点使用；
+-- 新锚点钉住后迁到语义构造/快照并只保留数组语义操作。
 export import Base.Container.Internal.ArrayOps (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
 import Base.Container.MutDynArray
 import Base.Effect.St
 
--- | 把 `MutDynArray` 的已用前缀复制成不可变数组（单次 O(n) 拷贝）。
-export fromDynArray : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
-fromDynArray m = @vuna@prim_dynToArraySt (MutDynArray.raw m)
+-- | 内部：把 `MutDynArray` 的已用前缀复制成不可变数组（单次 O(n) 拷贝）。
+fromDynArray : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
+fromDynArray m = MutDynArray.freeze m
 
 -- | 对每个元素应用函数，返回新数组（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
 --   构建期是纯函数内部的短生命周期，用 `MutDynArray` 的纯端点：`push` 会被

@@ -1540,7 +1540,7 @@ weakReachFuel fuel comp edges start frontier visited =
         else if NameSet.member n visited then
           weakReachFuel (fuel - 1) comp edges start rest visited
         else
-          weakReachFuel (fuel - 1) comp edges start (Queue.pushAll (weakAdj comp edges n) rest) (NameSet.insert n visited)
+          weakReachFuel (fuel - 1) comp edges start (List.foldl (\q, x => Queue.push x q) rest (weakAdj comp edges n)) (NameSet.insert n visited)
 
 export hasWeakCycle : List String -> List (((String, String), Int), Span) -> (Bool, GiveUp)
 hasWeakCycle comp edges = hasWeakCycleGo comp edges comp
