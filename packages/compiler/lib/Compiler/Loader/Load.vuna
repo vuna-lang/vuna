@@ -499,11 +499,11 @@ renameTypeEntry public e =
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
 exportSelective : ModuleIndex -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
 exportSelective tbl _prefix m base name sp =
-  Compiler.Common.Check.bind (exportsOfIn tbl m) (
-      \es =>
+  Compiler.Common.Check.bind (exportsIndexIn tbl m) (
+      \idx =>
         let
-          values = map (renameExportEntry base) (findExportValues es base)
-          types = map (renameTypeEntry base) (findExportTypes es base)
+          values = map (renameExportEntry base) (findExportValuesIn idx base)
+          types = map (renameTypeEntry base) (findExportTypesIn idx base)
           entries = append values types
         in if isEmptyEntries entries then rnAt1 sp (CannotExportUnknownName name) name else OkC entries
     )
@@ -2132,9 +2132,9 @@ importMacroNames modules imp =
 
 -- | 单个 import 本身带进作用域的公开名（宏模板体引用名判定用）。
 -- 只取被 import 模块的导出表（含它自己的重导出）；普通名字不随 import 传递，闭包会过宽。
-importPublicNames : List Module -> Import -> List String
-importPublicNames modules imp =
-  case findModule modules (importName imp) of
+importPublicNames : ModuleIndex -> Import -> List String
+importPublicNames tbl imp =
+  case lookupModuleIn (importName imp) tbl of
     Nothing => []
     Just m => map exportEntryPublic (moduleExportsOf m)
 
@@ -2148,7 +2148,7 @@ unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet
   Compiler.Common.Check.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
-          used = NameSet.member (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
+          used = NameSet.member (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstanceIn tbl imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames tbl imp)
         in Compiler.Common.Check.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
@@ -2233,6 +2233,12 @@ anyNameIn s (n :: rest) = if NameSet.member n s then True else anyNameIn s rest
 moduleDeclaresInstance : List Module -> Import -> Bool
 moduleDeclaresInstance modules imp =
   case findModule modules (importName imp) of
+    Nothing => False
+    Just m => m.moduleHasInstances
+
+moduleDeclaresInstanceIn : ModuleIndex -> Import -> Bool
+moduleDeclaresInstanceIn tbl imp =
+  case lookupModuleIn (importName imp) tbl of
     Nothing => False
     Just m => m.moduleHasInstances
 
