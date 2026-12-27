@@ -26,7 +26,7 @@ bench/programs/
 | t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                                                           |
 | t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_payload`                                                                     |
 | t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `classes` `class_hkt` `class_num` `class_hasfield`                                                                                                                                         |
-| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                                                                                  |
+| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn` `mut_point_update`                                                                                                                                               |
 | t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip`                                                                                                                                                     |
 
 ## 机制覆盖矩阵
@@ -67,6 +67,7 @@ bench/programs/
 | t9   | 开行结构泛型字段访问                    | `class_hasfield`                             |
 | t10  | `MutRef`                                | `micro_mut_ref`                              |
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                    |
+| t10  | `Mut` owned 内联字段原地更新            | `mut_point_update`                           |
 | t12  | Clock 宿主效应                          | `host_clock`                                 |
 | t12  | Env 宿主效应                            | `host_env`                                   |
 | t12  | Fs 读写 / 删除                          | `fs_roundtrip`                               |
