@@ -3713,44 +3713,66 @@ restoreSlotScope : FGen -> SlotScopeMark -> FGen
 restoreSlotScope st m =
   { st | fgFrame = trimFrame m.ssmSlots st.fgFrame, fgSlots = m.ssmBinders }
 
--- | 含栈 `MutDynArray` 分配的 `st` 作用域：进入时保存局部 region 检查点，退出时恢复。
---   作用域体按非尾位置生成，避免尾调用跳过 leave；结果先落到槽里，leave 不触发 GC。
-genRegionScope : Int -> FGen -> Ir -> NRes (List Instr, FGen)
-genRegionScope fuel st body =
+-- | `st` 作用域的运行时边界：进入时保存 owned 容器作用域链头（非空时按需同时保存
+--   局部 region 检查点），退出时先释放本层 owned 容器句柄/数据块，再按需恢复 region。
+--   作用域体按非尾位置生成，结果先落到槽里，退出路径不触发 GC。
+genRegionScope : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
+genRegionScope fuel st withRegion body =
   let
-    ckP = freshSlotCls NClsPtr st
+    ockP = freshSlotCls NClsPtr st
+    ock = firstOf ockP
+    st1 = secondOf ockP
+    ckP = freshSlotCls NClsPtr st1
     ck = firstOf ckP
-    st1 = secondOf ckP
-    resP = freshSlotCls NClsPtr st1
+    st2 = secondOf ckP
+    resP = freshSlotCls NClsPtr st2
     res = firstOf resP
-    st2 = secondOf resP
-  in nbind (genExprAt fuel st2 False body) (
+    st3 = secondOf resP
+  in nbind (genExprAt fuel st3 False body) (
       \q =>
         let
-          st3 = secondOf q
-          lP = freshLabel st3
+          st4 = secondOf q
+          lP = freshLabel st4
           lDone = firstOf lP
+          enterRegion : List Instr
+          enterRegion =
+            if withRegion then
+              append [ICall (nativeRtLabel "st_region_enter")] (storeSlot ck)
+            else
+              []
           enterPart : List Instr
           enterPart =
-            [
-              (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
-              (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
-              (IOp (IMov (OpMem (slotMem res)) (OpImm 0)))
-            ]
+            append
+              [(IOp (IMov (OpMem (slotMem res)) (OpImm 0)))]
+              (append
+                [ICall (nativeRtLabel "owned_scope_enter")]
+                (append (storeSlot ock) enterRegion)
+              )
+          leaveRegion : List Instr
+          leaveRegion =
+            if withRegion then
+              [
+                (IOp (IMov (OpReg Rdi) (OpMem (slotMem ck)))),
+                (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
+                (IOp (ICmp (OpReg Rdi) (OpReg R10))),
+                (IOp (IJcc "je" lDone)),
+                ICall (nativeRtLabel "st_region_leave"),
+                (IOp (ILabel lDone))
+              ]
+            else
+              []
           leavePart : List Instr
           leavePart =
-            [
-              (IOp (IMov (OpReg Rdi) (OpMem (slotMem ck)))),
-              (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
-              (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
-              (IOp (ICmp (OpReg Rdi) (OpReg R10))),
-              (IOp (IJcc "je" lDone)),
-              ICall (nativeRtLabel "st_region_leave"),
-              (IOp (ILabel lDone))
-            ]
+            append
+              [
+                (IOp (IMov (OpReg Rdi) (OpMem (slotMem ock)))),
+                ICall (nativeRtLabel "owned_scope_leave")
+              ]
+              leaveRegion
           tailPart = append (storeSlot res) (append leavePart (loadSlot res))
           ins : List Instr
-          ins = append enterPart (append (storeSlot ck) (append (firstOf q) tailPart))
+          ins = append enterPart (append (firstOf q) tailPart)
         in NOk (ins, secondOf lP)
     )
 
@@ -3901,15 +3923,14 @@ genExprCore fuel st isTail ir =
         let
           mark = markSlotScope st
           heapMode = heapActive st
-          hasStack = StRegion.irHasStackAlloc body && not heapMode
           hasRegion = (Alloc.irHasRegionAlloc body || Alloc.irMentionsAnyDef st.fgDestSet body) && not heapMode
           needsRegion = (StRegion.irHasStackDyn body || hasRegion) && not heapMode
-          bodySt = if hasStack || hasRegion then { st | fgStackScopeDepth = st.fgStackScopeDepth + 1 } else st
+          bodySt = if heapMode then st else { st | fgStackScopeDepth = st.fgStackScopeDepth + 1 }
           genBody =
-            if needsRegion then
-              genRegionScope (fuel - 1) bodySt body
-            else
+            if heapMode then
               genExprAt (fuel - 1) bodySt isTail body
+            else
+              genRegionScope (fuel - 1) bodySt needsRegion body
         in nbind genBody (
             \q =>
               let
@@ -5861,7 +5882,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 10"
+    keyVersion = "native-unit-codegen 11"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)

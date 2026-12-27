@@ -1711,6 +1711,10 @@ floatDef (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guar
 
 floatIr : Ir -> Ir
 floatIr (IrApp ty f a) = floatApp ty (floatIr f) (floatIr a)
+-- `@ir@st@scope` 是作用域生命周期边界：作用域体内严格上下文里的 let 不能外提到边界外，
+-- 否则容器分配/释放或 region 分配会被移出作用域。
+floatIr (IrRtApp (RtM RtIrStScope) [sid, body]) =
+  IrRtApp (RtM RtIrStScope) [sid, floatIr body]
 floatIr (IrRtApp sym args) = floatRtApp sym (map floatIr args)
 floatIr (IrLet bs scrut body) = IrLet bs (floatIr scrut) (floatIr body)
 floatIr (IrIf c t e) = IrIf (floatIr c) (floatIr t) (floatIr e)

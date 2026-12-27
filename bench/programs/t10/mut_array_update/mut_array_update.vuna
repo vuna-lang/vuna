@@ -1,0 +1,37 @@
+-- MutArray 定长内联数组原地读写：同一块内联缓冲区上逐项 get +1 / set，最后汇总。
+
+import Base.Effect.St
+import Base.Container.MutArray as MutArray
+
+size : Int
+size = 256
+
+bumpLoop : {s : Type} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Unit
+bumpLoop xs i k =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      pos = natFromInt (bitAnd i (size - 1))
+      v = MutArray.get xs pos
+      _ = MutArray.set xs pos (v + 1)
+    in bumpLoop xs (i + 1) (k - 1)
+
+sumSlots : {s : Type} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Int
+sumSlots xs i n =
+  if i >= n then
+    0
+  else
+    let
+      v = MutArray.get xs (natFromInt i)
+    in v + sumSlots xs (i + 1) n
+
+main : Int
+main =
+  MutArray.withMutArrayPure (natFromInt size) 0 (
+      \xs =>
+        let
+          _ = bumpLoop xs 0 200000
+          total = sumSlots xs 0 256
+        in total
+    )

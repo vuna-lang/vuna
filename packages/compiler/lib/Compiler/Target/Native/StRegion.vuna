@@ -4,12 +4,11 @@
 --   * `expandScopeWrappers` 把 `st` 作用域包装函数（`withST` / `withSTPure` 等
 --     只做 `@ir@st@scope` 转发的单参定义）在调用点展开，保留作用域标记并把
 --     作用域动作放进调用方，使后续内联 / β 归约能看见真正的分配点；
---   * `planStAllocations` 对局部 `MutRef` / `MutDynArray` 分配做逃逸分析：句柄及其
---     派生别名只流向读 / 写 / 属性查询和不会保存它的已知被调时，把分配改写成
---     `@ir@st@mrefNew` / `@ir@st@dynNew`；递归定义里只改写分配作用域不跨同一递归
---     SCC 调用的分配点，由 native
---     codegen 落到当前帧的栈槽（`MutDynArray` 带内联栈缓冲，超出后从当前 `st`
---     作用域的局部 region 扩容）；逃逸或无法证明的路径保持原 GC 堆原语，语义不变。
+--   * `planStAllocations` 对局部 `MutRef` 分配做逃逸分析：句柄及其派生别名只流向读 /
+--     写 / 属性查询和不会保存它的已知被调时，把分配改写成 `@ir@st@mrefNew`；递归定义
+--     里只改写分配作用域不跨同一递归 SCC 调用的分配点，由 native codegen 落到当前帧的
+--     栈槽；逃逸或无法证明的路径保持原 GC 堆原语，语义不变。`MutArray` / `MutDynArray` /
+--     `Arena` 的 owned 缓冲区由容器运行时与 `@ir@st@scope` 边界统一管理，不走这里的栈槽改写。
 --
 -- 边界：只 import Base 与 `Compiler.Ir.*`；不定义运行时布局（`Runtime` / `Gc` 拥有）。
 
@@ -463,7 +462,6 @@ allocSiteOf : Ir -> Maybe AllocSite
 allocSiteOf ir =
   case ir of
     IrRtApp (RtC RtPrimMrefNewSt) [init] => Just (StMrefSite init)
-    IrRtApp (RtC RtPrimDynNewSt) [IrInt cap] => Just (StDynSite cap)
     IrApp _ _ _ =>
       let
         p = Analysis.flattenApp ir
@@ -473,10 +471,6 @@ allocSiteOf ir =
           IrRt (RtC RtPrimMrefNewSt) =>
             case args of
               [init] => Just (StMrefSite init)
-              _ => Nothing
-          IrRt (RtC RtPrimDynNewSt) =>
-            case args of
-              [IrInt cap] => Just (StDynSite cap)
               _ => Nothing
           _ => Nothing
     _ => Nothing

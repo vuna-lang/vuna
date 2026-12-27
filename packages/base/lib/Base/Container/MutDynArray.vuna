@@ -1,8 +1,10 @@
--- | 作用域内可变长元素容器：句柄携带作用域参数 `s`，长度在运行时（`Nat` 下标 + 越界 trap）。
+-- | 作用域内可变长容器：句柄携带作用域参数 `s`，长度在运行时（`Nat` 下标 + 越界 trap）。
 --
--- `push` 原地追加，容量不足时按倍数增长；`size` 是已用长度，`clear` 保留容量。
--- 分配与读写要求行里精确的 `st s`；`withMutDynArray` / `withMutDynArrayPure` 通过
--- `withST` / `withSTPure` 绑定全新作用域并在结束时关闭该标签，句柄无法逃逸。
+-- flat 元素按布局内联存放在非 GC 的 owned 缓冲区中（缓冲区描述符带精确 pointer map 供
+-- GC 显式扫根）；`push` 原地追加，容量不足时按倍数增长并把内联元素搬到新缓冲区，逻辑
+-- 下标保持不变、旧借用失效（借用规则由借用层执行）。`size` 是已用长度，`clear` 保留
+-- 容量。分配与读写要求行里精确的 `st s`；`withMutDynArray` / `withMutDynArrayPure` 通过
+-- `withST` / `withSTPure` 绑定全新作用域并在结束时释放底层缓冲区，句柄无法逃逸。
 
 import Base.Effect.St
 import Base.Data.List

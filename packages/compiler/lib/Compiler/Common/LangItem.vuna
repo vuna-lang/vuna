@@ -95,6 +95,20 @@ export data BackendItem(..) : Type where
   LiMutNewName : BackendItem
   -- | 编译器把浅 record 的 `Mut.read` 降成字段读取 + 构造（可与非逃逸投影融合）。
   LiMutReadName : BackendItem
+  -- | 内联容器 / arena 的分配点：按元素 flat 布局生成描述符并分配 owned 缓冲区。
+  LiMutDynNewName : BackendItem
+  LiMutDynNewCapacityName : BackendItem
+  LiMutDynWithName : BackendItem
+  LiMutDynWithPureName : BackendItem
+  LiMutDynWithCapacityPureName : BackendItem
+  LiMutArrayNewName : BackendItem
+  LiMutArrayWithName : BackendItem
+  LiMutArrayWithPureName : BackendItem
+  LiArenaNewName : BackendItem
+  LiArenaNewCapacityName : BackendItem
+  LiArenaWithName : BackendItem
+  LiArenaWithPureName : BackendItem
+  LiArenaWithCapacityPureName : BackendItem
 deriving (Enumerate)
 
 -- | 效应标签与 io 结果族：行标签身份、能力判定与标准效应实现共用。
@@ -208,6 +222,19 @@ backendContractSpec LiListFoldrName = ContractSpec "Base.Data.List" "" "foldr" C
 backendContractSpec LiMutUpdateName = ContractSpec "Base.Container.Mut" "" "update" CkVal
 backendContractSpec LiMutNewName = ContractSpec "Base.Container.Mut" "" "new" CkVal
 backendContractSpec LiMutReadName = ContractSpec "Base.Container.Mut" "" "read" CkVal
+backendContractSpec LiMutDynNewName = ContractSpec "Base.Container.MutDynArray" "" "new" CkVal
+backendContractSpec LiMutDynNewCapacityName = ContractSpec "Base.Container.MutDynArray" "" "newWithCapacity" CkVal
+backendContractSpec LiMutDynWithName = ContractSpec "Base.Container.MutDynArray" "" "withMutDynArray" CkVal
+backendContractSpec LiMutDynWithPureName = ContractSpec "Base.Container.MutDynArray" "" "withMutDynArrayPure" CkVal
+backendContractSpec LiMutDynWithCapacityPureName = ContractSpec "Base.Container.MutDynArray" "" "withMutDynArrayCapacityPure" CkVal
+backendContractSpec LiMutArrayNewName = ContractSpec "Base.Container.MutArray" "" "new" CkVal
+backendContractSpec LiMutArrayWithName = ContractSpec "Base.Container.MutArray" "" "withMutArray" CkVal
+backendContractSpec LiMutArrayWithPureName = ContractSpec "Base.Container.MutArray" "" "withMutArrayPure" CkVal
+backendContractSpec LiArenaNewName = ContractSpec "Base.Container.Arena" "" "new" CkVal
+backendContractSpec LiArenaNewCapacityName = ContractSpec "Base.Container.Arena" "" "newWithCapacity" CkVal
+backendContractSpec LiArenaWithName = ContractSpec "Base.Container.Arena" "" "withArena" CkVal
+backendContractSpec LiArenaWithPureName = ContractSpec "Base.Container.Arena" "" "withArenaPure" CkVal
+backendContractSpec LiArenaWithCapacityPureName = ContractSpec "Base.Container.Arena" "" "withArenaCapacityPure" CkVal
 
 -- | 契约描述（唯一清单，按 EffectItem 穷尽匹配）。
 export effectContractSpec : EffectItem -> ContractSpec
@@ -324,6 +351,19 @@ record BackendNames where
   bnMutUpdateName : String
   bnMutNewName : String
   bnMutReadName : String
+  bnMutDynNewName : String
+  bnMutDynNewCapacityName : String
+  bnMutDynWithName : String
+  bnMutDynWithPureName : String
+  bnMutDynWithCapacityPureName : String
+  bnMutArrayNewName : String
+  bnMutArrayWithName : String
+  bnMutArrayWithPureName : String
+  bnArenaNewName : String
+  bnArenaNewCapacityName : String
+  bnArenaWithName : String
+  bnArenaWithPureName : String
+  bnArenaWithCapacityPureName : String
 
 -- | EffectNames 的字段与 EffectItem 一一对应。
 record EffectNames where
@@ -445,7 +485,20 @@ backendNamesFrom resolve =
       bnListFoldrName = resolve LiListFoldrName,
       bnMutUpdateName = resolve LiMutUpdateName,
       bnMutNewName = resolve LiMutNewName,
-      bnMutReadName = resolve LiMutReadName
+      bnMutReadName = resolve LiMutReadName,
+      bnMutDynNewName = resolve LiMutDynNewName,
+      bnMutDynNewCapacityName = resolve LiMutDynNewCapacityName,
+      bnMutDynWithName = resolve LiMutDynWithName,
+      bnMutDynWithPureName = resolve LiMutDynWithPureName,
+      bnMutDynWithCapacityPureName = resolve LiMutDynWithCapacityPureName,
+      bnMutArrayNewName = resolve LiMutArrayNewName,
+      bnMutArrayWithName = resolve LiMutArrayWithName,
+      bnMutArrayWithPureName = resolve LiMutArrayWithPureName,
+      bnArenaNewName = resolve LiArenaNewName,
+      bnArenaNewCapacityName = resolve LiArenaNewCapacityName,
+      bnArenaWithName = resolve LiArenaWithName,
+      bnArenaWithPureName = resolve LiArenaWithPureName,
+      bnArenaWithCapacityPureName = resolve LiArenaWithCapacityPureName
     }
 
 effectNamesFrom : (EffectItem -> String) -> EffectNames
@@ -579,6 +632,19 @@ backendItemName ln item =
        LiMutUpdateName => bnMutUpdateName names
        LiMutNewName => bnMutNewName names
        LiMutReadName => bnMutReadName names
+       LiMutDynNewName => bnMutDynNewName names
+       LiMutDynNewCapacityName => bnMutDynNewCapacityName names
+       LiMutDynWithName => bnMutDynWithName names
+       LiMutDynWithPureName => bnMutDynWithPureName names
+       LiMutDynWithCapacityPureName => bnMutDynWithCapacityPureName names
+       LiMutArrayNewName => bnMutArrayNewName names
+       LiMutArrayWithName => bnMutArrayWithName names
+       LiMutArrayWithPureName => bnMutArrayWithPureName names
+       LiArenaNewName => bnArenaNewName names
+       LiArenaNewCapacityName => bnArenaNewCapacityName names
+       LiArenaWithName => bnArenaWithName names
+       LiArenaWithPureName => bnArenaWithPureName names
+       LiArenaWithCapacityPureName => bnArenaWithCapacityPureName names
 
 -- | EffectItem → 已解析的 canonical 名字（穷尽匹配）。
 export effectItemName : LangNames -> EffectItem -> String

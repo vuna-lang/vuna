@@ -1099,6 +1099,9 @@ effIntrinsics =
     Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
+    -- 内联容器的布局版分配：cap + 元素描述符 / 定长填充分配（n + 初值 + 元素描述符）。
+    Intrinsic RtPrimDynNewLayout (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynNewLayoutFill (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynGetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IVar "a") }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynSetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynPushSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
@@ -1383,6 +1386,45 @@ mutNewName ln = backendItemName ln LiMutNewName
 -- | `Mut.read` 的 canonical 名（Lowering 对浅 record 物化做字段读取 + 构造融合）。
 export mutReadName : LangNames -> String
 mutReadName ln = backendItemName ln LiMutReadName
+
+export mutDynNewName : LangNames -> String
+mutDynNewName ln = backendItemName ln LiMutDynNewName
+
+export mutDynNewCapacityName : LangNames -> String
+mutDynNewCapacityName ln = backendItemName ln LiMutDynNewCapacityName
+
+export mutDynWithName : LangNames -> String
+mutDynWithName ln = backendItemName ln LiMutDynWithName
+
+export mutDynWithPureName : LangNames -> String
+mutDynWithPureName ln = backendItemName ln LiMutDynWithPureName
+
+export mutDynWithCapacityPureName : LangNames -> String
+mutDynWithCapacityPureName ln = backendItemName ln LiMutDynWithCapacityPureName
+
+export mutArrayNewName : LangNames -> String
+mutArrayNewName ln = backendItemName ln LiMutArrayNewName
+
+export mutArrayWithName : LangNames -> String
+mutArrayWithName ln = backendItemName ln LiMutArrayWithName
+
+export mutArrayWithPureName : LangNames -> String
+mutArrayWithPureName ln = backendItemName ln LiMutArrayWithPureName
+
+export arenaNewName : LangNames -> String
+arenaNewName ln = backendItemName ln LiArenaNewName
+
+export arenaNewCapacityName : LangNames -> String
+arenaNewCapacityName ln = backendItemName ln LiArenaNewCapacityName
+
+export arenaWithName : LangNames -> String
+arenaWithName ln = backendItemName ln LiArenaWithName
+
+export arenaWithPureName : LangNames -> String
+arenaWithPureName ln = backendItemName ln LiArenaWithPureName
+
+export arenaWithCapacityPureName : LangNames -> String
+arenaWithCapacityPureName ln = backendItemName ln LiArenaWithCapacityPureName
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

@@ -28,8 +28,12 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
 - 内联容器：`Array` / `MutArray` / `MutDynArray` 对 flat 元素内联存储；需要共享/稳定地址/
   递归边界时显式使用 `Ref`。动态数组扩容搬移内联元素，元素借用失效；逻辑下标稳定。
+  `MutArray s a` / `MutDynArray s a` 用作用域 `s` 绑定生命周期，缓冲区是独立 owned block，
+  按元素布局描述符（含扁平 pointer map）由 GC 显式扫根；`MutDynArray` 扩容分配新 owned
+  缓冲区、按 stride 搬移并释放旧块，旧元素借用失效而逻辑下标不变。
 - 递归结构：非 GC 路径使用 typed arena + 稳定 `NodeId`（节点内联在槽中，递归引用存索引）；
-  `Ref` 只承担受管共享不可变间接，不用于深改目标。
+  `Arena s a` 以 flat 槽内联存储节点，`NodeId a` 用节点类型约束异类 id 混用，扩容移动
+  槽内容但索引保持稳定；`Ref` 只承担受管共享不可变间接，不用于深改目标。
 
 ## 非 GC 边界
 
@@ -38,9 +42,10 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - GC/region 管理：`Ref` 目标及共享不可变纯值。`Mut`/内联容器中的 `Ref` 指针字段外壳仍可不走
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。当前 native 实现把
   嵌套 flat record / sum、标量 / 指针字与纯枚举的 `Mut` 放进独立 owned block 分配区，布局
-  描述符树驱动 boxed ⇄ inline 转换，活跃 block 链表用根 pointer map 作为 GC 根来源扫描；
-  非逃逸 `Mut.read` record 投影融合为字段读取，泛型函数值或递归/fallback 布局仍回退旧
-  boxed 克隆。
+  描述符树驱动 boxed ⇄ inline 转换；内联 `MutArray` / `MutDynArray` 与 `Arena` 的句柄和
+  数据缓冲区同样走 owned block，数组数据块的 `block_kind=1` 描述符带元素 stride 与 pointer
+  map，活跃 block 链表按布局树显式扫描 GC 根。非逃逸 `Mut.read` record 投影融合为字段读取，
+  泛型函数值或递归/fallback 布局仍回退旧 boxed 克隆；容器泛型/未知元素回退到保守 word 槽。
 - 指针字段只能替换，不能透过 `Ref` 深改目标；覆盖 `Ref` 字段按写屏障处理旧引用。
 - freeze 首版允许在边界做一次布局物化以保持当前单字值 ABI；每次 `update`/字段修改零分配。
 

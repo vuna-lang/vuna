@@ -1,0 +1,74 @@
+-- | 作用域内定长可变数组：flat 元素内联存放在非 GC 的 owned 缓冲区中，下标越界 trap。
+--
+-- 句柄携带作用域参数 `s`，长度固定；`get` / `set` 原地读写，`toList` 在边界按元素布局
+-- 物化为结构 List（flat record / sum 元素在边界物化一次）。具体元素布局的 `new` 与
+-- `withMutArray*` 由编译器按 flat 布局生成描述符；旧锚点或泛型回退路径保留普通箱化元素
+-- 的等价语义。扩容/借用失效规则不适用于定长数组；`MutDynArray` 负责扩容。
+
+import Base.Data.List
+import Base.Effect.St
+
+-- | 定长容器句柄：运行时表示是隐藏的 `@vuna@MDynArray a`，`s` 运行时擦除。
+export newtype MutArray s a : Type where
+  MutArray : @vuna@MDynArray a -> MutArray s a
+
+raw : {s : Type} -> {a : Type} -> MutArray s a -> @vuna@MDynArray a
+raw (MutArray r) = r
+
+fillNew : {s : Type} -> {a : Type} -> MutArray s a -> a -> Int ->{st s} Unit
+fillNew m x k =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = @vuna@prim_dynPushSt (raw m) x
+    in fillNew m x (k - 1)
+
+-- | 分配长度为 `n` 的定长容器，并逐槽写入初值 `x`。
+export new : {s : Type} -> {a : Type} -> Nat -> a -> () ->{st s} MutArray s a
+new n x () =
+  let
+    m = MutArray (@vuna@prim_dynNewSt (natToInt n))
+    _ = fillNew m x (natToInt n)
+  in m
+
+-- | 按下标读元素；越界是宿主 trap。
+export get : {s : Type} -> {a : Type} -> MutArray s a -> Nat ->{st s} a
+get m i = @vuna@prim_dynGetSt (raw m) (natToInt i)
+
+-- | 按下标原地写元素；越界是宿主 trap。
+export set : {s : Type} -> {a : Type} -> MutArray s a -> Nat -> a ->{st s} Unit
+set m i v =
+  let
+    _ = @vuna@prim_dynSetSt (raw m) (natToInt i) v
+  in MkUnit
+
+-- | 元素个数。
+export size : {s : Type} -> {a : Type} -> MutArray s a ->{st s} Nat
+size m =
+  let
+    n = @vuna@prim_dynLenSt (raw m)
+  in natFromInt n
+
+-- | 把全部元素按顺序复制成列表。
+export toList : {s : Type} -> {a : Type} -> MutArray s a ->{st s} (List a)
+toList m =
+  let
+    n = size m
+  in toListFrom m 0 (natToInt n) []
+
+toListFrom : {s : Type} -> {a : Type} -> MutArray s a -> Int -> Int -> List a ->{st s} (List a)
+toListFrom m i k acc =
+  if k <= 0 then
+    reverse acc
+  else
+    let
+      x = get m (natFromInt i)
+    in toListFrom m (i + 1) (k - 1) (x :: acc)
+
+-- | 引入一个定长容器的作用域：结束时释放底层缓冲区。
+export withMutArray : {a : Type} -> {b : Type} -> Nat -> a -> ({s : Type} -> MutArray s a ->{st s | r} b) ->{ | r} b
+withMutArray n x body = withST (\_ => body (new n x ()))
+
+export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> ({s : Type} -> MutArray s a ->{st s} b) -> b
+withMutArrayPure n x body = withSTPure (\_ => body (new n x ()))
