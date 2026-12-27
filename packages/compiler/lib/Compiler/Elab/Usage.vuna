@@ -18,6 +18,7 @@ import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Common.ErrorCatalog
+import Compiler.Common.Intrinsics
 import Compiler.Elab.Meta
 import Compiler.Elab.Types
 import Compiler.Common.ErrorCatalog.Usage
@@ -172,10 +173,41 @@ checkAltBindersGo ec sp (b :: rest) us =
         (\_ => checkAltBindersGo ec2 sp rest more)
 
 -- ---------------------------------------------------------------
+-- 借用变量别名表（相对当前 binder 深度）：`(别名下标, 根下标)`
+-- ---------------------------------------------------------------
+aliasRootOf : List (Int, Int) -> Int -> Int
+aliasRootOf [] i = i
+aliasRootOf ((a, r) :: rest) i = if a == i then r else aliasRootOf rest i
+
+shiftAliasPair : Int -> (Int, Int) -> (Int, Int)
+shiftAliasPair n p = (firstOf p + n, secondOf p + n)
+
+shiftAliases : List (Int, Int) -> List (Int, Int)
+shiftAliases ps = map (shiftAliasPair 1) ps
+
+shiftAliasesBy : Int -> List (Int, Int) -> List (Int, Int)
+shiftAliasesBy n ps = map (shiftAliasPair n) ps
+
+aliasesWithBinder : List (Int, Int) -> Maybe Int -> List (Int, Int)
+aliasesWithBinder aliases argRoot =
+  let shifted = shiftAliases aliases
+  in case argRoot of
+       Nothing => shifted
+       Just r => (0, r + 1) :: shifted
+
+aliasTargetOf : List (Int, Int) -> Term -> Maybe Int
+aliasTargetOf aliases t =
+  case t of
+    TVar _ i _sp => Just (aliasRootOf aliases i)
+    TProj@{ base, .. } => aliasTargetOf aliases base
+    TProjAt base _offset _fieldTy => aliasTargetOf aliases base
+    _ => Nothing
+
+-- ---------------------------------------------------------------
 -- 项遍历（显式线程 `Ec`：使用点登记进 `ecUseSpans`，诊断就地取用）
 -- ---------------------------------------------------------------
-checkTerm : Ec -> Span -> List (String, Rig) -> Term -> Check (List Rig, Ec)
-checkTerm ec sp env t =
+checkTerm : Ec -> Span -> List (String, Rig) -> List (Int, Int) -> Term -> Check (List Rig, Ec)
+checkTerm ec sp env aliases t =
   case t of
     TVar name i usp =>
       let
@@ -196,66 +228,191 @@ checkTerm ec sp env t =
           else
             ec
         env2 = (::) (name, rig) env
+        aliases2 = shiftAliases aliases
       in Compiler.Common.Check.step
-        (checkTerm ecW sp env2 body)
+        (checkTerm ecW sp env2 aliases2 body)
         (\u => \ec2 => Compiler.Common.Check.step (checkLamBinder ec2 bsp mEdit name rig u) (\rest => \ec3 => OkC (rest, ec3)))
-    TApp@{ fn = f, arg = a, rig, span = _sp } =>
-      Compiler.Common.Check.step
-        (checkTerm ec sp env f)
-        (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Compiler.Common.Check.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
-    TCon _c args => checkArgs ec sp env args
-    TProj@{ base, ctor = _c, tele = _tele, idx = _i, fieldCount = _fi } => checkTerm ec sp env base
-    TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkTerm ec sp env base) (\_ => checkTerm ec sp env offset)
+    TApp@{ fn = f, arg = a, rig, span = _appSp } =>
+      Compiler.Common.Check.bind (checkBorrowOwnerUse ec sp aliases t) (
+          \_ =>
+            case f of
+              TLam@{ name = lname, rig = lrig, span = lbinderSp, body = lbody, .. } =>
+                let
+                  bsp = resolvedBinderSpan lbinderSp sp
+                  mEdit = binderEditSpan lname lbinderSp
+                  ecW =
+                    if not (isInternalBinderName lname) && shadowedByRuntime lname env then
+                      warnAt1 ec bsp (ShadowedBinder lname) lname
+                    else
+                      ec
+                  env2 = (::) (lname, lrig) env
+                  aliases2 = aliasesWithBinder aliases (aliasTargetOf aliases a)
+                in Compiler.Common.Check.step
+                     (checkTerm ecW sp env2 aliases2 lbody)
+                     (\u => \ec2 => Compiler.Common.Check.step (checkLamBinder ec2 bsp mEdit lname lrig u) (
+                         \rest => \ec3 =>
+                           if isRigZero rig then
+                             OkC (rest, ec3)
+                           else
+                             Compiler.Common.Check.step
+                               (checkTerm ec3 sp env aliases a)
+                               (\ua => \ec4 => OkC (uAdd rest (uScale rig ua), ec4))
+                     ))
+              _ =>
+                Compiler.Common.Check.step
+                  (checkTerm ec sp env aliases f)
+                  (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Compiler.Common.Check.step (checkTerm ec1 sp env aliases a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
+        )
+    TCon _c args => checkArgs ec sp env aliases args
+    TProj@{ base, ctor = _c, tele = _tele, idx = _i, fieldCount = _fi } => checkTerm ec sp env aliases base
+    TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkTerm ec sp env aliases base) (\_ => checkTerm ec sp env aliases offset)
     TRecUpd@{ base, ctor = _c, tele, idxs = _idxs, body } =>
-      Compiler.Common.Check.step
-        (checkTerm ec sp env base)
-        (\ub => \ec1 => Compiler.Common.Check.step (checkTerm ec1 sp (append (reverse tele) env) body) (\ua => \ec2 => Compiler.Common.Check.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
+      let
+        bodyAliases = shiftAliasesBy (natToInt (length tele)) aliases
+      in Compiler.Common.Check.step
+        (checkTerm ec sp env aliases base)
+        (\ub => \ec1 => Compiler.Common.Check.step (checkTerm ec1 sp (append (reverse tele) env) bodyAliases body) (\ua => \ec2 => Compiler.Common.Check.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
     TCase scrut alts =>
       Compiler.Common.Check.step
-        (checkTerm ec sp env scrut)
-        (\us => \ec1 => Compiler.Common.Check.step (checkAlts ec1 sp env alts) (\ua => \ec2 => OkC (uAdd us ua, ec2)))
+        (checkTerm ec sp env aliases scrut)
+        (\us => \ec1 => Compiler.Common.Check.step (checkAlts ec1 sp env aliases alts) (\ua => \ec2 => OkC (uAdd us ua, ec2)))
     TIf c th el =>
       Compiler.Common.Check.step
-        (checkTerm ec sp env c)
-        (\uc => \ec1 => Compiler.Common.Check.step (checkTerm ec1 sp env th) (\ut => \ec2 => Compiler.Common.Check.step (checkTerm ec2 sp env el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
+        (checkTerm ec sp env aliases c)
+        (\uc => \ec1 => Compiler.Common.Check.step (checkTerm ec1 sp env aliases th) (\ut => \ec2 => Compiler.Common.Check.step (checkTerm ec2 sp env aliases el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
     TInt _n => OkC (uZeroOf (natToInt (length env)), ec)
     TNat _n => OkC (uZeroOf (natToInt (length env)), ec)
     TStr _s => OkC (uZeroOf (natToInt (length env)), ec)
     TFloat _raw => OkC (uZeroOf (natToInt (length env)), ec)
     TBool _b => OkC (uZeroOf (natToInt (length env)), ec)
 
-checkArgs : Ec -> Span -> List (String, Rig) -> List (Term, Rig) -> Check (List Rig, Ec)
-checkArgs ec sp env args = checkArgsGo ec sp env args $ uZeroOf $ natToInt $ length env
+-- ---------------------------------------------------------------
+-- 借用作用域的 owner 使用禁令（词法作用域版，不引入 NLL）
+-- ---------------------------------------------------------------
+flattenUsageApp : Term -> (Term, List (Term, Rig))
+flattenUsageApp t = flattenUsageAppGo t []
 
-checkArgsGo : Ec -> Span -> List (String, Rig) -> List (Term, Rig) -> List Rig -> Check (List Rig, Ec)
-checkArgsGo ec sp env [] acc = OkC (acc, ec)
-checkArgsGo ec sp env ((arg, rig) :: rest) acc =
+flattenUsageAppGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
+flattenUsageAppGo (TApp@{ fn = f, arg = a, rig, span = _sp }) acc =
+  flattenUsageAppGo f ((a, rig) :: acc)
+flattenUsageAppGo t acc = (t, acc)
+
+isRuntimeUsageArg : (Term, Rig) -> Bool
+isRuntimeUsageArg p = not (rigIsErased (secondOf p))
+
+-- | `withBorrow` / `inout`（owner 型借用）与容器元素 `withBorrowAt` / `inoutAt`
+-- 的回调期间禁止再引用原 owner 变量、其 `let` 别名或字段投影（move / freeze /
+-- 覆盖 / 扩容 / 清空都在此拒绝）。
+borrowOwnerCheckCall : Ec -> Term -> Maybe (Term, Term)
+borrowOwnerCheckCall ec t =
+  let ln = ecLangOf ec
+  in case flattenUsageApp t of
+       (TGlobal g, args) =>
+         let rargs = map firstOf (filter isRuntimeUsageArg args)
+         in if g == borrowWithName ln || g == borrowInoutName ln then
+              case rargs of
+                [owner, body] => Just (owner, body)
+                _ => Nothing
+            else if g == mutArrayWithBorrowAtName ln || g == mutArrayInoutAtName ln || g == mutDynWithBorrowAtName ln || g == mutDynInoutAtName ln || g == arenaWithBorrowAtName ln || g == arenaInoutAtName ln then
+              case rargs of
+                [owner, _index, body] => Just (owner, body)
+                _ => Nothing
+            else
+              Nothing
+       _ => Nothing
+
+borrowOwnerDisplayName : Term -> String
+borrowOwnerDisplayName t =
+  case t of
+    TVar name _ _sp => name
+    TProj@{ base, .. } => borrowOwnerDisplayName base
+    TProjAt base _ _ => borrowOwnerDisplayName base
+    _ => "owner"
+
+-- 回调体（省略 λ 外层深度）里是否引用了与 owner 同根的变量。
+termReferencesAliasRoot : List (Int, Int) -> Int -> Int -> Term -> Bool
+termReferencesAliasRoot aliases target depth t =
+  case t of
+    TVar _ i _sp => if i < depth then False else aliasRootOf aliases (i - depth) == target
+    TGlobal _g => False
+    TType _l => False
+    TMeta _m => False
+    TInt _n => False
+    TNat _n => False
+    TStr _s => False
+    TBool _b => False
+    TFloat _raw => False
+    TPi@{ .. } => False
+    TLam@{ body = b, .. } => termReferencesAliasRoot aliases target (depth + 1) b
+    TApp@{ fn = f, arg = a, rig, .. } =>
+      termReferencesAliasRoot aliases target depth f || (if isRigZero rig then False else termReferencesAliasRoot aliases target depth a)
+    TCon _c args => termReferencesAliasRootArgs aliases target depth args
+    TProj@{ base = b, .. } => termReferencesAliasRoot aliases target depth b
+    TProjAt b off _ty => termReferencesAliasRoot aliases target depth b || termReferencesAliasRoot aliases target depth off
+    TRecUpd@{ base = b, tele = tele, body = body, .. } =>
+      termReferencesAliasRoot aliases target depth b || termReferencesAliasRoot aliases target (depth + natToInt (length tele)) body
+    TCase scrut alts =>
+      termReferencesAliasRoot aliases target depth scrut || termReferencesAliasRootAlts aliases target depth alts
+    TIf c th el =>
+      termReferencesAliasRoot aliases target depth c || termReferencesAliasRoot aliases target depth th || termReferencesAliasRoot aliases target depth el
+
+termReferencesAliasRootArgs : List (Int, Int) -> Int -> Int -> List (Term, Rig) -> Bool
+termReferencesAliasRootArgs _ _ _ [] = False
+termReferencesAliasRootArgs aliases target depth ((a, rig) :: rest) =
+  (if isRigZero rig then False else termReferencesAliasRoot aliases target depth a) || termReferencesAliasRootArgs aliases target depth rest
+
+termReferencesAliasRootAlts : List (Int, Int) -> Int -> Int -> List CaseAlt -> Bool
+termReferencesAliasRootAlts _ _ _ [] = False
+termReferencesAliasRootAlts aliases target depth ((CaseAlt _ binders body) :: rest) =
+  termReferencesAliasRoot aliases target (depth + natToInt (length binders)) body || termReferencesAliasRootAlts aliases target depth rest
+
+checkBorrowOwnerUse : Ec -> Span -> List (Int, Int) -> Term -> Check Int
+checkBorrowOwnerUse ec sp aliases t =
+  case borrowOwnerCheckCall ec t of
+    Nothing => OkC 0
+    Just pair =>
+      case aliasTargetOf aliases (firstOf pair) of
+        Nothing => OkC 0
+        Just ownerRoot =>
+          let name = borrowOwnerDisplayName (firstOf pair)
+          in if termReferencesAliasRoot aliases ownerRoot 0 (secondOf pair) then
+               tcErr1 sp (BorrowOwnerUsed name) name
+             else
+               OkC 0
+
+checkArgs : Ec -> Span -> List (String, Rig) -> List (Int, Int) -> List (Term, Rig) -> Check (List Rig, Ec)
+checkArgs ec sp env aliases args = checkArgsGo ec sp env aliases args $ uZeroOf $ natToInt $ length env
+
+checkArgsGo : Ec -> Span -> List (String, Rig) -> List (Int, Int) -> List (Term, Rig) -> List Rig -> Check (List Rig, Ec)
+checkArgsGo ec sp env aliases [] acc = OkC (acc, ec)
+checkArgsGo ec sp env aliases ((arg, rig) :: rest) acc =
   if isRigZero rig then
-    checkArgsGo ec sp env rest acc
+    checkArgsGo ec sp env aliases rest acc
   else
     Compiler.Common.Check.step
-      (checkTerm ec sp env arg)
-      (\ua => \ec1 => checkArgsGo ec1 sp env rest (uAdd acc (uScale rig ua)))
+      (checkTerm ec sp env aliases arg)
+      (\ua => \ec1 => checkArgsGo ec1 sp env aliases rest (uAdd acc (uScale rig ua)))
 
-checkAlts : Ec -> Span -> List (String, Rig) -> List CaseAlt -> Check (List Rig, Ec)
-checkAlts ec sp env alts = checkAltsGo ec sp env alts Nothing
+checkAlts : Ec -> Span -> List (String, Rig) -> List (Int, Int) -> List CaseAlt -> Check (List Rig, Ec)
+checkAlts ec sp env aliases alts = checkAltsGo ec sp env aliases alts Nothing
 
-checkAltsGo : Ec -> Span -> List (String, Rig) -> List CaseAlt -> Maybe (List Rig) -> Check (List Rig, Ec)
-checkAltsGo ec sp env [] acc =
+checkAltsGo : Ec -> Span -> List (String, Rig) -> List (Int, Int) -> List CaseAlt -> Maybe (List Rig) -> Check (List Rig, Ec)
+checkAltsGo ec sp env aliases [] acc =
   case acc of
     Just u => OkC (u, ec)
     Nothing => OkC (uZeroOf (natToInt (length env)), ec)
-checkAltsGo ec sp env ((CaseAlt cname binders body) :: rest) acc =
+checkAltsGo ec sp env aliases ((CaseAlt cname binders body) :: rest) acc =
   let
     env2 = append (reverse (binderPairs binders)) env
+    aliases2 = shiftAliasesBy (natToInt (length binders)) aliases
     _k = natToInt (length binders)
-  in Compiler.Common.Check.step (checkTerm ec sp env2 body) (
+  in Compiler.Common.Check.step (checkTerm ec sp env2 aliases2 body) (
       \u =>
         \ec1 =>
           Compiler.Common.Check.step (checkAltBinders ec1 sp binders u) (
               \outer =>
                 \ec2 =>
-                  checkAltsGo ec2 sp env rest (
+                  checkAltsGo ec2 sp env aliases rest (
                       Just (
                           case acc of
                             Just prev => uJoin prev outer
@@ -280,7 +437,7 @@ checkDefUsage ec msp _name body =
         Just s => s
         Nothing => Span "" 0 0 0 0 0 0
     ec0 = resetUseSpans ec
-  in Compiler.Common.Check.step (checkTerm ec0 sp [] body) (\_rest => \ec1 => OkC ec1)
+  in Compiler.Common.Check.step (checkTerm ec0 sp [] [] body) (\_rest => \ec1 => OkC ec1)
 
 -- ---------------------------------------------------------------
 -- 线性捕获的「立即消费」规则

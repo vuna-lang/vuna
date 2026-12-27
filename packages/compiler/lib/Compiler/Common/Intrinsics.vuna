@@ -1107,6 +1107,8 @@ effIntrinsics =
     Intrinsic RtPrimMutNewOwned (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IArrow@{ name = "meta", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IMut (IVar "a")) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutAlloc (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) OpNone False IRtDirect,
     Intrinsic RtPrimMutRead (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IVar "a") }) }) OpIdentity False IRtDirect,
+    -- 借用只读物化：与 mutRead 同形但不消费 / 释放 owned block。
+    Intrinsic RtPrimMutReadCopy (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IVar "a") }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutPeekWord (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
@@ -1120,6 +1122,9 @@ effIntrinsics =
     Intrinsic RtPrimDynLenSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynClearSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynToArraySt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = (IArray (IVar "a")) }) }) }) OpNone False IRtDirect,
+    -- 元素借用：把内联槽复制进临时 owned block（root 布局描述符）/ 写回并释放临时块。
+    Intrinsic RtPrimDynElemLoad (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynElemStoreFree (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IInt }) }) }) OpNone False IRtDirect,
     Intrinsic RtIoPrint (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IStr, cod = IInt }) OpNone False IRtDirect,
     Intrinsic RtPrimEffEprint (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IStr, cod = IInt }) OpNone False IRtDirect,
     Intrinsic RtIoReadFileRange (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IInt, cod = (IIoResult IStr) }) }) }) OpNone False IRtDirect,
@@ -1437,6 +1442,50 @@ arenaWithPureName ln = backendItemName ln LiArenaWithPureName
 
 export arenaWithCapacityPureName : LangNames -> String
 arenaWithCapacityPureName ln = backendItemName ln LiArenaWithCapacityPureName
+
+-- | `Ref.new` / `Ref.get` 的 canonical 名。
+export refNewName : LangNames -> String
+refNewName ln = backendItemName ln LiRefNewName
+
+export refGetName : LangNames -> String
+refGetName ln = backendItemName ln LiRefGetName
+
+-- | `BorrowMut` 公开类型名（仿射身份判定）。
+export borrowMutTypeName : LangNames -> String
+borrowMutTypeName ln = backendItemName ln LiBorrowMutTypeName
+
+export borrowWithName : LangNames -> String
+borrowWithName ln = backendItemName ln LiBorrowWithName
+
+export borrowInoutName : LangNames -> String
+borrowInoutName ln = backendItemName ln LiBorrowInoutName
+
+export borrowReadName : LangNames -> String
+borrowReadName ln = backendItemName ln LiBorrowReadName
+
+export borrowMutUpdateName : LangNames -> String
+borrowMutUpdateName ln = backendItemName ln LiBorrowMutUpdateName
+
+export borrowedTypeName : LangNames -> String
+borrowedTypeName ln = backendItemName ln LiBorrowedTypeName
+
+export mutArrayWithBorrowAtName : LangNames -> String
+mutArrayWithBorrowAtName ln = backendItemName ln LiMutArrayWithBorrowAtName
+
+export mutArrayInoutAtName : LangNames -> String
+mutArrayInoutAtName ln = backendItemName ln LiMutArrayInoutAtName
+
+export mutDynWithBorrowAtName : LangNames -> String
+mutDynWithBorrowAtName ln = backendItemName ln LiMutDynWithBorrowAtName
+
+export mutDynInoutAtName : LangNames -> String
+mutDynInoutAtName ln = backendItemName ln LiMutDynInoutAtName
+
+export arenaWithBorrowAtName : LangNames -> String
+arenaWithBorrowAtName ln = backendItemName ln LiArenaWithBorrowAtName
+
+export arenaInoutAtName : LangNames -> String
+arenaInoutAtName ln = backendItemName ln LiArenaInoutAtName
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

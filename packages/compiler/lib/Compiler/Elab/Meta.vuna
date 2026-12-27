@@ -1531,7 +1531,7 @@ dataAffineName : Int -> Ec -> String -> Bool
 dataAffineName fuel ec g =
   if fuel <= 0 then
     False
-  else if g == mutTypeName then
+  else if g == mutTypeName || g == borrowMutTypeName (ecLangOf ec) then
     True
   else
     case dtDataLookupEc ec g of
@@ -1600,7 +1600,7 @@ ctorAffineName fuel ec c =
 
 affineHeadAllowed : Ec -> String -> Bool
 affineHeadAllowed ec g =
-  g == mutTypeName || dataAffineName 64 ec g || dataLinearName ec g
+  g == mutTypeName || g == borrowMutTypeName (ecLangOf ec) || dataAffineName 64 ec g || dataLinearName ec g
 
 -- | 非仿射类型构造子带仿射实参（`List (Mut a)`）：返回该构造子名。
 export affineContainmentOf : Ec -> Value -> Maybe String

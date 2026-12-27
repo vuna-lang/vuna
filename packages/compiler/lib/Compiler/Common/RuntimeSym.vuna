@@ -97,6 +97,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimMutNewOwned : IrRtContractSym
   RtPrimMutAlloc : IrRtContractSym
   RtPrimMutRead : IrRtContractSym
+  -- | 非消费只读物化（借用视图读）：物化 boxed 值但不释放 / 消费 owned block。
+  RtPrimMutReadCopy : IrRtContractSym
   RtPrimMutPeekWord : IrRtContractSym
   RtPrimMutSetWord : IrRtContractSym
   RtPrimMutDiscard : IrRtContractSym
@@ -109,6 +111,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimDynLenSt : IrRtContractSym
   RtPrimDynClearSt : IrRtContractSym
   RtPrimDynToArraySt : IrRtContractSym
+  RtPrimDynElemLoad : IrRtContractSym
+  RtPrimDynElemStoreFree : IrRtContractSym
   RtIoPrint : IrRtContractSym
   RtPrimEffEprint : IrRtContractSym
   RtIoFileExists : IrRtContractSym
@@ -262,6 +266,7 @@ irRtContractSymText RtPrimMutNew = "@vuna@prim_mutNew"
 irRtContractSymText RtPrimMutNewOwned = "@vuna@prim_mutNewOwned"
 irRtContractSymText RtPrimMutAlloc = "@vuna@prim_mutAlloc"
 irRtContractSymText RtPrimMutRead = "@vuna@prim_mutRead"
+irRtContractSymText RtPrimMutReadCopy = "@vuna@prim_mutReadCopy"
 irRtContractSymText RtPrimMutPeekWord = "@vuna@prim_mutPeekWord"
 irRtContractSymText RtPrimMutSetWord = "@vuna@prim_mutSetWord"
 irRtContractSymText RtPrimMutDiscard = "@vuna@prim_mutDiscard"
@@ -274,6 +279,8 @@ irRtContractSymText RtPrimDynPushSt = "@vuna@prim_dynPushSt"
 irRtContractSymText RtPrimDynLenSt = "@vuna@prim_dynLenSt"
 irRtContractSymText RtPrimDynClearSt = "@vuna@prim_dynClearSt"
 irRtContractSymText RtPrimDynToArraySt = "@vuna@prim_dynToArraySt"
+irRtContractSymText RtPrimDynElemLoad = "@vuna@prim_dynElemLoad"
+irRtContractSymText RtPrimDynElemStoreFree = "@vuna@prim_dynElemStoreFree"
 irRtContractSymText RtIoPrint = "@vuna@io@print"
 irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
 irRtContractSymText RtIoFileExists = "@vuna@io@fileExists"
@@ -427,6 +434,7 @@ irRtContractSymPure RtPrimMutNew = True
 irRtContractSymPure RtPrimMutNewOwned = True
 irRtContractSymPure RtPrimMutAlloc = True
 irRtContractSymPure RtPrimMutRead = True
+irRtContractSymPure RtPrimMutReadCopy = True
 irRtContractSymPure RtPrimMutPeekWord = True
 irRtContractSymPure RtPrimMutSetWord = True
 irRtContractSymPure RtPrimMutDiscard = True
@@ -439,6 +447,8 @@ irRtContractSymPure RtPrimDynPushSt = False
 irRtContractSymPure RtPrimDynLenSt = False
 irRtContractSymPure RtPrimDynClearSt = False
 irRtContractSymPure RtPrimDynToArraySt = False
+irRtContractSymPure RtPrimDynElemLoad = False
+irRtContractSymPure RtPrimDynElemStoreFree = False
 irRtContractSymPure RtIoPrint = False
 irRtContractSymPure RtPrimEffEprint = False
 irRtContractSymPure RtIoFileExists = False
@@ -589,6 +599,7 @@ rtTargetSupportOf RtPrimMutNew = RtSupportAll
 rtTargetSupportOf RtPrimMutNewOwned = RtSupportAll
 rtTargetSupportOf RtPrimMutAlloc = RtSupportAll
 rtTargetSupportOf RtPrimMutRead = RtSupportAll
+rtTargetSupportOf RtPrimMutReadCopy = RtSupportAll
 rtTargetSupportOf RtPrimMutPeekWord = RtSupportAll
 rtTargetSupportOf RtPrimMutSetWord = RtSupportAll
 rtTargetSupportOf RtPrimMutDiscard = RtSupportAll
@@ -601,6 +612,8 @@ rtTargetSupportOf RtPrimDynPushSt = RtSupportAll
 rtTargetSupportOf RtPrimDynLenSt = RtSupportAll
 rtTargetSupportOf RtPrimDynClearSt = RtSupportAll
 rtTargetSupportOf RtPrimDynToArraySt = RtSupportAll
+rtTargetSupportOf RtPrimDynElemLoad = RtSupportAll
+rtTargetSupportOf RtPrimDynElemStoreFree = RtSupportAll
 rtTargetSupportOf RtIoPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll
 rtTargetSupportOf RtIoFileExists = RtSupportAll

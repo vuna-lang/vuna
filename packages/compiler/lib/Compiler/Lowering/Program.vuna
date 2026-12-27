@@ -87,10 +87,42 @@ lowerTermFuel fuel env st binders t =
     icFuel "ir-lower"
   else
     case t of
-      TApp@{ .. } =>
+      TApp@{ fn = f, arg = a, rig = rig, span = sp } =>
         case containerContractCallOf (lwLangOf env) t of
           Just call => lowerContainerContract (fuel - 1) env st binders call
-          Nothing => lowerTermFuelCore fuel env st binders t
+          Nothing =>
+            case borrowScopeCallOf (lwLangOf env) t of
+              Just call =>
+                Compiler.Common.Check.bind (lowerBorrowScope (fuel - 1) env st binders call) (
+                    \mr =>
+                      case mr of
+                        Just res => OkC res
+                        Nothing => lowerTermFuelCore fuel env st binders t
+                  )
+              Nothing =>
+                case containerBorrowCallOf (lwLangOf env) t of
+                  Just call =>
+                    Compiler.Common.Check.bind (lowerContainerBorrowAt (fuel - 1) env st binders call) (
+                        \mr =>
+                          case mr of
+                            Just res => OkC res
+                            Nothing => lowerTermFuelCore fuel env st binders t
+                      )
+                  Nothing =>
+                    case refNewCallOf (lwLangOf env) t of
+                      Just x => lowerRefNew (fuel - 1) env st binders x
+                      Nothing =>
+                        case refGetCallOf (lwLangOf env) t of
+                          Just r => lowerRefGet (fuel - 1) env st binders r
+                          Nothing =>
+                            case borrowReadCallOf (lwLangOf env) t of
+                              Just b => lowerBorrowRead (fuel - 1) env st binders b
+                              Nothing =>
+                                case borrowMutUpdateCallOf (lwLangOf env) t of
+                                  Just p =>
+                                    case p of
+                                      (viewTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders viewTerm fTerm tyTerm
+                                  Nothing => lowerTermFuelCore fuel env st binders t
       _ => lowerTermFuelCore fuel env st binders t
 
 lowerTermFuelCore : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
@@ -1711,6 +1743,333 @@ lowerContainerContract fuel env st binders call =
           )
 
 -- ---------------------------------------------------------------
+-- Ref / Borrow：显式间接与作用域借用
+-- ---------------------------------------------------------------
+record BorrowScopeCall where
+  bscIsMut : Bool
+  bscOwner : Term
+  bscBody : Term
+  bscErased : List Term
+
+record ContainerBorrowCall where
+  cbcIsMut : Bool
+  cbcHandle : Term
+  cbcIndex : Term
+  cbcBody : Term
+  cbcErased : List Term
+
+containerBorrowCallOf : LangNames -> Term -> Maybe ContainerBorrowCall
+containerBorrowCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      let
+        rargs = map firstOf (filter runtimeArg args)
+        erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+        isRead = g == mutArrayWithBorrowAtName ln || g == mutDynWithBorrowAtName ln || g == arenaWithBorrowAtName ln
+        isMut = g == mutArrayInoutAtName ln || g == mutDynInoutAtName ln || g == arenaInoutAtName ln
+      in if isRead || isMut then
+           case rargs of
+             [arr, index, body] => Just (ContainerBorrowCall isMut arr index body erased)
+             _ => Nothing
+         else
+           Nothing
+    _ => Nothing
+
+borrowScopeCallOf : LangNames -> Term -> Maybe BorrowScopeCall
+borrowScopeCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == borrowWithName ln || g == borrowInoutName ln then
+        let
+          rargs = map firstOf (filter runtimeArg args)
+          erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+        in case rargs of
+             [owner, body] => Just (BorrowScopeCall (g == borrowInoutName ln) owner body erased)
+             _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+refNewCallOf : LangNames -> Term -> Maybe Term
+refNewCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == refNewName ln then
+        case map firstOf (filter runtimeArg args) of
+          [x] => Just x
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+refGetCallOf : LangNames -> Term -> Maybe Term
+refGetCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == refGetName ln then
+        case map firstOf (filter runtimeArg args) of
+          [r] => Just r
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+borrowReadCallOf : LangNames -> Term -> Maybe Term
+borrowReadCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == borrowReadName ln then
+        case map firstOf (filter runtimeArg args) of
+          [b] => Just b
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+borrowMutUpdateCallOf : LangNames -> Term -> Maybe (Term, Term, Maybe Term)
+borrowMutUpdateCallOf ln t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == borrowMutUpdateName ln then
+        let
+          rargs = map firstOf (filter runtimeArg args)
+          erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+        in case rargs of
+             [viewTerm, fTerm] => Just (viewTerm, fTerm, nthTermAt 1 erased)
+             _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+lowerRefNew : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerRefNew fuel env st binders xTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders xTerm) (
+        \p => OkC (Synthetic.applyAllIr (IrRt (RtC RtPrimMrefNewSt)) [firstOf p], secondOf p)
+      )
+
+lowerRefGet : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerRefGet fuel env st binders rTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders rTerm) (
+        \p => OkC (Synthetic.applyAllIr (IrRt (RtC RtPrimMrefReadSt)) [firstOf p], secondOf p)
+      )
+
+lowerBorrowRead : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerBorrowRead fuel env st binders bTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders bTerm) (
+        \p => OkC (Synthetic.applyAllIr (IrRt (RtC RtPrimMutReadCopy)) [firstOf p], secondOf p)
+      )
+
+borrowElemTyOf : List IrTyDecl -> LwEnv -> List IrBinder -> IrTy -> List Term -> IrTy
+borrowElemTyOf decls env binders mutTy erased =
+  case mutElemTyOfUnboxed decls mutTy of
+    Just t =>
+      case mutElemTyConcrete (Just t) of
+        Just ok => ok
+        Nothing => borrowElemTyFromErased env binders erased
+    Nothing => borrowElemTyFromErased env binders erased
+
+borrowElemTyFromErased : LwEnv -> List IrBinder -> List Term -> IrTy
+borrowElemTyFromErased env binders erased = firstConcreteTyFromTerms env binders erased
+
+firstConcreteTyFromTerms : LwEnv -> List IrBinder -> List Term -> IrTy
+firstConcreteTyFromTerms env binders [] = IrTyOpaque
+firstConcreteTyFromTerms env binders (tyTerm :: rest) =
+  case mutElemTyConcrete (annotRunTyOf env binders tyTerm) of
+    Just t => t
+    Nothing => firstConcreteTyFromTerms env binders rest
+
+mutElemInfoFromTerms : List IrTyDecl -> LwEnv -> List IrBinder -> List Term -> Maybe (String, IrTy)
+mutElemInfoFromTerms decls env binders [] = Nothing
+mutElemInfoFromTerms decls env binders (tyTerm :: rest) =
+  case mutElemTyConcrete (annotRunTyOf env binders tyTerm) of
+    Nothing => mutElemInfoFromTerms decls env binders rest
+    Just ty =>
+      case mutOwnedLayoutOfElem (Layout.irFlatLayoutOfTy decls (Just ty)) of
+        Just (tree, ptrs) => Just (mutOwnedDescBytes tree ptrs, ty)
+        Nothing => mutElemInfoFromTerms decls env binders rest
+
+mutElemInfoFromErased : LwEnv -> List IrBinder -> List Term -> Check (String, IrTy)
+mutElemInfoFromErased env binders erased =
+  Compiler.Common.Check.bind (mutLayoutDecls env) (
+      \decls =>
+        let picked = mutElemInfoFromTerms decls env binders erased
+            fallbackTy = firstConcreteTyFromTerms env binders erased
+        in OkC
+             (case picked of
+                Just (desc, ty) => (desc, ty)
+                Nothing => (mutOwnedDescBytes MutDescWord [0], fallbackTy))
+    )
+
+lowerContainerBorrowAt : Int -> LwEnv -> LwSt -> List IrBinder -> ContainerBorrowCall -> Check (Maybe (Ir, LwSt))
+lowerContainerBorrowAt fuel env st binders call =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (mutElemInfoFromErased env binders call.cbcErased) (
+        \info =>
+          let desc = firstOf info
+          in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders call.cbcHandle) (
+              \ph =>
+                Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf ph) binders call.cbcIndex) (
+                    \pi =>
+                      let
+                        hIr = firstOf ph
+                        st1 = secondOf ph
+                        idxIr = firstOf pi
+                        st2 = secondOf pi
+                        elemTy = secondOf info
+                        pH = freshIrBinder st2 "__borrowContainer" IrTyOpaque
+                        hB = firstOf pH
+                        st3 = secondOf pH
+                        pIdx = freshIrBinder st3 "__borrowIndex" IrTyInt
+                        idxB = firstOf pIdx
+                        st4 = secondOf pIdx
+                        pTemp = freshIrBinder st4 "__borrowElem" (IrTyRef elemTy)
+                        tempB = firstOf pTemp
+                        st5 = secondOf pTemp
+                        loadCall =
+                          Synthetic.applyAllIr
+                            (IrRt (RtC RtPrimDynElemLoad))
+                            [IrVar hB, IrVar idxB, IrStr desc]
+                        postCall =
+                          if call.cbcIsMut then
+                            Synthetic.applyAllIr
+                              (IrRt (RtC RtPrimDynElemStoreFree))
+                              [IrVar hB, IrVar idxB, IrVar tempB]
+                          else
+                            Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar tempB]
+                      in case mutCallbackParts call.cbcBody of
+                           Just parts =>
+                             Compiler.Common.Check.bind (mutCallbackBinders st5 (firstOf parts) tempB) (
+                                 \pb =>
+                                   let
+                                     lambdaBinders = firstOf pb
+                                     st6 = secondOf pb
+                                     bodyBinders = append lambdaBinders binders
+                                   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st6 bodyBinders (secondOf parts)) (
+                                       \pbody =>
+                                         let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB loadCall postCall (firstOf pbody)
+                                         in OkC (Just (firstOf wrapped, secondOf wrapped))
+                                     )
+                             )
+                           Nothing =>
+                             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st5 binders call.cbcBody) (
+                                 \pf =>
+                                   let
+                                     applied = Synthetic.applyAllIr (firstOf pf) [IrVar tempB]
+                                     wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB loadCall postCall applied
+                                   in OkC (Just (firstOf wrapped, secondOf wrapped))
+                             )
+                    )
+              )
+        )
+
+wrapContainerBorrow : LwSt -> IrBinder -> Ir -> IrBinder -> Ir -> IrBinder -> Ir -> Ir -> Ir -> (Ir, LwSt)
+wrapContainerBorrow stRes hB hIr idxB idxIr tempB loadCall postCall bodyExpr =
+  let
+    pRes = freshIrBinder stRes "__borrowResult" IrTyOpaque
+    resB = firstOf pRes
+    stOut = secondOf pRes
+    result =
+      IrLet
+        [hB]
+        hIr
+        (IrLet
+          [idxB]
+          idxIr
+          (IrLet
+            [tempB]
+            loadCall
+            (IrLet [resB] bodyExpr (IrLet [] postCall (IrVar resB)))))
+  in (result, stOut)
+
+borrowResultIr : LwEnv -> IrTy -> Ir -> Ir -> Check Ir
+borrowResultIr env ownerTy ownerIr resultIr =
+  let family = borrowedTypeName (lwLangOf env)
+  in case NameIndex.lookup family env.lwCtors of
+       Nothing => icInternal "missing Borrowed record constructor"
+       Just (fam, _) =>
+         let runtimeFamily = recordRuntimeFamilyOf env fam
+             ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else family
+         in OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = Just [ownerTy, IrTyOpaque], args = [ownerIr, resultIr] })
+
+lowerBorrowScope : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowScopeCall -> Check (Maybe (Ir, LwSt))
+lowerBorrowScope fuel env st binders call =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (mutLayoutDecls env) (
+        \decls =>
+          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders call.bscOwner) (
+              \po =>
+                let
+                  mIr = firstOf po
+                  st1 = secondOf po
+                  mutTy = maybeOpaqueTy (annotRunTyOf env binders call.bscOwner)
+                  elemTy = borrowElemTyOf decls env binders mutTy call.bscErased
+                  pMB = freshIrBinder st1 "__borrowOwner" mutTy
+                  mB = firstOf pMB
+                  st2 = secondOf pMB
+                in case mutCallbackParts call.bscBody of
+                     Just parts =>
+                       let
+                         pView = freshIrBinder st2 "__borrowView" (IrTyRef elemTy)
+                         viewB = firstOf pView
+                         st3 = secondOf pView
+                       in Compiler.Common.Check.bind (mutCallbackBinders st3 (firstOf parts) viewB) (
+                           \pb =>
+                             let
+                               lambdaBinders = firstOf pb
+                               st4 = secondOf pb
+                               bodyBinders = append lambdaBinders binders
+                             in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st4 bodyBinders (secondOf parts)) (
+                                 \pbody =>
+                                   let
+                                     bodyIr = firstOf pbody
+                                     st5 = secondOf pbody
+                                     pRes = freshIrBinder st5 "__borrowResult" IrTyOpaque
+                                     resB = firstOf pRes
+                                     st6 = secondOf pRes
+                                   in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                                       \pc =>
+                                         OkC
+                                           (Just
+                                             (IrLet
+                                               [mB]
+                                               mIr
+                                               (IrLet
+                                                 [viewB]
+                                                 (IrVar mB)
+                                                 (IrLet [resB] bodyIr pc)), st6))
+                                     )
+                               )
+                         )
+                     Nothing =>
+                       Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st2 binders call.bscBody) (
+                           \pf =>
+                             let
+                               pRes = freshIrBinder (secondOf pf) "__borrowResult" IrTyOpaque
+                               resB = firstOf pRes
+                               st3 = secondOf pRes
+                               applied = Synthetic.applyAllIr (firstOf pf) [IrVar mB]
+                             in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                                 \pc =>
+                                   OkC (Just (IrLet [mB] mIr (IrLet [resB] applied pc), st3))
+                               )
+                         )
+              )
+    )
+
+-- ---------------------------------------------------------------
 -- Mut.new：按元素布局生成 owned inline block 描述符
 -- ---------------------------------------------------------------
 -- | 识别饱和 `Mut.new x` 调用并取出（隐式类型实参 Type 项, 运行时值实参）。
@@ -1934,12 +2293,12 @@ mutElemTyConcrete Nothing = Nothing
 mutElemTyOfUnboxed : List IrTyDecl -> IrTy -> Maybe IrTy
 mutElemTyOfUnboxed decls ty =
   case ty of
-    IrTyRef t => Just t
+    IrTyRef t => mutElemTyConcrete (Just t)
     IrTyData fam args =>
       case lookupUnboxedDecl decls fam of
         Just fieldTy =>
           case irTySubstVars args fieldTy of
-            IrTyRef inner => Just inner
+            IrTyRef inner => mutElemTyConcrete (Just inner)
             _ => Nothing
         Nothing => Nothing
     _ => Nothing
@@ -2390,11 +2749,7 @@ mutLayoutDecls : LwEnv -> Check (List IrTyDecl)
 mutLayoutDecls env =
   Compiler.Common.Check.bind
     (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas)
-    (\baseDecls =>
-      let
-        structNames = structNamesOfProgram env.lwDatas env.lwDefs
-      in OkC (append baseDecls (map structIrDeclOf structNames))
-    )
+    (\baseDecls => OkC (append baseDecls (map structIrDeclOf env.lwStructNames)))
 
 termIsRecUpd : Term -> Bool
 termIsRecUpd (TRecUpd@{ .. }) = True

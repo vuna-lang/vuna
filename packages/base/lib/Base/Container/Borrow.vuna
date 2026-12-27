@@ -1,0 +1,79 @@
+-- | 作用域借用视图：`Borrow s a` 只读共享视图，`BorrowMut s a` 独占可变视图。
+--
+-- `withBorrow` / `inout` 消费一次 `Mut a` owner，在回调内用新鲜作用域 `s` 绑定借用视图，
+-- 回调结束后归还原 owner（`inout` 的原地写入保留在 owner 中）。借用视图带 `s`，因此
+-- 无法逃出回调结果；`BorrowMut s a` 是仿射类型，独占借用不可复制。借用期间 owner 被
+-- `withBorrow` / `inout` 持有，回调内无法 move / freeze / 覆盖 owner。
+--
+-- 新编译器把 `withBorrow` / `inout` 的 owner 块原地借给回调（不分配临时单元），
+-- `Borrow.read` 不消费 owner 地物化只读副本，`BorrowMut.update` 与 `Mut.update` 一样擦除
+-- 更新意图为原地写入；旧锚点走 `@vuna@Cell` 作用域回退路径，语义一致。
+
+import Base.Mut as Mut
+import Base.Effect.St
+
+-- | 作用域内只读借用视图：运行时表示是隐藏的 `@vuna@Cell a`，`s` 运行时擦除。
+export newtype Borrow s a : Type where
+  Borrow : @vuna@Cell a -> Borrow s a
+
+-- | 作用域内独占可变借用视图；仿射类型，不可复制。
+export newtype BorrowMut s a : Type where
+  BorrowMut : @vuna@Cell a -> BorrowMut s a
+
+-- | 借用作用域结束后的归还结果：原 owner 与回调返回值（线性记录，必须恰好解构一次）。
+export linear record Borrowed a b(..) where
+  owner : Mut.Mut a
+  value : b
+
+cellOfBorrow : {s : Type} -> {a : Type} -> Borrow s a -> @vuna@Cell a
+cellOfBorrow (Borrow c) = c
+
+cellOfBorrowMut : {s : Type} -> {a : Type} -> BorrowMut s a -> @vuna@Cell a
+cellOfBorrowMut (BorrowMut c) = c
+
+-- | 内部：由已装箱单元构造借用视图（供内联容器作用域借用回退路径使用）。
+export fromCell : {s : Type} -> {a : Type} -> @vuna@Cell a -> Borrow s a
+fromCell c = Borrow c
+
+export fromCellMut : {s : Type} -> {a : Type} -> @vuna@Cell a -> BorrowMut s a
+fromCellMut c = BorrowMut c
+
+freshCell : {a : Type} -> a -> @vuna@Cell a
+freshCell x = withSTPure (\_ => @vuna@prim_mrefNewSt x)
+
+cellGet : {a : Type} -> @vuna@Cell a -> a
+cellGet c = withSTPure (\_ => @vuna@prim_mrefReadSt c)
+
+cellSet : {a : Type} -> @vuna@Cell a -> a -> Unit
+cellSet c x = withSTPure (\_ => let _ = @vuna@prim_mrefWriteSt c x in MkUnit)
+
+-- | 引入一个只读借用作用域：消费 owner，回调结束后原样归还原 owner。
+export withBorrow : {a : Type} -> {b : Type} -> Mut.Mut a -> ({s : Type} -> Borrow s a -> b) -> Borrowed a b
+withBorrow owner body =
+  let
+    v = Mut.read owner
+    r = body (Borrow (freshCell v))
+  in Borrowed (Mut.new v) r
+
+-- | 引入一个独占借用作用域：消费 owner，回调可原地更新，结束后归还原 owner。
+export inout : {a : Type} -> {b : Type} -> Mut.Mut a -> ({s : Type} -> BorrowMut s a -> b) -> Borrowed a b
+inout owner body =
+  let
+    v = Mut.read owner
+    c = freshCell v
+    r = body (BorrowMut c)
+    v1 = cellGet c
+  in Borrowed (Mut.new v1) r
+
+-- | 在只读借用视图上读出当前值（不消费 owner；旧锚点经单元复制）。
+export read : {s : Type} -> {a : Type} -> Borrow s a -> a
+read b = cellGet (cellOfBorrow b)
+
+-- | 在独占借用视图上原地更新：回调返回结构化更新意图，擦除为原地写入并返回同一视图。
+export update : {s : Type} -> {a : Type} -> BorrowMut s a -> (a -> a) -> BorrowMut s a
+update view f =
+  let
+    c = cellOfBorrowMut view
+    x = cellGet c
+    _ = cellSet c (f x)
+  in BorrowMut c

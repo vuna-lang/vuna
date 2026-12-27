@@ -6,7 +6,7 @@
 -- `empty` / `insert` / `remove` / `size` 上同名，扁平重导出会让使用点产生歧义。
 -- `import Base.Container.Sequence as Sequence` 后同时可用非限定名与 `Sequence.` 限定名。
 -- `HashMap` / `ArrayOps` 是包内 `Internal` 实现；作用域可变单元见 `Base.Effect.St.STRef`，
--- owned 内联可变值见 `Base.Mut`。
+-- owned 内联可变值见 `Base.Mut`；作用域借用与显式间接见 `Base.Container.Borrow` / `Ref`。
 
 export module Prelude
 export module Base.Container.Sequence as Sequence
@@ -14,6 +14,8 @@ export module Base.Container.Stack as Stack
 export module Base.Container.Queue as Queue
 export module Base.Container.Set as Set
 export module Base.Container.Map as Map
+export module Base.Container.Borrow as Borrow
+export module Base.Container.Ref as Ref
 export module Base.Container.Array as Array
 export module Base.Container.MutArray as MutArray
 export module Base.Container.MutDynArray as MutDynArray

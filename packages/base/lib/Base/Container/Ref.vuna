@@ -1,0 +1,24 @@
+-- | 显式共享不可变间接 `Ref a`：指向普通箱化 `a` 的 GC 管理对象；可复制、非空，
+-- 目标不可变，生命周期由 GC/region 管理。
+--
+-- `Ref` 是显式间接边界：内联 `Mut` / 容器布局把它当作指针字，不穿透目标做深改。
+-- 构造器不导出；`new` 分配一次箱化间接，`get` 读出不可变目标（无额外分配）。
+-- 新编译器识别这两个契约并直接降成 GC 单元原语；旧锚点通过现有 `@vuna@Cell`
+-- 作用域原语执行等价语义。
+
+import Base.Effect.St
+
+-- | 共享不可变间接：运行时表示是隐藏的 `@vuna@Cell a`（GC 对象），构造器不导出。
+export newtype Ref a : Type where
+  Ref : @vuna@Cell a -> Ref a
+
+cell : {a : Type} -> Ref a -> @vuna@Cell a
+cell (Ref c) = c
+
+-- | 创建指向 `x` 的共享不可变间接。
+export new : {a : Type} -> a -> Ref a
+new x = withSTPure (\_ => Ref (@vuna@prim_mrefNewSt x))
+
+-- | 读取间接目标（目标不可变，可重复调用）。
+export get : {a : Type} -> Ref a -> a
+get r = withSTPure (\_ => @vuna@prim_mrefReadSt (cell r))
