@@ -65,6 +65,12 @@ discardPoint =
   in case u of
     MkUnit => True
 
+isDroppable : Mut.Mut Point -> Bool
+isDroppable _ = True
+
+dropPoint : Bool
+dropPoint = isDroppable (Mut.new initialPoint)
+
 sumFieldUpdate : Bool
 sumFieldUpdate =
   let
@@ -102,6 +108,7 @@ case_mut_point_e2e () =
     _ = checkCase "set-fields-in-place" setFieldsInPlace "Mut.update rewrites x and y without changing source"
     _ = checkCase "swapped-record-field" swappedRecordField "Mut.update uses canonical record field layout"
     _ = checkCase "discard" discardPoint "Mut.discard returns Unit"
+    _ = checkCase "drop-without-discard" dropPoint "affine Mut value may be dropped"
   in MkUnit
 
 -- | @name mut-choice-e2e
