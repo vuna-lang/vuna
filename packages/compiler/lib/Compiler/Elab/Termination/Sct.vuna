@@ -160,11 +160,9 @@ graphListSubset : List (List ScEdge) -> List (List ScEdge) -> Bool
 graphListSubset [] b = True
 graphListSubset (g :: rest) b = graphListHas g b && graphListSubset rest b
 
-tableAdd : String -> String -> List ScEdge -> SctTable -> (SctTable, Bool)
-tableAdd f g edges table =
-  let
-    ce = canonEdges edges
-  in case tableLookupGraphs f g table of
+tableAddWithCanon : String -> String -> List ScEdge -> List ScEdge -> SctTable -> (SctTable, Bool)
+tableAddWithCanon f g edges ce table =
+  case tableLookupGraphs f g table of
     Nothing => (tableInsertPair f g (SctGraphs [edges] [ce]) table, True)
     Just gs =>
       if graphListHas ce gs.sgCanon then
@@ -173,6 +171,14 @@ tableAdd f g edges table =
         (table, False)
       else
         (tableInsertPair f g (SctGraphs (edges :: gs.sgRaw) (ce :: gs.sgCanon)) table, True)
+
+tableAdd : String -> String -> List ScEdge -> SctTable -> (SctTable, Bool)
+tableAdd f g edges table = tableAddWithCanon f g edges (canonEdges edges) table
+
+-- | `edges` 已知按规范序（`composeEdges` 输出）；只需与旧 `canonEdges` 一样再收敛一次重复边，
+-- 不必重复排序。
+tableAddSorted : String -> String -> List ScEdge -> SctTable -> (SctTable, Bool)
+tableAddSorted f g edges table = tableAddWithCanon f g edges (compactEdges edges) table
 
 -- | 表里的所有 (caller, callee, 图集合) 条目（原始图；顺序由底层哈希枚举决定，确定）。
 tableEntries : SctTable -> List ((String, String), List (List ScEdge))
@@ -217,7 +223,7 @@ closureStepHs f a ((h, bs) :: rest) acc =
 closureStepHsGraphs : String -> String -> List ScEdge -> List (List ScEdge) -> SctTable -> (SctTable, Bool)
 closureStepHsGraphs f h a [] acc = (acc, True)
 closureStepHsGraphs f h a (b :: bs) acc =
-  case tableAdd f h (composeEdges a b) acc of
+  case tableAddSorted f h (composeEdges a b) acc of
     (acc2, True) => closureStepHsGraphs f h a bs acc2
     (acc2, False) => (acc2, False)
 
