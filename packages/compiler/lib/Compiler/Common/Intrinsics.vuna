@@ -1351,6 +1351,10 @@ listFoldlName ln = backendItemName ln LiListFoldlName
 export listFoldrName : LangNames -> String
 listFoldrName ln = backendItemName ln LiListFoldrName
 
+-- | `Mut.update` 的 canonical 名（Lowering 擦除其回调更新意图）。
+export mutUpdateName : LangNames -> String
+mutUpdateName ln = backendItemName ln LiMutUpdateName
+
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String
 dispatchIdIntrinsicName = "effectId"
