@@ -1,4 +1,0 @@
--- | 旧锚点契约桥接：`Mut` 已迁到 `Base.Mut`；本模块只重导出，待新锚点钉住后删除。
--- BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧编译器按 `Base.Container.Mut` 解析 Mut 契约；
--- 新编译器改指向 `Base.Mut`，发布并钉住新锚点后删除本模块与导出表条目。
-export module Base.Mut

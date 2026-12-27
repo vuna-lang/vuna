@@ -1,6 +1,6 @@
 import Base
 import Base.Container.Array
-import Base.Container.Mut as Mut
+import Base.Mut as Mut
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect

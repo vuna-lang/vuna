@@ -1,11 +1,6 @@
--- 不可变 Array 基准（fromList / get / set 返回新数组 / length）。
+-- 不可变 Array 基准（init / get / set 返回新数组 / length）。
 
 import Base.Container.Array as Array
-import Base.Data.List as List
-
--- 尾递归构造 + reverse，避免深栈。
-build : Int -> Int -> List Int -> List Int
-build i k acc = if k <= 0 then List.reverse acc else build (i + 1) (k - 1) (i :: acc)
 
 sumGet : Array Int -> Int -> Int -> Int -> Int
 sumGet a i k acc =
@@ -14,7 +9,6 @@ sumGet a i k acc =
 main : Int
 main =
   let
-    xs = build 0 200000 []
-    a = Array.fromList xs
+    a = Array.init (natFromInt 200000) (\i => natToInt i)
     b = Array.set a 0 7
   in sumGet b 0 (Array.length b) 0 + natToInt (Array.length a)

@@ -22,7 +22,6 @@ import Apps.Tool.SourceScan
 import Apps.Tool.Cli.Args
 import Apps.Cli.Command
 import Apps.Cli.Args
-import Base.Container.MutRef
 import Base.Effect.Process as EffProcess
 import Base.Effect.St
 import Apps.Test.App.Pipeline.Session
@@ -250,7 +249,7 @@ export record Case (s : Type) (..) where
   -- | LPT 的默认权重。
   caseCostHint : Int
   -- | case 的 body：在运行的会话作用域 `s` 里执行。
-  caseBodyOf : VEnv.Env -> MutRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+  caseBodyOf : VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
@@ -261,7 +260,7 @@ export record Case (s : Type) (..) where
   caseManifest : String
 
 -- | 普通 case 构造器。
-export mkCase : {s : Type} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> MutRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit) -> Case s
+export mkCase : {s : Type} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit) -> Case s
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 

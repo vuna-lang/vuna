@@ -16,12 +16,8 @@ modules = [
   "Base.Container.Array",
   "Base.Container.Arena",
   "Base.Container.Map",
-  # BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点 Mut 契约仍按此模块解析；钉新锚点后删除。
-  "Base.Container.Mut",
   "Base.Container.MutArray",
   "Base.Container.MutDynArray",
-  # BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点调用点仍引用 MutRef 旧名；钉新锚点后删除。
-  "Base.Container.MutRef",
   "Base.Container.Queue",
   "Base.Container.Sequence",
   "Base.Container.Set",

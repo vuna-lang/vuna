@@ -346,12 +346,6 @@ checkSuperClasses globals ctx nCtx instName sp args (s :: rest) ec =
 -- 实例落点通过后的正常实例精化（方法检查 + 字典项构造）。
 elabInstanceWithClass : List (String, Term) -> List (Decl, Span) -> DtClass -> InstSigInfo -> Ec -> Expr -> List Decl -> Span -> Check (List (String, Term), Ec)
 elabInstanceWithClass globals allDecls cls info ec0 headExpr methods msp =
-  case firstDuplicateInstanceMethod cls methods of
-    Just (name, dsp) => tcErr1 dsp (InstanceDuplicateMethod name) name
-    Nothing => elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp
-
-elabInstanceWithClassGo : List (String, Term) -> List (Decl, Span) -> DtClass -> InstSigInfo -> Ec -> Expr -> List Decl -> Span -> Check (List (String, Term), Ec)
-elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
   case firstUnknownInstanceMethod cls methods of
     Just n => tcErr1 msp (InstanceUnknownMethod n) n
     Nothing =>
@@ -740,31 +734,15 @@ instTypeTele _ body [] = body
 instTypeTele ln body ((n, k) :: rest) = TPi@{ name = n, implicit = True, rig = Rig0, row = emptyRowTermWith ln, dom = k, cod = instTypeTele ln body rest }
 
 -- 实例里出现 class 没声明的方法 ⇒ 硬错误（不得静默忽略多余方法）。
--- 方法短名的规范形式：同一方法的两种写法（`eq` 与 `==`、`lt` 与 `<` …）视为同名。
--- 库里方法可以是标识符或运算符，deriving/手写实例用哪一种都应命中。
-canonicalMethodShort : String -> String
-canonicalMethodShort name =
-  case baseNameOf name of
-    "eq" => "=="
-    "neq" => "/="
-    "lt" => "<"
-    "le" => "<="
-    "gt" => ">"
-    "ge" => ">="
-    "add" => "+"
-    "sub" => "-"
-    "mul" => "*"
-    "div" => "/"
-    "bind" => ">>="
-    other => other
+-- 方法名只按类声明的规范短名匹配（运算符方法用运算符名，标识符方法用标识符名）。
 
 sameMethodShort : String -> String -> Bool
-sameMethodShort a b = canonicalMethodShort a == canonicalMethodShort b
+sameMethodShort a b = baseNameOf a == baseNameOf b
 
--- | 类方法短名的规范集合（识别 `eq` / `==` 两种写法）。
+-- | 类方法短名集合。
 knownMethodSet : DtClass -> NameSet.NameSet
 knownMethodSet cls =
-  NameSet.fromFoldable (map (\m => canonicalMethodShort (baseNameOf (firstOf m))) cls.dtClassMethods)
+  NameSet.fromFoldable (map (\m => baseNameOf (firstOf m)) cls.dtClassMethods)
 
 export firstUnknownInstanceMethod : DtClass -> List Decl -> Maybe String
 firstUnknownInstanceMethod cls methods =
@@ -775,32 +753,8 @@ firstUnknownInstanceMethodGo known [] = Nothing
 firstUnknownInstanceMethodGo known (d :: rest) =
   case d of
     DFun@{ name = n, pats = _pats, body = _body, ref = _sp } =>
-      if NameSet.member (canonicalMethodShort (baseNameOf n)) known then firstUnknownInstanceMethodGo known rest else Just n
+      if NameSet.member (baseNameOf n) known then firstUnknownInstanceMethodGo known rest else Just n
     _ => firstUnknownInstanceMethodGo known rest
-
--- 同一实例里同一类方法只能声明一次。`eq` / `==` 是同一方法的两种写法：同时出现时
--- 按重复方法报错，而不是把两组子句并成一组（后者会悄悄丢掉一份实现）。
--- 同名重复是合法的多 clause（`fmp g (MkBox2 x) = ...` 后接 `fmp g y = ...`）。
-export firstDuplicateInstanceMethod : DtClass -> List Decl -> Maybe (String, Span)
-firstDuplicateInstanceMethod cls methods =
-  firstDuplicateInstanceMethodGo (knownMethodSet cls) methods NameIndex.empty
-
-firstDuplicateInstanceMethodGo : NameSet.NameSet -> List Decl -> NameIndex.NameIndex String -> Maybe (String, Span)
-firstDuplicateInstanceMethodGo known [] seen = Nothing
-firstDuplicateInstanceMethodGo known (d :: rest) seen =
-  case d of
-    DFun@{ name = n, pats = _pats, body = _body, ref = sp } =>
-      let
-        short = baseNameOf n
-      in if NameSet.member (canonicalMethodShort short) known then
-        let
-          canon = canonicalMethodShort short
-        in case NameIndex.lookup canon seen of
-          Just prev => if prev == short then firstDuplicateInstanceMethodGo known rest seen else Just (canon, nodeRefSpan sp)
-          Nothing => firstDuplicateInstanceMethodGo known rest (NameIndex.insert canon short seen)
-      else
-        firstDuplicateInstanceMethodGo known rest seen
-    _ => firstDuplicateInstanceMethodGo known rest seen
 
 -- 缺方法要在**精化方法体之前**判定：方法体本身可能还有类型错误（例如跨模块 class
 -- 的泛型方法参数被写错类型），先报体错误会把「缺实现」这个更根本的诊断盖掉。

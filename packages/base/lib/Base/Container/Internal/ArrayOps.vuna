@@ -13,6 +13,10 @@ fromList xs = arrayFromList xs
 export toList : Array a -> List a
 toList a = arrayToList a
 
+-- | 从任意可折叠容器按枚举顺序构造数组。
+export fromFoldable : Foldable t => t a -> Array a
+fromFoldable xs = arrayFromList (fold (\x, acc => x :: acc) [] xs)
+
 -- | 数组元素个数（`Nat`）。
 export length : Array a -> Nat
 length a = natFromInt (arrayLength a)

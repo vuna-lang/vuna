@@ -63,11 +63,6 @@ fromFoldable xs =
 export entries : Map k v -> Sequence (k, v)
 entries (MkMap h) = Sequence.fromListRaw (HashMap.toList h)
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点下 Core.Term.termEnvToList 仍走 `Map.toList`；
--- 新锚点钉住后改为不物化 List 的语义折叠并删除本桥接。
--- | 按哈希枚举顺序展开键值列表，不经过 `Sequence`。
-export toList : Map k v -> List (k, v)
-toList (MkMap h) = HashMap.toList h
 
 instance Show k, Show v => Show (Map k v) where
   show m = "Map " `++` show (HashMap.toList (rawMap m))

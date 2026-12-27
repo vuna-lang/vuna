@@ -132,9 +132,9 @@ elabCtor gl famKind fam arity famLin famAffine famLevel ec c =
 export elabCtors : List (String, Term) -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
 elabCtors globals fam arity famLin famAffine famLevel ec ctors =
   let
-    -- 同族构造子共用：`gl` 是 globals + 索引表，`famKind` 是族 kind。
+    -- 同族构造子共用：`gl` 是当前已登记的 globals，`famKind` 是族 kind。
     -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
-    gl = append globals $ termEnvToList $ ecGlobalsTbl ec
+    gl = globals
     famKind =
       case globalLookup fam globals of
         Just k => k

@@ -53,7 +53,6 @@ import Apps.Tool.Changed.Compute
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Case as TChanged
 import Apps.Tool.Changed.Trace as TTrace
-import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
@@ -888,7 +887,7 @@ affectedBy env touchScope c traceMods =
     (casePaths env c)
     traceMods
 
-runNext : {s : Type} -> MutRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runNext : {s : Type} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 runNext sess env opts suite cases =
   let
     jobs = resolveJobs env opts suite
@@ -1032,14 +1031,14 @@ lookupSelectedCase : {s : Type} -> NameIndex.NameIndex (Case s) -> TCase.Case ->
 lookupSelectedCase byName tc = NameIndex.lookup tc.caseName byName
 
 -- | 内部：Driver 选中的 suite case 顺序执行；每条完成时回调 sink。
-runDriverWith : {s : Type} -> MutRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWith : {s : Type} -> STRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
 runDriverWith sess env sink failFast cases =
   let
     tenv = mkDriverEnv env (driverStore env)
   in runDriverWithGo sess env tenv sink failFast cases 1 []
 
 -- | 内部：顺序执行递归体；`failFast` 后剩余 case 记 skip。
-runDriverWithGo : {s : Type} -> MutRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWithGo : {s : Type} -> STRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
 runDriverWithGo _ _ _ _ _ [] _ acc = reverse acc
 runDriverWithGo sess env tenv sink failFast (c :: rest) done acc =
   if failFast && anyFailedResult acc then
@@ -1059,7 +1058,7 @@ anyFailedResult [] = False
 anyFailedResult (r :: rest) = if isFailed r then True else anyFailedResult rest
 
 -- | 内部：执行一个 suite case（含超时预算与重复运行包装）。
-runSuiteCaseWith : {s : Type} -> MutRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TReport.CaseResult
+runSuiteCaseWith : {s : Type} -> STRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TReport.CaseResult
 runSuiteCaseWith sess env tenv c =
   case c.caseState of
     TCase.Broken msg =>
@@ -1122,48 +1121,48 @@ setStdin path argv = argv
 
 -- | 内部：在标准效应行 + 会话作用域 `st s` 里安装 `TestEnv` handler。
 runSuiteBodyWith : {s : Type} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
-runSuiteBodyWith tenv env body = MutRef.withMutRef TBundle.emptyBundle (\ref => runSuiteBodyWithAt ref tenv env body)
+runSuiteBodyWith tenv env body = withSTRef TBundle.emptyBundle (\ref => runSuiteBodyWithAt ref tenv env body)
 
 -- | 内部：`runSuiteBodyWith` 打开 bundle 单元作用域后的 handler 体。
-runSuiteBodyWithAt : {q : Type} -> {s : Type} -> MutRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
+runSuiteBodyWithAt : {q : Type} -> {s : Type} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
 runSuiteBodyWithAt ref tenv env body =
   let
     wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s, st q} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
-        return u -> MutRef.read ref
+        return u -> read ref
         ctl askEnv c -> c tenv
         ctl testEmit kind payload c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (TBundle.addEvent kind payload b)
+            b = read ref
+            written = write ref (TBundle.addEvent kind payload b)
           in c 0
         ctl testCheck e c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (TBundle.addExpectation e b)
+            b = read ref
+            written = write ref (TBundle.addExpectation e b)
           in c 0
         ctl testHardFail f c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (TBundle.addFailure f b)
-          in MutRef.read ref
+            b = read ref
+            written = write ref (TBundle.addFailure f b)
+          in read ref
         ctl testSkip why c ->
           let
-            b = MutRef.read ref
-            _ = MutRef.write ref ({ b | bundleSkip = Just why })
-          in MutRef.read ref
+            b = read ref
+            _ = write ref ({ b | bundleSkip = Just why })
+          in read ref
         ctl testExitCase code c ->
           let
-            b = MutRef.read ref
+            b = read ref
             written =
-              MutRef.write
+              write
                 ref
                 (TBundle.addExpectation
                   (TExpect.expectTrue "exit" False "case exited with code ${strFromInt code}")
                   (TBundle.addEvent "exit" (strFromInt code) b))
-          in MutRef.read ref
+          in read ref
         ctl hostReadFile path c ->
           let
             exists = fileExists path
@@ -1237,11 +1236,11 @@ mkDriverEnv : VEnv.Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : {s : Type} -> MutRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+caseBody : {s : Type} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 caseBody sess env c = c.caseBodyOf env sess
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : {s : Type} -> MutRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+repeatBody : {s : Type} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 repeatBody sess env c =
   let
     durations = runRepeated sess env c env.envRepeat 0 []
@@ -1253,7 +1252,7 @@ repeatBody sess env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : {s : Type} -> MutRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} (List Int)
+runRepeated : {s : Type} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} (List Int)
 runRepeated sess env c fuel i acc =
   if fuel <= 0 then
     (reverse acc)
@@ -1590,7 +1589,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : {s : Type} -> Int -> MutRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchLoop : {s : Type} -> Int -> STRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     rc
@@ -1607,7 +1606,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : {s : Type} -> MutRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchSuite : {s : Type} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 watchSuite sess opts suite =
   let
     rc = runSuiteOnce sess opts suite
@@ -1617,14 +1616,14 @@ watchSuite sess opts suite =
 -- | `vuna test` 的入口：`--audit`、`--watch`、正常跑一次三选一。
 export runSuite : SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process} Int
 runSuite opts suite =
-  MutRef.withMutRef
+  withSTRef
     (sessionNew "")
     (\sess => if opts.suiteAudit then auditSuite opts suite else if opts.suiteWatch then watchSuite sess opts suite else runSuiteOnce sess opts suite)
 
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `VEnv.Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : {s : Type} -> MutRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runSuiteOnce : {s : Type} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
@@ -1658,7 +1657,7 @@ runSuiteOnce sess opts suite =
     buildFp = cacheTagFingerprintEff ()
     buildDir = "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
     -- 每次 run 换一份新会话：单元本身是进程级的（`runSuite` 引入），内容按 run 重置。
-    _ = MutRef.write sess (sessionNew "${tmp}/iface-session")
+    _ = write sess (sessionNew "${tmp}/iface-session")
     discovered0 : List (Case s)
     discovered0 = discoverCases suite
     orphans = familyOrphans suite
