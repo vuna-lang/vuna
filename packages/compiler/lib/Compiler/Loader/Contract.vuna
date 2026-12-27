@@ -70,18 +70,36 @@ rootSegmentOf moduleName =
     at = firstDotAtStr moduleName 0 (strLength moduleName) (0 - 1)
   in if at < 0 then moduleName else strSubstring 0 at moduleName
 
-isInternalFragmentOf : String -> Module -> Bool
-isInternalFragmentOf root m =
+lastSegmentOf : String -> String
+lastSegmentOf name =
+  let
+    n = strLength name
+    at = firstDotAtStr name 0 n (0 - 1)
+  in if at < 0 then name else strSubstring (at + 1) (n - at - 1) name
+
+-- | 只把与公开模块同名（或同名前缀，如 `Array` → `ArrayOps`）的 Internal 片段作为
+-- 缺失公开模块的回退来源；否则同父目录下无关的 Internal 模块（如 `ArrayOps.get`）
+-- 会错误命中其它契约的 `get` 名。
+isInternalFragmentOf : String -> String -> Module -> Bool
+isInternalFragmentOf root leaf m =
   let
     name = moduleNameOf m
     prefix = "${root}.Internal"
-  in name == prefix || startsWith (prefix ++ ".") name
+    inFragment = name == prefix || startsWith (prefix ++ ".") name
+  in if not inFragment then
+       False
+     else if leaf == "" then
+       True
+     else
+       startsWith leaf (lastSegmentOf name)
 
 resolveViaInternalFragments : List Module -> ContractSpec -> Maybe String
 resolveViaInternalFragments modules spec =
   let
-    root = rootSegmentOf (csModule spec)
-    entries = concatMap moduleExportsOf (filter (isInternalFragmentOf root) modules)
+    moduleName = csModule spec
+    root = rootSegmentOf moduleName
+    leaf = if moduleName == root then "" else lastSegmentOf moduleName
+    entries = concatMap moduleExportsOf (filter (isInternalFragmentOf root leaf) modules)
   in resolveFromEntries entries spec ""
 
 resolveFromModuleOrInternal : List Module -> ContractSpec -> String
