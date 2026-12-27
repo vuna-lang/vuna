@@ -94,7 +94,10 @@ export data IrRtContractSym(..) : Type where
   RtPrimMrefReadSt : IrRtContractSym
   RtPrimMrefWriteSt : IrRtContractSym
   RtPrimMutNew : IrRtContractSym
+  RtPrimMutNewOwned : IrRtContractSym
+  RtPrimMutAlloc : IrRtContractSym
   RtPrimMutRead : IrRtContractSym
+  RtPrimMutPeekWord : IrRtContractSym
   RtPrimMutSetWord : IrRtContractSym
   RtPrimMutDiscard : IrRtContractSym
   RtPrimDynNewSt : IrRtContractSym
@@ -254,7 +257,10 @@ irRtContractSymText RtPrimMrefNewSt = "@vuna@prim_mrefNewSt"
 irRtContractSymText RtPrimMrefReadSt = "@vuna@prim_mrefReadSt"
 irRtContractSymText RtPrimMrefWriteSt = "@vuna@prim_mrefWriteSt"
 irRtContractSymText RtPrimMutNew = "@vuna@prim_mutNew"
+irRtContractSymText RtPrimMutNewOwned = "@vuna@prim_mutNewOwned"
+irRtContractSymText RtPrimMutAlloc = "@vuna@prim_mutAlloc"
 irRtContractSymText RtPrimMutRead = "@vuna@prim_mutRead"
+irRtContractSymText RtPrimMutPeekWord = "@vuna@prim_mutPeekWord"
 irRtContractSymText RtPrimMutSetWord = "@vuna@prim_mutSetWord"
 irRtContractSymText RtPrimMutDiscard = "@vuna@prim_mutDiscard"
 irRtContractSymText RtPrimDynNewSt = "@vuna@prim_dynNewSt"
@@ -414,7 +420,10 @@ irRtContractSymPure RtPrimMrefNewSt = False
 irRtContractSymPure RtPrimMrefReadSt = False
 irRtContractSymPure RtPrimMrefWriteSt = False
 irRtContractSymPure RtPrimMutNew = True
+irRtContractSymPure RtPrimMutNewOwned = True
+irRtContractSymPure RtPrimMutAlloc = True
 irRtContractSymPure RtPrimMutRead = True
+irRtContractSymPure RtPrimMutPeekWord = True
 irRtContractSymPure RtPrimMutSetWord = True
 irRtContractSymPure RtPrimMutDiscard = True
 irRtContractSymPure RtPrimDynNewSt = False
@@ -571,7 +580,10 @@ rtTargetSupportOf RtPrimMrefNewSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefReadSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefWriteSt = RtSupportAll
 rtTargetSupportOf RtPrimMutNew = RtSupportAll
+rtTargetSupportOf RtPrimMutNewOwned = RtSupportAll
+rtTargetSupportOf RtPrimMutAlloc = RtSupportAll
 rtTargetSupportOf RtPrimMutRead = RtSupportAll
+rtTargetSupportOf RtPrimMutPeekWord = RtSupportAll
 rtTargetSupportOf RtPrimMutSetWord = RtSupportAll
 rtTargetSupportOf RtPrimMutDiscard = RtSupportAll
 rtTargetSupportOf RtPrimDynNewSt = RtSupportAll

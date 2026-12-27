@@ -91,6 +91,8 @@ export data BackendItem(..) : Type where
   LiListFoldrName : BackendItem
   -- | 编译器把回调更新意图擦除为原地写入的 `Mut.update`。
   LiMutUpdateName : BackendItem
+  -- | 编译器按元素布局把 `Mut.new` 调用点降成 owned inline block。
+  LiMutNewName : BackendItem
 deriving (Enumerate)
 
 -- | 效应标签与 io 结果族：行标签身份、能力判定与标准效应实现共用。
@@ -202,6 +204,7 @@ backendContractSpec LiListMapMaybeName = ContractSpec "Base.Data.List" "" "mapMa
 backendContractSpec LiListFoldlName = ContractSpec "Base.Data.List" "" "foldl" CkVal
 backendContractSpec LiListFoldrName = ContractSpec "Base.Data.List" "" "foldr" CkVal
 backendContractSpec LiMutUpdateName = ContractSpec "Base.Container.Mut" "" "update" CkVal
+backendContractSpec LiMutNewName = ContractSpec "Base.Container.Mut" "" "new" CkVal
 
 -- | 契约描述（唯一清单，按 EffectItem 穷尽匹配）。
 export effectContractSpec : EffectItem -> ContractSpec
@@ -316,6 +319,7 @@ record BackendNames where
   bnListFoldlName : String
   bnListFoldrName : String
   bnMutUpdateName : String
+  bnMutNewName : String
 
 -- | EffectNames 的字段与 EffectItem 一一对应。
 record EffectNames where
@@ -435,7 +439,8 @@ backendNamesFrom resolve =
       bnListMapMaybeName = resolve LiListMapMaybeName,
       bnListFoldlName = resolve LiListFoldlName,
       bnListFoldrName = resolve LiListFoldrName,
-      bnMutUpdateName = resolve LiMutUpdateName
+      bnMutUpdateName = resolve LiMutUpdateName,
+      bnMutNewName = resolve LiMutNewName
     }
 
 effectNamesFrom : (EffectItem -> String) -> EffectNames
@@ -567,6 +572,7 @@ backendItemName ln item =
        LiListFoldlName => bnListFoldlName names
        LiListFoldrName => bnListFoldrName names
        LiMutUpdateName => bnMutUpdateName names
+       LiMutNewName => bnMutNewName names
 
 -- | EffectItem → 已解析的 canonical 名字（穷尽匹配）。
 export effectItemName : LangNames -> EffectItem -> String

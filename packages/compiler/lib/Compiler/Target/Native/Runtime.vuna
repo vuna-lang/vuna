@@ -304,11 +304,25 @@ forwardGraceSlices = 25
 forwardGraceNanos : Int
 forwardGraceNanos = 20000000
 
+-- | owned `Mut` block 分配器状态：独立于 GC 堆的 mmap 区域 + 2 的幂尺寸类空闲链。
+mutArenaPtrLabel : String
+mutArenaPtrLabel = "rt_mut_arena_ptr"
+
+mutArenaEndLabel : String
+mutArenaEndLabel = "rt_mut_arena_end"
+
+mutFreeTableLabel : String
+mutFreeTableLabel = "rt_mut_free_tbl"
+
+-- | owned block 头 magic（位于 payload 前 16 字节，用来区分 owned block 与旧 boxed fallback）。
+mutOwnedMagic : Int
+mutOwnedMagic = 5572452680389182513
+
 -- | `.bss`：bump 堆缓冲 → 堆结束标记 → 堆指针（由 `_start` 初始化）→ 进程入参 → 宿主槽。
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss allocRegionFlagLabel 8 8, NativeBss fiberZeroShadowLabel 64 8, NativeBss fiberStackPoolLabel 8 8, NativeBss fiberHintLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss mutArenaPtrLabel 8 8, NativeBss mutArenaEndLabel 8 8, NativeBss mutFreeTableLabel 256 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss allocRegionFlagLabel 8 8, NativeBss fiberZeroShadowLabel 64 8, NativeBss fiberStackPoolLabel 8 8, NativeBss fiberHintLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -652,7 +666,8 @@ mrefWriteFn =
     0
     [(IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rsi))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpImm 0)))]
 
--- | `@vuna@Mut` 阶段 2 临时表示：克隆原 boxed 对象为 owned mutable 对象。
+-- | 旧 `Mut.new` / 泛型 fallback：克隆原 boxed 对象为 GC 管理的可写对象。新的具体
+--   布局调用点由 Lowering 降成 `mut_new_owned`；函数值 / 多态路径仍走这里。
 mutNewFn : NativeFunc
 mutNewFn =
   rtFunc
@@ -674,26 +689,335 @@ mutNewFn =
       (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2))))
     ]
 
-mutReadFn : NativeFunc
-mutReadFn = rtFunc "mut_read" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi)))]
+-- | owned block 分配：`rdi` = 描述符头地址（`.rodata` 字面量 `.quad len` 头，字段从 +8 起）
+--   → `rax` = payload 指针。block header 32 字节在其前：
+--   `[P-32]=next [P-24]=prev [P-16]=magic [P-8]=descriptor`。
+--   分配走独立 mmap 区域与 2 的幂尺寸类空闲链，不进入 GC 堆、不计 GC 分配；载荷清零。
+mutAllocFn : NativeFunc
+mutAllocFn =
+  rtFunc
+    "mut_alloc"
+    64
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 8)))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))),
+      (IOp (IBinReg "add" Rax (OpImm 32))),
+      (IOp (IMov (OpReg Rdx) (OpImm 64))),
+      (IOp (IBinReg "xor" Rcx (OpReg Rcx))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_class"))),
+      (IOp (ICmp (OpReg Rdx) (OpReg Rax))),
+      (IOp (IJcc "jae" (rawLabel ".Lmut_alloc_class_done"))),
+      (IOp (IBinReg "shl" Rdx (OpImm 1))),
+      (IOp (IBinReg "add" Rcx (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lmut_alloc_class"))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_class_done"))),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rcx))),
+      (IOp (ILea R8 mutFreeTableLabel)),
+      (IOp (IMov (OpReg R9) (OpReg Rcx))),
+      (IOp (IBinReg "shl" R9 (OpImm 3))),
+      (IOp (IBinReg "add" R8 (OpReg R9))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 0)))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_alloc_bump"))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRax 0)))),
+      (IOp (IMov (OpMem (PtrRef PR8 0)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lmut_alloc_init"))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_bump"))),
+      (IOp (IMov (OpReg Rax) (OpRip mutArenaPtrLabel))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_alloc_new_chunk"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "add" R10 (OpReg Rax))),
+      (IOp (ICmp (OpReg R10) (OpRip mutArenaEndLabel))),
+      (IOp (IJcc "jbe" (rawLabel ".Lmut_alloc_have_arena"))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_new_chunk"))),
+      (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))),
+      (IOp (ICmp (OpReg Rsi) (OpImm 1048576))),
+      (IOp (IJcc "jae" (rawLabel ".Lmut_alloc_chunk_size"))),
+      (IOp (IMov (OpReg Rsi) (OpImm 1048576))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_chunk_size"))),
+      (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rsi))),
+      (IOp (IBinReg "xor" Rdi (OpReg Rdi))),
+      (IOp (IMov (OpReg Rdx) (OpImm 3))),
+      (IOp (IMov (OpReg R10) (OpImm 34))),
+      (IOp (IMov (OpReg R8) (OpImm (0 - 1)))),
+      (IOp (IBinReg "xor" R9 (OpReg R9))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))),
+      (IOp ISyscall),
+      (IOp (ICmp (OpReg Rax) (OpImm 0))),
+      (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_oom")))),
+      (IOp (IMov (OpRip mutArenaPtrLabel) (OpReg Rax))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 4)))),
+      (IOp (IBinReg "add" R10 (OpReg Rax))),
+      (IOp (IMov (OpRip mutArenaEndLabel) (OpReg R10))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_have_arena"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpReg R11) (OpReg Rax))),
+      (IOp (IBinReg "add" R11 (OpReg R10))),
+      (IOp (IMov (OpRip mutArenaPtrLabel) (OpReg R11))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_init"))),
+      (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))),
+      (IOp (IMov (OpReg R10) (OpRip mutBlocksLabel))),
+      (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg R10))),
+      (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_alloc_no_prev"))),
+      (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rax))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_no_prev"))),
+      (IOp (IMov (OpRip mutBlocksLabel) (OpReg Rax))),
+      (IOp (IMov (OpReg R11) (OpImm mutOwnedMagic))),
+      (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpMem (PtrRef PRax 24)) (OpReg R11))),
+      (IOp (ILeaMem Rdi Rax 32)),
+      (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 1)))),
+      (IOp (IBinReg "shr" Rcx (OpImm 3))),
+      (IOp (IBinReg "xor" R11 (OpReg R11))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_zero"))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_alloc_zero_done"))),
+      (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg R11))),
+      (IOp (IBinReg "add" Rdi (OpImm 8))),
+      (IOp (IBinReg "sub" Rcx (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lmut_alloc_zero"))),
+      (IOp (ILabel (rawLabel ".Lmut_alloc_zero_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 4)))),
+      (IOp (IBinReg "add" Rax (OpImm 32)))
+    ]
 
--- | `mut_set_word(handle, byteOffset, value)`：写对象内字段字并登记写屏障。
+-- | 释放 owned block：`rdi` = payload 指针。从活跃链表摘除并挂回尺寸类空闲链。
+mutFreeFn : NativeFunc
+mutFreeFn =
+  rtFunc
+    "mut_free"
+    32
+    [
+      (IOp (IBinReg "sub" Rdi (OpImm 32))),
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi 0)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi 8)))),
+      (IOp (ITest R11 R11)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_free_head"))),
+      (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lmut_free_next"))),
+      (IOp (ILabel (rawLabel ".Lmut_free_head"))),
+      (IOp (IMov (OpRip mutBlocksLabel) (OpReg R10))),
+      (IOp (ILabel (rawLabel ".Lmut_free_next"))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_free_no_next"))),
+      (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg R11))),
+      (IOp (ILabel (rawLabel ".Lmut_free_no_next"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 24)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))),
+      (IOp (IBinReg "add" Rax (OpImm 32))),
+      (IOp (IMov (OpReg Rdx) (OpImm 64))),
+      (IOp (IBinReg "xor" Rcx (OpReg Rcx))),
+      (IOp (ILabel (rawLabel ".Lmut_free_class"))),
+      (IOp (ICmp (OpReg Rdx) (OpReg Rax))),
+      (IOp (IJcc "jae" (rawLabel ".Lmut_free_class_done"))),
+      (IOp (IBinReg "shl" Rdx (OpImm 1))),
+      (IOp (IBinReg "add" Rcx (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lmut_free_class"))),
+      (IOp (ILabel (rawLabel ".Lmut_free_class_done"))),
+      (IOp (ILea R8 mutFreeTableLabel)),
+      (IOp (IMov (OpReg R9) (OpReg Rcx))),
+      (IOp (IBinReg "shl" R9 (OpImm 3))),
+      (IOp (IBinReg "add" R8 (OpReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR8 0)))),
+      (IOp (IMov (OpMem (PtrRef PR10 0)) (OpReg R11))),
+      (IOp (IMov (OpMem (PtrRef PR10 8)) (OpImm 0))),
+      (IOp (IMov (OpMem (PtrRef PR10 16)) (OpImm 0))),
+      (IOp (IMov (OpMem (PtrRef PR8 0)) (OpReg R10))),
+      (IOp (IMov (OpReg Rax) (OpImm 0)))
+    ]
+
+-- | 新具体布局 `Mut.new`：`rdi` = 源值（标量/指针字，或浅 record/sum boxed 对象指针），
+--   `rsi` = 描述符头地址。分配 owned block 并复制 flat 布局（记录/和类型与 boxed
+--   字段偏移一致；源 block 的类容量可能小于 flat 最大 union，按较小者复制，其余保持零）。
+mutNewOwnedFn : NativeFunc
+mutNewOwnedFn =
+  rtFunc
+    "mut_new_owned"
+    64
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rsi))),
+      ICall (nativeRtLabel "mut_alloc"),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR10 16)))),
+      (IOp (ICmp (OpReg Rcx) (OpImm 2))),
+      (IOp (IJcc "je" (rawLabel ".Lmut_new_copy_obj"))),
+      (IOp (ICmp (OpReg Rcx) (OpImm 3))),
+      (IOp (IJcc "je" (rawLabel ".Lmut_new_copy_obj"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rdx))),
+      (IOp (IJmp (rawLabel ".Lmut_new_done"))),
+      (IOp (ILabel (rawLabel ".Lmut_new_copy_obj"))),
+      (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))),
+      (IOp (ILea R10 zeroCtorLabel)),
+      (IOp (ICmp (OpReg Rsi) (OpReg R10))),
+      (IOp (IJcc "je" (rawLabel ".Lmut_new_zero_ctor"))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRsi (0 - 8))))),
+      (IOp (IBinReg "and" R10 (OpImm (0 - 16)))),
+      (IOp (IBinReg "sub" R10 (OpImm 8))),
+      (IOp (IJmp (rawLabel ".Lmut_new_have_cap"))),
+      (IOp (ILabel (rawLabel ".Lmut_new_zero_ctor"))),
+      (IOp (IMov (OpReg R10) (OpImm 8))),
+      (IOp (ILabel (rawLabel ".Lmut_new_have_cap"))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 8)))),
+      (IOp (IMov (OpReg Rcx) (OpReg R10))),
+      (IOp (ICmp (OpReg Rcx) (OpReg R11))),
+      (IOp (IJcc "jbe" (rawLabel ".Lmut_new_copy_go"))),
+      (IOp (IMov (OpReg Rcx) (OpReg R11))),
+      (IOp (ILabel (rawLabel ".Lmut_new_copy_go"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 2)))),
+      (IOp IRepMovsb),
+      (IOp (ILabel (rawLabel ".Lmut_new_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2))))
+    ]
+
+-- | `mut_peek_word(handle, byteOffset)`：非消费地读 owned block / 旧 boxed 视图里的一个字；
+--   供 `Mut.update` 的只读视图读取立即数表示（纯枚举 tag / 标量）使用。
+mutPeekWordFn : NativeFunc
+mutPeekWordFn =
+  rtFunc
+    "mut_peek_word"
+    0
+    [
+      (IOp (IBinReg "add" Rdi (OpReg Rsi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0))))
+    ]
+
+-- | `Mut.read`：owned block 消费并 freeze：标量/指针/纯枚举直接归还字；浅 record/sum
+--   物化成 GC boxed 对象后释放 block。旧 boxed fallback 仍按恒等视图返回。
+mutReadFn : NativeFunc
+mutReadFn =
+  rtFunc
+    "mut_read"
+    64
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (0 - 16))))),
+      (IOp (IMov (OpReg R10) (OpImm mutOwnedMagic))),
+      (IOp (ICmp (OpReg Rax) (OpReg R10))),
+      (IOp (IJcc "jne" (rawLabel ".Lmut_read_boxed"))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi (0 - 8))))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg R11))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR11 16)))),
+      (IOp (ICmp (OpReg Rcx) (OpImm 2))),
+      (IOp (IJcc "je" (rawLabel ".Lmut_read_materialize"))),
+      (IOp (ICmp (OpReg Rcx) (OpImm 3))),
+      (IOp (IJcc "je" (rawLabel ".Lmut_read_materialize"))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))),
+      ICall (nativeRtLabel "mut_free"),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))),
+      (IOp (IJmp (rawLabel ".Lmut_read_done"))),
+      (IOp (ILabel (rawLabel ".Lmut_read_materialize"))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR11 8)))),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      ICall (nativeRtLabel "alloc_any"),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax (0 - 8))))),
+      (IOp (IBinReg "and" Rdx (OpImm (0 - 16)))),
+      (IOp (IBinReg "sub" Rdx (OpImm 8))),
+      (IOp (IMov (OpReg Rcx) (OpReg Rdx))),
+      (IOp (IBinReg "shr" Rcx (OpImm 3))),
+      (IOp (IMov (OpReg R8) (OpReg Rax))),
+      (IOp (IBinReg "xor" R9 (OpReg R9))),
+      (IOp (ILabel (rawLabel ".Lmut_read_zero"))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_read_zero_done"))),
+      (IOp (IMov (OpMem (PtrRef PR8 0)) (OpReg R9))),
+      (IOp (IBinReg "add" R8 (OpImm 8))),
+      (IOp (IBinReg "sub" Rcx (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lmut_read_zero"))),
+      (IOp (ILabel (rawLabel ".Lmut_read_zero_done"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 2)))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))),
+      ICall (nativeRtLabel "mut_free"),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))),
+      (IOp (IJmp (rawLabel ".Lmut_read_done"))),
+      (IOp (ILabel (rawLabel ".Lmut_read_boxed"))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))),
+      (IOp (ILabel (rawLabel ".Lmut_read_done")))
+    ]
+
+-- | `mut_set_word(handle, byteOffset, value)`：owned block 直接写载荷（活跃 root 链表
+--   每轮 GC 显式扫描，无需写屏障）；对 sum 的 tag 槽写入会清空旧 union payload；
+--   旧 boxed fallback 保持写 GC 对象 + 写屏障。
 mutSetWordFn : NativeFunc
 mutSetWordFn =
   rtFunc
     "mut_set_word"
-    8
+    32
     [
       (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (0 - 16))))),
+      (IOp (IMov (OpReg R10) (OpImm mutOwnedMagic))),
+      (IOp (ICmp (OpReg Rax) (OpReg R10))),
+      (IOp (IJcc "jne" (rawLabel ".Lmut_set_boxed"))),
+      (IOp (ITest Rsi Rsi)),
+      (IOp (IJcc "jnz" (rawLabel ".Lmut_set_owned_write"))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi (0 - 8))))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR11 16)))),
+      (IOp (ICmp (OpReg Rcx) (OpImm 3))),
+      (IOp (IJcc "jne" (rawLabel ".Lmut_set_owned_write"))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 8)))),
+      (IOp (IBinReg "sub" R8 (OpImm 8))),
+      (IOp (IBinReg "shr" R8 (OpImm 3))),
+      (IOp (IMov (OpReg R9) (OpReg Rdi))),
+      (IOp (IBinReg "add" R9 (OpImm 8))),
+      (IOp (IBinReg "xor" R10 (OpReg R10))),
+      (IOp (ILabel (rawLabel ".Lmut_set_clear_sum"))),
+      (IOp (ITest R8 R8)),
+      (IOp (IJcc "jz" (rawLabel ".Lmut_set_owned_write"))),
+      (IOp (IMov (OpMem (PtrRef PR9 0)) (OpReg R10))),
+      (IOp (IBinReg "add" R9 (OpImm 8))),
+      (IOp (IBinReg "sub" R8 (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lmut_set_clear_sum"))),
+      (IOp (ILabel (rawLabel ".Lmut_set_owned_write"))),
+      (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))),
+      (IOp (IBinReg "add" R8 (OpReg Rsi))),
+      (IOp (IMov (OpMem (PtrRef PR8 0)) (OpReg Rdx))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))),
+      (IOp (IJmp (rawLabel ".Lmut_set_done"))),
+      (IOp (ILabel (rawLabel ".Lmut_set_boxed"))),
       (IOp (IBinReg "add" Rdi (OpReg Rsi))),
       (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rdx))),
       (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))),
       ICall (nativeRtLabel "write_barrier"),
-      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0))))
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))),
+      (IOp (ILabel (rawLabel ".Lmut_set_done")))
     ]
 
+-- | `mut_discard`：owned block 释放；旧 boxed fallback 返回 0（由 GC 回收）。
 mutDiscardFn : NativeFunc
-mutDiscardFn = rtFunc "mut_discard" 0 [(IOp (IMov (OpReg Rax) (OpImm 0)))]
+mutDiscardFn =
+  rtFunc
+    "mut_discard"
+    16
+    [
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (0 - 16))))),
+      (IOp (IMov (OpReg R10) (OpImm mutOwnedMagic))),
+      (IOp (ICmp (OpReg Rax) (OpReg R10))),
+      (IOp (IJcc "jne" (rawLabel ".Lmut_discard_done"))),
+      ICall (nativeRtLabel "mut_free"),
+      (IOp (ILabel (rawLabel ".Lmut_discard_done"))),
+      (IOp (IMov (OpReg Rax) (OpImm 0)))
+    ]
 
 -- | `print` / `eprint`：写 fd 后返回写出的字节数（即 `write(2)` 的返回值）。
 effPrintFn : String -> Int -> NativeFunc
@@ -3370,7 +3694,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutNewFn, mutReadFn, mutSetWordFn, mutDiscardFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
+    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutFreeFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
@@ -3457,7 +3781,10 @@ nativeRtTarget (RtC RtPrimMrefNewSt) = Just (nativeRtLabel "mref_new")
 nativeRtTarget (RtC RtPrimMrefReadSt) = Just (nativeRtLabel "mref_read")
 nativeRtTarget (RtC RtPrimMrefWriteSt) = Just (nativeRtLabel "mref_write")
 nativeRtTarget (RtC RtPrimMutNew) = Just (nativeRtLabel "mut_new")
+nativeRtTarget (RtC RtPrimMutNewOwned) = Just (nativeRtLabel "mut_new_owned")
+nativeRtTarget (RtC RtPrimMutAlloc) = Just (nativeRtLabel "mut_alloc")
 nativeRtTarget (RtC RtPrimMutRead) = Just (nativeRtLabel "mut_read")
+nativeRtTarget (RtC RtPrimMutPeekWord) = Just (nativeRtLabel "mut_peek_word")
 nativeRtTarget (RtC RtPrimMutSetWord) = Just (nativeRtLabel "mut_set_word")
 nativeRtTarget (RtC RtPrimMutDiscard) = Just (nativeRtLabel "mut_discard")
 nativeRtTarget (RtC RtPrimDynNewSt) = Just (nativeRtLabel "dyn_new")
@@ -3625,7 +3952,10 @@ nativeRtValueArity (RtC RtPrimMrefNewSt) = 1
 nativeRtValueArity (RtC RtPrimMrefReadSt) = 1
 nativeRtValueArity (RtC RtPrimMrefWriteSt) = 2
 nativeRtValueArity (RtC RtPrimMutNew) = 1
+nativeRtValueArity (RtC RtPrimMutNewOwned) = 2
+nativeRtValueArity (RtC RtPrimMutAlloc) = 1
 nativeRtValueArity (RtC RtPrimMutRead) = 1
+nativeRtValueArity (RtC RtPrimMutPeekWord) = 2
 nativeRtValueArity (RtC RtPrimMutSetWord) = 3
 nativeRtValueArity (RtC RtPrimMutDiscard) = 1
 nativeRtValueArity (RtC RtPrimDynNewSt) = 1

@@ -31,6 +31,10 @@ import Compiler.Common.EnvVar
 export gcLiveLabel : String
 gcLiveLabel = "rt_gc_live"
 
+-- | 活跃 owned `Mut` block 链表头（block header 指针；由 `Native.Runtime` 维护）。
+export mutBlocksLabel : String
+mutBlocksLabel = "rt_mut_blocks"
+
 -- | 最近一次进入可能失败的运行时调用时的源码位置（`文件:行:列` 的 C 字符串指针；
 --   0 = 尚无位置）。函数入口写定义位置，`@ir@at` 包裹的调用点临时覆盖，返回后恢复。
 export rtCurLocLabel : String
@@ -443,7 +447,8 @@ nativeGcBss =
     NativeBss gcQuarantineLabel 8 8,
     NativeBss gcQuarantineTabLabel (8 * gcQuarantineMax) 64,
     NativeBss gcQuarantinePosLabel 8 8,
-    NativeBss gcQuarantineCountLabel 8 8
+    NativeBss gcQuarantineCountLabel 8 8,
+    NativeBss mutBlocksLabel 8 8
   ]
 
 export nativeGcRodata : List NativeRodata
@@ -799,6 +804,7 @@ export data GcRootSource(..) : Type where
   GcRootCaf : GcRootSource
   GcRootShadowStacks : GcRootSource
   GcRootRegions : GcRootSource
+  GcRootMutBlocks : GcRootSource
   GcRootCards : GcRootSource
 deriving (Enumerate)
 
@@ -809,10 +815,12 @@ export gcRootScanOf : GcRootSource -> ScannedCode
 export data RootScanOp(..) : Type where
   ScanWords : RootScanOp
   ScanTry : RootScanOp
+  ScanMutBlocks : RootScanOp
 
 rootScanLabel : RootScanOp -> String
 rootScanLabel ScanWords = nativeRtLabel "gc_scan_words"
 rootScanLabel ScanTry = nativeRtLabel "gc_try"
+rootScanLabel ScanMutBlocks = nativeRtLabel "gc_scan_mut_blocks"
 
 -- | 一段根扫描代码，索引 = 显式扫描调用数（只由 `CScan` 增加）。
 --   `CBlock` 只接受非调用指令 `Op`；根扫描片段必须**至少调用一次**扫描器，
@@ -864,6 +872,8 @@ gcRootScanOf GcRootShadowStacks =
 gcRootScanOf GcRootRegions =
   MkScannedCode
     (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberRegionScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_region_loop")), (IMov (OpReg Rax) (OpRip fiberRegionScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_region_main")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm 0)), (IJcc "je" (rawLabel ".Lgc_region_next")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberRegionBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberRegionTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_region_next")), (ITest Rsi Rsi), (IJcc "jz" (rawLabel ".Lgc_region_next")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_region_next"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_region_next")), (IMov (OpReg Rax) (OpRip fiberRegionScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberRegionScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_region_loop")), (ILabel (rawLabel ".Lgc_region_main")), (ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberRegionBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberRegionTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_region_done")), (ITest Rsi Rsi), (IJcc "jz" (rawLabel ".Lgc_region_done")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_region_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_region_done"))] (CNil))
+-- owned Mut block：沿活跃链表按描述符显式 pointer map 扫描载荷指针槽。
+gcRootScanOf GcRootMutBlocks = MkScannedCode (CScan ScanMutBlocks CNil)
 -- CAF 区：`rt_caf_begin..rt_caf_end`。
 gcRootScanOf GcRootCaf =
   MkScannedCode
@@ -877,6 +887,53 @@ gcRootScanOf GcRootCards =
 export gcRootScanAll : List Instr
 gcRootScanAll = concatMap (\s => rootScanInstrs (gcRootScanOf s)) allValues
 
+-- | 显式扫描活跃 owned `Mut` block 的 pointer map：每个 block header 32 字节
+--   `[next][prev][magic][descriptor]`，payload 从 +32 起；描述符（模块 `.rodata`
+--   字面量）`+8` 起依次是 `[payload_bytes][kind][ptr_count][offsets...]`。
+gcScanMutBlocksFn : NativeFunc
+gcScanMutBlocksFn =
+  rtFunc
+    "gc_scan_mut_blocks"
+    64
+    [
+      (IOp (IMov (OpReg R10) (OpRip mutBlocksLabel))),
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg R10))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_loop"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Lgc_mut_done"))),
+      (IOp (ILeaMem R11 R10 32)),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 24)))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg R11))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 24)))),
+      (IOp (IMov (OpMem (rawSlot 4)) (OpReg R11))),
+      (IOp (IBinReg "xor" Rax (OpReg Rax))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_ptr"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (ICmp (OpReg R10) (OpMem (rawSlot 4)))),
+      (IOp (IJcc "jae" (rawLabel ".Lgc_mut_next"))),
+      (IOp (IMov (OpReg R11) (OpMem (rawSlot 1)))),
+      (IOp (IMov (OpReg R8) (OpReg R10))),
+      (IOp (IBinReg "shl" R8 (OpImm 3))),
+      (IOp (IBinReg "add" R11 (OpReg R8))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR11 32)))),
+      (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))),
+      (IOp (IBinReg "add" R9 (OpReg R11))),
+      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR9 0)))),
+      ICall (nativeRtLabel "gc_try"),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (IBinReg "add" R10 (OpImm 1))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lgc_mut_ptr"))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_next"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 0)))),
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg R10))),
+      (IOp (IJmp (rawLabel ".Lgc_mut_loop"))),
+      (IOp (ILabel (rawLabel ".Lgc_mut_done")))
+    ]
 -- | `gc_collect` 的前半：清零诊断帧、选 minor / full、把 caller-saved
 --   寄存器溢出到帧槽、记下本次栈跨度。
 gcCollectPreamble : List Instr
@@ -1462,6 +1519,7 @@ nativeGcFuncs =
     gcTryFn,
     gcWriteBarrierFn,
     gcScanWordsFn,
+    gcScanMutBlocksFn,
     segFindFn,
     segIndexAddFn,
     segIndexInitFn,
