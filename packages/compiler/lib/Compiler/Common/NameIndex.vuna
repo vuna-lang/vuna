@@ -6,7 +6,7 @@ import Base.Container.Map as Map
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
-export data NameIndex a : Type where
+export newtype NameIndex a : Type where
   MkNameIndex : Map String a -> NameIndex a
 
 -- | 空索引。

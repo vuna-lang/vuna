@@ -6,7 +6,7 @@ import Base.Container.Set as Set
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
-export data IntSet : Type where
+export newtype IntSet : Type where
   MkIntSet : Set Int -> IntSet
 
 -- | 空集合。
