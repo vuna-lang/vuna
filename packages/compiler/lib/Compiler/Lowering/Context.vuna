@@ -32,6 +32,14 @@ import Compiler.Ir.RuntimeContract
 --
 -- 「程序级表」在 N 次单元 lowering 之间是常量：放在 `LwEnv` 里只算一次
 -- （split 路径每个模块都用同一份）。单元内可变量只有 fresh 计数（`LwSt`）。
+-- | `Mut.update` 回调内的只读视图上下文：把以 view 为根的 record 投影链改读 owned block
+-- 对应 inline 偏移（不消费句柄）；`mvcDecls`/`mvcElemTy` 来自 `Ir.Layout` 同一份布局事实。
+export record MutViewCtx where
+  mvcHandle : IrBinder
+  mvcView : IrBinder
+  mvcDecls : List IrTyDecl
+  mvcElemTy : IrTy
+
 export record LwEnv where
   lwShared : IrShared
   -- 运行时族（Bool / Nat 族已被过滤，不进运行时表示）。
@@ -80,10 +88,12 @@ export record LwEnv where
   lwLang : LangNames
   -- | record 族名 → 运行时 Struct 布局族名（一次建表，避免热路径重复排序字段）。
   lwRecordRuntimeTbl : NameIndex.NameIndex String
+  -- | 仅 `Mut.update` 回调 lowering 期间设置；其余时刻为空。
+  lwMutView : Maybe MutViewCtx
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _mutView) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -92,8 +102,11 @@ lwLangOf env = env.lwLang
 export lwEnvWithLang : LangNames -> LwEnv -> LwEnv
 lwEnvWithLang ln env = { env | lwLang = ln }
 
+export lwEnvWithMutView : Maybe MutViewCtx -> LwEnv -> LwEnv
+lwEnvWithMutView mt env = { env | lwMutView = mt }
+
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl mutView) =
   LwEnv
     shared
     datas
@@ -116,10 +129,11 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     entryMain
     lang
     recordRuntimeTbl
+    mutView
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl mutView) =
   LwEnv
     shared
     datas
@@ -142,6 +156,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     entryMain
     lang
     recordRuntimeTbl
+    mutView
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -819,6 +834,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     ""
     ln
     (recordRuntimeTblOf runtime)
+    Nothing
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef

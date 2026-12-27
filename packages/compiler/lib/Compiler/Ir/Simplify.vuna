@@ -131,7 +131,14 @@ rewrite recs (IrProj@{ base = IrCtor@{ family = fam, args, .. }, family = projFa
 rewrite recs (IrLet bs scrut body) =
   case aliasLetOf bs body of
     Just _ => Just scrut
-    Nothing => rewriteTrivialLet bs scrut body
+    Nothing =>
+      case scrut of
+        IrLet innerBs innerScrut innerBody =>
+          Just (IrLet innerBs innerScrut (IrLet bs innerBody body))
+        _ =>
+          case rewriteCtorLet bs scrut body of
+            Just ir2 => Just ir2
+            Nothing => rewriteTrivialLet bs scrut body
 rewrite recs (IrVar _) = Nothing
 rewrite recs (IrGlobal _) = Nothing
 rewrite recs (IrRt _) = Nothing
@@ -269,6 +276,34 @@ droppedTotal (x :: rest) i =
     isTotal x && droppedTotal rest (0 - 1)
   else
     droppedTotal rest (i - 1)
+
+allTrivialList : List Ir -> Bool
+allTrivialList [] = True
+allTrivialList (x :: rest) = isTrivial x && allTrivialList rest
+
+-- | 已知构造子 let 的安全展开：实参全平凡，且 binder 的每个用处都直接是
+-- `IrProj` 的 base（代入后由 `rewriteKnownProj` 折叠掉，不会复制构造分配）。
+ctorProjOnlyUses : IrBinder -> Ir -> Bool
+ctorProjOnlyUses b (IrVar x) = not (sameBinderId b x)
+ctorProjOnlyUses b (IrProj@{ base, .. }) =
+  case base of
+    IrVar x => if sameBinderId b x then True else ctorProjOnlyUses b base
+    _ => ctorProjOnlyUses b base
+ctorProjOnlyUses b ir = ctorProjOnlyUsesList b (irChildren ir)
+
+ctorProjOnlyUsesList : IrBinder -> List Ir -> Bool
+ctorProjOnlyUsesList _ [] = True
+ctorProjOnlyUsesList b (x :: rest) = ctorProjOnlyUses b x && ctorProjOnlyUsesList b rest
+
+rewriteCtorLet : List IrBinder -> Ir -> Ir -> Maybe Ir
+rewriteCtorLet bs scrut body =
+  case keptBinders bs of
+    [b] =>
+      case scrut of
+        IrCtor@{ args, .. } =>
+          if allTrivialList args && ctorProjOnlyUses b body then Just (subst b scrut body) else Nothing
+        _ => Nothing
+    _ => Nothing
 
 -- | 平凡 `let`：单个运行时 binder 且右值是平凡值 → 直接代入。
 rewriteTrivialLet : List IrBinder -> Ir -> Ir -> Maybe Ir

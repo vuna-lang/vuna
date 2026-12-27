@@ -25,6 +25,14 @@ record Box where
   label : String
   n : Int
 
+record Inner where
+  ix : Int
+  itext : String
+
+record Outer where
+  inner : Inner
+  outerY : Int
+
 initialPoint : Point
 initialPoint = Point 1 2
 
@@ -61,6 +69,13 @@ swappedRecordField =
     m1 = Mut.update m0 (\s => { s | a = 7 })
     p = Mut.read m1
   in p.a == 7 && p.z == 3 && src.a == 4 && src.z == 3
+
+nestedNewRead : Bool
+nestedNewRead =
+  let
+    m = Mut.new (Outer (Inner 3 (boxLabel 3)) 4)
+    o = Mut.read m
+  in o.inner.ix == 3 && o.inner.itext == "label-3" && o.outerY == 4
 
 discardPoint : Bool
 discardPoint =
@@ -157,6 +172,7 @@ case_mut_point_e2e () =
     _ = checkCase "swapped-record-field" swappedRecordField "Mut.update uses canonical record field layout"
     _ = checkCase "discard" discardPoint "Mut.discard returns Unit"
     _ = checkCase "drop-without-discard" dropPoint "affine Mut value may be dropped"
+    _ = checkCase "nested-new-read" nestedNewRead "nested inline record converts boxed <-> inline"
     _ = checkCase "pointer-field-update" pointerFieldUpdate "Mut.update replaces a pointer field"
     _ = checkCase "gc-root-scan" gcRootScanKeepsPointer "owned Mut block pointer map roots GC children"
     _ = checkCase "discard-reuses-blocks" discardReusesBlocks "Mut.discard frees blocks for reuse"

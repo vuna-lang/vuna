@@ -4,10 +4,11 @@
 -- token、回调拿只读视图并返回编译期擦除的字段更新意图，`read` 消费并 freeze，
 -- `discard` 显式丢弃。
 --
--- 具体布局的 `Mut.new` 调用点由编译器降成独立 owned inline block：不进入 GC 堆，浅 flat
--- record / sum、标量 / 指针字与纯枚举原地存放，GC 通过显式 pointer map 扫描活跃 block。
--- `update` 回调里的字段 / tag 更新意图擦除为原地写入；`read` 消费并 freeze（record / sum 在
--- 边界物化一次 boxed 值；标量 / 指针 / 纯枚举直接归还字）。泛型函数值或暂不支持的布局保留
+-- 具体布局的 `Mut.new` 调用点由编译器降成独立 owned inline block：不进入 GC 堆，嵌套 flat
+-- record / sum、标量 / 指针字与纯枚举按布局树原地存放，GC 通过显式 pointer map 扫描活跃
+-- block。`update` 回调里的字段 / tag 更新意图（含嵌套 record focus 与 sum catch-all）擦除
+-- 为原地写入；`read` 消费并 freeze（非逃逸 record 投影可融合为字段读取，逃逸 record / sum
+-- 在边界物化 boxed 值；标量 / 指针 / 纯枚举直接归还字）。泛型函数值或暂不支持的布局保留
 -- 旧 boxed 克隆 fallback；旧锚点尚未识别这些契约时，`update` 的普通函数体作为分配新值的
 -- 过渡 fallback 执行。
 
