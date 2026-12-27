@@ -1,22 +1,21 @@
--- | 作用域内可变单元：句柄携带作用域参数 `s`，身份在值上，不在行里。
---
--- 分配与读写要求行里精确的 `st s` 标签；`withMutRef` / `withMutRefPure` 通过
--- `withST` / `withSTPure` 绑定全新作用域并在结束时关闭该标签，所以句柄与捕获
--- 句柄的闭包都无法逃出作用域。读写都是原地操作（同一块存储），不是函数式 state 的线程化。
+-- | 旧锚点兼容桥接：作用域可变单元实现已归入 `Base.Effect.St.STRef`；本模块保留旧公开名
+-- `MutRef` / `withMutRef*` 供旧锚点与当前调用点兼容，待新锚点钉住后删除。
+-- BOOTSTRAP-TODO(v0.1.1-alpha.11): 旧锚点及 Bootstrap 源码仍引用 `Base.Container.MutRef`；
+-- 发布并钉住新锚点后把调用点迁到 `Base.Effect.St` 的 `STRef` / `withSTRef*` 并删除本模块。
 
 import Base.Effect.St
 
 -- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（native heap cell），`s` 运行时擦除。
 export newtype MutRef s a : Type where
-  MutRef : @vuna@Cell a -> MutRef s a
+  MkMutRef : @vuna@Cell a -> MutRef s a
 
 -- | 内部表示（恒等投影）。
-export cell : {s : Type} -> {a : Type} -> MutRef s a -> @vuna@Cell a
-cell (MutRef r) = r
+cell : {s : Type} -> {a : Type} -> MutRef s a -> @vuna@Cell a
+cell (MkMutRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
 export new : {s : Type} -> {a : Type} -> a ->{st s} (MutRef s a)
-new x = MutRef (@vuna@prim_mrefNewSt x)
+new x = MkMutRef (@vuna@prim_mrefNewSt x)
 
 -- | 读当前值。
 export read : {s : Type} -> {a : Type} -> MutRef s a ->{st s} a

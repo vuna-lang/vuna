@@ -60,12 +60,12 @@ canonical target，不硬编码库内路径；解析结果在加载期生成并�
 纯函数。`io` 是编译器内部的原语效应标记：对外部世界操作建模，不能被 handler 处理，
 只在程序入口执行；`() ->{} a` 不包含 `io`，普通源码不可命名 `io` 原语。内部可变状态用编译器注入的
 `st s` 空效应：`s` 是类型级作用域参数，`withST` / `withSTPure`（`Base.Effect.St`）通过
-编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutArray s a` /
-`MutDynArray s a` / `Arena s a` 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的
-闭包不能逃逸，嵌套作用域互不干扰。
+编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`STRef s a`（`Base.Effect.St`）与
+`MutArray s a` / `MutDynArray s a` / `Arena s a` 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与
+捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
 Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后可证明不逃逸且分配作用域
 不跨同一递归 SCC 调用的分配改走当前帧栈槽（递归的 heap 降级体回退堆原语；同层 `st` 作用域
-之间复用栈槽号；同函数内只做直接读写的 `MutRef` 标量替换为元素值槽），其余路径保持 GC
+之间复用栈槽号；同函数内只做直接读写的 `STRef` 标量替换为元素值槽），其余路径保持 GC
 堆原语。活跃 region `[regionBase, regionTop)` 与活跃栈/影子栈一样作为保守 GC 的根扫描，
 栈缓冲区 / 局部 region 不产生 GC 分配，其写路径按句柄标记跳过堆写屏障；栈槽与 region
 随作用域 / 帧释放。内联容器与 typed arena 的句柄/缓冲区走独立 owned block：元素按

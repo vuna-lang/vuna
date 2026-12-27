@@ -189,7 +189,7 @@ export record SplitMeta(..) where
   -- | 入口声明所属的单元（`Apps.Main` / 匿名入口的合成单元 `Main`）。
   smEntryOwner : String
   -- 同一份归属表的哈希索引。清单保留给 `Driver.Iface.ownerIndexOf`（它按
-  -- `Base.Container.HashMap.fromList` 建自己的表），但 codegen 侧逐 def/data 查归属不用线性扫清单
+  -- `Base.Container.Map.fromFoldable` 建自己的表），但 codegen 侧逐 def/data 查归属不用线性扫清单
   -- （那是 O(#def × #owner-pairs)）。
   smDefOwnerT : NameIndex.NameIndex String
   smDataOwnerT : NameIndex.NameIndex String

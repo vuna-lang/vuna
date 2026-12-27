@@ -237,7 +237,7 @@ globalsLookup name globals ec =
 
 -- 全局签名表的构造：同名条目**后出现的获胜**。globals 的顺序是「数据族 kind 先登记、
 -- 值签名后追加」，因此值位置取到值签名；类型位置由 `typeHeadLookup` 走
--- `dtDataKind`，不依赖这张表。注意 `Base.Container.HashMap.fromList` 是**先出现获胜**，用它建
+-- `dtDataKind`，不依赖这张表。注意 `Base.Container.Map.fromFoldable` 是**先出现获胜**，用它建
 -- 这张表会让同名值定义被族 kind 盖掉——所以这里用 `insertAll`（后出现获胜）。
 export globalsTableOf : List (String, Term) -> TermEnv
 globalsTableOf globals = termEnvInsertAll globals emptyTermEnv

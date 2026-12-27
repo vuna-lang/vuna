@@ -3,7 +3,7 @@
 -- `entries` 取出 `Sequence (k, v)`。字面量 `[:]` / `[k => v, ...]` 通过 `FromEntries`
 -- 目标类型定向收集；`Map` 不复用普通元素序列字面量协议，同键以最后的条目为准。
 
-import Base.Container.HashMap as HashMap
+import Base.Container.Internal.HashMap as HashMap
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 

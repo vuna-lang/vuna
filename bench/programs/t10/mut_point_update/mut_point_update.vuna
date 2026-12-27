@@ -1,7 +1,7 @@
 -- Mut Point 原地更新：一次 Mut.new 后在循环中用 Mut.update 的擦除式字段意图写回
 -- x += 1、y += 2。
 
-import Base.Container.Mut as Mut
+import Base.Mut as Mut
 
 record Point where
   x : Int
