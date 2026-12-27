@@ -792,17 +792,23 @@ lookupShortType name (t :: rest) =
   else
     lookupShortType name rest
 
--- | 取点号名的最后一段（尾递归）。
-lastSegmentGo : String -> List String -> String
-lastSegmentGo x [] = x
-lastSegmentGo _ (y :: rest) = lastSegmentGo y rest
+-- | 取点号名的最后一段（从右向左扫描，不构造 split 列表）。
+lastSegmentScan : String -> Int -> Int -> Int -> String
+lastSegmentScan s n i fuel =
+  if fuel <= 0 then
+    s
+  else if i < 0 then
+    s
+  else if strAt s i == 46 then
+    strSubstring (i + 1) (n - i - 1) s
+  else
+    lastSegmentScan s n (i - 1) (fuel - 1)
 
 -- | 取点号名的最后一段。
 lastSegment : String -> String
 lastSegment s =
-  case (split "." s : List String) of
-    [] => s
-    x :: rest => lastSegmentGo x rest
+  let n = strLength s
+  in lastSegmentScan s n (n - 1) (n + 1)
 
 -- | 类型位置放行的内建类型短名列表。
 export intrinsicSourceTypeNames : LangNames -> List String

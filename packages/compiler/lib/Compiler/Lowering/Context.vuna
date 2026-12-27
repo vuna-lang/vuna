@@ -78,10 +78,12 @@ export record LwEnv where
   lwEntryMain : String
   -- | 本次编译从公开导出表解析出的库级契约 canonical 名。
   lwLang : LangNames
+  -- | record 族名 → 运行时 Struct 布局族名（一次建表，避免热路径重复排序字段）。
+  lwRecordRuntimeTbl : NameIndex.NameIndex String
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -91,7 +93,7 @@ export lwEnvWithLang : LangNames -> LwEnv -> LwEnv
 lwEnvWithLang ln env = { env | lwLang = ln }
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl) =
   LwEnv
     shared
     datas
@@ -113,10 +115,11 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     unit
     entryMain
     lang
+    recordRuntimeTbl
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl) =
   LwEnv
     shared
     datas
@@ -138,6 +141,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     unit
     entryMain
     lang
+    recordRuntimeTbl
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -259,20 +263,25 @@ recordStructNameOf d =
   else
     Nothing
 
+-- | record 族 → 运行时布局族的索引（一次构建）。
+recordRuntimePairs : List DtData -> List (String, String)
+recordRuntimePairs [] = []
+recordRuntimePairs (d :: rest) =
+  case recordStructNameOf d of
+    Just layout => (dtDataName d, layout) :: recordRuntimePairs rest
+    Nothing => recordRuntimePairs rest
+
+recordRuntimeTblOf : List DtData -> NameIndex.NameIndex String
+recordRuntimeTblOf datas = NameIndex.fromFoldable (recordRuntimePairs datas)
+
 -- | record 运行的布局族：nominal record 重基到 Struct 布局族；其余族原样返回。
 export recordRuntimeFamilyOf : LwEnv -> String -> String
 recordRuntimeFamilyOf env family =
   if isStructFamilyName family then
     family
   else
-    case NameIndex.lookup family env.lwDataTbl of
-      Just d =>
-        if dtDataIsRecord d then
-          case recordStructNameOf d of
-            Just layout => layout
-            Nothing => family
-        else
-          family
+    case NameIndex.lookup family env.lwRecordRuntimeTbl of
+      Just layout => layout
       Nothing => family
 
 -- | 运行时族：剔除表示不是变体的 canonical 族（Bool / Nat）。
@@ -824,6 +833,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     unit
     ""
     ln
+    (recordRuntimeTblOf runtime)
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef
