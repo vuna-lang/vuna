@@ -8,7 +8,6 @@
 import Base
 import Base.Data.List
 import Base.Container.Array as Array
-import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Base.Effect.Process as EffProcess
 import Test.Bundle
@@ -19,6 +18,10 @@ import Test.Project
 import Test.Report
 import qualified Test.SelectorSet as SelectorSet
 import Test.Schedule
+
+-- | 进程参数快照转回 List（`TestEnv` 的宿主协议查询边界）。
+argsToList : Array String -> List String
+argsToList args = Array.foldr (\arg, acc => arg :: acc) [] args
 
 -- | 取环境变量，未设置或为空串时给 `Nothing`。
 getEnvNonEmpty : String ->{Prelude.env} (Maybe String)
@@ -211,51 +214,51 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `MutRef` 原地累加），
+-- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `STRef` 原地累加），
 -- 返回最终 bundle。
 runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
-runBodyWith env body = withMutRef emptyBundle (\ref => runBodyWithAt ref env body)
+runBodyWith env body = withSTRef emptyBundle (\ref => runBodyWithAt ref env body)
 
 -- | 内部：在打开的 bundle 单元作用域里安装 `TestEnv` handler。
-runBodyWithAt : {s : Type} -> MutRef.MutRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
+runBodyWithAt : {s : Type} -> STRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
 runBodyWithAt ref env body =
   let
     wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, st s} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
-        return u -> MutRef.read ref
+        return u -> read ref
         ctl askEnv c -> c env
         ctl testEmit kind payload c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (addEvent kind payload b)
+            b = read ref
+            written = write ref (addEvent kind payload b)
           in c 0
         ctl testCheck e c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (addExpectation e b)
+            b = read ref
+            written = write ref (addExpectation e b)
           in c 0
         ctl testHardFail f c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref (addFailure f b)
-          in MutRef.read ref
+            b = read ref
+            written = write ref (addFailure f b)
+          in read ref
         ctl testSkip why c ->
           let
-            b = MutRef.read ref
-            written = MutRef.write ref ({ b | bundleSkip = Just why })
-          in MutRef.read ref
+            b = read ref
+            written = write ref ({ b | bundleSkip = Just why })
+          in read ref
         ctl testExitCase code c ->
           let
-            b = MutRef.read ref
+            b = read ref
             written =
-              MutRef.write
+              write
                 ref
                 (addExpectation
                   (expectTrue "exit" False "case exited with code ${strFromInt code}")
                   (addEvent "exit" (strFromInt code) b))
-          in MutRef.read ref
+          in read ref
         ctl hostReadFile path c ->
           let
             exists = fileExists path
@@ -283,7 +286,7 @@ runBodyWithAt ref env body =
           in c t
         ctl hostGetArgs c ->
           let
-            args = Array.toList (selfArgs ())
+            args = argsToList (selfArgs ())
           in c args
         ctl testHostPrint s c ->
           let
@@ -299,7 +302,7 @@ runBodyWithAt ref env body =
           in c 0
         ctl testHostEnsureDir path c ->
           let
-            _ = childRunIn "/" (Array.fromList ["mkdir", "-p", path])
+            _ = childRunIn "/" ["mkdir", "-p", path]
           in c 0
         ctl testHostRemoveTree path c ->
           let
@@ -329,7 +332,7 @@ runCaptured req =
             path = "${req.procOutDir}/stdin"
             _ = writeFile path input
           in path
-    code = childRunIn req.procCwd (Array.fromList (setStdin stdinPath fullArgv))
+    code = childRunIn req.procCwd (Array.fromFoldable (setStdin stdinPath fullArgv))
     out = readMaybeFile outPath
     err = if req.procMerge then "" else readMaybeFile errPath
   in (ProcResult code out err (code == 124 || code == 137))

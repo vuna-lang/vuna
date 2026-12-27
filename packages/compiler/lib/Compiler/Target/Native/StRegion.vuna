@@ -344,7 +344,7 @@ checkBinderSafe tbl binderId body =
   in firstOf r && not (secondOf r)
 
 -- ---------------------------------------------------------------
--- MutRef 标量替换判定
+-- STRef 标量替换判定
 -- ---------------------------------------------------------------
 -- | 句柄引用是否是直接 binder 变量（允许擦除 cast 包裹）。
 isMrefBinderVar : Int -> Ir -> Bool
@@ -446,7 +446,7 @@ scalarExprOk fuel id ir =
         scalarExprOk (fuel - 1) id base && scalarFieldsOk (fuel - 1) id fields
       IrConcatMany parts => scalarNamedOk (fuel - 1) id parts
 
--- | 该 `MutRef` binder 的 let body 是否满足标量替换条件。
+-- | 该 `STRef` binder 的 let body 是否满足标量替换条件。
 export mrefScalarizable : Int -> Ir -> Bool
 mrefScalarizable binderId body =
   scalarExprOk (128 + 8 * irSize body) binderId body

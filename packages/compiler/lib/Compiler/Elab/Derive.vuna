@@ -9,12 +9,12 @@
 -- Loader 解析成完整类名（`Prelude.Show`）。因此：
 --   - 实例头与派生规则都按**解析后的完整类名**匹配（用户模块里同短名的 class 不会被
 --     当成内建类；不在支持列表的类报 `DeriveUnsupportedKind`）；
---   - 方法体里对同类方法的递归调用（`show` / `eq` / `lt` / `le`）必须用解析后的
+--   - 方法体里对同类方法的递归调用（`show` / `==` / `<` / `<=`）必须用解析后的
 --     **投影全局名**（`Prelude.show` …）：Loader 不复写裸方法名，裸名解析不到投影。
 --
 -- 生成规则（`tests/cases/classes/0{3,4,5}_*` 覆盖）：
 --   Show：`show (C x1 ..) = "(" ++ "C" ++ " " ++ show x1 ++ .. ++ ")"`；零参 ⇒ `"C"`。
---   Eq  ：`eq (C x1 ..) (C y1 ..) = x1 == y1 && ..`；不同构造子 ⇒ `False`。
+--   Eq  ：`== (C x1 ..) (C y1 ..) = x1 == y1 && ..`；不同构造子 ⇒ `False`。
 --   Ord ：先按**声明顺序**比构造子索引，同构造子再逐字段比。
 
 import Base
@@ -55,65 +55,41 @@ classMethodGlobal tname methodName =
 -- 的 `case` 拿不到 scrutinee 的类型。
 export expandDerivings : LangNames -> List Decl -> Check (List Decl)
 expandDerivings ln decls =
-  Compiler.Common.Check.bind (collectDerivings ln decls decls) (\insts => OkC (append decls insts))
+  Compiler.Common.Check.bind (collectDerivings ln decls) (\insts => OkC (append decls insts))
 
--- 类方法的实际名字：优先符号名，没有时回落标识符名（旧库里方法仍叫 `eq` / `lt`）。
--- 从声明列表里的 class 声明取方法表——`deriving` 展开发生在类表建立之前。
--- 同名 class 可能同时出现（本模块声明 + 自动注入的 Prelude 库 class），逐个看：
--- 只要任意一处声明了符号方法就用符号名，否则回落标识符名。
-classMethodOf : List Decl -> String -> String -> String -> String
-classMethodOf decls classShort symbolName identName =
-  if anyClassHasMethod decls classShort symbolName then
-    symbolName
-  else if anyClassHasMethod decls classShort identName then
-    identName
-  else
-    symbolName
-
-anyClassHasMethod : List Decl -> String -> String -> Bool
-anyClassHasMethod [] cls m = False
-anyClassHasMethod (d :: rest) cls m =
-  case d of
-    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
-      if tname == cls && NameSet.member m (NameSet.fromFoldable (map classMethodName methods)) then
-        True
-      else
-        anyClassHasMethod rest cls m
-    _ => anyClassHasMethod rest cls m
-
-collectDerivings : LangNames -> List Decl -> List Decl -> Check (List Decl)
-collectDerivings _ all [] = OkC []
-collectDerivings ln all (d :: rest) =
+collectDerivings : LangNames -> List Decl -> Check (List Decl)
+collectDerivings _ [] = OkC []
+collectDerivings ln (d :: rest) =
   case d of
     DFamily@{ name, params, kind = _kind, form, derivings, viaField, lin = _lin, ref = sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           if viaField then
-            collectDerivings ln all rest
+            collectDerivings ln rest
           else if length derivings == 0 then
-            collectDerivings ln all rest
+            collectDerivings ln rest
           else
             Compiler.Common.Check.bind
-              (derivingsFor ln all name (recordParamNames params) ctors derivings sp)
-              (\insts => Compiler.Common.Check.bind (collectDerivings ln all rest) (\more => OkC (append insts more)))
+              (derivingsFor ln name (recordParamNames params) ctors derivings sp)
+              (\insts => Compiler.Common.Check.bind (collectDerivings ln rest) (\more => OkC (append insts more)))
         FamilyRecord fields =>
           if viaField then
-            collectDerivings ln all rest
+            collectDerivings ln rest
           else if length derivings == 0 then
-            collectDerivings ln all rest
+            collectDerivings ln rest
           else
             Compiler.Common.Check.bind
               (checkRecordDerivings fields derivings sp)
               (\_ => Compiler.Common.Check.bind
-                (recordDerivingsFor ln all name params fields derivings sp)
-                (\insts => Compiler.Common.Check.bind (collectDerivings ln all rest) (\more => OkC (append insts more))))
-    DAxiom@{ .. } => collectDerivings ln all rest
-    DSig@{ .. } => collectDerivings ln all rest
-    DFun@{ .. } => collectDerivings ln all rest
-    DClass@{ .. } => collectDerivings ln all rest
-    DInstance@{ .. } => collectDerivings ln all rest
+                (recordDerivingsFor ln name params fields derivings sp)
+                (\insts => Compiler.Common.Check.bind (collectDerivings ln rest) (\more => OkC (append insts more))))
+    DAxiom@{ .. } => collectDerivings ln rest
+    DSig@{ .. } => collectDerivings ln rest
+    DFun@{ .. } => collectDerivings ln rest
+    DClass@{ .. } => collectDerivings ln rest
+    DInstance@{ .. } => collectDerivings ln rest
     -- `effect` 不带 `deriving`。
-    DEffect@{ .. } => collectDerivings ln all rest
+    DEffect@{ .. } => collectDerivings ln rest
 
 -- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
 recordFieldDependsOn : NameSet.NameSet -> FieldDecl -> Bool
@@ -154,34 +130,34 @@ recordCtorOf dname params fields sp =
 
 -- | record 的 `deriving (...)` 展开成与 data 相同的实例规则（合成单构造子）。
 -- 值参数参与实例头应用，但不生成 class 约束上下文。
-recordDerivingsFor : LangNames -> List Decl -> String -> List RecordParam -> List FieldDecl -> List String -> NodeRef -> Check (List Decl)
-recordDerivingsFor ln all dname params fields derivings sp =
+recordDerivingsFor : LangNames -> String -> List RecordParam -> List FieldDecl -> List String -> NodeRef -> Check (List Decl)
+recordDerivingsFor ln dname params fields derivings sp =
   let
     allNames = recordParamNames params
     typeNames = recordParamNames (filter (\p => recordParamIsType p) params)
-  in derivingsForWithCtx ln all dname allNames typeNames [recordCtorOf dname params fields sp] derivings sp
+  in derivingsForWithCtx ln dname allNames typeNames [recordCtorOf dname params fields sp] derivings sp
 
-derivingsFor : LangNames -> List Decl -> String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
-derivingsFor ln all dname params ctors derivings sp =
-  derivingsForWithCtx ln all dname params params ctors derivings sp
+derivingsFor : LangNames -> String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
+derivingsFor ln dname params ctors derivings sp =
+  derivingsForWithCtx ln dname params params ctors derivings sp
 
-derivingsForWithCtx : LangNames -> List Decl -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
-derivingsForWithCtx ln all dname params ctxParams ctors derivings sp =
-  derivingsForGo ln all dname params ctxParams ctors derivings sp []
+derivingsForWithCtx : LangNames -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
+derivingsForWithCtx ln dname params ctxParams ctors derivings sp =
+  derivingsForGo ln dname params ctxParams ctors derivings sp []
 
-derivingsForGo : LangNames -> List Decl -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> List Decl -> Check (List Decl)
-derivingsForGo _ all dname params ctxParams ctors [] sp acc = OkC (reverse acc)
+derivingsForGo : LangNames -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> List Decl -> Check (List Decl)
+derivingsForGo _ dname params ctxParams ctors [] sp acc = OkC (reverse acc)
 -- 参数化 data 的派生生成**带 context 的实例**（`Eq a => Eq (Box a)`）。
 -- ctx 只包含「在某个构造子字段类型里出现过」的类型参数（顺序 = 声明顺序），
--- 与实例 tele 一一对应；`deriving (Ord)` 的字段比较只用 lt/le，因此只要求 Ord ctx。
+-- 与实例 tele 一一对应；`deriving (Ord)` 的字段比较只用 `<` / `<=`，因此只要求 Ord ctx。
 -- `Selectors` 不是类：选择器由 `Loader.Selectors` 直接生成声明，不展开成实例。
-derivingsForGo ln all dname params ctxParams ctors (t :: rest) sp acc =
+derivingsForGo ln dname params ctxParams ctors (t :: rest) sp acc =
   if t == selectorDerivingName then
-    derivingsForGo ln all dname params ctxParams ctors rest sp acc
+    derivingsForGo ln dname params ctxParams ctors rest sp acc
   else
     Compiler.Common.Check.bind
-      (deriveInstance ln all dname params ctxParams ctors t sp)
-      (\decl => derivingsForGo ln all dname params ctxParams ctors rest sp (decl :: acc))
+      (deriveInstance ln dname params ctxParams ctors t sp)
+      (\decl => derivingsForGo ln dname params ctxParams ctors rest sp (decl :: acc))
 
 -- ctx 参数：data 参数里在构造子字段类型中出现过的（保持声明顺序）。
 deriveCtxParams : List String -> List Ctor -> List String
@@ -211,11 +187,11 @@ anyExprMentions : String -> List Expr -> Bool
 anyExprMentions p [] = False
 anyExprMentions p (e :: rest) = exprMentionsName p e || anyExprMentions p rest
 
--- 单个类的实例声明。`tn` 是 Loader 解析后的完整类名；方法名（`show` / `eq` / ...）由
+-- 单个类的实例声明。`tn` 是 Loader 解析后的完整类名；方法名（`show` / `==` / `<` ...）由
 -- `elabInstance` 按类方法的最后一段匹配，因此实例里仍写短名。
 -- 参数化 data 生成带 ctx 的 DInstance（ctx 顺序 = 声明顺序，见 deriveCtxParams）。
-deriveInstance : LangNames -> List Decl -> String -> List String -> List String -> List Ctor -> String -> NodeRef -> Check Decl
-deriveInstance ln all dname params ctxParams ctors tn sp =
+deriveInstance : LangNames -> String -> List String -> List String -> List Ctor -> String -> NodeRef -> Check Decl
+deriveInstance ln dname params ctxParams ctors tn sp =
   let
     hd = instHead tn dname params sp
     used = deriveCtxParams ctxParams ctors
@@ -233,26 +209,20 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == eqClassName ln then
         let
-          eqName = classMethodOf all (eqClassName ln) "==" "eq"
-          neqName = classMethodOf all (eqClassName ln) "/=" "neq"
           ms =
             ([
-              DFun@{ name = eqName, pats = [PVar "sx" sp, PVar "sy" sp], body = eqBody ln ctors sp, ref = sp },
-              DFun@{ name = neqName, pats = [PVar "sx" sp, PVar "sy" sp], body = neqBody ln "==" sp, ref = sp }
+              DFun@{ name = "==", pats = [PVar "sx" sp, PVar "sy" sp], body = eqBody ln ctors sp, ref = sp },
+              DFun@{ name = "/=", pats = [PVar "sx" sp, PVar "sy" sp], body = neqBody ln "==" sp, ref = sp }
             ] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == ordClassName ln then
         let
-          ltName = classMethodOf all (ordClassName ln) "<" "lt"
-          leName = classMethodOf all (ordClassName ln) "<=" "le"
-          gtName = classMethodOf all (ordClassName ln) ">" "gt"
-          geName = classMethodOf all (ordClassName ln) ">=" "ge"
           ms =
             ([
-              DFun@{ name = ltName, pats = [PVar "sx" sp, PVar "sy" sp], body = ordBody ln "<=" ctors sp, ref = sp },
-              DFun@{ name = leName, pats = [PVar "sx" sp, PVar "sy" sp], body = leBody ln "<" sp, ref = sp },
-              DFun@{ name = gtName, pats = [PVar "sx" sp, PVar "sy" sp], body = gtBody "<" sp, ref = sp },
-              DFun@{ name = geName, pats = [PVar "sx" sp, PVar "sy" sp], body = geBody "<=" sp, ref = sp }
+              DFun@{ name = "<", pats = [PVar "sx" sp, PVar "sy" sp], body = ordBody ln "<=" ctors sp, ref = sp },
+              DFun@{ name = "<=", pats = [PVar "sx" sp, PVar "sy" sp], body = leBody ln "<" sp, ref = sp },
+              DFun@{ name = ">", pats = [PVar "sx" sp, PVar "sy" sp], body = gtBody "<" sp, ref = sp },
+              DFun@{ name = ">=", pats = [PVar "sx" sp, PVar "sy" sp], body = geBody "<=" sp, ref = sp }
             ] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == classItemName ln LiHashableClassName then
@@ -499,7 +469,7 @@ conjFields ln (f :: fs) (g :: gs) sp =
         sp
 conjFields ln fs gs sp = boolFalse ln sp
 
--- `neq sx sy = if eq sx sy then False else True`（`eq` 用解析后的投影名）。
+-- `/=` 用解析后的 `==` 投影名定义。
 neqBody : LangNames -> String -> NodeRef -> Expr
 neqBody ln eqProj sp =
   EIf@{ cond = EApp (EVar (eqProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp, thenBranch = boolFalse ln sp, elseBranch = boolTrue ln sp, ref = sp }

@@ -697,10 +697,6 @@ termEnvLookup name (MkTermEnv tbl) = Map.lookup name tbl
 export termEnvMember : String -> TermEnv -> Bool
 termEnvMember name (MkTermEnv tbl) = Map.member name tbl
 
--- | 展开为无序条目列表（与 `Map.toList` 同口径）。
-export termEnvToList : TermEnv -> List (String, Term)
-termEnvToList (MkTermEnv tbl) = Map.toList tbl
-
 export defLookup : String -> TermEnv -> Maybe Term
 defLookup name (MkTermEnv tbl) = Map.lookup name tbl
 

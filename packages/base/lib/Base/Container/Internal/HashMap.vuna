@@ -741,7 +741,7 @@ export ofNames : List String -> HashMap String Bool
 ofNames xs = insertAll (map (\n => (n, True)) xs) (fromList [])
 
 -- | 内部：按 fragment 序展开节点（`fuel` 只用于终止性检查）；累加器直接构造结果，
--- 不再为每个节点 `concatMap` / `Array.toList` 产生中间列表。
+-- 不再为每个节点 `concatMap` / `ArrayOps.toList` 产生中间列表。
 _toListAcc : Int -> Hamt k v -> List (k, v) -> List (k, v)
 _toListAcc _ HamtNil acc = acc
 _toListAcc _ (HamtBucket _ xs) acc = Base.Data.List.foldr (\p, a => p :: a) acc xs

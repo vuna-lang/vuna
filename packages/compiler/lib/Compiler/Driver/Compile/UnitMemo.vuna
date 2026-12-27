@@ -18,7 +18,6 @@ import Compiler.Driver.Iface
 import Compiler.Loader.ClosureGraph
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.IntSet as IntSet
-import Base.Container.MutRef
 import Base.Data.List as List
 import Base.Effect.St
 
@@ -465,96 +464,96 @@ obsBytesEff memo =
   in ()
 
 -- | 读 memo 是否已激活。
-export memoActiveEff : {s : Type} -> MutRef s UnitMemo ->{st s} Bool
+export memoActiveEff : {s : Type} -> STRef s UnitMemo ->{st s} Bool
 memoActiveEff ref =
   let
-    memo = MutRef.read ref
+    memo = read ref
   in (memoActive memo)
 
 
 -- | 查表；hit / miss 归调用方按「是否实际解码」计数。
-export memoLookupEff : {s : Type} -> MutRef s UnitMemo -> Int ->{st s} (Maybe ElabUnit)
+export memoLookupEff : {s : Type} -> STRef s UnitMemo -> Int ->{st s} (Maybe ElabUnit)
 memoLookupEff ref key =
   let
-    memo = MutRef.read ref
+    memo = read ref
     (memo1, found) = memoLookupPure memo key
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
   in found
 
 -- | 查 key 是否在表内。
-export memoHasEff : {s : Type} -> MutRef s UnitMemo -> Int ->{st s} Bool
+export memoHasEff : {s : Type} -> STRef s UnitMemo -> Int ->{st s} Bool
 memoHasEff ref key =
   let
-    memo = MutRef.read ref
+    memo = read ref
   in (memoHas memo key)
 
 -- | 写回路径：第一次写激活会话（之后读路径才开始命中）。
-export memoInsertWriteEff : {s : Type} -> MutRef s UnitMemo -> Int -> ElabUnit -> Int ->{st s} Unit
+export memoInsertWriteEff : {s : Type} -> STRef s UnitMemo -> Int -> ElabUnit -> Int ->{st s} Unit
 memoInsertWriteEff ref key unit bytes =
   let
-    memo = MutRef.read ref
-    _ = MutRef.write ref (memoActivatePure memo)
+    memo = read ref
+    _ = write ref (memoActivatePure memo)
   in memoInsertEff ref key unit bytes
 
 -- | 插入 / 覆盖条目并发出淘汰与占用读数。
-export memoInsertEff : {s : Type} -> MutRef s UnitMemo -> Int -> ElabUnit -> Int ->{st s} Unit
+export memoInsertEff : {s : Type} -> STRef s UnitMemo -> Int -> ElabUnit -> Int ->{st s} Unit
 memoInsertEff ref key unit bytes =
   let
-    memo = MutRef.read ref
+    memo = read ref
     (memo1, evicts) = memoInsertPure memo key unit bytes
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
     _ = obsEvictsEff evicts
   in obsBytesEff memo1
 
 -- | 进入 memo scope。
-export memoScopeBeginEff : {s : Type} -> MutRef s UnitMemo ->{st s} Unit
+export memoScopeBeginEff : {s : Type} -> STRef s UnitMemo ->{st s} Unit
 memoScopeBeginEff ref =
   let
-    memo = MutRef.read ref
+    memo = read ref
     (memo1, evicts) = memoScopeBeginPure memo
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
   in obsEvictsEff evicts
 
 -- | 退出 memo scope 并发出读数。
-export memoScopeEndEff : {s : Type} -> MutRef s UnitMemo ->{st s} Unit
+export memoScopeEndEff : {s : Type} -> STRef s UnitMemo ->{st s} Unit
 memoScopeEndEff ref =
   let
-    memo = MutRef.read ref
+    memo = read ref
     (memo1, evicts) = memoScopeEndPure memo
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
     _ = obsEvictsEff evicts
   in obsBytesEff memo1
 
 -- | 登记一个依赖方已完成。
-export memoReleaseEff : {s : Type} -> MutRef s UnitMemo -> Int ->{st s} Unit
+export memoReleaseEff : {s : Type} -> STRef s UnitMemo -> Int ->{st s} Unit
 memoReleaseEff ref key =
   let
-    memo = MutRef.read ref
+    memo = read ref
     (memo1, evicts) = memoReleasePure memo key
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
   in obsEvictsEff evicts
 
 -- | 把查询图交给 memo（未激活时暂存）。
-export memoSeedGraphEff : {s : Type} -> MutRef s UnitMemo -> List GraphNode ->{st s} Unit
+export memoSeedGraphEff : {s : Type} -> STRef s UnitMemo -> List GraphNode ->{st s} Unit
 memoSeedGraphEff ref nodes =
   let
-    memo = MutRef.read ref
-  in MutRef.write ref (memoSeedGraphPure memo nodes)
+    memo = read ref
+  in write ref (memoSeedGraphPure memo nodes)
 
 -- | 会话收尾并发出占用倒数。
-export memoFinishEff : {s : Type} -> MutRef s UnitMemo ->{st s} Unit
+export memoFinishEff : {s : Type} -> STRef s UnitMemo ->{st s} Unit
 memoFinishEff ref =
   let
-    memo = MutRef.read ref
+    memo = read ref
     memo1 = memoFinishPure memo
-    _ = MutRef.write ref memo1
+    _ = write ref memo1
   in obsBytesEff memo1
 
 -- | 会话收尾读数：一行 info 日志（opens 之外最直接的命中 / 淘汰信号）。
-export memoSummaryLogEff : {s : Type} -> MutRef s UnitMemo ->{st s} Unit
+export memoSummaryLogEff : {s : Type} -> STRef s UnitMemo ->{st s} Unit
 memoSummaryLogEff ref =
   let
-    memo = MutRef.read ref
+    memo = read ref
   in let
       _ = log! "info" "iface-memo enabled=${boolText memo.umEnabled} entries=${strFromInt (memoEntryCountOf memo)} bytes=${strFromInt memo.umBytes}"
     in ()
