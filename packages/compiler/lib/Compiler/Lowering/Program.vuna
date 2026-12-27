@@ -1571,7 +1571,7 @@ record MutLoweredValue where
 mutLayoutDecls : LwEnv -> Check (List IrTyDecl)
 mutLayoutDecls env =
   Compiler.Common.Check.bind
-    (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas env.lwDatas)
+    (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas)
     (\baseDecls =>
       let
         structNames = structNamesOfProgram env.lwDatas env.lwDefs
