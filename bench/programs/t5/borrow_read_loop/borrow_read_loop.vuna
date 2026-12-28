@@ -1,0 +1,66 @@
+import Base
+import Base.Container.Borrow as Borrow
+import Base.Container.MutArray as MutArray
+import Base.Effect.St
+
+-- 长循环里反复读取同一个借用视图：标量与容器元素都按 owned block 根描述符走字读，
+-- 稳态不产生 GC 分配。聚合（record / 带 payload sum）布局仍按显式 `borrow-materialize`
+-- 边界物化，不出现在这条夹具的路径上。
+
+readScalarLoop : {s : Region} -> Borrow.Borrow s Int -> Int -> Int -> Int
+readScalarLoop b n acc =
+  if n <= 0 then
+    acc
+  else
+    readScalarLoop b (n - 1) (acc + Borrow.read b)
+
+readElemLoop : {s : Region} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Int
+readElemLoop xs n acc =
+  if n <= 0 then
+    acc
+  else
+    let
+      v = MutArray.withBorrowAt xs 1 (\b => Borrow.read b)
+    in readElemLoop xs (n - 1) (acc + v)
+
+record Pair where
+  a : Int
+  b : Int
+
+mkPair : Int -> Int -> Pair
+mkPair n m =
+  if m == 0 then
+    Pair { a = n, b = 0 }
+  else if m == 1 then
+    Pair { a = n, b = 1 }
+  else if m == 2 then
+    Pair { a = n, b = 2 }
+  else
+    Pair { a = n, b = m }
+
+consumePair : Pair -> Int
+consumePair p = p.a + p.b
+
+-- 相邻的常规作用域分配：证明夹具路径上由被调函数交出的构造值落到调用方目的地，
+-- 而借用字读本身不产生分配点。
+scopedPart : Int
+scopedPart =
+  withSTPure (\_ =>
+    let
+      p = mkPair 2 3
+    in consumePair p)
+
+scalarPart : Int
+scalarPart =
+  MutArray.withMutArrayPure 2 3 (\xs =>
+    MutArray.withBorrowAt xs 0 (\b => readScalarLoop b 20000 0))
+
+elemPart : Int
+elemPart =
+  MutArray.withMutArrayPure 4 7 (\xs =>
+    let
+      _ = MutArray.set xs 1 5
+    in readElemLoop xs 20000 0)
+
+main : Int
+main = scopedPart + scalarPart + elemPart
