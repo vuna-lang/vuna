@@ -491,10 +491,10 @@ bumpPerDef n (p :: rest) =
   if firstOf p == n then (n, secondOf p + 1) :: rest else p :: bumpPerDef n rest
 
 cloneBudget : Int
-cloneBudget = PassTable.defaultOptConfig.ocSpecClonesPerProgram
+cloneBudget = PassTable.nativeBudgets.nbSpecClonesPerProgram
 
 perDefBudget : Int
-perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
+perDefBudget = PassTable.nativeBudgets.nbSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
 firstSpecializable : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
@@ -779,7 +779,7 @@ orderDefs st (n :: rest) =
 
 -- | 程序级特化：返回（可能变长的）定义表。
 export specializeDefs : List String -> List IrDef -> List IrDef
-specializeDefs dictFams defs = specializeRounds (NameSet.fromFoldable dictFams) PassTable.defaultOptConfig.ocSpecRounds defs
+specializeDefs dictFams defs = specializeRounds (NameSet.fromFoldable dictFams) PassTable.nativeBudgets.nbSpecRounds defs
 
 -- | 每个调用点一次只特化一个形参（克隆成本按「一个形参 + 实参指纹」计）。一个函数带
 --   多个字典形参时（`pipe` 同时吃 Monad / Functor / Applicative），下一轮会继续把

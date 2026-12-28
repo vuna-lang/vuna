@@ -29,7 +29,6 @@ import Compiler.Driver.Compile.UnitMemo
 import Compiler.Driver.Compile.BuildMeta
 import Compiler.Driver.Target
 import Compiler.Driver.NativeBuild
-import Compiler.Ir.PassTable as PassTable
 import Compiler.Common.Store
 import Compiler.Driver.Dt.Check
 import Compiler.Driver.Dt.SessionCache
@@ -49,13 +48,12 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <dir>)
-  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--emit-only] [--alloc-report] (<file.vuna> | [DIR])
+  ${prog} build [--release] [--debug] [--out DIR] [--app NAME] [--emit-only] [--alloc-report] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            构建时选择 app（匹配 app 名或产物名）
   --fix                 应用可安全自动修复的 warning suggestion
   --release             发布构建：拒绝 assert / todo 等调试专用构造
   --debug               调试构建：生成 DWARF 行表（.file / .loc），供 gdb / perf / addr2line
-  --opt N               vuna 侧 IR 优化级别（0–3，默认 2）
   --out DIR             构建产物目录
   --emit-only           只产后端文件与 build.sh，不链接 / 汇编
   --alloc-report        输出规划后的分配点 / 放置 / GC 回退原因审计报告，不写产物
@@ -91,8 +89,6 @@ record CliOpts where
   optShowCascade : Bool
   optWithSources : Bool
   optFailFast : Bool
-  -- | vuna 侧 IR 优化级别（0..3，默认 2）。
-  optOptLevel : Int
   -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
   optFix : Bool
   -- | `check` 的检查面；`Nothing` = 未给 scope flag（默认 `--lib`）。
@@ -159,17 +155,6 @@ markAppName name o = { o | optAppName = Just name }
 markAllocReport : CliOpts -> CliOpts
 markAllocReport o = { o | optAllocReport = True }
 
--- | 设置 vuna 侧 IR 优化级别（`--opt N`，0..3；缺省 2）。
-markOptLevel : Int -> CliOpts -> CliOpts
-markOptLevel n o = { o | optOptLevel = n }
-
--- | CLI 的 0..3 → `OptLevel`；解析阶段已校验，非法值回退默认 O2（不静默改写出错路径）。
-cliOptLevel : CliOpts -> PassTable.OptLevel
-cliOptLevel o =
-  case PassTable.optLevelOfInt o.optOptLevel of
-    Just l => l
-    Nothing => PassTable.Opt2
-
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
 markFormatExplicit : CliOpts -> CliOpts
@@ -191,7 +176,6 @@ markFormatExplicit o =
     o.optShowCascade
     o.optWithSources
     o.optFailFast
-    o.optOptLevel
     o.optFix
     o.optCheckScopes
     o.optCheckRules
@@ -305,7 +289,6 @@ applyManifestOpts (Just pkg) o =
     o.optShowCascade
     o.optWithSources
     o.optFailFast
-    o.optOptLevel
     o.optFix
     o.optCheckScopes
     man.manifestCheckRules
@@ -603,7 +586,7 @@ runCompilerCliFor prog args =
       explicit = case found of
         Just _ => True
         Nothing => False
-      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False 2 False Nothing [] Nothing Nothing Nothing False Nothing False
+      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False False Nothing [] Nothing Nothing Nothing False Nothing False
     in if anyHelp (firstOf stripped) then
       helpFor prog
     else if case found of
@@ -631,13 +614,6 @@ parseIntChars (c :: cs) acc count fallback =
     fallback
   else
     acc
-
--- | `--opt N`：只接受 0–3。
-parseOptLevel : String -> Maybe Int
-parseOptLevel s =
-  let
-    n = parseIntOr s (0 - 1)
-  in if n >= 0 && n <= 3 then Just n else Nothing
 
 -- | 剥离并解析 --max-errors（写入全局上限）。
 stripMaxErrors : List String -> (List String, Int)
@@ -2181,16 +2157,6 @@ buildParse prog emitOnly printResult out dir pkg entry args o =
     "--no-print" :: rest => buildParse prog emitOnly False out dir pkg entry rest o
     "--release" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markRelease o)
     "--debug" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markDebug o)
-    "--opt" :: rest =>
-      case rest of
-        level :: more =>
-          if startsWith "-" level then
-            withOpts o (\_ => removedFlag prog level)
-          else
-            case parseOptLevel level of
-              Just n => buildParse prog emitOnly printResult out dir pkg entry more (markOptLevel n o)
-              Nothing => withOpts o (\_ => usageErr prog)
-        [] => withOpts o (\_ => usageErr prog)
     "--out" :: rest =>
       case rest of
         outDir :: more =>
@@ -2276,7 +2242,7 @@ buildRun emitOnly printResult dir outM pkgM entryM o =
 -- | 分配回退审计报告入口：与 build 共用上下文 / 精化 / Lowering / native 规划。
 allocReportEntry : PackageContext -> String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
 allocReportEntry ctx entry o =
-  case allocationReportWithOpts (cliOptLevel o) ctx entry of
+  case allocationReport ctx entry of
     ErrC e => printDiag o e
     OkC p =>
       let
@@ -2305,7 +2271,7 @@ buildFileRun emitOnly printResult path outM o =
 buildFileCompile : Bool -> Bool -> Maybe String -> CliOpts -> PackageContext -> String -> String -> String ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
 buildFileCompile emitOnly printResult outM o ctx absolute outDir name =
   let
-    r = compileBackendWithOpts (cliOptLevel o) ctx absolute printResult outDir o.optDebug
+    r = compileBackend ctx absolute printResult outDir o.optDebug
   in case r of
       ErrC e =>
         let
@@ -2435,14 +2401,14 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
       if noCompile then
         False
       else
-        metaUpToDate outDir ctx entry artifactPath o.optOptLevel o.optDebug
+        metaUpToDate outDir ctx entry artifactPath o.optDebug
   in if fresh then
       let
         _ = print "up to date: ${artifactPath}\n"
       in (0, o)
     else
       let
-        r = compileBackendWithOpts (cliOptLevel o) ctx entry True outDir o.optDebug
+        r = compileBackend ctx entry True outDir o.optDebug
       in case r of
           ErrC e =>
             let
@@ -2467,7 +2433,7 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
                     c = childRunIn outDir (argvFromList (["sh", "build.sh"] : List String))
                   in if c == 0 then
                       let
-                        _ = writeBuildMeta outDir ctx entry True o.optOptLevel o.optDebug
+                        _ = writeBuildMeta outDir ctx entry True o.optDebug
                         _ = print "wrote ${artifactPath}\n"
                       in 0
                     else

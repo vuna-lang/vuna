@@ -5,8 +5,7 @@
 --
 -- `psScope` / `psCache` 是**声明**，不是执行器：驱动按它决定 pass 的排序位置与能否把
 -- 结果写进模块级缓存；真正缓存还要看输入指纹（见 cache.md「中间表示不建域」的边界）。
--- `OptLevel` / `OptConfig` 是级别的唯一真源：级别只选择 pass 集合与预算，不改变任何
--- 单个 pass 的语义。
+-- `NativeBudgets` 是内联 / 特化预算的唯一真源：预算不改变任何单个 pass 的语义。
 
 import Base
 import Base.Data.List as List
@@ -37,45 +36,20 @@ export data PassCache(..) : Type where
   PcModule : PassCache
   PcProgram : PassCache
 
--- | 优化级别。级别只选 pass 集合与预算（`OptConfig`），不改变 pass 语义。
-export data OptLevel(..) : Type where
-  Opt0 : OptLevel
-  Opt1 : OptLevel
-  Opt2 : OptLevel
-  Opt3 : OptLevel
-
--- | 级别 → CLI / 序列化用的 0..3。
-export optLevelToInt : OptLevel -> Int
-optLevelToInt Opt0 = 0
-optLevelToInt Opt1 = 1
-optLevelToInt Opt2 = 2
-optLevelToInt Opt3 = 3
-
--- | 0..3 → 级别；范围外返回 `Nothing`（调用方按参数错误处理）。
-export optLevelOfInt : Int -> Maybe OptLevel
-optLevelOfInt 0 = Just Opt0
-optLevelOfInt 1 = Just Opt1
-optLevelOfInt 2 = Just Opt2
-optLevelOfInt 3 = Just Opt3
-optLevelOfInt _ = Nothing
-
 -- | 预算与阈值的唯一真源（原先散落在 `Native.Inline` / `Native.Specialize`）。
---   `ocLevel` 只用于展示 / 测试；预算字段由级别选择。
-export record OptConfig(..) where
-  ocLevel : OptLevel
-  ocInlineSize : Int
-  ocScalarInlineSize : Int
-  ocInlineBudget : Int
-  ocTailInlineSize : Int
-  ocTailInlineBudget : Int
-  ocSpecClonesPerDef : Int
-  ocSpecClonesPerProgram : Int
+export record NativeBudgets(..) where
+  nbInlineSize : Int
+  nbScalarInlineSize : Int
+  nbInlineBudget : Int
+  nbTailInlineSize : Int
+  nbTailInlineBudget : Int
+  nbSpecClonesPerDef : Int
+  nbSpecClonesPerProgram : Int
   -- | 每个调用点一轮消一个形参；带多个字典形参的函数按轮继续特化，轮数用完就停。
-  ocSpecRounds : Int
+  nbSpecRounds : Int
 
--- | 默认级别（O2）沿用既有阈值；O0 / O1 / O3 先只改变集合与预算。
-export defaultOptConfig : OptConfig
-defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64 4
+export nativeBudgets : NativeBudgets
+nativeBudgets = NativeBudgets 16 64 600 128 32 8 64 4
 
 
 -- | 一个优化步骤的元数据。`psCheckBefore` / `psCheckAfter` / `psDump` 是给驱动的声明，

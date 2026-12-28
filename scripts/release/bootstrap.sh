@@ -4,7 +4,7 @@
 # 用法: scripts/release/bootstrap.sh OUT
 #
 # 三跳都是 Nix 派生（`.#src-vuna-stage1/2/3`）：输入是上一跳的 vuna 与当前源码，
-# `--opt 3`、全新包状态。发布（`release.yml`）与本地/CI 共用这一份实现。
+# 全新包状态。发布（`release.yml`）与本地/CI 共用这一份实现。
 #
 # OUT 下生成：
 #   vuna/bin/vuna         stage 3 单一二进制（发布产物）

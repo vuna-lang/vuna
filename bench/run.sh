@@ -5,10 +5,10 @@
 # 每个 tier 示例的产物尺寸、编译器构建与生成程序运行时。
 #
 # 两趟口径（同一 stage2 编译器）：
-#   * 生产趟（默认）：每个 tier 的 vuna 示例按 `--opt 3` 构建并运行，只收时间/空间指标：
+#   * 生产趟（默认）：每个 tier 的 vuna 示例按发布口径构建并运行，只收时间/空间指标：
 #     最终二进制字节、编译器构建 wall/CPU/峰值 RSS（外部工具链单列）、生成程序运行
 #     wall/CPU/峰值 RSS；不统计 `.s` 文本，也不在计时样本里打开 GC 诊断。
-#   * 观测趟（`--obs`）：同一编译器/优化级别、独立空 store 重新构建，开 `VUNA_OBS`
+#   * 观测趟（`--obs`）：同一编译器、独立空 store 重新构建，开 `VUNA_OBS`
 #     收编译器 counter 次数（`ph:"C"`，不含时间字段），并单独跑一次程序收 GC 分配/
 #     回收次数；输出独立报告，不参与生产基线的阈值。
 #
@@ -1227,7 +1227,6 @@ emit_obs_json() {
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
-  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
   printf '    "obs_level": %s,\n' "$OBS_LEVEL"
   printf '    "target": "native",\n'
   printf '    "store_mode": "isolated-per-case"\n'
@@ -1306,7 +1305,6 @@ emit_binaries_manifest() {
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
-  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
   printf '    "stack_policy": "%s"\n' "$(json_escape "$STACK_POLICY")"
   printf '  },\n'
   printf '  "cases": {\n'
@@ -1393,7 +1391,6 @@ emit_json() {
   printf '    "warmup": %s,\n' "$WARMUP"
   printf '    "target": "native",\n'
   printf '    "store_mode": "%s",\n' "$STORE_MODE"
-  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
   printf '    "mode": "prod",\n'
   printf '    "stack_policy": "%s",\n' "$(json_escape "$STACK_POLICY")"
   printf '    "wall_method": "CLOCK_MONOTONIC around fork+wait (bench/lib/timestat)",\n'

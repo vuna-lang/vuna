@@ -6,7 +6,7 @@
 # 二进制 / 耗时 / RSS」，不解析命令行、不打印表格。
 #
 # 产物口径：
-#   * 统一按发布口径 `--opt 3` 编译（可用 VUNA_OPT_LEVEL 覆盖）；
+#   * 统一按发布口径编译（编译器只有一个 pass 链）；
 #   * native：`vuna build --emit-only` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`。
 #
 # 字节可比性：生成物不含绝对路径/时间戳；`build.sh` 先进入产物目录、用相对模块名编译，
@@ -85,7 +85,7 @@ vuna_build_target() {
   local -a csrcs=("$@")
   mkdir -p "$dir"
   if ! vuna_time_cmd "$dir.codegen.log" \
-    "$VUNA_BIN" build --emit-only --opt "${VUNA_OPT_LEVEL:-3}" --out "$dir" "$src"; then
+    "$VUNA_BIN" build --emit-only --out "$dir" "$src"; then
     printf 'codegen failed: %s\n' "$dir.codegen.log" >&2
     tail -n 20 "$dir.codegen.log" >&2 || true
     return 1

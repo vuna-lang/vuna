@@ -7349,40 +7349,36 @@ chainChecks full stages head0 =
 export build : LangNames -> IrProgram -> Bool -> NativeOutcome
 build ln program printResult = buildWith ln False program printResult
 
--- | 默认级别（O2）的构建入口；测试与旧调用方不需要知道级别。
+-- | 构建入口；测试与旧调用方不需要知道校验开关以外的细节。
 export buildWith : LangNames -> Bool -> IrProgram -> Bool -> NativeOutcome
-buildWith ln fullChecks program printResult = buildWithLevel ln Opt2 fullChecks program printResult
+buildWith ln fullChecks program printResult = buildWithCache ln fullChecks "" [] program printResult
 
-export buildWithLevel : LangNames -> OptLevel -> Bool -> IrProgram -> Bool -> NativeOutcome
-buildWithLevel ln level fullChecks program printResult =
-  buildWithLevelCache ln level fullChecks "" [] program printResult
-
--- | 带模块产码缓存的构建入口：`salt` 是编译器身份 / 优化级，`cached` 按模块 key 提供
+-- | 带模块产码缓存的构建入口：`salt` 是编译器身份 / 调试开关，`cached` 按模块 key 提供
 --   上一次的 `.s` / 闭包 / 运行时引用。
-export buildWithLevelCache : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> NativeOutcome
-buildWithLevelCache ln level fullChecks salt cached program printResult =
-  buildWithLevelCacheDebug ln level fullChecks salt cached program printResult False
+export buildWithCache : LangNames -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> NativeOutcome
+buildWithCache ln fullChecks salt cached program printResult =
+  buildWithCacheDebug ln fullChecks salt cached program printResult False
 
 -- | 带显式 debug 开关的构建入口：debug 为真时生成 `.file` / `.loc` 行表（DWARF line info）。
-export buildWithLevelCacheDebug : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> NativeOutcome
-buildWithLevelCacheDebug ln level fullChecks salt cached program printResult debug =
-  buildWithLevelCacheDebugSummaries ln level fullChecks salt cached [] [] program printResult debug
+export buildWithCacheDebug : LangNames -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> NativeOutcome
+buildWithCacheDebug ln fullChecks salt cached program printResult debug =
+  buildWithCacheDebugSummaries ln fullChecks salt cached [] [] program printResult debug
 
 -- | 带跨包分配摘要与必需摘要函数集合的构建入口；摘要进入规划与模块产码缓存键。
-export buildWithLevelCacheDebugSummaries : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> NativeOutcome
-buildWithLevelCacheDebugSummaries ln level fullChecks salt cached summaries required program printResult debug =
-  case buildWithDump ln level fullChecks salt cached summaries required program printResult debug Nothing of
+export buildWithCacheDebugSummaries : LangNames -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> NativeOutcome
+buildWithCacheDebugSummaries ln fullChecks salt cached summaries required program printResult debug =
+  case buildWithDump ln fullChecks salt cached summaries required program printResult debug Nothing of
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
 
 -- | 编译侧分配回退审计：复用 native pass 链与规划后校验，停在 `native.alloc.plan`
 --   并输出确定性报告文本（不发射代码、不写缓存）。
-export allocReportWithSummaries : LangNames -> OptLevel -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativeAllocReport
-allocReportWithSummaries ln level summaries required program =
+export allocReportWithSummaries : LangNames -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativeAllocReport
+allocReportWithSummaries ln summaries required program =
   let
     tyDecls = (irProgUnitOf program).irUnitTyDecls
-  in case prepareNativeProgram ln level False False (Just "native.alloc.plan") summaries required program of
+  in case prepareNativeProgram ln False False (Just "native.alloc.plan") summaries required program of
        NativePreparedRejected err => NativeAllocReportRejected err
        NativePreparedDump ds => NativeAllocReportOk (Alloc.allocReportText tyDecls ds)
        NativePreparedReady _ =>
@@ -7400,13 +7396,13 @@ hasStageDump Nothing = False
 -- ---------------------------------------------------------------------------
 -- 优化管线：枚举驱动的 pass 序列
 -- ---------------------------------------------------------------------------
--- 顺序、级别与实现在这里对齐：`nativePipeline` 是唯一的顺序声明，`runNativePass`
+-- 顺序与实现在这里对齐：`nativePasses` 是唯一的顺序声明，`runNativePass`
 -- 对每个构造子穷尽匹配（新增 pass 漏接即编译失败）。步与步之间的状态（递归名单 /
 -- 是否发生过内联或折叠 / 仿射累加器名 / prune 与 alias 的输出）跟着 `NativeState`
 -- 走，避免再把它们写成一条 `let ... in` 链。
 --
 -- `nsOrder` / `nsAllocs` 是后半段事实摘要（字符串池、CAF、审计、GC 分配判定）的输入：
--- O2 下分别在 `native.prune` / `native.alias.again` 之后算出；级别跳过这些 pass 时由
+-- 分别在 `native.prune` / `native.alias.again` 之后算出；跳过这些 pass 时由
 -- 进入该位置前的定义表一次性提取，不保留整份 `List IrDef` 快照。
 export data NativePass(..) : Type where
   NpIrSimplify : NativePass
@@ -7452,16 +7448,9 @@ nativePassSpec NpPrune = nativePrune
 nativePassSpec NpAliasAgain = nativeAliasAgain
 nativePassSpec NpFloatLets = nativeFloatLets
 
--- | 级别只选集合：O2 是既有完整链；O0 不跑可选 IR pass；O1 只做局部化简 / 折叠；
---   O3 与 O2 同集合，预算差异由 `OptConfig` 承担（当前尚未接线）。
-export nativePipeline : OptLevel -> List NativePass
-nativePipeline Opt0 = []
-nativePipeline Opt1 = [NpIrSimplify, NpSimplify, NpFloatLets]
-nativePipeline Opt2 = nativePipelineFull
-nativePipeline Opt3 = nativePipelineFull
-
-nativePipelineFull : List NativePass
-nativePipelineFull =
+-- | 唯一的 native pass 顺序：`runNativePass` 对 `NativePass` 构造子穷尽匹配。
+export nativePasses : List NativePass
+nativePasses =
   [
     NpIrSimplify,
     NpSpecialize,
@@ -7663,17 +7652,17 @@ data NativePrepareResult : Type where
   NativePreparedDump : List IrDef -> NativePrepareResult
   NativePreparedRejected : NativeErr -> NativePrepareResult
 
-buildWithDump : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
-buildWithDump ln level fullChecks cacheSalt cachedUnits summaries required program printResult debug dump =
-  case prepareNativeProgram ln level fullChecks printResult dump summaries required program of
+buildWithDump : LangNames -> Bool -> String -> List (String, NativeUnitCache) -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
+buildWithDump ln fullChecks cacheSalt cachedUnits summaries required program printResult debug dump =
+  case prepareNativeProgram ln fullChecks printResult dump summaries required program of
     NativePreparedRejected err => NativeBuildOutcome (NativeRejected err)
     NativePreparedDump ds => NativeBuildDump ds
     NativePreparedReady p => finishNativeProgram ln cacheSalt cachedUnits p debug
 
 -- | 准备阶段：直接 lowering、pass 管线、校验与 dump 选择。返回的 `NativePrepared`
 --   只带最终定义与后半段摘要；调用帧里的 `ordered` / `direct0` / 各阶段快照在这里结束。
-prepareNativeProgram : LangNames -> OptLevel -> Bool -> Bool -> Maybe String -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativePrepareResult
-prepareNativeProgram ln level fullChecks printResult dump summaries required program =
+prepareNativeProgram : LangNames -> Bool -> Bool -> Maybe String -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativePrepareResult
+prepareNativeProgram ln fullChecks printResult dump summaries required program =
   let
     -- `@ir@at` 位置标注保留到 codegen：运行时错误位置与调试行表都消费它；进入 pass 链
     -- 前只把文件路径归一（调用方已在 Target 归一，这里再兜底一次由 nobody 传空时不需要）。
@@ -7740,10 +7729,10 @@ prepareNativeProgram ln level fullChecks printResult dump summaries required pro
                     let
                       ordered = probeLowered
                       direct0 = ordered
-                      -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
+                      -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePasses` 声明，
                       -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
                       shared = (irProgSharedOf program).irSharedRecordFields
-                      passes = nativePipeline level
+                      passes = nativePasses
                       order0 =
                         if nativePipelineHasPrune passes then
                           emptyNativeOrderSummary

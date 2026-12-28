@@ -37,13 +37,13 @@ import Compiler.Common.LangItem
 
 -- | 单次内联允许的体节点数（只收直线小函数）。
 inlineSize : Int
-inlineSize = PassTable.defaultOptConfig.ocInlineSize
+inlineSize = PassTable.nativeBudgets.nbInlineSize
 
 -- | 单遍内联次数上限（防止代码膨胀）。按定义顺序取前 `inlineBudget` 个调用点；管线跑两遍。
 --   实测 400–1000 之间是平台（`check packages/compiler` 的退休指令数差 <0.15%），
 --   600 最低且 `.text` 比 800 小，见 performance-hotspots.md §2.4。
 inlineBudget : Int
-inlineBudget = PassTable.defaultOptConfig.ocInlineBudget
+inlineBudget = PassTable.nativeBudgets.nbInlineBudget
 
 record Inl where
   inlUsed : Int
@@ -581,7 +581,7 @@ divisorSafe _ = False
 -- | 普通内联的上限（`inlineSize`）；纯标量体（全由变量 / 字面量 / 白名单标量叶子组成）
 --   放宽到 `scalarInlineSize`：这类体没有分配、调用与分支，展开只是多几条算术。
 scalarInlineSize : Int
-scalarInlineSize = PassTable.defaultOptConfig.ocScalarInlineSize
+scalarInlineSize = PassTable.nativeBudgets.nbScalarInlineSize
 
 bodySmallEnough : Ir -> Bool
 bodySmallEnough inner =
@@ -906,10 +906,10 @@ defTblOf defs =
 -- 这样 `even -> odd` / `narrow -> wide` 会把对方的体代进来，体里回到自己的调用
 -- 变成自递归 tail call，随后走 native 已有的自循环帧复用。非尾位置与自调用不动。
 export tailInlineSize : Int
-tailInlineSize = PassTable.defaultOptConfig.ocTailInlineSize
+tailInlineSize = PassTable.nativeBudgets.nbTailInlineSize
 
 tailInlineBudget : Int
-tailInlineBudget = PassTable.defaultOptConfig.ocTailInlineBudget
+tailInlineBudget = PassTable.nativeBudgets.nbTailInlineBudget
 
 record TInl where
   tiUsed : Int

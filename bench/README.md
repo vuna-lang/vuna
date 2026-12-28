@@ -17,7 +17,7 @@
 - **两个对照列 × 三个指标**：`native` 总是测量；`c_ref` 仅在存在 `<name>.c` 且未关闭时测量。
   候选后端的 `vs_c` 比值（墙钟 / CPU / RSS）只是可选的参考属性，记录在 JSON 中，
   不参与发布基线对比、汇总或排序。
-- **编译器固定 stage2、优化级别固定 `--opt 3`**（与发布链一致；可用 `VUNA_OPT_LEVEL` 覆盖）。
+- **编译器固定 stage2、构建口径与发布链一致**（编译器只有一个 pass 链，无级别旋钮）。
   生产趟的计时样本不打开任何 GC/Obs 诊断；最终二进制大小只记 `prog`，
   不统计 `.s` 文本。
 - **观测趟（`--obs`）**：同一 stage2、独立空 store 重新构建，打开 `VUNA_OBS`（默认 level 2，
@@ -148,7 +148,7 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 合成用例或 `.s` 文本基线。口径：
 
 - 最终二进制：`prog`（native）；只比较这个字节数；
-- 编译器构建：`vuna build --emit-only --opt 3` 的 wall / CPU / 峰值 RSS（`build.codegen_*`），
+- 编译器构建：`vuna build --emit-only` 的 wall / CPU / 峰值 RSS（`build.codegen_*`），
   cc 作为外部工具链单列（`build.toolchain_*`）；
   生产趟默认用 `$WORK/store` 独立空对象库（`--shared-store` 可复用调用方状态），
   观测趟每个 case 用独立空 store；
