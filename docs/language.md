@@ -52,8 +52,9 @@
   `BorrowMut s a`，回调结束归还 `Borrowed a b`；`BorrowMut` 仿射不可复制、借用不可逃逸且回调内
   不能使用原 owner（`TC_BorrowOwnerUsed`），容器元素用 `withBorrowAt` / `inoutAt`（`MutArray` /
   `MutDynArray` / `Arena`）。借用契约只允许饱和直接调用；作为函数值、局部别名、部分应用或
-  高阶实参等非直接使用会报 `TC_BorrowNonDirect`。`Base.Container.Ref` 提供可复制、目标不可变的
-  显式共享间接 `Ref a`（`new` / `get`）。借用采用词法作用域规则，不引入完整 lifetime/NLL。
+  高阶实参等非直接使用会报 `TC_BorrowNonDirect`；回调形态不满足契约约束（例如更新意图回调不是
+  直接 lambda）报 `TC_BorrowCallbackShape`。`Base.Container.Ref` 提供可复制、目标不可变的显式共享
+  间接 `Ref a`（`new` / `get`）。借用采用词法作用域规则，不引入完整 lifetime/NLL。
 
 ## 声明与数据
 
