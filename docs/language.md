@@ -78,6 +78,11 @@
   字段偏移证据；字面量、更新与模式要求闭行。`check` 位置允许闭行结构宽度子类型 coercion。
   单字段结构类型作箭头参数时写 `({ x : Int }) -> ...`，裸 `{ x : Int } -> ...` 保持隐式
   Pi binder。
+- **显式参数域与 `Region` 索引**：`record` / `data` / `newtype` 的参数可写显式域（如
+  `newtype STRef (s : Region) (a : Type)`），`effect` 参数也可写显式域（如
+  `effect st (s : Region)`）；裸参数等价隐式 `Type` 参数。`Region` 是 Prelude 提供的
+  不透明索引类型：无构造子、无运行时值、运行时擦除，与 `Type` 处于同一宇宙但不是同一个
+  类型；`s : Region` 只能作为类型 / effect / 行的索引参数使用，不能当普通类型或构造值。
 - **透明类型别名**：普通顶层类型层定义即透明别名（如 `Point : Type` +
   `Point = { x : Int, y : Bool }`，参数化如 `PointR : Row -> Type` +
   `PointR r = { x : Int | r }`），按定义性相等完全展开，不产生名义身份或构造子。效应行缩写

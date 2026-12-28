@@ -694,12 +694,12 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 
 -- | 语言 primitive 类型名（Bool 不在其中：它是 Prelude 的普通 data 声明）。
 export typeIntrinsicNames : LangNames -> List String
-typeIntrinsicNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln]
+typeIntrinsicNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, regionTypeName ln]
 
 -- | 由 `Prelude` 的 `axiom` 声明类型身份的内建类型：编译器只保留它们的 intrinsic 元数据
 -- （kind / arity / 运行时表示 / 操作），不再在 `BuiltinEnv` 里合成同名声明。
 export builtinDeclaredTypeNames : LangNames -> List String
-builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln]
+builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln, regionTypeName ln]
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : LangNames -> String
@@ -712,6 +712,10 @@ strTypeName ln = coreItemName ln LiStrTypeName
 -- | `Float` primitive 类型的源码名字（运行时是 IEEE-754 double，无 data 声明）。
 export floatTypeName : LangNames -> String
 floatTypeName ln = coreItemName ln LiFloatTypeName
+
+-- | region / lifetime 标记类型名（`s : Region` 的域；只用于类型级索引）。
+export regionTypeName : LangNames -> String
+regionTypeName ln = coreItemName ln LiRegionTypeName
 
 -- | Bool 的完整符号身份：它是 Prelude 里的普通 data 声明，身份 = `Prelude.Bool`。
 export boolTypeName : LangNames -> String
@@ -782,6 +786,7 @@ export intrinsicTypeTarget : LangNames -> String -> Maybe String
 intrinsicTypeTarget ln "Int" = Just (intTypeName ln)
 intrinsicTypeTarget ln "String" = Just (strTypeName ln)
 intrinsicTypeTarget ln "Float" = Just (floatTypeName ln)
+intrinsicTypeTarget ln "Region" = Just (regionTypeName ln)
 intrinsicTypeTarget ln name = lookupShortType name (typeIntrinsicArities ln)
 
 -- | 在类型构造子表里按短名查 canonical 文本。

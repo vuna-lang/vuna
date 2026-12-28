@@ -3,3 +3,4 @@ export axiom Int : Type
 export axiom String : Type
 export axiom Float : Type
 export axiom Array : Type -> Type
+export axiom Region : Type

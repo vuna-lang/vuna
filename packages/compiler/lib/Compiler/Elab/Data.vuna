@@ -107,8 +107,31 @@ prepCtorTypeForElab cname sp ty labels =
                  tcErr1 sp (CtorFieldGroupMixed cname) cname
                else OkC expanded
 
-export elabCtor : List (String, Term) -> Term -> String -> Int -> Bool -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
-elabCtor gl famKind fam arity famLin famAffine famLevel ec c =
+prependDeclaredFamParams : List RecordParam -> Expr -> Span -> Expr
+prependDeclaredFamParams [] ty _ = ty
+prependDeclaredFamParams (p :: rest) ty sp =
+  EArrow@{
+    name = p.recordParamName,
+    implicit = True,
+    qty = Nothing,
+    row = Nothing,
+    dom = recordParamDomainExpr p (detachedNodeRef sp),
+    cod = prependDeclaredFamParams rest ty sp,
+    ref = detachedNodeRef sp
+  }
+
+hasExplicitFamParamsFor : List RecordParam -> Expr -> Bool
+hasExplicitFamParamsFor [] ty = hasFamParams ty
+hasExplicitFamParamsFor (p :: _) (EArrow@{ name, implicit, dom, .. }) =
+  implicit && name == p.recordParamName && exprEqDomain dom (recordParamDomainExpr p (exprRef dom))
+hasExplicitFamParamsFor _ _ = False
+
+exprEqDomain : Expr -> Expr -> Bool
+exprEqDomain (EVar a _) (EVar b _) = a == b
+exprEqDomain _ _ = False
+
+export elabCtor : List (String, Term) -> Term -> List RecordParam -> String -> Int -> Bool -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
+elabCtor gl famKind params fam arity famLin famAffine famLevel ec c =
   case c of
     Ctor cname tyExpr _arityHint labels csp =>
       Compiler.Common.Check.bind (prepCtorTypeForElab cname (nodeRefSpan csp) tyExpr labels) (
@@ -116,8 +139,9 @@ elabCtor gl famKind fam arity famLin famAffine famLevel ec c =
             let
               -- `data Foo a : Type` 的构造子类型不写 `{a : Type} ->`，这里把族参数补成隐式
               -- `EArrow` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
+              -- 显式 typed 参数（如 `s : Region`）同样按声明域补齐。
               tyExpr2 =
-                if hasFamParams tyExpr1 then tyExpr1 else prependFamParams famKind tyExpr1 (nodeRefSpan csp)
+                if hasExplicitFamParamsFor params tyExpr1 then tyExpr1 else prependDeclaredFamParams params tyExpr1 (nodeRefSpan csp)
             in Compiler.Common.Check.bind (checkType gl emptyCtx ec tyExpr2) (
                 \pk =>
                   case pk of
@@ -129,8 +153,8 @@ elabCtor gl famKind fam arity famLin famAffine famLevel ec c =
               )
         )
 
-export elabCtors : List (String, Term) -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
-elabCtors globals fam arity famLin famAffine famLevel ec ctors =
+export elabCtors : List (String, Term) -> String -> List RecordParam -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
+elabCtors globals fam params arity famLin famAffine famLevel ec ctors =
   let
     -- 同族构造子共用：`gl` 是当前已登记的 globals，`famKind` 是族 kind。
     -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
@@ -139,17 +163,17 @@ elabCtors globals fam arity famLin famAffine famLevel ec ctors =
       case globalLookup fam globals of
         Just k => k
         Nothing => TType levelZero
-  in elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec ctors
+  in elabCtorsGo gl famKind params fam arity famLin famAffine famLevel ec ctors
 
 -- | `elabCtors` 的逐构造子循环（`gl` / `famKind` 已按族算好）。
-elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
-elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec [] = OkC ([], ec)
-elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec (c :: rest) =
-  Compiler.Common.Check.bind (elabCtor gl famKind fam arity famLin famAffine famLevel ec c) (
+elabCtorsGo : List (String, Term) -> Term -> List RecordParam -> String -> Int -> Bool -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
+elabCtorsGo gl famKind params fam arity famLin famAffine famLevel ec [] = OkC ([], ec)
+elabCtorsGo gl famKind params fam arity famLin famAffine famLevel ec (c :: rest) =
+  Compiler.Common.Check.bind (elabCtor gl famKind params fam arity famLin famAffine famLevel ec c) (
       \p =>
         case p of
           (dc, ec1) =>
-            Compiler.Common.Check.bind (elabCtorsGo gl famKind fam arity famLin famAffine famLevel ec1 rest) (
+            Compiler.Common.Check.bind (elabCtorsGo gl famKind params fam arity famLin famAffine famLevel ec1 rest) (
                 \q =>
                   case q of
                     (dcs, ec2) => OkC ((::) dc dcs, ec2)
@@ -294,18 +318,22 @@ wrapRecordKindParams _ [] acc = acc
 wrapRecordKindParams ln ((name, dom) :: rest) acc =
   TPi@{ name, implicit = False, rig = Rig0, row = (emptyRowTermWith ln), dom, cod = (wrapRecordKindParams ln rest acc) }
 
--- 记录参数的显式域逐个精化：后续参数域可引用前面参数（context 按声明顺序绑定）。
-elabRecordKindGo : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Check (Term, Ec)
-elabRecordKindGo gl ctx ec sp [] acc = OkC (wrapRecordKindParams (ecLangOf ec) acc (TType levelZero), ec)
-elabRecordKindGo gl ctx ec sp (p :: rest) acc =
+-- 族参数的显式域逐个精化：后续参数域可引用前面参数（context 按声明顺序绑定）。
+elabRecordKindGoWith : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Term -> Check (Term, Ec)
+elabRecordKindGoWith gl ctx ec sp [] acc resultKind = OkC (wrapRecordKindParams (ecLangOf ec) acc resultKind, ec)
+elabRecordKindGoWith gl ctx ec sp (p :: rest) acc resultKind =
   Compiler.Common.Check.bind (checkType gl ctx ec (recordParamDomainExpr p (detachedNodeRef sp))) (
       \pk =>
         case pk of
           (domTerm, _, ec1) =>
             let
               ctx2 = ctxBind p.recordParamName domTerm ctx
-            in elabRecordKindGo gl ctx2 ec1 sp rest (append acc [(p.recordParamName, domTerm)])
+            in elabRecordKindGoWith gl ctx2 ec1 sp rest (append acc [(p.recordParamName, domTerm)]) resultKind
     )
+
+elabRecordKindGo : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Check (Term, Ec)
+elabRecordKindGo gl ctx ec sp params acc =
+  elabRecordKindGoWith gl ctx ec sp params acc (TType levelZero)
 
 export elabDataHead : List (String, Term) -> Ec -> (Decl, Span) -> Check (DataHead, List (String, Term), Ec)
 elabDataHead globals ec ds =
@@ -322,14 +350,20 @@ elabDataHead globals ec ds =
                     \pk =>
                       case pk of
                         (kindTerm0, _, ec1) =>
-                          let
-                            -- 族名后的参数并进 kind（`data List a : Type`），否则 `List a` 在构造子
-                            -- 类型里被当成「把非函数应用」。用显式 binder，与 `: Type -> Type` 写法一致。
-                            -- kind 也会被存进 globals 在别处求值，检查期已解元变量同样要内联。
-                            fullKind = prependParams (ecLangOf ec1) (recordParamNames params) (zonkTerm ec1 0 kindTerm0)
-                            tele = splitKind fullKind
-                            arity = length tele
-                          in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, ([(dname, fullKind)] : List (String, Term)), ec1)
+                          Compiler.Common.Check.bind
+                            (elabRecordKindGoWith globals emptyCtx ec1 (nodeRefSpan dsp2) params [] (zonkTerm ec1 0 kindTerm0))
+                            (\rk =>
+                              case rk of
+                                (fullKind0, ec2) =>
+                                  let
+                                    -- 族名后的参数并进 kind（`data List a : Type` / `newtype STRef (s : Region) a : Type`），
+                                    -- 否则族应用在构造子类型里被当成「把非函数应用」。kind 也会被存进 globals
+                                    -- 在别处求值，检查期已解元变量同样要内联。
+                                    fullKind = zonkTerm ec2 0 fullKind0
+                                    tele = splitKind fullKind
+                                    arity = length tele
+                                  in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, ([(dname, fullKind)] : List (String, Term)), ec2)
+                            )
                   )
               -- record 的 kind 是参数 Pi 链 → Type（裸参数为隐式 Type，显式参数使用声明域）；
               -- 字段类型在 body 阶段精化（与 data 一样允许引用后声明的族）。
@@ -487,7 +521,7 @@ elabDataBodiesIn decls heads globals ec acc =
                       in if viaField && not (dataIsNewtype dataKind) then
                         tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyNewtype
                       else
-                        Compiler.Common.Check.bind (elabCtors globals dname arity lin (dataIsNewtype dataKind) famLevel ec ctors) (
+                        Compiler.Common.Check.bind (elabCtors globals dname params arity lin (dataIsNewtype dataKind) famLevel ec ctors) (
                             \q =>
                               case q of
                                 (dctors, ec2) =>
@@ -518,7 +552,7 @@ elabDataBodiesIn decls heads globals ec acc =
                             (nodeRefSpan dsp2)
                         ctorAst = Ctor dname ctorExpr (length fields) Nothing dsp2
                       in Compiler.Common.Check.bind
-                        (elabCtors globals dname arity lin False famLevel ec [ctorAst])
+                        (elabCtors globals dname params arity lin False famLevel ec [ctorAst])
                         (
                           \q =>
                             case q of
