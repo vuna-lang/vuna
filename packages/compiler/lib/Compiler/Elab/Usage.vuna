@@ -301,25 +301,37 @@ flattenUsageAppGo t acc = (t, acc)
 isRuntimeUsageArg : (Term, Rig) -> Bool
 isRuntimeUsageArg p = not (rigIsErased (secondOf p))
 
+termAtMaybe : Int -> List Term -> Maybe Term
+termAtMaybe _ [] = Nothing
+termAtMaybe i (x :: rest) = if i <= 0 then Just x else termAtMaybe (i - 1) rest
+
 -- | `withBorrow` / `inout`（owner 型借用）与容器元素 `withBorrowAt` / `inoutAt`
 -- 的回调期间禁止再引用原 owner 变量、其 `let` 别名或字段投影（move / freeze /
--- 覆盖 / 扩容 / 清空都在此拒绝）。
+-- 覆盖 / 扩容 / 清空都在此拒绝）。owner / 回调位置来自契约元数据的 lowering /
+-- 回调形态，不在消费点重写契约表。
 borrowOwnerCheckCall : Ec -> Term -> Maybe (Term, Term)
 borrowOwnerCheckCall ec t =
   let ln = ecLangOf ec
   in case flattenUsageApp t of
        (TGlobal g, args) =>
-         let rargs = map firstOf (filter isRuntimeUsageArg args)
-         in if g == borrowWithName ln || g == borrowInoutName ln then
-              case rargs of
-                [owner, body] => Just (owner, body)
-                _ => Nothing
-            else if g == mutArrayWithBorrowAtName ln || g == mutArrayInoutAtName ln || g == mutDynWithBorrowAtName ln || g == mutDynInoutAtName ln || g == arenaWithBorrowAtName ln || g == arenaInoutAtName ln then
-              case rargs of
-                [owner, _index, body] => Just (owner, body)
-                _ => Nothing
-            else
-              Nothing
+         case findBorrowContract ln g of
+           Nothing => Nothing
+           Just kind =>
+             let
+               spec = borrowContractSpec kind
+               rargs = map firstOf (filter isRuntimeUsageArg args)
+             in case spec.bcsCallbackShape of
+                  BcsScope =>
+                    case termAtMaybe 0 rargs of
+                      Nothing => Nothing
+                      Just owner =>
+                        case spec.bcsCallbackArg of
+                          Nothing => Nothing
+                          Just i =>
+                            case termAtMaybe i rargs of
+                              Nothing => Nothing
+                              Just body => Just (owner, body)
+                  _ => Nothing
        _ => Nothing
 
 borrowOwnerDisplayName : Term -> String
@@ -429,24 +441,11 @@ isRigZero Rig0 = True
 isRigZero _ = False
 
 -- ---------------------------------------------------------------
--- Borrow 受控编译期契约：非直接使用检查
+-- Borrow 受控编译期契约：直接使用与回调形态检查
 -- ---------------------------------------------------------------
--- Borrow / 容器元素借用是编译期契约，只支持饱和直接调用；作为函数值、局部别名、部分应用
--- 或高阶实参使用都报 `TC_BorrowNonDirect`（不再保留 `@vuna@Cell` 库级 fallback）。
-borrowContractArity : LangNames -> String -> Maybe (String, Int)
-borrowContractArity ln g =
-  if g == borrowWithName ln then Just ("Borrow.withBorrow", 2)
-  else if g == borrowInoutName ln then Just ("Borrow.inout", 2)
-  else if g == borrowReadName ln then Just ("Borrow.read", 1)
-  else if g == borrowMutUpdateName ln then Just ("Borrow.update", 2)
-  else if g == mutArrayWithBorrowAtName ln then Just ("MutArray.withBorrowAt", 3)
-  else if g == mutArrayInoutAtName ln then Just ("MutArray.inoutAt", 3)
-  else if g == mutDynWithBorrowAtName ln then Just ("MutDynArray.withBorrowAt", 3)
-  else if g == mutDynInoutAtName ln then Just ("MutDynArray.inoutAt", 3)
-  else if g == arenaWithBorrowAtName ln then Just ("Arena.withBorrowAt", 3)
-  else if g == arenaInoutAtName ln then Just ("Arena.inoutAt", 3)
-  else Nothing
-
+-- 契约名称 / arity / 直接调用策略 / 回调形态全部来自 Common.Intrinsics 的单一闭合元数据。
+-- 非饱和直接调用报 `TC_BorrowNonDirect`；不满足回调形态约束报
+-- `TC_BorrowCallbackShape`。两者都在编译期拒绝，不落到运行期占位实现。
 borrowRuntimeArgs : List (Term, Rig) -> List Term
 borrowRuntimeArgs [] = []
 borrowRuntimeArgs (p :: rest) =
@@ -454,6 +453,59 @@ borrowRuntimeArgs (p :: rest) =
     borrowRuntimeArgs rest
   else
     firstOf p :: borrowRuntimeArgs rest
+
+-- 回调 λ 链的运行时参数计数（擦除隐式 binder 不计）。
+lambdaRuntimeParamCount : Term -> Int
+lambdaRuntimeParamCount (TLam@{ rig, body, .. }) =
+  (if rigIsErased rig then 0 else 1) + lambdaRuntimeParamCount body
+lambdaRuntimeParamCount _ = 0
+
+isDirectOneArgLambda : Term -> Bool
+isDirectOneArgLambda t =
+  case t of
+    TLam@{ .. } => lambdaRuntimeParamCount t == 1
+    _ => False
+
+-- 顶层 helper 引用（只允许擦除类型实参包裹，不接受部分应用）。helper 体内没有外层
+-- owner 的闭包捕获，因此可安全作为作用域回调直接调用。
+isTopLevelHelperRef : Term -> Bool
+isTopLevelHelperRef t =
+  case flattenTermApp t of
+    (TGlobal _, args) => allErasedUsageArgs args
+    _ => False
+
+allErasedUsageArgs : List (Term, Rig) -> Bool
+allErasedUsageArgs [] = True
+allErasedUsageArgs (p :: rest) = rigIsErased (secondOf p) && allErasedUsageArgs rest
+
+borrowCallbackShapeRequirement : BorrowCallbackShape -> Maybe String
+borrowCallbackShapeRequirement BcsNone = Nothing
+borrowCallbackShapeRequirement BcsScope = Just "a direct lambda or top-level helper"
+borrowCallbackShapeRequirement BcsUpdate = Just "a direct lambda"
+
+checkBorrowCallbackShape : Span -> BorrowContractSpec -> List Term -> Check Int
+checkBorrowCallbackShape sp spec rterms =
+  case borrowCallbackShapeRequirement spec.bcsCallbackShape of
+    Nothing => OkC 0
+    Just requirement =>
+      case spec.bcsCallbackArg of
+        Nothing => OkC 0
+        Just i =>
+          case termAtMaybe i rterms of
+            Nothing => OkC 0
+            Just cb =>
+              case spec.bcsCallbackShape of
+                BcsScope =>
+                  if isDirectOneArgLambda cb || isTopLevelHelperRef cb then
+                    OkC 0
+                  else
+                    tcErr2 sp (BorrowCallbackShape spec.bcsDisplayName requirement) spec.bcsDisplayName requirement
+                BcsUpdate =>
+                  if isDirectOneArgLambda cb then
+                    OkC 0
+                  else
+                    tcErr2 sp (BorrowCallbackShape spec.bcsDisplayName requirement) spec.bcsDisplayName requirement
+                BcsNone => OkC 0
 
 checkBorrowTerms : Int -> LangNames -> Span -> List Term -> Check Int
 checkBorrowTerms fuel _ _ [] = OkC 0
@@ -488,12 +540,21 @@ checkBorrowContractTerm fuel ln sp t =
       TApp@{ fn = f, arg = a, rig = rig, span = appSp } =>
         case flattenTermApp t of
           (TGlobal g, args) =>
-            case borrowContractArity ln g of
-              Just (label, arity) =>
-                if natToInt (length (borrowRuntimeArgs args)) == arity then
-                  checkBorrowRuntimeArgs (fuel - 1) ln appSp args
-                else
-                  tcErr1 appSp (BorrowNonDirect label) label
+            case findBorrowContract ln g of
+              Just kind =>
+                let
+                  spec = borrowContractSpec kind
+                  rterms = borrowRuntimeArgs args
+                in if natToInt (length rterms) == spec.bcsRuntimeArity then
+                     Compiler.Common.Check.bind (checkBorrowCallbackShape appSp spec rterms) (
+                         \_ => checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                       )
+                   else if spec.bcsDirectOnly then
+                     tcErr1 appSp (BorrowNonDirect spec.bcsDisplayName) spec.bcsDisplayName
+                   else
+                     Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp f) (
+                         \_ => if rigIsErased rig then OkC 0 else checkBorrowContractTerm (fuel - 1) ln sp a
+                       )
               Nothing =>
                 Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp f) (
                     \_ => if rigIsErased rig then OkC 0 else checkBorrowContractTerm (fuel - 1) ln sp a
@@ -503,8 +564,10 @@ checkBorrowContractTerm fuel ln sp t =
                 \_ => if rigIsErased rig then OkC 0 else checkBorrowContractTerm (fuel - 1) ln sp a
               )
       TGlobal g =>
-        case borrowContractArity ln g of
-          Just (label, _) => tcErr1 sp (BorrowNonDirect label) label
+        case findBorrowContract ln g of
+          Just kind =>
+            let spec = borrowContractSpec kind
+            in if spec.bcsDirectOnly then tcErr1 sp (BorrowNonDirect spec.bcsDisplayName) spec.bcsDisplayName else OkC 0
           Nothing => OkC 0
       TVar _ _ _ => OkC 0
       TMeta _ => OkC 0
@@ -537,6 +600,11 @@ checkBorrowContractTerm fuel ln sp t =
               )
           )
 
+-- | Borrow 契约直接调用 / 回调形态检查（不依赖 Ec，供 Elab 收尾与单元测试共用）。
+export checkBorrowContractUsage : LangNames -> Span -> Term -> Check Int
+checkBorrowContractUsage ln sp body =
+  checkBorrowContractTerm (1024 + 4 * termSize body) ln sp body
+
 -- 顶层入口：body 是闭项；遍历后应无残留用量（有残留说明存在未绑定变量，作用域护栏会
 -- 在 codegen 侧再查；这里只保证不静默）。进入前清空使用点登记（每个定义体一份）。
 export checkDefUsage : Ec -> Maybe Span -> String -> Term -> Check Ec
@@ -547,7 +615,7 @@ checkDefUsage ec msp _name body =
         Just s => s
         Nothing => Span "" 0 0 0 0 0 0
     ec0 = resetUseSpans ec
-  in Compiler.Common.Check.bind (checkBorrowContractTerm (1024 + 4 * termSize body) (ecLangOf ec) sp body) (
+  in Compiler.Common.Check.bind (checkBorrowContractUsage (ecLangOf ec) sp body) (
       \_ => Compiler.Common.Check.step (checkTerm ec0 sp [] [] body) (\_rest => \ec1 => OkC ec1)
     )
 
@@ -649,6 +717,11 @@ checkProgramUsage ec defs = checkProgramUsageGo ec defs
 checkProgramUsageGo : Ec -> List DtDef -> Check Ec
 checkProgramUsageGo ec [] = OkC ec
 checkProgramUsageGo ec (d :: rest) =
+  if isBorrowContractName (ecLangOf ec) (dtDefName d) then
+    -- Borrow 契约是编译器识别的声明：体仅为旧锚点保留，当前编译器不把它当运行时
+    -- 定义检查，也不进入 lowering。
+    checkProgramUsageGo ec rest
+  else
   let
     -- 类型求值每个定义只做一次：类型级判定与线性判定看的是同一个值。
     ty = eval (ecLangOf ec) [] (dtDefType d)
