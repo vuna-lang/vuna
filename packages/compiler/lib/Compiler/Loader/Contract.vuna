@@ -77,9 +77,9 @@ lastSegmentOf name =
     at = firstDotAtStr name 0 n (0 - 1)
   in if at < 0 then name else strSubstring (at + 1) (n - at - 1) name
 
--- | 只把与公开模块同名（或同名前缀，如 `Array` → `ArrayOps`）的 Internal 片段作为
--- 缺失公开模块的回退来源；否则同父目录下无关的 Internal 模块（如 `ArrayOps.get`）
--- 会错误命中其它契约的 `get` 名。
+-- | 只把与公开模块同族（同名、以公开名开头如 `Array` → `ArrayOps`，或公开名是
+-- 带包装后缀的前缀如 `ListCore` → `List`）的 Internal 片段作为缺失公开模块的回退来源；
+-- 否则同父目录下无关的 Internal 模块（如 `ArrayOps.get`）会错误命中其它契约的 `get` 名。
 isInternalFragmentOf : String -> String -> Module -> Bool
 isInternalFragmentOf root leaf m =
   let
@@ -91,7 +91,9 @@ isInternalFragmentOf root leaf m =
      else if leaf == "" then
        True
      else
-       startsWith leaf (lastSegmentOf name)
+       let
+         internalLeaf = lastSegmentOf name
+       in startsWith leaf internalLeaf || startsWith internalLeaf leaf
 
 resolveViaInternalFragments : List Module -> ContractSpec -> Maybe String
 resolveViaInternalFragments modules spec =
