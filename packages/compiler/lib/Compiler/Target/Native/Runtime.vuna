@@ -351,16 +351,20 @@ nativeBss =
 -- ---------------------------------------------------------------
 -- 构架 helper（`rtFunc` / `rtRawFunc` 在 `Native.Abi`）
 -- ---------------------------------------------------------------
--- | 二元 Int 运算：64-bit 二补码天然按 2^64 回绕。
-intBitBinary : String -> String -> NativeFunc
-intBitBinary name op = rtFunc name 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBin op (OpReg Rsi)))]
-
+-- | 二元 Int 运算（算术与位运算共用）：64-bit 二补码天然按 2^64 回绕。
 intBinary : String -> String -> NativeFunc
 intBinary name op = rtFunc name 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBin op (OpReg Rsi)))]
 
 -- | 比较：Bool 结果 0/1。
 intCompare : String -> String -> NativeFunc
 intCompare name cond = rtFunc name 0 [(IOp (ICmp (OpReg Rdi) (OpReg Rsi))), (IOp (ISetcc cond Rax)), (IOp IMovzxAl)]
+
+-- | 按共享比较表生成 Int 比较运行时函数行。
+intCompareFor : CmpPred -> NativeFunc
+intCompareFor pred =
+  let
+    d = cmpDescOfPred pred
+  in intCompare d.cdRuntimeName d.cdSetcc
 
 -- | 位运算：64-bit 二进制补码；逐位指令，无需归一化。
 bitNotFn : NativeFunc
@@ -950,6 +954,10 @@ floatBinFn name op =
 floatCmpFn : String -> List Instr -> NativeFunc
 floatCmpFn name tail =
   rtFunc name 0 (append [(IOp (IXmmLoad 0 (OpMem (PtrRef PRdi 0)))), (IOp (IXmmLoad 1 (OpMem (PtrRef PRsi 0))))] tail)
+
+-- | 按共享比较表生成浮点比较运行时函数行。
+floatCmpFor : CmpPred -> NativeFunc
+floatCmpFor pred = floatCmpFn (cmpDescOfPred pred).cdFloatRuntimeName (floatCmpInstrsOfPred pred)
 
 -- | `abs`：清掉符号位（按位操作，不碰 xmm）。
 floatAbsFn : NativeFunc
@@ -4871,7 +4879,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
+    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBinary "bit_and" "and", intBinary "bit_or" "or", intBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
@@ -4922,22 +4930,22 @@ nativeRtTarget (RtC RtCleanupPop) = Just (nativeRtLabel "cleanup_pop")
 nativeRtTarget (RtC RtFail) = Just (nativeRtLabel "prim_fail")
 nativeRtTarget (RtC RtAssert) = Just (nativeRtLabel "assert")
 nativeRtTarget (RtC RtTodo) = Just (nativeRtLabel "todo")
-nativeRtTarget (RtC RtEqInt) = Just (nativeRtLabel "eq_int")
-nativeRtTarget (RtC RtNeqInt) = Just (nativeRtLabel "neq_int")
+nativeRtTarget (RtC RtEqInt) = Just (cmpRuntimeLabel CmpEq)
+nativeRtTarget (RtC RtNeqInt) = Just (cmpRuntimeLabel CmpNeq)
 nativeRtTarget (RtC RtEqStr) = Just (nativeRtLabel "str_eq")
 nativeRtTarget (RtC RtNeqStr) = Just (nativeRtLabel "str_neq")
-nativeRtTarget (RtC RtLtInt) = Just (nativeRtLabel "lt_int")
-nativeRtTarget (RtC RtLeInt) = Just (nativeRtLabel "le_int")
-nativeRtTarget (RtC RtGtInt) = Just (nativeRtLabel "gt_int")
-nativeRtTarget (RtC RtGeInt) = Just (nativeRtLabel "ge_int")
+nativeRtTarget (RtC RtLtInt) = Just (cmpRuntimeLabel CmpLt)
+nativeRtTarget (RtC RtLeInt) = Just (cmpRuntimeLabel CmpLe)
+nativeRtTarget (RtC RtGtInt) = Just (cmpRuntimeLabel CmpGt)
+nativeRtTarget (RtC RtGeInt) = Just (cmpRuntimeLabel CmpGe)
 nativeRtTarget (RtC RtLtStr) = Just (nativeRtLabel "str_lt")
 nativeRtTarget (RtC RtLeStr) = Just (nativeRtLabel "str_le")
 nativeRtTarget (RtC RtGtStr) = Just (nativeRtLabel "str_gt")
 nativeRtTarget (RtC RtGeStr) = Just (nativeRtLabel "str_ge")
-nativeRtTarget (RtC RtLtBool) = Just (nativeRtLabel "lt_int")
-nativeRtTarget (RtC RtLeBool) = Just (nativeRtLabel "le_int")
-nativeRtTarget (RtC RtGtBool) = Just (nativeRtLabel "gt_int")
-nativeRtTarget (RtC RtGeBool) = Just (nativeRtLabel "ge_int")
+nativeRtTarget (RtC RtLtBool) = Just (cmpRuntimeLabel CmpLt)
+nativeRtTarget (RtC RtLeBool) = Just (cmpRuntimeLabel CmpLe)
+nativeRtTarget (RtC RtGtBool) = Just (cmpRuntimeLabel CmpGt)
+nativeRtTarget (RtC RtGeBool) = Just (cmpRuntimeLabel CmpGe)
 nativeRtTarget (RtC RtStrFromFloat) = Nothing
 nativeRtTarget (RtC RtFloatFromInt) = Just (nativeRtLabel "float_from_int")
 nativeRtTarget (RtC RtIntFromFloat) = Just (nativeRtLabel "int_from_float")
@@ -4947,12 +4955,12 @@ nativeRtTarget (RtC RtAddFloat) = Just (nativeRtLabel "float_add")
 nativeRtTarget (RtC RtSubFloat) = Just (nativeRtLabel "float_sub")
 nativeRtTarget (RtC RtMulFloat) = Just (nativeRtLabel "float_mul")
 nativeRtTarget (RtC RtDivFloat) = Just (nativeRtLabel "float_div")
-nativeRtTarget (RtC RtEqFloat) = Just (nativeRtLabel "float_eq")
-nativeRtTarget (RtC RtNeqFloat) = Just (nativeRtLabel "float_neq")
-nativeRtTarget (RtC RtLtFloat) = Just (nativeRtLabel "float_lt")
-nativeRtTarget (RtC RtLeFloat) = Just (nativeRtLabel "float_le")
-nativeRtTarget (RtC RtGtFloat) = Just (nativeRtLabel "float_gt")
-nativeRtTarget (RtC RtGeFloat) = Just (nativeRtLabel "float_ge")
+nativeRtTarget (RtC RtEqFloat) = Just (cmpFloatRuntimeLabel CmpEq)
+nativeRtTarget (RtC RtNeqFloat) = Just (cmpFloatRuntimeLabel CmpNeq)
+nativeRtTarget (RtC RtLtFloat) = Just (cmpFloatRuntimeLabel CmpLt)
+nativeRtTarget (RtC RtLeFloat) = Just (cmpFloatRuntimeLabel CmpLe)
+nativeRtTarget (RtC RtGtFloat) = Just (cmpFloatRuntimeLabel CmpGt)
+nativeRtTarget (RtC RtGeFloat) = Just (cmpFloatRuntimeLabel CmpGe)
 nativeRtTarget (RtC RtEffTimeUs) = Just (nativeRtLabel "now_us")
 nativeRtTarget (RtC RtPrimMrefNewSt) = Just (nativeRtLabel "mref_new")
 nativeRtTarget (RtC RtPrimMrefReadSt) = Just (nativeRtLabel "mref_read")
