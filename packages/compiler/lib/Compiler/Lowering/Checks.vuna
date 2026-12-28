@@ -352,9 +352,9 @@ runtimeNamesOf (d :: rest) = dtDefName d :: runtimeNamesOf rest
 
 -- ---------------------------------------------------------------
 -- de Bruijn index 的作用域护栏。
--- `Core.varIndex` 越界返回 -1（不静默指向 0）；这里对**全部**定义体
--- （含类型级定义，它们整体擦除、不过擦除检查）做一次作用域验证，任何
--- 越界/负 index 都在 check 期报内部错误，而不是在 codegen 阶段才炸。
+-- 深度增量统一来自 `Core.Term.termScopedChildDelta`；这里只查节点叶子并结构化下钻。
+-- 对**全部**定义体（含类型级定义，它们整体擦除、不过擦除检查）做一次作用域验证，
+-- 任何越界/负 index 都在 check 期报内部错误，而不是在 codegen 阶段才炸。
 checkTermScopes : Int -> Term -> Check Int
 checkTermScopes depth (TVar name i _) =
   if i >= 0 then
@@ -374,10 +374,14 @@ checkTermScopes depth (TMeta m) = OkC 0
 checkTermScopes depth (TApp@{ fn = f, arg = a, .. }) =
   Compiler.Common.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
-checkTermScopes depth (TLam@{ slot, body, .. }) =
-  Compiler.Common.Check.bind (checkTermScopesSlot depth slot) (\_ => checkTermScopes (depth + 1) body)
-checkTermScopes depth (TPi@{ dom, cod, .. }) =
-  Compiler.Common.Check.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
+checkTermScopes depth (t@(TLam@{ slot, body, .. })) =
+  Compiler.Common.Check.bind (checkTermScopesSlot depth t slot) (\_ => checkTermScopes (depth + termScopedChildDelta t 2) body)
+checkTermScopes depth (t@(TPi@{ row, dom, cod, .. })) =
+  Compiler.Common.Check.bind
+    (checkTermScopes (depth + termScopedChildDelta t 0) row)
+    (\_ => Compiler.Common.Check.bind
+      (checkTermScopes (depth + termScopedChildDelta t 1) dom)
+      (\_ => checkTermScopes (depth + termScopedChildDelta t 2) cod))
 checkTermScopes depth (TIf c th el) =
   Compiler.Common.Check.bind
     (checkTermScopes depth c)
@@ -387,10 +391,10 @@ checkTermScopes depth (TProjAt base offset fieldTy) =
   Compiler.Common.Check.bind
     (checkTermScopes depth base)
     (\_ => Compiler.Common.Check.bind (checkTermScopes depth offset) (\_ => checkTermScopes depth fieldTy))
-checkTermScopes depth (TRecUpd@{ base, tele, body, .. }) =
+checkTermScopes depth (t@(TRecUpd@{ base, body, .. })) =
   Compiler.Common.Check.bind
     (checkTermScopes depth base)
-    (\_ => checkTermScopes (depth + length tele) body)
+    (\_ => checkTermScopes (depth + termScopedChildDelta t 1) body)
 checkTermScopes depth (TCase scrut alts) =
   Compiler.Common.Check.bind (checkTermScopes depth scrut) (\_ => checkAltScopes depth alts)
 
@@ -398,9 +402,11 @@ checkTermScopesMaybe : Int -> Maybe Term -> Check Int
 checkTermScopesMaybe depth Nothing = OkC 0
 checkTermScopesMaybe depth (Just t) = checkTermScopes depth t
 
-checkTermScopesSlot : Int -> LamSlot -> Check Int
-checkTermScopesSlot depth slot =
-  Compiler.Common.Check.bind (checkTermScopesMaybe depth slot.lamBinderTy) (\_ => checkTermScopesMaybe (depth + 1) slot.lamResultTy)
+checkTermScopesSlot : Int -> Term -> LamSlot -> Check Int
+checkTermScopesSlot depth parent slot =
+  Compiler.Common.Check.bind
+    (checkTermScopesMaybe (depth + termScopedChildDelta parent 0) slot.lamBinderTy)
+    (\_ => checkTermScopesMaybe (depth + termScopedChildDelta parent 1) slot.lamResultTy)
 
 checkTermScopesArgs : Int -> List (Term, Rig) -> Check Int
 checkTermScopesArgs depth [] = OkC 0
@@ -411,7 +417,7 @@ checkAltScopes : Int -> List CaseAlt -> Check Int
 checkAltScopes depth [] = OkC 0
 checkAltScopes depth (alt :: rest) =
   Compiler.Common.Check.bind
-    (checkTermScopes (depth + length (caseAltBinders alt)) (caseAltBody alt))
+    (checkTermScopes (depth + caseAltScopeDepth alt) (caseAltBody alt))
     (\_ => checkAltScopes depth rest)
 
 export checkAllDefScopes : List DtDef -> Check Int

@@ -1,0 +1,224 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Loc
+import Compiler.Core.Term
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+testSp : Span
+testSp = Span "" 0 0 0 0 0 0
+
+tVar : String -> Int -> Term
+tVar name i = TVar name i testSp
+
+tMeta : Int -> Term
+tMeta m = TMeta m
+
+mkBinder : String -> Binder
+mkBinder name = Binder name RigOmega testSp
+
+isVarAt : String -> Int -> Term -> Bool
+isVarAt wantName wantIndex (TVar name i _) = name == wantName && i == wantIndex
+isVarAt _ _ _ = False
+
+isMetaAt : Int -> Term -> Bool
+isMetaAt want (TMeta m) = m == want
+isMetaAt _ _ = False
+
+bodyOfLam : Term -> Term
+bodyOfLam (TLam@{ body, .. }) = body
+bodyOfLam _ = TGlobal ""
+
+resultTyOfLam : Term -> Term
+resultTyOfLam (TLam@{ slot, .. }) =
+  case slot.lamResultTy of
+    Just t => t
+    Nothing => TGlobal ""
+resultTyOfLam _ = TGlobal ""
+
+binderTyOfLam : Term -> Term
+binderTyOfLam (TLam@{ slot, .. }) =
+  case slot.lamBinderTy of
+    Just t => t
+    Nothing => TGlobal ""
+binderTyOfLam _ = TGlobal ""
+
+altBodyAt : Int -> Term -> Term
+altBodyAt i (TCase _ alts) =
+  case altAt i alts of
+    Just alt => caseAltBody alt
+    Nothing => TGlobal ""
+altBodyAt _ _ = TGlobal ""
+
+altAt : Int -> List CaseAlt -> Maybe CaseAlt
+altAt i [] = Nothing
+altAt i (a :: rest) = if i <= 0 then Just a else altAt (i - 1) rest
+
+resolvedAtDepth : Int -> Int -> Maybe Term
+resolvedAtDepth depth m = if m == 0 then Just (tVar "d" depth) else Nothing
+
+piTerm : Term
+piTerm =
+  TPi@{ name = "a", implicit = False, rig = RigOmega, row = TGlobal "R", dom = TGlobal "A", cod = tVar "a" 0 }
+
+lamTerm : Term
+lamTerm =
+  TLam@{
+    name = "x",
+    rig = RigOmega,
+    slot = LamSlot LamValue LamPlain (Just (tVar "outer" 0)) (Just (tVar "x" 0)),
+    span = testSp,
+    body = tVar "x" 0
+  }
+
+lamEmptySlot : Term
+lamEmptySlot =
+  TLam@{ name = "x", rig = RigOmega, slot = lamSlotEmpty LamValue, span = testSp, body = tVar "x" 0 }
+
+caseTerm : Term
+caseTerm =
+  TCase
+    (TGlobal "scrut")
+    [ CaseAlt "C1" [mkBinder "x"] (tVar "x" 0)
+    , CaseAlt "C2" [mkBinder "y", mkBinder "z"] (tVar "y" 1)
+    ]
+
+recUpdTerm : Term
+recUpdTerm =
+  TRecUpd@{
+    base = TGlobal "base",
+    ctor = "R",
+    tele = [("a", RigOmega), ("b", RigOmega)],
+    idxs = [0],
+    body = tVar "b" 1
+  }
+
+metaCaseTerm : Term
+metaCaseTerm =
+  TCase
+    (TGlobal "scrut")
+    [ CaseAlt "C1" [mkBinder "x"] (tMeta 0)
+    , CaseAlt "C2" [mkBinder "y", mkBinder "z"] (tMeta 0)
+    ]
+
+metaRecUpdTerm : Term
+metaRecUpdTerm =
+  TRecUpd@{
+    base = TGlobal "base",
+    ctor = "R",
+    tele = [("a", RigOmega), ("b", RigOmega)],
+    idxs = [0],
+    body = tMeta 0
+  }
+
+metaLamTerm : Term
+metaLamTerm =
+  TLam@{
+    name = "x",
+    rig = RigOmega,
+    slot = LamSlot LamValue LamPlain (Just (tMeta 0)) (Just (tMeta 0)),
+    span = testSp,
+    body = tMeta 0
+  }
+
+metaPiTerm : Term
+metaPiTerm =
+  TPi@{ name = "a", implicit = False, rig = RigOmega, row = TGlobal "R", dom = tMeta 0, cod = tMeta 0 }
+
+-- | @name scope-child-delta
+export case_scope_child_delta : () -> {console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_scope_child_delta () =
+  let
+    _ = checkCase "pi-count" (termScopedChildCount piTerm == 3) "Pi has row/dom/cod children"
+    _ = checkCase "pi-deltas"
+        (termScopedChildDelta piTerm 0 == 0
+          && termScopedChildDelta piTerm 1 == 0
+          && termScopedChildDelta piTerm 2 == 1)
+        "Pi only codomain binds"
+    _ = checkCase "lam-count" (termScopedChildCount lamTerm == 3) "Lam has binderTy/resultTy/body slots"
+    _ = checkCase "lam-deltas"
+        (termScopedChildDelta lamTerm 0 == 0
+          && termScopedChildDelta lamTerm 1 == 1
+          && termScopedChildDelta lamTerm 2 == 1)
+        "Lam result type and body bind"
+    _ = checkCase "lam-missing-slot"
+        (termScopedChildCount lamEmptySlot == 3
+          && isNothing (termScopedChildAt lamEmptySlot 0)
+          && isNothing (termScopedChildAt lamEmptySlot 1)
+          && isJust (termScopedChildAt lamEmptySlot 2))
+        "missing Lam slots still keep fixed child indices"
+    _ = checkCase "case-deltas"
+        (termScopedChildCount caseTerm == 3
+          && termScopedChildDelta caseTerm 0 == 0
+          && termScopedChildDelta caseTerm 1 == 1
+          && termScopedChildDelta caseTerm 2 == 2)
+        "case alt body depth equals binder count"
+    _ = checkCase "recupd-deltas"
+        (termScopedChildCount recUpdTerm == 2
+          && termScopedChildDelta recUpdTerm 0 == 0
+          && termScopedChildDelta recUpdTerm 1 == 2)
+        "record update body depth equals tele length"
+  in MkUnit
+
+-- | @name scope-traversal-free
+export case_scope_traversal_free : () -> {console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_scope_traversal_free () =
+  let
+    _ = checkCase "pi-scope-ok" (not (hasFreeTermVar 0 piTerm)) "Pi codomain variable is bound"
+    _ = checkCase "lam-scope-ok" (not (hasFreeTermVar 0 lamEmptySlot)) "Lam body variable is bound"
+    _ = checkCase "lam-slot-scope" (hasFreeTermVar 0 lamTerm) "Lam binder type lives in outer scope"
+    _ = checkCase "case-scope-ok" (not (hasFreeTermVar 0 caseTerm)) "case alt bodies use their binder depth"
+    _ = checkCase "recupd-scope-ok" (not (hasFreeTermVar 0 recUpdTerm)) "record update body uses tele depth"
+    _ = checkCase "recupd-scope-bad" (hasFreeTermVar 0 (TRecUpd@{ base = TGlobal "base", ctor = "R", tele = [("a", RigOmega), ("b", RigOmega)], idxs = [0], body = tVar "b" 2 })) "out-of-scope index beyond tele must be free"
+  in MkUnit
+
+-- | @name scope-traversal-walk
+export case_scope_traversal_walk : () -> {console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_scope_traversal_walk () =
+  let
+    _ = checkCase "has-meta-slot" (hasMeta 0 0 metaLamTerm) "meta scan reaches Lam result type and body"
+    _ = checkCase "shift-lam"
+        (isVarAt "outer" 1 (binderTyOfLam (shift 0 1 lamTerm))
+          && isVarAt "x" 0 (resultTyOfLam (shift 0 1 lamTerm))
+          && isVarAt "x" 0 (bodyOfLam (shift 0 1 lamTerm)))
+        "shift respects Lam slot depths"
+    _ = checkCase "shift-case"
+        (isVarAt "x" 0 (altBodyAt 0 (shift 0 1 caseTerm))
+          && isVarAt "y" 1 (altBodyAt 1 (shift 0 1 caseTerm)))
+        "shift respects case binder depths"
+  in MkUnit
+
+-- | @name scope-traversal-subst
+export case_scope_traversal_subst : () -> {console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_scope_traversal_subst () =
+  let
+    _ = checkCase "subst-lam"
+        (isVarAt "d" 0 (binderTyOfLam (substMetas resolvedAtDepth 0 metaLamTerm))
+          && isVarAt "d" 1 (resultTyOfLam (substMetas resolvedAtDepth 0 metaLamTerm))
+          && isVarAt "d" 1 (bodyOfLam (substMetas resolvedAtDepth 0 metaLamTerm)))
+        "substMetas passes Lam slot depths"
+    _ = checkCase "subst-case"
+        (isVarAt "d" 1 (altBodyAt 0 (substMetas resolvedAtDepth 0 metaCaseTerm))
+          && isVarAt "d" 2 (altBodyAt 1 (substMetas resolvedAtDepth 0 metaCaseTerm)))
+        "substMetas passes case binder depths"
+    _ = checkCase "subst-recupd"
+        (isVarAt "d" 2 (recUpdBody (substMetas resolvedAtDepth 0 metaRecUpdTerm)))
+        "substMetas passes record update tele depth"
+    _ = checkCase "subst-pi" substPiDepths "substMetas passes Pi codomain depth"
+  in MkUnit
+
+recUpdBody : Term -> Term
+recUpdBody (TRecUpd@{ body, .. }) = body
+recUpdBody _ = TGlobal ""
+
+substPiDepths : Bool
+substPiDepths =
+  let
+    t = substMetas resolvedAtDepth 0 metaPiTerm
+  in case t of
+       TPi@{ dom, cod, .. } => isVarAt "d" 0 dom && isVarAt "d" 1 cod
+       _ => False
