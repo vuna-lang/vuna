@@ -1,0 +1,11 @@
+# 项目资源预算：本地开发、CI 与自举链共用这一份数值。
+#
+# 显式设置运行时的内存预算会关掉「按 live 自动抬高」：GC 堆放不下时先强制整堆回收，
+# 仍然放不下就 `vuna: runtime error: memory limit exceeded`（exit 2）原地失败。
+# 门禁与 devShell 把这里的值导出成 `VUNA_NATIVE_MEM_LIMIT_BYTES` / `VUNA_NATIVE_INHERIT=1`，
+# 自举链派生（`nix/build/compilers.nix`）也在构建脚本里导出同一份值。
+
+[memory]
+# 编译器进程（含并行成员 / 测试 worker 子进程）的 GC 堆硬上限，单位 MiB。
+# 口径是 live set + 单次分配（不是进程 RSS）；超过这个值就是需要修的回归。
+limit-mib = 5120

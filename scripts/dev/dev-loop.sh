@@ -11,6 +11,10 @@
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+VUNA_REPO_ROOT="$ROOT"
+export VUNA_REPO_ROOT
+# shellcheck source=../ci/budgets.sh
+. "$ROOT/scripts/ci/budgets.sh"
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() {
   printf '[dev-loop] error: %s\n' "$*" >&2

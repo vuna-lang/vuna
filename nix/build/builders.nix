@@ -3,6 +3,8 @@
   pkgs,
   lib,
   home,
+  # 项目资源预算的环境导出（`nix/lib/budgets.nix` 的 env）：库包派生里的编译器调用同样受限。
+  budgetEnv ? "",
 }:
 let
   stripBins = ''
@@ -70,6 +72,7 @@ in
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
         ${installVersionModule}
+        ${budgetEnv}
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
         mkdir -p "$VUNA_PKG_STATE"

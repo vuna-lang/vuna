@@ -10,6 +10,8 @@
   artifacts,
   libs,
   anchor,
+  # 项目资源预算的环境导出（`nix/lib/budgets.nix` 的 env）。
+  budgetEnv ? "",
 }:
 let
   inherit (builders) mkStage;
@@ -32,6 +34,7 @@ let
     cp -r ${srcFor "native" vunaSrcDeps}/packages packages
     chmod -R u+w packages
     ${installVersionModule}
+    ${budgetEnv}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
     export VUNA_ELAB_FULL=1
     mkdir -p "$VUNA_PKG_STATE"
@@ -96,6 +99,7 @@ let
         chmod -R u+w packages
         ${installVersionModule}
         mkdir -p "$out/bin" "$out/lib/vuna" "$TMPDIR/state"
+        ${budgetEnv}
         export VUNA_PKG_STATE="$TMPDIR/state"
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1

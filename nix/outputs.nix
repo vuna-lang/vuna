@@ -15,13 +15,17 @@ let
 
   graph = import ./lib/graph.nix { };
   source = import ./lib/source.nix { inherit lib srcRoot graph; };
+  budgets = import ./lib/budgets.nix;
 
   perSystem =
     system:
     let
       pkgs = systems.pkgsFor system;
       home = import ./lib/home.nix { inherit lib; };
-      builders = import ./build/builders.nix { inherit pkgs lib home; };
+      builders = import ./build/builders.nix {
+        inherit pkgs lib home;
+        budgetEnv = budgets.env;
+      };
       anchor = import ./anchor.nix { inherit pkgs lib home; };
       artifacts = import ./build/artifacts.nix {
         inherit pkgs buildInfo source;
@@ -49,6 +53,7 @@ let
           libs
           anchor
           ;
+        budgetEnv = budgets.env;
       };
       packages =
         artifacts.packages

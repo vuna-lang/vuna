@@ -39,6 +39,7 @@ packages/compiler/   编译器库
 packages/test/       测试夹具库
 packages/vuna/       单一 vuna 入口应用
 bench/               手动性能基准
+budgets.toml         项目资源预算（内存上限，devShell / 门禁 / 自举链共用）
 vscode/              编辑器扩展
 docs/                语言、架构、编译器、工具与流程文档
 scripts/             门禁、发布与开发脚本
