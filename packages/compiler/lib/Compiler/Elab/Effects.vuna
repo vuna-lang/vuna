@@ -24,17 +24,27 @@ effectParamCtxGo ctx ((p, dom) :: rest) = effectParamCtxGo (ctxBind p dom ctx) r
 elabEffectParams : List (String, Term) -> Ctx -> Ec -> List RecordParam -> Check (List (String, Term), Ec)
 elabEffectParams _ _ ec [] = OkC ([], ec)
 elabEffectParams globals ctx ec (p :: rest) =
-  Compiler.Common.Check.bind (checkType globals ctx ec (recordParamDomainExpr p (detachedNodeRef (spanEmpty)))) (
-      \pk =>
-        case pk of
-          (domTerm, _, ec1) =>
-            let
-              pair = (p.recordParamName, domTerm)
-              ctx2 = ctxBind p.recordParamName domTerm ctx
-            in Compiler.Common.Check.bind (elabEffectParams globals ctx2 ec1 rest) (
-                \q => OkC (pair :: firstOf q, secondOf q)
-              )
-    )
+  case p.recordParamType of
+    Nothing =>
+      let
+        domTerm = TType levelZero
+        pair = (p.recordParamName, domTerm)
+        ctx2 = ctxBind p.recordParamName domTerm ctx
+      in Compiler.Common.Check.bind (elabEffectParams globals ctx2 ec rest) (
+          \q => OkC (pair :: firstOf q, secondOf q)
+        )
+    Just _ =>
+      Compiler.Common.Check.bind (checkType globals ctx ec (recordParamDomainExpr p (detachedNodeRef (spanEmpty)))) (
+          \pk =>
+            case pk of
+              (domTerm, _, ec1) =>
+                let
+                  pair = (p.recordParamName, domTerm)
+                  ctx2 = ctxBind p.recordParamName domTerm ctx
+                in Compiler.Common.Check.bind (elabEffectParams globals ctx2 ec1 rest) (
+                    \q => OkC (pair :: firstOf q, secondOf q)
+                  )
+        )
 
 checkOpTypes : List (String, Term) -> Ctx -> Ec -> List Expr -> Check (List Term, Ec)
 checkOpTypes _ _ ec [] = OkC ([], ec)

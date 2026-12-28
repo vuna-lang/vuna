@@ -110,21 +110,31 @@ prepCtorTypeForElab cname sp ty labels =
 prependDeclaredFamParams : List RecordParam -> Expr -> Span -> Expr
 prependDeclaredFamParams [] ty _ = ty
 prependDeclaredFamParams (p :: rest) ty sp =
-  EArrow@{
-    name = p.recordParamName,
-    implicit = True,
-    qty = Nothing,
-    row = Nothing,
-    dom = recordParamDomainExpr p (detachedNodeRef sp),
-    cod = prependDeclaredFamParams rest ty sp,
-    ref = detachedNodeRef sp
-  }
+  let
+    dom = case p.recordParamType of
+      Nothing => EVar "Type" (detachedNodeRef sp)
+      Just d => d
+  in EArrow@{
+       name = p.recordParamName,
+       implicit = True,
+       qty = Nothing,
+       row = Nothing,
+       dom,
+       cod = prependDeclaredFamParams rest ty sp,
+       ref = detachedNodeRef sp
+     }
 
 hasExplicitFamParamsFor : List RecordParam -> Expr -> Bool
 hasExplicitFamParamsFor [] ty = hasFamParams ty
 hasExplicitFamParamsFor (p :: _) (EArrow@{ name, implicit, dom, .. }) =
-  implicit && name == p.recordParamName && exprEqDomain dom (recordParamDomainExpr p (exprRef dom))
+  implicit && name == p.recordParamName && paramDomainMatches p dom
 hasExplicitFamParamsFor _ _ = False
+
+paramDomainMatches : RecordParam -> Expr -> Bool
+paramDomainMatches p dom =
+  case p.recordParamType of
+    Nothing => exprEqDomain dom (EVar "Type" (exprRef dom))
+    Just d => exprEqDomain dom d
 
 exprEqDomain : Expr -> Expr -> Bool
 exprEqDomain (EVar a _) (EVar b _) = a == b
@@ -322,14 +332,21 @@ wrapRecordKindParams ln ((name, dom) :: rest) acc =
 elabRecordKindGoWith : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Term -> Check (Term, Ec)
 elabRecordKindGoWith gl ctx ec sp [] acc resultKind = OkC (wrapRecordKindParams (ecLangOf ec) acc resultKind, ec)
 elabRecordKindGoWith gl ctx ec sp (p :: rest) acc resultKind =
-  Compiler.Common.Check.bind (checkType gl ctx ec (recordParamDomainExpr p (detachedNodeRef sp))) (
-      \pk =>
-        case pk of
-          (domTerm, _, ec1) =>
-            let
-              ctx2 = ctxBind p.recordParamName domTerm ctx
-            in elabRecordKindGoWith gl ctx2 ec1 sp rest (append acc [(p.recordParamName, domTerm)]) resultKind
-    )
+  case p.recordParamType of
+    Nothing =>
+      let
+        domTerm = TType levelZero
+        ctx2 = ctxBind p.recordParamName domTerm ctx
+      in elabRecordKindGoWith gl ctx2 ec sp rest (append acc [(p.recordParamName, domTerm)]) resultKind
+    Just _ =>
+      Compiler.Common.Check.bind (checkType gl ctx ec (recordParamDomainExpr p (detachedNodeRef sp))) (
+          \pk =>
+            case pk of
+              (domTerm, _, ec1) =>
+                let
+                  ctx2 = ctxBind p.recordParamName domTerm ctx
+                in elabRecordKindGoWith gl ctx2 ec1 sp rest (append acc [(p.recordParamName, domTerm)]) resultKind
+        )
 
 elabRecordKindGo : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Check (Term, Ec)
 elabRecordKindGo gl ctx ec sp params acc =
