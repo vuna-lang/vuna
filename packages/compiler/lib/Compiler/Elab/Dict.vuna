@@ -702,10 +702,7 @@ dictSolvedAt : Ec -> Int -> Int -> Maybe Term
 dictSolvedAt ec depth m =
   case metaLookup m (ecSolTbl ec) of
     Nothing => Nothing
-    Just v =>
-      let
-        q = quoteWith (ecLangOf ec) (argRigsOfEc ec) depth v
-      in if hasFreeTermVar depth q || hasNegativeVar q then Nothing else Just q
+    Just v => quoteWithMaybe (ecLangOf ec) (argRigsOfEc ec) depth v
 
 joinInstNames : List DtInst -> String
 joinInstNames [] = ""

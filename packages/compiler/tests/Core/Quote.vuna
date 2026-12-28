@@ -1,0 +1,42 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.LangItem as LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Term
+import Compiler.Core.Eval
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+outOfScopeVar : Value
+outOfScopeVar = VNeutral (NVar "x" 1 [])
+
+inScopeVar : Value
+inScopeVar = VNeutral (NVar "x" 0 [])
+
+isMeta0 : Term -> Bool
+isMeta0 (TMeta m) = m == 0
+isMeta0 _ = False
+
+solvedMetaStaysMeta : Bool
+solvedMetaStaysMeta =
+  let
+    tbl = solTableInsert 0 outOfScopeVar emptySolTable
+    t = substSolvedMetasAtTblWith LangItem.neutralLangNames noArgRigs tbl 0 (TMeta 0)
+  in isMeta0 t && not (hasNegativeVar t)
+
+-- | @name quote-out-of-scope
+export case_quote_out_of_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_quote_out_of_scope () =
+  let
+    ln = LangItem.neutralLangNames
+    _ = checkCase "out-of-scope-nothing" (isNothing (quoteMaybe ln 0 outOfScopeVar)) "quoteMaybe must return Nothing"
+    _ = checkCase "in-scope-just" (isJust (quoteMaybe ln 1 inScopeVar)) "quoteMaybe must accept in-scope variable"
+    _ = checkCase "nested-out-of-scope" (isNothing (quoteMaybe ln 0 (VApp inScopeVar outOfScopeVar RigOmega))) "nested out-of-scope must return Nothing"
+    _ = checkCase "total-no-negative" (not (hasNegativeVar (quote ln 0 outOfScopeVar))) "total quote must not emit negative index"
+    _ = checkCase "solved-meta-fallback" solvedMetaStaysMeta "cross-context solution must stay TMeta"
+    _ = checkCase "boundary-negative-guard" (hasNegativeVar (TVar "x" (0 - 1) (Span "" 0 0 0 0 0 0))) "boundary guard still detects negative index"
+  in MkUnit

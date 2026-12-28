@@ -1084,14 +1084,15 @@ solveMetaEmptyStore sols depth m rhs =
   case metaCreatedDepth m sols depth of
     ErrC e => ErrC e
     OkC created =>
-      let
-        t = quote (solsLangOf sols) depth rhs
-      in if hasMeta m 0 t then
-        tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m)
-      else if termScopedTo created depth 0 [] t then
-        OkC (solsCons m rhs sols)
-      else
-        tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+      case quoteMaybe (solsLangOf sols) depth rhs of
+        Nothing => tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+        Just t =>
+          if hasMeta m 0 t then
+            tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m)
+          else if termScopedTo created depth 0 [] t then
+            OkC (solsCons m rhs sols)
+          else
+            tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
 
 -- 非空 spine：Miller pattern 才求解，其它形状明确拒绝。
 -- 非 pattern 形状的兜底：「头一致」提取，仅用于 spine 不是 Miller
@@ -1158,11 +1159,13 @@ solveMetaPattern fuel defs sols depth m sp rhs =
         case metaCreatedDepth m sols depth of
           ErrC e => ErrC e
           OkC created =>
-            let
-              t = quote (solsLangOf sols) depth rhs
-              n = length pats
-              levels = spineLevels pats
-            in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution (solsLangOf sols) rigs pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+            case quoteMaybe (solsLangOf sols) depth rhs of
+              Nothing => tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+              Just t =>
+                let
+                  n = length pats
+                  levels = spineLevels pats
+                in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution (solsLangOf sols) rigs pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
 
 solveMetaFuel : Int -> TermEnv -> Sols -> Int -> Int -> List (Value, Rig) -> Value -> Check Sols
 solveMetaFuel fuel defs sols depth m sp rhs =

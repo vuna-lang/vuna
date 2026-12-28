@@ -1110,10 +1110,9 @@ freeVarAt d (TVar _ i _) = i >= d
 freeVarAt _ _ = False
 
 
--- 负 de Bruijn 索引：quote 的越界产物（`varIndexM` 对越界 level 返回 `Nothing`，项里
--- 落成 `-1` 哨兵）。`hasFreeTermVar`
--- 只查上界，负索引会被 `lookupEnv` 的 `i <= 0` 当成**最内层**变量（静默错位），所以
--- 序列化/摘要校验必须单独拒绝它。
+-- 负 de Bruijn 索引：反序列化 / 缓存摘要边界的护栏（quote 越界已改走 `Maybe`，不再
+-- 构造 `-1` 哨兵）。`hasFreeTermVar` 只查上界，负索引会被 `lookupEnv` 的 `i <= 0`
+-- 当成**最内层**变量（静默错位），所以边界校验仍必须单独拒绝它。
 export hasNegativeVar : Term -> Bool
 hasNegativeVar t = termAnyScoped negativeVarAt 0 t
 
