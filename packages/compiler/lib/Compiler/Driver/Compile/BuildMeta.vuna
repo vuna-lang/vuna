@@ -32,7 +32,7 @@ import Compiler.Frontend.Packages.Pkg
 -- （模块名由模块根相对路径推导，跨机器稳定）；不记录绝对路径/时间戳。
 -- `build` 链接成功后写；`build --emit-only` 不写（构建快照只认落盘产物）。
 metaSchema : Int
-metaSchema = 8
+metaSchema = 9
 
 metaFileName : String
 metaFileName = "build-meta.json"
@@ -194,8 +194,8 @@ joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 -- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
 -- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
 -- 摘要与 JSON 都不依赖宿主目录枚举顺序。
-export buildMetaText : PackageContext -> String -> Bool -> Int -> Bool ->{fs, env} String
-buildMetaText ctx entry linked opt debug =
+export buildMetaText : PackageContext -> String -> Bool -> Bool ->{fs, env} String
+buildMetaText ctx entry linked debug =
   let
     sources = contextSources ctx entry
     deps = dependencyHashes ctx
@@ -206,21 +206,21 @@ buildMetaText ctx entry linked opt debug =
       linkedText = if linked then "true" else "false"
       releaseText = if contextRelease ctx then "true" else "false"
       debugText = if debug then "true" else "false"
-    in "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"release\":${releaseText},\"linked\":${linkedText},\"opt\":${strFromInt opt},\"debug\":${debugText},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
+    in "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"release\":${releaseText},\"linked\":${linkedText},\"debug\":${debugText},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
 
 metaPathOf : String -> String
 metaPathOf outDir = "${outDir}/${metaFileName}"
 
-export writeBuildMeta : String -> PackageContext -> String -> Bool -> Int -> Bool ->{fs, env} Int
-writeBuildMeta outDir ctx entry linked opt debug =
+export writeBuildMeta : String -> PackageContext -> String -> Bool -> Bool ->{fs, env} Int
+writeBuildMeta outDir ctx entry linked debug =
   let
-    text = buildMetaText ctx entry linked opt debug
+    text = buildMetaText ctx entry linked debug
     n = writeFile (metaPathOf outDir) text
   in (natToInt n)
 
 -- 同哈希跳过：meta 内容与期望（linked=true）完全一致，且产物二进制存在。
-export metaUpToDate : String -> PackageContext -> String -> String -> Int -> Bool ->{fs, env} Bool
-metaUpToDate outDir ctx entry binPath opt debug =
+export metaUpToDate : String -> PackageContext -> String -> String -> Bool ->{fs, env} Bool
+metaUpToDate outDir ctx entry binPath debug =
   let
       path = metaPathOf outDir
     in let
@@ -229,7 +229,7 @@ metaUpToDate outDir ctx entry binPath opt debug =
     in if exists && binExists then
         let
           raw = readFile path
-          expected = buildMetaText ctx entry True opt debug
+          expected = buildMetaText ctx entry True debug
         in (raw == expected)
       else
         False

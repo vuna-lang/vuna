@@ -58,7 +58,7 @@ for name in $fixtures; do
   fi
 
   outdir="$work/bin-$name"
-  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --opt 3 --out "$outdir" --entry "$entry") \
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --out "$outdir" --entry "$entry") \
     >"$work/$name.build.log" 2>&1; then
     echo "alloc-gate: $name 构建失败" >&2
     tail -n 30 "$work/$name.build.log" >&2 || true

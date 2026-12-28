@@ -6,7 +6,6 @@
 import Base
 import Base.Data.List as List
 import Compiler.Common.Check
-import Compiler.Ir.PassTable as PassTable
 import Compiler.Driver.Target
 import Compiler.Frontend.Packages.Pkg
 import Base.Effect.Process as EffProcess
@@ -30,7 +29,7 @@ writeNativeToDir ctx entry printResult outDir name =
 export writeNativeToDirDebug : PackageContext -> String -> Bool -> String -> String -> Bool ->{fs, console, clock, env, EffProcess.process} (Check Int)
 writeNativeToDirDebug ctx entry printResult outDir name debug =
   let
-    compiled = compileBackendWithOpts Opt2 ctx entry printResult outDir debug
+    compiled = compileBackend ctx entry printResult outDir debug
   in case compiled of
       ErrC e => (ErrC e)
       OkC p =>

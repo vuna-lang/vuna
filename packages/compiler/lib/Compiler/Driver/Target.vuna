@@ -25,7 +25,6 @@ import Compiler.Loader.CompilerId
 import Compiler.Lowering.Program
 import Compiler.Ir.Model
 import Compiler.Ir.Evidence as Evidence
-import Compiler.Ir.PassTable as PassTable
 import Compiler.Ir.Synthetic
 import Compiler.Ir.Validate
 import Compiler.Target.Native.Model as NativeModel
@@ -44,8 +43,8 @@ record TargetInput where
   tiRequired : List String
 
 -- | 精化 + 共享装配 + Lowering：native 构建与分配报告共用同一条输入路径。
-targetInputWithOpts : PassTable.OptLevel -> PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check TargetInput)
-targetInputWithOpts _level ctx entry =
+targetInput : PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check TargetInput)
+targetInput ctx entry =
   -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
   -- 也把本次精化结果写回同一份接口缓存。
   let
@@ -82,19 +81,19 @@ targetInputWithOpts _level ctx entry =
               in OkC (TargetInput lang ctx entry (Evidence.evidenceProgram lang loweredProgram) summaryList requiredNames)
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
-export compileBackendWithOpts : PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
-compileBackendWithOpts level ctx entry printResult outDir debug =
+export compileBackend : PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
+compileBackend ctx entry printResult outDir debug =
   let
     _ = ensureDirPath outDir
-  in case targetInputWithOpts level ctx entry of
+  in case targetInput ctx entry of
       ErrC e => ErrC e
       OkC ti =>
-        runNativeBackendSummaries ti.tiLang level ti.tiCtx ti.tiEntry ti.tiProgram ti.tiSummaries ti.tiRequired printResult outDir debug
+        runNativeBackendSummaries ti.tiLang ti.tiCtx ti.tiEntry ti.tiProgram ti.tiSummaries ti.tiRequired printResult outDir debug
 
 -- | 分配回退审计报告：同一精化 / 装配 / Lowering 路径，停在分配规划后输出文本。
-export allocationReportWithOpts : PassTable.OptLevel -> PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check (String, List Diagnostic))
-allocationReportWithOpts level ctx entry =
-  case targetInputWithOpts level ctx entry of
+export allocationReport : PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check (String, List Diagnostic))
+allocationReport ctx entry =
+  case targetInput ctx entry of
     ErrC e => ErrC e
     OkC ti =>
       let
@@ -102,7 +101,7 @@ allocationReportWithOpts level ctx entry =
       in case validateTarget "native" program0.irProgUnit of
           ErrC e => ErrC e
           OkC _ =>
-            case NativeModule.allocReportWithSummaries ti.tiLang level ti.tiSummaries ti.tiRequired program0 of
+            case NativeModule.allocReportWithSummaries ti.tiLang ti.tiSummaries ti.tiRequired program0 of
               NativeModel.NativeAllocReportOk text => OkC (text, [])
               NativeModel.NativeAllocReportRejected err => ErrC (nativeErrDiag err)
 
@@ -157,17 +156,17 @@ nativeLocNorm ctx entry path =
 -- | native 内建：直接在进程内跑后端（`Module.buildWith` + `Render.renderFiles`）。
 -- 位置路径先归一成与
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
-export runNativeBackend : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
-runNativeBackend lang level ctx entry program printResult outDir debug =
-  runNativeBackendSummaries lang level ctx entry program [] [] printResult outDir debug
+export runNativeBackend : LangNames -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
+runNativeBackend lang ctx entry program printResult outDir debug =
+  runNativeBackendSummaries lang ctx entry program [] [] printResult outDir debug
 
-runNativeBackendSummaries : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
-runNativeBackendSummaries lang level ctx entry program summaries required printResult outDir debug =
+runNativeBackendSummaries : LangNames -> PackageContext -> String -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
+runNativeBackendSummaries lang ctx entry program summaries required printResult outDir debug =
   let
     program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
   in case validateTarget "native" program0.irProgUnit of
     ErrC e => (ErrC e)
-    OkC _ => emitNativeProgram lang level ctx program0 summaries required printResult outDir debug
+    OkC _ => emitNativeProgram lang ctx program0 summaries required printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
@@ -188,16 +187,16 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
-emitNativeProgram lang level ctx program summaries required printResult outDir debug =
+emitNativeProgram : LangNames -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
+emitNativeProgram lang ctx program summaries required printResult outDir debug =
   let
     identity = cacheTagEff ()
     mods = ifaceModsWithoutClockEff ctx
     cached = readNativeCachesEff ctx mods
     fullChecks = False
     dbgText = if debug then "1" else "0"
-    salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
-  in case NativeModule.buildWithLevelCacheDebugSummaries lang level fullChecks salt cached summaries required program printResult debug of
+    salt = "${identity}|debug=${dbgText}"
+  in case NativeModule.buildWithCacheDebugSummaries lang fullChecks salt cached summaries required program printResult debug of
         NativeModel.NativeRejected err => ErrC $ nativeErrDiag err
         NativeModel.NativeOk mod =>
           let
