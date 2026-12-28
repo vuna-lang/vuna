@@ -52,7 +52,7 @@ mutArrayBasic =
       count = natToInt (Array.length snapshot)
     in o.inner.ix == 7 && o.inner.text == "label-7" && o.oy == 9 && first.inner.ix == 1 && n == 8 && count == 8)
 
-pushPoints : {s : Type} -> MutDynArray.MutDynArray s Point -> Int ->{st s} Unit
+pushPoints : {s : Region} -> MutDynArray.MutDynArray s Point -> Int ->{st s} Unit
 pushPoints xs k =
   if k <= 0 then
     MkUnit
@@ -61,7 +61,7 @@ pushPoints xs k =
       _ = MutDynArray.push xs (Point k (k * 2) (makeLabel k))
     in pushPoints xs (k - 1)
 
-updatePointAt : {s : Type} -> MutDynArray.MutDynArray s Point -> Nat ->{st s} Unit
+updatePointAt : {s : Region} -> MutDynArray.MutDynArray s Point -> Nat ->{st s} Unit
 updatePointAt xs i =
   let
     p = MutDynArray.get xs i
@@ -125,7 +125,7 @@ record Node where
   nlabel : String
   nxt : Maybe (Arena.NodeId Node)
 
-buildNodes : {s : Type} -> Arena.Arena s Node -> Int -> Maybe (Arena.NodeId Node) ->{st s} Maybe (Arena.NodeId Node)
+buildNodes : {s : Region} -> Arena.Arena s Node -> Int -> Maybe (Arena.NodeId Node) ->{st s} Maybe (Arena.NodeId Node)
 buildNodes a k prev =
   if k <= 0 then
     prev
@@ -134,7 +134,7 @@ buildNodes a k prev =
       id = Arena.alloc a (Node k (makeLabel k) prev)
     in buildNodes a (k - 1) (Just id)
 
-walkNodes : {s : Type} -> Arena.Arena s Node -> Int -> Arena.NodeId Node ->{st s} Int
+walkNodes : {s : Region} -> Arena.Arena s Node -> Int -> Arena.NodeId Node ->{st s} Int
 walkNodes a k id =
   if k <= 0 then
     0

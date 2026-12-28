@@ -785,7 +785,7 @@ lastMaybe (x :: rest) =
     [] => Just x
     _ => lastMaybe rest
 
--- | 擦除隐式类型 binder 的 λ：`st` scope helper 的参数是 `{s : Type} -> ...`，
+-- | 擦除隐式类型 binder 的 λ：`st` scope helper 的参数是 `{s : Region} -> ...`，
 -- Core 值层丢掉擦除 binder 才能得到真正的动作 thunk。
 dropErasedLams : Int -> LangNames -> Value -> Value
 dropErasedLams fuel ln v =

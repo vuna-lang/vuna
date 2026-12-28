@@ -3,7 +3,7 @@
 import Base.Effect.St
 import Base.Container.Arena as Arena
 
-fillNodes : {s : Type} -> Arena.Arena s Int -> Int -> Int ->{st s} Unit
+fillNodes : {s : Region} -> Arena.Arena s Int -> Int -> Int ->{st s} Unit
 fillNodes a i n =
   if i >= n then
     MkUnit
@@ -12,7 +12,7 @@ fillNodes a i n =
       _ = Arena.alloc a i
     in fillNodes a (i + 1) n
 
-sumNodes : {s : Type} -> Arena.Arena s Int -> Int -> Int -> Int ->{st s} Int
+sumNodes : {s : Region} -> Arena.Arena s Int -> Int -> Int -> Int ->{st s} Int
 sumNodes a i n acc =
   if i >= n then
     acc

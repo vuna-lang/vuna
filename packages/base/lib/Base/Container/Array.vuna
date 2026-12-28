@@ -9,7 +9,7 @@ import Base.Container.MutDynArray
 import Base.Effect.St
 
 -- | 内部：把 `MutDynArray` 的已用前缀复制成不可变数组（单次 O(n) 拷贝）。
-fromDynArray : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
+fromDynArray : {s : Region} -> {a : Type} -> MutDynArray s a ->{st s} Array a
 fromDynArray m = MutDynArray.freeze m
 
 -- | 对每个元素应用函数，返回新数组（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
@@ -19,7 +19,7 @@ export map : (a -> b) -> Array a -> Array b
 map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLength a))
 
 -- | 内部：`map` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-mapFrom : {s : Type} -> {a : Type} -> {b : Type} -> (a -> b) -> Array a -> MutDynArray s b -> Int -> Int ->{st s} (Array b)
+mapFrom : {s : Region} -> {a : Type} -> {b : Type} -> (a -> b) -> Array a -> MutDynArray s b -> Int -> Int ->{st s} (Array b)
 mapFrom f a out i k =
   if k <= 0 then
     fromDynArray out
@@ -33,7 +33,7 @@ export init : Nat -> (Nat -> a) -> Array a
 init n f = MutDynArray.withMutDynArrayPure (\out => initFrom f out 0 (natToInt n))
 
 -- | 内部：`init` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-initFrom : {s : Type} -> {a : Type} -> (Nat -> a) -> MutDynArray s a -> Int -> Int ->{st s} (Array a)
+initFrom : {s : Region} -> {a : Type} -> (Nat -> a) -> MutDynArray s a -> Int -> Int ->{st s} (Array a)
 initFrom f out i k =
   if k <= 0 then
     fromDynArray out

@@ -5,6 +5,16 @@
 源码里的迁移项写成 `-- BOOTSTRAP-TODO(<version>): …`。
 与版本或锚点绑定的兼容语料也在此登记（目的、后续去向、移除或改写条件）。
 
+## v0.1.1-alpha.16
+
+- `Base.Effect.St` 保留显式 `export effect st (s : Region)` 与 `Loader.Effects.markBaseStDecls`
+  兼容壳：当前锚点（`v0.1.1-alpha.15`）的内建 `st` 注入仍是裸 `s : Type`（二进制已固定，
+  不随源码更新），需要源码显式声明供旧锚点跳过注入；新编译器把该声明归为 `EffectLabelOnly`。
+  移除条件：锚点钉住包含本改动的版本（`v0.1.1-alpha.16`）后，从 `Base.Effect.St`
+  删除显式 `effect st (s : Region)` 声明并删除 `markBaseStDecls` 转换（保留编译器注入的
+  Region 参数 label-only st）。（允许版本：`v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、
+  `stage0-vuna test packages/compiler` 与自举固定点通过）。
+
 ## v0.1.1-alpha.13
 
 - `Base.Container.Borrow` / `MutArray` / `MutDynArray` / `Arena` 的 Borrow 契约定义仍保留

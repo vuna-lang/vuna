@@ -83,20 +83,20 @@ interpIn : String ->{fs, env, EffProcess.process} (Check String)
 interpIn path = Apps.Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
-export interpSession : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check String)
+export interpSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check String)
 interpSession env sess source = interpSessionIn env sess source
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check String)
+interpSessionIn : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check String)
 interpSessionIn env sess source =
   Apps.Test.App.InProc.interpFileSessioned sess env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
-export checkSessionOnly : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check (List Diagnostic))
+export checkSessionOnly : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check (List Diagnostic))
 checkSessionOnly env sess source = checkSessionOnlyIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check (List Diagnostic))
+checkSessionOnlyIn : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check (List Diagnostic))
 checkSessionOnlyIn env sess source =
   Apps.Test.App.InProc.checkFileSessioned sess env.envBase source
 
@@ -117,11 +117,11 @@ checkPackageIn : String ->{fs, env, EffProcess.process, clock} (Check (List Diag
 checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
-export checkSession : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Bool, Check (List Diagnostic))
+export checkSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Bool, Check (List Diagnostic))
 checkSession env sess source = checkSessionIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : {s : Type} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Bool, Check (List Diagnostic))
+checkSessionIn : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Bool, Check (List Diagnostic))
 checkSessionIn env sess source =
   Apps.Test.App.InProc.checkFileSessionedTracked sess env.envBase source
 

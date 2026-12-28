@@ -2,7 +2,7 @@
 
 import Base.Effect.St
 import Base.Container.MutDynArray as MutDynArray
-pushAll : {s : Type} -> MutDynArray.MutDynArray s Int -> Int -> Int ->{st s} Unit
+pushAll : {s : Region} -> MutDynArray.MutDynArray s Int -> Int -> Int ->{st s} Unit
 pushAll xs k n =
   if k <= 0 then
     MkUnit
@@ -11,7 +11,7 @@ pushAll xs k n =
       _ = MutDynArray.push xs (n - k)
     in pushAll xs (k - 1) n
 
-bump : {s : Type} -> MutDynArray.MutDynArray s Int -> Int -> Int -> Int ->{st s} Int
+bump : {s : Region} -> MutDynArray.MutDynArray s Int -> Int -> Int -> Int ->{st s} Int
 bump xs k n acc =
   if k <= 0 then
     acc

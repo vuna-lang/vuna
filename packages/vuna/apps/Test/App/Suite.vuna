@@ -229,7 +229,7 @@ export record Suite(..) where
   suiteFamilies : List Family
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
-export record Case (s : Type) (..) where
+export record Case (s : Region) (..) where
   -- | 用例 id（`<owner>/<family>/<相对路径>`）。
   caseName : String
   -- | tag 列表。
@@ -260,24 +260,24 @@ export record Case (s : Type) (..) where
   caseManifest : String
 
 -- | 普通 case 构造器。
-export mkCase : {s : Type} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit) -> Case s
+export mkCase : {s : Region} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit) -> Case s
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 
 -- | 换 `--explain` 计划。
-export withExplain : {s : Type} -> List String -> Case s -> Case s
+export withExplain : {s : Region} -> List String -> Case s -> Case s
 withExplain lines c = { c | caseExplain = lines }
 
 -- | 设置声明阶段。
-export withStages : {s : Type} -> List TStage.Stage -> Case s -> Case s
+export withStages : {s : Region} -> List TStage.Stage -> Case s -> Case s
 withStages stages c = { c | caseStages = stages }
 
 -- | 设置 case 认领的 feature。
-export withFeatures : {s : Type} -> List String -> Case s -> Case s
+export withFeatures : {s : Region} -> List String -> Case s -> Case s
 withFeatures features c = { c | caseFeatures = features }
 
 -- | 发现失败 case。
-export brokenCase : {s : Type} -> String -> List String -> Int -> String -> String -> String -> Case s
+export brokenCase : {s : Region} -> String -> List String -> Int -> String -> String -> String -> Case s
 brokenCase id tags timeout cost matrix msg =
   Case
     id
@@ -844,7 +844,7 @@ stagesOfKind KindCheckOk = [TStage.StageCheck]
 stagesOfKind KindCheckError = [TStage.StageCheck]
 stagesOfKind KindAuto = []
 
-wantCase : {s : Type} -> Family -> String -> String -> FixtureWant -> Check (Case s)
+wantCase : {s : Region} -> Family -> String -> String -> FixtureWant -> Check (Case s)
 wantCase family source id want =
   case want.fwError of
     Just msg => err msg
@@ -911,7 +911,7 @@ expectPath base = "${base}.diag.json"
 
 -- | 内部：目录型 family——`entry` 配置时每个子目录一个 case；目录缺失给一个
 -- `Broken` 占位 case。
-discoverDirFamily : {s : Type} -> Suite -> Family -> String ->{fs} (List (Case s))
+discoverDirFamily : {s : Region} -> Suite -> Family -> String ->{fs} (List (Case s))
 discoverDirFamily suite family entry =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -925,7 +925,7 @@ discoverDirFamily suite family entry =
       in concatMapEff (oneDir family dir entry) names
 
 -- | 内部：为一个子目录建 case——目录与入口文件都存在才算夹具，其余跳过。
-oneDir : {s : Type} -> Family -> String -> String -> String ->{fs} (List (Case s))
+oneDir : {s : Region} -> Family -> String -> String -> String ->{fs} (List (Case s))
 oneDir family dir entry name =
   let
     caseDir = "${dir}/${name}"
@@ -956,7 +956,7 @@ substCaseName name text =
     in join name parts
 
 -- | 内部：目录型 case——期望文件固定为 `expected.*`，kind 决定比对方式。
-dirCase : {s : Type} -> Family -> String -> String -> String ->{fs} (Check (Case s))
+dirCase : {s : Region} -> Family -> String -> String -> String ->{fs} (Check (Case s))
 dirCase family caseDir source name =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
@@ -1009,7 +1009,7 @@ dirCase family caseDir source name =
 
 -- | 内部：文件型 family——每个夹具 `*.vuna` 一个 case；目录缺失给一个 `Broken`
 -- 占位 case。
-discoverFileFamily : {s : Type} -> Suite -> Family ->{fs} (List (Case s))
+discoverFileFamily : {s : Region} -> Suite -> Family ->{fs} (List (Case s))
 discoverFileFamily suite family =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -1045,7 +1045,7 @@ includeActive family =
 
 -- | 内部：为一个夹具文件建 case——跳过非夹具、被 `exclude` 排除与未命中 `include`
 -- 的文件。
-oneFile : {s : Type} -> Family -> String -> String ->{fs} (List (Case s))
+oneFile : {s : Region} -> Family -> String -> String ->{fs} (List (Case s))
 oneFile family dir name =
   if isFixtureName name then
     if matchesExclude family name then
@@ -1069,7 +1069,7 @@ oneFile family dir name =
 -- | 内部：按 `kind` 选 case 形态——lint 用 `<base>.out`，fix 用 `<base>.expected`，
 -- check-error / check-session 用 `<base>.diag.json`；check-ok 无期望文件；其余走
 -- `parseWant` + `wantCase`。
-fileCase : {s : Type} -> Family -> String -> String -> String ->{fs} (Check (Case s))
+fileCase : {s : Region} -> Family -> String -> String -> String ->{fs} (Check (Case s))
 fileCase family source base rel =
   let
     id = "${family.familyOwner}/${family.familyName}/${rel}"
@@ -1122,7 +1122,7 @@ fileCase family source base rel =
       in (wantCase family source id want)
 
 -- | 内部：family 级错误的占位 case（id 以 `__missing__` 结尾，cost 记 `slow`）。
-brokenFamilyCase : {s : Type} -> Family -> String -> Case s
+brokenFamilyCase : {s : Region} -> Family -> String -> Case s
 brokenFamilyCase family msg =
   brokenCase
     "${family.familyOwner}/${family.familyName}/__missing__"
@@ -1151,16 +1151,16 @@ repoRelative repoRoot path =
     path
 
 -- | 内部：把 family 级的认领与 manifest 路径带到每个 case（`--audit-ledger` 的定位用）。
-withFamilyMeta : {s : Type} -> Suite -> Family -> Case s -> Case s
+withFamilyMeta : {s : Region} -> Suite -> Family -> Case s -> Case s
 withFamilyMeta suite family c =
   { c | caseFeatures = family.familyFeatures, caseManifest = manifestFileOf suite family }
 
 -- | 内部：成员名的匹配键——case 名的最后一段（`<owner>/<family>/<member>` 的 `<member>`）。
-caseMemberKey : {s : Type} -> Case s -> String
+caseMemberKey : {s : Region} -> Case s -> String
 caseMemberKey c = lastSegment (split "/" c.caseName)
 
 -- | 内部：manifest 声明了元数据、但 discovery 里没有对应成员的名字（拼错）。
-unknownMemberNames : {s : Type} -> Family -> List (Case s) -> List String
+unknownMemberNames : {s : Region} -> Family -> List (Case s) -> List String
 unknownMemberNames family cases =
   missingNames (map firstOf family.familyMemberTags) (NameSet.fromFoldable (map caseMemberKey cases))
 
@@ -1171,7 +1171,7 @@ missingNames (name :: rest) present =
   if NameSet.member name present then missingNames rest present else name :: missingNames rest present
 
 -- | 内部：声明了但没发现的成员 → 报错 case（id 用成员名，消息带 manifest 文件名）。
-unknownMemberCase : {s : Type} -> Suite -> Family -> String -> Case s
+unknownMemberCase : {s : Region} -> Suite -> Family -> String -> Case s
 unknownMemberCase suite family name =
   brokenCase
     "${family.familyOwner}/${family.familyName}/${name}"
@@ -1182,7 +1182,7 @@ unknownMemberCase suite family name =
     "${manifestFileOf suite family}: [family.members.${name}] 没有对应成员 case（匹配键是 case 名的最后一段）"
 
 -- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
-discoverFamily : {s : Type} -> Suite -> Family ->{fs} (List (Case s))
+discoverFamily : {s : Region} -> Suite -> Family ->{fs} (List (Case s))
 discoverFamily suite family =
   let
     cases : List (Case s)
@@ -1572,7 +1572,7 @@ familyInterpIds family =
 
 -- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
 -- 一个固定的自举冒烟 case（锚点编译夹具 → 链接 → 执行 → 对拍预期输出）。
-export discoverCases : {s : Type} -> Suite ->{fs} (List (Case s))
+export discoverCases : {s : Region} -> Suite ->{fs} (List (Case s))
 discoverCases suite =
   let
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
@@ -1598,14 +1598,14 @@ discoverCases suite =
 
 -- | 内部：把夹具所在目录也登记为输入——同目录的 `lib/` / `apps/` / `vuna.toml` 变化必须
 -- 命中该 case（`--changed` 的路径匹配与模块 trace 的摘要都读这份输入）。
-withCaseDirInput : {s : Type} -> Case s -> Case s
+withCaseDirInput : {s : Region} -> Case s -> Case s
 withCaseDirInput c =
   case firstVunaInput c.caseInputs of
     Nothing => c
     Just src => { c | caseInputs = NameSet.toList (NameSet.fromFoldableLast (ChangedTrace.dirOfPath src :: c.caseInputs)) }
 
 -- | case 的源码入口：输入里的第一个 `.vuna` 文件。
-export caseSourceOf : {s : Type} -> Case s -> Maybe String
+export caseSourceOf : {s : Region} -> Case s -> Maybe String
 caseSourceOf c = firstVunaInput c.caseInputs
 
 -- | 内部：输入里的第一个 `.vuna` 文件。

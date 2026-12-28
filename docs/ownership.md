@@ -19,12 +19,12 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   按 tag + 最大 payload 的 sum 布局存放；`Mut` 构造子不暴露。`update` 消费并返回 token，
   回调拿只读借用视图并返回编译期擦除的修改意图；`read` 消费 token 并 freeze 成不可变 `a`；
   可显式 discard。顶层全局 `Mut` 禁止。
-- `STRef s a`（`Base.Effect.St`）：作用域内可变单元，句柄携带 `st s` 作用域参数 `s`；
+- `STRef s a`（`Base.Effect.St`）：作用域内可变单元，句柄携带 `st s` 作用域参数 `s : Region`；
   `withSTRef` / `withSTRefPure` 绑定新鲜作用域，句柄不能逃逸。它与 owned `Mut a` 属于不同的
   语义轴：共享可变状态由 `st` 作用域约束，纯所有权核心只保留独占 `Mut`。
 - `Ref a`：显式共享不可变间接，指向普通箱化 `a`；可复制、非空（可空用 `Option`），目标不可变。
   目标生命周期由 GC/region 管理。公开入口 `Base.Container.Ref`（`new` / `get`，构造子不导出）。
-- `Borrow` / `BorrowMut s a`：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
+- `Borrow` / `BorrowMut s a`（`s : Region`）：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
   `withBorrow` / `inout` 消费一次 `Mut a` owner 并绑定新鲜作用域 `s`，回调返回 `Borrowed a b`
   归还 owner；`Borrow.read` 读出只读物化视图而不消费 owner，`BorrowMut.update` 擦除更新意图为
   原地写入并返回同一视图。视图底层是专用内部标记 `_BorrowView a`（IR 为 `IrTyBorrowView a`），
@@ -40,7 +40,7 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
 - 内联容器：`Array`（不可变 dense 语义容器）/ `MutArray` / `MutDynArray` 对 flat 元素内联存储；
   需要共享/稳定地址/递归边界时显式使用 `Ref`。动态数组扩容搬移内联元素，元素借用失效；逻辑下标
-  稳定。`MutArray s a` / `MutDynArray s a` 用作用域 `s` 绑定生命周期，缓冲区是独立 owned
+  稳定。`MutArray s a` / `MutDynArray s a` 用 region 索引 `s : Region` 绑定生命周期，缓冲区是独立 owned
   block，按元素布局描述符（含扁平 pointer map）由 GC 显式扫根；`MutDynArray` 扩容分配新 owned
   缓冲区、按 stride 搬移并释放旧块，旧元素借用失效而逻辑下标不变。
 - 递归结构：非 GC 路径使用 typed arena + 稳定 `NodeId`（节点内联在槽中，递归引用存索引）；

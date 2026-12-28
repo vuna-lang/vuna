@@ -45,7 +45,7 @@ errorObservation env diagPath r =
   { TObserve.emptyObservation | obsOut = join "\n" (Diag.errorKeysOf env diagPath r) }
 
 -- | check-session：诊断必须由进程内会话产出，会话不可用直接失败。
-export sessionCheckBody : {s : Type} -> VEnv.Env -> STRef s Session -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+export sessionCheckBody : {s : Region} -> VEnv.Env -> STRef s Session -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 sessionCheckBody env sess source diagPath =
   let
     start = TEnv.hostClockNow ()

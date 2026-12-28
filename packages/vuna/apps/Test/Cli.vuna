@@ -23,6 +23,7 @@ import Apps.Test.App.Features as Features
 import Apps.Test.Run
 import Base.Data.List
 import Base.Effect.Process as EffProcess
+import Base.Effect.St
 
 -- | `vuna test` 的命令入口：先处理帮助，再分发到参数解析。
 export runTestCli : List String ->{fs, console, clock, env, EffProcess.process} Int
@@ -457,47 +458,48 @@ suiteShardOf parsed =
 -- | 内部：校验 feature 认领与耗时基线；不执行 case。
 auditLedger : Parsed ->{fs, console, clock, env, EffProcess.process} Int
 auditLedger _parsed =
-  let
-    pkgsR = workspacePackages "."
-  in case pkgsR of
-      ErrC e => toolFailure (diagText e)
-      OkC pkgs =>
-        let
-          suitesR = collectSuites pkgs
-        in case suitesR of
-            ErrC e => toolFailure (diagText e)
-            OkC suites =>
-              let
-                discovered : Check (List (Case Unit))
-                discovered = discoverAll suites
-              in case discovered of
-                  ErrC e => toolFailure (diagText e)
-                  OkC cases =>
-                    let
-                      baselineText = readFile "checks/ledger/costs.baseline"
-                      names = map caseNameOf cases
-                      problems = unclaimedProblems cases
-                      costs = Features.parseCosts baselineText
-                      stale = Features.staleCostIds costs names
-                      unweighted = Features.unweightedCases costs names
-                      features = NameSet.toList (NameSet.fromFoldableLast (concatMap caseFeaturesOf cases))
-                      _ = mapEff (\s => print "${s}\n") problems
-                      _ = mapEff (\selector => print "${staleCostHint selector}\n") stale
-                      _ = mapEff (\id => print "${unweightedHint id}\n") (takeFirst 10 unweighted)
-                      _ = if List.length unweighted > 10 then print "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else 0
-                      _ = print "ledger: ${strFromInt (List.length features)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
-                    in (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
+  withST (\_ =>
+    let
+      pkgsR = workspacePackages "."
+    in case pkgsR of
+        ErrC e => toolFailure (diagText e)
+        OkC pkgs =>
+          let
+            suitesR = collectSuites pkgs
+          in case suitesR of
+              ErrC e => toolFailure (diagText e)
+              OkC suites =>
+                let
+                  discovered : Check (List (Case s))
+                  discovered = discoverAll suites
+                in case discovered of
+                    ErrC e => toolFailure (diagText e)
+                    OkC cases =>
+                      let
+                        baselineText = readFile "checks/ledger/costs.baseline"
+                        names = map caseNameOf cases
+                        problems = unclaimedProblems cases
+                        costs = Features.parseCosts baselineText
+                        stale = Features.staleCostIds costs names
+                        unweighted = Features.unweightedCases costs names
+                        features = NameSet.toList (NameSet.fromFoldableLast (concatMap caseFeaturesOf cases))
+                        _ = mapEff (\s => print "${s}\n") problems
+                        _ = mapEff (\selector => print "${staleCostHint selector}\n") stale
+                        _ = mapEff (\id => print "${unweightedHint id}\n") (takeFirst 10 unweighted)
+                        _ = if List.length unweighted > 10 then print "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else 0
+                        _ = print "ledger: ${strFromInt (List.length features)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
+                      in (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1))
 
 -- | 内部：未认领 feature 的 discovery case。
-unclaimedProblems : {s : Type} -> List (Case s) -> List String
+unclaimedProblems : {s : Region} -> List (Case s) -> List String
 unclaimedProblems cases = map unclaimedHint (filter caseUnclaimed cases)
 
 -- | 内部：case 是否还没有认领 feature。
-caseUnclaimed : {s : Type} -> Case s -> Bool
+caseUnclaimed : {s : Region} -> Case s -> Bool
 caseUnclaimed c = c.caseFeatures == ([] : List String)
 
 -- | 内部：未认领 case 的提示（认领写在定义它的 family manifest 的 `[case]`）。
-unclaimedHint : {s : Type} -> Case s -> String
+unclaimedHint : {s : Region} -> Case s -> String
 unclaimedHint c =
   if c.caseManifest == "" then
     "unclaimed case: ${c.caseName} (add a feature where it is declared)"
@@ -535,7 +537,7 @@ takeFirst n xs =
       x :: rest => x :: takeFirst (n - 1) rest
 
 -- | 内部：逐个 suite discovery。
-discoverAll : {s : Type} -> List Suite ->{fs, env} (Check (List (Case s)))
+discoverAll : {s : Region} -> List Suite ->{fs, env} (Check (List (Case s)))
 discoverAll [] = (OkC [])
 discoverAll (suite :: rest) =
   let
@@ -550,9 +552,9 @@ discoverAll (suite :: rest) =
       )
 
 -- | 内部：case 名投影。
-caseNameOf : {s : Type} -> Case s -> String
+caseNameOf : {s : Region} -> Case s -> String
 caseNameOf c = c.caseName
 
 -- | 内部：case 的 feature 认领投影。
-caseFeaturesOf : {s : Type} -> Case s -> List String
+caseFeaturesOf : {s : Region} -> Case s -> List String
 caseFeaturesOf c = c.caseFeatures

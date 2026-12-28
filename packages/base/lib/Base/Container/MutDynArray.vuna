@@ -12,74 +12,74 @@ import Base.Effect.St
 import Base.Container.Borrow as Borrow
 
 -- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`），`s` 运行时擦除。
-export newtype MutDynArray s a : Type where
+export newtype MutDynArray (s : Region) (a : Type) : Type where
   MutDynArray : @vuna@MDynArray a -> MutDynArray s a
 
 -- | 内部表示（恒等投影）。
-export raw : {s : Type} -> {a : Type} -> MutDynArray s a -> @vuna@MDynArray a
+export raw : {s : Region} -> {a : Type} -> MutDynArray s a -> @vuna@MDynArray a
 raw (MutDynArray r) = r
 
 -- | 分配一个空容器。
-export new : {s : Type} -> {a : Type} -> () ->{st s} (MutDynArray s a)
+export new : {s : Region} -> {a : Type} -> () ->{st s} (MutDynArray s a)
 new () = MutDynArray (@vuna@prim_dynNewSt (natToInt 0))
 
 -- | 分配一个预留容量的空容器（长度仍为 0，不触发增长拷贝）。
-export newWithCapacity : {s : Type} -> {a : Type} -> Nat -> () ->{st s} (MutDynArray s a)
+export newWithCapacity : {s : Region} -> {a : Type} -> Nat -> () ->{st s} (MutDynArray s a)
 newWithCapacity cap () = MutDynArray (@vuna@prim_dynNewSt (natToInt cap))
 
 -- | 按下标读元素；越界是宿主 trap。
-export get : {s : Type} -> {a : Type} -> MutDynArray s a -> Nat ->{st s} a
+export get : {s : Region} -> {a : Type} -> MutDynArray s a -> Nat ->{st s} a
 get m i = @vuna@prim_dynGetSt (raw m) (natToInt i)
 
 -- | 按下标原地写元素；越界是宿主 trap。
-export set : {s : Type} -> {a : Type} -> MutDynArray s a -> Nat -> a ->{st s} Unit
+export set : {s : Region} -> {a : Type} -> MutDynArray s a -> Nat -> a ->{st s} Unit
 set m i v =
   let
     _ = @vuna@prim_dynSetSt (raw m) (natToInt i) v
   in MkUnit
 
 -- | 在末尾原地追加元素（必要时增长容量）。
-export push : {s : Type} -> {a : Type} -> MutDynArray s a -> a ->{st s} Unit
+export push : {s : Region} -> {a : Type} -> MutDynArray s a -> a ->{st s} Unit
 push m v =
   let
     _ = @vuna@prim_dynPushSt (raw m) v
   in MkUnit
 
 -- | 已用长度。
-export size : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Nat
+export size : {s : Region} -> {a : Type} -> MutDynArray s a ->{st s} Nat
 size m =
   let
     n = @vuna@prim_dynLenSt (raw m)
   in natFromInt n
 
 -- | 清空内容（容量保留）。
-export clear : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Unit
+export clear : {s : Region} -> {a : Type} -> MutDynArray s a ->{st s} Unit
 clear m =
   let
     _ = @vuna@prim_dynClearSt (raw m)
   in MkUnit
 
 -- | 把已用前缀按当前顺序一次拷贝成不可变 `Array` 快照（O(n)）。
-export freeze : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
+export freeze : {s : Region} -> {a : Type} -> MutDynArray s a ->{st s} Array a
 freeze m = @vuna@prim_dynToArraySt (raw m)
 
 -- | 引入一个元素只读借用作用域：作用域内只能经 `Borrow.read` 读元素；回调内原容器不可使用，
 -- 因此扩容 / 清空不会在借用存活期间发生（旧借用到作用域边界失效）。仅支持饱和直接调用。
-export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
+export withBorrowAt : {s : Region} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Region} -> Borrow s0 a -> b) ->{st s} b
 withBorrowAt _arr _i _body = prim_effectPerformId "MutDynArray.withBorrowAt" 0 MkUnit
 
 -- | 引入一个元素独占借用作用域：回调可 `Borrow.update` 原地更新并写回元素槽；原容器在
 -- 回调内不可使用，扩容 / 清空被阻止。仅支持饱和直接调用。
-export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
+export inoutAt : {s : Region} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Region} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
 inoutAt _arr _i _body = prim_effectPerformId "MutDynArray.inoutAt" 0 MkUnit
 
 -- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
-export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b
+export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Region} -> MutDynArray s a ->{st s | r} b) ->{ | r} b
 withMutDynArray body = withST (\_ => body (new ()))
 
-export withMutDynArrayPure : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s} b) -> b
+export withMutDynArrayPure : {a : Type} -> {b : Type} -> ({s : Region} -> MutDynArray s a ->{st s} b) -> b
 withMutDynArrayPure body = withSTPure (\_ => body (new ()))
 
 -- | 纯端点，但预分配容量，避免构造期 `push` 逐次扩容。
-export withMutDynArrayCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Type} -> MutDynArray s a ->{st s} b) -> b
+export withMutDynArrayCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Region} -> MutDynArray s a ->{st s} b) -> b
 withMutDynArrayCapacityPure cap body = withSTPure (\_ => body (newWithCapacity cap ()))

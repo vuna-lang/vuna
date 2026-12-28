@@ -906,7 +906,7 @@ groupRun key acc ((k, file) :: rest) =
     (key, reverse acc) :: groupRun k [file] rest
 
 -- 目录计划主循环：逐组检查，继续执行以汇总诊断（退出码取最大）。
-checkDirGroups : {s : Type} -> STRef s UnitMemo -> List (String, List String) -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkDirGroups : {s : Region} -> STRef s UnitMemo -> List (String, List String) -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkDirGroups _ [] code o = (code, o)
 checkDirGroups memo ((manifestDir, files) :: rest) code o =
   let
@@ -920,7 +920,7 @@ checkDirGroups memo ((manifestDir, files) :: rest) code o =
         checkDirGroups memo rest code1 (secondOf r)
 
 -- 一个 manifest 分组：包目录 / 虚拟 workspace / 无 manifest 三态，分别构造上下文。
-checkDirGroup : {s : Type} -> STRef s UnitMemo -> String -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkDirGroup : {s : Region} -> STRef s UnitMemo -> String -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkDirGroup memo "" files o =
   case files of
     [] => (0, o)
@@ -951,7 +951,7 @@ checkDirGroup memo manifestDir files o =
                 OkC pkg => checkPackageGroup memo pkg files o
 
 -- 包分组：按文件路径分到 lib / apps / tests 三个作用域，各用自己的上下文。
-checkPackageGroup : {s : Type} -> STRef s UnitMemo -> Package -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkPackageGroup : {s : Region} -> STRef s UnitMemo -> Package -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkPackageGroup memo pkg files o =
   let
     appFiles = filter (isAppFileOf pkg) files
@@ -995,7 +995,7 @@ isLibFileOf : Package -> String -> Bool
 isLibFileOf pkg file = not (isUnderAppDir pkg file) && not (isTestPathOf pkg file)
 
 -- 一个作用域内：具名模块走模块批次（写回接口）；入口文件走增量单文件路径。
-checkScopeFiles : {s : Type} -> STRef s UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkScopeFiles : {s : Region} -> STRef s UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkScopeFiles _ _ _ _ [] o = (0, o)
 checkScopeFiles memo mpkg isApp ctx files o =
   let
@@ -1031,21 +1031,21 @@ classifyGo ctx (file :: rest) mods entries =
           AnonymousModule => classifyGo ctx rest mods (file :: entries)
 
 -- 一个作用域的检查主体：模块批次先跑（写接口，供入口增量路径复用），再跑入口文件。
-runScopeCheck : {s : Type} -> STRef s UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -> List String ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
+runScopeCheck : {s : Region} -> STRef s UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -> List String ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
 runScopeCheck memo wantWarnings ctx modTarget entries =
   let modR = runModuleTarget memo wantWarnings ctx modTarget
   in case modR of
       ErrC e => (ErrC e)
       OkC modDs => runEntriesPart memo wantWarnings ctx entries modDs
 
-runModuleTarget : {s : Type} -> STRef s UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
+runModuleTarget : {s : Region} -> STRef s UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
 runModuleTarget _ _ _ Nothing = (OkC [])
 runModuleTarget memo wantWarnings ctx (Just target) =
   checkTargetsInMemo memo wantWarnings ctx [target]
 
 -- 入口段：包上下文与单文件检查 / build 共用同一个 target 检查路径；
 -- 无 manifest 的 ad-hoc 入口仍按单文件 import 闭包检查。
-runEntriesPart : {s : Type} -> STRef s UnitMemo -> Bool -> PackageContext -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
+runEntriesPart : {s : Region} -> STRef s UnitMemo -> Bool -> PackageContext -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
 runEntriesPart memo wantWarnings ctx entries acc =
   case entries of
     [] => (OkC acc)
@@ -1065,7 +1065,7 @@ checkAdhocEntries ctx (path :: rest) acc =
       ErrC e => (ErrC e)
       OkC ds => checkAdhocEntries ctx rest (append acc ds)
 
-checkScopeJob : {s : Type} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkScopeJob : {s : Region} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkScopeJob memo mpkg ctx modTarget entries o =
   case modTarget of
     Nothing =>
@@ -1075,7 +1075,7 @@ checkScopeJob memo mpkg ctx modTarget entries o =
         runScopeJob memo mpkg ctx modTarget entries o
     Just _ => runScopeJob memo mpkg ctx modTarget entries o
 
-runScopeJob : {s : Type} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+runScopeJob : {s : Region} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 runScopeJob memo mpkg ctx modTarget entries o =
   let
     o1 = applyDiagConfig mpkg o
@@ -1095,7 +1095,7 @@ runScopeJob memo mpkg ctx modTarget entries o =
                   in (2, o1)
                 OkC ws1 => finishScopeWarnings mpkg (dedupeWarnings ws1) o1
 
-checkScopeWithFixes : {s : Type} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkScopeWithFixes : {s : Region} -> STRef s UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o passes =
   let r = runScopeCheck memo (wantWarnings || o.optFix) ctx modTarget entries
   in case r of
@@ -1597,7 +1597,7 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : {s : Type} -> STRef s UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkPackageWithFixes : {s : Region} -> STRef s UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkPackageWithFixes memo pkg wantWarnings scopes o passes =
   let
     r = checkPackageInMemo memo o.optRelease (wantWarnings || o.optFix) scopes pkg
@@ -1964,7 +1964,7 @@ checkPackageCode pkg wantWarnings o =
   in withSTRef memo0 (\memo => checkPackageCodeInMemo memo pkg wantWarnings o)
 
 -- | 一次 `checkPackageCode` 是一个 memo 会话：`--fix` 各轮、依赖递归与 tests 共用同一张表。
-checkPackageCodeInMemo : {s : Type} -> STRef s UnitMemo -> Package -> Bool -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
+checkPackageCodeInMemo : {s : Region} -> STRef s UnitMemo -> Package -> Bool -> CliOpts ->{fs, console, clock, env, EffProcess.process, st s} (Int, CliOpts)
 checkPackageCodeInMemo memo pkg wantWarnings o =
   let
     scopes0 = effectiveCheckScopes pkg o

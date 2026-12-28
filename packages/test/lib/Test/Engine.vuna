@@ -220,7 +220,7 @@ runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process
 runBodyWith env body = withSTRef emptyBundle (\ref => runBodyWithAt ref env body)
 
 -- | 内部：在打开的 bundle 单元作用域里安装 `TestEnv` handler。
-runBodyWithAt : {s : Type} -> STRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
+runBodyWithAt : {s : Region} -> STRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
 runBodyWithAt ref env body =
   let
     wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, st s} Unit

@@ -3708,6 +3708,7 @@ ivarBound env IBool = True
 ivarBound env INat = True
 ivarBound env IUnit = True
 ivarBound env IRow = True
+ivarBound env IRegion = True
 ivarBound env IFloat = True
 ivarBound env (IGlobal _) = True
 ivarBound env (IList e) = ivarBound env e

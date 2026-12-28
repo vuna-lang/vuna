@@ -399,7 +399,7 @@ matchPatternOn pat caseName searchText =
     contains pat searchText
 
 -- | 内部：任一模式命中；空模式列表给 False（同一 case 只拼一次检索文本）。
-matchAny : {s : Type} -> List String -> Case s -> Bool
+matchAny : {s : Region} -> List String -> Case s -> Bool
 matchAny [] _ = False
 matchAny pats c =
   matchAnyOn pats c.caseName "${c.caseName} ${join " " c.caseTags}"
@@ -433,7 +433,7 @@ caseFilterOf opts =
       Just names => Just (NameSet.fromFoldable names))
 
 -- | 内部：用例是否通过 `--only`、`--filter`、`--cost` 等过滤（空集合表示不限制）。
-caseMatches : {s : Type} -> CaseFilter -> Case s -> Bool
+caseMatches : {s : Region} -> CaseFilter -> Case s -> Bool
 caseMatches filter c =
   let
     onlyOk =
@@ -465,23 +465,23 @@ anyTagInSet selected (tag :: rest) =
   if NameSet.member tag selected then True else anyTagInSet selected rest
 
 -- | 内部：按 `SuiteOpts` 的过滤条件筛选用例列表。
-filterCases : {s : Type} -> SuiteOpts -> List (Case s) -> List (Case s)
+filterCases : {s : Region} -> SuiteOpts -> List (Case s) -> List (Case s)
 filterCases opts cases = filter (caseMatches (caseFilterOf opts)) cases
 
 -- | 内部：`--timeout` 是全部 case 预算的**上限**（0 = 未给出，保持 discovery 的结果）。
 -- 取 `min flag (family / suite 的声明值)`：flag 只能把预算压低，不能放宽 fixture
 -- 自己声明的更紧的门槛（`effect_perf` / `elab_perf` 这类族的显式 timeout 在 CI 里照样生效）。
-applyTimeoutOverride : {s : Type} -> Int -> List (Case s) -> List (Case s)
+applyTimeoutOverride : {s : Region} -> Int -> List (Case s) -> List (Case s)
 applyTimeoutOverride secs cases = if secs <= 0 then cases else map (capCaseTimeout secs) cases
 
-capCaseTimeout : {s : Type} -> Int -> Case s -> Case s
+capCaseTimeout : {s : Region} -> Int -> Case s -> Case s
 capCaseTimeout secs c =
   let
     budget = if secs < c.caseTimeout then secs else c.caseTimeout
   in { c | caseTimeout = budget }
 
 -- | 内部：单个 case 的 id。
-caseNameOf : {s : Type} -> Case s -> String
+caseNameOf : {s : Region} -> Case s -> String
 caseNameOf c = c.caseName
 
 -- ---------------------------------------------------------------
@@ -541,7 +541,7 @@ lastFailedIds env =
       in filter (\line => line /= "") $ lines text
 
 -- | 内部：只留下 id 在上次失败列表里的 case。
-filterLastFailed : {s : Type} -> VEnv.Env -> List (Case s) ->{fs} (List (Case s))
+filterLastFailed : {s : Region} -> VEnv.Env -> List (Case s) ->{fs} (List (Case s))
 filterLastFailed env cases =
   let
     names = NameSet.fromFoldable (lastFailedIds env)
@@ -812,7 +812,7 @@ isGlobalPath : String -> Bool
 isGlobalPath path = path == "vuna.toml" || startsWith "checks/ledger/" path
 
 -- | 内部：case 依赖的路径（相对仓库根）；`Broken` 没有路径。
-casePaths : {s : Type} -> VEnv.Env -> Case s -> List String
+casePaths : {s : Region} -> VEnv.Env -> Case s -> List String
 casePaths env c = map (stripRoot env) c.caseInputs
 
 -- | 内部：case 名的第一段（owner = 包名）。
@@ -848,7 +848,7 @@ anyGlobalChange (f :: rest) = if isGlobalPath (fcPath f) then True else anyGloba
 --
 -- 有模块 trace 时收紧到「trace 里出现过改动模块」的 case；trace 缺失 / 过期、
 -- 或改动映射不出模块名时按 owner 包保守匹配。
-changedFilter : {s : Type} -> VEnv.Env -> String -> String -> List (Case s) ->{fs, Prelude.env, EffProcess.process} (List (Case s))
+changedFilter : {s : Region} -> VEnv.Env -> String -> String -> List (Case s) ->{fs, Prelude.env, EffProcess.process} (List (Case s))
 changedFilter env rev scope cases =
   let
     result = computeChanged env.envRoot rev
@@ -869,7 +869,7 @@ changedFilter env rev scope cases =
           in (map firstOf (filter (\pair => affectedBy env touchScope (firstOf pair) (secondOf pair)) annotated))
 
 -- | 内部：一个 case 的新鲜 trace 模块（`Nothing` = 没有 / 过期）。
-freshModules : {s : Type} -> TTrace.TraceTable -> Case s ->{fs} (Case s, Maybe (List String))
+freshModules : {s : Region} -> TTrace.TraceTable -> Case s ->{fs} (Case s, Maybe (List String))
 freshModules table c =
   case TTrace.lookupTrace (caseNameOf c) table of
     Nothing => (c, Nothing)
@@ -879,7 +879,7 @@ freshModules table c =
       in (c, if digest == entry.teDigest then Just entry.teModules else Nothing)
 
 -- | 内部：一个 case 是否落在 `(代码目录, test 目录)`、测试面改动或模块 trace 里。
-affectedBy : {s : Type} -> VEnv.Env -> TChanged.TouchScope -> Case s -> Maybe (List String) -> Bool
+affectedBy : {s : Region} -> VEnv.Env -> TChanged.TouchScope -> Case s -> Maybe (List String) -> Bool
 affectedBy env touchScope c traceMods =
   TChanged.caseTouchedTraced
     touchScope
@@ -887,7 +887,7 @@ affectedBy env touchScope c traceMods =
     (casePaths env c)
     traceMods
 
-runNext : {s : Type} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runNext : {s : Region} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 runNext sess env opts suite cases =
   let
     jobs = resolveJobs env opts suite
@@ -907,7 +907,7 @@ runNext sess env opts suite cases =
 -- 摘要与旧 trace 一致时跳过：常态运行不额外加载；夹具改过的那一批各补一次
 -- `modulesForFile`（一次加载、不精化）。trace 缺失 / 加载失败时写空模块列表，选择面按
 -- 「trace 不可信」保守处理。
-recordTraces : {s : Type} -> VEnv.Env -> List (Case s) -> List TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
+recordTraces : {s : Region} -> VEnv.Env -> List (Case s) -> List TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
 recordTraces env cases results =
   let
     table = TTrace.loadTrace env.envRoot
@@ -916,7 +916,7 @@ recordTraces env cases results =
   in MkUnit
 
 -- | 内部：一条结果 → trace 更新。
-recordTrace : {s : Type} -> VEnv.Env -> TTrace.TraceTable -> NameIndex.NameIndex (Case s) -> TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
+recordTrace : {s : Region} -> VEnv.Env -> TTrace.TraceTable -> NameIndex.NameIndex (Case s) -> TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
 recordTrace env table casesByName r =
   if isSkipped r then
     MkUnit
@@ -958,7 +958,7 @@ progressSink driver total done r =
     in MkUnit
 
 -- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
-driverOf : {s : Type} -> VEnv.Env -> SuiteOpts -> Suite -> Int -> List String -> CostTable.CostTable -> List (Case s) -> TDriver.Driver
+driverOf : {s : Region} -> VEnv.Env -> SuiteOpts -> Suite -> Int -> List String -> CostTable.CostTable -> List (Case s) -> TDriver.Driver
 driverOf env0 opts suite jobs allowIds costs cases =
   let
     engine : TEngine.EngineOpts
@@ -990,7 +990,7 @@ driverOf env0 opts suite jobs allowIds costs cases =
 
 -- | 内部：discovery 的 `Case` → 供 `Test.Driver` 选择 / 报告用的元数据壳；
 -- suite 的真实执行走带会话作用域 `s` 的 runner（见 `runDriverWith`）。
-bindCase : {s : Type} -> VEnv.Env -> Case s -> TCase.Case
+bindCase : {s : Region} -> VEnv.Env -> Case s -> TCase.Case
 bindCase env0 c =
   let
     timeout =
@@ -1020,25 +1020,25 @@ costOfCase costs c =
     Just ms => if ms > 0 then ms else fallback
 
 -- | 内部：把 Driver 选中的 name 映射回带作用域 `s` 的 suite case。
-selectedSuiteCases : {s : Type} -> List (Case s) -> List TCase.Case -> List (Case s)
+selectedSuiteCases : {s : Region} -> List (Case s) -> List TCase.Case -> List (Case s)
 selectedSuiteCases all selected =
   let
     byName = NameIndex.fromFoldable (map (\c => (caseNameOf c, c)) all)
   in mapMaybe (lookupSelectedCase byName) selected
 
 -- | 内部：按名查 Driver 选中的 suite case。
-lookupSelectedCase : {s : Type} -> NameIndex.NameIndex (Case s) -> TCase.Case -> Maybe (Case s)
+lookupSelectedCase : {s : Region} -> NameIndex.NameIndex (Case s) -> TCase.Case -> Maybe (Case s)
 lookupSelectedCase byName tc = NameIndex.lookup tc.caseName byName
 
 -- | 内部：Driver 选中的 suite case 顺序执行；每条完成时回调 sink。
-runDriverWith : {s : Type} -> STRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWith : {s : Region} -> STRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
 runDriverWith sess env sink failFast cases =
   let
     tenv = mkDriverEnv env (driverStore env)
   in runDriverWithGo sess env tenv sink failFast cases 1 []
 
 -- | 内部：顺序执行递归体；`failFast` 后剩余 case 记 skip。
-runDriverWithGo : {s : Type} -> STRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWithGo : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
 runDriverWithGo _ _ _ _ _ [] _ acc = reverse acc
 runDriverWithGo sess env tenv sink failFast (c :: rest) done acc =
   if failFast && anyFailedResult acc then
@@ -1058,7 +1058,7 @@ anyFailedResult [] = False
 anyFailedResult (r :: rest) = if isFailed r then True else anyFailedResult rest
 
 -- | 内部：执行一个 suite case（含超时预算与重复运行包装）。
-runSuiteCaseWith : {s : Type} -> STRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TReport.CaseResult
+runSuiteCaseWith : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TReport.CaseResult
 runSuiteCaseWith sess env tenv c =
   case c.caseState of
     TCase.Broken msg =>
@@ -1120,11 +1120,11 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：在标准效应行 + 会话作用域 `st s` 里安装 `TestEnv` handler。
-runSuiteBodyWith : {s : Type} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
+runSuiteBodyWith : {s : Region} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
 runSuiteBodyWith tenv env body = withSTRef TBundle.emptyBundle (\ref => runSuiteBodyWithAt ref tenv env body)
 
 -- | 内部：`runSuiteBodyWith` 打开 bundle 单元作用域后的 handler 体。
-runSuiteBodyWithAt : {q : Type} -> {s : Type} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
+runSuiteBodyWithAt : {q : Region} -> {s : Region} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
 runSuiteBodyWithAt ref tenv env body =
   let
     wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s, st q} Unit
@@ -1236,11 +1236,11 @@ mkDriverEnv : VEnv.Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : {s : Type} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+caseBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 caseBody sess env c = c.caseBodyOf env sess
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : {s : Type} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+repeatBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
 repeatBody sess env c =
   let
     durations = runRepeated sess env c env.envRepeat 0 []
@@ -1252,7 +1252,7 @@ repeatBody sess env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : {s : Type} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} (List Int)
+runRepeated : {s : Region} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} (List Int)
 runRepeated sess env c fuel i acc =
   if fuel <= 0 then
     (reverse acc)
@@ -1264,7 +1264,7 @@ runRepeated sess env c fuel i acc =
     in runRepeated sess env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | `--explain`：每个 case 的输入、动作序列与断言来源；不执行。
-explainSuite : {s : Type} -> VEnv.Env -> List (Case s) ->{fs, console, Prelude.env} Int
+explainSuite : {s : Region} -> VEnv.Env -> List (Case s) ->{fs, console, Prelude.env} Int
 explainSuite env cases =
   let
     _ = printCompiler env
@@ -1272,7 +1272,7 @@ explainSuite env cases =
   in 0
 
 -- | 内部：输出一个 case 的静态计划。
-explainOne : {s : Type} -> Case s ->{console} Unit
+explainOne : {s : Region} -> Case s ->{console} Unit
 explainOne c =
   let
     _ = printLine "case ${c.caseName}"
@@ -1281,7 +1281,7 @@ explainOne c =
   in MkUnit
 
 -- | 内部：按顺序输出全部 case（`mapEff` 的 effect 顺序会反转，打印必须显式递归）。
-explainCases : {s : Type} -> List (Case s) ->{console} Unit
+explainCases : {s : Region} -> List (Case s) ->{console} Unit
 explainCases [] = MkUnit
 explainCases (c :: rest) =
   let
@@ -1297,12 +1297,12 @@ explainLines (line :: rest) =
   in explainLines rest
 
 -- | 内部：计划为空时至少说明这是普通 Vuna body。
-explainLinesOf : {s : Type} -> Case s -> List String
+explainLinesOf : {s : Region} -> Case s -> List String
 explainLinesOf c =
   if listLength c.caseExplain == 0 then ["action: package-defined Vuna body"] else c.caseExplain
 
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
-listSuiteNext : {s : Type} -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, Prelude.env} Int
+listSuiteNext : {s : Region} -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, Prelude.env} Int
 listSuiteNext env opts suite cases =
   let
     _ = printCompiler env
@@ -1314,14 +1314,14 @@ listSuiteNext env opts suite cases =
 -- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / tags /
 -- areas / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
 -- 数字与切片下限生成器消费。
-printInventory : {s : Type} -> VEnv.Env -> List (Case s) ->{console} Int
+printInventory : {s : Region} -> VEnv.Env -> List (Case s) ->{console} Int
 printInventory env cases =
   let
     _ = mapEff (\c => printLine (inventoryLine env c)) cases
   in 0
 
 -- | 内部：inventory 的一行 JSON。
-inventoryLine : {s : Type} -> VEnv.Env -> Case s -> String
+inventoryLine : {s : Region} -> VEnv.Env -> Case s -> String
 inventoryLine env c =
   TInventory.inventoryJson
     "family"
@@ -1342,7 +1342,7 @@ familyOfName name =
     _ => ""
 
 -- | 内部：case 的 `area:<名>` tag → 名字。
-areasOfCase : {s : Type} -> Case s -> List String
+areasOfCase : {s : Region} -> Case s -> List String
 areasOfCase c =
   map
     (\tag => substring 5 (byteLength tag - 5) tag)
@@ -1353,11 +1353,11 @@ areasOfCase c =
 -- ---------------------------------------------------------------
 -- | 内部：case 认领的目录根：目录型夹具（`.../apps/Main.vuna` / `.../lib/Main.vuna`）给带尾 `/`
 -- 的 case 根，其余原样。
-caseRootsAbs : {s : Type} -> Case s -> List String
+caseRootsAbs : {s : Region} -> Case s -> List String
 caseRootsAbs c = map rootOfPath (casePathsAbs c)
 
 -- | 内部：case 依赖的绝对路径。
-casePathsAbs : {s : Type} -> Case s -> List String
+casePathsAbs : {s : Region} -> Case s -> List String
 casePathsAbs c = c.caseInputs
 
 -- | 内部：入口 / 库入口文件（`.../apps/Main.vuna`、`.../apps/Main.vuna`、`.../lib/Main.vuna`）
@@ -1370,7 +1370,7 @@ rootOfPath path =
     path
 
 -- | 内部：该路径被某个 case 的目录根覆盖。
-dirClaimed : {s : Type} -> List (Case s) -> String -> Bool
+dirClaimed : {s : Region} -> List (Case s) -> String -> Bool
 dirClaimed cases path =
   any (\c => any (\root => root == path || startsWith root path) (caseRootsAbs c)) cases
 
@@ -1433,7 +1433,7 @@ familyPrefix rel =
     [] => rel
 
 -- | 内部：目录根（绝对路径）或 sidecar 文本（test 根相对）认领了该夹具。
-auditClaimed : {s : Type} -> List (Case s) -> List (String, String) -> String -> String -> Bool
+auditClaimed : {s : Region} -> List (Case s) -> List (String, String) -> String -> String -> Bool
 auditClaimed cases texts testRoot path =
   dirClaimed cases path || anyText texts (relativeTo testRoot path)
 
@@ -1519,7 +1519,7 @@ familyFixtures root family =
           Nothing => concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
 
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
-familyOrphan : {s : Type} -> List (Case s) -> String -> Bool
+familyOrphan : {s : Region} -> List (Case s) -> String -> Bool
 familyOrphan cases path = not (dirClaimed cases path)
 
 -- | 精确护栏：family 声明目录里没被任何 case 认领的夹具（绝对路径）。
@@ -1536,7 +1536,7 @@ commaJoin xs = join ", " xs
 
 -- | 内部：孤儿夹具非空时生成一个 `audit/orphans` 失败 case（worker 分片会把它派给某一个
 -- worker 跑一次；消息里最多列 12 个路径）。
-auditCases : {s : Type} -> List String -> List (Case s)
+auditCases : {s : Region} -> List String -> List (Case s)
 auditCases [] = []
 auditCases paths =
   [
@@ -1589,7 +1589,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : {s : Type} -> Int -> STRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchLoop : {s : Region} -> Int -> STRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     rc
@@ -1606,7 +1606,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : {s : Type} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchSuite : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 watchSuite sess opts suite =
   let
     rc = runSuiteOnce sess opts suite
@@ -1623,7 +1623,7 @@ runSuite opts suite =
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `VEnv.Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : {s : Type} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runSuiteOnce : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
