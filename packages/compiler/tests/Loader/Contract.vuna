@@ -1,0 +1,52 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.LangItem as LangItem
+import Compiler.Frontend.Cst
+import Compiler.Loader.Contract as Contract
+import Compiler.Loader.Modules as Modules
+
+listEntry : Modules.ExportEntry
+listEntry = Modules.ExportEntry { kind = "type", public = "List", target = "Prelude.Internal.List.List", parent = "" }
+
+nilEntry : Modules.ExportEntry
+nilEntry = Modules.ExportEntry { kind = "ctor", public = "Nil", target = "Prelude.Internal.List.List.Nil", parent = "Prelude.Internal.List.List" }
+
+getEntry : Modules.ExportEntry
+getEntry = Modules.ExportEntry { kind = "val", public = "get", target = "Prelude.Internal.ArrayOps.get", parent = "" }
+
+listFragment : Modules.Module
+listFragment =
+  Modules.Module "Prelude.Internal.List" "prelude" [] [] [] [listEntry, nilEntry] [] [] [] [] (Modules.exportIndexOf [listEntry, nilEntry]) emptyFixityFacts False
+
+arrayFragment : Modules.Module
+arrayFragment =
+  Modules.Module "Prelude.Internal.ArrayOps" "prelude" [] [] [] [getEntry] [] [] [] [] (Modules.exportIndexOf [getEntry]) emptyFixityFacts False
+
+resolveName : List Modules.Module -> LangItem.ContractSpec -> String
+resolveName mods spec = Contract.resolveContractSpec mods spec
+
+listMods : List Modules.Module
+listMods = [listFragment]
+
+arrayMods : List Modules.Module
+arrayMods = [arrayFragment]
+
+contractFallbackOk : Bool
+contractFallbackOk =
+  let
+    familyOk = resolveName listMods (LangItem.coreContractSpec LangItem.LiListFamilyName) == "Prelude.Internal.List.List"
+    ctorOk = resolveName listMods (LangItem.coreContractSpec LangItem.LiListNilCtor) == "Prelude.Internal.List.List.Nil"
+    unrelatedOk = resolveName arrayMods (LangItem.ContractSpec "Prelude.Other" "" "get" LangItem.CkVal) == ""
+  in familyOk && ctorOk && unrelatedOk
+
+-- | @name contract-internal-fragment
+export case_contract_internal_fragment : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_contract_internal_fragment () =
+  TEnv.check
+    (TExpect.expectTrue
+      "contract-internal-fragment"
+      contractFallbackOk
+      "Prelude.ListCore must fall back to Prelude.Internal.List without loading Base.Data.List; unrelated Internal modules must not match")
