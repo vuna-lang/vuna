@@ -256,15 +256,15 @@ export data IrAllocFallbackReason(..) : Type where
 
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
+  -- | region 分配：词法局部作用域（`IrRegionLocal`）、函数 region 参数
+  --   （`IrRegionParam`）或调用方活跃 region（`IrRegionCaller`）。调用方活跃 region
+  --   即目的地分配：只允许出现在所有调用点都在作用域内且结果不逃出该作用域的
+  --   模块内被调函数里。
   IrAllocRegion : IrRegionRef -> IrAllocPlace
-  -- | 目的地分配：写入调用方当前活跃的 region（调用链上的目的地）。只允许出现在
-  --   所有调用点都在作用域内且结果不逃出该作用域的模块内被调函数里。
-  IrAllocDestination : IrAllocPlace
   IrAllocGcFallback : IrAllocFallbackReason -> IrAllocPlace
 
 export irAllocPlaceIsRegion : IrAllocPlace -> Bool
 irAllocPlaceIsRegion (IrAllocRegion _) = True
-irAllocPlaceIsRegion IrAllocDestination = True
 irAllocPlaceIsRegion _ = False
 
 -- ---------------------------------------------------------------
@@ -274,7 +274,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 4
+allocSummaryVersion = 5
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
 -- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
@@ -465,6 +465,10 @@ export record IrDefBody(..) where
   -- | 定义所属代码单元（模块 / 入口单元）：由 Lowering 按显式归属表写入，后端不得再从
   -- 定义名的点号前缀反推。
   defUnit : String
+  -- | 定义签名里 region 索引参数（域是 `Region` 的擦除 Pi）的个数；按签名顺序编号，
+  --   分配事实的 `IrRegionParam i` 与摘要约束都以下标访问它们。擦除后运行时不可见，
+  --   但校验与跨包摘要解析必须保留。Lowering 从 Core 定义类型唯一派生。
+  defRegionArity : Int
 
 
 -- | 把定义体是外层 IrLam 链的形态拆成参数表 + 表达式体。
@@ -472,8 +476,8 @@ export record IrDefBody(..) where
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
-    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body ""
-    _ => IrDefBody [] Nothing ir ""
+    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body "" 0
+    _ => IrDefBody [] Nothing ir "" 0
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
 export defBodyAsIr : IrDefBody -> Ir

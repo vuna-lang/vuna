@@ -4684,7 +4684,6 @@ genPlacedRtAlloc fuel st place sym args =
           flagVal =
             case place of
               IrAllocRegion _ => 1
-              IrAllocDestination => 1
               IrAllocGcFallback _ => 0
               IrAllocStack => 0
         in nbind (genArgs (fuel - 1) st args) (
@@ -4698,20 +4697,6 @@ genAllocWithPlace : FGen -> Int -> IrAllocPlace -> (List Instr, Slot, FGen)
 genAllocWithPlace st slots place =
   case place of
     IrAllocRegion _ =>
-      let
-        slotP = freshSlot st
-        obj = firstOf slotP
-        st1 = secondOf slotP
-        payload = ElemLayout.irWordBytes * slots
-        instrs : List Instr
-        instrs =
-          [
-            (IOp (IMov (OpReg Rdi) (OpImm payload))),
-            ICall (nativeRtLabel "st_region_alloc"),
-            (IOp (IMov (OpMem $ slotMem obj) (OpReg Rax)))
-          ]
-      in (instrs, obj, st1)
-    IrAllocDestination =>
       let
         slotP = freshSlot st
         obj = firstOf slotP
@@ -5378,7 +5363,7 @@ resolveAliasDefs defs =
 -- | 单个定义：前缀里的 defs 表决定别名解析结果。
 resolveDefAliases : NameIndex.NameIndex IrDef -> IrDef -> IrDef
 resolveDefAliases defs (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
-  IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr) body.defUnit, recOk, initGuard = guard, span }
+  IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr) body.defUnit body.defRegionArity, recOk, initGuard = guard, span }
 
 resolveAliasIn : Int -> NameIndex.NameIndex IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
@@ -5992,7 +5977,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 13"
+    keyVersion = "native-unit-codegen 14"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)

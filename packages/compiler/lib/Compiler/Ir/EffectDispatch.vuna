@@ -95,7 +95,7 @@ dispatchDef (IrDef@{ name = n, arity = ar, deps, ty = sigTy, body, recOk, initGu
     arity = ar,
     deps,
     ty = sigTy,
-    body = IrDefBody body.defParams body.defResultTy (dispatch (dispatchFuelOfBody body.defExpr) body.defExpr) body.defUnit,
+    body = IrDefBody body.defParams body.defResultTy (dispatch (dispatchFuelOfBody body.defExpr) body.defExpr) body.defUnit body.defRegionArity,
     recOk,
     initGuard,
     span = sp

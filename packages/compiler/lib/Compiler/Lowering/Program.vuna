@@ -3467,7 +3467,9 @@ lowerDef env st d =
   case dtDefBody d of
     Just body =>
       let
-        defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval (lwLangOf env) [] $ dtDefType d
+        defTypeVal = eval (lwLangOf env) [] $ dtDefType d
+        defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 defTypeVal
+        regArity = regionArityOf (lwLangOf env) defTypeVal
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyDef, st2) =>
@@ -3478,7 +3480,7 @@ lowerDef env st d =
                 arity = 0,
                 deps = factsDepsOf env (dtDefName d),
                 ty = defTy,
-                body = IrDefBody [] Nothing bodyDef env.lwUnit,
+                body = IrDefBody [] Nothing bodyDef env.lwUnit 0,
                 recOk = recursiveValueAllowedIn body,
                 initGuard = False,
                 span = dtDefSpan d
@@ -3487,7 +3489,7 @@ lowerDef env st d =
             arity = irDefArity normalized
             parts = irDefBodyParts normalized
             resultTy = preferDefResultTy parts.defResultTy (peelIrArrows arity defTy)
-            bodyFinal = IrDefBody parts.defParams resultTy parts.defExpr parts.defUnit
+            bodyFinal = IrDefBody parts.defParams resultTy parts.defExpr parts.defUnit regArity
           in OkC
             (IrDef@{
               name = dtDefName d,
@@ -3907,7 +3909,7 @@ withEntryShell ln rawDefs defOrder entryUnit entry =
               arity = 0,
               deps = irGlobalsOf fullExpr,
               ty = Just IrTyOpaque,
-              body = IrDefBody [] (Just IrTyOpaque) fullExpr entryUnit,
+              body = IrDefBody [] (Just IrTyOpaque) fullExpr entryUnit 0,
               recOk = False,
               initGuard = False,
               span = Nothing
