@@ -725,13 +725,25 @@ checkAllocExpr decls scopes fuel ir =
               icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
             else
               Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocList decls scopes (fuel - 1) args)
+          IrRecUpd@{ family = fam, base = base, fields = fields, .. } =>
+            case Family.irDeclOfIndex fam decls of
+              Just (IrRecordDecl@{ .. }) =>
+                let
+                  children = base :: map secondOf fields
+                in Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocList decls scopes (fuel - 1) children)
+              _ => icInternal "allocation fact wraps a record update for a non-record family `${fam}`"
           IrLam bs _ body =>
             if not (Alloc.irLamAllocatesEnv bs body) then
               icInternal "allocation fact wraps a non-allocating lambda"
             else
               Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocExpr decls [] (fuel - 1) body)
           _ =>
-            if Alloc.irRuntimeAllocOp inner then
+            if Alloc.irRuntimePrimitiveAllocOp inner then
+              case place of
+                IrAllocGcFallback IrGcRuntimePrimitive =>
+                  checkAllocList decls scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner)
+                _ => icInternal "runtime primitive allocation must use explicit runtime-primitive GC fallback"
+            else if Alloc.irScopedRuntimeAllocOp inner then
               case place of
                 IrAllocStack => icInternal "runtime allocation cannot use stack placement"
                 _ => Compiler.Common.Check.bind (checkPlace scopes place) (\_ => checkAllocList decls scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
@@ -742,6 +754,8 @@ checkAllocExpr decls scopes fuel ir =
           icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
         else
           checkAllocList decls scopes (fuel - 1) args
+      IrRecUpd@{ base = base, fields = fields, .. } =>
+        icInternal "unclassified record update allocation in planned IR"
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         checkAllocExpr decls (sid :: scopes) (fuel - 1) body
       IrRtApp sym args =>

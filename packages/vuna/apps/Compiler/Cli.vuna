@@ -49,7 +49,7 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <dir>)
-  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--emit-only] (<file.vuna> | [DIR])
+  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--emit-only] [--alloc-report] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            构建时选择 app（匹配 app 名或产物名）
   --fix                 应用可安全自动修复的 warning suggestion
@@ -58,6 +58,7 @@ compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <
   --opt N               vuna 侧 IR 优化级别（0–3，默认 2）
   --out DIR             构建产物目录
   --emit-only           只产后端文件与 build.sh，不链接 / 汇编
+  --alloc-report        输出规划后的分配点 / 放置 / GC 回退原因审计报告，不写产物
   ${prog} test [DIR] [--all] [--jobs N]  运行测试（见 `${prog} test --help`）
   ${prog} version, --version  显示版本
   ${prog} help, -h
@@ -108,6 +109,8 @@ record CliOpts where
   optTestsWarm : Bool
   -- | `--app-name NAME`：多入口包选一个 app（匹配 manifest 的 app 名或产物名）。
   optAppName : Maybe String
+  -- | `build --alloc-report`：只输出规划后的分配回退审计报告，不写产物。
+  optAllocReport : Bool
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -152,6 +155,10 @@ markTestsWarm o = { o | optTestsWarm = True }
 markAppName : String -> CliOpts -> CliOpts
 markAppName name o = { o | optAppName = Just name }
 
+-- | `build --alloc-report`：只输出分配回退审计报告。
+markAllocReport : CliOpts -> CliOpts
+markAllocReport o = { o | optAllocReport = True }
+
 -- | 设置 vuna 侧 IR 优化级别（`--opt N`，0..3；缺省 2）。
 markOptLevel : Int -> CliOpts -> CliOpts
 markOptLevel n o = { o | optOptLevel = n }
@@ -193,6 +200,7 @@ markFormatExplicit o =
     o.optTestsFiles
     o.optTestsWarm
     o.optAppName
+    o.optAllocReport
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> (() ->{ | r} Int) ->{ | r} (Int, CliOpts)
@@ -306,6 +314,7 @@ applyManifestOpts (Just pkg) o =
     o.optTestsFiles
     o.optTestsWarm
     o.optAppName
+    o.optAllocReport
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -594,7 +603,7 @@ runCompilerCliFor prog args =
       explicit = case found of
         Just _ => True
         Nothing => False
-      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False 2 False Nothing [] Nothing Nothing Nothing False Nothing
+      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False 2 False Nothing [] Nothing Nothing Nothing False Nothing False
     in if anyHelp (firstOf stripped) then
       helpFor prog
     else if case found of
@@ -2165,6 +2174,7 @@ buildParse : String -> Bool -> Bool -> Maybe String -> Maybe String -> Maybe Str
 buildParse prog emitOnly printResult out dir pkg entry args o =
   case args of
     [] => buildRun emitOnly printResult (defaultDir dir) out pkg entry o
+    "--alloc-report" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markAllocReport o)
     "--emit-only" :: rest => buildParse prog True printResult out dir pkg entry rest o
     "--no-link" :: rest => buildParse prog True printResult out dir pkg entry rest o
     "--no-compile" :: rest => buildParse prog True printResult out dir pkg entry rest o
@@ -2263,6 +2273,16 @@ buildRun emitOnly printResult dir outM pkgM entryM o =
                         ErrC e => printDiag o e
                         OkC _ => buildTargets emitOnly (workspaceMultiOut workspace) outM entryM targets 0 o
 
+-- | 分配回退审计报告入口：与 build 共用上下文 / 精化 / Lowering / native 规划。
+allocReportEntry : PackageContext -> String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+allocReportEntry ctx entry o =
+  case allocationReportWithOpts (cliOptLevel o) ctx entry of
+    ErrC e => printDiag o e
+    OkC p =>
+      let
+        _ = print (firstOf p)
+      in (0, o)
+
 -- | 单文件构建（原 `compile` 的入口面）：产物名固定 `prog`，输出到 `--out`（缺省 `.output`）。
 buildFileRun : Bool -> Bool -> String -> Maybe String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
 buildFileRun emitOnly printResult path outM o =
@@ -2277,43 +2297,50 @@ buildFileRun emitOnly printResult path outM o =
           o1 = applyDiagConfig (contextPackageOf ctx) o
           outDir = defaultOutputDir outM
           name = "prog"
+        in if o1.optAllocReport then
+             allocReportEntry ctx absolute o1
+           else
+             buildFileCompile emitOnly printResult outM o1 ctx absolute outDir name
+
+buildFileCompile : Bool -> Bool -> Maybe String -> CliOpts -> PackageContext -> String -> String -> String ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+buildFileCompile emitOnly printResult outM o ctx absolute outDir name =
+  let
+    r = compileBackendWithOpts (cliOptLevel o) ctx absolute printResult outDir o.optDebug
+  in case r of
+      ErrC e =>
+        let
+          _ = cleanOutDir outM outDir
+        in printDiag o e
+      OkC p =>
+        let
+          scriptPath = "${outDir}/build.sh"
+          scriptBytes = nativeBuildScript name (firstOf p) o.optDebug
+          artifactPath = backendArtifactPath outDir name
         in let
-          r = compileBackendWithOpts (cliOptLevel o1) ctx absolute printResult outDir o1.optDebug
-        in case r of
-            ErrC e =>
+          _ = writeFile scriptPath scriptBytes
+          code =
+            if emitOnly then
               let
-                _ = cleanOutDir outM outDir
-              in printDiag o1 e
-            OkC p =>
+                _ = print "wrote ${scriptPath}\n"
+              in 0
+            else
               let
-                scriptPath = "${outDir}/build.sh"
-                scriptBytes = nativeBuildScript name (firstOf p) o1.optDebug
-                artifactPath = backendArtifactPath outDir name
-              in let
-                _ = writeFile scriptPath scriptBytes
-                code =
-                  if emitOnly then
-                    let
-                      _ = print "wrote ${scriptPath}\n"
-                    in 0
-                  else
-                    let
-                      _ = ensureDirPath "${outDir}/bin"
-                      c = childRunIn outDir (argvFromList (["sh", "build.sh"] : List String))
-                    in if c == 0 then
-                        let
-                          _ = print "wrote ${artifactPath}\n"
-                        in 0
-                      else
-                        let
-                          _ = print (nativeBuildFailedMsg c)
-                        in 1
-              in if code == 0 then
-                  finishWarningsDir (secondOf p) o1 outDir 0
+                _ = ensureDirPath "${outDir}/bin"
+                c = childRunIn outDir (argvFromList (["sh", "build.sh"] : List String))
+              in if c == 0 then
+                  let
+                    _ = print "wrote ${artifactPath}\n"
+                  in 0
                 else
                   let
-                    _ = cleanOutDir outM outDir
-                  in (1, o1)
+                    _ = print (nativeBuildFailedMsg c)
+                  in 1
+        in if code == 0 then
+            finishWarningsDir (secondOf p) o outDir 0
+          else
+            let
+              _ = cleanOutDir outM outDir
+            in (1, o)
 
 defaultOutputDir : Maybe String -> String
 defaultOutputDir (Just dir) = dir
@@ -2510,11 +2537,14 @@ buildApp noCompile multiOut outM pkg app all o =
   in case ctxR of
       ErrC e => printDiag o e
       OkC ctx =>
-        let
-          outDir = appOutDirOf (buildOutDir multiOut outM pkg) all app
-          entry = app.appEntryPath
-          name = app.appEntryBin
-        in buildBackendOne ctx entry name outDir noCompile outM pkg o
+        if o.optAllocReport then
+          allocReportEntry ctx app.appEntryPath o
+        else
+          let
+            outDir = appOutDirOf (buildOutDir multiOut outM pkg) all app
+            entry = app.appEntryPath
+            name = app.appEntryBin
+          in buildBackendOne ctx entry name outDir noCompile outM pkg o
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
 appContextEff : Bool -> Package ->{fs, env} (Check PackageContext)

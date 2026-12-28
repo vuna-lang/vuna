@@ -135,6 +135,7 @@ fallbackKey reason =
     IrGcUnsupportedShape => "s"
     IrGcMissingSummary => "m"
     IrGcSummaryMismatch => "x"
+    IrGcRuntimePrimitive => "p"
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
 irsKey [] = "0"

@@ -40,7 +40,7 @@ mkDef expr =
     arity = 0,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [] (Just IrTyInt) expr "",
+    body = IrDefBody [] (Just IrTyInt) expr "Main",
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -1035,3 +1035,136 @@ case_alloc_summary_array_class () =
             _ => False
   in
     checkCase "roundtrip" ok "allocation summary codec preserves runtime array class"
+
+-- ---------------------------------------------------------------
+-- 记录更新 / 其他运行时分配原语与分配回退审计报告
+-- ---------------------------------------------------------------
+primitiveFloatExpr : Ir
+primitiveFloatExpr = IrRtApp (RtC RtFloatFromInt) [IrInt 1]
+
+isRuntimePrimitiveFallback : IrAllocPlace -> Bool
+isRuntimePrimitiveFallback (IrAllocGcFallback IrGcRuntimePrimitive) = True
+isRuntimePrimitiveFallback _ = False
+
+pointsFor : List IrDef -> List Alloc.IrAllocPoint
+pointsFor defs = Alloc.allocPointsOfDefs decls defs
+
+pointNamed : String -> String -> List Alloc.IrAllocPoint -> Bool
+pointNamed defName detail [] = False
+pointNamed defName detail (p :: rest) =
+  (p.iapDef == defName && p.iapDetail == detail) || pointNamed defName detail rest
+
+pointPlace : String -> String -> List Alloc.IrAllocPoint -> Maybe IrAllocPlace
+pointPlace defName detail [] = Nothing
+pointPlace defName detail (p :: rest) =
+  if p.iapDef == defName && p.iapDetail == detail then Just p.iapPlace else pointPlace defName detail rest
+
+-- | @name record-update-audit
+export case_record_update_audit : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_record_update_audit () =
+  let
+    update = IrRecUpd@{
+      base = IrVar pBinder,
+      family = "Pair",
+      fields = [("a", IrInt 3)],
+      resTy = Just (IrTyData "Pair" [])
+    }
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCtor update]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" "Pair.update" points of
+      Just p => isEscapesFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+    rawUpdateDef = mkDef update
+    report = Alloc.allocReportText decls planned
+  in
+    let
+      _ = checkCase "update-fallback" place "escaping scoped record update keeps an explicit fallback"
+      _ = checkCase "planned-valid" valid "validator accepts planned record update IR"
+      _ = checkCase "reject-unplanned-update" rejectRaw "validator rejects unclassified record update"
+      _ = checkCase "reject-bare-update" (case Validate.validateAllocationPlan decls [rawUpdateDef] of
+          OkC _ => False
+          ErrC _ => True) "validator rejects bare record update without fact"
+      _ = checkCase "report-update" (pointNamed "f" "Pair.update" points) "audit report lists record update point"
+      _ = checkCase "report-header" (startsWith "alloc-audit points=2 gc-fallback=2" report) "audit report includes header counts"
+    in MkUnit
+
+-- | @name runtime-primitive-fallback
+export case_runtime_primitive_fallback : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_primitive_fallback () =
+  let
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, primitiveFloatExpr]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" "floatFromInt" points of
+      Just p => isRuntimePrimitiveFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+    report = Alloc.allocReportText decls planned
+    reportLine = Alloc.irAllocPointText (Alloc.IrAllocPoint "f" "Main" IrAllocClassRuntimePrimitive "floatFromInt" (IrAllocGcFallback IrGcRuntimePrimitive))
+  in
+    let
+      _ = checkCase "fallback" place "runtime primitive keeps explicit runtime-primitive GC fallback even in scope"
+      _ = checkCase "valid" valid "validator accepts planned runtime primitive fallback"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified runtime primitive"
+      _ = checkCase "report-fallback" (startsWith "alloc-audit points=1 gc-fallback=1" report) "audit report counts runtime primitive fallback"
+      _ = checkCase "report-line" (contains "category=runtime-primitive" report && contains "place=gc-fallback(runtime-primitive)" report) "audit report names category and fallback reason"
+      _ = checkCase "line-text" (contains "unit=Main" reportLine && contains "category=runtime-primitive" reportLine) "audit point text is reviewable and carries unit"
+    in MkUnit
+
+-- | @name runtime-primitive-app-fallback
+export case_runtime_primitive_app_fallback : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_runtime_primitive_app_fallback () =
+  let
+    appExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtFloatFromInt)) (IrInt 1)
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, appExpr]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" "floatFromInt" points of
+      Just p => isRuntimePrimitiveFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "fallback" place "value-form runtime primitive gets explicit fallback"
+      _ = checkCase "valid" valid "validator accepts planned value-form runtime primitive"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified value-form runtime primitive"
+    in MkUnit
+
+-- | @name alloc-summary-runtime-primitive-class
+export case_alloc_summary_runtime_primitive_class : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_alloc_summary_runtime_primitive_class () =
+  let
+    summary = Alloc.allocModuleSummary decls [mkDef primitiveFloatExpr]
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    ok =
+      case decoded of
+        Nothing => False
+        Just d =>
+          case iamsFunctions d of
+            [f] =>
+              case f.iafsAllocClasses of
+                [IrAllocClassRuntimePrimitive] => True
+                _ => False
+            _ => False
+  in
+    checkCase "roundtrip" ok "allocation summary codec preserves runtime primitive class"

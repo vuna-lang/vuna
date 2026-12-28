@@ -30,6 +30,11 @@ nativeErrText NativeNoMain = "native target: no main definition"
 nativeErrText (NativeInternal msg) = "internal native backend error: " ++ msg
 nativeErrText (NativeAt _ _ err) = nativeErrText err
 
+-- | 分配审计报告结果：成功返回确定性文本；失败复用 native 拒绝原因。
+export data NativeAllocReport(..) : Type where
+  NativeAllocReportOk : String -> NativeAllocReport
+  NativeAllocReportRejected : NativeErr -> NativeAllocReport
+
 -- | 失败点（定义 span + 名字）；没有定位信息时 `Nothing`。
 export nativeErrSite : NativeErr -> Maybe (Maybe Span, String)
 nativeErrSite (NativeAt sp name _) = Just (sp, name)
