@@ -555,6 +555,38 @@ checkAdhocEntryEff ctx entry =
               neededDeps = filter (adhocNeededDep ctx needed) mods
             in if length neededDeps == 0 then dtCheck ctx entry else withSTRef disabledUnitMemo (\memo => adhocEntryAt memo ctx entry mods neededDeps)
 
+-- | 单文件检查的唯一入口：`elab <file>`、目录计划与进程内 check 共用，包上下文走与
+-- 包检查 / build 相同的 target 摘要与增量装配路径；无 manifest 的 ad-hoc 入口保留按
+-- import 闭包读写依赖接口的快路径。
+export checkFileEff : PackageContext -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
+checkFileEff ctx path wantWarnings =
+  let
+    absolute = absolutePath path
+    modeR = dtFileCheckModeOfPath ctx absolute
+  in case modeR of
+      ErrC e => ErrC e
+      OkC FcmEntry =>
+        if contextPackageName ctx == "" then
+          checkAdhocEntryEff ctx absolute
+        else
+          checkTargetFreshEff ctx wantWarnings (TargetEntry absolute)
+      OkC FcmModule =>
+        case moduleIdentityOfPath (contextScanRoots ctx) absolute of
+          NamedModule name root =>
+            let target = if isAppRoot root then TargetAppModules [name] else TargetModules [name]
+            in checkTargetFreshEff ctx wantWarnings target
+          AnonymousModule => dtCheckModuleFile ctx absolute
+
+checkTargetFreshEff : PackageContext -> Bool -> CheckTarget ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
+checkTargetFreshEff ctx wantWarnings target =
+  withSTRef unitMemoDefault (
+      \memo =>
+        let
+          r = checkTargetsInMemo memo wantWarnings ctx [target]
+          _ = memoFinishEff memo
+        in r
+    )
+
 -- | 入口 import 了标准库（`Base` 或 `Base.*`）；只 import `Prelude` 的文件不碰 base。
 hasBaseImport : List String -> Bool
 hasBaseImport [] = False

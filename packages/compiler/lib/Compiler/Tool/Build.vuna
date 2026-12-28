@@ -5,7 +5,7 @@
 import Base.Data.List
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Driver.Compile.Semantics as Semantics
-export import Compiler.Driver.Compile (SplitInputs(..), checkPackage, checkScopesLibApp, ensureDirPath, ifaceModsEff, ifacesForContextEff, splitInputsOf)
+export import Compiler.Driver.Compile (SplitInputs(..), checkFileEff, checkPackage, checkScopesLibApp, ensureDirPath, ifaceModsEff, ifacesForContextEff, splitInputsOf)
 export import Compiler.Driver.Iface (ElabUnit, SourceInfo(..), euDepHashesOf, euNameOf, euSourceOf, hashTextStrong, payloadDigest)
 export import Compiler.Driver.NativeBuild (writeNativeToDir)
 

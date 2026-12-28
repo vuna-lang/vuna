@@ -226,9 +226,12 @@ dtCheckOursParts ctx resolved deps ifaces =
           allDatas = dtProgDatas assembled
         in Compiler.Common.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf (dtProgLang prog) allDatas (dtProgDefs prog) assembledGlobals)) (
             \_ =>
-              let
-                warns = append loaderWarns (dtProgWarnings prog)
-              in OkC (warns, CheckedPackage assembled ownModules ownDecls (cachedNamesOf deps) warns (splitMetaOf (map (unitOwnersOfModuleWith [] ifaces) ownModules) ownDecls) (foreignAllocSummariesOf pkgName ifaces))
+              Compiler.Common.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramBridgeOf (dtProgLang prog) allDatas (dtProgDefs assembled))) (
+                  \_ =>
+                    let
+                      warns = append loaderWarns (dtProgWarnings prog)
+                    in OkC (warns, CheckedPackage assembled ownModules ownDecls (cachedNamesOf deps) warns (splitMetaOf (map (unitOwnersOfModuleWith [] ifaces) ownModules) ownDecls) (foreignAllocSummariesOf pkgName ifaces))
+                )
           )
     )
 
@@ -418,7 +421,10 @@ dtFinishPackageScoped pkgName loaderWarns depCps cleanCps ifaces prog parts next
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
   in Compiler.Common.Check.bind
     (dtCheckScoped (dtProgLang prog) allDatas (dtProgDefs prog) assembledGlobals)
-    (\_ => OkC (Just checked, next))
+    (\_ =>
+      Compiler.Common.Check.bind
+        (obsCheck "vuna.codegen.check" (\_ => checkDtProgramBridgeOf (dtProgLang prog) allDatas (dtProgDefs assembled)))
+        (\_ => OkC (Just checked, next)))
 
 -- 工具链诊断：只对本次新精化的 datas/defs 跑检查链（组装省掉），返回无 CheckedPackage。
 dtFinishScoped : List CachedProgram -> List CachedProgram -> DtProgram -> Maybe AuxCache -> Check (Maybe CheckedPackage, Maybe AuxCache)
@@ -429,9 +435,16 @@ dtFinishScoped depCps cleanCps prog cache =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
     newDefs = dtProgDefs prog
+    allDefs =
+      append
+        (concatMap cachedDefs depCps)
+        (append (concatMap cachedDefs cleanCps) newDefs)
   in Compiler.Common.Check.bind
     (dtCheckScoped (dtProgLang prog) allDatas newDefs (dtProgGlobals prog))
-    (\_ => OkC (Nothing, cache))
+    (\_ =>
+      Compiler.Common.Check.bind
+        (obsCheck "vuna.codegen.check" (\_ => checkDtProgramBridgeOf (dtProgLang prog) allDatas allDefs))
+        (\_ => OkC (Nothing, cache)))
 
 -- 单文件（LSP buffer / REPL 所在模块）的增量精化。
 --   1. 依赖包模块与**干净的同包模块**以「预置模块」进 Loader（零 parse/resolve）；
