@@ -22,7 +22,7 @@ export VUNA_REPO_ROOT
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-alloc-gate.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 store="$work/store"
-fixtures="scoped_region scoped_string scoped_closure scoped_cross_pkg scoped_array"
+fixtures="scoped_region scoped_string scoped_closure scoped_cross_pkg scoped_array borrow_read_loop"
 escape_fixtures="scoped_escape"
 default_region_peak_max=65536
 
