@@ -71,11 +71,6 @@ contentKeyAndAddress s =
 -- ---------------------------------------------------------------
 -- SHA-256（FIPS 180-4）
 -- ---------------------------------------------------------------
--- | SHA-256 初始状态 H0（前 8 个素数平方根小数部分的前 32 位）。
-shaInit : List Int
-shaInit =
-  [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]
-
 -- | SHA-256 轮常量 K（前 64 个素数立方根小数部分的前 32 位）。
 shaK : List Int
 shaK =
@@ -235,53 +230,77 @@ ch32 e f g = bxor (band e f) (band (bnot e) g)
 maj32 : Int -> Int -> Int -> Int
 maj32 a b c = bxor (band a b) $ bxor (band a c) $ band b c
 
+-- | 8 词压缩状态：只在一组 16 轮结束时从参数折叠回来，避免每轮建中间列表。
+record ShaState where
+  shaA : Int
+  shaB : Int
+  shaC : Int
+  shaD : Int
+  shaE : Int
+  shaF : Int
+  shaG : Int
+  shaH : Int
+
+-- | SHA-256 初始状态 H0（前 8 个素数平方根小数部分的前 32 位）。
+shaInitState : ShaState
+shaInitState = ShaState 1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225
+
 -- | 16 轮压缩：状态以 8 个参数传递，消息与轮常量按序消费（列表头 O(1)）。
-rounds16 : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Int -> List Int -> List Int
-rounds16 a b c d e f g h [] _ = [a, b, c, d, e, f, g, h]
-rounds16 a b c d e f g h _ [] = [a, b, c, d, e, f, g, h]
-rounds16 a b c d e f g h (w :: wrest) (k :: krest) =
+rounds16Go : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Int -> List Int -> ShaState
+rounds16Go a b c d e f g h [] _ = ShaState a b c d e f g h
+rounds16Go a b c d e f g h _ [] = ShaState a b c d e f g h
+rounds16Go a b c d e f g h (w :: wrest) (k :: krest) =
   let
     t1 = add32 (add32 (add32 h (bigSigma1 e)) (add32 (ch32 e f g) k)) w
     t2 = add32 (bigSigma0 a) (maj32 a b c)
-  in rounds16 (add32 t1 t2) a b c (add32 d t1) e f g wrest krest
+  in rounds16Go (add32 t1 t2) a b c (add32 d t1) e f g wrest krest
 
--- | 把 8 字状态解出来，继续下一组 16 轮。
-rounds16Next : List Int -> List Int -> List Int -> List Int
-rounds16Next (a :: b :: c :: d :: e :: f :: g :: h :: _) ws ks = rounds16 a b c d e f g h ws ks
-rounds16Next st _ _ = st
+-- | 从折叠状态继续下一组 16 轮。
+rounds16Next : ShaState -> List Int -> List Int -> ShaState
+rounds16Next (ShaState a b c d e f g h) ws ks = rounds16Go a b c d e f g h ws ks
 
 -- | 压缩函数：8 字状态 + 16 字块 → 8 字新状态（尚未与初值相加）。
 --
--- 4 组 16 轮各吃一组扩展后的消息与一段 K：不拼 64 字消息表，也不构造
--- `(w, k)` pair 列表。
-compress : List Int -> List Int -> List Int
-compress (a :: b :: c :: d :: e :: f :: g :: h :: _) w16 =
+-- 4 组 16 轮各吃一组扩展后的消息与一段 K：不拼 64 字消息表；每组只在结束时
+-- 折叠一次状态记录，不在每轮建列表。
+compress : ShaState -> List Int -> ShaState
+compress st w16 =
   let
     g1 = expand16 w16
     g2 = expand16 g1
     g3 = expand16 g2
-    s1 = rounds16 a b c d e f g h w16 shaK0
+    s1 = rounds16Next st w16 shaK0
     s2 = rounds16Next s1 g1 shaK1
     s3 = rounds16Next s2 g2 shaK2
   in rounds16Next s3 g3 shaK3
-compress st _ = st
 
--- | 两个 8 字状态按 32-bit 加法逐位相加。
-zipAdd : List Int -> List Int -> List Int
-zipAdd (x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: _) (y0 :: y1 :: y2 :: y3 :: y4 :: y5 :: y6 :: y7 :: _) =
-  [
-    add32 x0 y0,
-    add32 x1 y1,
-    add32 x2 y2,
-    add32 x3 y3,
-    add32 x4 y4,
-    add32 x5 y5,
-    add32 x6 y6,
-    add32 x7 y7
-  ]
-zipAdd xs _ = xs
+-- | 压缩结果与初值按 32-bit 加法逐字段相加（feed-forward）。
+addShaState : ShaState -> ShaState -> ShaState
+addShaState old fresh =
+  case old of
+    ShaState oa ob oc od oe ofx og oh =>
+      case fresh of
+        ShaState fa fb fc fd fe ff fg fh =>
+          ShaState (add32 oa fa) (add32 ob fb) (add32 oc fc) (add32 od fd) (add32 oe fe) (add32 ofx ff) (add32 og fg) (add32 oh fh)
 
+-- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
+sha256OfString : String -> List Int
+sha256OfString s =
+  let
+    n = strLength s
+    total = paddedLen n
+    st = blocksGo s n total (total / 64) 0 shaInitState
+  in
+    case st of
+      ShaState a b c d e f g h => [a, b, c, d, e, f, g, h]
 
+-- | 逐块压缩（`k` 为剩余块数，守卫 Int 递减证明终止）。
+blocksGo : String -> Int -> Int -> Int -> Int -> ShaState -> ShaState
+blocksGo s n total k b st =
+  if k <= 0 then
+    st
+  else
+    blocksGo s n total (k - 1) (b + 1) (addShaState st (compress st (chunkWordsString s n total b)))
 
 -- ---------------------------------------------------------------
 -- SHA-256（字符串直读版：不建逐字节列表）
@@ -338,22 +357,6 @@ chunkWordsString s n total b =
     wordAtString s n total b 14,
     wordAtString s n total b 15
   ]
-
--- | 逐块压缩（`k` 为剩余块数，守卫 Int 递减证明终止）。
-blocksGo : String -> Int -> Int -> Int -> Int -> List Int -> List Int
-blocksGo s n total k b st =
-  if k <= 0 then
-    st
-  else
-    blocksGo s n total (k - 1) (b + 1) $ zipAdd st $ compress st $ chunkWordsString s n total b
-
--- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
-sha256OfString : String -> List Int
-sha256OfString s =
-  let
-    n = strLength s
-    total = paddedLen n
-  in blocksGo s n total (total / 64) 0 shaInit
 
 -- ---------------------------------------------------------------
 -- 大载荷折叠（iface 哈希用）
