@@ -68,6 +68,7 @@ import Compiler.Target.Native.Inline
 import Compiler.Target.Native.Affine
 import Compiler.Target.Native.UnitCache
 import Compiler.Target.Native.Verify
+import Compiler.Target.Native.Render as NativeRender
 
 -- ---------------------------------------------------------------
 -- 结果类型：区分「目标不支持」与「生成器不变式破坏」
@@ -6108,8 +6109,8 @@ record UnitGenCtx where
   -- | 跨包分配摘要的规范摘要（进入模块产码缓存键）。
   ugSummaryDigest : String
 
--- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段，miss 调
--- `genDefs` 并返回写回记录。
+-- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段；miss 调
+-- `genDefs`，可提前渲染的模块立即转成 `.s` 文本并释放函数指令树，同时返回写回记录。
 genUnitsCached : UnitGenCtx -> List (List (Int, Int, Int)) -> List IrDef -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
 genUnitsCached ctx pfacts defs = genUnitsGo ctx (groupDefsByModule defs pfacts) [] [] [] [] [] []
 
@@ -6129,6 +6130,19 @@ genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines
       Just hit => if hit.nucKey == unitKey then genUnitsGo ctx rest funcs (hit.nucClosures :: closures) ((key, hit.nucText) :: texts) (hit.nucRefs :: refs) (hit.nucRuntimeLines :: runtimeLines) writes else runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes True
       Nothing => runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes True
 
+-- | 把一个模块的本次生成结果立即渲染成 `.s` 文本；函数指令树随即可回收，
+--   不必等到整程序生成结束。只在模块缓存可持久化且不是 runtime 汇总单元时调用。
+renderUnitText : UnitGenCtx -> String -> List NativeFunc -> String
+renderUnitText ctx key moduleFuncs =
+  let
+    path = split "." key
+    lits = poolItems (modulePoolOf key ctx.ugPools)
+    floats = floatPoolItems (moduleFloatPoolOf key ctx.ugFloats)
+    program = NativeProgram [] [] [] moduleFuncs [(path, lits)] [(path, floats)] [] [] [] []
+  in case NativeRender.renderFiles program of
+       (_, text) :: _ => text
+       [] => ""
+
 -- | 生成一个模块，并记录写回缓存需要的闭包 / 引用 / runtime 函数。
 runUnit : UnitGenCtx -> String -> List IrDef -> List (List (Int, Int, Int)) -> String -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> Bool -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
 runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes cacheable =
@@ -6139,10 +6153,14 @@ runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines wri
         let
           (generated, _next, genClosures) = p
           runtimeFuncs = filter isRuntimeFunc generated
+          moduleFuncs = filter (\f => not (isRuntimeFunc f)) generated
           unitRefs = append (concatMap funcLabelRefs generated) (map closureCodeOf genClosures)
           write = NativeUnitWrite key unitKey genClosures unitRefs runtimeFuncs
           writes2 = if cacheable then write :: writes else writes
-        in genUnitsGo ctx rest (generated :: funcs) (genClosures :: closures) ((key, "") :: texts) (unitRefs :: refs) runtimeLines writes2
+          earlyText = cacheable && not (key == "runtime")
+          keptFuncs = if earlyText then runtimeFuncs else generated
+          text = if earlyText then renderUnitText ctx key moduleFuncs else ""
+        in genUnitsGo ctx rest (keptFuncs :: funcs) (genClosures :: closures) ((key, text) :: texts) (unitRefs :: refs) runtimeLines writes2
     )
 
 -- | 函数是否属于 `runtime.s`（包装 / 运行时叶子）。
