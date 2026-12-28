@@ -1,0 +1,338 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.RuntimeSym as Rs
+import Compiler.Ir.Sym as Sym
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Select as Select
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+allOk : List a -> (a -> Bool) -> Bool
+allOk [] _ = True
+allOk (x :: rest) p = p x && allOk rest p
+
+allPairs : List a -> List a -> List (a, a)
+allPairs xs ys = concatMap (\x => map (\y => (x, y)) ys) xs
+
+record Flags where
+  flZero : Bool
+  flSign : Bool
+  flOverflow : Bool
+  flCarry : Bool
+  flParity : Bool
+
+-- | 抽象浮点值类别：只关心比较所需的有序关系、`±0` 等价与 NaN。
+data FloatVal : Type where
+  FvNegInf : FloatVal
+  FvNeg : FloatVal
+  FvNegZero : FloatVal
+  FvPosZero : FloatVal
+  FvPos : FloatVal
+  FvPosInf : FloatVal
+  FvNan : FloatVal
+
+isFloatNan : FloatVal -> Bool
+isFloatNan FvNegInf = False
+isFloatNan FvNeg = False
+isFloatNan FvNegZero = False
+isFloatNan FvPosZero = False
+isFloatNan FvPos = False
+isFloatNan FvPosInf = False
+isFloatNan FvNan = True
+
+floatRank : FloatVal -> Int
+floatRank FvNegInf = 0
+floatRank FvNeg = 1
+floatRank FvNegZero = 2
+floatRank FvPosZero = 2
+floatRank FvPos = 3
+floatRank FvPosInf = 4
+floatRank FvNan = 0
+
+record EvalState where
+  esRax : Int
+  esRdx : Int
+  esRdi : Int
+  esRsi : Int
+  esFlags : Flags
+  esXmm0 : FloatVal
+  esXmm1 : FloatVal
+
+mkState : Int -> Int -> FloatVal -> FloatVal -> EvalState
+mkState a b fa fb =
+  EvalState 0 0 a b (Flags False False False False False) fa fb
+
+boolInt : Bool -> Int
+boolInt True = 1
+boolInt False = 0
+
+signedFlags : Int -> Int -> Flags
+signedFlags a b =
+  let
+    diff = a - b
+    zf = diff == 0
+    sf = diff < 0
+    ovf = ((a < 0) /= (b < 0)) && ((diff < 0) /= (a < 0))
+  in Flags zf sf ovf False False
+
+-- | `ucomisd` 的标志位：NaN 为无序（ZF/PF/CF 全 1）；`-0` 与 `+0` 比较相等。
+floatFlags : FloatVal -> FloatVal -> Flags
+floatFlags a b =
+  if isFloatNan a || isFloatNan b then
+    Flags True False False True True
+  else
+    let
+      ra = floatRank a
+      rb = floatRank b
+    in if ra < rb then
+         Flags False False False True False
+       else if ra > rb then
+         Flags False False False False False
+       else
+         Flags True False False False False
+
+setccValue : String -> Flags -> Int
+setccValue cc f =
+  let
+    z = f.flZero
+    s = f.flSign
+    o = f.flOverflow
+    c = f.flCarry
+    p = f.flParity
+  in if cc == "sete" then
+       boolInt z
+     else if cc == "setne" then
+       boolInt (not z)
+     else if cc == "setl" then
+       boolInt (s /= o)
+     else if cc == "setle" then
+       boolInt (z || (s /= o))
+     else if cc == "setg" then
+       boolInt ((not z) && (s == o))
+     else if cc == "setge" then
+       boolInt (s == o)
+     else if cc == "setb" then
+       boolInt c
+     else if cc == "setbe" then
+       boolInt (c || z)
+     else if cc == "seta" then
+       boolInt ((not c) && (not z))
+     else if cc == "setae" then
+       boolInt (not c)
+     else if cc == "setp" then
+       boolInt p
+     else if cc == "setnp" then
+       boolInt (not p)
+     else
+       0
+
+jccValue : String -> Flags -> Bool
+jccValue cc f =
+  let
+    z = f.flZero
+    s = f.flSign
+    o = f.flOverflow
+  in if cc == "je" then
+       z
+     else if cc == "jne" then
+       not z
+     else if cc == "jl" then
+       s /= o
+     else if cc == "jle" then
+       z || (s /= o)
+     else if cc == "jg" then
+       (not z) && (s == o)
+     else if cc == "jge" then
+       s == o
+     else
+       False
+
+regValue : Model.Reg -> EvalState -> Int
+regValue r st =
+  if Abi.sameReg r Model.Rax then
+    st.esRax
+  else if Abi.sameReg r Model.Rdx then
+    st.esRdx
+  else if Abi.sameReg r Model.Rdi then
+    st.esRdi
+  else if Abi.sameReg r Model.Rsi then
+    st.esRsi
+  else
+    0
+
+setReg : Model.Reg -> Int -> EvalState -> EvalState
+setReg r v st =
+  if Abi.sameReg r Model.Rax then
+    { st | esRax = v }
+  else if Abi.sameReg r Model.Rdx then
+    { st | esRdx = v }
+  else if Abi.sameReg r Model.Rdi then
+    { st | esRdi = v }
+  else if Abi.sameReg r Model.Rsi then
+    { st | esRsi = v }
+  else
+    st
+
+opValue : Model.Operand -> EvalState -> Int
+opValue (Model.OpReg r) st = regValue r st
+opValue (Model.OpImm n) _ = n
+opValue _ _ = 0
+
+andSmall : Int -> Int -> Int
+andSmall a b = if a == 0 || b == 0 then 0 else b
+
+orSmall : Int -> Int -> Int
+orSmall a b = if a == 0 then b else a
+
+-- | 测试内的小型比较序列解释器：只覆盖比较物化用到的指令子集。
+runInstrs : List Model.Instr -> EvalState -> EvalState
+runInstrs [] st = st
+runInstrs (i :: rest) st =
+  case i of
+    Model.IOp (Model.ICmp (Model.OpReg a) (Model.OpReg b)) =>
+      runInstrs rest { st | esFlags = signedFlags (regValue a st) (regValue b st) }
+    Model.IOp (Model.IXmmCmp a b) =>
+      let
+        fa = if a == 0 then st.esXmm0 else st.esXmm1
+        fb = if b == 0 then st.esXmm0 else st.esXmm1
+      in runInstrs rest { st | esFlags = floatFlags fa fb }
+    Model.IOp (Model.ISetcc cc r) =>
+      runInstrs rest (setReg r (setccValue cc st.esFlags) st)
+    Model.IOp Model.IMovzxAl =>
+      runInstrs rest (setReg Model.Rax ((st.esRax - (st.esRax / 256) * 256)) st)
+    Model.IOp (Model.IBinReg "and" r src) =>
+      runInstrs rest (setReg r (andSmall (regValue r st) (opValue src st)) st)
+    Model.IOp (Model.IBinReg "or" r src) =>
+      runInstrs rest (setReg r (orSmall (regValue r st) (opValue src st)) st)
+    _ =>
+      runInstrs rest st
+
+intPredHolds : Select.CmpPred -> Int -> Int -> Bool
+intPredHolds Select.CmpEq a b = a == b
+intPredHolds Select.CmpNeq a b = a /= b
+intPredHolds Select.CmpLt a b = a < b
+intPredHolds Select.CmpLe a b = a <= b
+intPredHolds Select.CmpGt a b = a > b
+intPredHolds Select.CmpGe a b = a >= b
+
+floatPredHolds : Select.CmpPred -> FloatVal -> FloatVal -> Bool
+floatPredHolds pred a b =
+  let
+    unordered = isFloatNan a || isFloatNan b
+    ra = floatRank a
+    rb = floatRank b
+  in case pred of
+       Select.CmpEq => (not unordered) && (ra == rb)
+       Select.CmpNeq => unordered || (ra /= rb)
+       Select.CmpLt => (not unordered) && (ra < rb)
+       Select.CmpLe => (not unordered) && (ra <= rb)
+       Select.CmpGt => (not unordered) && (ra > rb)
+       Select.CmpGe => (not unordered) && (ra >= rb)
+
+intSymCases : List (Sym.IrRtSym, Select.CmpPred)
+intSymCases =
+  [
+    (Sym.RtC Rs.RtEqInt, Select.CmpEq),
+    (Sym.RtC Rs.RtNeqInt, Select.CmpNeq),
+    (Sym.RtC Rs.RtLtInt, Select.CmpLt),
+    (Sym.RtC Rs.RtLeInt, Select.CmpLe),
+    (Sym.RtC Rs.RtGtInt, Select.CmpGt),
+    (Sym.RtC Rs.RtGeInt, Select.CmpGe),
+    (Sym.RtC Rs.RtLtBool, Select.CmpLt),
+    (Sym.RtC Rs.RtLeBool, Select.CmpLe),
+    (Sym.RtC Rs.RtGtBool, Select.CmpGt),
+    (Sym.RtC Rs.RtGeBool, Select.CmpGe)
+  ]
+
+floatSymCases : List (Sym.IrRtSym, Select.CmpPred)
+floatSymCases =
+  [
+    (Sym.RtC Rs.RtEqFloat, Select.CmpEq),
+    (Sym.RtC Rs.RtNeqFloat, Select.CmpNeq),
+    (Sym.RtC Rs.RtLtFloat, Select.CmpLt),
+    (Sym.RtC Rs.RtLeFloat, Select.CmpLe),
+    (Sym.RtC Rs.RtGtFloat, Select.CmpGt),
+    (Sym.RtC Rs.RtGeFloat, Select.CmpGe)
+  ]
+
+intValues : List Int
+intValues = [0 - 2, 0 - 1, 0, 1, 2]
+
+intPairs : List (Int, Int)
+intPairs = allPairs intValues intValues
+
+floatValues : List FloatVal
+floatValues =
+  [FvNegInf, FvNeg, FvNegZero, FvPosZero, FvPos, FvPosInf, FvNan]
+
+floatPairs : List (FloatVal, FloatVal)
+floatPairs = allPairs floatValues floatValues
+
+evalIntPlan : Sym.IrRtSym -> Int -> Int -> Maybe Int
+evalIntPlan sym a b =
+  case Select.scalarPlanOf sym of
+    Just (op, _) =>
+      case op of
+        Select.ScalarCmp _ =>
+          let
+            (_, instrs) = Select.scalarInstrs op Model.Rdi Model.Rsi
+            st = runInstrs instrs (mkState a b FvPosZero FvPosZero)
+          in Just st.esRax
+        _ => Nothing
+    Nothing => Nothing
+
+evalFloatSym : Sym.IrRtSym -> FloatVal -> FloatVal -> Maybe Int
+evalFloatSym sym a b =
+  case Select.floatCompareInstrs (Sym.irRtSymText sym) of
+    Just instrs =>
+      let
+        st = runInstrs instrs (mkState 0 0 a b)
+      in Just st.esRax
+    Nothing => Nothing
+
+intCaseOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+intCaseOk (sym, pred) =
+  allOk intPairs (\p =>
+    evalIntPlan sym (firstOf p) (secondOf p) == Just (boolInt (intPredHolds pred (firstOf p) (secondOf p))))
+
+intBranchOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+intBranchOk (sym, pred) =
+  case Select.branchInverse (Sym.irRtSymText sym) of
+    Nothing => False
+    Just inv =>
+      allOk intPairs (\p =>
+        jccValue inv (signedFlags (firstOf p) (secondOf p)) == not (intPredHolds pred (firstOf p) (secondOf p)))
+
+floatCaseOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+floatCaseOk (sym, pred) =
+  allOk floatPairs (\p =>
+    evalFloatSym sym (firstOf p) (secondOf p) == Just (boolInt (floatPredHolds pred (firstOf p) (secondOf p))))
+
+floatEvalIs : Sym.IrRtSym -> FloatVal -> FloatVal -> Int -> Bool
+floatEvalIs sym a b want = evalFloatSym sym a b == Just want
+
+floatDomainSplitOk : Bool
+floatDomainSplitOk =
+  Select.branchInverse "bi_eq_float" == Nothing
+    && case Select.floatCompareInstrs "bi_eq_int" of
+         Nothing => True
+         Just _ => False
+
+-- | @name native-compare-semantics
+export case_native_compare_semantics : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_compare_semantics () =
+  let
+    _ = checkCase "int-six" (allOk intSymCases intCaseOk) "Int/Bool scalar compare sequences implement all six predicates"
+    _ = checkCase "int-branch-inverse" (allOk intSymCases intBranchOk) "branchInverse jcc is the exact negation of each predicate"
+    _ = checkCase "float-six" (allOk floatSymCases floatCaseOk) "Float compare sequences implement all six predicates with NaN semantics"
+    _ = checkCase "float-nan-ordered-false" (floatEvalIs (Sym.RtC Rs.RtEqFloat) FvNan FvPos 0 && floatEvalIs (Sym.RtC Rs.RtLtFloat) FvPos FvNan 0 && floatEvalIs (Sym.RtC Rs.RtLeFloat) FvNan FvNan 0) "ordered float predicates are false when NaN participates"
+    _ = checkCase "float-nan-neq-true" (floatEvalIs (Sym.RtC Rs.RtNeqFloat) FvNan FvNan 1 && floatEvalIs (Sym.RtC Rs.RtNeqFloat) FvPos FvNan 1) "float != is true when NaN participates"
+    _ = checkCase "float-zero-equal" (floatEvalIs (Sym.RtC Rs.RtEqFloat) FvNegZero FvPosZero 1 && floatEvalIs (Sym.RtC Rs.RtLeFloat) FvNegZero FvPosZero 1 && floatEvalIs (Sym.RtC Rs.RtGeFloat) FvNegZero FvPosZero 1 && floatEvalIs (Sym.RtC Rs.RtLtFloat) FvNegZero FvPosZero 0) "negative zero and positive zero compare equal and ordered"
+    _ = checkCase "float-infinities" (floatEvalIs (Sym.RtC Rs.RtLtFloat) FvNegInf FvPosInf 1 && floatEvalIs (Sym.RtC Rs.RtGtFloat) FvPosInf FvPos 1) "infinities order as expected"
+    _ = checkCase "float-domain-split" floatDomainSplitOk "int/bool and float comparison name domains stay separate"
+  in MkUnit
