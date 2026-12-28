@@ -741,56 +741,39 @@ paramSharingOf params expr =
   let refs = resultVarIdsFuel (64 + 8 * irSize expr) expr
   in paramIndicesOf (runtimeBindersOf params) refs 0
 
-record AllocClassScan where
-  acsCtor : Bool
-  acsClosure : Bool
-  acsString : Bool
-  acsArray : Bool
-
-emptyAllocClassScan : AllocClassScan
-emptyAllocClassScan = AllocClassScan False False False False
-
-combineAllocClassScan : AllocClassScan -> AllocClassScan -> AllocClassScan
-combineAllocClassScan a b =
-  AllocClassScan
-    (a.acsCtor || b.acsCtor)
-    (a.acsClosure || b.acsClosure)
-    (a.acsString || b.acsString)
-    (a.acsArray || b.acsArray)
-
-ownAllocClassScan : List IrTyDecl -> Ir -> AllocClassScan
-ownAllocClassScan decls ir =
+-- | 分配类别用 4-bit 掩码在参数里折叠（bit0 构造子 / bit1 闭包环境 / bit2 字符串 /
+-- bit3 数组）：遍历树只传一个 Int，不为每个节点与子项合并分配记录。
+ownAllocClassBits : List IrTyDecl -> Ir -> Int
+ownAllocClassBits decls ir =
   case ir of
-    IrCtor@{ family, ctor, .. } =>
-      AllocClassScan (irCtorAllocates decls family ctor) False False False
-    IrLam bs _ body => AllocClassScan False (irLamAllocatesEnv bs body) False False
-    IrConcatMany _ => AllocClassScan False False True False
+    IrCtor@{ family, ctor, .. } => if irCtorAllocates decls family ctor then 1 else 0
+    IrLam bs _ body => if irLamAllocatesEnv bs body then 2 else 0
+    IrConcatMany _ => 4
     _ =>
       case irRuntimeAllocSymOf ir of
-        Just sym =>
-          AllocClassScan False False (irStringAllocSym sym) (irArrayAllocSym sym)
-        Nothing => emptyAllocClassScan
+        Just sym => bor (if irStringAllocSym sym then 4 else 0) (if irArrayAllocSym sym then 8 else 0)
+        Nothing => 0
 
-scanAllocClasses : List IrTyDecl -> Int -> Ir -> AllocClassScan
+scanAllocClasses : List IrTyDecl -> Int -> Ir -> Int
 scanAllocClasses decls fuel ir =
   if fuel <= 0 then
-    emptyAllocClassScan
+    0
   else
     let
-      own = ownAllocClassScan decls ir
-      children = foldl (\acc, child => combineAllocClassScan acc (scanAllocClasses decls (fuel - 1) child)) emptyAllocClassScan (irChildren ir)
-    in combineAllocClassScan own children
+      own = ownAllocClassBits decls ir
+      children = foldl (\acc, child => bor acc (scanAllocClasses decls (fuel - 1) child)) 0 (irChildren ir)
+    in bor own children
 
 allocClassesOf : List IrTyDecl -> Ir -> List IrAllocClass
 allocClassesOf decls expr =
   let s = scanAllocClasses decls (64 + 8 * irSize expr) expr in
   append
-    ((if s.acsCtor then [IrAllocClassConstructor] else []) : List IrAllocClass)
+    ((if band s 1 /= 0 then [IrAllocClassConstructor] else []) : List IrAllocClass)
     (append
-      ((if s.acsClosure then [IrAllocClassClosureEnv] else []) : List IrAllocClass)
+      ((if band s 2 /= 0 then [IrAllocClassClosureEnv] else []) : List IrAllocClass)
       (append
-        ((if s.acsString then [IrAllocClassRuntimeString] else []) : List IrAllocClass)
-        ((if s.acsArray then [IrAllocClassRuntimeArray] else []) : List IrAllocClass)))
+        ((if band s 4 /= 0 then [IrAllocClassRuntimeString] else []) : List IrAllocClass)
+        ((if band s 8 /= 0 then [IrAllocClassRuntimeArray] else []) : List IrAllocClass)))
 
 isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
