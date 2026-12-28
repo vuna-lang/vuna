@@ -6,8 +6,10 @@
 -- `withBorrow` / `inout` 持有，回调内无法 move / freeze / 覆盖 owner。
 --
 -- 编译器把 `withBorrow` / `inout` 的 owner 块原地借给回调（不分配临时单元），
--- `Borrow.read` 不消费 owner 地物化只读副本，`BorrowMut.update` 与 `Mut.update` 一样擦除
--- 更新意图为原地写入。`Borrow` 契约只允许饱和直接调用；作为函数值、局部别名或高阶实参等
+-- `Borrow.read` 按 owner block 根描述符降级：word 根（标量 / 指针 / 纯枚举）只读复制一个字
+-- 不分配，其余布局物化只读副本（借用回调是纯的，聚合值没有可放置的活跃 region）；
+-- `BorrowMut.update` 与 `Mut.update`
+-- 一样擦除更新意图为原地写入。`Borrow` 契约只允许饱和直接调用；作为函数值、局部别名或高阶实参等
 -- 契约由编译器按 Common.Intrinsics 的元数据识别；非直接使用报 `TC_BorrowNonDirect`，
 -- 回调形态不合法报 `TC_BorrowCallbackShape`（无库级分配 / 读写回退实现）。
 -- 下面的定义体只为旧锚点保留同签名壳；编译器把它当契约声明并忽略其体，不进入运行时定义。
