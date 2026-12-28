@@ -114,10 +114,20 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   目的地分配只出现在定义体且调用点在作用域内；未分类的分配操作直接校验失败。native 代码生成
   只消费放置事实（构造子、record 更新、闭包环境与运行时构造；runtime-primitive 回退保持原
   生成路径），不在 codegen 重新决定分配。`vuna build --alloc-report` 复用同一规划 / 校验结果
-  输出确定性分配报告（按定义逐点列出类别、放置与回退原因，头部给出总点数和 GC 回退数），
-  不另建 profile / ledger 文件。零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback`
-  为 0 与稳态 0 GC 分配 / 0 回收（默认库顶层 CAF 等其他未覆盖路径仍保留显式回退原因）。
-  分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
+  输出确定性分配报告（按定义逐点列出类别、放置、回退原因与派生 `boundary=`，头部给出总点数、
+  GC 回退数、不同边界数与 `copy-sites`），不另建 profile / ledger 文件。`boundary=` 只从放置
+  事实派生：`scope:N` / `param:N` / `caller`（调用方活跃 region，原目的地分配）/
+  `escape:escapes-scope`（登记的逃逸边界，未来提升复制只允许发生在这里）/ `fallback:<reason>` /
+  `none`；当前规划器不发复制，`copy-sites` 恒 0，门禁锁死。region 生命周期读数走 native 运行时
+  诊断（`gcstart` / `gcend` 行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=`
+  单 fiber 高水位（跨 fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数），由
+  `bench/run.sh --obs` 汇总成 `native.region`；统计只在运行时 `.bss` 计数器上累加，不参与分配
+  决策、不进 codegen，也不计入 GC `live` 或内存预算。零 GC 长期循环夹具在门禁中同时检查夹具
+  路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸边界为 0、稳态 0 GC 分配 / 0 回收，以及
+  `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界；登记逃逸边界夹具（`scoped_escape`）静态
+  要求至少一个 `escape:escapes-scope` 且 `copy-sites=0`，动态要求无副本读数且 region 有界
+  （允许非零 GC 分配：逃逸值当前由 GC 堆兜底）（默认库顶层 CAF 等其他未覆盖路径仍保留显式
+  回退原因）。  分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
   最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
   作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
   下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
