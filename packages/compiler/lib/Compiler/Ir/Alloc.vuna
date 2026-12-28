@@ -809,6 +809,7 @@ indicesInRange arity (i :: rest) = i >= 0 && i < arity && indicesInRange arity r
 
 regionConstraintMatches : IrAllocResultSummary -> IrAllocRegionConstraint -> Bool
 regionConstraintMatches IrAllocResultConstructed IrAllocRegionCallerActive = True
+regionConstraintMatches IrAllocResultConstructed (IrAllocRegionParam i) = i >= 0
 regionConstraintMatches IrAllocResultNotConstructed IrAllocRegionNone = True
 regionConstraintMatches _ _ = False
 
@@ -1053,7 +1054,7 @@ planExpr fuel ctx ir =
                dest = ctx.pcAllow && not inScope && ctx.pcDest
                place =
                  if region then
-                   IrAllocRegion (scopeIdOf ctx.pcScope)
+                   IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
                  else if dest then
                    IrAllocDestination
                  else
@@ -1090,7 +1091,7 @@ rtAllocPlace ctx =
     region = ctx.pcAllow && inScope
     dest = ctx.pcAllow && not inScope && ctx.pcDest
   in if region then
-       (IrAllocRegion (scopeIdOf ctx.pcScope), True)
+       (IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope)), True)
      else if dest then
        (IrAllocDestination, True)
      else
@@ -1154,7 +1155,7 @@ planCtor fuel ctx family ctor tys args =
            dest = ctx.pcAllow && not inScope && ctx.pcDest
            place =
              if region then
-               IrAllocRegion (scopeIdOf ctx.pcScope)
+               IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
              else if dest then
                IrAllocDestination
              else

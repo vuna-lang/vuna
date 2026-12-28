@@ -97,6 +97,15 @@ deriving (Eq, Enumerate)
 irAllocFallbackTags : List IrAllocFallbackTag
 irAllocFallbackTags = allValues
 
+data IrRegionRefTag : Type where
+  IrRegionRefTagLocal : IrRegionRefTag
+  IrRegionRefTagParam : IrRegionRefTag
+  IrRegionRefTagCaller : IrRegionRefTag
+deriving (Eq, Enumerate)
+
+irRegionRefTags : List IrRegionRefTag
+irRegionRefTags = allValues
+
 data IrAllocResultTag : Type where
   IrAllocResultTagConstructed : IrAllocResultTag
   IrAllocResultTagNotConstructed : IrAllocResultTag
@@ -108,6 +117,7 @@ irAllocResultTags = allValues
 data IrAllocRegionConstraintTag : Type where
   IrAllocRegionConstraintTagNone : IrAllocRegionConstraintTag
   IrAllocRegionConstraintTagCallerActive : IrAllocRegionConstraintTag
+  IrAllocRegionConstraintTagParam : IrAllocRegionConstraintTag
 deriving (Eq, Enumerate)
 
 irAllocRegionConstraintTags : List IrAllocRegionConstraintTag
@@ -502,9 +512,33 @@ encAllocPlace fuel place acc =
   else
     case place of
       IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
-      IrAllocRegion sid => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (B.encInt sid acc)
+      IrAllocRegion ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (encRegionRef (fuel - 1) ref acc)
       IrAllocDestination => B.encTagAt irAllocPlaceTags IrAllocPlaceTagDestination acc
       IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
+
+encRegionRef : Int -> IrRegionRef -> List String -> List String
+encRegionRef fuel ref acc =
+  if fuel <= 0 then
+    acc
+  else
+    case ref of
+      IrRegionLocal sid => B.encTagAt irRegionRefTags IrRegionRefTagLocal (B.encInt sid acc)
+      IrRegionParam i => B.encTagAt irRegionRefTags IrRegionRefTagParam (B.encInt i acc)
+      IrRegionCaller => B.encTagAt irRegionRefTags IrRegionRefTagCaller acc
+
+decRegionRef : Int -> B.Cur -> Maybe (IrRegionRef, B.Cur)
+decRegionRef fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irRegionRefTags tag of
+        Nothing => Nothing
+        Just rtag =>
+          case rtag of
+            IrRegionRefTagLocal => B.thenPair (B.decInt (fuel - 1) c1) (\sid, c2 => Just (IrRegionLocal sid, c2))
+            IrRegionRefTagParam => B.thenPair (B.decInt (fuel - 1) c1) (\i, c2 => Just (IrRegionParam i, c2))
+            IrRegionRefTagCaller => Just (IrRegionCaller, c1))
 
 encAllocFallback : Int -> IrAllocFallbackReason -> List String -> List String
 encAllocFallback fuel reason acc =
@@ -601,7 +635,7 @@ decAllocPlace fuel c =
 decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur)
 decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
 decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
-  B.thenPair (B.decInt fuel c) (\sid, c1 => Just (IrAllocRegion sid, c1))
+  B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocRegion ref, c1))
 decAllocPlaceTag IrAllocPlaceTagDestination _ c = Just (IrAllocDestination, c)
 decAllocPlaceTag IrAllocPlaceTagGc fuel c =
   B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
@@ -656,6 +690,7 @@ encRegionConstraint fuel constraint acc =
     case constraint of
       IrAllocRegionNone => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagNone acc
       IrAllocRegionCallerActive => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagCallerActive acc
+      IrAllocRegionParam i => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagParam (B.encInt i acc)
 
 decRegionConstraint : Int -> B.Cur -> Maybe (IrAllocRegionConstraint, B.Cur)
 decRegionConstraint fuel c =
@@ -668,7 +703,8 @@ decRegionConstraint fuel c =
         Just rtag =>
           case rtag of
             IrAllocRegionConstraintTagNone => Just (IrAllocRegionNone, c1)
-            IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1))
+            IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1)
+            IrAllocRegionConstraintTagParam => B.thenPair (B.decInt (fuel - 1) c1) (\i, c2 => Just (IrAllocRegionParam i, c2)))
 
 encAllocClass : Int -> IrAllocClass -> List String -> List String
 encAllocClass fuel cls acc =
