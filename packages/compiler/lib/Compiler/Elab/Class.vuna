@@ -18,6 +18,7 @@ import Compiler.Elab.InstCoherence
 import Compiler.Elab.InstName
 import Compiler.Elab.Case
 import Compiler.Elab.Match
+import Compiler.Elab.Region
 import Compiler.Elab.Coverage
 import Compiler.Core.Row
 import Compiler.Core.Struct
@@ -1623,8 +1624,9 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
       ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      ecBody = addRegionTypeAssumptions ec dom
       expected2 = applyClosure (ecLangOf ec) clo v
-    in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
+    in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecBody pats body expected2 sp) (
         \p =>
           case p of
             (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
@@ -1640,8 +1642,13 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
       ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      ecP =
+        if isRegionDomValue (ecLangOf ec) dom then
+          ecPutRegionParamLevels ec (append (ecRegionParamLevelsOf ec) [lvl])
+        else
+          ec
       expected2 = applyClosure (ecLangOf ec) clo v
-    in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
+    in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecP pats body expected2 sp) (
         \p =>
           case p of
             (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
@@ -1746,7 +1753,7 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
       lvl = ctxDepth ctx
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue (ecLangOf ec) pname dom ctx
-      ecA = ctxRecordBinder pname binderSp ctx2 ec
+      ecA = addRegionTypeAssumptions (ctxRecordBinder pname binderSp ctx2 ec) dom
     in Check.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
           Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure (ecLangOf ec) clo v) sp) (
@@ -1767,8 +1774,22 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
 -- （标准模式矩阵：整列变量改名继续；有构造子则用该位置名作 scrutinee，同构造子的子模式递归，
 -- 变量/通配汇成兜底）。产物是纯 lambda + case，交给既有精化路径，覆盖/索引/擦除全自动。
 elabFunDefIn : List (String, Term) -> Ctx -> Ec -> List (List Pat, Expr) -> Value -> Span -> Check (Term, Ec)
-elabFunDefIn globals ctx0 ec [] expected sp = tcErr0 sp FunctionNoClauses
-elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
+elabFunDefIn globals ctx0 ec clauses expected sp =
+  let
+    oldScopes = ecRegionScopesOf ec
+    oldParams = ecRegionParamLevelsOf ec
+    oldAssumptions = ecRegionAssumptionsOf ec
+    ec0 = ecPutRegionParamLevels ec []
+  in Check.bind (elabFunDefInGo globals ctx0 ec0 clauses expected sp) (
+      \p =>
+        case p of
+          (term, ec1) =>
+            OkC (term, ecPutRegionScopes (ecPutRegionParamLevels (ecPutRegionAssumptions ec1 oldAssumptions) oldParams) oldScopes)
+    )
+
+elabFunDefInGo : List (String, Term) -> Ctx -> Ec -> List (List Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+elabFunDefInGo globals ctx0 ec [] expected sp = tcErr0 sp FunctionNoClauses
+elabFunDefInGo globals ctx0 ec [(pats, body)] expected sp =
   let
     keepDirect = ecIsDirect ec
     keepRows = ecDirectRowsOf ec
@@ -1806,7 +1827,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
         Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
       else
         elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
-elabFunDefIn globals ctx0 ec clauses expected sp =
+elabFunDefInGo globals ctx0 ec clauses expected sp =
   elabFunDefMulti globals ctx0 ec clauses expected sp
 
 isUnitTypeValue : Ec -> Value -> Bool

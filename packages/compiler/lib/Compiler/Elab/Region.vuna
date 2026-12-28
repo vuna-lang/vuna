@@ -1,0 +1,169 @@
+-- Compiler.Elab.Region：词法 region outlives 方向检查。
+--
+-- 规则唯一来源（docs/architecture.md「region 与生命周期」）：
+--   * 外层 region outlives 内层 region；同层 region 相等；兄弟 region（不同 region 参数）
+--     不可比较，除非签名参数类型的嵌套关系给出 outlives 假设。
+--   * 值的 home region 从值类型里的 region 索引派生：嵌套类型 `Family s (Family t a)`
+--     要求 `t` outlives `s`（内层值比容器活得久）。
+--   * 函数 region 参数对函数体内的任意新鲜作用域 region 都 outlives；作用域 region 之间按
+--     词法嵌套顺序（level 小的是外层）。
+--
+-- 本模块只消费 `Ec` 上维护的 region 状态（`checkLamFuelGoPi` / `Class.bind*` / `elabFunDefIn`
+-- 维护作用域、参数与假设），不在消费点重建猜测。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.Loc
+import Compiler.Common.ErrorCatalog
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Elab.Types
+
+-- | 活跃作用域 region 的 level 是否在列表里。
+regionLevelMember : Int -> List Int -> Bool
+regionLevelMember _ [] = False
+regionLevelMember lvl (x :: rest) =
+  if lvl == x then True else regionLevelMember lvl rest
+
+-- | outlives 关系：`outer` 是否 outlive `inner`（同 region 视为 outlive 自己）。
+export regionLevelOutlives : Ec -> Int -> Int -> Bool
+regionLevelOutlives ec outer inner =
+  if outer == inner then
+    True
+  else
+    let
+      scopes = ecRegionScopesOf ec
+      params = ecRegionParamLevelsOf ec
+      outerScope = regionLevelMember outer scopes
+      innerScope = regionLevelMember inner scopes
+      outerParam = regionLevelMember outer params
+      innerParam = regionLevelMember inner params
+    in if outerScope then
+         if innerScope then outer < inner else False
+       else if outerParam then
+         if innerScope then True
+         else if innerParam then regionAssumptionMember (outer, inner) (ecRegionAssumptionsOf ec)
+         else False
+       else False
+
+regionAssumptionMember : (Int, Int) -> List (Int, Int) -> Bool
+regionAssumptionMember _ [] = False
+regionAssumptionMember p (q :: rest) =
+  if firstOf p == firstOf q && secondOf p == secondOf q then True else regionAssumptionMember p rest
+
+-- ---------------------------------------------------------------
+-- 类型里的 region 引用与嵌套 outlives 事实
+-- ---------------------------------------------------------------
+-- 引用用 `(level, 展示名)` 表示；遇到解不了的元变量 / 复合索引项直接跳过（保守）。
+resolveRegionRefValue : Value -> Maybe (Int, String)
+resolveRegionRefValue v =
+  case v of
+    VNeutral (NVar name lvl []) => Just (lvl, name)
+    _ => Nothing
+
+nthSpineValueE : Int -> List (Value, Rig) -> Maybe Value
+nthSpineValueE _ [] = Nothing
+nthSpineValueE n ((v, _) :: rest) =
+  if n == 0 then Just v else nthSpineValueE (n - 1) rest
+
+regionPositionRefsE : List Int -> List (Value, Rig) -> List (Int, String)
+regionPositionRefsE [] _ = []
+regionPositionRefsE (p :: ps) sp =
+  let rest = regionPositionRefsE ps sp
+  in case nthSpineValueE p sp of
+       Just arg =>
+         case resolveRegionRefValue arg of
+           Just ref => consRefE ref rest
+           Nothing => rest
+       Nothing => rest
+
+consRefE : (Int, String) -> List (Int, String) -> List (Int, String)
+consRefE r rest = r :: rest
+
+concatMapRefsE : (a -> List (Int, String)) -> List a -> List (Int, String)
+concatMapRefsE _ [] = []
+concatMapRefsE f (x :: rest) = append (f x) (concatMapRefsE f rest)
+
+insertRefE : (Int, String) -> List (Int, String) -> List (Int, String)
+insertRefE r [] = [r]
+insertRefE r (x :: rest) =
+  if firstOf r == firstOf x then
+    x :: rest
+  else
+    x :: insertRefE r rest
+
+dedupRefsE : List (Int, String) -> List (Int, String)
+dedupRefsE xs = foldl (\acc, x => insertRefE x acc) [] xs
+
+-- | 类型值里的 region 引用与嵌套 outlives：`(refs, pairs)`，每个 pair `(内层, 外层)`
+-- 表示「内层 outlives 外层」的要求。
+export typeRegionFacts : Ec -> Int -> Value -> (List (Int, String), List ((Int, String), (Int, String)))
+typeRegionFacts ec fuel v =
+  if fuel <= 0 then
+    ([], [])
+  else
+    case forceVal ec v of
+      VNeutral (NGlobal fam sp) =>
+        let
+          positions = ecRegionPositionsOf ec fam
+          heads = regionPositionRefsE positions sp
+          childFacts = typeRegionFactsSpine ec (fuel - 1) sp
+          children = firstOf childFacts
+          nested = append (headChildPairs heads children) (secondOf childFacts)
+        in (dedupRefsE (append heads children), nested)
+      _ => ([], [])
+
+typeRegionFactsSpine : Ec -> Int -> List (Value, Rig) -> (List (Int, String), List ((Int, String), (Int, String)))
+typeRegionFactsSpine _ _ [] = ([], [])
+typeRegionFactsSpine ec fuel ((v, _) :: rest) =
+  let
+    f = typeRegionFacts ec fuel v
+    rf = typeRegionFactsSpine ec fuel rest
+  in (append (firstOf f) (firstOf rf), append (secondOf f) (secondOf rf))
+
+headChildPairs : List (Int, String) -> List (Int, String) -> List ((Int, String), (Int, String))
+headChildPairs [] _ = []
+headChildPairs (h :: rest) children = append (pairChildren children h) (headChildPairs rest children)
+
+pairChildren : List (Int, String) -> (Int, String) -> List ((Int, String), (Int, String))
+pairChildren [] _ = []
+pairChildren (c :: rest) h = (c, h) :: pairChildren rest h
+
+-- ---------------------------------------------------------------
+-- 假设登记与检查
+-- ---------------------------------------------------------------
+-- | 从参数类型抽取 outlives 假设 `(外层, 内层)`（参数类型有效意味着调用方已满足这些关系）。
+export typeRegionAssumptions : Ec -> Value -> List (Int, Int)
+typeRegionAssumptions ec v =
+  let f = typeRegionFacts ec 128 v
+  in dedupAssumptions (foldl (\acc, p => (firstOf (firstOf p), firstOf (secondOf p)) :: acc) [] (secondOf f))
+
+dedupAssumptions : List (Int, Int) -> List (Int, Int)
+dedupAssumptions xs = foldl dedupAssumptionStep [] xs
+
+dedupAssumptionStep : List (Int, Int) -> (Int, Int) -> List (Int, Int)
+dedupAssumptionStep acc p =
+  if regionAssumptionMember p acc then acc else p :: acc
+
+export addRegionTypeAssumptions : Ec -> Value -> Ec
+addRegionTypeAssumptions ec v =
+  foldl (\e, p => ecAddRegionAssumption e p) ec (typeRegionAssumptions ec v)
+
+-- | 校验一个类型值里的全部嵌套 region outlives 要求；违反时给稳定诊断 `TC_RegionOutlives`。
+export validateRegionType : Ec -> Span -> Value -> Check Int
+validateRegionType ec sp v = validatePairs ec sp (secondOf (typeRegionFacts ec 128 v))
+
+validatePairs : Ec -> Span -> List ((Int, String), (Int, String)) -> Check Int
+validatePairs _ _ [] = OkC 0
+validatePairs ec sp (p :: rest) =
+  let
+    inner = firstOf p
+    outer = secondOf p
+    innerLvl = firstOf inner
+    outerLvl = firstOf outer
+    innerName = secondOf inner
+    outerName = secondOf outer
+  in if regionLevelOutlives ec innerLvl outerLvl then
+       validatePairs ec sp rest
+     else
+       tcErr2 sp (RegionOutlives innerName outerName) innerName outerName

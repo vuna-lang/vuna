@@ -865,6 +865,10 @@ dtEvalExprInInfoCore ln prog expr =
             []
             []
             ln
+            (regionFamilyTblOfDatas ln datas)
+            []
+            []
+            []
       in Compiler.Common.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
