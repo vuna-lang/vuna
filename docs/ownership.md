@@ -26,7 +26,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   目标生命周期由 GC/region 管理。公开入口 `Base.Container.Ref`（`new` / `get`，构造子不导出）。
 - `Borrow` / `BorrowMut s a`（`s : Region`）：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
   `withBorrow` / `inout` 消费一次 `Mut a` owner 并绑定新鲜作用域 `s`，回调返回 `Borrowed a b`
-  归还 owner；`Borrow.read` 读出只读副本而不消费 owner（word 根只读字、不分配），
+  归还 owner；`Borrow.read` 读出只读副本而不消费 owner（word 根只读字、不分配；仅被
+  word 字段投影消费的聚合读取按 inline 偏移直读，不构造中间值），
   `BorrowMut.update` 擦除更新意图为
   原地写入并返回同一视图。视图底层是专用内部标记 `_BorrowView a`（IR 为 `IrTyBorrowView a`），
   指向 owner block 指针，与 `STRef` / `Ref` 使用的 `@vuna@Cell a` 单槽单元表示分开（不分配
@@ -53,8 +54,10 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - 不走 GC 回收：`Mut` 外壳、内联数组缓冲区、arena、借用视图、修改意图、flat 无指针值；
   由栈/region/owned heap 与 drop/free 管理。新编译器把 `withBorrow` / `inout` 的 owner block
   原地借给回调（不分配临时单元），`Borrow.read` 按 owner block 的根描述符降级：word 根
-  （标量 / 指针 / 纯枚举）只读复制一个字、不分配，其余布局仍物化成 boxed 值（不释放 owner，
-  借用回调是纯的、没有可放置的活跃 region），并由分配审计登记为 `borrow-materialize` 类别；
+  （标量 / 指针 / 纯枚举）只读复制一个字、不分配，仅被 word 字段投影消费的 record 聚合
+  按 inline 偏移直读、不物化；其余整值/非投影/带 payload sum 布局仍物化成 boxed 值
+  （不释放 owner，借用回调是纯的、没有可放置的活跃 region），并由分配审计登记为
+  `borrow-materialize` 类别；
   `BorrowMut.update` 复用原地写入降级；容器元素借用用
   `dyn_elem_load` 载入临时 owned block、`inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用
   以 `mut_discard` 释放。借用契约只允许

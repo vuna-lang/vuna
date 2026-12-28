@@ -3,9 +3,9 @@ import Base.Container.Borrow as Borrow
 import Base.Container.MutArray as MutArray
 import Base.Effect.St
 
--- 长循环里反复读取同一个借用视图：标量与容器元素都按 owned block 根描述符走字读，
--- 稳态不产生 GC 分配。聚合（record / 带 payload sum）布局仍按显式 `borrow-materialize`
--- 边界物化，不出现在这条夹具的路径上。
+-- 长循环里反复读取同一个借用视图：标量、容器元素与 record 字段投影都按 owned block
+-- inline 布局事实走字读，稳态不产生 GC 分配。整值交出的聚合（record 逃逸 / 带 payload
+-- sum）仍按显式 `borrow-materialize` 边界物化，不出现在这条夹具的路径上。
 
 readScalarLoop : {s : Region} -> Borrow.Borrow s Int -> Int -> Int -> Int
 readScalarLoop b n acc =
@@ -50,6 +50,21 @@ scopedPart =
       p = mkPair 2 3
     in consumePair p)
 
+readPairLoop : {s : Region} -> Borrow.Borrow s Pair -> Int -> Int -> Int
+readPairLoop b n acc =
+  if n <= 0 then
+    acc
+  else
+    let p = Borrow.read b
+    in readPairLoop b (n - 1) (acc + p.a + p.b)
+
+pairPart : Int
+pairPart =
+  withSTPure (\_ =>
+    let
+      xs = MutArray.new 2 (Pair { a = 2, b = 3 }) ()
+    in MutArray.withBorrowAt xs 0 (\b => readPairLoop b 20000 0))
+
 scalarPart : Int
 scalarPart =
   MutArray.withMutArrayPure 2 3 (\xs =>
@@ -63,4 +78,4 @@ elemPart =
     in readElemLoop xs 20000 0)
 
 main : Int
-main = scopedPart + scalarPart + elemPart
+main = scopedPart + pairPart + scalarPart + elemPart
