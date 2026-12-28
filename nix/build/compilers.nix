@@ -8,7 +8,6 @@
   source,
   builders,
   artifacts,
-  libs,
   anchor,
   # 项目资源预算的环境导出（`nix/lib/budgets.nix` 的 env）。
   budgetEnv ? "",
@@ -22,24 +21,24 @@ let
     preludeSrc
     testSrc
     ;
-  vunaSrcDeps = graph.closure.vuna;
+  # 编译器源码和三个默认库都从当前仓库源码编译；构建目录带根 manifest，
+  # 通过 workspace override 解析当前默认包而不是上一跳随包携带的源码。
+  workspaceSrcDeps = graph.dirs;
   inherit (artifacts) installVersionModule;
 
-  vunaLib = libs.libPkgs.vuna;
   compiler = anchor.pkg;
 
   # 当前源码 built 的 native 统一二进制（开发 / 门禁口径，也在自举链之外）。
   vunaNativeBuild = ''
     mkdir -p "$out/bin"
-    cp -r ${srcFor "native" vunaSrcDeps}/packages packages
+    cp -r ${srcFor "native" workspaceSrcDeps}/packages packages
+    cp ${srcFor "native" workspaceSrcDeps}/vuna.toml vuna.toml
     chmod -R u+w packages
     ${installVersionModule}
     ${budgetEnv}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
     export VUNA_ELAB_FULL=1
     mkdir -p "$VUNA_PKG_STATE"
-    cp -a --reflink=auto --no-preserve=mode ${vunaLib}/store/. "$VUNA_PKG_STATE/"
-    chmod -R u+w "$VUNA_PKG_STATE"
     vuna=${compiler}/bin/vuna
     "$vuna" build --out "$TMPDIR/native" packages/vuna
     bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
@@ -95,7 +94,8 @@ let
       strip = false;
       nativeBuildInputs = [ pkgs.time ];
       build = ''
-        cp -r ${srcFor "native" vunaSrcDeps}/packages packages
+        cp -r ${srcFor "native" workspaceSrcDeps}/packages packages
+        cp ${srcFor "native" workspaceSrcDeps}/vuna.toml vuna.toml
         chmod -R u+w packages
         ${installVersionModule}
         mkdir -p "$out/bin" "$out/lib/vuna" "$TMPDIR/state"
