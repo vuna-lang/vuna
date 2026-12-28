@@ -1816,7 +1816,7 @@ floatTreeLeafApp st (x :: rest) sym a =
     case atomToReg st Rax a of
       -- `abs` 对可证非负的操作数是恒等（`intToFloat` 的非负性来自守卫区间）：
       -- 整条省掉，`sqrt (abs (intToFloat n))` 只剩一次 `cvtsi2sd`。
-      Just load => Just (x, append load [(IOp (IXmmFromInt x Rax))], rest)
+      Just load => Just (x, append load (xmmFromInt x Rax), rest)
       Nothing => Nothing
   else
     Nothing
@@ -1952,7 +1952,7 @@ floatInline st sym args =
     case args of
       [a] =>
         case atomToReg st Rax a of
-          Just la => Just (catInstrs [allocLeafToR10, la, [(IOp (IXmmFromInt 0 Rax)), (IOp (IXmmStore (OpMem (PtrRef PR10 0)) 0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
+          Just la => Just (catInstrs [allocLeafToR10, la, append (xmmFromInt 0 Rax) [(IOp (IXmmStore (OpMem (PtrRef PR10 0)) 0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
           Nothing => Nothing
       _ => Nothing
   else if sym == "intFromFloat" then
@@ -1980,6 +1980,11 @@ catInstrs xs = concatMap (\x => x) xs
 allocLeafToR10 : List Instr
 allocLeafToR10 =
   [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMov (OpReg R10) (OpReg Rax)))]
+
+-- | `Int -> double`：先清零目标 xmm 再 `cvtsi2sd`。SSE2 `cvtsi2sd` 只写低 64 位、
+--   保留高 64 位，目标寄存器上一轮若被别处写过会形成假依赖（紧循环里把整条浮点链串行化）。
+xmmFromInt : Int -> Reg -> List Instr
+xmmFromInt x r = [(IOp (IXmmMaskBin "pxor" x x)), (IOp (IXmmFromInt x r))]
 
 -- ---------------------------------------------------------------
 -- 有符号常量除法：归一化被除数可以省掉 `shl` 回罩

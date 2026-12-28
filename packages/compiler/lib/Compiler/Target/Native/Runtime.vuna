@@ -589,7 +589,11 @@ floatBox =
   ]
 
 floatFromIntFn : NativeFunc
-floatFromIntFn = rtFunc "float_from_int" 0 (append [(IOp (IXmmFromInt 0 Rdi))] floatBox)
+floatFromIntFn =
+  rtFunc
+    "float_from_int"
+    0
+    (append [(IOp (IXmmMaskBin "pxor" 0 0)), (IOp (IXmmFromInt 0 Rdi))] floatBox)
 
 intFromFloatFn : NativeFunc
 intFromFloatFn = rtFunc "int_from_float" 0 [(IOp (IXmmLoad 0 (OpMem (PtrRef PRdi 0)))), (IOp (IXmmToInt Rax 0))]
