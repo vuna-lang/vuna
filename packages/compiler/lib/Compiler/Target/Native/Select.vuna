@@ -280,7 +280,8 @@ scalarInstrs ScalarStructGetAt a b =
 export data DivPlan(..) : Type where
   -- | `d = 2^k`：符号修正移位 `(x + (x >> 63 & (d-1))) >> k`（向零截断）。
   DivShift : Int -> DivPlan
-  -- | 其它常量：有符号 magic 乘法 + 算术右移 + 符号修正（`d`、magic、shift）。
+  -- | 其它常量：有符号 magic 乘法 + 算术右移 + 符号修正（`d`、带符号 magic、shift）。
+  --   magic 为负表示 `M >= 2^63`：先 `high(x*m) + x` 还原 `high(x*M)` 再移位。
   DivMagic : Int -> Int -> Int -> DivPlan
   -- | magic 不可用时回退 `cqo` + `idiv`（除数装进 scratch 寄存器）。
   DivIdiv : Int -> DivPlan
@@ -303,13 +304,13 @@ divPlanOf d =
           Just p => Just $ DivMagic d (firstOf p) $ secondOf p
           Nothing => Just (DivIdiv d)
 
--- | 有符号常量除法的 magic：返回 `(M, s)`，序列是
---   `q = ((x * M) >> 64) >> s; q -= (x >> 63)`（向零截断）。
---   `M = ceil(2^(64+s)/d)`；挑最大的 s 使 M 落在 `Int` 正区间内。
---   d < 5 时 M 过大，返回 Nothing（回退 idiv）。
+-- | 有符号常量除法的 magic：返回带符号 64 位 `m` 与 `s`，序列是
+--   `q = ((x * m) >> 64 [+ x if m < 0]) >> s; q -= (x >> 63)`（向零截断）。
+--   `M = ceil(2^(64+s)/d)`，`m = M`（M < 2^63）或 `M - 2^64`（M >= 2^63）。
+--   优先小 magic（不需 `+ x`）；没有时取大 magic，覆盖 3/7/1000003 等除数。
 signedMagicOf : Int -> Maybe (Int, Int)
 signedMagicOf d =
-  if d < 5 then
+  if d <= 0 then
     Nothing
   else
     let
@@ -322,28 +323,35 @@ signedMagicOf d =
       rem0 = r1 + 4
       q64 = if rem0 >= d then 4 * q0 + q1 + 1 else 4 * q0 + q1
       rem64 = if rem0 >= d then rem0 - d else rem0
-    in pickMagicShift 32 0 1 q64 rem64 d Nothing
+    in pickMagicShift 32 0 1 q64 rem64 d Nothing Nothing
 
--- | 从 s = 0 往上试，保留最后一个 M 仍落在 `Int` 正区间内的 s。
---   正确性条件按被除数全域 `|x| <= 2^63` 收紧为 `err < 2^(s+1)`（旧的 4 倍界只覆盖
---   `|x| <= 2^62`）。
-pickMagicShift : Int -> Int -> Int -> Int -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int)
-pickMagicShift fuel s p2 q64 rem d best =
+-- | 从 s = 0 往上试。正确性条件按被除数全域 `|x| <= 2^63` 收紧为 `err < 2^(s+1)`。
+--   `M` 允许到 `2^64-1`（有符号表示落在负区间）；`maxM` 是 `floor((2^64-1)/2^s)`。
+--   同时记住小/大 magic 候选，最终优先小 magic（少一条 `+ x`）。
+pickMagicShift : Int -> Int -> Int -> Int -> Int -> Int -> Maybe (Int, Int) -> Maybe (Int, Int) -> Maybe (Int, Int)
+pickMagicShift fuel s p2 q64 rem d bestSmall bestBig =
   if fuel <= 0 then
-    best
-  else if q64 > nativeMaxInt / p2 || rem > nativeMaxInt / p2 then
-    best
+    bestMagic bestSmall bestBig
   else
     let
-      num = rem * p2
-      m = q64 * p2 + ceilDiv num d
-    in if m > nativeMaxInt then
-      best
-    else
-      let
-        rA = num - (num / d) * d
-        err = if rA == 0 then 0 else d - rA
-      in if err < 2 * p2 then pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d (Just (m, s)) else pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d best
+      maxM = if s == 0 then 0 - 1 else (nativeMaxInt / p2) * 2 + 1
+    in if s /= 0 && q64 > maxM then
+         bestMagic bestSmall bestBig
+       else
+         let
+           num = rem * p2
+           m = q64 * p2 + ceilDiv num d
+           rA = num - (num / d) * d
+           err = if rA == 0 then 0 else d - rA
+           bestSmall2 = if err < 2 * p2 && m >= 0 then Just (m, s) else bestSmall
+           bestBig2 = if err < 2 * p2 && m < 0 then Just (m, s) else bestBig
+         in pickMagicShift (fuel - 1) (s + 1) (2 * p2) q64 rem d bestSmall2 bestBig2
+
+bestMagic : Maybe (Int, Int) -> Maybe (Int, Int) -> Maybe (Int, Int)
+bestMagic small big =
+  case small of
+    Just _ => small
+    Nothing => big
 
 ceilDiv : Int -> Int -> Int
 ceilDiv a d =
