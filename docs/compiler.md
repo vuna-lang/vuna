@@ -81,8 +81,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   record / sum 在边界物化一次。`MutArray` / `MutDynArray` / `Arena` 的分配点在 Lowering 按
   元素 flat 布局生成数组数据块描述符（`block_kind=1`，带 stride 与元素 pointer map）并分配
   owned 缓冲区；缓冲区的扩容搬移、元素读写/物化与作用域释放由 native 运行时实现。
-  `Borrow` / 容器元素借用契约只允许饱和直接调用；非直接使用由 Elab 报
-  `TC_BorrowNonDirect`，Lowering 只处理直接契约调用，不保留 `@vuna@Cell` 回退路径。
+  `Borrow` / 容器元素借用契约的单一元数据表（规范身份、展示名、运行时 arity、直接调用策略、
+  回调形态与 lowering 策略）在 `Common.Intrinsics`，Elab 与 Lowering 共同读取；非直接使用报
+  `TC_BorrowNonDirect`，非法回调形态报 `TC_BorrowCallbackShape`，Lowering 只处理直接契约调用，
+  不保留 `@vuna@Cell` 回退路径。
   Lowering 在程序级环境里用 `Ref` 缓存一次构建的 `Ir.Layout` 声明表，供每个 `Mut` / 借用 /
   容器布局调用复用。
 - **分配规划**：普通 record / data / list 构造子分配在 native 优化之后、代码生成之前由共享
