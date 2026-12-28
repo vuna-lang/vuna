@@ -7863,8 +7863,11 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
               let
                 liveSet = NameSet.fromFoldable liveFinal
               in filter (\f => NameSet.member (nativeFuncLabelOf f) liveSet) baseFuncs
-            moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
-            moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
+            -- 已提前渲染成 `.s` 文本的模块不再需要最终渲染保留字面量池；
+            -- 只留 `Main` / `runtime` 等仍需现场渲染的模块池。
+            renderedKeys = NameSet.fromFoldable (map firstOf (filter (\q => not (secondOf q == "")) cachedTexts))
+            moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) (filter (\p => not (NameSet.member (firstOf p) renderedKeys)) pools)
+            moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) (filter (\p => not (NameSet.member (firstOf p) renderedKeys)) fpools)
             -- 需求集合与保留集合只差 `start` 的引用（init_*）；入口 init 自己
             -- 碰 scratch 时这里会先炸，不会漏映射后带病出产物。
             drift = funcsScratchAccess keptFuncs /= needs.inScratch

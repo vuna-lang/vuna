@@ -612,9 +612,9 @@ export record NativeUnitWrite(..) where
 
 -- | 一个 native 程序（渲染前的结构）。
 --   `npFuncs` 的顺序固定：runtime 函数 → 用户函数（按生成顺序）→ `_start`；
---   `npModuleLits` / `npModuleFloats` 是每个模块自己的字符串 / 浮点字面量池
+--   `npModuleLits` / `npModuleFloats` 是仍需现场渲染的模块自己的字符串 / 浮点字面量池
 --   （`.Llit_<n>` / `.Lflt_<n>` 是文件局部标签，所以池按模块切分，新增字面量不会
---   重编号其它模块）。
+--   重编号其它模块）；已提前渲染成文本的模块不再重复保留池数据。
 --   `npCachedModuleTexts` 是缓存命中或本次提前渲染的模块 `.s` 原文（渲染时直接使用，不再按
 --   funcs 生成）；这些模块与 `npFuncs` 严格不相交——发射后阶段（`Native.Passes`）只作用于
 --   仍留在 `npFuncs` 的函数，`Verify.verifyCacheShape` 守这条边界。`npUnitWrites` 是本次
