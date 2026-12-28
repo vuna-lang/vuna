@@ -6,23 +6,33 @@
 ## 门禁
 
 ```console
-# 本地：stage0 检查全仓
+# 本地：stage0 检查全仓（分钟级）
 scripts/gate.sh local
 
-# PR 的 stage0 测试（CI 同样执行）
-scripts/gate.sh stage0-test
-
-# PR：stage0 检查 + stage0 测试 + stage0 → stage1 → stage2 构建 + stage2 检查
+# 本地完整 PR 门禁（约 10 分钟；等价 CI 的 stage2 链路）
 scripts/gate.sh pr
 
-# 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过
+# 单阶段动作（CI 同样执行）
+scripts/gate.sh stage0-check
+scripts/gate.sh stage0-test
+scripts/gate.sh build-chain DIR
+scripts/gate.sh stage2-check DIR
+scripts/gate.sh stage2-test DIR
+scripts/gate.sh alloc DIR
+scripts/gate.sh build-perf DIR
+
+# 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查 + 零 GC 门禁
 scripts/release/bootstrap.sh bootstrap
 ```
 
-- 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。阶段检查同时跑
-  零 GC 长期循环夹具门禁（`scripts/ci/check-alloc.sh`）：夹具路径静态 `GcFallback` 为 0
-  （编译器带分配报告入口时）与稳态 0 GC 分配 / 0 回收；旧锚点兼容分支见
-  [TODO.md](../TODO.md)。
+- 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
+- 零 GC 长期循环夹具门禁（`scripts/ci/check-alloc.sh`）是独立阶段，只在 stage2 上跑一次：
+  夹具路径静态 `GcFallback` 为 0 与稳态 0 GC 分配 / 0 回收；锚点不跑（它用的是随包发布的
+  库，测不到本次改动）。
+- 构建性能回退：`build-chain` 在同一次运行里记录 stage1（上一版 release 编译器编译当前源码）
+  与 stage2（本版编译器编译同一份源码）的墙钟 / CPU / 峰值 RSS，比值 `stage2 / stage1`
+  超过 1.20（墙钟或峰值 RSS）硬失败，超过 1.10 警告；Cachix 命中、没有同机对照时跳过对比。
+  源码规模和机器快慢被比值抵消，所以这条就是「相对上一版」的构建回退门槛。
 - 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物
   由 release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
@@ -38,10 +48,12 @@ scripts/release/bootstrap.sh bootstrap
 1. 在副 worktree 内从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交（主工作区只读）。
 2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），
    不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
-3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与 `verify / stage2`
-   并行执行：stage0 检查全仓，stage0-test 用 stage0 跑 `test --all`，stage2 经
-   stage0→stage1→stage2 构建并用 stage2 检查全仓（`verify / gate` 聚合三者结果），并把
-   stage1 / stage2 推送到 Cachix，发版时直接复用缓存。
+3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与
+   `verify / build-chain` 从第 0 秒并行：stage0 检查全仓，stage0-test 用 stage0 跑
+   `test --all`，build-chain 经 stage0→stage1→stage2 构建并对比两跳的构建耗时 / 峰值 RSS，
+   同时把 stage1 / stage2 推送到 Cachix。`verify / stage2-check`、`verify / stage2-test` 与
+   `verify / alloc` 在构建完成后并行：用 stage2 检查全仓、跑测试语料与零 GC 门禁。
+   `verify / gate` 聚合全部结果（含构建性能判定），分支规则集只需要这一个必需检查。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
    issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或
    `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
@@ -54,8 +66,8 @@ scripts/release/bootstrap.sh bootstrap
 
 1. 发版前把 `vuna.toml` 的 `[workspace] version` 前进到新版本，PR 过门禁并合入 `main`。
 2. 在 `main` 上手动触发 `release.yml`：读取版本与构建版本，运行
-   `scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3 且 stage2
-   检查源码通过），`scripts/release/package.sh` 打包二进制、`scripts/release/package-source.sh`
+   `scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3，stage2
+   检查源码通过并跑零 GC 门禁），`scripts/release/package.sh` 打包二进制、`scripts/release/package-source.sh`
    从发布提交导出源码归档，并创建 tag / Release。带 `-` 的版本标为 prerelease；Release 已存在时
    跳过构建。
 3. 发布成功后同一 workflow 的 `anchor` job 用组织级 `AUTOMERGE_TOKEN`（有 `main-pr-flow`

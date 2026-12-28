@@ -1,8 +1,15 @@
 name: verify
 
-# PR 门禁：stage0 检查当前源码与 stage0 跑包内测试；同时经 stage0 → stage1 → stage2 构建，用
-# stage2 检查当前源码（覆盖 stage1 构建 stage2 时的 native 问题）。三者互不依赖，拆成独立 job
-# 并行；最后的 gate 聚合结果，保留分支规则集的必需检查上下文 `verify / gate`。
+# PR 门禁：
+#   stage0       用锚点检查当前源码全仓
+#   stage0-test  用锚点跑包内测试
+#   build-chain  stage0 → stage1 → stage2，记录两跳的构建耗时 / 峰值 RSS 并对比，
+#                把 stage1 / stage2 推送到 Cachix
+#   stage2-check 用 stage2 检查当前源码（覆盖 stage1 构建 stage2 的 native 问题）
+#   stage2-test  用 stage2 跑包内测试（真正要发布的二进制跑测试语料）
+#   alloc        用 stage2 跑零 GC / 分配回退门禁
+# 前三类互不依赖；stage2-check / stage2-test / alloc 在构建完成后并行。最后的 gate 聚合
+# 结果并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -20,65 +27,122 @@ jobs:
   stage0:
     name: verify / stage0
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
       - name: stage0 check
-        run: sh scripts/gate.sh stage0
+        run: sh scripts/gate.sh stage0-check
 
   stage0_test:
     name: verify / stage0-test
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
       - name: stage0 test
         run: sh scripts/gate.sh stage0-test
 
-  stage2:
-    name: verify / stage2
+  build_chain:
+    name: verify / build-chain
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      stage1: ${{ steps.chain.outputs.stage1 }}
+      stage2: ${{ steps.chain.outputs.stage2 }}
+      perf: ${{ steps.perf.outcome }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
         with:
-          # 同仓库 PR 与 merge_group 都能写 Cachix；fork PR 无 token，只读缓存。
+          # 同仓库 PR 与 merge_group 都能写 Cachix；fork PR 无 token，只读缓存
+          # （下游 job 会各自重编 stage2，结果正确但更慢）。
           push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Build stage2
-        id: build
+      - name: Build stage1 → stage2
+        id: chain
         run: |
-          path=$(sh scripts/gate.sh stage2-build)
-          echo "path=$path" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/chain"
+          sh scripts/gate.sh build-chain "$RUNNER_TEMP/chain" >> "$GITHUB_OUTPUT"
       - name: Cachix push
         if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
-          paths="$(sh scripts/gate.sh stage1-build) ${{ steps.build.outputs.path }} $(nix build --no-link --print-out-paths .#src-vuna-version-module)"
-          # shellcheck disable=SC2086
-          cachix push vuna-lang $paths
+          cachix push vuna-lang "${{ steps.chain.outputs.stage1 }}" "${{ steps.chain.outputs.stage2 }}" \
+            "$(nix build --no-link --print-out-paths .#src-vuna-version-module)"
+      # 结果由 gate 统一判定：性能回退不吞掉 check / test / alloc 的信号。
+      - name: Build perf
+        id: perf
+        continue-on-error: true
+        run: sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain"
+
+  stage2_check:
+    name: verify / stage2-check
+    runs-on: ubuntu-latest
+    needs: build_chain
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - name: resolve stage2
+        id: chain
+        run: echo "path=$(sh scripts/gate.sh stage2-path)" >> "$GITHUB_OUTPUT"
       - name: stage2 check
-        run: sh scripts/gate.sh stage2-check "${{ steps.build.outputs.path }}"
+        run: sh scripts/gate.sh stage2-check "${{ steps.chain.outputs.path }}"
+
+  stage2_test:
+    name: verify / stage2-test
+    runs-on: ubuntu-latest
+    needs: build_chain
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - name: resolve stage2
+        id: chain
+        run: echo "path=$(sh scripts/gate.sh stage2-path)" >> "$GITHUB_OUTPUT"
+      - name: stage2 test
+        run: sh scripts/gate.sh stage2-test "${{ steps.chain.outputs.path }}"
+
+  alloc:
+    name: verify / alloc
+    runs-on: ubuntu-latest
+    needs: build_chain
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - name: resolve stage2
+        id: chain
+        run: echo "path=$(sh scripts/gate.sh stage2-path)" >> "$GITHUB_OUTPUT"
+      - name: alloc gate
+        run: sh scripts/gate.sh alloc "${{ steps.chain.outputs.path }}"
 
   gate:
     # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），
     # 这里显式保留同名，避免改名后 PR 卡在 Expected。
     name: verify / gate
-    needs: [stage0, stage0_test, stage2]
+    needs: [stage0, stage0_test, build_chain, stage2_check, stage2_test, alloc]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require stage0, stage0-test and stage2
+      - name: Require all gates
         shell: bash
         run: |
           echo "stage0: ${{ needs.stage0.result }}"
           echo "stage0-test: ${{ needs.stage0_test.result }}"
-          echo "stage2: ${{ needs.stage2.result }}"
+          echo "build-chain: ${{ needs.build_chain.result }}"
+          echo "stage2-check: ${{ needs.stage2_check.result }}"
+          echo "stage2-test: ${{ needs.stage2_test.result }}"
+          echo "alloc: ${{ needs.alloc.result }}"
+          echo "build-perf: ${{ needs.build_chain.outputs.perf }}"
           test "${{ needs.stage0.result }}" = success
           test "${{ needs.stage0_test.result }}" = success
-          test "${{ needs.stage2.result }}" = success
+          test "${{ needs.build_chain.result }}" = success
+          test "${{ needs.stage2_check.result }}" = success
+          test "${{ needs.stage2_test.result }}" = success
+          test "${{ needs.alloc.result }}" = success
+          test "${{ needs.build_chain.outputs.perf }}" = success
