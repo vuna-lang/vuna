@@ -853,8 +853,11 @@ defBodyPairs (d :: rest) =
     DtDef@{ name, body, .. } => (name, body) :: defBodyPairs rest
     DtAxiom _ _ _ => defBodyPairs rest
 
-defBodiesOf : List DtDef -> TermEnv
-defBodiesOf defs = termEnvInsertAll (defBodyPairs defs) emptyTermEnv
+defBodiesOf : LangNames -> List DtDef -> TermEnv
+defBodiesOf ln defs =
+  termEnvInsertAll
+    (defBodyPairs (filter (\d => not (isBorrowContractName ln (dtDefName d))) defs))
+    emptyTermEnv
 
 -- | 依赖表里的 `strFromFloat` 落成 `Base.Data.Float.floatRender`（否则可达性收集会漏）。
 export factsDepsOf : LwEnv -> String -> List String
@@ -988,9 +991,10 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
 export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> NameSet.NameSet -> List (String, Term) -> String -> List String -> LwEnv
 mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
   let
-    facts = defFactsTblOf defs
-    structNames = collectStructNamesOfProgram datas defs
-    shared = lowerSharedWithStructNames ln datas defs facts dictFams structNames
+    lowerDefs = filter (\d => not (isBorrowContractName ln (dtDefName d))) defs
+    facts = defFactsTblOf lowerDefs
+    structNames = collectStructNamesOfProgram datas lowerDefs
+    shared = lowerSharedWithStructNames ln datas lowerDefs facts dictFams structNames
     runtime = rtDatasOf ln datas
     ctorTbl = NameIndex.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))
     opaqueTbl = NameIndex.insertAll (structOpaquePairs structNames) (strTblOf (ctorOpaqueTableOf ln runtime))
@@ -1005,10 +1009,10 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     opaqueTbl
     (unboxedFamilySet ln runtime)
     (hasDataNamed (listFamilyName ln) datas)
-    defs
+    lowerDefs
     origDefs
-    (defTblOf defs)
-    (defBodiesOf defs)
+    (defTblOf lowerDefs)
+    (defBodiesOf ln defs)
     runtimeTbl
     (termEnvOf globals)
     facts

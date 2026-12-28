@@ -117,6 +117,8 @@ export data TcError(..) : Nat -> Type where
   BorrowOwnerUsed : String -> TcError 1
   -- Borrow 契约只能饱和直接调用，不能作为函数值 / 别名 / 部分应用使用。
   BorrowNonDirect : String -> TcError 1
+  -- Borrow 契约的回调形态不满足契约元数据约束。
+  BorrowCallbackShape : String -> String -> TcError 2
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
   UnhandledEffects : String -> TcError 1
   -- `io` 是原语效应，不能被 handler 处理。
@@ -297,6 +299,7 @@ data TcCode : Type where
   TC_AffineFieldNeedsAffineFamily : TcCode
   TC_BorrowOwnerUsed : TcCode
   TC_BorrowNonDirect : TcCode
+  TC_BorrowCallbackShape : TcCode
   TC_UnhandledEffects : TcCode
   TC_EffectRowMismatch : TcCode
   TC_StructRowBadEntry : TcCode
@@ -452,6 +455,7 @@ tcCodeOf (AffineInNonAffineType _) = TC_AffineInNonAffineType
 tcCodeOf (AffineFieldNeedsAffineFamily _ _) = TC_AffineFieldNeedsAffineFamily
 tcCodeOf (BorrowOwnerUsed _) = TC_BorrowOwnerUsed
 tcCodeOf (BorrowNonDirect _) = TC_BorrowNonDirect
+tcCodeOf (BorrowCallbackShape _ _) = TC_BorrowCallbackShape
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (EffectRowMismatch _ _) = TC_EffectRowMismatch
 tcCodeOf (StructRowBadEntry _) = TC_StructRowBadEntry
@@ -683,6 +687,8 @@ tcTemplate TC_BorrowOwnerUsed =
   "borrow owner <0> cannot be used while a borrow scope is active"
 tcTemplate TC_BorrowNonDirect =
   "borrow contract <0> must be called directly (not as a value, alias, or partial application)"
+tcTemplate TC_BorrowCallbackShape =
+  "borrow contract <0> callback must be <1>"
 tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
 tcTemplate TC_EffectRowMismatch =
@@ -800,6 +806,7 @@ tcDesc TC_AffineInNonAffineType = "仿射 / owned 值不能进入非仿射类型
 tcDesc TC_AffineFieldNeedsAffineFamily = "非仿射族的字段不能是仿射 / owned 类型"
 tcDesc TC_BorrowOwnerUsed = "借用作用域内不能使用被借用的 owner"
 tcDesc TC_BorrowNonDirect = "Borrow 契约只能饱和直接调用，不能作为函数值、别名或部分应用"
+tcDesc TC_BorrowCallbackShape = "Borrow 契约回调形态不满足契约约束（直接 lambda / 顶层 helper / 更新 lambda）"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"

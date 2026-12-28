@@ -1455,38 +1455,134 @@ refGetName ln = backendItemName ln LiRefGetName
 export borrowMutTypeName : LangNames -> String
 borrowMutTypeName ln = backendItemName ln LiBorrowMutTypeName
 
-export borrowWithName : LangNames -> String
-borrowWithName ln = backendItemName ln LiBorrowWithName
-
-export borrowInoutName : LangNames -> String
-borrowInoutName ln = backendItemName ln LiBorrowInoutName
-
-export borrowReadName : LangNames -> String
-borrowReadName ln = backendItemName ln LiBorrowReadName
-
-export borrowMutUpdateName : LangNames -> String
-borrowMutUpdateName ln = backendItemName ln LiBorrowMutUpdateName
-
 export borrowedTypeName : LangNames -> String
 borrowedTypeName ln = backendItemName ln LiBorrowedTypeName
 
+-- ---------------------------------------------------------------
+-- Borrow / 容器元素借用契约：单一闭合元数据真源
+-- ---------------------------------------------------------------
+-- 契约身份 / 展示名 / 运行时 arity / 直接调用策略 / 回调形态 / lowering 策略只在这里
+-- 登记；Elab 直接使用检查与 Lowering 识别都查这一份表，不在消费点按名字重建。
+-- `bcsCallbackArg` 是回调在**运行时实参表**里的下标；没有回调的契约是 Nothing。
+-- `bcsCallbackShape`：
+--   * `BcsNone`：没有回调参数；
+--   * `BcsScope`：作用域回调，合法形态是直接 λ 链或顶层 helper（helper 传参），
+--     回调内禁止引用 owner；
+--   * `BcsUpdate`：更新意图回调，只允许直接 λ 链（Lowering 需要分析更新意图）。
+export data BorrowContractKind(..) : Type where
+  BcWithBorrow : BorrowContractKind
+  BcInout : BorrowContractKind
+  BcRead : BorrowContractKind
+  BcUpdate : BorrowContractKind
+  BcMutArrayWithBorrowAt : BorrowContractKind
+  BcMutArrayInoutAt : BorrowContractKind
+  BcMutDynWithBorrowAt : BorrowContractKind
+  BcMutDynInoutAt : BorrowContractKind
+  BcArenaWithBorrowAt : BorrowContractKind
+  BcArenaInoutAt : BorrowContractKind
+deriving (Enumerate)
+
+export data BorrowCallbackShape(..) : Type where
+  BcsNone : BorrowCallbackShape
+  BcsScope : BorrowCallbackShape
+  BcsUpdate : BorrowCallbackShape
+deriving (Eq)
+
+export data BorrowLoweringStrategy(..) : Type where
+  BlsBorrowScopeRead : BorrowLoweringStrategy
+  BlsBorrowScopeInout : BorrowLoweringStrategy
+  BlsBorrowRead : BorrowLoweringStrategy
+  BlsBorrowUpdate : BorrowLoweringStrategy
+  BlsContainerBorrowAtRead : BorrowLoweringStrategy
+  BlsContainerBorrowAtInout : BorrowLoweringStrategy
+
+export record BorrowContractSpec(..) where
+  bcsKind : BorrowContractKind
+  bcsItem : BackendItem
+  bcsDisplayName : String
+  bcsRuntimeArity : Int
+  bcsDirectOnly : Bool
+  bcsCallbackShape : BorrowCallbackShape
+  bcsCallbackArg : Maybe Int
+  bcsLowering : BorrowLoweringStrategy
+
+export borrowContractSpec : BorrowContractKind -> BorrowContractSpec
+borrowContractSpec BcWithBorrow =
+  BorrowContractSpec BcWithBorrow LiBorrowWithName "Borrow.withBorrow" 2 True BcsScope (Just 1) BlsBorrowScopeRead
+borrowContractSpec BcInout =
+  BorrowContractSpec BcInout LiBorrowInoutName "Borrow.inout" 2 True BcsScope (Just 1) BlsBorrowScopeInout
+borrowContractSpec BcRead =
+  BorrowContractSpec BcRead LiBorrowReadName "Borrow.read" 1 True BcsNone Nothing BlsBorrowRead
+borrowContractSpec BcUpdate =
+  BorrowContractSpec BcUpdate LiBorrowMutUpdateName "Borrow.update" 2 True BcsUpdate (Just 1) BlsBorrowUpdate
+borrowContractSpec BcMutArrayWithBorrowAt =
+  BorrowContractSpec BcMutArrayWithBorrowAt LiMutArrayWithBorrowAtName "MutArray.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+borrowContractSpec BcMutArrayInoutAt =
+  BorrowContractSpec BcMutArrayInoutAt LiMutArrayInoutAtName "MutArray.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+borrowContractSpec BcMutDynWithBorrowAt =
+  BorrowContractSpec BcMutDynWithBorrowAt LiMutDynWithBorrowAtName "MutDynArray.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+borrowContractSpec BcMutDynInoutAt =
+  BorrowContractSpec BcMutDynInoutAt LiMutDynInoutAtName "MutDynArray.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+borrowContractSpec BcArenaWithBorrowAt =
+  BorrowContractSpec BcArenaWithBorrowAt LiArenaWithBorrowAtName "Arena.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+borrowContractSpec BcArenaInoutAt =
+  BorrowContractSpec BcArenaInoutAt LiArenaInoutAtName "Arena.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+
+export allBorrowContracts : List BorrowContractSpec
+allBorrowContracts = map borrowContractSpec allValues
+
+export borrowContractName : LangNames -> BorrowContractKind -> String
+borrowContractName ln kind = backendItemName ln (borrowContractSpec kind).bcsItem
+
+findBorrowContractGo : LangNames -> String -> List BorrowContractKind -> Maybe BorrowContractKind
+findBorrowContractGo _ _ [] = Nothing
+findBorrowContractGo ln name (kind :: rest) =
+  if borrowContractName ln kind == name then Just kind else findBorrowContractGo ln name rest
+
+export findBorrowContract : LangNames -> String -> Maybe BorrowContractKind
+findBorrowContract ln name = findBorrowContractGo ln name allValues
+
+export isBorrowContractName : LangNames -> String -> Bool
+isBorrowContractName ln name =
+  case findBorrowContract ln name of
+    Just _ => True
+    Nothing => False
+
+export borrowContractDirectOnly : LangNames -> String -> Bool
+borrowContractDirectOnly ln name =
+  case findBorrowContract ln name of
+    Just kind => (borrowContractSpec kind).bcsDirectOnly
+    Nothing => False
+
+export borrowWithName : LangNames -> String
+borrowWithName ln = borrowContractName ln BcWithBorrow
+
+export borrowInoutName : LangNames -> String
+borrowInoutName ln = borrowContractName ln BcInout
+
+export borrowReadName : LangNames -> String
+borrowReadName ln = borrowContractName ln BcRead
+
+export borrowMutUpdateName : LangNames -> String
+borrowMutUpdateName ln = borrowContractName ln BcUpdate
+
 export mutArrayWithBorrowAtName : LangNames -> String
-mutArrayWithBorrowAtName ln = backendItemName ln LiMutArrayWithBorrowAtName
+mutArrayWithBorrowAtName ln = borrowContractName ln BcMutArrayWithBorrowAt
 
 export mutArrayInoutAtName : LangNames -> String
-mutArrayInoutAtName ln = backendItemName ln LiMutArrayInoutAtName
+mutArrayInoutAtName ln = borrowContractName ln BcMutArrayInoutAt
 
 export mutDynWithBorrowAtName : LangNames -> String
-mutDynWithBorrowAtName ln = backendItemName ln LiMutDynWithBorrowAtName
+mutDynWithBorrowAtName ln = borrowContractName ln BcMutDynWithBorrowAt
 
 export mutDynInoutAtName : LangNames -> String
-mutDynInoutAtName ln = backendItemName ln LiMutDynInoutAtName
+mutDynInoutAtName ln = borrowContractName ln BcMutDynInoutAt
 
 export arenaWithBorrowAtName : LangNames -> String
-arenaWithBorrowAtName ln = backendItemName ln LiArenaWithBorrowAtName
+arenaWithBorrowAtName ln = borrowContractName ln BcArenaWithBorrowAt
 
 export arenaInoutAtName : LangNames -> String
-arenaInoutAtName ln = backendItemName ln LiArenaInoutAtName
+arenaInoutAtName ln = borrowContractName ln BcArenaInoutAt
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

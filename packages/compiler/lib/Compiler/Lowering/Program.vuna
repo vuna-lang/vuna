@@ -92,38 +92,15 @@ lowerTermFuel fuel env st binders t =
         case containerContractCallOf (lwLangOf env) t of
           Just call => lowerContainerContract (fuel - 1) env st binders call
           Nothing =>
-            case borrowScopeCallOf (lwLangOf env) t of
-              Just call =>
-                Compiler.Common.Check.bind (lowerBorrowScope (fuel - 1) env st binders call) (
-                    \mr =>
-                      case mr of
-                        Just res => OkC res
-                        Nothing => lowerTermFuelCore fuel env st binders t
-                  )
+            case borrowContractCallOf (lwLangOf env) t of
+              Just call => lowerBorrowContractCall (fuel - 1) env st binders call
               Nothing =>
-                case containerBorrowCallOf (lwLangOf env) t of
-                  Just call =>
-                    Compiler.Common.Check.bind (lowerContainerBorrowAt (fuel - 1) env st binders call) (
-                        \mr =>
-                          case mr of
-                            Just res => OkC res
-                            Nothing => lowerTermFuelCore fuel env st binders t
-                      )
+                case refNewCallOf (lwLangOf env) t of
+                  Just x => lowerRefNew (fuel - 1) env st binders x
                   Nothing =>
-                    case refNewCallOf (lwLangOf env) t of
-                      Just x => lowerRefNew (fuel - 1) env st binders x
-                      Nothing =>
-                        case refGetCallOf (lwLangOf env) t of
-                          Just r => lowerRefGet (fuel - 1) env st binders r
-                          Nothing =>
-                            case borrowReadCallOf (lwLangOf env) t of
-                              Just b => lowerBorrowRead (fuel - 1) env st binders b
-                              Nothing =>
-                                case borrowMutUpdateCallOf (lwLangOf env) t of
-                                  Just p =>
-                                    case p of
-                                      (viewTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders viewTerm fTerm tyTerm
-                                  Nothing => lowerTermFuelCore fuel env st binders t
+                    case refGetCallOf (lwLangOf env) t of
+                      Just r => lowerRefGet (fuel - 1) env st binders r
+                      Nothing => lowerTermFuelCore fuel env st binders t
       _ => lowerTermFuelCore fuel env st binders t
 
 lowerTermFuelCore : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
@@ -300,7 +277,9 @@ lowerGlobalRef : LwEnv -> String -> Check Ir
 lowerGlobalRef env name =
   let
     ln = lwLangOf env
-  in if name == natZeroCtor ln then
+  in if borrowContractDirectOnly ln name then
+    icInternal "borrow contract referenced outside direct lowering"
+  else if name == natZeroCtor ln then
     OkC (IrInt 0)
   else if name == finZeroCtor ln then
     OkC (IrInt 0)
@@ -1759,37 +1738,72 @@ record ContainerBorrowCall where
   cbcBody : Term
   cbcErased : List Term
 
-containerBorrowCallOf : LangNames -> Term -> Maybe ContainerBorrowCall
-containerBorrowCallOf ln t =
+record BorrowContractCall where
+  bccSpec : BorrowContractSpec
+  bccRuntimeArgs : List Term
+  bccErased : List Term
+
+-- 只按 Common.Intrinsics 的契约元数据识别 Borrow / 容器借用调用；不在 Lowering
+-- 重写名字表或 arity。直接调用由 Elab 保证饱和，这里仍显式校验形状，避免误落到
+-- 普通函数调用/占位体。
+borrowContractCallOf : LangNames -> Term -> Maybe BorrowContractCall
+borrowContractCallOf ln t =
   case flattenAppSpine t of
     (TGlobal g, args) =>
-      let
-        rargs = map firstOf (filter runtimeArg args)
-        erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
-        isRead = g == mutArrayWithBorrowAtName ln || g == mutDynWithBorrowAtName ln || g == arenaWithBorrowAtName ln
-        isMut = g == mutArrayInoutAtName ln || g == mutDynInoutAtName ln || g == arenaInoutAtName ln
-      in if isRead || isMut then
-           case rargs of
-             [arr, index, body] => Just (ContainerBorrowCall isMut arr index body erased)
-             _ => Nothing
-         else
-           Nothing
+      case findBorrowContract ln g of
+        Nothing => Nothing
+        Just kind =>
+          let
+            spec = borrowContractSpec kind
+            rargs = map firstOf (filter runtimeArg args)
+            erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
+          in Just (BorrowContractCall spec rargs erased)
     _ => Nothing
 
-borrowScopeCallOf : LangNames -> Term -> Maybe BorrowScopeCall
-borrowScopeCallOf ln t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == borrowWithName ln || g == borrowInoutName ln then
-        let
-          rargs = map firstOf (filter runtimeArg args)
-          erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
-        in case rargs of
-             [owner, body] => Just (BorrowScopeCall (g == borrowInoutName ln) owner body erased)
-             _ => Nothing
-      else
-        Nothing
-    _ => Nothing
+lowerBorrowContractCall : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowContractCall -> Check (Ir, LwSt)
+lowerBorrowContractCall fuel env st binders call =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else if natToInt (length call.bccRuntimeArgs) /= call.bccSpec.bcsRuntimeArity then
+    icInternal "borrow contract runtime arity mismatch reached lowering"
+  else
+    case call.bccSpec.bcsLowering of
+      BlsBorrowScopeRead => lowerBorrowScopeCall fuel env st binders call False
+      BlsBorrowScopeInout => lowerBorrowScopeCall fuel env st binders call True
+      BlsBorrowRead =>
+        case call.bccRuntimeArgs of
+          [b] => lowerBorrowRead (fuel - 1) env st binders b
+          _ => icInternal "borrow read contract arity mismatch"
+      BlsBorrowUpdate =>
+        case call.bccRuntimeArgs of
+          [viewTerm, fTerm] => lowerMutUpdateFuel (fuel - 1) env st binders viewTerm fTerm (nthTermAt 1 call.bccErased)
+          _ => icInternal "borrow update contract arity mismatch"
+      BlsContainerBorrowAtRead => lowerContainerBorrowCall fuel env st binders call False
+      BlsContainerBorrowAtInout => lowerContainerBorrowCall fuel env st binders call True
+
+lowerBorrowScopeCall : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowContractCall -> Bool -> Check (Ir, LwSt)
+lowerBorrowScopeCall fuel env st binders call isMut =
+  case call.bccRuntimeArgs of
+    [owner, body] =>
+      Compiler.Common.Check.bind (lowerBorrowScope (fuel - 1) env st binders (BorrowScopeCall isMut owner body call.bccErased)) (
+          \mr =>
+            case mr of
+              Just res => OkC res
+              Nothing => icInternal "borrow scope lowering returned no IR"
+        )
+    _ => icInternal "borrow scope contract arity mismatch"
+
+lowerContainerBorrowCall : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowContractCall -> Bool -> Check (Ir, LwSt)
+lowerContainerBorrowCall fuel env st binders call isMut =
+  case call.bccRuntimeArgs of
+    [h, idx, body] =>
+      Compiler.Common.Check.bind (lowerContainerBorrowAt (fuel - 1) env st binders (ContainerBorrowCall isMut h idx body call.bccErased)) (
+          \mr =>
+            case mr of
+              Just res => OkC res
+              Nothing => icInternal "container borrow lowering returned no IR"
+        )
+    _ => icInternal "container borrow contract arity mismatch"
 
 refNewCallOf : LangNames -> Term -> Maybe Term
 refNewCallOf ln t =
@@ -1811,33 +1825,6 @@ refGetCallOf ln t =
         case map firstOf (filter runtimeArg args) of
           [r] => Just r
           _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
-borrowReadCallOf : LangNames -> Term -> Maybe Term
-borrowReadCallOf ln t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == borrowReadName ln then
-        case map firstOf (filter runtimeArg args) of
-          [b] => Just b
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
-borrowMutUpdateCallOf : LangNames -> Term -> Maybe (Term, Term, Maybe Term)
-borrowMutUpdateCallOf ln t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == borrowMutUpdateName ln then
-        let
-          rargs = map firstOf (filter runtimeArg args)
-          erased = map firstOf (filter (\p => rigIsErased (secondOf p)) args)
-        in case rargs of
-             [viewTerm, fTerm] => Just (viewTerm, fTerm, nthTermAt 1 erased)
-             _ => Nothing
       else
         Nothing
     _ => Nothing
@@ -3536,7 +3523,11 @@ prepareProgram env =
     runtimeTbl = env.lwRuntimeTbl
     familyNames = map dtDataName datas
     axiomNames = axiomNamesOf defs
-    typeNames = map dtDefName (filter (\d => not (NameSet.member (dtDefName d) runtimeTbl)) defs)
+    typeNames =
+      map dtDefName
+        (filter
+          (\d => not (NameSet.member (dtDefName d) runtimeTbl) && not (isBorrowContractName (lwLangOf env) (dtDefName d)))
+          defs)
     -- 与数据族同名的**运行时值定义**（`data T` 与 `T : Int` 同名）在项里也
     -- 是 `TGlobal T`；这种名字属于值命名空间，不能按「类型级名字」拒绝。
     runtimeNames = NameSet.fromFoldable (map dtDefName runtime)
