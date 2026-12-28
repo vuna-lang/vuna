@@ -2165,19 +2165,17 @@ genScalarOpW bud st pool (ScalarCmp cc) args =
     Nothing
   else
     case args of
-      [a, b] =>
-        case genScalarIntoW (bud - 1) st (dropReg Rax pool) a of
-          Just (rA, inA, poolA) =>
-            case genScalarIntoW (bud - 1) st poolA b of
-              -- 清零 rax 必须在两个操作数**求值之后**：`div` 的 magic / idiv 序列
-              -- 会把 rax 当 scratch，提前清掉会让下面 `setcc al` 的高 56 位留着旧值。
-              Just (rB, inB, rest) =>
-                let
-                  res = scalarInstrs (ScalarCmp cc) rA rB
-                in Just (firstOf res, append inA $ append inB $ append [(IOp (IBinReg "xor" Rax (OpReg Rax)))] (secondOf res), rA :: rB :: rest)
-              Nothing => Nothing
-          Nothing => Nothing
-      _ => Nothing
+      -- 右侧立即数 + 左侧槽变量：直接 `cmp [slot], imm`，省掉把双方搬进临时寄存器。
+      [a@(IrVar _), IrInt n] =>
+        if fitsImm32 n then
+          case atomOperand st a of
+            Just op@(OpMem _) =>
+              Just (Rax, [(IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ICmp op (OpImm n))), (IOp (ISetcc cc Rax))], pool)
+            _ => genScalarCmpRegs bud st pool cc args
+        else
+          genScalarCmpRegs bud st pool cc args
+      _ => genScalarCmpRegs bud st pool cc args
+
 genScalarOpW _ st pool ScalarNatFromInt [IrInt n] =
   case pool of
     r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpImm (if n < 0 then 0 else n))))], rest)
@@ -2205,6 +2203,23 @@ genScalarOpW bud st pool (ScalarBitOp "and") [a, IrInt m] =
   else
     genScalarOpGeneric bud st pool (ScalarBitOp "and") [a, IrInt m]
 genScalarOpW bud st pool op args = genScalarOpGeneric bud st pool op args
+
+genScalarCmpRegs : Int -> FGen -> List Reg -> String -> List Ir -> Maybe (Reg, List Instr, List Reg)
+genScalarCmpRegs bud st pool cc args =
+  case args of
+    [a, b] =>
+      case genScalarIntoW (bud - 1) st (dropReg Rax pool) a of
+        Just (rA, inA, poolA) =>
+          case genScalarIntoW (bud - 1) st poolA b of
+            -- 清零 rax 必须在两个操作数**求值之后**：`div` 的 magic / idiv 序列
+            -- 会把 rax 当 scratch，提前清掉会让下面 `setcc al` 的高 56 位留着旧值。
+            Just (rB, inB, rest) =>
+              let
+                res = scalarInstrs (ScalarCmp cc) rA rB
+              in Just (firstOf res, append inA $ append inB $ append [(IOp (IBinReg "xor" Rax (OpReg Rax)))] (secondOf res), rA :: rB :: rest)
+            Nothing => Nothing
+        Nothing => Nothing
+    _ => Nothing
 
 genScalarOpGeneric : Int -> FGen -> List Reg -> ScalarOp -> List Ir -> Maybe (Reg, List Instr, List Reg)
 genScalarOpGeneric _ st pool op [] =
