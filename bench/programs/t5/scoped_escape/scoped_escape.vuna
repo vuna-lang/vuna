@@ -1,0 +1,29 @@
+import Base
+import Base.Effect.St
+
+-- 登记逃逸边界：每轮一个构造在作用域内、值本身带出作用域（`gc-fallback(escapes-scope)`，
+-- 当前解析为 GC 堆分配、不复制），另一个构造只在作用域内做标量投影消费（落迭代 region）。
+-- 用来观察：逃逸边界已登记且副本读数恒 0，region 峰值有界、退出时保留归零、复位有释放。
+
+record Pair where
+  a : Int
+  b : Int
+
+consumePair : Pair -> Int
+consumePair p = p.a + p.b
+
+step : Int -> Int -> Int
+step n acc =
+  if n <= 0 then
+    acc
+  else
+    let
+      escaped = withSTPure (\_ => Pair { a = n, b = n + 1 })
+      k = withSTPure (\_ =>
+        let
+          q = Pair { a = n, b = n + 2 }
+        in q.a)
+    in step (n - 1) (acc + consumePair escaped + k)
+
+main : Int
+main = step 10000 0
