@@ -61,6 +61,8 @@ export data IrValueClass(..) : Type where
   IrVFloat : IrValueClass
   IrVArray : IrValueClass
   IrVRef : IrValueClass
+  -- | 作用域借用视图指针（`Borrow` / `BorrowMut` 底层，指向 owner block，非 Cell 单元）。
+  IrVBorrowView : IrValueClass
   IrVArrow : IrValueClass
   IrVBoxed : IrValueClass
   -- | 纯枚举族：非空且所有构造子零字段，值按立即数 tag 表示。
@@ -506,6 +508,7 @@ irTyLayoutModeGo mode fuel decls seen ty =
     IrTyFloat => mkTyLayout IrVFloat IrElemPtr
     IrTyArray _ => mkTyLayout IrVArray IrElemPtr
     IrTyRef _ => mkTyLayout IrVRef IrElemPtr
+    IrTyBorrowView _ => mkTyLayout IrVBorrowView IrElemPtr
     IrTyArrow _ _ _ => mkTyLayout IrVArrow IrElemPtr
     IrTyBoxed => mkTyLayout IrVBoxed IrElemPtr
     IrTyVar _ => mkTyLayout IrVVar (IrElemFallback IrFallbackTypeVar)
@@ -710,6 +713,9 @@ irTySame fuel a b =
         _ => False
       IrTyRef x => case b of
         IrTyRef y => irTySame (fuel - 1) x y
+        _ => False
+      IrTyBorrowView x => case b of
+        IrTyBorrowView y => irTySame (fuel - 1) x y
         _ => False
       IrTyData f xs => case b of
         IrTyData g ys => f == g && irTyListSame (fuel - 1) xs ys

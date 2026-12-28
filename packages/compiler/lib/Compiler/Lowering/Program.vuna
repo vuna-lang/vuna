@@ -1924,6 +1924,9 @@ lowerContainerBorrowAt fuel env st binders call =
                         pTemp = freshIrBinder st4 "__borrowElem" (IrTyRef elemTy)
                         tempB = firstOf pTemp
                         st5 = secondOf pTemp
+                        pView = freshIrBinder st5 "__borrowView" (IrTyBorrowView elemTy)
+                        viewB = firstOf pView
+                        st6 = secondOf pView
                         loadCall =
                           Synthetic.applyAllIr
                             (IrRt (RtC RtPrimDynElemLoad))
@@ -1937,32 +1940,32 @@ lowerContainerBorrowAt fuel env st binders call =
                             Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar tempB]
                       in case mutCallbackParts call.cbcBody of
                            Just parts =>
-                             Compiler.Common.Check.bind (mutCallbackBinders st5 (firstOf parts) tempB) (
+                             Compiler.Common.Check.bind (mutCallbackBinders st6 (firstOf parts) viewB) (
                                  \pb =>
                                    let
                                      lambdaBinders = firstOf pb
-                                     st6 = secondOf pb
+                                     st7 = secondOf pb
                                      bodyBinders = append lambdaBinders binders
-                                   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st6 bodyBinders (secondOf parts)) (
+                                   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st7 bodyBinders (secondOf parts)) (
                                        \pbody =>
-                                         let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB loadCall postCall (firstOf pbody)
+                                         let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB viewB loadCall postCall (firstOf pbody)
                                          in OkC (Just (firstOf wrapped, secondOf wrapped))
                                      )
                              )
                            Nothing =>
-                             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st5 binders call.cbcBody) (
+                             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st6 binders call.cbcBody) (
                                  \pf =>
                                    let
-                                     applied = Synthetic.applyAllIr (firstOf pf) [IrVar tempB]
-                                     wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB loadCall postCall applied
+                                     applied = Synthetic.applyAllIr (firstOf pf) [IrVar viewB]
+                                     wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB viewB loadCall postCall applied
                                    in OkC (Just (firstOf wrapped, secondOf wrapped))
                              )
                     )
               )
         )
 
-wrapContainerBorrow : LwSt -> IrBinder -> Ir -> IrBinder -> Ir -> IrBinder -> Ir -> Ir -> Ir -> (Ir, LwSt)
-wrapContainerBorrow stRes hB hIr idxB idxIr tempB loadCall postCall bodyExpr =
+wrapContainerBorrow : LwSt -> IrBinder -> Ir -> IrBinder -> Ir -> IrBinder -> IrBinder -> Ir -> Ir -> Ir -> (Ir, LwSt)
+wrapContainerBorrow stRes hB hIr idxB idxIr tempB viewB loadCall postCall bodyExpr =
   let
     pRes = freshIrBinder stRes "__borrowResult" IrTyOpaque
     resB = firstOf pRes
@@ -1977,7 +1980,10 @@ wrapContainerBorrow stRes hB hIr idxB idxIr tempB loadCall postCall bodyExpr =
           (IrLet
             [tempB]
             loadCall
-            (IrLet [resB] bodyExpr (IrLet [] postCall (IrVar resB)))))
+            (IrLet
+              [viewB]
+              (IrVar tempB)
+              (IrLet [resB] bodyExpr (IrLet [] postCall (IrVar resB))))))
   in (result, stOut)
 
 borrowResultIr : LwEnv -> IrTy -> Ir -> Ir -> Check Ir
@@ -2010,7 +2016,7 @@ lowerBorrowScope fuel env st binders call =
                 in case mutCallbackParts call.bscBody of
                      Just parts =>
                        let
-                         pView = freshIrBinder st2 "__borrowView" (IrTyRef elemTy)
+                         pView = freshIrBinder st2 "__borrowView" (IrTyBorrowView elemTy)
                          viewB = firstOf pView
                          st3 = secondOf pView
                        in Compiler.Common.Check.bind (mutCallbackBinders st3 (firstOf parts) viewB) (
@@ -2282,11 +2288,13 @@ mutElemTyOfUnboxed : List IrTyDecl -> IrTy -> Maybe IrTy
 mutElemTyOfUnboxed decls ty =
   case ty of
     IrTyRef t => mutElemTyConcrete (Just t)
+    IrTyBorrowView t => mutElemTyConcrete (Just t)
     IrTyData fam args =>
       case lookupUnboxedDecl decls fam of
         Just fieldTy =>
           case irTySubstVars args fieldTy of
             IrTyRef inner => mutElemTyConcrete (Just inner)
+            IrTyBorrowView inner => mutElemTyConcrete (Just inner)
             _ => Nothing
         Nothing => Nothing
     _ => Nothing
@@ -2715,9 +2723,10 @@ mutCallbackBindersGo st (p :: rest) viewB seen acc =
   else
     mutCallbackBindersGo st rest viewB True (viewB :: acc)
 
--- | `@vuna@Mut a` 的运行时类型是 `IrTyRef a`；取元素视图类型。
+-- | `@vuna@Mut a` 的运行时类型是 `IrTyRef a`，借用视图是 `IrTyBorrowView a`；取元素类型。
 mutElemTyOf : Maybe IrTy -> IrTy
 mutElemTyOf (Just (IrTyRef t)) = t
+mutElemTyOf (Just (IrTyBorrowView t)) = t
 mutElemTyOf _ = IrTyOpaque
 
 -- | 回调体内的临时写入计划：绝对字节偏移 + 值表达式 + 值表达式所在 binder 环境。
@@ -3705,6 +3714,7 @@ ivarBound env (IList e) = ivarBound env e
 ivarBound env (IArray e) = ivarBound env e
 ivarBound env (IVec n a) = ivarBound env n && ivarBound env a
 ivarBound env (ICell e) = ivarBound env e
+ivarBound env (IBorrowView e) = ivarBound env e
 ivarBound env (IMut e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env (IIoResult e) = ivarBound env e

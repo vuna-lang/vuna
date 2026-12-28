@@ -189,6 +189,7 @@ tyKey1 IrTyOpaque = "o"
 tyKey1 IrTyBoxed = "x"
 tyKey1 (IrTyArray a) = "a" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyRef a) = "r" ++ wrapKey (tyKey1 a)
+tyKey1 (IrTyBorrowView a) = "w" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyData n args) = "d" ++ wrapKey n ++ tysKey args
 tyKey1 (IrTyArrow row d c) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
 

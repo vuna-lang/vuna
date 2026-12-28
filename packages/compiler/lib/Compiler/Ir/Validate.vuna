@@ -394,6 +394,7 @@ checkTyArityIn decls slots IrTyOpaque = OkC 0
 checkTyArityIn decls slots IrTyBoxed = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
+checkTyArityIn decls slots (IrTyBorrowView a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyArrow _ d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
 checkTyArityIn decls slots (IrTyData fam args) =

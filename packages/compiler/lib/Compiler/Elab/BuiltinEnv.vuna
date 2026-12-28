@@ -76,8 +76,8 @@ eqRuntimeName ln method tyName =
 -- ---------------------------------------------------------------
 -- BuiltinTy → Core Term
 -- ---------------------------------------------------------------
--- 签名里的类型变量用名字 + binder 环境换成 de Bruijn（Array / @vuna@Cell 等
--- 内建类型构造子的签名带隐式 `{a : Type}`）。所有 BuiltinTy 都是闭项或无自由变量。
+-- 签名里的类型变量用名字 + binder 环境换成 de Bruijn（Array / @vuna@Cell /
+-- 借用视图内部标记等内建类型构造子的签名带隐式 `{a : Type}`）。所有 BuiltinTy 都是闭项或无自由变量。
 indexOfNameGo : String -> List String -> Int -> Maybe Int
 indexOfNameGo name [] i = Nothing
 indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo name rest (i + 1)
@@ -157,6 +157,8 @@ ityToTermEnv ln env (IVec n a) =
     span = spanEmpty
   }
 ityToTermEnv ln env (ICell elem) = TApp@{ fn = TGlobal cellTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
+ityToTermEnv ln env (IBorrowView elem) =
+  TApp@{ fn = TGlobal (borrowViewTypeName ln), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMut elem) =
   TApp@{ fn = TGlobal mutTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMDynArray elem) =

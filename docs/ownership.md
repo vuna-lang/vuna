@@ -27,7 +27,9 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - `Borrow` / `BorrowMut s a`：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
   `withBorrow` / `inout` 消费一次 `Mut a` owner 并绑定新鲜作用域 `s`，回调返回 `Borrowed a b`
   归还 owner；`Borrow.read` 读出只读物化视图而不消费 owner，`BorrowMut.update` 擦除更新意图为
-  原地写入并返回同一视图。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
+  原地写入并返回同一视图。视图底层是专用内部标记 `_BorrowView a`（IR 为 `IrTyBorrowView a`），
+  指向 owner block 指针，与 `STRef` / `Ref` 使用的 `@vuna@Cell a` 单槽单元表示分开（不分配
+  临时 Cell）。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
   借用期间原 owner 不能 move/freeze/覆盖/扩容（词法检查拒绝回调内直接引用 owner、`let` 别名与
   字段投影，效果行与仿射用量同时阻止可变访问）。不先引入完整 Rust lifetime/NLL。
 - 容器元素借用：`MutArray` / `MutDynArray` / `Arena` 提供 `withBorrowAt`（只读 `Borrow`）与
@@ -55,7 +57,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   饱和直接调用，非直接使用报 `TC_BorrowNonDirect`；契约名称、运行时 arity、回调形态与 lowering
   策略只在 `Compiler.Common.Intrinsics` 的闭合元数据表维护（Elab 与 Lowering 共用），回调形态
   不满足契约约束报 `TC_BorrowCallbackShape`。库级定义体仅为旧锚点保留同签名壳，当前编译器按契约
-  声明忽略其体、不生成运行时借出路径，也不保留 `@vuna@Cell` 作用域回退实现。
+  声明忽略其体、不生成运行时借出路径，也不保留 `@vuna@Cell` 作用域回退实现；视图字段与 lowering
+  回调 binder 统一使用专用视图表示。
 - GC/region 管理：`Ref` 目标及共享不可变纯值。`Mut`/内联容器中的 `Ref` 指针字段外壳仍可不走
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。owned block 的描述符、
   根扫描与非逃逸读写融合等 native 实现见 [compiler.md](compiler.md)。

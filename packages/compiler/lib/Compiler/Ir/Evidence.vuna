@@ -1962,6 +1962,7 @@ tySafeForDecls safe ty =
     IrTyBoxed => False
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
+    IrTyBorrowView _ => False
     IrTyArrow _ _ _ => False
     IrTyData fam args =>
       NameSet.member fam safe && allSafeTys safe args
@@ -2013,6 +2014,7 @@ tySafeDeclFieldIn safe decls ty =
     IrTyBoxed => False
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
+    IrTyBorrowView _ => False
     IrTyArrow _ _ _ => False
     IrTyData fam args =>
       NameSet.member fam safe
@@ -2045,6 +2047,7 @@ tyEffectFree safe ty =
     IrTyBoxed => False
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
+    IrTyBorrowView _ => False
     IrTyArrow _ _ _ => False
     IrTyData fam args => NameSet.member fam safe && allSafeTys safe args
 

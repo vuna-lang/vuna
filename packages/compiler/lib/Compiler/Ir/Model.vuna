@@ -92,6 +92,9 @@ export data IrTy(..) : Type where
   IrTyArray : IrTy -> IrTy
   -- | 单槽堆单元（`@vuna@Cell a` 等隐藏可变单元）。
   IrTyRef : IrTy -> IrTy
+  -- | 借用视图指针（`Borrow` / `BorrowMut` 底层 `_BorrowView a`）：指向 owner block，
+  --   与普通 `IrTyRef` 单槽单元分开，运行期仍是单字指针 ABI。
+  IrTyBorrowView : IrTy -> IrTy
   -- | 程序数据族应用（族名 + 运行时类型实参）。
   IrTyData : String -> List IrTy -> IrTy
   -- | 唯一箭头构造子。`A ->{r} B` 是 `IrTyArrow r A B`，`A -> (() ->{r} B)`
@@ -111,6 +114,7 @@ irTySubstVars args IrTyOpaque = IrTyOpaque
 irTySubstVars args IrTyBoxed = IrTyBoxed
 irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
+irTySubstVars args (IrTyBorrowView a) = IrTyBorrowView (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyArrow row d c) = IrTyArrow row (irTySubstVars args d) (irTySubstVars args c)
 
@@ -146,6 +150,7 @@ irTyAnnotatable IrTyOpaque = False
 irTyAnnotatable IrTyBoxed = False
 irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
+irTyAnnotatable (IrTyBorrowView a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyArrow _ a b) = if irTyAnnotatable a then irTyAnnotatable b else False
 

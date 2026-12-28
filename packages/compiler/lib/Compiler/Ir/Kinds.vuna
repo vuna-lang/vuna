@@ -70,6 +70,7 @@ irKindOfValueClass Layout.IrVStr = KStr
 irKindOfValueClass Layout.IrVFloat = KFloat
 irKindOfValueClass Layout.IrVArray = KRef
 irKindOfValueClass Layout.IrVRef = KRef
+irKindOfValueClass Layout.IrVBorrowView = KRef
 irKindOfValueClass Layout.IrVArrow = KRef
 irKindOfValueClass Layout.IrVBoxed = KRef
 irKindOfValueClass Layout.IrVEnum = KEnum

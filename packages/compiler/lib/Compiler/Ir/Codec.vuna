@@ -34,6 +34,7 @@ data IrTyTag : Type where
   IrTyTagData : IrTyTag
   IrTyTagBoxed : IrTyTag
   IrTyTagArrow : IrTyTag
+  IrTyTagBorrowView : IrTyTag
 deriving (Eq, Enumerate)
 
 irTyTags : List IrTyTag
@@ -207,6 +208,7 @@ encIrTy fuel ty acc =
       IrTyOpaque => B.encTagAt irTyTags IrTyTagOpaque acc
       IrTyArray a => B.encTagAt irTyTags IrTyTagArray (encIrTy (fuel - 1) a acc)
       IrTyRef a => B.encTagAt irTyTags IrTyTagRef (encIrTy (fuel - 1) a acc)
+      IrTyBorrowView a => B.encTagAt irTyTags IrTyTagBorrowView (encIrTy (fuel - 1) a acc)
       IrTyData f xs => B.encTagAt irTyTags IrTyTagData $ B.encStr f $ encIrTys (fuel - 1) xs acc
       IrTyArrow row d c => B.encTagAt irTyTags IrTyTagArrow (encIrRow row (encIrTy (fuel - 1) d (encIrTy (fuel - 1) c acc)))
       IrTyBoxed => B.encTagAt irTyTags IrTyTagBoxed acc
@@ -268,6 +270,7 @@ decIrTyTag IrTyTagFloat fuel c = Just (IrTyFloat, c)
 decIrTyTag IrTyTagOpaque fuel c = Just (IrTyOpaque, c)
 decIrTyTag IrTyTagArray fuel c = decIrTyWrap IrTyArray fuel c
 decIrTyTag IrTyTagRef fuel c = decIrTyWrap IrTyRef fuel c
+decIrTyTag IrTyTagBorrowView fuel c = decIrTyWrap IrTyBorrowView fuel c
 decIrTyTag IrTyTagData fuel c = decIrTyData fuel c
 decIrTyTag IrTyTagBoxed fuel c = Just (IrTyBoxed, c)
 decIrTyTag IrTyTagArrow fuel c = decIrTyArrow fuel c
