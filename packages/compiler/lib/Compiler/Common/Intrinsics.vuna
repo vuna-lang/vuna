@@ -198,12 +198,16 @@ typeIntrinsicArityOfRest name (t :: rest) =
 export typeIntrinsicCtorNames : LangNames -> List String
 typeIntrinsicCtorNames ln = map typeIntrinsicCtorName (typeIntrinsicArities ln)
 
--- | 运行时「可命名类型头」的唯一真源：primitive 类型 + 内建类型构造子 + 内建效应类型。
+-- | 运行时「可命名类型头」的唯一真源：primitive 类型 + Region 标记 + 内建类型构造子 + 内建效应类型。
 -- 其它类型头（类型族 / axiom / 未知全局）在运行时不可命名，按擦除依赖类型处理。
 export isTypeConstructorName : LangNames -> String -> Bool
 isTypeConstructorName ln name =
   name
-    == intTypeName ln || name == strTypeName ln || name == floatTypeName ln || typeIntrinsicArityOf ln name >= 0
+    == intTypeName ln ||
+      name == strTypeName ln ||
+        name == floatTypeName ln ||
+          name == regionTypeName ln ||
+            typeIntrinsicArityOf ln name >= 0
 
 -- | 编译器提供声明的内建族（定义不在 Base 源码里，由 `Vuna.Builtin` 持有）。
 -- 这些类型没有定义模块，实例可以落在任意模块（孤儿规则豁免），与 primitive /

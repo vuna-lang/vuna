@@ -1,0 +1,21 @@
+import Base
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Intrinsics as Intrinsics
+import Compiler.Common.LangItem as LangItem
+
+regionRuntimeHeadOk : Bool
+regionRuntimeHeadOk =
+  let
+    ln = LangItem.neutralLangNames
+  in Intrinsics.isTypeConstructorName ln (Intrinsics.regionTypeName ln)
+
+-- | @name region-runtime-head
+export case_region_runtime_head : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_runtime_head () =
+  TEnv.check
+    (TExpect.expectTrue
+      "region-runtime-head"
+      regionRuntimeHeadOk
+      "Region is a runtime-namable type head")
