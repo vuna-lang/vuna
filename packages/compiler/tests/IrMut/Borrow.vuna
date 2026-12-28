@@ -50,6 +50,16 @@ readBorrowed m =
 borrowReadBasic : Bool
 borrowReadBasic = readBorrowed (Mut.new (Point 1 2)) == 4
 
+readHelper : {s : Type} -> Borrow.Borrow s Point -> Int
+readHelper b =
+  let p = Borrow.read b
+  in p.x + p.y
+
+borrowReadHelper : Bool
+borrowReadHelper =
+  case Borrow.withBorrow (Mut.new (Point 4 5)) (\b => readHelper b) of
+    Borrowed { owner = _, value = v } => v == 9
+
 updateBorrowed : Mut.Mut Point -> Int
 updateBorrowed m =
   case Borrow.inout m (\b =>
@@ -126,6 +136,7 @@ case_mut_borrow_ref_e2e () =
   let
     _ = checkCase "ref-basic" refBasic "Ref.new/get is shared immutable GC indirection"
     _ = checkCase "borrow-read" borrowReadBasic "withBorrow view reads without consuming owner"
+    _ = checkCase "borrow-read-helper" borrowReadHelper "Borrow view can be passed to a helper that calls read directly"
     _ = checkCase "borrow-update" borrowMutUpdate "inout updates inline owner fields"
     _ = checkCase "mut-array-borrow" mutArrayBorrow "MutArray element borrow read/write"
     _ = checkCase "mut-dyn-borrow-grow" mutDynBorrowGrow "MutDynArray element borrow survives scope-end growth logically"

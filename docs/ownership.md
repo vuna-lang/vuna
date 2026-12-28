@@ -51,8 +51,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   由栈/region/owned heap 与 drop/free 管理。新编译器把 `withBorrow` / `inout` 的 owner block
   原地借给回调（不分配临时单元），`Borrow.read` 降成 `mut_read_copy`（物化不释放），
   `BorrowMut.update` 复用原地写入降级；容器元素借用用 `dyn_elem_load` 载入临时 owned block、
-  `inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用以 `mut_discard` 释放。非直接调用保留
-  `@vuna@Cell` 作用域回退实现。
+  `inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用以 `mut_discard` 释放。借用契约只允许
+  饱和直接调用，非直接使用报 `TC_BorrowNonDirect`；不保留 `@vuna@Cell` 作用域回退实现。
 - GC/region 管理：`Ref` 目标及共享不可变纯值。`Mut`/内联容器中的 `Ref` 指针字段外壳仍可不走
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。owned block 的描述符、
   根扫描与非逃逸读写融合等 native 实现见 [compiler.md](compiler.md)。
