@@ -1518,9 +1518,37 @@ irAllocPointIsFallback p =
     IrAllocGcFallback _ => True
     _ => False
 
+-- | 分配点所属的边界（只从放置事实派生，消费点不再推断）：栈分配无边界，作用域 region 与
+--   调用方活跃 region（原目的地分配）各自成界，逃出作用域的 GC 回退是登记的逃逸边界
+--   （未来复制只允许发生在这里），其余回退原因按原因区分。
+export irAllocBoundaryText : IrAllocPlace -> String
+irAllocBoundaryText place =
+  case place of
+    IrAllocStack => "none"
+    IrAllocRegion (IrRegionLocal sid) => "scope:${strFromInt sid}"
+    IrAllocRegion (IrRegionParam i) => "param:${strFromInt i}"
+    IrAllocRegion IrRegionCaller => "caller"
+    IrAllocGcFallback IrGcEscapesScope => "escape:${irAllocFallbackReasonText IrGcEscapesScope}"
+    IrAllocGcFallback reason => "fallback:${irAllocFallbackReasonText reason}"
+
+allocPointBoundaryText : IrAllocPoint -> String
+allocPointBoundaryText p = irAllocBoundaryText p.iapPlace
+
+-- | 规划点涉及的不同边界数（`none` 不计）。
+export allocBoundaryCount : List IrAllocPoint -> Int
+allocBoundaryCount points =
+  let
+    keys = filter (\b => b /= "none") (map allocPointBoundaryText points)
+  in length (NameSet.toList (NameSet.fromFoldable keys))
+
+-- | 已登记的提升复制点数：规划器现在只在登记逃逸边界解析为 GC 兜底、不发射复制，
+--   因此恒为 0；实现逃逸复制时在这里按登记边界的复制点计数，报告与门禁一起改。
+export allocCopySiteCount : List IrAllocPoint -> Int
+allocCopySiteCount _ = 0
+
 export irAllocPointText : IrAllocPoint -> String
 irAllocPointText p =
-  "  def=${p.iapDef} unit=${p.iapUnit} category=${irAllocClassText p.iapCategory} detail=${p.iapDetail} place=${irAllocPlaceText p.iapPlace}"
+  "  def=${p.iapDef} unit=${p.iapUnit} category=${irAllocClassText p.iapCategory} detail=${p.iapDetail} place=${irAllocPlaceText p.iapPlace} boundary=${irAllocBoundaryText p.iapPlace}"
 
 runtimeAllocClassOf : IrRtSym -> IrAllocClass
 runtimeAllocClassOf sym =
@@ -1615,7 +1643,9 @@ allocReportText decls defs =
   let
     points = allocPointsOfDefs decls defs
     fallbacks = allocFallbackCount points
-    header = "alloc-audit points=${strFromInt (length points)} gc-fallback=${strFromInt fallbacks}"
+    boundaries = allocBoundaryCount points
+    copies = allocCopySiteCount points
+    header = "alloc-audit points=${strFromInt (length points)} gc-fallback=${strFromInt fallbacks} boundaries=${strFromInt boundaries} copy-sites=${strFromInt copies}"
     lines = map irAllocPointText points
   in if length lines == 0 then
        header ++ "\n"
