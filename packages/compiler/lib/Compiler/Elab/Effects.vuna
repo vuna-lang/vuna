@@ -14,12 +14,27 @@ import Compiler.Common.Intrinsics
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
-effectParamCtx : List String -> Ctx
+effectParamCtx : List (String, Term) -> Ctx
 effectParamCtx params = effectParamCtxGo emptyCtx params
 
-effectParamCtxGo : Ctx -> List String -> Ctx
+effectParamCtxGo : Ctx -> List (String, Term) -> Ctx
 effectParamCtxGo ctx [] = ctx
-effectParamCtxGo ctx (p :: rest) = effectParamCtxGo (ctxBind p (TType levelZero) ctx) rest
+effectParamCtxGo ctx ((p, dom) :: rest) = effectParamCtxGo (ctxBind p dom ctx) rest
+
+elabEffectParams : List (String, Term) -> Ctx -> Ec -> List RecordParam -> Check (List (String, Term), Ec)
+elabEffectParams _ _ ec [] = OkC ([], ec)
+elabEffectParams globals ctx ec (p :: rest) =
+  Compiler.Common.Check.bind (checkType globals ctx ec (recordParamDomainExpr p (detachedNodeRef (spanEmpty)))) (
+      \pk =>
+        case pk of
+          (domTerm, _, ec1) =>
+            let
+              pair = (p.recordParamName, domTerm)
+              ctx2 = ctxBind p.recordParamName domTerm ctx
+            in Compiler.Common.Check.bind (elabEffectParams globals ctx2 ec1 rest) (
+                \q => OkC (pair :: firstOf q, secondOf q)
+              )
+    )
 
 checkOpTypes : List (String, Term) -> Ctx -> Ec -> List Expr -> Check (List Term, Ec)
 checkOpTypes _ _ ec [] = OkC ([], ec)
@@ -74,23 +89,22 @@ elabEffectDecls _ ec [] = OkC ec
 elabEffectDecls globals ec (d :: rest) =
   case d of
     DEffect@{ name = ename, params, cls, ops, .. } =>
-      let
-        ctx = effectParamCtx params
-        kindTerm =
-          case dtDataLookupEc ec ename of
-            Just dd => dtDataKind dd
-            Nothing => TType levelZero
-      in Compiler.Common.Check.bind (elabEffectOps globals ctx ec ename 0 ops) (
-          \p =>
-            let
-              meta =
-                DtEffect
-                  ename
-                  cls
-                  (map (\pname => (pname, TType levelZero)) params)
-                  kindTerm
-                  (firstOf p)
-            in elabEffectDecls globals (ecAddEffect (secondOf p) meta) rest
+      Compiler.Common.Check.bind (elabEffectParams globals emptyCtx ec params) (
+          \pp =>
+            case pp of
+              (paramTerms, ecP) =>
+                let
+                  ctx = effectParamCtx paramTerms
+                  kindTerm =
+                    case dtDataLookupEc ecP ename of
+                      Just dd => dtDataKind dd
+                      Nothing => TType levelZero
+                in Compiler.Common.Check.bind (elabEffectOps globals ctx ecP ename 0 ops) (
+                    \p =>
+                      let
+                        meta = DtEffect ename cls paramTerms kindTerm (firstOf p)
+                      in elabEffectDecls globals (ecAddEffect (secondOf p) meta) rest
+                  )
         )
     _ => elabEffectDecls globals ec rest
 

@@ -16,6 +16,7 @@ export data CoreItem(..) : Type where
   LiIntTypeName : CoreItem
   LiStrTypeName : CoreItem
   LiFloatTypeName : CoreItem
+  LiRegionTypeName : CoreItem
   LiBoolTypeName : CoreItem
   LiBoolTrueCtor : CoreItem
   LiBoolFalseCtor : CoreItem
@@ -170,6 +171,7 @@ coreContractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
 coreContractSpec LiIntTypeName = ContractSpec "Prelude" "" "Int" CkType
 coreContractSpec LiStrTypeName = ContractSpec "Prelude" "" "String" CkType
 coreContractSpec LiFloatTypeName = ContractSpec "Prelude" "" "Float" CkType
+coreContractSpec LiRegionTypeName = ContractSpec "Prelude" "" "Region" CkType
 coreContractSpec LiBoolTypeName = ContractSpec "Prelude" "" "Bool" CkType
 coreContractSpec LiBoolTrueCtor = ContractSpec "Prelude" "Bool" "True" CkCtor
 coreContractSpec LiBoolFalseCtor = ContractSpec "Prelude" "Bool" "False" CkCtor
@@ -316,6 +318,7 @@ record CoreNames where
   cnIntTypeName : String
   cnStrTypeName : String
   cnFloatTypeName : String
+  cnRegionTypeName : String
   cnBoolTypeName : String
   cnBoolTrueCtor : String
   cnBoolFalseCtor : String
@@ -459,6 +462,7 @@ coreNamesFrom resolve =
       cnIntTypeName = resolve LiIntTypeName,
       cnStrTypeName = resolve LiStrTypeName,
       cnFloatTypeName = resolve LiFloatTypeName,
+      cnRegionTypeName = resolve LiRegionTypeName,
       cnBoolTypeName = resolve LiBoolTypeName,
       cnBoolTrueCtor = resolve LiBoolTrueCtor,
       cnBoolFalseCtor = resolve LiBoolFalseCtor,
@@ -622,6 +626,7 @@ coreItemName ln item =
        LiIntTypeName => cnIntTypeName names
        LiStrTypeName => cnStrTypeName names
        LiFloatTypeName => cnFloatTypeName names
+       LiRegionTypeName => cnRegionTypeName names
        LiBoolTypeName => cnBoolTypeName names
        LiBoolTrueCtor => cnBoolTrueCtor names
        LiBoolFalseCtor => cnBoolFalseCtor names

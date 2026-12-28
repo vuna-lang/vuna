@@ -1,0 +1,52 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Frontend.Parser as Parser
+import Compiler.Frontend.Ast
+
+source : String
+source = """
+export newtype Box (s : Region) (a : Type) : Type where
+  Box : a -> Box s a
+
+export effect cell (s : Region)
+  fun ping : () -> Int
+"""
+
+paramDomainIs : RecordParam -> String -> Bool
+paramDomainIs (RecordParam _ (Just (EVar n _))) want = n == want
+paramDomainIs _ _ = False
+
+findFamily : List Decl -> Bool
+findFamily [] = False
+findFamily (DFamily@{ name = "Box", params = p :: rest, .. } :: tail) =
+  p.recordParamName == "s"
+    && paramDomainIs p "Region"
+    && case rest of
+         q :: _ => q.recordParamName == "a" && paramDomainIs q "Type"
+         [] => False
+findFamily (_ :: rest) = findFamily rest
+
+findEffect : List Decl -> Bool
+findEffect [] = False
+findEffect (DEffect@{ name = "cell", params = p :: _, .. } :: _) =
+  p.recordParamName == "s" && paramDomainIs p "Region"
+findEffect (_ :: rest) = findEffect rest
+
+parsedOk : Bool
+parsedOk =
+  case Parser.parseSource "Region/Params.vuna" source of
+    ErrC _ => False
+    OkC sf => findFamily sf.sourceFileDecls && findEffect sf.sourceFileDecls
+
+-- | @name region-param-syntax
+export case_region_param_syntax : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_param_syntax () =
+  TEnv.check
+    (TExpect.expectTrue
+      "region-param-syntax"
+      parsedOk
+      "parse newtype explicit typed params and effect Region index params")

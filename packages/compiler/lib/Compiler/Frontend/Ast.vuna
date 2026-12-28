@@ -312,9 +312,9 @@ export data Decl(..) : Type where
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : @{ name : String, params : List ClassParam, supers : List Expr, methods : List ClassMethod, ref : NodeRef } -> Decl
   DInstance : @{ ctx : List Expr, head : Expr, methods : List Decl, ref : NodeRef } -> Decl
-  -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、闭合分类、操作表、节点。
+  -- `effect <name> [params]` + 缩进的操作块：名字、参数（可带显式域）、闭合分类、操作表、节点。
   -- effect 声明保留一等身份；op 构造子 / sender 只是从这份元数据派生的视图。
-  DEffect : @{ name : String, params : List String, cls : EffectClass, ops : List EffOp, ref : NodeRef } -> Decl
+  DEffect : @{ name : String, params : List RecordParam, cls : EffectClass, ops : List EffOp, ref : NodeRef } -> Decl
 
 -- 导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。

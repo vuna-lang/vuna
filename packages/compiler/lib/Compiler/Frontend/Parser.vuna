@@ -1073,11 +1073,9 @@ parseNewtypeExport lin st ds =
                   \params, st3 =>
                     Compiler.Common.Check.step (parseOptionalMembers st3) (
                         \members, st3b =>
-                          if recordParamsAllBare params then
-                            Compiler.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3b ds) (
-                                \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
-                              )
-                          else ps1 st3b (ExpectedToken "=") "="
+                          Compiler.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name params st3b ds) (
+                              \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
+                            )
                       )
                 )
           )
@@ -1105,7 +1103,7 @@ parseDataExportLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check
 parseDataExportLike kw kind lin st ds =
   Compiler.Common.Check.bind
     (expectKw st kw)
-    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseParams (stateFuel st2) st2) (\params, st3 => Compiler.Common.Check.step (parseOptionalMembers st3) (\members, st3b => Compiler.Common.Check.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4))))))
+    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (\params, st3 => Compiler.Common.Check.step (parseOptionalMembers st3) (\members, st3b => Compiler.Common.Check.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4))))))
 
 parseClassExport : PState -> DeclStart -> Check (ParsedDecl, PState)
 parseClassExport st ds =
@@ -1670,10 +1668,7 @@ parseNewtype lin st ds =
             \name, st2 =>
               Compiler.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
-                    if recordParamsAllBare params then
-                      parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3 ds
-                    else
-                      ps1 st3 (ExpectedToken "=") "="
+                    parseDataDeclAfterHead DataNewtype lin name params st3 ds
               )
           )
     )
@@ -1721,12 +1716,12 @@ parseDataLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check (Decl
 parseDataLike kw kind lin st ds =
   Compiler.Common.Check.bind
     (expectKw st kw)
-    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 ds)))
+    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 ds)))
 
-parseDataDeclAfterHead : DataKind -> Bool -> String -> List String -> PState -> DeclStart -> Check (Decl, PState)
-parseDataDeclAfterHead kind lin name paramNames st ds =
+parseDataDeclAfterHead : DataKind -> Bool -> String -> List RecordParam -> PState -> DeclStart -> Check (Decl, PState)
+parseDataDeclAfterHead kind lin name params st ds =
   let
-    params = map (\n => bareRecordParam n) paramNames
+    paramNames = recordParamNames params
   in if atSym st "=" then
     Compiler.Common.Check.bind (expectSym st "=") (
         \st1 =>
@@ -1922,9 +1917,10 @@ parseEffect st ds =
     (expectKw st "effect")
     (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) line st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect@{ name, params, cls = EffectHandled, ops, ref = declRefAt st ds st4 }, st4)))))
 
--- | 类型参数：空格风格 `effect state s`，显式 binder 写 `effect state (s : Type)`；
--- 也兼容旧写法 `effect ask(a)`。裸参数只消费声明同一行的标识符，避免吞掉缩进操作块。
-parseEffectParams : Int -> Int -> PState -> Check (List String, PState)
+-- | 类型参数：空格风格 `effect state s`，显式 binder 写 `effect state (s : Type)` 或
+-- `effect st (s : Region)`；也兼容旧写法 `effect ask(a)`。裸参数等价隐式 `Type` 参数，
+-- 只消费声明同一行的标识符，避免吞掉缩进操作块。
+parseEffectParams : Int -> Int -> PState -> Check (List RecordParam, PState)
 parseEffectParams fuel line st =
   if atSym st "(" then
     parseEffectParamParens fuel st []
@@ -1939,7 +1935,7 @@ parseEffectParams fuel line st =
             OkC (bare, st1)
       )
 
-parseEffectBareParams : Int -> Int -> PState -> List String -> Check (List String, PState)
+parseEffectBareParams : Int -> Int -> PState -> List RecordParam -> Check (List RecordParam, PState)
 parseEffectBareParams fuel line st acc =
   if fuel <= 0 then
     icFuel "parser"
@@ -1948,19 +1944,19 @@ parseEffectBareParams fuel line st acc =
       PTok (TIdent _) p =>
         if posLine p == line then
           Compiler.Common.Check.step (expectDottedIdent st) (
-              \name, st1 => parseEffectBareParams (fuel - 1) line st1 (name :: acc)
+              \name, st1 => parseEffectBareParams (fuel - 1) line st1 (bareRecordParam name :: acc)
             )
         else
           OkC (reverse acc, st)
       _ => OkC (reverse acc, st)
 
-parseEffectParamParens : Int -> PState -> List String -> Check (List String, PState)
+parseEffectParamParens : Int -> PState -> List RecordParam -> Check (List RecordParam, PState)
 parseEffectParamParens fuel st acc =
   Compiler.Common.Check.bind
     (expectSym st "(")
     (\st1 => Compiler.Common.Check.step (parseEffectParamList (fuel - 1) st1 acc) (\params, st2 => Compiler.Common.Check.bind (expectSym st2 ")") (\st3 => OkC (params, st3))))
 
-parseEffectParamList : Int -> PState -> List String -> Check (List String, PState)
+parseEffectParamList : Int -> PState -> List RecordParam -> Check (List RecordParam, PState)
 parseEffectParamList fuel st acc =
   if fuel <= 0 then
     icFuel "parser"
@@ -1978,20 +1974,13 @@ parseEffectParamList fuel st acc =
                     \st2 =>
                       Compiler.Common.Check.step (withLayout LayoutOff st2 (\stK => parseExpr (stateFuel stK) stK)) (
                           \kind, st3 =>
-                            if isEffectParamTypeKind kind then
-                              parseEffectParamList (fuel - 1) st3 (name :: acc)
-                            else
-                              ps1 st3 (ExpectedToken "Type") "Type"
+                            parseEffectParamList (fuel - 1) st3 (RecordParam name (Just kind) :: acc)
                         )
                   )
               else
-                parseEffectParamList (fuel - 1) st1 (name :: acc)
+                parseEffectParamList (fuel - 1) st1 (bareRecordParam name :: acc)
           )
       _ => OkC (reverse acc, st)
-
-isEffectParamTypeKind : Expr -> Bool
-isEffectParamTypeKind (EVar n _) = n == "Type" || n == "Prelude.Type"
-isEffectParamTypeKind _ = False
 
 -- | 操作块：比声明所在块更深的一层缩进。
 parseEffectOps : PState -> Check (List EffOp, PState)
@@ -2209,15 +2198,6 @@ instanceMethodStart st =
     PTok (TSym sym) _ => not (isReservedValueName sym)
     _ => False
 
-parseParams : Int -> PState -> Check (List String, PState)
-parseParams fuel st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    case peekTok st of
-      PTok (TIdent _) _ => Compiler.Common.Check.step (expectDottedIdent st) (\name, st1 => Compiler.Common.Check.step (parseParams (fuel - 1) st1) (\rest, st2 => OkC ((::) name rest, st2)))
-      _ => OkC ([], st)
-
 -- `record` 头参数：裸名字（隐式 `Type`）或 `(a b : Ty)`；后者只在字段记录 `where` 上合法。
 parseNewtypeParams : Int -> PState -> Check (List RecordParam, PState)
 parseNewtypeParams fuel st =
@@ -2234,14 +2214,6 @@ parseNewtypeParams fuel st =
             (expectSym st "(")
             (\st1 => Compiler.Common.Check.step (parsePiNames (fuel - 1) st1) (\names, st2 => Compiler.Common.Check.bind (expectSym st2 ":") (\st3 => Compiler.Common.Check.step (withLayout LayoutOff st3 (\stK => parseExpr (stateFuel stK) stK)) (\ty, st4 => Compiler.Common.Check.bind (expectSym st4 ")") (\st5 => Compiler.Common.Check.step (parseNewtypeParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => RecordParam n (Just ty)) names) rest, st6)))))))
       _ => OkC ([], st)
-
--- 只有裸参数的 `newtype` 头才走构造子体；显式 typed 参数仅用于字段记录。
-recordParamsAllBare : List RecordParam -> Bool
-recordParamsAllBare [] = True
-recordParamsAllBare (p :: rest) =
-  case p.recordParamType of
-    Nothing => recordParamsAllBare rest
-    Just _ => False
 
 parseCtors : PState -> Check (List Ctor, PState)
 parseCtors st =

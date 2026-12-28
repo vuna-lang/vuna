@@ -1769,8 +1769,15 @@ resolveDecl ln modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix ename))
         (\en =>
           Compiler.Common.Check.bind
-            (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports (namesSet params) op) ops))
-            (\ops2 => OkC (DEffect@{ name = en, params, cls, ops = ops2, ref = sp })))
+            (resolveRecordParams ln modules label prefix ns imports NameSet.empty params)
+            (\pp =>
+              case pp of
+                (params2, bound) =>
+                  Compiler.Common.Check.bind
+                    (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports bound op) ops))
+                    (\ops2 => OkC (DEffect@{ name = en, params = params2, cls, ops = ops2, ref = sp }))
+            )
+        )
     DFun@{ name, pats, body, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
@@ -1948,7 +1955,7 @@ ctorPairTargets modules ((m, e) :: rest) =
 -- 其它域（`{x : a}` / `{n : Nat}`）不是可引用的隐式 binder——子句体按名字引用它们会报
 -- `RN_UnknownVariable`（负例 `dt_err/43_implicit_unnameable`）。
 implicitBinderDomainNames : LangNames -> List String
-implicitBinderDomainNames ln = [strTypeName ln, strTypeName ln, "Type", "Row", effRowFamilyName ln]
+implicitBinderDomainNames ln = [strTypeName ln, regionTypeName ln, "Region", "Type", "Row", effRowFamilyName ln]
 
 isImplicitBinderDomain : LangNames -> Expr -> Bool
 isImplicitBinderDomain ln (EVar name _) = memName name (implicitBinderDomainNames ln)

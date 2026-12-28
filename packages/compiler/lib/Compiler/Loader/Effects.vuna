@@ -31,7 +31,7 @@ expandEffects prefix decls =
           else withRowLabel
         withSt =
           if prefix == "Base.Effect.St" && not (hasDeclNamed "st" decls) then
-            append withIo (labelOnlyEffectDecls prefix "st" ["s"] (detachedNodeRef spanEmpty))
+            append withIo (labelOnlyEffectDecls prefix "st" [bareRecordParam "s"] (detachedNodeRef spanEmpty))
           else withIo
       in OkC withSt)
 
@@ -60,7 +60,7 @@ hiddenRowLabelDecl ref =
 
 -- | 编译器内部纯标签效应（io / st）：只有身份与行标签，没有操作 / sender；
 -- 同样附带从元数据派生的空构造子族作为类型身份视图。
-labelOnlyEffectDecls : String -> String -> List String -> NodeRef -> List Decl
+labelOnlyEffectDecls : String -> String -> List RecordParam -> NodeRef -> List Decl
 labelOnlyEffectDecls prefix name params ref =
   append
     [DEffect@{ name, params, cls = EffectLabelOnly, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
@@ -81,7 +81,7 @@ canonicalName : String -> String -> String
 canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
 -- | 从 DEffect 派生的全部声明：派生数据族（op 构造子）+ 每个操作的 sender。
-derivedEffectDecls : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
+derivedEffectDecls : String -> String -> List RecordParam -> List EffOp -> NodeRef -> List Decl
 derivedEffectDecls prefix name params ops ref =
   append [familyDecl name params ops ref] (concatMap (senderDecls prefix name params) (indexedOps ops))
 
@@ -94,13 +94,14 @@ indexedOpsGo _ [] = []
 indexedOpsGo i (op :: rest) = (i, op) :: indexedOpsGo (i + 1) rest
 
 -- | 派生数据族：`data <effect> params : Type -> Type where op0 : ...`。
-familyDecl : String -> List String -> List EffOp -> NodeRef -> Decl
+familyDecl : String -> List RecordParam -> List EffOp -> NodeRef -> Decl
 familyDecl name params ops ref =
   let
     r = detachedNodeRef (nodeRefSpan ref)
     kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
-    ctors = map (\p => familyCtor name params (firstOf p) (secondOf p)) (indexedOps ops)
-  in DFamily@{ name, params = map (\p => bareRecordParam p) params, kind, form = FamilyVariants DataPlain ctors DataFull, derivings = [], viaField = False, lin = False, mkind = Nothing, ref = r }
+    paramNames = recordParamNames params
+    ctors = map (\p => familyCtor name paramNames (firstOf p) (secondOf p)) (indexedOps ops)
+  in DFamily@{ name, params, kind, form = FamilyVariants DataPlain ctors DataFull, derivings = [], viaField = False, lin = False, mkind = Nothing, ref = r }
 
 -- | 一条操作对应一个派生构造子：参数与结果类型沿用操作类型里的箭头链。
 familyCtor : String -> List String -> Int -> EffOp -> Ctor
@@ -122,7 +123,7 @@ applyParamsExpr e (p :: rest) r =
 
 -- | 一个操作的 sender：`<op> : {params…} -> args ->{<Effect> params…} R`。
 -- 行条目直接由 effect 身份加参数构成（不使用内部别名）。
-senderDecls : String -> String -> List String -> (Int, EffOp) -> List Decl
+senderDecls : String -> String -> List RecordParam -> (Int, EffOp) -> List Decl
 senderDecls prefix effectName params indexedOp =
   let
     index = firstOf indexedOp
@@ -131,7 +132,8 @@ senderDecls prefix effectName params indexedOp =
     parts = effectOpArgsResult op
     args = firstOf parts
     res = secondOf parts
-    labelArg = applyParamsExpr (EVar effectName r) params r
+    paramNames = recordParamNames params
+    labelArg = applyParamsExpr (EVar effectName r) paramNames r
     labelTy = EApp (EVar (reservedText (RsMacroRef internalRowLabelRef)) r) [labelArg] r
     rowTail = EApp (EVar (reservedText RsListCons) r) [labelTy, EVar (reservedText RsListNil) r] r
     result = foldArrowsRow args rowTail res r
@@ -140,7 +142,7 @@ senderDecls prefix effectName params indexedOp =
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectOpCtorShortIn effectName index) argNames r
     key = canonicalName prefix effectName
-    sigBody = EApp (applyParamsExpr (EVar effectName r) params r) [EVar handleSigBinderName r] r
+    sigBody = EApp (applyParamsExpr (EVar effectName r) paramNames r) [EVar handleSigBinderName r] r
     sigExpr = EApp (EVar (reservedText (RsMacroRef effSigFnName)) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
     body =
       EApp
@@ -159,11 +161,12 @@ foldArrowsRow [arg] row res r =
 foldArrowsRow (arg :: rest) row res r =
   EArrow@{ name = "_", implicit = False, qty = Nothing, row = Nothing, dom = arg, cod = foldArrowsRow rest row res r, ref = r }
 
--- | 把 effect 声明的类型参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`）。
-wrapEffectParams : List String -> Expr -> NodeRef -> Expr
+-- | 把 effect 声明的参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`，
+-- `effect st (s : Region)` → `{s : Region} -> …`）。
+wrapEffectParams : List RecordParam -> Expr -> NodeRef -> Expr
 wrapEffectParams [] body _ = body
 wrapEffectParams (p :: rest) body r =
-  EArrow@{ name = p, implicit = True, qty = Nothing, row = Nothing, dom = EVar "Type" r, cod = wrapEffectParams rest body r, ref = r }
+  EArrow@{ name = p.recordParamName, implicit = True, qty = Nothing, row = Nothing, dom = (recordParamDomainExpr p r), cod = wrapEffectParams rest body r, ref = r }
 
 -- | 参数名表 `x0` / `x1` / …（sender 子句的模式与构造子实参同名）。
 argNameList : List Expr -> Int -> List String

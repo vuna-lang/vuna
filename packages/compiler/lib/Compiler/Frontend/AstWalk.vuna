@@ -230,7 +230,7 @@ declExprs (DClass@{ params, supers, methods, .. }) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance@{ ctx = ctxE, head, methods, .. }) =
   append (append ctxE [head]) (concatMap declExprs methods)
-declExprs (DEffect@{ cls = _cls, ops, .. }) = map effOpType ops
+declExprs (DEffect@{ params, cls = _cls, ops, .. }) = append (recordParamExprs params) (map effOpType ops)
 
 export declPats : Decl -> List Pat
 declPats (DFun@{ pats, .. }) = pats
@@ -584,7 +584,7 @@ mapDeclWith ef pf df tf (DInstance@{ ctx = ctxE, head, methods, ref = sp }) =
     (mapExprList ef ctxE)
     (\ctx2 => Compiler.Common.Check.bind (ef head) (\head2 => Compiler.Common.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance@{ ctx = ctx2, head = head2, methods = methods2, ref = sp }))))
 mapDeclWith ef pf df tf (DEffect@{ name = ename, params, cls, ops, ref = sp }) =
-  Compiler.Common.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect@{ name = ename, params, cls, ops = ops2, ref = sp }))
+  Compiler.Common.Check.bind (mapRecordParams ef params) (\params2 => Compiler.Common.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect@{ name = ename, params = params2, cls, ops = ops2, ref = sp })))
 
 -- | 逐条映射 operation 的类型表达式。
 mapEffOps : (Expr -> Check Expr) -> List EffOp -> Check (List EffOp)
