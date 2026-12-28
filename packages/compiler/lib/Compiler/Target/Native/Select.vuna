@@ -591,6 +591,8 @@ replaceReadReg d s ((IOp (IDiv x))) = (IOp (IDiv (substReadReg d s x)))
 replaceReadReg d s ((IOp (IDivUnsigned x))) = (IOp (IDivUnsigned (substReadReg d s x)))
 replaceReadReg d s ((IOp (IMulSigned x))) = (IOp (IMulSigned (substReadReg d s x)))
 replaceReadReg d s ((IOp (IMulUnsigned x))) = (IOp (IMulUnsigned (substReadReg d s x)))
+replaceReadReg d s ((IOp (IBsr dst src))) = (IOp (IBsr dst (substReadReg d s src)))
+replaceReadReg d s ((IOp (IBtsMem op idx))) = (IOp (IBtsMem (substOpRead d s op) (substReadReg d s idx)))
 replaceReadReg d s i = i
 
 substReadPtrBase : Reg -> Reg -> PtrBase -> PtrBase
@@ -941,6 +943,8 @@ instrReadsReg r ((IOp (IDiv x))) = sameReg r x || sameReg r Rax || sameReg r Rdx
 instrReadsReg r ((IOp (IDivUnsigned x))) = sameReg r x || sameReg r Rax || sameReg r Rdx
 instrReadsReg r ((IOp (IMulSigned x))) = sameReg r x || sameReg r Rax
 instrReadsReg r ((IOp (IMulUnsigned x))) = sameReg r x || sameReg r Rax
+instrReadsReg r ((IOp (IBsr _ src))) = sameReg r src
+instrReadsReg r ((IOp (IBtsMem op idx))) = operandReadsReg r op || sameReg r idx
 instrReadsReg r (IOp IRepMovsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
 instrReadsReg r (IOp IRepeCmpsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
 instrReadsReg r ((IOp (IJmpReg x))) = sameReg r x
@@ -982,6 +986,7 @@ instrWritesReg _ (ICall _) = True
 instrWritesReg _ (ICallReg _) = True
 instrWritesReg r ((IOp (IMulSigned _))) = sameReg r Rax || sameReg r Rdx
 instrWritesReg r ((IOp (IMulUnsigned _))) = sameReg r Rax || sameReg r Rdx
+instrWritesReg r ((IOp (IBsr dst _))) = sameReg r dst
 instrWritesReg r ((IOp (IDiv _))) = sameReg r Rax || sameReg r Rdx
 instrWritesReg r ((IOp (IDivUnsigned _))) = sameReg r Rax || sameReg r Rdx
 instrWritesReg r (IOp ICqo) = sameReg r Rdx
