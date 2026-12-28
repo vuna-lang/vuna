@@ -4,7 +4,7 @@
 -- 序列：`Module` 用 [scalarPlanOf] 判断能否内联，用 [scalarInstrs] 发射。序列与
 -- `Native.Runtime` 的同名模板逐条对应（64 位二补码算术、位运算逐位、Nat 饱和/夹取、
 -- 比较返回 0/1）；词表只有这里一份；`RuntimeTable` 单测用 [scalarPlanOf] 第二项与
--- `Runtime.nativeRtTarget` 交叉校验。
+-- `Runtime.nativeRtTarget` 交叉校验，`CompareSemantics` 单测校验比较序列与 NaN / ±0 语义。
 --
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Abi,Model}`。
 
@@ -14,6 +14,122 @@ import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 import Compiler.Ir.Sym
+
+-- ---------------------------------------------------------------
+-- 共享比较描述符
+-- ---------------------------------------------------------------
+-- | 比较谓词（闭合 6 种）。顺序就是 [cmpDescs] 的规范顺序。
+export data CmpPred(..) : Type where
+  CmpEq : CmpPred
+  CmpNeq : CmpPred
+  CmpLt : CmpPred
+  CmpLe : CmpPred
+  CmpGt : CmpPred
+  CmpGe : CmpPred
+deriving (Enumerate)
+
+-- | 浮点比较语义：有序谓词直接给 `setcc` 与两条掩码指令；`!=` 是无序谓词，
+--   单独走 `floatNeqCmpAt`（NaN 参与时为 true）。
+export data FloatCmpKind(..) : Type where
+  -- | 有序谓词：参数依次是 `ucomisd` 后的 `setcc`、成立掩码、取反掩码。
+  FloatOrderedCmp : String -> String -> String -> FloatCmpKind
+  -- | 无序 `!=`。
+  FloatUnorderedNeq : FloatCmpKind
+
+-- | 比较谓词的跨层描述符：指令选择、反向分支、运行时模板与浮点掩码都从这一份派生。
+export record CmpDesc where
+  -- | 谓词本身。
+  cdPred : CmpPred
+  -- | Int / Bool 的 `setcc`（同时用于运行时 `intCompare`）。
+  cdSetcc : String
+  -- | Int / Bool 运行时函数名后缀（`eq_int` 等）。
+  cdRuntimeName : String
+  -- | 条件取反后的 `jcc`（`branchInverse`）。
+  cdInverseJcc : String
+  -- | 浮点谓词语义。
+  cdFloat : FloatCmpKind
+  -- | 浮点运行时函数名后缀（`float_eq` 等）。
+  cdFloatRuntimeName : String
+
+-- | 单一来源的比较表：谓词 → 条件码 / 运行时名 / 反向跳转 / 浮点语义。
+export cmpDescOfPred : CmpPred -> CmpDesc
+cmpDescOfPred CmpEq =
+  CmpDesc CmpEq "sete" "eq_int" "jne" (FloatOrderedCmp "sete" "cmpeqsd" "cmpneqsd") "float_eq"
+cmpDescOfPred CmpNeq =
+  CmpDesc CmpNeq "setne" "neq_int" "je" FloatUnorderedNeq "float_neq"
+cmpDescOfPred CmpLt =
+  CmpDesc CmpLt "setl" "lt_int" "jge" (FloatOrderedCmp "setb" "cmpltsd" "cmpnltsd") "float_lt"
+cmpDescOfPred CmpLe =
+  CmpDesc CmpLe "setle" "le_int" "jg" (FloatOrderedCmp "setbe" "cmplesd" "cmpnlesd") "float_le"
+cmpDescOfPred CmpGt =
+  CmpDesc CmpGt "setg" "gt_int" "jle" (FloatOrderedCmp "seta" "cmpgtsd" "cmpngtsd") "float_gt"
+cmpDescOfPred CmpGe =
+  CmpDesc CmpGe "setge" "ge_int" "jl" (FloatOrderedCmp "setae" "cmpgesd" "cmpngesd") "float_ge"
+
+-- | 完整比较表（6 项，按 [CmpPred] 声明序）。
+export cmpDescs : List CmpDesc
+cmpDescs = map cmpDescOfPred allValues
+
+-- | 比较的内联计划与运行时标签。
+cmpScalarPlan : CmpPred -> (ScalarOp, String)
+cmpScalarPlan pred =
+  let
+    d = cmpDescOfPred pred
+  in (ScalarCmp d.cdSetcc, nativeRtLabel d.cdRuntimeName)
+
+-- | Int / Bool 比较的运行时标签。
+export cmpRuntimeLabel : CmpPred -> String
+cmpRuntimeLabel pred = nativeRtLabel (cmpDescOfPred pred).cdRuntimeName
+
+-- | 浮点比较的运行时标签。
+export cmpFloatRuntimeLabel : CmpPred -> String
+cmpFloatRuntimeLabel pred = nativeRtLabel (cmpDescOfPred pred).cdFloatRuntimeName
+
+-- | 内置 Int / Bool 比较符号文本（`bi_*_int` / `bi_*_bool`）→ 谓词。
+export builtinIntCmpPred : String -> Maybe CmpPred
+builtinIntCmpPred "bi_eq_int" = Just CmpEq
+builtinIntCmpPred "bi_neq_int" = Just CmpNeq
+builtinIntCmpPred "bi_lt_int" = Just CmpLt
+builtinIntCmpPred "bi_le_int" = Just CmpLe
+builtinIntCmpPred "bi_gt_int" = Just CmpGt
+builtinIntCmpPred "bi_ge_int" = Just CmpGe
+builtinIntCmpPred "bi_eq_bool" = Just CmpEq
+builtinIntCmpPred "bi_neq_bool" = Just CmpNeq
+builtinIntCmpPred "bi_lt_bool" = Just CmpLt
+builtinIntCmpPred "bi_le_bool" = Just CmpLe
+builtinIntCmpPred "bi_gt_bool" = Just CmpGt
+builtinIntCmpPred "bi_ge_bool" = Just CmpGe
+builtinIntCmpPred _ = Nothing
+
+-- | 内置浮点比较符号文本（`bi_*_float`）→ 谓词。
+export builtinFloatCmpPred : String -> Maybe CmpPred
+builtinFloatCmpPred "bi_eq_float" = Just CmpEq
+builtinFloatCmpPred "bi_neq_float" = Just CmpNeq
+builtinFloatCmpPred "bi_lt_float" = Just CmpLt
+builtinFloatCmpPred "bi_le_float" = Just CmpLe
+builtinFloatCmpPred "bi_gt_float" = Just CmpGt
+builtinFloatCmpPred "bi_ge_float" = Just CmpGe
+builtinFloatCmpPred _ = Nothing
+
+-- | 浮点掩码的「条件成立」`cmp…sd`。
+export floatMaskOpOfName : String -> Maybe String
+floatMaskOpOfName name =
+  case builtinFloatCmpPred name of
+    Nothing => Nothing
+    Just pred =>
+      case (cmpDescOfPred pred).cdFloat of
+        FloatOrderedCmp _ mask _ => Just mask
+        FloatUnorderedNeq => Nothing
+
+-- | 浮点掩码的「条件不成立」`cmpn…sd`。
+export floatFalseMaskOpOfName : String -> Maybe String
+floatFalseMaskOpOfName name =
+  case builtinFloatCmpPred name of
+    Nothing => Nothing
+    Just pred =>
+      case (cmpDescOfPred pred).cdFloat of
+        FloatOrderedCmp _ _ falseMask => Just falseMask
+        FloatUnorderedNeq => Nothing
 
 -- | 一个可内联的标量叶子。
 export data ScalarOp(..) : Type where
@@ -90,22 +206,22 @@ scalarPlanOf (RtC RtCleanupPop) = Nothing
 scalarPlanOf (RtC RtFail) = Nothing
 scalarPlanOf (RtC RtAssert) = Nothing
 scalarPlanOf (RtC RtTodo) = Nothing
-scalarPlanOf (RtC RtEqInt) = Just (ScalarCmp "sete", nativeRtLabel "eq_int")
-scalarPlanOf (RtC RtNeqInt) = Just (ScalarCmp "setne", nativeRtLabel "neq_int")
+scalarPlanOf (RtC RtEqInt) = Just (cmpScalarPlan CmpEq)
+scalarPlanOf (RtC RtNeqInt) = Just (cmpScalarPlan CmpNeq)
 scalarPlanOf (RtC RtEqStr) = Nothing
 scalarPlanOf (RtC RtNeqStr) = Nothing
-scalarPlanOf (RtC RtLtInt) = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
-scalarPlanOf (RtC RtLeInt) = Just (ScalarCmp "setle", nativeRtLabel "le_int")
-scalarPlanOf (RtC RtGtInt) = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
-scalarPlanOf (RtC RtGeInt) = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
+scalarPlanOf (RtC RtLtInt) = Just (cmpScalarPlan CmpLt)
+scalarPlanOf (RtC RtLeInt) = Just (cmpScalarPlan CmpLe)
+scalarPlanOf (RtC RtGtInt) = Just (cmpScalarPlan CmpGt)
+scalarPlanOf (RtC RtGeInt) = Just (cmpScalarPlan CmpGe)
 scalarPlanOf (RtC RtLtStr) = Nothing
 scalarPlanOf (RtC RtLeStr) = Nothing
 scalarPlanOf (RtC RtGtStr) = Nothing
 scalarPlanOf (RtC RtGeStr) = Nothing
-scalarPlanOf (RtC RtLtBool) = Just (ScalarCmp "setl", nativeRtLabel "lt_int")
-scalarPlanOf (RtC RtLeBool) = Just (ScalarCmp "setle", nativeRtLabel "le_int")
-scalarPlanOf (RtC RtGtBool) = Just (ScalarCmp "setg", nativeRtLabel "gt_int")
-scalarPlanOf (RtC RtGeBool) = Just (ScalarCmp "setge", nativeRtLabel "ge_int")
+scalarPlanOf (RtC RtLtBool) = Just (cmpScalarPlan CmpLt)
+scalarPlanOf (RtC RtLeBool) = Just (cmpScalarPlan CmpLe)
+scalarPlanOf (RtC RtGtBool) = Just (cmpScalarPlan CmpGt)
+scalarPlanOf (RtC RtGeBool) = Just (cmpScalarPlan CmpGe)
 scalarPlanOf (RtC RtStrFromFloat) = Nothing
 scalarPlanOf (RtC RtFloatFromInt) = Nothing
 scalarPlanOf (RtC RtIntFromFloat) = Nothing
@@ -372,19 +488,10 @@ pow2Shift fuel d k =
 
 -- | 标量比较的反向跳转条件（`IrIf` 的条件直接发 `cmp` + `jcc`，不再物化 0/1）。
 export branchInverse : String -> Maybe String
-branchInverse "bi_eq_int" = Just "jne"
-branchInverse "bi_neq_int" = Just "je"
-branchInverse "bi_lt_int" = Just "jge"
-branchInverse "bi_le_int" = Just "jg"
-branchInverse "bi_gt_int" = Just "jle"
-branchInverse "bi_ge_int" = Just "jl"
-branchInverse "bi_eq_bool" = Just "jne"
-branchInverse "bi_neq_bool" = Just "je"
-branchInverse "bi_lt_bool" = Just "jge"
-branchInverse "bi_le_bool" = Just "jg"
-branchInverse "bi_gt_bool" = Just "jle"
-branchInverse "bi_ge_bool" = Just "jl"
-branchInverse _ = Nothing
+branchInverse name =
+  case builtinIntCmpPred name of
+    Nothing => Nothing
+    Just pred => Just (cmpDescOfPred pred).cdInverseJcc
 
 -- ---------------------------------------------------------------
 -- 浮点比较
@@ -420,15 +527,23 @@ floatNeqCmpAt a b =
 export floatNeqCmp : List Instr
 floatNeqCmp = floatNeqCmpAt 0 1
 
+-- | 谓词的浮点 0/1 物化序列（操作数已装在两个 xmm 寄存器）。
+export floatCmpInstrsAtPred : Int -> Int -> CmpPred -> List Instr
+floatCmpInstrsAtPred a b pred =
+  case (cmpDescOfPred pred).cdFloat of
+    FloatOrderedCmp cc _ _ => floatOrderedCmpAt a b cc
+    FloatUnorderedNeq => floatNeqCmpAt a b
+
+-- | 谓词的浮点 0/1 物化序列（默认操作数在 `xmm0` / `xmm1`）。
+export floatCmpInstrsOfPred : CmpPred -> List Instr
+floatCmpInstrsOfPred pred = floatCmpInstrsAtPred 0 1 pred
+
 -- | IR 的浮点比较符号 → 0/1 物化序列（操作数已装在两个 xmm 寄存器）。
 export floatCompareInstrsAt : Int -> Int -> String -> Maybe (List Instr)
-floatCompareInstrsAt a b "bi_eq_float" = Just (floatOrderedCmpAt a b "sete")
-floatCompareInstrsAt a b "bi_neq_float" = Just (floatNeqCmpAt a b)
-floatCompareInstrsAt a b "bi_lt_float" = Just (floatOrderedCmpAt a b "setb")
-floatCompareInstrsAt a b "bi_le_float" = Just (floatOrderedCmpAt a b "setbe")
-floatCompareInstrsAt a b "bi_gt_float" = Just (floatOrderedCmpAt a b "seta")
-floatCompareInstrsAt a b "bi_ge_float" = Just (floatOrderedCmpAt a b "setae")
-floatCompareInstrsAt _ _ _ = Nothing
+floatCompareInstrsAt a b sym =
+  case builtinFloatCmpPred sym of
+    Nothing => Nothing
+    Just pred => Just (floatCmpInstrsAtPred a b pred)
 
 export floatCompareInstrs : String -> Maybe (List Instr)
 floatCompareInstrs sym = floatCompareInstrsAt 0 1 sym

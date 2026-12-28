@@ -2942,15 +2942,15 @@ floatCondMasked st x sym [a, b] t e =
       if floatLitIsPlusZero t && floatLitIsPlusZero e then
         Just [(IOp (IXmmLoad x (OpRip lt)))]
       else if floatLitIsPlusZero e then
-        case cmpMaskOp sym of
+        case floatMaskOpOfName sym of
           Nothing => Nothing
           Just op => maskAnd st x op a b lt
       else if floatLitIsPlusZero t then
-        case cmpFalseMaskOp sym of
+        case floatFalseMaskOpOfName sym of
           Nothing => Nothing
           Just op => maskAnd st x op a b le
       else
-        case cmpMaskOp sym of
+        case floatMaskOpOfName sym of
           Nothing => Nothing
           Just op =>
             case maskInstrs st x op a b of
@@ -2966,25 +2966,9 @@ maskAnd st x op a b lit =
     Nothing => Nothing
     Just mask => Just (append mask [(IOp (IXmmLoad 6 (OpRip lit))), (IOp (IXmmMaskBin "andpd" x 6))])
 
--- | 有序浮点比较 → 「条件成立」的掩码指令（`cmp…sd`，全 1 表示取 then 分支）。
-cmpMaskOp : String -> Maybe String
-cmpMaskOp "bi_lt_float" = Just "cmpltsd"
-cmpMaskOp "bi_le_float" = Just "cmplesd"
-cmpMaskOp "bi_gt_float" = Just "cmpgtsd"
-cmpMaskOp "bi_ge_float" = Just "cmpgesd"
-cmpMaskOp "bi_eq_float" = Just "cmpeqsd"
-cmpMaskOp _ = Nothing
-
--- | 有序浮点比较 → 「条件不成立」的掩码指令（`cmpn…sd`，全 1 表示取 else 分支）。
---   `!=` 在 NaN 时为真（IEEE-754：NaN 与任何值都不相等），没有单条 `cmpn…sd` 对应，
---   仍走指针选择。
-cmpFalseMaskOp : String -> Maybe String
-cmpFalseMaskOp "bi_lt_float" = Just "cmpnltsd"
-cmpFalseMaskOp "bi_le_float" = Just "cmpnlesd"
-cmpFalseMaskOp "bi_gt_float" = Just "cmpngtsd"
-cmpFalseMaskOp "bi_ge_float" = Just "cmpngesd"
-cmpFalseMaskOp "bi_eq_float" = Just "cmpneqsd"
-cmpFalseMaskOp _ = Nothing
+-- | 有序浮点比较的掩码指令在 `Native.Select` 的共享比较表里（与 `floatCompareInstrsAt`
+--   同一来源）；`!=` 在 NaN 时为真（IEEE-754：NaN 与任何值都不相等），没有单条
+--   `cmpn…sd` 对应，仍走指针选择。
 
 -- | 把「条件不成立」掩码算进 `xmm<x>`：`a` 装进 `x`，`b` 是字面量时直接当内存操作数。
 maskInstrs : FGen -> Int -> String -> Ir -> Ir -> Maybe (List Instr)
@@ -6168,12 +6152,12 @@ pureRtLabels =
     nativeRtLabel "bit_not",
     nativeRtLabel "bit_shl",
     nativeRtLabel "bit_shr",
-    nativeRtLabel "eq_int",
-    nativeRtLabel "neq_int",
-    nativeRtLabel "lt_int",
-    nativeRtLabel "le_int",
-    nativeRtLabel "gt_int",
-    nativeRtLabel "ge_int",
+    cmpRuntimeLabel CmpEq,
+    cmpRuntimeLabel CmpNeq,
+    cmpRuntimeLabel CmpLt,
+    cmpRuntimeLabel CmpLe,
+    cmpRuntimeLabel CmpGt,
+    cmpRuntimeLabel CmpGe,
     nativeRtLabel "nat_add",
     nativeRtLabel "nat_sub",
     nativeRtLabel "nat_mul",
