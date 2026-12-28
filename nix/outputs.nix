@@ -50,7 +50,6 @@ let
           source
           builders
           artifacts
-          libs
           anchor
           ;
         budgetEnv = budgets.env;

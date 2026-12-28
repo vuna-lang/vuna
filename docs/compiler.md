@@ -165,8 +165,9 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
   检查当前源码全仓、跑包内测试语料与零 GC 门禁；发布判据 `stage2 == stage3` 且 stage2 检查
   当前源码通过。
 
-自举时每一跳的编译器用上一跳随包携带的默认包清单提供的三个库编译当前编译器源码，产物再装入
-当前仓库的三个库源码。判据是 `stage2 == stage3`，发布时 stage2 还必须 `elab .` 通过。发布
+自举时每一跳的编译器都用当前仓库的编译器源码与三个默认库源码（构建目录携带根 manifest，
+按 workspace override 解析默认包）重新编译，产物再装入当前仓库的三个库源码。锚点必须能编译
+当前源码（含当前默认库）；判据是 `stage2 == stage3`，发布时 stage2 还必须 `elab .` 通过。发布
 产物只包含 `vuna` 二进制与 vuna home 数据（Prelude/Base/Test 源码与身份文件），不含 `.s`。
 锚点只由 `scripts/release/pin-bootstrap.sh` 更新。构建派生在 `nix/build/compilers.nix`；链与
 产物校验在 `scripts/release/bootstrap.sh`。默认 devShell 提供上一版钉住的 `stage0-vuna` 与
