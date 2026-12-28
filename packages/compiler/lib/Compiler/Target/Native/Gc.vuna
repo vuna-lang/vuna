@@ -648,18 +648,10 @@ gcSweepFn =
       (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg R8))),
       (IOp (ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes))),
       (IOp (IJcc "ja" (rawLabel ".Lgc_sf_huge"))),
-      (IOp (IMov (OpReg R8) (OpImm nativeMinBlockBytes))),
-      (IOp (IBinReg "xor" Rdx (OpReg Rdx))),
-      (IOp (ILabel (rawLabel ".Lgc_sf_idx"))),
-      (IOp (ICmp (OpReg R8) (OpReg Rcx))),
-      (IOp (IJcc "jae" (rawLabel ".Lgc_sf_idx_done"))),
-      (IOp (IBinReg "shl" R8 (OpImm 1))),
-      (IOp (IBinReg "add" Rdx (OpImm 1))),
-      (IOp (IJmp (rawLabel ".Lgc_sf_idx"))),
-      (IOp (ILabel (rawLabel ".Lgc_sf_idx_done"))),
-      (IOp (IMov (OpReg Rax) (OpReg Rdx))),
-      (IOp (IBinReg "shl" Rax (OpImm 3))),
-      (IOp (ILea Rdx nativeFreeTableLabel)),
+      (IOp (IBsr Rdx Rcx)),
+      (IOp (IBinReg "sub" Rdx (OpImm 4))),
+      (IOp (IBinReg "shl" Rdx (OpImm 3))),
+      (IOp (ILea Rax nativeFreeTableLabel)),
       (IOp (IBinReg "add" Rdx (OpReg Rax))),
       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))),
       (IOp (IMov (OpMem (PtrRef PR11 8)) (OpReg Rax))),
@@ -699,7 +691,7 @@ gcFreePushFn : NativeFunc
 gcFreePushFn =
   rtRawFunc
     "gc_free_push"
-    [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi 0)))), (IOp (IBinReg "and" R8 (OpImm (0 - 16)))), (IOp (ICmp (OpReg R8) (OpImm nativeMaxClassBytes))), (IOp (IJcc "ja" (rawLabel ".Lgfp_huge"))), (IOp (IMov (OpReg R9) (OpImm nativeMinBlockBytes))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Lgfp_idx"))), (IOp (ICmp (OpReg R9) (OpReg R8))), (IOp (IJcc "jae" (rawLabel ".Lgfp_idx_done"))), (IOp (IBinReg "shl" R9 (OpImm 1))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lgfp_idx"))), (IOp (ILabel (rawLabel ".Lgfp_idx_done"))), (IOp (IBinReg "shl" R10 (OpImm 3))), (IOp (ILea Rdx nativeFreeTableLabel)), (IOp (IBinReg "add" Rdx (OpReg R10))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rdi))), (IOp IRet), (IOp (ILabel (rawLabel ".Lgfp_huge"))), (IOp (IMov (OpReg Rax) (OpRip nativeHugeFreeLabel))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpRip nativeHugeFreeLabel) (OpReg Rdi))), (IOp IRet)]
+    [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi 0)))), (IOp (IBinReg "and" R8 (OpImm (0 - 16)))), (IOp (ICmp (OpReg R8) (OpImm nativeMaxClassBytes))), (IOp (IJcc "ja" (rawLabel ".Lgfp_huge"))), (IOp (IBsr R10 R8)), (IOp (IBinReg "sub" R10 (OpImm 4))), (IOp (IBinReg "shl" R10 (OpImm 3))), (IOp (ILea Rdx nativeFreeTableLabel)), (IOp (IBinReg "add" Rdx (OpReg R10))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rdi))), (IOp IRet), (IOp (ILabel (rawLabel ".Lgfp_huge"))), (IOp (IMov (OpReg Rax) (OpRip nativeHugeFreeLabel))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpRip nativeHugeFreeLabel) (OpReg Rdi))), (IOp IRet)]
 
 -- | `rdi` = 块头、`rsi` = wid（`-1` = 全局）→ 记进隔离环。块的第二个字写当前回收代数
 --   （`rt_gc_count`）。槽位按 `rt_gc_quarantine_pos` 的序号取模，递增后写入；

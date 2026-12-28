@@ -354,6 +354,10 @@ export data Op(..) : Type where
   IMulSigned : Reg -> Op
   -- | `mul reg`（单操作数：`rdx:rax <- rax * reg`，无符号高半）。
   IMulUnsigned : Reg -> Op
+  -- | `bsr dst, src`：src 最高置位位下标（调用点保证 src 非零）。
+  IBsr : Reg -> Reg -> Op
+  -- | `bts qword ptr [op], idx`：内存位图置位；位偏移按 64 位字跨字寻址。
+  IBtsMem : Operand -> Reg -> Op
   -- | `rep movsb`（rdi=目的、rsi=源、rcx=字节数）。
   IRepMovsb : Op
   -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
@@ -464,6 +468,7 @@ opWrittenRegs (IXmmToInt d _) = [d]
 opWrittenRegs ISyscall = nativeCallerSavedRegs
 opWrittenRegs (IMulSigned _) = [Rax, Rdx]
 opWrittenRegs (IMulUnsigned _) = [Rax, Rdx]
+opWrittenRegs (IBsr d _) = [d]
 opWrittenRegs (IDiv _) = [Rax, Rdx]
 opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
 opWrittenRegs ICqo = [Rdx]
@@ -494,6 +499,8 @@ opOperands (IXmmLoad _ op) = [op]
 opOperands (IXmmStore op _) = [op]
 opOperands (IXmmBinMem _ _ src) = [src]
 opOperands (IXmmCmpMaskMem _ _ src) = [src]
+opOperands (IBsr _ src) = [OpReg src]
+opOperands (IBtsMem op idx) = [op, OpReg idx]
 opOperands _ = []
 
 -- | 指令的操作数里出现的内存基址。
