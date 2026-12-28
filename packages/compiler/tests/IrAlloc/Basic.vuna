@@ -1289,3 +1289,41 @@ case_alloc_summary_runtime_primitive_class () =
             _ => False
   in
     checkCase "roundtrip" ok "allocation summary codec preserves runtime primitive class"
+
+boundarySamplePoints : List Alloc.IrAllocPoint
+boundarySamplePoints =
+  [ Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" IrAllocStack,
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionLocal 3)),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionParam 1)),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion IrRegionCaller),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcEscapesScope),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcNoScope) ]
+
+boundarySampleTexts : List String
+boundarySampleTexts =
+  map Alloc.irAllocBoundaryText
+    [ IrAllocStack,
+      IrAllocRegion (IrRegionLocal 3),
+      IrAllocRegion (IrRegionParam 1),
+      IrAllocRegion IrRegionCaller,
+      IrAllocGcFallback IrGcEscapesScope,
+      IrAllocGcFallback IrGcNoScope ]
+
+boundarySampleExpected : List String
+boundarySampleExpected = ["none", "scope:3", "param:1", "caller", "escape:escapes-scope", "fallback:no-scope"]
+
+-- | @name allocation-boundary-audit
+export case_allocation_boundary_audit : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_allocation_boundary_audit () =
+  let
+    body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 7, body]
+    plannedDefs = Alloc.planAllocations decls [mkDef expr]
+    report = Alloc.allocReportText decls plannedDefs
+  in
+    let
+      _ = checkCase "boundary-texts" (boundarySampleTexts == boundarySampleExpected) "boundary text derives from placement fact"
+      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 5) "distinct non-stack boundaries count once per key"
+      _ = checkCase "copy-sites" (Alloc.allocCopySiteCount boundarySamplePoints == 0 && contains "copy-sites=0" report) "no copy sites are registered yet"
+      _ = checkCase "report-boundary" (contains "boundaries=1" report && contains "boundary=scope:" report) "audit report carries derived boundary"
+    in MkUnit
