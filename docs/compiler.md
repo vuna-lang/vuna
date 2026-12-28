@@ -79,9 +79,11 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   inline block（非 GC 分配区 + 显式 pointer map 根扫描），嵌套 record / sum 按 flat 布局递归
   转换；`Mut.update` 原地写字段 / tag，`Mut.read` 在非逃逸 record 投影上与字段读取融合、
   word 根只读字后释放块，逃逸 record / sum 在边界物化一次。`Borrow.read` 复用同一份布局
-  事实降级：根描述符是 word 时只读复制一个字、不分配；其余布局（record / 带 payload sum /
-  回退布局）仍走 `mut_read_copy` 物化——借用回调是纯的、没有可放置的活跃 region——并在
-  分配报告里登记为 `borrow-materialize` 类别，不静默走 GC。
+  事实降级：根描述符是 word 时只读复制一个字、不分配；仅被 word 字段投影（含嵌套 record
+  投影）消费的聚合读取直接按 owned inline 偏移 `mut_peek_word`、不构造 boxed 中间值；
+  其余用途（整值交出、别名、非投影消费、带 payload sum / 回退布局）仍走 `mut_read_copy`
+  物化——借用回调是纯的、没有可放置的活跃 region——并在分配报告里登记为
+  `borrow-materialize` 类别，不静默走 GC。
   `MutArray` / `MutDynArray` / `Arena` 的分配点在 Lowering 按
   元素 flat 布局生成数组数据块描述符（`block_kind=1`，带 stride 与元素 pointer map）并分配
   owned 缓冲区；缓冲区的扩容搬移、元素读写/物化与作用域释放由 native 运行时实现。

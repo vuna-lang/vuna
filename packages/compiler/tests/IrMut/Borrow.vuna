@@ -17,6 +17,14 @@ record Point where
   x : Int
   y : Int
 
+record Inner where
+  ix : Int
+  iy : Int
+
+record Outer where
+  inner : Inner
+  z : Int
+
 forceGc : Int
 forceGc =
   let
@@ -85,6 +93,42 @@ updateBorrowed m =
       let
         p = Mut.read m1
       in p.x + p.y + v
+
+-- | 借用读取的 record 字段投影（含嵌套投影）：直接按 owned inline 偏移读字，
+--   不构造 boxed 临时值、不消费 owner。
+borrowReadProjection : Bool
+borrowReadProjection =
+  case Borrow.withBorrow (Mut.new (Outer { inner = Inner { ix = 3, iy = 4 }, z = 5 })) (\b =>
+    let
+      o = Borrow.read b
+      d = (Borrow.read b).inner.iy
+    in o.inner.ix + o.inner.iy + o.z + d) of
+    Borrowed { owner = m, value = v } =>
+      let p = Mut.read m
+      in v == 16 && p.inner.ix == 3 && p.inner.iy == 4 && p.z == 5
+
+-- | 整值交出的借用读取仍走既有物化路径，语义不变。
+borrowReadEscape : Bool
+borrowReadEscape =
+  case Borrow.withBorrow (Mut.new (Point 7 8)) (\b => Borrow.read b) of
+    Borrowed { owner = m, value = p } =>
+      let q = Mut.read m
+      in p.x == 7 && p.y == 8 && q.x == 7 && q.y == 8
+
+-- | 别名 / 非投影消费必须保守回退到整值物化，语义保持正确。
+borrowReadAliasFallback : Bool
+borrowReadAliasFallback =
+  case Borrow.withBorrow (Mut.new (Point 2 5)) (\b =>
+    let
+      p = Borrow.read b
+      q = p
+    in consumePoint q) of
+    Borrowed { owner = m, value = v } =>
+      let p = Mut.read m
+      in v == 7 && p.x == 2 && p.y == 5
+
+consumePoint : Point -> Int
+consumePoint p = p.x + p.y
 
 -- | 标量借用视图反复读取：word 根只读字，不物化也不消费 owner。
 borrowScalarLoop : {s : Region} -> Borrow.Borrow s Int -> Int -> Int -> Int
@@ -165,6 +209,9 @@ case_mut_borrow_ref_e2e () =
   let
     _ = checkCase "ref-basic" refBasic "Ref.new/get is shared immutable GC indirection"
     _ = checkCase "borrow-read" borrowReadBasic "withBorrow view reads without consuming owner"
+    _ = checkCase "borrow-read-projection" borrowReadProjection "borrow read field projections stay zero-copy and correct"
+    _ = checkCase "borrow-read-escape" borrowReadEscape "borrow read escaping aggregate keeps materialize semantics"
+    _ = checkCase "borrow-read-alias-fallback" borrowReadAliasFallback "alias/non-projection borrow read falls back conservatively"
     _ = checkCase "borrow-read-helper" borrowReadHelper "Borrow view can be passed to a helper that calls read directly"
     _ = checkCase "borrow-nested-scope" nestedBorrowRead "nested borrow scopes keep outer view readable in inner callback"
     _ = checkCase "borrow-update" borrowMutUpdate "inout updates inline owner fields"

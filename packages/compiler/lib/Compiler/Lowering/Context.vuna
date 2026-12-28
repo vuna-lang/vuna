@@ -43,6 +43,14 @@ export record MutViewCtx where
   mvcDecls : List IrTyDecl
   mvcElemTy : IrTy
 
+-- | 投影融合中的 `Borrow.read` 上下文：let 结果 binder 只允许以 record 投影消费，
+--   `brcView` 是借用视图求值后的 IR binder；读字段直接按 owned inline 布局偏移 peek。
+export record BorrowReadCtx where
+  brcBinder : IrBinder
+  brcView : IrBinder
+  brcDecls : List IrTyDecl
+  brcElemTy : IrTy
+
 export record LwEnv where
   lwShared : IrShared
   -- 运行时族（Bool / Nat 族已被过滤，不进运行时表示）。
@@ -95,6 +103,8 @@ export record LwEnv where
   lwStructNames : List String
   -- | 仅 `Mut.update` 回调 lowering 期间设置；其余时刻为空。
   lwMutView : Maybe MutViewCtx
+  -- | 仅 `Borrow.read` let 投影融合 lowering 期间设置；其余时刻为空。
+  lwBorrowRead : Maybe BorrowReadCtx
   -- | 程序级布局声明缓存（一次 `tyDeclsOf` 构建，多次 `Mut` / 借用 lowering 复用）。
   lwLayoutDecls : Ref.Ref (List IrTyDecl)
   -- | 族名 → region 索引参数位置（从 `dtDataKind` 的 Pi 链派生；确定性排序）。
@@ -102,7 +112,7 @@ export record LwEnv where
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _layoutDecls _regionFamilies) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _borrowRead _layoutDecls _regionFamilies) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -114,11 +124,14 @@ lwEnvWithLang ln env = { env | lwLang = ln }
 export lwEnvWithMutView : Maybe MutViewCtx -> LwEnv -> LwEnv
 lwEnvWithMutView mt env = { env | lwMutView = mt }
 
+export lwEnvWithBorrowRead : Maybe BorrowReadCtx -> LwEnv -> LwEnv
+lwEnvWithBorrowRead ctx env = { env | lwBorrowRead = ctx }
+
 export lwEnvWithLayoutDecls : Ref.Ref (List IrTyDecl) -> LwEnv -> LwEnv
 lwEnvWithLayoutDecls decls env = { env | lwLayoutDecls = decls }
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView layoutDecls regionFamilies) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies) =
   LwEnv
     shared
     datas
@@ -143,12 +156,13 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     recordRuntimeTbl
     structNames
     mutView
+    borrowRead
     layoutDecls
     regionFamilies
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView layoutDecls regionFamilies) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies) =
   LwEnv
     shared
     datas
@@ -173,6 +187,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     recordRuntimeTbl
     structNames
     mutView
+    borrowRead
     layoutDecls
     regionFamilies
 
@@ -1025,6 +1040,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     ln
     (recordRuntimeTblOf runtime)
     structNames
+    Nothing
     Nothing
     (Ref.new ([] : List IrTyDecl))
     (familyRegionTableOf ln datas)

@@ -137,34 +137,7 @@ lowerTermFuelCore fuel env st binders t =
           )
       TLam@{ name, rig, slot, span = sp, body } => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
       TApp@{ fn = f, arg = a, rig, span = sp } =>
-        case mutNewCallOf (lwLangOf env) t of
-          Just p =>
-            Compiler.Common.Check.bind (lowerMutNewOwnedMaybe (fuel - 1) env st binders t (firstOf p) (secondOf p)) (
-              \owned =>
-                case owned of
-                  Just res => OkC res
-                  Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
-            )
-          Nothing =>
-            case mutReadCallOf (lwLangOf env) t of
-              Just rp =>
-                Compiler.Common.Check.bind (lowerMutReadMaybe (fuel - 1) env st binders (firstOf rp) (secondOf rp)) (
-                  \readRes =>
-                    case readRes of
-                      Just res => OkC res
-                      Nothing =>
-                        case mutUpdateCallOf (lwLangOf env) t of
-                          Just p =>
-                            case p of
-                              (mTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders mTerm fTerm tyTerm
-                          Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
-                )
-              Nothing =>
-                case mutUpdateCallOf (lwLangOf env) t of
-                  Just p =>
-                    case p of
-                      (mTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders mTerm fTerm tyTerm
-                  Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
+        lowerTAppFuel fuel env st binders t f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
@@ -173,32 +146,38 @@ lowerTermFuelCore fuel env st binders t =
           Just fields => lowerRecordUpdateFuel (fuel - 1) env st binders base c tele fields idxs body
           Nothing => icInternal "record update on non-record family ${c}"
       TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
-        Compiler.Common.Check.bind (mutViewProjectionLowering env st binders base c fi) (
-            \viewProj =>
-              case viewProj of
+        Compiler.Common.Check.bind (borrowReadProjectionLowering (fuel - 1) env st binders base c fi) (
+            \borrowProj =>
+              case borrowProj of
                 Just res => OkC res
                 Nothing =>
-                  case NameIndex.lookup c env.lwRecordFields of
-                    Just fields =>
-                      Compiler.Common.Check.bind (recordFieldNameAt fi fields) (
-                          \label =>
-                            Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders base) (
-                                \p =>
-                                  case p of
-                                    (baseIr, st2) =>
-                                      Compiler.Common.Check.bind (ctorKeptFieldTys env c) (
-                                          \fieldTys =>
-                                            let
-                                              args = irTyDataArgsOf (annotRunTyOf env binders base)
-                                              resTy =
-                                                case recordDeclPosOf fi fields of
-                                                  Just pos => irTyAt (map (irTySubstVars args) fieldTys) pos
-                                                  Nothing => Nothing
-                                            in OkC (IrProj@{ base = baseIr, family = recordRuntimeFamilyOf env c, field = label, resTy = justTy resTy }, st2)
+                  Compiler.Common.Check.bind (mutViewProjectionLowering env st binders base c fi) (
+                      \viewProj =>
+                        case viewProj of
+                          Just res => OkC res
+                          Nothing =>
+                            case NameIndex.lookup c env.lwRecordFields of
+                              Just fields =>
+                                Compiler.Common.Check.bind (recordFieldNameAt fi fields) (
+                                    \label =>
+                                      Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders base) (
+                                          \p =>
+                                            case p of
+                                              (baseIr, st2) =>
+                                                Compiler.Common.Check.bind (ctorKeptFieldTys env c) (
+                                                    \fieldTys =>
+                                                      let
+                                                        args = irTyDataArgsOf (annotRunTyOf env binders base)
+                                                        resTy =
+                                                          case recordDeclPosOf fi fields of
+                                                            Just pos => irTyAt (map (irTySubstVars args) fieldTys) pos
+                                                            Nothing => Nothing
+                                                      in OkC (IrProj@{ base = baseIr, family = recordRuntimeFamilyOf env c, field = label, resTy = justTy resTy }, st2)
+                                                  )
                                         )
                               )
-                        )
-                    Nothing => icInternal "record projection on non-record family ${c}"
+                              Nothing => icInternal "record projection on non-record family ${c}"
+                  )
         )
       TProjAt base offset fieldTy =>
         Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders base) (
@@ -222,6 +201,52 @@ lowerTermFuelCore fuel env st binders t =
       TPi@{ name = _name, implicit = _implicit, rig = _rig, row = _row, dom = _dom, cod = _cod } => cgErr0 TypeUsedAtRuntime
       TType _l => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
+
+lowerTAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerTAppFuel fuel env st binders whole f a rig sp =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case borrowReadLetCandidate (lwLangOf env) whole of
+      Just parts =>
+        Compiler.Common.Check.bind (lowerBorrowReadLetProjected (fuel - 1) env st binders parts) (
+            \projected =>
+              case projected of
+                Just res => OkC res
+                Nothing => lowerTAppNormal fuel env st binders whole f a rig sp
+          )
+      Nothing => lowerTAppNormal fuel env st binders whole f a rig sp
+
+lowerTAppNormal : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerTAppNormal fuel env st binders whole f a rig sp =
+  case mutNewCallOf (lwLangOf env) whole of
+    Just p =>
+      Compiler.Common.Check.bind (lowerMutNewOwnedMaybe (fuel - 1) env st binders whole (firstOf p) (secondOf p)) (
+        \owned =>
+          case owned of
+            Just res => OkC res
+            Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
+      )
+    Nothing =>
+      case mutReadCallOf (lwLangOf env) whole of
+        Just rp =>
+          Compiler.Common.Check.bind (lowerMutReadMaybe (fuel - 1) env st binders (firstOf rp) (secondOf rp)) (
+            \readRes =>
+              case readRes of
+                Just res => OkC res
+                Nothing =>
+                  case mutUpdateCallOf (lwLangOf env) whole of
+                    Just p =>
+                      case p of
+                        (mTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders mTerm fTerm tyTerm
+                    Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
+          )
+        Nothing =>
+          case mutUpdateCallOf (lwLangOf env) whole of
+            Just p =>
+              case p of
+                (mTerm, fTerm, tyTerm) => lowerMutUpdateFuel (fuel - 1) env st binders mTerm fTerm tyTerm
+            Nothing => lowerAppFuel (fuel - 1) env st binders f a rig sp
 
 -- | 运行时注解必填：未知就落 `IrTyOpaque`（不透明注解不会固定具体类型，产物不变）。
 justTy : Maybe IrTy -> Maybe IrTy
@@ -1902,6 +1927,284 @@ borrowWordRead bIr = IrRtApp (RtC RtPrimMutPeekWord) [bIr, IrInt 0]
 
 borrowMaterialize : Ir -> Ir
 borrowMaterialize bIr = Synthetic.applyAllIr (IrRt (RtC RtPrimMutReadCopy)) [bIr]
+
+-- ---------------------------------------------------------------
+-- Borrow.read 投影融合：只在结果已知仅被 word 字段投影消费时直接按 owned inline
+-- 布局偏移 `mut_peek_word`；其余用途（整值、别名、逃逸、非 word 投影）保守回退
+-- 现有 `borrow-materialize` 物化路径。
+-- ---------------------------------------------------------------
+record BorrowReadLetParts where
+  brlpBinderName : String
+  brlpBody : Term
+  brlpErased : List Term
+  brlpViewTerm : Term
+
+borrowReadLetCandidate : LangNames -> Term -> Maybe BorrowReadLetParts
+borrowReadLetCandidate ln t =
+  case t of
+    TApp@{ fn = TLam@{ name, rig, slot, body, .. }, arg = rhs, rig = appRig, .. } =>
+      if rigIsErased appRig || rigIsErased rig then
+        Nothing
+      else
+        case lamOriginOf slot of
+          LamLetBeta =>
+            case borrowContractCallOf ln rhs of
+              Just call =>
+                case call.bccSpec.bcsLowering of
+                  BlsBorrowRead =>
+                    case call.bccRuntimeArgs of
+                      [b] => Just (BorrowReadLetParts name body call.bccErased b)
+                      _ => Nothing
+                  _ => Nothing
+              Nothing => Nothing
+          _ => Nothing
+    _ => Nothing
+
+lowerBorrowReadLetProjected : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowReadLetParts -> Check (Maybe (Ir, LwSt))
+lowerBorrowReadLetProjected fuel env st binders parts =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case env.lwBorrowRead of
+      Just _ => OkC Nothing
+      Nothing =>
+        Compiler.Common.Check.bind (mutLayoutDecls env) (
+            \decls =>
+              case borrowReadElemTyOf decls env binders parts.brlpErased parts.brlpViewTerm of
+                Nothing => OkC Nothing
+                Just elemTy =>
+                  if not (borrowReadProjectionBodyOk env decls elemTy parts.brlpBody) then
+                    OkC Nothing
+                  else
+                    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders parts.brlpViewTerm) (
+                        \pv =>
+                          let
+                            bIr = firstOf pv
+                            pView = freshIrBinder (secondOf pv) "__borrowReadView" (IrTyBorrowView elemTy)
+                            viewB = firstOf pView
+                            st2 = secondOf pView
+                            pB = freshIrBinder st2 parts.brlpBinderName elemTy
+                            pBinder = firstOf pB
+                            st3 = secondOf pB
+                            ctx = BorrowReadCtx pBinder viewB decls elemTy
+                            envBody = lwEnvWithBorrowRead (Just ctx) env
+                            bindersBody = pBinder :: binders
+                          in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) envBody st3 bindersBody parts.brlpBody) (
+                               \pb =>
+                                 let bodyIr = firstOf pb
+                                 in OkC (Just (IrLet [viewB] bIr bodyIr, secondOf pb))
+                             )
+                      )
+          )
+
+record BorrowProjScan where
+  bpsOk : Bool
+  bpsUsed : Bool
+
+borrowProjScanOk : BorrowProjScan
+borrowProjScanOk = BorrowProjScan True False
+
+borrowProjScanBadUse : BorrowProjScan
+borrowProjScanBadUse = BorrowProjScan False True
+
+combineBorrowProjScan : BorrowProjScan -> BorrowProjScan -> BorrowProjScan
+combineBorrowProjScan a b = BorrowProjScan (a.bpsOk && b.bpsOk) (a.bpsUsed || b.bpsUsed)
+
+borrowReadProjectionBodyOk : LwEnv -> List IrTyDecl -> IrTy -> Term -> Bool
+borrowReadProjectionBodyOk env decls elemTy body =
+  let scan = scanBorrowProj env decls elemTy 0 body
+  in scan.bpsOk && scan.bpsUsed
+
+scanBorrowProj : LwEnv -> List IrTyDecl -> IrTy -> Int -> Term -> BorrowProjScan
+scanBorrowProj env decls elemTy depth t =
+  case t of
+    TVar _ idx _ => if idx == depth then borrowProjScanBadUse else borrowProjScanOk
+    TMeta _ => borrowProjScanOk
+    TGlobal _ => borrowProjScanOk
+    TType _ => borrowProjScanOk
+    TInt _ => borrowProjScanOk
+    TStr _ => borrowProjScanOk
+    TBool _ => borrowProjScanOk
+    TFloat _ => borrowProjScanOk
+    TNat _ => borrowProjScanOk
+    TPi@{ rig, row, dom, cod, .. } =>
+      combineBorrowProjScan
+        (combineBorrowProjScan (scanBorrowProj env decls elemTy depth row) (scanBorrowProj env decls elemTy depth dom))
+        (scanBorrowProj env decls elemTy (if rigIsErased rig then depth else depth + 1) cod)
+    TLam@{ rig, body, .. } =>
+      scanBorrowProj env decls elemTy (if rigIsErased rig then depth else depth + 1) body
+    TApp@{ fn = f, arg = a, .. } =>
+      combineBorrowProjScan (scanBorrowProj env decls elemTy depth f) (scanBorrowProj env decls elemTy depth a)
+    TCon _ args => scanBorrowProjArgs env decls elemTy depth args
+    TCase scrut alts =>
+      combineBorrowProjScan
+        (scanBorrowProj env decls elemTy depth scrut)
+        (scanBorrowProjAlts env decls elemTy depth alts)
+    TProj@{ base, .. } =>
+      case borrowProjPathOf env depth t of
+        Just path =>
+          if borrowProjPathWord env decls elemTy path then
+            BorrowProjScan True True
+          else
+            borrowProjScanBadUse
+        Nothing => scanBorrowProj env decls elemTy depth base
+    TProjAt base offset fieldTy =>
+      combineBorrowProjScan
+        (combineBorrowProjScan (scanBorrowProj env decls elemTy depth base) (scanBorrowProj env decls elemTy depth offset))
+        (scanBorrowProj env decls elemTy depth fieldTy)
+    TRecUpd@{ base, body, .. } =>
+      combineBorrowProjScan
+        (scanBorrowProj env decls elemTy depth base)
+        (scanBorrowProj env decls elemTy depth body)
+    TIf c th el =>
+      combineBorrowProjScan
+        (combineBorrowProjScan (scanBorrowProj env decls elemTy depth c) (scanBorrowProj env decls elemTy depth th))
+        (scanBorrowProj env decls elemTy depth el)
+
+scanBorrowProjArgs : LwEnv -> List IrTyDecl -> IrTy -> Int -> List (Term, Rig) -> BorrowProjScan
+scanBorrowProjArgs env decls elemTy depth args =
+  case args of
+    [] => borrowProjScanOk
+    (a, _) :: rest =>
+      combineBorrowProjScan
+        (scanBorrowProj env decls elemTy depth a)
+        (scanBorrowProjArgs env decls elemTy depth rest)
+
+scanBorrowProjAlts : LwEnv -> List IrTyDecl -> IrTy -> Int -> List CaseAlt -> BorrowProjScan
+scanBorrowProjAlts env decls elemTy depth alts =
+  case alts of
+    [] => borrowProjScanOk
+    alt :: rest =>
+      combineBorrowProjScan
+        (scanBorrowProj env decls elemTy (depth + keptBinderCount (caseAltBinders alt)) (caseAltBody alt))
+        (scanBorrowProjAlts env decls elemTy depth rest)
+
+keptBinderCount : List Binder -> Int
+keptBinderCount [] = 0
+keptBinderCount (b :: rest) =
+  if rigIsErased (binderRigOf b) then keptBinderCount rest else 1 + keptBinderCount rest
+
+borrowProjPathOf : LwEnv -> Int -> Term -> Maybe (List String)
+borrowProjPathOf env depth t =
+  case t of
+    TVar _ idx _ =>
+      if idx == depth then Just [] else Nothing
+    TProj@{ base, ctor = c, fieldCount = fi, .. } =>
+      case NameIndex.lookup c env.lwRecordFields of
+        Just fields =>
+          case recordFieldLabelMaybe fi fields of
+            Just label =>
+              case borrowProjPathOf env depth base of
+                Just path => Just (append path [label])
+                Nothing => Nothing
+            Nothing => Nothing
+        Nothing => Nothing
+    _ => Nothing
+
+borrowProjPathSteps : List String -> List Mut.IrMutPathStep
+borrowProjPathSteps path = map (\l => Mut.IrMutField l) path
+
+borrowProjPlaceWord : Mut.IrMutPlace -> Bool
+borrowProjPlaceWord place =
+  case place.irMutPlaceGuards of
+    [] => mutViewPlaceWord place
+    _ => False
+
+borrowProjPathWord : LwEnv -> List IrTyDecl -> IrTy -> List String -> Bool
+borrowProjPathWord env decls elemTy path =
+  case Mut.irMutPlaceOfPath decls (Just elemTy) (borrowProjPathSteps path) of
+    Mut.IrMutPlaceOk place => borrowProjPlaceWord place
+    Mut.IrMutPlaceErr _ => False
+
+borrowReadCtxProjection : LwEnv -> List IrBinder -> BorrowReadCtx -> Term -> String -> Int -> Maybe Ir
+borrowReadCtxProjection env binders ctx base ctor fieldCount =
+  case NameIndex.lookup ctor env.lwRecordFields of
+    Just fields =>
+      case recordFieldLabelMaybe fieldCount fields of
+        Just label =>
+          case mutViewProjectionLabels env binders ctx.brcBinder base of
+            Just innerPath =>
+              let path = append innerPath [label]
+              in case Mut.irMutPlaceOfPath ctx.brcDecls (Just ctx.brcElemTy) (borrowProjPathSteps path) of
+                   Mut.IrMutPlaceOk place =>
+                     if borrowProjPlaceWord place then
+                       Just (IrRtApp (RtC RtPrimMutPeekWord) [IrVar ctx.brcView, IrInt place.irMutPlaceOffset])
+                     else
+                       Nothing
+                   Mut.IrMutPlaceErr _ => Nothing
+            Nothing => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+
+borrowReadRootProjection : LwEnv -> Term -> Maybe (BorrowContractCall, List String)
+borrowReadRootProjection env t =
+  case t of
+    TApp@{ .. } =>
+      case borrowContractCallOf (lwLangOf env) t of
+        Just call =>
+          case call.bccSpec.bcsLowering of
+            BlsBorrowRead => Just (call, [])
+            _ => Nothing
+        Nothing => Nothing
+    TProj@{ base, ctor = c, fieldCount = fi, .. } =>
+      case NameIndex.lookup c env.lwRecordFields of
+        Just fields =>
+          case recordFieldLabelMaybe fi fields of
+            Just label =>
+              case borrowReadRootProjection env base of
+                Just (call, path) => Just (call, append path [label])
+                Nothing => Nothing
+            Nothing => Nothing
+        Nothing => Nothing
+    _ => Nothing
+
+borrowReadDirectProjectionLowering : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> Int -> Check (Maybe (Ir, LwSt))
+borrowReadDirectProjectionLowering fuel env st binders base ctor fieldCount =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case NameIndex.lookup ctor env.lwRecordFields of
+      Just fields =>
+        case recordFieldLabelMaybe fieldCount fields of
+          Just label =>
+            case borrowReadRootProjection env base of
+              Just (call, innerPath) =>
+                case call.bccRuntimeArgs of
+                  [bTerm] =>
+                    Compiler.Common.Check.bind (mutLayoutDecls env) (
+                        \decls =>
+                          case borrowReadElemTyOf decls env binders call.bccErased bTerm of
+                            Nothing => OkC Nothing
+                            Just elemTy =>
+                              let path = append innerPath [label]
+                              in if not (borrowProjPathWord env decls elemTy path) then
+                                   OkC Nothing
+                                 else
+                                   case Mut.irMutPlaceOfPath decls (Just elemTy) (borrowProjPathSteps path) of
+                                     Mut.IrMutPlaceErr _ => OkC Nothing
+                                     Mut.IrMutPlaceOk place =>
+                                       Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders bTerm) (
+                                           \pv =>
+                                             let
+                                               pView = freshIrBinder (secondOf pv) "__borrowReadView" (IrTyBorrowView elemTy)
+                                               viewB = firstOf pView
+                                               peek = IrRtApp (RtC RtPrimMutPeekWord) [IrVar viewB, IrInt place.irMutPlaceOffset]
+                                             in OkC (Just (IrLet [viewB] (firstOf pv) peek, secondOf pView))
+                                         )
+                      )
+                  _ => OkC Nothing
+              Nothing => OkC Nothing
+          Nothing => OkC Nothing
+      Nothing => OkC Nothing
+
+borrowReadProjectionLowering : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> Int -> Check (Maybe (Ir, LwSt))
+borrowReadProjectionLowering fuel env st binders base ctor fieldCount =
+  case env.lwBorrowRead of
+    Just ctx =>
+      case borrowReadCtxProjection env binders ctx base ctor fieldCount of
+        Just ir => OkC (Just (ir, st))
+        Nothing => borrowReadDirectProjectionLowering fuel env st binders base ctor fieldCount
+    Nothing => borrowReadDirectProjectionLowering fuel env st binders base ctor fieldCount
 
 borrowElemTyOf : List IrTyDecl -> LwEnv -> List IrBinder -> IrTy -> List Term -> IrTy
 borrowElemTyOf decls env binders mutTy erased =
