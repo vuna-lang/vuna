@@ -1870,25 +1870,45 @@ foldDivChains (i :: rest) =
 -- 归一化被除数的符号修正链落到目标寄存器
 -- ---------------------------------------------------------------
 -- 生成器把归一化的被除数算在 `rax` 上，再把结果从 scratch 拷回槽寄存器：
---   `mov rax, S; sub rax, B; lea T, [rax+C]; cmovns T, rax; sar T, k; mov S, T`
+--   `mov rax, S; sub rax, B; [test rax, rax;] lea T, [rax+C]; cmovns T, rax;
+--    sar T, k; mov S, T`
 -- 重定向到 `S` 并把 `cmovns T, rax` 翻成 `cmovs S, T`，整条链少两条 `mov`，
--- 关键路径也从 4 跳到 3 跳（`lea` 与 `cmovs` 都只等 `sub`）。
+-- 关键路径也从 4 跳到 3 跳（`lea` 与 `cmovs` 都只等 `sub`）。`test` 是生成器
+-- 无条件插的符号测试；`sub` 等已按结果置 SF，匹配时一并删掉。
 export foldDivSignChains : List Instr -> List Instr
 foldDivSignChains [] = []
 foldDivSignChains (i :: rest) =
   case i of
     (IOp (IMov (OpReg Rax) (OpReg s))) =>
       case rest of
+        ((IOp (IBinReg op Rax src))) :: ((IOp (ITest t0 t1))) :: ((IOp (ILeaMem t base off))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
+          if sameReg t0 Rax && sameReg t1 Rax && divSignOk s op src t base rax2 t2 t3 t4 s2 then
+            append (divSignRewrite op s src t off k) (foldDivSignChains more)
+          else
+            i :: foldDivSignChains rest
         ((IOp (IBinReg op Rax src))) :: ((IOp (ILeaMem t base off))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
-          if sameReg base Rax && sameReg rax2 Rax && sameReg t t2 && sameReg t2 t3 && sameReg t3 t4 && sameReg s2 s && isScratchReg t && not (sameReg s t) && setsFlagsOp op && not (operandReads s src) then
-            ((IOp (IBinReg op s src)))
-              :: ((IOp (ILeaMem t s off)))
-              :: ((IOp (ICmov "cmovs" s (OpReg t))))
-              :: ((IOp (IBinReg "sar" s (OpImm k)))) :: foldDivSignChains more
+          if divSignOk s op src t base rax2 t2 t3 t4 s2 then
+            append (divSignRewrite op s src t off k) (foldDivSignChains more)
           else
             i :: foldDivSignChains rest
         _ => i :: foldDivSignChains rest
     _ => i :: foldDivSignChains rest
+
+divSignOk : Reg -> String -> Operand -> Reg -> Reg -> Reg -> Reg -> Reg -> Reg -> Reg -> Bool
+divSignOk s op src t base rax2 t2 t3 t4 s2 =
+  sameReg base Rax && sameReg rax2 Rax && sameReg t t2 && sameReg t2 t3 && sameReg t3 t4
+    && sameReg s2 s
+    && isScratchReg t
+    && not (sameReg s t)
+    && setsFlagsOp op
+    && not (operandReads s src)
+
+divSignRewrite : String -> Reg -> Operand -> Reg -> Int -> Int -> List Instr
+divSignRewrite op s src t off k =
+  ((IOp (IBinReg op s src)))
+    :: ((IOp (ILeaMem t s off)))
+    :: ((IOp (ICmov "cmovs" s (OpReg t))))
+    :: ((IOp (IBinReg "sar" s (OpImm k)))) :: []
 
 setsFlagsOp : String -> Bool
 setsFlagsOp op =
