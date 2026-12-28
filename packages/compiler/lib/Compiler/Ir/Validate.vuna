@@ -790,7 +790,7 @@ checkPlace : List Int -> IrAllocPlace -> Check Int
 checkPlace scopes place =
   case place of
     IrAllocStack => OkC 0
-    IrAllocRegion sid =>
+    IrAllocRegion (IrRegionLocal sid) =>
       case scopes of
         [] => icInternal "allocation region fact appears outside any scope"
         active :: _ =>
@@ -798,6 +798,10 @@ checkPlace scopes place =
             OkC 0
           else
             icInternal "allocation region fact does not reference the innermost enclosing scope"
+    IrAllocRegion (IrRegionParam _) =>
+      icInternal "region parameter allocation fact must be resolved by caller region summary"
+    IrAllocRegion IrRegionCaller =>
+      icInternal "caller region allocation fact must be resolved by caller region summary"
     IrAllocDestination =>
       case scopes of
         [] => OkC 0

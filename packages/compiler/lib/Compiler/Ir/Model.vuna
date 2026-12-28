@@ -249,7 +249,7 @@ export data IrAllocFallbackReason(..) : Type where
 
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
-  IrAllocRegion : Int -> IrAllocPlace
+  IrAllocRegion : IrRegionRef -> IrAllocPlace
   -- | 目的地分配：写入调用方当前活跃的 region（调用链上的目的地）。只允许出现在
   --   所有调用点都在作用域内且结果不逃出该作用域的模块内被调函数里。
   IrAllocDestination : IrAllocPlace
@@ -267,7 +267,14 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 2
+allocSummaryVersion = 3
+
+-- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
+-- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
+export data IrRegionRef(..) : Type where
+  IrRegionLocal : Int -> IrRegionRef
+  IrRegionParam : Int -> IrRegionRef
+  IrRegionCaller : IrRegionRef
 
 export data IrAllocResultSummary(..) : Type where
   IrAllocResultConstructed : IrAllocResultSummary
@@ -276,6 +283,7 @@ export data IrAllocResultSummary(..) : Type where
 export data IrAllocRegionConstraint(..) : Type where
   IrAllocRegionNone : IrAllocRegionConstraint
   IrAllocRegionCallerActive : IrAllocRegionConstraint
+  IrAllocRegionParam : Int -> IrAllocRegionConstraint
 
 export data IrAllocClass(..) : Type where
   IrAllocClassConstructor : IrAllocClass

@@ -118,7 +118,11 @@ placeKey : IrAllocPlace -> String
 placeKey place =
   case place of
     IrAllocStack => "S"
-    IrAllocRegion sid => "R" ++ wrapKey (strFromInt sid)
+    IrAllocRegion ref =>
+      case ref of
+        IrRegionLocal sid => "R" ++ wrapKey (strFromInt sid)
+        IrRegionParam i => "P" ++ wrapKey (strFromInt i)
+        IrRegionCaller => "C"
     IrAllocDestination => "D"
     IrAllocGcFallback reason => "G" ++ fallbackKey reason
 

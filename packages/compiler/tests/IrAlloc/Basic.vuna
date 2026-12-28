@@ -174,11 +174,11 @@ case_no_scope_falls_back () =
 export case_validator_rejects_bad_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_validator_rejects_bad_region () =
   let
-    bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion 99) mkCtor]
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion (IrRegionLocal 99)) mkCtor]
     rej = case Validate.validateAllocationPlan decls [mkDef bad] of
       OkC _ => False
       ErrC _ => True
-    noScope = IrAllocPlaced (IrAllocRegion 99) mkCtor
+    noScope = IrAllocPlaced (IrAllocRegion (IrRegionLocal 99)) mkCtor
     rejNoScope = case Validate.validateAllocationPlan decls [mkDef noScope] of
       OkC _ => False
       ErrC _ => True
@@ -733,6 +733,7 @@ case_alloc_summary_codec () =
                            _ => False)
                      && (case f.iafsRegionConstraint of
                            IrAllocRegionCallerActive => True
+                           IrAllocRegionParam _ => False
                            IrAllocRegionNone => False)
                      && (case f.iafsAllocClasses of
                            [IrAllocClassConstructor] => True
@@ -740,6 +741,26 @@ case_alloc_summary_codec () =
                  _ => False
   in
     checkCase "roundtrip" ok "allocation summary codec roundtrip preserves fields"
+
+-- | @name alloc-summary-region-param-codec
+export case_alloc_summary_region_param_codec : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_alloc_summary_region_param_codec () =
+  let
+    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 IrAllocResultConstructed [] (IrAllocRegionParam 2) []]
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    ok =
+      case decoded of
+        Nothing => False
+        Just d =>
+          case iamsFunctions d of
+            [f] =>
+              case f.iafsRegionConstraint of
+                IrAllocRegionParam i => i == 2
+                IrAllocRegionCallerActive => False
+                IrAllocRegionNone => False
+            _ => False
+  in
+    checkCase "roundtrip-region-param" ok "allocation summary codec roundtrips region param constraint"
 
 -- | @name cross-package-summary-destination
 export case_cross_package_summary_destination : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
