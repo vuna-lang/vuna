@@ -554,6 +554,7 @@ replaceReadReg d s ((IOp (ITest a b))) = (IOp (ITest (substReadReg d s a) (subst
 replaceReadReg d s ((IOp (ICmp a b))) = (IOp (ICmp (substOpRead d s a) (substOpRead d s b)))
 replaceReadReg d s ((IOp (IBin op src))) = (IOp (IBin op (substOpRead d s src)))
 replaceReadReg d s ((IOp (IBinReg op dst src))) = (IOp (IBinReg op dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (IBinReg32 op dst src))) = (IOp (IBinReg32 op dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (IMov dst src))) = (IOp (IMov (substOpRead d s dst) (substOpRead d s src)))
 replaceReadReg d s ((IOp (IMovzx dst src))) = (IOp (IMovzx dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (substOpRead d s src)))
@@ -692,6 +693,17 @@ cleanupFix fuel instrs =
 cleanupOnce : List Instr -> List Instr
 cleanupOnce instrs = List.reverse (cleanupOnceGo instrs [])
 
+-- | 低 32 位结果只依赖两个操作数低 32 位的整运算。
+low32Op : String -> Bool
+low32Op op =
+  op == "add" || op == "sub" || op == "imul" || op == "and" || op == "or" || op == "xor"
+
+-- | 32 位指令能原样消费的操作数：寄存器低 32 位，或符号扩展 32 位立即数。
+low32Operand : Operand -> Bool
+low32Operand (OpReg _) = True
+low32Operand (OpImm n) = n >= -2147483648 && n <= 2147483647
+low32Operand _ = False
+
 -- | 尾递归 accumulator 实现（acc 为逆序结果）：大函数的指令表很长，逐项非尾递归
 --   会把自举编译器的自带栈打穿。
 cleanupOnceGo : List Instr -> List Instr -> List Instr
@@ -716,6 +728,14 @@ cleanupOnceGo (i :: rest) acc =
                       cleanupOnceGo rest ((IOp (ILeaScale@{ dst = d, base = s, scale, off = 0 })) :: acc)
                   _ => cleanupOnceGo more ((IOp (ILeaScale@{ dst = d, base = s, scale, off = 0 })) :: acc)
               Nothing => cleanupOnceGo rest (i :: acc)
+        -- `and dst, 0xFFFF_FFFF` 已经落成 `ITrunc32 dst`；紧跟其前的低 32 位封闭
+        -- 运算（加减乘 / 位运算）改写成 32 位目的操作数：低 32 位结果相同，写 32 位
+        -- 自动零扩展，省掉单独的 `mov dst32, dst32` 与一截关键路径。
+        ((IOp (IBinReg op dst src)), (IOp (ITrunc32 t))) =>
+          if sameReg dst t && low32Op op && low32Operand src then
+            cleanupOnceGo more ((IOp (IBinReg32 op dst src)) :: acc)
+          else
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IBinReg "imul" dst (OpImm k))), (IOp (IBinReg "add" dst2 (OpImm c)))) =>
           case leaScaleOf k of
             Just scale =>
@@ -902,6 +922,7 @@ instrReadsReg r ((IOp (ILeaMem _ base _))) = sameReg r base
 instrReadsReg r ((IOp (ILeaScale@{ base, .. }))) = sameReg r base
 instrReadsReg r ((IOp (IBin _ src))) = sameReg r Rax || operandReadsReg r src
 instrReadsReg r ((IOp (IBinReg _ dst src))) = sameReg r dst || operandReadsReg r src
+instrReadsReg r ((IOp (IBinReg32 _ dst src))) = sameReg r dst || operandReadsReg r src
 instrReadsReg r ((IOp (ICmp a b))) = operandReadsReg r a || operandReadsReg r b
 instrReadsReg r ((IOp (ICmov _ dst src))) = sameReg r dst || operandReadsReg r src
 instrReadsReg r ((IOp (ITest a b))) = sameReg r a || sameReg r b
@@ -938,6 +959,7 @@ instrWritesReg r ((IOp (IMovzx dst _))) = sameReg r dst
 instrWritesReg r (IOp IMovzxAl) = sameReg r Rax
 instrWritesReg r ((IOp (IBin _ _))) = sameReg r Rax
 instrWritesReg r ((IOp (IBinReg _ dst _))) = sameReg r dst
+instrWritesReg r ((IOp (IBinReg32 _ dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ISetcc _ dst))) = sameReg r dst
 instrWritesReg r ((IOp (ICmov _ dst _))) = sameReg r dst
 instrWritesReg r ((IOp (INeg x))) = sameReg r x

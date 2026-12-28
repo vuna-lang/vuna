@@ -332,6 +332,8 @@ export data Op(..) : Type where
   IBin : String -> Operand -> Op
   -- | `op reg, operand`。
   IBinReg : String -> Reg -> Operand -> Op
+  -- | 32 位算术/位运算：`op reg32, operand32`（写低 32 位并零扩展高 32 位）。
+  IBinReg32 : String -> Reg -> Operand -> Op
   -- | `cmp dst, src`。
   ICmp : Operand -> Operand -> Op
   -- | `cmovcc dst, src`（`dst` 必须是寄存器；`src` 是寄存器/内存）。
@@ -449,6 +451,7 @@ opWrittenRegs (ILea d _) = [d]
 opWrittenRegs (ILeaScale@{ dst = d, .. }) = [d]
 opWrittenRegs (IBin _ _) = [Rax]
 opWrittenRegs (IBinReg _ d _) = [d]
+opWrittenRegs (IBinReg32 _ d _) = [d]
 opWrittenRegs (ICmov _ d _) = [d]
 opWrittenRegs (ISetcc _ d) = [d]
 opWrittenRegs (INeg d) = [d]
@@ -480,6 +483,7 @@ opOperands (IMovByteRegOp op _) = [op]
 opOperands (IMovzx _ src) = [src]
 opOperands (IBin _ op) = [op]
 opOperands (IBinReg _ _ op) = [op]
+opOperands (IBinReg32 _ _ op) = [op]
 opOperands (ICmp a b) = [a, b]
 opOperands (ICmov _ _ src) = [src]
 opOperands (IJmpMem op) = [op]

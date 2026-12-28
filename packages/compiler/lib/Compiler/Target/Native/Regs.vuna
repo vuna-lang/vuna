@@ -75,6 +75,7 @@ instrSlotOffs : Instr -> List Int
 instrSlotOffs ((IOp (IMov a b))) = collectMaybe [slotOffOf a, slotOffOf b]
 instrSlotOffs ((IOp (IBin _ src))) = collectMaybe [slotOffOf src]
 instrSlotOffs ((IOp (IBinReg _ _ src))) = collectMaybe [slotOffOf src]
+instrSlotOffs ((IOp (IBinReg32 _ _ src))) = collectMaybe [slotOffOf src]
 instrSlotOffs ((IOp (ICmp a b))) = collectMaybe [slotOffOf a, slotOffOf b]
 instrSlotOffs ((IOp (ICmov _ _ src))) = collectMaybe [slotOffOf src]
 instrSlotOffs ((IOp (IXmmLoad _ src))) = collectMaybe [slotOffOf src]
@@ -148,6 +149,7 @@ mapValueOperands : (Operand -> Operand) -> Instr -> Instr
 mapValueOperands f ((IOp (IMov a b))) = (IOp (IMov (f a) (f b)))
 mapValueOperands f ((IOp (IBin op src))) = (IOp (IBin op (f src)))
 mapValueOperands f ((IOp (IBinReg op dst src))) = (IOp (IBinReg op dst (f src)))
+mapValueOperands f ((IOp (IBinReg32 op dst src))) = (IOp (IBinReg32 op dst (f src)))
 mapValueOperands f ((IOp (ICmp a b))) = (IOp (ICmp (f a) (f b)))
 mapValueOperands f ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (f src)))
 mapValueOperands f ((IOp (IXmmLoad n src))) = (IOp (IXmmLoad n (f src)))
@@ -220,6 +222,7 @@ replaceInstrReg s src ((IOp (ILeaScale@{ dst = d, base, scale, off }))) =
 replaceInstrReg s src ((IOp (ITrunc32 d))) = (IOp (ITrunc32 (if sameReg s d then src else d)))
 replaceInstrReg s src ((IOp (IBin op o))) = (IOp (IBin op (replaceOperandReg s src o)))
 replaceInstrReg s src ((IOp (IBinReg op d o))) = (IOp (IBinReg op d (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IBinReg32 op d o))) = (IOp (IBinReg32 op d (replaceOperandReg s src o)))
 replaceInstrReg s src ((IOp (ICmp a b))) = (IOp (ICmp (replaceOperandReg s src a) (replaceOperandReg s src b)))
 replaceInstrReg s src ((IOp (ICmov c d o))) = (IOp (ICmov c d (replaceOperandReg s src o)))
 replaceInstrReg s src ((IOp (IXmmLoad n o))) = (IOp (IXmmLoad n (replaceOperandReg s src o)))
@@ -659,6 +662,7 @@ cacheWrittenRegs ((IOp (ILea d _))) = [d]
 cacheWrittenRegs ((IOp (ILeaScale@{ dst = d, .. }))) = [d]
 cacheWrittenRegs ((IOp (IBin _ _))) = [Rax]
 cacheWrittenRegs ((IOp (IBinReg _ d _))) = [d]
+cacheWrittenRegs ((IOp (IBinReg32 _ d _))) = [d]
 cacheWrittenRegs ((IOp (ICmov _ d _))) = [d]
 cacheWrittenRegs ((IOp (ISetcc _ d))) = [d]
 cacheWrittenRegs ((IOp (INeg d))) = [d]

@@ -130,6 +130,14 @@ renderOp (ILeaScale@{ dst, base, scale, off }) =
   "lea ${regText dst}, [${regText base}+${regText base}*${strFromInt scale}${dispText off}]"
 renderOp (IBin op operand) = "${op} rax, ${renderOperand operand}"
 renderOp (IBinReg op r operand) = renderBinReg op r operand
+renderOp (IBinReg32 op r operand) =
+  let
+    d = reg32Text r
+    src =
+      case operand of
+        OpReg x => reg32Text x
+        _ => renderOperand operand
+  in "${op} ${d}, ${src}"
 renderOp (ICmp dst src) =
   if isMemOperand dst then
     "cmp qword ptr ${renderOperand dst}, ${renderOperand src}"
