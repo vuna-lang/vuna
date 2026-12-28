@@ -382,7 +382,7 @@ export data Op(..) : Type where
   IXmmCmpMask : String -> Int -> Int -> Op
   -- | 同上，右操作数直接取自 `.rodata`（`<op> xmm<dst>, qword ptr <op>`）。
   IXmmCmpMaskMem : String -> Int -> Operand -> Op
-  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd`（掩码选择用）。
+  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd` / `pxor`（掩码选择与清零用）。
   IXmmMaskBin : String -> Int -> Int -> Op
   -- | `movapd xmm<dst>, xmm<src>`（寄存器间搬 128 位；只关心低 64 位时也够用）。
   IXmmMov : Int -> Int -> Op
