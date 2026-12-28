@@ -2,7 +2,7 @@
 
 import Base.Effect.St as St
 
-bump : {s : Type} -> St.STRef s Int -> Nat ->{st s} Int
+bump : {s : Region} -> St.STRef s Int -> Nat ->{st s} Int
 bump cell 0 = St.read cell
 bump cell (Succ m) =
   let

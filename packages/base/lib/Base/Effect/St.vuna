@@ -1,16 +1,20 @@
--- | 作用域状态效应 `st` 的公开身份由编译器以 `EffectLabelOnly` 元数据注入；
+-- | 作用域状态效应 `st` 的公开身份是 `EffectLabelOnly`（由编译器保证）；
 -- 本模块提供通用作用域入口、纯端点与作用域内可变单元 `STRef`。
 --
--- `st s` 是只占行标签的内建效应，`s` 是类型级作用域参数（运行时擦除）。
+-- `st s` 是只占行标签的内建效应，`s : Region` 是类型级作用域参数（运行时擦除）。
 -- `withST` / `withSTPure` 绑定一个全新作用域 `s`，只关闭匹配的 `st s`；
 -- 结果类型不能提到 `s`，因此句柄以及捕获句柄的闭包都无法逃出作用域。
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.16): 显式声明供当前锚点（alpha.15）解析；锚点升级后删除，
+-- 改由编译器注入 `effect st (s : Region)` label-only 元数据。
+export effect st (s : Region)
+
 -- | 打开全新作用域 `s`：只关闭匹配的 `st s`，保留其余效应行 `r`。
-export withST : {b : Type} -> ({s : Type} -> () ->{st s | r} b) ->{ | r} b
+export withST : {b : Type} -> ({s : Region} -> () ->{st s | r} b) ->{ | r} b
 withST body = @vuna@scope@st (\_ => body ()) ()
 
 -- | `st` 纯端点：只关闭匹配的 `st s` 并返回纯结果。
-export withSTPure : {b : Type} -> ({s : Type} -> () ->{st s} b) -> b
+export withSTPure : {b : Type} -> ({s : Region} -> () ->{st s} b) -> b
 withSTPure body = @vuna@scope@stPure (\_ => body ())
 
 -- | 作用域内可变单元：句柄携带作用域参数 `s`，身份在值上，不在行里。
@@ -18,39 +22,39 @@ withSTPure body = @vuna@scope@stPure (\_ => body ())
 -- 分配与读写要求行里精确的 `st s` 标签；`withSTRef` / `withSTRefPure` 通过
 -- `withST` / `withSTPure` 绑定全新作用域并在结束时关闭该标签，所以句柄与捕获
 -- 句柄的闭包都无法逃出作用域。读写都是原地操作（同一块存储），不是函数式 state 的线程化。
-export newtype STRef s a : Type where
+export newtype STRef (s : Region) (a : Type) : Type where
   MkSTRef : @vuna@Cell a -> STRef s a
 
 -- | 内部表示（恒等投影）。
-raw : {s : Type} -> {a : Type} -> STRef s a -> @vuna@Cell a
+raw : {s : Region} -> {a : Type} -> STRef s a -> @vuna@Cell a
 raw (MkSTRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
-export new : {s : Type} -> {a : Type} -> a ->{st s} (STRef s a)
+export new : {s : Region} -> {a : Type} -> a ->{st s} (STRef s a)
 new x = MkSTRef (@vuna@prim_mrefNewSt x)
 
 -- | 读当前值。
-export read : {s : Type} -> {a : Type} -> STRef s a ->{st s} a
+export read : {s : Region} -> {a : Type} -> STRef s a ->{st s} a
 read m = @vuna@prim_mrefReadSt (raw m)
 
 -- | 原地写新值。
-export write : {s : Type} -> {a : Type} -> STRef s a -> a ->{st s} Unit
+export write : {s : Region} -> {a : Type} -> STRef s a -> a ->{st s} Unit
 write m v =
   let
     _ = @vuna@prim_mrefWriteSt (raw m) v
   in MkUnit
 
 -- | 读-改-写一次完成。
-export modify : {s : Type} -> {a : Type} -> STRef s a -> (a -> a) ->{st s} Unit
+export modify : {s : Region} -> {a : Type} -> STRef s a -> (a -> a) ->{st s} Unit
 modify m f =
   let
     x = read m
   in write m (f x)
 
 -- | 引入一个存 `a` 的作用域：整体结束时关闭匹配的 `st s`，最终值丢弃。
-export withSTRef : {a : Type} -> {b : Type} -> a -> ({s : Type} -> STRef s a ->{st s | r} b) ->{ | r} b
+export withSTRef : {a : Type} -> {b : Type} -> a -> ({s : Region} -> STRef s a ->{st s | r} b) ->{ | r} b
 withSTRef init body = withST (\_ => body (new init))
 
 -- | 纯端点：body 只带 `st s`，执行完丢弃最终状态。
-export withSTRefPure : {a : Type} -> {b : Type} -> a -> ({s : Type} -> STRef s a ->{st s} b) -> b
+export withSTRefPure : {a : Type} -> {b : Type} -> a -> ({s : Region} -> STRef s a ->{st s} b) -> b
 withSTRefPure init body = withSTPure (\_ => body (new init))

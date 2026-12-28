@@ -6,7 +6,7 @@ import Base.Container.MutArray as MutArray
 size : Int
 size = 256
 
-bumpLoop : {s : Type} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Unit
+bumpLoop : {s : Region} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Unit
 bumpLoop xs i k =
   if k <= 0 then
     MkUnit
@@ -17,7 +17,7 @@ bumpLoop xs i k =
       _ = MutArray.set xs pos (v + 1)
     in bumpLoop xs (i + 1) (k - 1)
 
-sumSlots : {s : Type} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Int
+sumSlots : {s : Region} -> MutArray.MutArray s Int -> Int -> Int ->{st s} Int
 sumSlots xs i n =
   if i >= n then
     0

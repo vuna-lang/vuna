@@ -93,7 +93,7 @@ readBaseIfaces baseDir =
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
 -- 给 `Nothing`）。读失败时用本进程编译器 check 一次 base：内建 `Prelude` 不同的编译器代际
 -- 各有自己的状态命名空间（见 `Compiler.Driver.StoreNs`），另一代写下的接口不可直接复用。
-ensureSession : {s : Type} -> STRef s Session -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List ElabUnit))
+ensureSession : {s : Region} -> STRef s Session -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List ElabUnit))
 ensureSession sess baseDir =
   let
     s = read sess
@@ -117,7 +117,7 @@ ensureSession sess baseDir =
                     Just ifaces => commitSession sess s baseDir ifaces
 
 -- | 内部：把读到的依赖接口写回会话。
-commitSession : {s : Type} -> STRef s Session -> Session -> String -> List ElabUnit ->{st s} (Maybe (List ElabUnit))
+commitSession : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit ->{st s} (Maybe (List ElabUnit))
 commitSession sess s baseDir ifaces =
   if listLength ifaces == 0 then
     Nothing
@@ -143,7 +143,7 @@ warmBaseIfaces baseDir =
             )
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
-export sessionCheckSample : {s : Type} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe CheckSample)
+export sessionCheckSample : {s : Region} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe CheckSample)
 sessionCheckSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
@@ -174,7 +174,7 @@ sessionCheckSample sess baseDir source =
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyCheckResult : {s : Type} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{st s} (Maybe CheckSample)
+applyCheckResult : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{st s} (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
     ErrC e => Just $ CheckSample (Just e) []
@@ -187,7 +187,7 @@ applyCheckResult sess s baseDir ifaces result =
         in Just $ CheckSample Nothing diags
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
-export sessionEvalSample : {s : Type} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe EvalSample)
+export sessionEvalSample : {s : Region} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe EvalSample)
 sessionEvalSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
@@ -207,7 +207,7 @@ sessionEvalSample sess baseDir source =
 
 -- | 内部：把增量求值结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyEvalResult : {s : Type} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{st s} (Maybe EvalSample)
+applyEvalResult : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{st s} (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
     ErrC e => Just $ EvalSample (Just e) ""

@@ -541,17 +541,17 @@ floatRenderRefName ln = backendItemName ln LiFloatRenderName
 -- ---------------------------------------------------------------
 -- 结构记录布局族（布局只由排序后的 label 表决定；名字在 Core.Struct 编码）
 -- ---------------------------------------------------------------
-newNameBuffer : {s : Type} -> () ->{st s} MutDynArray.MutDynArray s String
+newNameBuffer : {s : Region} -> () ->{st s} MutDynArray.MutDynArray s String
 newNameBuffer () = MutDynArray.new ()
 
 -- | 已用前缀按顺序转成列表（走 size/get，不额外物化 Array 快照）。
-dynNamesToList : {s : Type} -> MutDynArray.MutDynArray s String ->{st s} List String
+dynNamesToList : {s : Region} -> MutDynArray.MutDynArray s String ->{st s} List String
 dynNamesToList xs =
   let
     n = natToInt (MutDynArray.size xs)
   in reverse (dynNamesToListGo xs 0 n [])
 
-dynNamesToListGo : {s : Type} -> MutDynArray.MutDynArray s String -> Int -> Int -> List String ->{st s} List String
+dynNamesToListGo : {s : Region} -> MutDynArray.MutDynArray s String -> Int -> Int -> List String ->{st s} List String
 dynNamesToListGo xs i k acc =
   if k <= 0 then
     acc
@@ -560,7 +560,7 @@ dynNamesToListGo xs i k acc =
       x = MutDynArray.get xs (natFromInt i)
     in dynNamesToListGo xs (i + 1) (k - 1) (x :: acc)
 
-noteCtorName : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> String ->{st s} Unit
+noteCtorName : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> String ->{st s} Unit
 noteCtorName structs ctors collectCtors c =
   if c == "" then
     MkUnit
@@ -570,18 +570,18 @@ noteCtorName structs ctors collectCtors c =
       _ = if isStructFamilyName c then MutDynArray.push structs c else MkUnit
     in MkUnit
 
-walkTermMaybeNames : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> Maybe Term ->{st s} Unit
+walkTermMaybeNames : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> Maybe Term ->{st s} Unit
 walkTermMaybeNames _ _ _ Nothing = MkUnit
 walkTermMaybeNames structs ctors collectCtors (Just t) = walkTermNames structs ctors collectCtors t
 
-walkTermArgsNames : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List (Term, Rig) ->{st s} Unit
+walkTermArgsNames : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List (Term, Rig) ->{st s} Unit
 walkTermArgsNames _ _ _ [] = MkUnit
 walkTermArgsNames structs ctors collectCtors (a :: rest) =
   let
     _ = walkTermNames structs ctors collectCtors (firstOf a)
   in walkTermArgsNames structs ctors collectCtors rest
 
-walkAltNames : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List CaseAlt ->{st s} Unit
+walkAltNames : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List CaseAlt ->{st s} Unit
 walkAltNames _ _ _ [] = MkUnit
 walkAltNames structs ctors collectCtors (alt :: rest) =
   let
@@ -591,7 +591,7 @@ walkAltNames structs ctors collectCtors (alt :: rest) =
 
 -- | 一次遍历同时收集 Struct 族名（可选构造子名）。collectCtors=False 时只收
 -- Struct 布局名，不往 ctor 缓冲写。
-walkTermNames : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> Term ->{st s} Unit
+walkTermNames : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> Term ->{st s} Unit
 walkTermNames structs ctors collectCtors t =
   if not collectCtors then
     walkTermStructNames structs t
@@ -646,7 +646,7 @@ walkTermNames structs ctors collectCtors t =
         in walkTermNames structs ctors True el
 
 -- | 只收 Struct 族名的单遍历版本（程序级 structNames 缓存用）。
-walkTermStructNames : {s : Type} -> MutDynArray.MutDynArray s String -> Term ->{st s} Unit
+walkTermStructNames : {s : Region} -> MutDynArray.MutDynArray s String -> Term ->{st s} Unit
 walkTermStructNames structs t =
   case t of
     TVar _ _ _ => MkUnit
@@ -699,17 +699,17 @@ walkTermStructNames structs t =
         _ = walkTermStructNames structs th
       in walkTermStructNames structs el
 
-walkTermMaybeStruct : {s : Type} -> MutDynArray.MutDynArray s String -> Maybe Term ->{st s} Unit
+walkTermMaybeStruct : {s : Region} -> MutDynArray.MutDynArray s String -> Maybe Term ->{st s} Unit
 walkTermMaybeStruct _ Nothing = MkUnit
 walkTermMaybeStruct structs (Just t) = walkTermStructNames structs t
 
-walkTermArgsStruct : {s : Type} -> MutDynArray.MutDynArray s String -> List (Term, Rig) ->{st s} Unit
+walkTermArgsStruct : {s : Region} -> MutDynArray.MutDynArray s String -> List (Term, Rig) ->{st s} Unit
 walkTermArgsStruct _ [] = MkUnit
 walkTermArgsStruct structs (a :: rest) =
   let _ = walkTermStructNames structs (firstOf a)
   in walkTermArgsStruct structs rest
 
-walkAltStructNames : {s : Type} -> MutDynArray.MutDynArray s String -> List CaseAlt ->{st s} Unit
+walkAltStructNames : {s : Region} -> MutDynArray.MutDynArray s String -> List CaseAlt ->{st s} Unit
 walkAltStructNames _ [] = MkUnit
 walkAltStructNames structs (alt :: rest) =
   let
@@ -718,7 +718,7 @@ walkAltStructNames structs (alt :: rest) =
     _ = walkTermStructNames structs alt.caseAltBody
   in walkAltStructNames structs rest
 
-collectDefNamesEff : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> DtDef ->{st s} Unit
+collectDefNamesEff : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> DtDef ->{st s} Unit
 collectDefNamesEff structs ctors collectCtors d =
   case d of
     DtDef@{ ty, body, .. } =>
@@ -727,19 +727,19 @@ collectDefNamesEff structs ctors collectCtors d =
       in walkTermNames structs ctors collectCtors body
     DtAxiom _ ty _ => walkTermNames structs ctors collectCtors ty
 
-collectDefListNamesEff : {s : Type} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List DtDef ->{st s} Unit
+collectDefListNamesEff : {s : Region} -> MutDynArray.MutDynArray s String -> MutDynArray.MutDynArray s String -> Bool -> List DtDef ->{st s} Unit
 collectDefListNamesEff _ _ _ [] = MkUnit
 collectDefListNamesEff structs ctors collectCtors (d :: rest) =
   let _ = collectDefNamesEff structs ctors collectCtors d
   in collectDefListNamesEff structs ctors collectCtors rest
 
-collectCtorListNamesEff : {s : Type} -> MutDynArray.MutDynArray s String -> List DtCtor ->{st s} Unit
+collectCtorListNamesEff : {s : Region} -> MutDynArray.MutDynArray s String -> List DtCtor ->{st s} Unit
 collectCtorListNamesEff _ [] = MkUnit
 collectCtorListNamesEff structs (c :: rest) =
   let _ = walkTermStructNames structs (dtCtorType c)
   in collectCtorListNamesEff structs rest
 
-collectDataNamesEff : {s : Type} -> MutDynArray.MutDynArray s String -> DtData ->{st s} Unit
+collectDataNamesEff : {s : Region} -> MutDynArray.MutDynArray s String -> DtData ->{st s} Unit
 collectDataNamesEff structs d =
   let
     _ =
@@ -749,7 +749,7 @@ collectDataNamesEff structs d =
     _ = walkTermStructNames structs (dtDataKind d)
   in collectCtorListNamesEff structs (dtDataCtors d)
 
-collectDataListNamesEff : {s : Type} -> MutDynArray.MutDynArray s String -> List DtData ->{st s} Unit
+collectDataListNamesEff : {s : Region} -> MutDynArray.MutDynArray s String -> List DtData ->{st s} Unit
 collectDataListNamesEff _ [] = MkUnit
 collectDataListNamesEff structs (d :: rest) =
   let _ = collectDataNamesEff structs d

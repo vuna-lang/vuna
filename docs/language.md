@@ -40,12 +40,12 @@
   参数化 effect（如 `{state Int}`）、也允许直接跟在隐式 Pi binder 后（如
   `{r : Row} ->{F | r} B`）。
 - **纯度**：`() ->{} a` 是纯效应函数（与 `() -> a` 等价），普通纯计算不写 `()`；动作入口由
-  入口执行，源码不暴露 `runPure`。本地可变状态用 `st s` 空效应（编译器注入的 label-only
-  效应标签，参数保留在行 key 中）：公开作用域入口是 `Base.Effect.St` 的 `withST` /
-  `withSTPure`（以及基于它们的 `withSTRef*` 与容器作用域入口 `withMutArray*` /
+  入口执行，源码不暴露 `runPure`。本地可变状态用 `st s` 空效应（label-only
+  效应标签，作用域参数 `s : Region` 保留在行 key 中）：公开作用域入口是 `Base.Effect.St` 的
+  `withST` / `withSTPure`（以及基于它们的 `withSTRef*` 与容器作用域入口 `withMutArray*` /
   `withMutDynArray*` / `withArena*`），绑定新鲜作用域并只关闭匹配的 `st s`；`STRef s a`
-  （`Base.Effect.St`）与 `MutArray s a` / `MutDynArray s a` / `Arena s a` 句柄携带作用域参数
-  `s`，不能逃出作用域，不引入 `io`。owned 内联可变值 `Mut a` 属 `Base.Mut` 的纯所有权 API，
+  （`Base.Effect.St`）与 `MutArray s a` / `MutDynArray s a` / `Arena s a` 句柄携带 region 索引
+  `s : Region`，不能逃出作用域，不引入 `io`。owned 内联可变值 `Mut a` 属 `Base.Mut` 的纯所有权 API，
   不依赖 `st`；容器存储、布局与生命周期契约见 [ownership.md](ownership.md)。
 - **所有权借用与显式间接**：`Base.Mut` 的 owned `Mut a` 可由
   `Base.Container.Borrow` 的 `withBorrow` / `inout` 在回调内临时借成只读 `Borrow s a` 或独占

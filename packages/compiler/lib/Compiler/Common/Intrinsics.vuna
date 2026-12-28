@@ -55,12 +55,13 @@ export data BuiltinRow(..) : Type where
 export closedLabelRow : BuiltinRowLabel -> BuiltinRow
 closedLabelRow label = BRowLabel label [] BRowEmpty
 
--- | 单一箭头构造子的 binder 类别：显式值参数 / 隐式 Type / 隐式 Nat / 隐式 Row。
+-- | 单一箭头构造子的 binder 类别：显式值参数 / 隐式 Type / 隐式 Nat / 隐式 Row / 隐式 Region。
 export data BuiltinBinderKind(..) : Type where
   BBValue : BuiltinBinderKind
   BBType : BuiltinBinderKind
   BBNat : BuiltinBinderKind
   BBRow : BuiltinBinderKind
+  BBRegion : BuiltinBinderKind
 
 -- | 内建签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）。
 -- 所有箭头（纯/带行、显式/隐式、零参/多参）都走唯一的 `IArrow`。
@@ -95,6 +96,8 @@ export data BuiltinTy(..) : Type where
   IVec : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 效应行类型 `Row`（隐式行 binder 的域）。
   IRow : BuiltinTy
+  -- `Prelude.Region`：隐式 region 索引 binder 的域。
+  IRegion : BuiltinTy
   -- `Prelude.Io.IoResult a`：结构化 io 结果（失败种类是返回值）。
   IIoResult : BuiltinTy -> BuiltinTy
   -- `Prelude.Io.IoRead`：交互读取结果（数据 / EOF / 超时）。
@@ -1116,9 +1119,9 @@ effIntrinsics : List Intrinsic
 effIntrinsics =
   [
     Intrinsic RtEffTimeUs (IArrow@{ name = "_", implicit = False, kind = BBValue, row = ioRowRef, dom = IUnit, cod = IInt }) OpNone True IRtUnitArrow,
-    Intrinsic RtPrimMrefNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMrefReadSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimMrefWriteSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefNewSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = (ICell (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefReadSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (ICell (IVar "a")), cod = (IVar "a") }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMrefWriteSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (ICell (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
     -- `@vuna@Mut` 私有原语：旧 `mutNew` 克隆可写对象（泛型/函数值 fallback）；
     -- `mutNewOwned` 按 `Lowering` 生成的布局描述符创建 owned inline block；read 物化 / 归还；
     -- setWord 按字节偏移写一个 word（点字段/顶层字段）；discard 消费 token。
@@ -1131,16 +1134,16 @@ effIntrinsics =
     Intrinsic RtPrimMutPeekWord (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
     -- 内联容器的布局版分配：cap + 元素描述符 / 定长填充分配（n + 初值 + 元素描述符）。
     Intrinsic RtPrimDynNewLayout (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNewLayoutFill (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "a"), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynGetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IVar "a") }) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynSetSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynPushSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynLenSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynClearSt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
-    Intrinsic RtPrimDynToArraySt (IArrow@{ name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = (IArray (IVar "a")) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynGetSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IVar "a") }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynSetSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynPushSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMDynArray (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IVar "a"), cod = IInt }) }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynLenSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynClearSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = IInt }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimDynToArraySt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = (IMDynArray (IVar "a")), cod = (IArray (IVar "a")) }) }) }) OpNone False IRtDirect,
     -- 元素借用：把内联槽复制进临时 owned block（root 布局描述符）/ 写回并释放临时块。
     Intrinsic RtPrimDynElemLoad (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynElemStoreFree (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IInt }) }) }) OpNone False IRtDirect,

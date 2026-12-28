@@ -290,7 +290,7 @@ _bucketCapOf : Int -> Int
 _bucketCapOf n = _bucketCapGo 24 32 n
 
 -- | 内部：预填 `n` 个空桶。
-_fillBuckets : {s : Type} -> {k : Type} -> {v : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Int
+_fillBuckets : {s : Region} -> {k : Type} -> {v : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Int
 _fillBuckets buckets n =
   if n <= 0 then
     0
@@ -300,11 +300,11 @@ _fillBuckets buckets n =
     in _fillBuckets buckets (n - 1)
 
 -- | 内部：转成不可变数组（只复制已用前缀）。
-_bucketsFreeze : {s : Type} -> {a : Type} -> MutDynArray.MutDynArray s a ->{st s} Array a
+_bucketsFreeze : {s : Region} -> {a : Type} -> MutDynArray.MutDynArray s a ->{st s} Array a
 _bucketsFreeze buckets = @vuna@prim_dynToArraySt (MutDynArray.raw buckets)
 
 -- | 内部：在可变桶表中插入一个条目；已存在时保持原值（首个优先）。
-_bucketAddFirst : Eq k, Hashable k => {s : Type} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
+_bucketAddFirst : Eq k, Hashable k => {s : Region} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
 _bucketAddFirst key value buckets mask =
   let
     idx = natFromInt (band (hash key) mask)
@@ -317,7 +317,7 @@ _bucketAddFirst key value buckets mask =
        in True
 
 -- | 内部：在可变桶表中插入一个条目；已存在时覆盖原值（后者优先）。
-_bucketAddLast : Eq k, Hashable k => {s : Type} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
+_bucketAddLast : Eq k, Hashable k => {s : Region} -> k -> v -> MutDynArray.MutDynArray s (List (k, v)) -> Int ->{st s} Bool
 _bucketAddLast key value buckets mask =
   let
     idx = natFromInt (band (hash key) mask)
@@ -331,14 +331,14 @@ _bucketAddLast key value buckets mask =
          _ = MutDynArray.set buckets idx ((key, value) :: bucket)
        in True
 
-_insertBucketEntriesFirst : Eq k, Hashable k => {s : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
+_insertBucketEntriesFirst : Eq k, Hashable k => {s : Region} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
 _insertBucketEntriesFirst buckets mask [] = 0
 _insertBucketEntriesFirst buckets mask ((key, value) :: rest) =
   let
     added = _bucketAddFirst key value buckets mask
   in (if added then 1 else 0) + _insertBucketEntriesFirst buckets mask rest
 
-_insertBucketEntriesLast : Eq k, Hashable k => {s : Type} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
+_insertBucketEntriesLast : Eq k, Hashable k => {s : Region} -> MutDynArray.MutDynArray s (List (k, v)) -> Int -> List (k, v) ->{st s} Int
 _insertBucketEntriesLast buckets mask [] = 0
 _insertBucketEntriesLast buckets mask ((key, value) :: rest) =
   let

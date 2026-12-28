@@ -50,7 +50,7 @@ readBorrowed m =
 borrowReadBasic : Bool
 borrowReadBasic = readBorrowed (Mut.new (Point 1 2)) == 4
 
-readHelper : {s : Type} -> Borrow.Borrow s Point -> Int
+readHelper : {s : Region} -> Borrow.Borrow s Point -> Int
 readHelper b =
   let p = Borrow.read b
   in p.x + p.y

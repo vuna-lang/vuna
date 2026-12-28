@@ -22,22 +22,22 @@ export nodeIdFromInt : {a : Type} -> Int -> NodeId a
 nodeIdFromInt i = NodeId i
 
 -- | typed arena 句柄：运行时表示是隐藏的 `@vuna@MDynArray a`，`s` 运行时擦除。
-export newtype Arena s a : Type where
+export newtype Arena (s : Region) (a : Type) : Type where
   Arena : @vuna@MDynArray a -> Arena s a
 
-raw : {s : Type} -> {a : Type} -> Arena s a -> @vuna@MDynArray a
+raw : {s : Region} -> {a : Type} -> Arena s a -> @vuna@MDynArray a
 raw (Arena r) = r
 
 -- | 分配一个空 arena。
-export new : {s : Type} -> {a : Type} -> () ->{st s} Arena s a
+export new : {s : Region} -> {a : Type} -> () ->{st s} Arena s a
 new () = Arena (@vuna@prim_dynNewSt (natToInt 0))
 
 -- | 分配一个预留容量的空 arena（已用节点数仍为 0）。
-export newWithCapacity : {s : Type} -> {a : Type} -> Nat -> () ->{st s} Arena s a
+export newWithCapacity : {s : Region} -> {a : Type} -> Nat -> () ->{st s} Arena s a
 newWithCapacity cap () = Arena (@vuna@prim_dynNewSt (natToInt cap))
 
 -- | 追加一个节点，返回其稳定 id（当前逻辑下标）。
-export alloc : {s : Type} -> {a : Type} -> Arena s a -> a ->{st s} NodeId a
+export alloc : {s : Region} -> {a : Type} -> Arena s a -> a ->{st s} NodeId a
 alloc a x =
   let
     i = @vuna@prim_dynLenSt (raw a)
@@ -45,13 +45,13 @@ alloc a x =
   in NodeId i
 
 -- | 按 id 读出节点当前值（边界物化 flat 节点）。
-export get : {s : Type} -> {a : Type} -> Arena s a -> NodeId a ->{st s} a
+export get : {s : Region} -> {a : Type} -> Arena s a -> NodeId a ->{st s} a
 get a id =
   case id of
     NodeId i => @vuna@prim_dynGetSt (raw a) i
 
 -- | 按 id 原地写节点；id 必须来自同一个 arena 且已分配。
-export set : {s : Type} -> {a : Type} -> Arena s a -> NodeId a -> a ->{st s} Unit
+export set : {s : Region} -> {a : Type} -> Arena s a -> NodeId a -> a ->{st s} Unit
 set a id x =
   case id of
     NodeId i =>
@@ -60,14 +60,14 @@ set a id x =
       in MkUnit
 
 -- | 已分配节点数。
-export size : {s : Type} -> {a : Type} -> Arena s a ->{st s} Nat
+export size : {s : Region} -> {a : Type} -> Arena s a ->{st s} Nat
 size a =
   let
     n = @vuna@prim_dynLenSt (raw a)
   in natFromInt n
 
 -- | 清空节点（容量保留；既有 NodeId 失效）。
-export clear : {s : Type} -> {a : Type} -> Arena s a ->{st s} Unit
+export clear : {s : Region} -> {a : Type} -> Arena s a ->{st s} Unit
 clear a =
   let
     _ = @vuna@prim_dynClearSt (raw a)
@@ -75,20 +75,20 @@ clear a =
 
 -- | 引入一个节点只读借用作用域；NodeId 保持稳定，回调内原 arena 不可使用。
 -- 受控编译期契约：仅支持饱和直接调用。
-export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
+export withBorrowAt : {s : Region} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Region} -> Borrow s0 a -> b) ->{st s} b
 withBorrowAt _ar _id _body = prim_effectPerformId "Arena.withBorrowAt" 0 MkUnit
 
 -- | 引入一个节点独占借用作用域；回调可 `Borrow.update` 原地更新并在结束时写回节点槽。
 -- 受控编译期契约：仅支持饱和直接调用。
-export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
+export inoutAt : {s : Region} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Region} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
 inoutAt _ar _id _body = prim_effectPerformId "Arena.inoutAt" 0 MkUnit
 
 -- | 引入一个空 arena 的作用域：结束时释放底层缓冲区。
-export withArena : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s | r} b) ->{ | r} b
+export withArena : {a : Type} -> {b : Type} -> ({s : Region} -> Arena s a ->{st s | r} b) ->{ | r} b
 withArena body = withST (\_ => body (new ()))
 
-export withArenaPure : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s} b) -> b
+export withArenaPure : {a : Type} -> {b : Type} -> ({s : Region} -> Arena s a ->{st s} b) -> b
 withArenaPure body = withSTPure (\_ => body (new ()))
 
-export withArenaCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Type} -> Arena s a ->{st s} b) -> b
+export withArenaCapacityPure : {a : Type} -> {b : Type} -> Nat -> ({s : Region} -> Arena s a ->{st s} b) -> b
 withArenaCapacityPure cap body = withSTPure (\_ => body (newWithCapacity cap ()))
