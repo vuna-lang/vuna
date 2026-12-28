@@ -1,7 +1,11 @@
 #!/bin/sh
 # 零 GC 长期循环夹具门禁：
-#   * 静态：用编译器分配审计报告确认夹具路径没有 GcFallback；
-#   * 动态：构建并运行夹具，用 VUNA_NATIVE_GC_LOG 的 gcstart/gcend 差值确认稳态 0 GC 分配 / 0 回收。
+#   * 静态：用编译器分配审计报告确认夹具路径没有 GcFallback，且逃逸边界 / 复制点读数一致
+#     （副本只允许落在登记逃逸边界，当前无复制实现，copy-sites 必须为 0）；
+#   * 动态：构建并运行夹具，用 VUNA_NATIVE_GC_LOG 的 gcstart/gcend 差值确认稳态 0 GC 分配 / 0 回收，
+#     并确认 region 保留归零、复位有释放、峰值有界、无副本读数；
+#   * 逃逸边界夹具（scoped_escape）：静态登记了 escape 边界、copy-sites=0，动态 region 有界且无副本，
+#     但允许非零 GC 分配（逃逸值今天解析为 GC 堆兜底）。
 # 用法: scripts/ci/check-alloc.sh VUNA_BIN
 set -eu
 
@@ -19,6 +23,8 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-alloc-gate.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 store="$work/store"
 fixtures="scoped_region scoped_string scoped_closure scoped_cross_pkg scoped_array"
+escape_fixtures="scoped_escape"
+default_region_peak_max=65536
 
 if ! "$vuna" help 2>/dev/null | grep -q -- '--alloc-report'; then
   echo "alloc-gate: 编译器不支持 --alloc-report；锚点必须能编译当前源码（含分配报告入口）" >&2
@@ -27,6 +33,39 @@ fi
 
 name_of_fixture() {
   printf 't5/%s/%s.vuna' "$1" "$1"
+}
+
+# 从退出快照行（gcend）取 region 读数：保留归零、复位有释放、进入过作用域、峰值有界、无副本读数。
+check_region_reading() { # name endline peak_max
+  local name=$1 end=$2 peak_max=$3 rlv rpk rfr ren
+  rlv=$(printf '%s\n' "$end" | sed -n 's/.* rlive=\([0-9][0-9]*\).*/\1/p')
+  rpk=$(printf '%s\n' "$end" | sed -n 's/.* rpeak=\([0-9][0-9]*\).*/\1/p')
+  rfr=$(printf '%s\n' "$end" | sed -n 's/.* rfreed=\([0-9][0-9]*\).*/\1/p')
+  ren=$(printf '%s\n' "$end" | sed -n 's/.* renter=\([0-9][0-9]*\).*/\1/p')
+  if [ -z "$rlv" ] || [ -z "$rpk" ] || [ -z "$rfr" ] || [ -z "$ren" ]; then
+    echo "alloc-gate: $name 缺少 region 读数" >&2
+    exit 1
+  fi
+  if printf '%s\n' "$end" | grep -q ' rcopy='; then
+    echo "alloc-gate: $name 出现未登记的副本读数（当前应为 0 / 不输出）" >&2
+    exit 1
+  fi
+  if [ "$ren" -le 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 未进入任何 region 作用域（renter=$ren）" >&2
+    exit 1
+  fi
+  if [ "$rlv" -ne 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 退出时 region 保留未归零（rlive=${rlv}B）" >&2
+    exit 1
+  fi
+  if [ "$rfr" -le 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name region 复位没有释放（rfreed=${rfr}B）" >&2
+    exit 1
+  fi
+  if [ "$rpk" -gt "$peak_max" ] 2>/dev/null; then
+    echo "alloc-gate: $name region 峰值超出上限（rpeak=${rpk}B > ${peak_max}B）" >&2
+    exit 1
+  fi
 }
 
 for name in $fixtures; do
@@ -40,7 +79,7 @@ for name in $fixtures; do
   fi
   header=$(head -n 1 "$work/$name.report")
   case "$header" in
-    alloc-audit\ points=*\ gc-fallback=*) ;;
+    alloc-audit\ points=*\ gc-fallback=*\ boundaries=*\ copy-sites=0) ;;
     *)
       echo "alloc-gate: $name 静态报告格式异常: $header" >&2
       exit 1
@@ -57,6 +96,15 @@ for name in $fixtures; do
   if [ "$fallbacks" -ne 0 ] 2>/dev/null; then
     echo "alloc-gate: $name 夹具路径静态 GcFallback 非 0（$fallbacks）" >&2
     printf '%s\n' "$fixture_lines" | grep 'place=gc-fallback' >&2 || true
+    exit 1
+  fi
+  if printf '%s\n' "$fixture_lines" | grep -vq 'boundary='; then
+    echo "alloc-gate: $name 分配点缺少派生 boundary 字段" >&2
+    exit 1
+  fi
+  escapes=$(printf '%s\n' "$fixture_lines" | grep -c 'boundary=escape:' || true)
+  if [ "$escapes" -ne 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 夹具路径登记了 $escapes 个逃逸边界（零 GC 夹具应为 0）" >&2
     exit 1
   fi
 
@@ -113,7 +161,78 @@ for name in $fixtures; do
     echo "alloc-gate: $name 稳态非零：alloc=${steady}B collections=${collections}" >&2
     exit 1
   fi
-  echo "alloc-gate: $name ok (static-fallbacks=0 steady-alloc=0 collections=0 $(($(date +%s) - started))s)"
+  peak_max=$(sed -n 's/^region_peak_max=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
+  check_region_reading "$name" "$end" "${peak_max:-$default_region_peak_max}"
+  echo "alloc-gate: $name ok (static-fallbacks=0 steady-alloc=0 collections=0 region-peak<=${peak_max:-$default_region_peak_max} $(($(date +%s) - started))s)"
 done
 
-echo "alloc-gate: ok ($fixtures)"
+for name in $escape_fixtures; do
+  started=$(date +%s)
+  entry=$(name_of_fixture "$name")
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --alloc-report --entry "$entry") \
+    >"$work/$name.report" 2>"$work/$name.report.err"; then
+    echo "alloc-gate: $name 静态报告失败" >&2
+    cat "$work/$name.report.err" >&2 || true
+    exit 1
+  fi
+  header=$(head -n 1 "$work/$name.report")
+  case "$header" in
+    alloc-audit\ points=*\ gc-fallback=*\ boundaries=*\ copy-sites=0) ;;
+    *)
+      echo "alloc-gate: $name 静态报告格式异常: $header" >&2
+      exit 1
+      ;;
+  esac
+  fixture_lines=$(grep '^  def=' "$work/$name.report" | grep -Ev ' unit=(Prelude|Base|Test)([.]| )' || true)
+  escapes=$(printf '%s\n' "$fixture_lines" | grep -c 'boundary=escape:escapes-scope' || true)
+  if [ "$escapes" -le 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 静态报告没有登记逃逸边界" >&2
+    exit 1
+  fi
+  if printf '%s\n' "$fixture_lines" | grep -vq 'boundary='; then
+    echo "alloc-gate: $name 分配点缺少派生 boundary 字段" >&2
+    exit 1
+  fi
+
+  outdir="$work/bin-$name"
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --out "$outdir" --entry "$entry") \
+    >"$work/$name.build.log" 2>&1; then
+    echo "alloc-gate: $name 构建失败" >&2
+    tail -n 30 "$work/$name.build.log" >&2 || true
+    exit 1
+  fi
+  bin=$(find "$outdir/bin" -type f -perm -111 | head -n 1)
+  [ -n "$bin" ] || {
+    echo "alloc-gate: $name 未找到可执行产物" >&2
+    exit 1
+  }
+  rc=0
+  if command -v timeout >/dev/null 2>&1; then
+    (cd bench/programs && VUNA_NATIVE_GC_LOG=1 timeout -s TERM -k 2 60 "$bin") \
+      >"$work/$name.out" 2>"$work/$name.gc.log" || rc=$?
+  else
+    (cd bench/programs && VUNA_NATIVE_GC_LOG=1 "$bin") \
+      >"$work/$name.out" 2>"$work/$name.gc.log" || rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "alloc-gate: $name 运行失败（exit $rc）" >&2
+    tail -n 20 "$work/$name.gc.log" >&2 || true
+    exit 1
+  fi
+  expected=$(cat "bench/programs/t5/$name/$name.out")
+  actual=$(cat "$work/$name.out")
+  if [ "$actual" != "$expected" ]; then
+    echo "alloc-gate: $name 输出不匹配（expected=$expected actual=$actual）" >&2
+    exit 1
+  fi
+  end=$(grep ' gcend ' "$work/$name.gc.log" | tail -n 1 || true)
+  [ -n "$end" ] || {
+    echo "alloc-gate: $name 缺少 gcend 读数" >&2
+    exit 1
+  }
+  peak_max=$(sed -n 's/^region_peak_max=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
+  check_region_reading "$name" "$end" "${peak_max:-$default_region_peak_max}"
+  echo "alloc-gate: $name ok (escape-boundaries=$escapes copy-sites=0 region-bounded $(($(date +%s) - started))s)"
+done
+
+echo "alloc-gate: ok ($fixtures $escape_fixtures)"
