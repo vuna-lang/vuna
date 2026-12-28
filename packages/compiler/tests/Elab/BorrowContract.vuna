@@ -1,0 +1,162 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Term
+import Compiler.Elab.Usage
+
+testSp : Span
+testSp = Span "test.vuna" 1 1 1 1 0 0
+
+testLangNames : LangNames
+testLangNames =
+  langNamesFrom
+    (ContractResolvers
+      { crCore = \_ => "",
+        crClass = \_ => "",
+        crProtocol = \_ => "",
+        crBackend = \item =>
+          let spec = backendContractSpec item
+          in "${spec.csModule}.${spec.csName}",
+        crEffect = \_ => ""
+      })
+
+tGlobal : String -> Term
+tGlobal name = TGlobal name
+
+tVar : String -> Term
+tVar name = TVar name 0 testSp
+
+tApp : Term -> Term -> Term
+tApp f a = TApp@{ fn = f, arg = a, rig = RigOmega, span = testSp }
+
+tLam : String -> Term -> Term
+tLam name body = TLam@{ name, rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = testSp, body }
+
+contractCallCode : LangNames -> Term -> String
+contractCallCode ln t =
+  case checkBorrowContractUsage ln testSp t of
+    OkC _ => ""
+    ErrC e => e.diagCode
+
+withBorrowName : String
+withBorrowName = borrowWithName testLangNames
+
+readName : String
+readName = borrowReadName testLangNames
+
+updateName : String
+updateName = borrowMutUpdateName testLangNames
+
+badValue : String
+badValue = contractCallCode testLangNames (tGlobal readName)
+
+badPartial : String
+badPartial = contractCallCode testLangNames (tApp (tGlobal withBorrowName) (tVar "m"))
+
+badAlias : String
+badAlias =
+  contractCallCode
+    testLangNames
+    (tApp (tLam "x" (tApp (tGlobal "use") (tGlobal withBorrowName))) (tVar "m"))
+
+badHigherOrder : String
+badHigherOrder =
+  contractCallCode testLangNames (tApp (tGlobal "use") (tGlobal withBorrowName))
+
+badUpdateHelper : String
+badUpdateHelper =
+  contractCallCode
+    testLangNames
+    (tApp (tApp (tGlobal updateName) (tVar "b")) (tGlobal "updateHelper"))
+
+badUpdateTwoArgs : String
+badUpdateTwoArgs =
+  contractCallCode
+    testLangNames
+    (tApp (tApp (tGlobal updateName) (tVar "b")) (tLam "x" (tLam "y" (tVar "x"))))
+
+goodDirectScope : String
+goodDirectScope =
+  contractCallCode
+    testLangNames
+    (tApp (tApp (tGlobal withBorrowName) (tVar "m")) (tLam "b" (tVar "b")))
+
+goodNestedScope : String
+goodNestedScope =
+  contractCallCode
+    testLangNames
+    (tApp
+      (tApp (tGlobal withBorrowName) (tVar "m1"))
+      (tLam "b1" (tApp (tApp (tGlobal withBorrowName) (tVar "m2")) (tLam "b2" (tVar "b1")))))
+
+goodUpdateLambda : String
+goodUpdateLambda =
+  contractCallCode
+    testLangNames
+    (tApp (tApp (tGlobal updateName) (tVar "b")) (tLam "p" (tVar "p")))
+
+allSpecs : (BorrowContractSpec -> Bool) -> List BorrowContractSpec -> Bool
+allSpecs _ [] = True
+allSpecs pred (spec :: rest) = pred spec && allSpecs pred rest
+
+nameIn : String -> List String -> Bool
+nameIn _ [] = False
+nameIn name (x :: rest) = name == x || nameIn name rest
+
+hasDuplicateName : List String -> Bool
+hasDuplicateName [] = False
+hasDuplicateName (x :: rest) = nameIn x rest || hasDuplicateName rest
+
+specName : BorrowContractSpec -> String
+specName spec = borrowContractName testLangNames spec.bcsKind
+
+specArityOk : BorrowContractSpec -> Bool
+specArityOk spec = spec.bcsRuntimeArity > 0
+
+specDirectOk : BorrowContractSpec -> Bool
+specDirectOk spec = spec.bcsDirectOnly
+
+specCallbackArgOk : BorrowContractSpec -> Bool
+specCallbackArgOk spec =
+  case spec.bcsCallbackArg of
+    Nothing => spec.bcsCallbackShape == BcsNone
+    Just i => i >= 0 && i < spec.bcsRuntimeArity
+
+metadataOk : Bool
+metadataOk =
+  let
+    names = map specName allBorrowContracts
+    aritiesOk = allSpecs specArityOk allBorrowContracts
+    directOk = allSpecs specDirectOk allBorrowContracts
+    callbackArgOk = allSpecs specCallbackArgOk allBorrowContracts
+    uniqueOk = not (hasDuplicateName names)
+  in length allBorrowContracts == 10 && aritiesOk && directOk && callbackArgOk && uniqueOk
+
+contractChecks : Bool
+contractChecks =
+  badValue == "TC_BorrowNonDirect"
+    && badPartial == "TC_BorrowNonDirect"
+    && badAlias == "TC_BorrowNonDirect"
+    && badHigherOrder == "TC_BorrowNonDirect"
+    && badUpdateHelper == "TC_BorrowCallbackShape"
+    && badUpdateTwoArgs == "TC_BorrowCallbackShape"
+    && goodDirectScope == ""
+    && goodNestedScope == ""
+    && goodUpdateLambda == ""
+    && metadataOk
+
+-- | @name borrow-contract-diagnostics
+export case_borrow_contract_diagnostics : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_borrow_contract_diagnostics () =
+  TEnv.check
+    (TExpect.expectTrue
+      "borrow-contract-diagnostics"
+      contractChecks
+      "direct-only borrow contracts reject non-direct uses and unsupported callback shapes, and share one closed metadata table")
