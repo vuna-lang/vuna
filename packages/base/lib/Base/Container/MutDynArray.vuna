@@ -5,7 +5,8 @@
 -- 下标保持不变、旧借用失效（借用规则由借用层执行）。`size` 是已用长度，`clear` 保留
 -- 容量，`freeze` 把已用前缀一次拷贝成不可变 `Array`。分配与读写要求行里精确的 `st s`；
 -- `withMutDynArray` / `withMutDynArrayPure` 通过 `withST` / `withSTPure` 绑定全新作用域并在
--- 结束时释放底层缓冲区，句柄无法逃逸。
+-- 结束时释放底层缓冲区，句柄无法逃逸。元素借用 `withBorrowAt` / `inoutAt` 是受控编译期
+-- 契约，仅支持饱和直接调用。
 
 import Base.Effect.St
 import Base.Container.Borrow as Borrow
@@ -63,26 +64,14 @@ export freeze : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
 freeze m = @vuna@prim_dynToArraySt (raw m)
 
 -- | 引入一个元素只读借用作用域：作用域内只能经 `Borrow.read` 读元素；回调内原容器不可使用，
--- 因此扩容 / 清空不会在借用存活期间发生（旧借用到作用域边界失效）。
+-- 因此扩容 / 清空不会在借用存活期间发生（旧借用到作用域边界失效）。仅支持饱和直接调用。
 export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
-withBorrowAt arr i body =
-  let
-    x = get arr i
-    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
-    r = body (Borrow.fromCell c)
-  in r
+withBorrowAt _arr _i _body = prim_fail "MutDynArray.withBorrowAt must be called directly"
 
 -- | 引入一个元素独占借用作用域：回调可 `Borrow.update` 原地更新并写回元素槽；原容器在
--- 回调内不可使用，扩容 / 清空被阻止。
+-- 回调内不可使用，扩容 / 清空被阻止。仅支持饱和直接调用。
 export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
-inoutAt arr i body =
-  let
-    x = get arr i
-    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
-    r = body (Borrow.fromCellMut c)
-    x1 = withSTPure (\_ => @vuna@prim_mrefReadSt c)
-    _ = set arr i x1
-  in r
+inoutAt _arr _i _body = prim_fail "MutDynArray.inoutAt must be called directly"
 
 -- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b

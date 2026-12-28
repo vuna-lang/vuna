@@ -3,7 +3,8 @@
 --
 -- `NodeId a` 用节点类型 `a` 作幻影参数：不同节点类型的 id 不能混用。句柄携带作用域
 -- 参数 `s`，不能逃出 `withArena*`；底层缓冲区由编译器按元素 flat 布局生成描述符，不走
--- GC，扩容移动元素，旧借用失效。
+-- GC，扩容移动元素，旧借用失效。节点借用 `withBorrowAt` / `inoutAt` 是受控编译期契约，
+-- 仅支持饱和直接调用。
 
 import Base.Effect.St
 import Base.Container.Borrow as Borrow
@@ -73,24 +74,14 @@ clear a =
   in MkUnit
 
 -- | 引入一个节点只读借用作用域；NodeId 保持稳定，回调内原 arena 不可使用。
+-- 受控编译期契约：仅支持饱和直接调用。
 export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
-withBorrowAt ar id body =
-  let
-    x = get ar id
-    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
-    r = body (Borrow.fromCell c)
-  in r
+withBorrowAt _ar _id _body = prim_fail "Arena.withBorrowAt must be called directly"
 
 -- | 引入一个节点独占借用作用域；回调可 `Borrow.update` 原地更新并在结束时写回节点槽。
+-- 受控编译期契约：仅支持饱和直接调用。
 export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
-inoutAt ar id body =
-  let
-    x = get ar id
-    c = withSTPure (\_ => @vuna@prim_mrefNewSt x)
-    r = body (Borrow.fromCellMut c)
-    x1 = withSTPure (\_ => @vuna@prim_mrefReadSt c)
-    _ = set ar id x1
-  in r
+inoutAt _ar _id _body = prim_fail "Arena.inoutAt must be called directly"
 
 -- | 引入一个空 arena 的作用域：结束时释放底层缓冲区。
 export withArena : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s | r} b) ->{ | r} b
