@@ -86,6 +86,22 @@ updateBorrowed m =
         p = Mut.read m1
       in p.x + p.y + v
 
+-- | 标量借用视图反复读取：word 根只读字，不物化也不消费 owner。
+borrowScalarLoop : {s : Region} -> Borrow.Borrow s Int -> Int -> Int -> Int
+borrowScalarLoop b n acc =
+  if n <= 0 then
+    acc
+  else
+    borrowScalarLoop b (n - 1) (acc + Borrow.read b)
+
+borrowScalarRead : Bool
+borrowScalarRead =
+  case Borrow.withBorrow (Mut.new 7) (\b => borrowScalarLoop b 32 0) of
+    Borrowed { owner = m, value = v } =>
+      let
+        p = Mut.read m
+      in v == 224 && p == 7
+
 borrowMutUpdate : Bool
 borrowMutUpdate = updateBorrowed (Mut.new (Point 1 2)) == 16
 
@@ -152,6 +168,7 @@ case_mut_borrow_ref_e2e () =
     _ = checkCase "borrow-read-helper" borrowReadHelper "Borrow view can be passed to a helper that calls read directly"
     _ = checkCase "borrow-nested-scope" nestedBorrowRead "nested borrow scopes keep outer view readable in inner callback"
     _ = checkCase "borrow-update" borrowMutUpdate "inout updates inline owner fields"
+    _ = checkCase "borrow-scalar" borrowScalarRead "scalar borrow reads stay word copies and keep the owner intact"
     _ = checkCase "mut-array-borrow" mutArrayBorrow "MutArray element borrow read/write"
     _ = checkCase "mut-dyn-borrow-grow" mutDynBorrowGrow "MutDynArray element borrow survives scope-end growth logically"
     _ = checkCase "arena-borrow" arenaBorrow "Arena node borrow read/write"
