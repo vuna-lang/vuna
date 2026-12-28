@@ -1,0 +1,152 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.RuntimeSym as Rs
+import Compiler.Ir.Sym as Sym
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Select as Select
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+allOk : List a -> (a -> Bool) -> Bool
+allOk [] _ = True
+allOk (x :: rest) p = p x && allOk rest p
+
+intSymCases : List (Sym.IrRtSym, Select.CmpPred)
+intSymCases =
+  [
+    (Sym.RtC Rs.RtEqInt, Select.CmpEq),
+    (Sym.RtC Rs.RtNeqInt, Select.CmpNeq),
+    (Sym.RtC Rs.RtLtInt, Select.CmpLt),
+    (Sym.RtC Rs.RtLeInt, Select.CmpLe),
+    (Sym.RtC Rs.RtGtInt, Select.CmpGt),
+    (Sym.RtC Rs.RtGeInt, Select.CmpGe),
+    (Sym.RtC Rs.RtLtBool, Select.CmpLt),
+    (Sym.RtC Rs.RtLeBool, Select.CmpLe),
+    (Sym.RtC Rs.RtGtBool, Select.CmpGt),
+    (Sym.RtC Rs.RtGeBool, Select.CmpGe)
+  ]
+
+floatSymCases : List (Sym.IrRtSym, Select.CmpPred)
+floatSymCases =
+  [
+    (Sym.RtC Rs.RtEqFloat, Select.CmpEq),
+    (Sym.RtC Rs.RtNeqFloat, Select.CmpNeq),
+    (Sym.RtC Rs.RtLtFloat, Select.CmpLt),
+    (Sym.RtC Rs.RtLeFloat, Select.CmpLe),
+    (Sym.RtC Rs.RtGtFloat, Select.CmpGt),
+    (Sym.RtC Rs.RtGeFloat, Select.CmpGe)
+  ]
+
+intPlanOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+intPlanOk (sym, pred) =
+  let
+    desc = Select.cmpDescOfPred pred
+    wantLabel = Select.cmpRuntimeLabel pred
+  in case Select.scalarPlanOf sym of
+       Just (Select.ScalarCmp cc, label) =>
+         cc == desc.cdSetcc
+           && label == wantLabel
+           && Runtime.nativeRtTarget sym == Just wantLabel
+       _ => False
+
+intBranchOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+intBranchOk (sym, pred) =
+  Select.branchInverse (Sym.irRtSymText sym) == Just (Select.cmpDescOfPred pred).cdInverseJcc
+
+floatPlanOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+floatPlanOk (sym, pred) =
+  let
+    desc = Select.cmpDescOfPred pred
+    wantLabel = Select.cmpFloatRuntimeLabel pred
+    text = Sym.irRtSymText sym
+  in case Select.scalarPlanOf sym of
+       Nothing =>
+         Runtime.nativeRtTarget sym == Just wantLabel
+           && case Select.floatCompareInstrs text of
+                Just _ => True
+                Nothing => False
+       _ => False
+
+floatMaskOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+floatMaskOk (sym, pred) =
+  let
+    text = Sym.irRtSymText sym
+  in case (Select.cmpDescOfPred pred).cdFloat of
+       Select.FloatOrderedCmp _ mask falseMask =>
+         Select.floatMaskOpOfName text == Just mask
+           && Select.floatFalseMaskOpOfName text == Just falseMask
+       Select.FloatUnorderedNeq =>
+         Select.floatMaskOpOfName text == Nothing
+           && Select.floatFalseMaskOpOfName text == Nothing
+
+findFunc : String -> List Model.NativeFunc -> Maybe Model.NativeFunc
+findFunc _ [] = Nothing
+findFunc label (f :: rest) = if f.nfLabel == label then Just f else findFunc label rest
+
+hasSetcc : String -> Model.Reg -> List Model.Instr -> Bool
+hasSetcc _ _ [] = False
+hasSetcc cond reg (i :: rest) =
+  case i of
+    Model.IOp (Model.ISetcc cc r) =>
+      (cc == cond && Abi.sameReg r reg) || hasSetcc cond reg rest
+    _ => hasSetcc cond reg rest
+
+hasXmmCmp01 : List Model.Instr -> Bool
+hasXmmCmp01 [] = False
+hasXmmCmp01 (i :: rest) =
+  case i of
+    Model.IOp (Model.IXmmCmp 0 1) => True
+    _ => hasXmmCmp01 rest
+
+intRuntimeRowOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+intRuntimeRowOk (sym, pred) =
+  let
+    desc = Select.cmpDescOfPred pred
+    wantLabel = Select.cmpRuntimeLabel pred
+  in case Runtime.nativeRtTarget sym of
+       Nothing => False
+       Just label =>
+         label == wantLabel
+           && case findFunc label Runtime.nativeRtFuncs of
+                Nothing => False
+                Just f => hasSetcc desc.cdSetcc Model.Rax f.nfBody
+
+floatRuntimeRowOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
+floatRuntimeRowOk (sym, pred) =
+  let
+    desc = Select.cmpDescOfPred pred
+    wantLabel = Select.cmpFloatRuntimeLabel pred
+  in case Runtime.nativeRtTarget sym of
+       Nothing => False
+       Just label =>
+         label == wantLabel
+           && case findFunc label Runtime.nativeRtFuncs of
+                Nothing => False
+                Just f =>
+                  hasXmmCmp01 f.nfBody
+                    && case desc.cdFloat of
+                         Select.FloatOrderedCmp cc _ _ =>
+                           hasSetcc "setnp" Model.Rax f.nfBody
+                             && hasSetcc cc Model.Rdx f.nfBody
+                         Select.FloatUnorderedNeq =>
+                           hasSetcc "setne" Model.Rax f.nfBody
+                             && hasSetcc "setp" Model.Rdx f.nfBody
+
+-- | @name native-runtime-table
+export case_native_runtime_table : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_runtime_table () =
+  let
+    _ = checkCase "desc-count" (length Select.cmpDescs == 6) "shared comparison table covers all six predicates"
+    _ = checkCase "int-plan" (allOk intSymCases intPlanOk) "Int/Bool scalar plans, runtime labels and native targets agree"
+    _ = checkCase "int-branch" (allOk intSymCases intBranchOk) "branchInverse derives from the shared comparison table"
+    _ = checkCase "int-runtime-row" (allOk intSymCases intRuntimeRowOk) "runtime int compare rows use the shared condition code"
+    _ = checkCase "float-plan" (allOk floatSymCases floatPlanOk) "six float compare symbols map to runtime labels and select sequences"
+    _ = checkCase "float-mask" (allOk floatSymCases floatMaskOk) "float mask ops derive from the same comparison descriptors"
+    _ = checkCase "float-runtime-row" (allOk floatSymCases floatRuntimeRowOk) "runtime float compare rows use the shared ordered/unordered sequences"
+  in MkUnit
