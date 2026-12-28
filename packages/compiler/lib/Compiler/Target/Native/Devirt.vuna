@@ -90,7 +90,7 @@ devirtDef : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (String, List (
 devirtDef dictFams tbl recs (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = body, recOk = ok, initGuard = guard, span = sp }) =
   let
     p = devirtIr dictFams tbl recs (64 + 8 * irSize body.defExpr) devirtDepth body.defExpr
-  in (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionArity, recOk = ok, initGuard = guard, span = sp }, secondOf p)
+  in (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionSig, recOk = ok, initGuard = guard, span = sp }, secondOf p)
 
 -- | 折叠深度：字典链（Monad → Applicative → Functor、实例字段 → 方法实现）最多几层。
 --   只限制**规则递归**；结构子项不消耗深度，所以大函数里深层位置的字典照样折。

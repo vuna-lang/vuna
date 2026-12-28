@@ -40,7 +40,7 @@ mkDef expr =
     arity = 0,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [] (Just IrTyInt) expr "Main" 0,
+    body = IrDefBody [] (Just IrTyInt) expr "Main" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -201,7 +201,7 @@ mkPairDef =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) "" 0,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) "" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -327,7 +327,7 @@ recHelper =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrIf (IrBool True) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) (IrApp Nothing (IrGlobal "mkRec") (IrVar xHelper))) "" 0,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrIf (IrBool True) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) (IrApp Nothing (IrGlobal "mkRec") (IrVar xHelper))) "" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -359,7 +359,7 @@ placedPairDef =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced (IrAllocRegion IrRegionCaller) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "" 0,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced (IrAllocRegion IrRegionCaller) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -558,7 +558,7 @@ mkClosureDef name params expr =
     arity = length params,
     deps = [],
     ty = Nothing,
-    body = IrDefBody params (Just IrTyInt) expr "" 0,
+    body = IrDefBody params (Just IrTyInt) expr "" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -735,6 +735,19 @@ case_alloc_summary_codec () =
                            IrAllocRegionCallerActive => True
                            IrAllocRegionParam _ => False
                            IrAllocRegionNone => False)
+                     && f.iafsRegionArity == 0
+                     && (case f.iafsResultRegion of
+                           Nothing => True
+                           Just _ => False)
+                     && (case f.iafsParamRegions of
+                           [] => True
+                           _ => False)
+                     && (case f.iafsOutlives of
+                           [] => True
+                           _ => False)
+                     && (case f.iafsCaptureRegions of
+                           [] => True
+                           _ => False)
                      && (case f.iafsAllocClasses of
                            [IrAllocClassConstructor] => True
                            _ => False)
@@ -746,7 +759,7 @@ case_alloc_summary_codec () =
 export case_alloc_summary_region_param_codec : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_alloc_summary_region_param_codec () =
   let
-    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 IrAllocResultConstructed [] (IrAllocRegionParam 2) []]
+    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] (IrAllocRegionParam 2) Nothing [] [] [] []]
     decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
     ok =
       case decoded of
@@ -820,7 +833,7 @@ case_cross_package_summary_mismatch () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 2 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive [IrAllocClassConstructor]
+    badSummary = IrAllocFunctionSummary "mkPair" 2 0 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor]
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -841,7 +854,7 @@ mkRegionDef regArity expr =
     arity = 0,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [] (Just IrTyInt) expr "Main" regArity,
+    body = IrDefBody [] (Just IrTyInt) expr "Main" (IrDefRegionSig regArity Nothing [] []),
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -883,7 +896,7 @@ case_cross_package_summary_region_param_out_of_range () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 1 IrAllocResultConstructed [0] (IrAllocRegionParam 1) [IrAllocClassConstructor]
+    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] (IrAllocRegionParam 1) Nothing [] [] [] [IrAllocClassConstructor]
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -900,6 +913,47 @@ case_cross_package_summary_region_param_out_of_range () =
       _ = checkCase "region-param-out-of-range" ok "summary region param beyond def region arity falls back explicitly"
       _ = checkCase "valid" valid "validator accepts mismatch fallback"
     in MkUnit
+
+regionCaptureDef : IrDef
+regionCaptureDef =
+  IrDef@{
+    name = "capf",
+    arity = 1,
+    deps = [],
+    ty = Nothing,
+    body =
+      IrDefBody
+        [xHelper]
+        Nothing
+        (IrLam [pBinder] (mkIrLamSpec Nothing) (IrVar xHelper))
+        "Main"
+        (IrDefRegionSig 1 Nothing [(0, IrRegionParam 0)] []),
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+-- | @name region-summary-from-def-sig
+export case_region_summary_from_def_sig : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_summary_from_def_sig () =
+  let
+    summary = Alloc.allocModuleSummary decls [regionCaptureDef]
+    ok =
+      case iamsFunctions summary of
+        [f] =>
+          f.iafsRegionArity == 1
+            && (case f.iafsParamRegions of
+                  [(0, IrRegionParam 0)] => True
+                  _ => False)
+            && (case f.iafsCaptureRegions of
+                  [IrRegionParam 0] => True
+                  _ => False)
+            && (case f.iafsResultRegion of
+                  Nothing => True
+                  Just _ => False)
+        _ => False
+  in
+    checkCase "summary-region-sig" ok "allocation summary carries def region sig and closure capture regions"
 
 -- ---------------------------------------------------------------
 -- 数组运行时构造分配显式放置

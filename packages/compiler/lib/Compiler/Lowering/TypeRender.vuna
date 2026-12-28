@@ -292,27 +292,194 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
                (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
       _ => renderTyFuel ln fuel levels table defs dataTbl v
 
--- | 定义签名里 region 索引参数（域是 canonical `Region` 的擦除 Pi）的个数。
--- 按签名 Pi 顺序计数，与 `IrRegionParam` 的下标一致；擦除后运行时不可见。
-export regionArityOf : LangNames -> Value -> Int
-regionArityOf ln v = regionArityFuel ln 256 0 v
+-- ---------------------------------------------------------------
+-- 定义签名的 region 图（region 参数 / 参数与结果所在 region / outlives）
+-- ---------------------------------------------------------------
+-- 唯一来源：Lowering 从 Core 定义类型派生，写入 `IrDefBody.defRegionSig`；摘要与
+-- 校验只消费它。region 索引在运行时擦除，但类型层必须保留这些事实。
 
-regionArityFuel : LangNames -> Int -> Int -> Value -> Int
-regionArityFuel ln fuel lvl v =
+lookupRegionPositions : String -> List (String, List Int) -> List Int
+lookupRegionPositions _ [] = []
+lookupRegionPositions g ((name, pos) :: rest) =
+  if name == g then pos else lookupRegionPositions g rest
+
+lookupRegionLevel : Int -> List (Int, Int) -> Maybe Int
+lookupRegionLevel _ [] = Nothing
+lookupRegionLevel lvl ((l, i) :: rest) =
+  if lvl == l then Just i else lookupRegionLevel lvl rest
+
+nthSpineValue : Int -> List (Value, Rig) -> Maybe Value
+nthSpineValue _ [] = Nothing
+nthSpineValue n ((v, _) :: rest) =
+  if n == 0 then Just v else nthSpineValue (n - 1) rest
+
+resolveRegionValue : List (Int, Int) -> Value -> Maybe IrRegionRef
+resolveRegionValue levels v =
+  case v of
+    VNeutral (NVar _ lvl []) =>
+      case lookupRegionLevel lvl levels of
+        Just i => Just (IrRegionParam i)
+        Nothing => Nothing
+    _ => Nothing
+
+topRegionOfValue : LangNames -> List (String, List Int) -> List (Int, Int) -> Value -> Maybe IrRegionRef
+topRegionOfValue _ tbl levels v =
+  case v of
+    VNeutral (NGlobal g sp) =>
+      case lookupRegionPositions g tbl of
+        [] => Nothing
+        p :: _ =>
+          case nthSpineValue p sp of
+            Just arg => resolveRegionValue levels arg
+            Nothing => Nothing
+    _ => Nothing
+
+-- | 类型项里出现的 region 引用与嵌套 outlives：`(refs, outlives)`。
+typeRegionFacts : List (String, List Int) -> List (Int, Int) -> Int -> Value -> (List IrRegionRef, List (IrRegionRef, IrRegionRef))
+typeRegionFacts tbl levels fuel v =
   if fuel <= 0 then
-    0
+    ([], [])
+  else
+    case v of
+      VNeutral (NGlobal g sp) =>
+        let
+          positions = lookupRegionPositions g tbl
+          heads = regionPositionRefs positions levels sp
+          childFacts = typeRegionFactsSpine tbl levels (fuel - 1) sp
+          children = dedupRefs (firstOf childFacts)
+          nested = mapHeadOutlives heads children
+        in (dedupRefs (append heads children), dedupPairs (append (secondOf childFacts) nested))
+      _ => ([], [])
+
+regionPositionRefs : List Int -> List (Int, Int) -> List (Value, Rig) -> List IrRegionRef
+regionPositionRefs positions levels sp =
+  concatMapRefs (\p => case nthSpineValue p sp of
+                         Just arg => case resolveRegionValue levels arg of
+                                       Just r => [r]
+                                       Nothing => []
+                         Nothing => []) positions
+
+concatMapRefs : (a -> List IrRegionRef) -> List a -> List IrRegionRef
+concatMapRefs _ [] = []
+concatMapRefs f (x :: rest) = append (f x) (concatMapRefs f rest)
+
+typeRegionFactsSpine : List (String, List Int) -> List (Int, Int) -> Int -> List (Value, Rig) -> (List IrRegionRef, List (IrRegionRef, IrRegionRef))
+typeRegionFactsSpine _ _ _ [] = ([], [])
+typeRegionFactsSpine tbl levels fuel ((v, _) :: rest) =
+  let
+    f = typeRegionFacts tbl levels fuel v
+    restF = typeRegionFactsSpine tbl levels fuel rest
+  in (append (firstOf f) (firstOf restF), append (secondOf f) (secondOf restF))
+
+mapHeadOutlives : List IrRegionRef -> List IrRegionRef -> List (IrRegionRef, IrRegionRef)
+mapHeadOutlives heads children =
+  concatMapPairs (\h => map (\c => (c, h)) children) heads
+
+concatMapPairs : (a -> List (IrRegionRef, IrRegionRef)) -> List a -> List (IrRegionRef, IrRegionRef)
+concatMapPairs _ [] = []
+concatMapPairs f (x :: rest) = append (f x) (concatMapPairs f rest)
+
+refKey : IrRegionRef -> String
+refKey (IrRegionLocal sid) = "L" ++ strFromInt sid
+refKey (IrRegionParam i) = "P" ++ strFromInt i
+refKey IrRegionCaller = "C"
+
+insertRefSorted : IrRegionRef -> List IrRegionRef -> List IrRegionRef
+insertRefSorted r [] = [r]
+insertRefSorted r (x :: rest) =
+  if refKey r == refKey x then
+    x :: rest
+  else if refKey r <= refKey x then
+    r :: x :: rest
+  else
+    x :: insertRefSorted r rest
+
+dedupRefs : List IrRegionRef -> List IrRegionRef
+dedupRefs xs = foldRefs xs []
+
+foldRefs : List IrRegionRef -> List IrRegionRef -> List IrRegionRef
+foldRefs [] acc = acc
+foldRefs (x :: rest) acc = foldRefs rest (insertRefSorted x acc)
+
+pairKey : (IrRegionRef, IrRegionRef) -> String
+pairKey p = refKey (firstOf p) ++ ">" ++ refKey (secondOf p)
+
+insertPairSorted : (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+insertPairSorted p [] = [p]
+insertPairSorted p (q :: rest) =
+  if pairKey p == pairKey q then
+    q :: rest
+  else if pairKey p <= pairKey q then
+    p :: q :: rest
+  else
+    q :: insertPairSorted p rest
+
+dedupPairs : List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+dedupPairs xs = foldPairs xs []
+
+foldPairs : List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+foldPairs [] acc = acc
+foldPairs (x :: rest) acc = foldPairs rest (insertPairSorted x acc)
+
+insertParamRegionSorted : (Int, IrRegionRef) -> List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+insertParamRegionSorted p [] = [p]
+insertParamRegionSorted p (q :: rest) =
+  if firstOf p == firstOf q then
+    q :: rest
+  else if firstOf p < firstOf q then
+    p :: q :: rest
+  else
+    q :: insertParamRegionSorted p rest
+
+dedupParamRegions : List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+dedupParamRegions xs = foldParamRegions xs []
+
+foldParamRegions : List (Int, IrRegionRef) -> List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+foldParamRegions [] acc = acc
+foldParamRegions (x :: rest) acc = foldParamRegions rest (insertParamRegionSorted x acc)
+
+-- | 从 Core 定义类型派生 region 图：region 参数个数 / 参数与结果所在 region /
+-- 签名可推出的 outlives（嵌套类型参数 `t` 在 `s` 里 ⇒ `t` outlives `s`；结果里出现的
+-- region 值流向调用方 active ⇒ 该 region outlives 调用方 active）。
+export regionSigOfDefType : LangNames -> List (String, List Int) -> Term -> IrDefRegionSig
+regionSigOfDefType ln tbl tyTerm =
+  let
+    v = eval ln [] tyTerm
+    -- 只剩「已处理结果」「未处理 Pi 链」两种状态：用显式递归返回记录。
+  in regionSigWalk ln tbl 256 0 [] 0 [] [] v
+
+regionSigWalk : LangNames -> List (String, List Int) -> Int -> Int -> List (Int, Int) -> Int -> List (Int, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> Value -> IrDefRegionSig
+regionSigWalk ln tbl fuel lvl levels r paramRegions outlives v =
+  if fuel <= 0 then
+    IrDefRegionSig (listLenInt levels) Nothing (dedupParamRegions paramRegions) (dedupPairs outlives)
   else
     case v of
       VPi@{ name, rig, dom, clo, .. } =>
         let next = applyClosure ln clo (VNeutral (NVar name lvl []))
-        in (if rigIsErased rig && isRegionDom ln dom then 1 else 0) + regionArityFuel ln (fuel - 1) (lvl + 1) next
-      _ => 0
+        in if rigIsErased rig && isRegionDom ln dom then
+             regionSigWalk ln tbl (fuel - 1) (lvl + 1) ((lvl, listLenInt levels) :: levels) r paramRegions outlives next
+           else
+             let
+               facts = typeRegionFacts tbl levels (fuel - 1) dom
+               top = topRegionOfValue ln tbl levels dom
+               paramRegions2 =
+                 case top of
+                   Just ref => (r, ref) :: paramRegions
+                   Nothing => paramRegions
+               outlives2 = append (secondOf facts) outlives
+             in regionSigWalk ln tbl (fuel - 1) (lvl + 1) levels (r + 1) paramRegions2 outlives2 next
+      _ =>
+        let
+          facts = typeRegionFacts tbl levels (fuel - 1) v
+          resultRegion = topRegionOfValue ln tbl levels v
+          refs = firstOf facts
+          resultOutlives = map (\ref => (ref, IrRegionCaller)) refs
+          outlives2 = append resultOutlives (append (secondOf facts) outlives)
+        in IrDefRegionSig (listLenInt levels) resultRegion (dedupParamRegions paramRegions) (dedupPairs outlives2)
 
-isRegionDom : LangNames -> Value -> Bool
-isRegionDom ln dom =
-  case dom of
-    VNeutral (NGlobal g []) => g == regionTypeName ln
-    _ => False
+listLenInt : List a -> Int
+listLenInt [] = 0
+listLenInt (_ :: rest) = 1 + listLenInt rest
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让

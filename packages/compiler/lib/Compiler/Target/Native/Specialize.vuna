@@ -589,7 +589,7 @@ specializeCall st name args =
                            cloneBs = dropRuntimeBinderAt pos bs
                            cloneArity = length (runtimeBindersOf bs) - 1
                            cloneDeps = depsWithBody (irDefDeps d) body2
-                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 (irDefUnit d) (irDefBodyParts d).defRegionArity, recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
+                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 (irDefUnit d) (irDefBodyParts d).defRegionSig, recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
                            st1 = { st | spTbl = NameIndex.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
                          in Just (cn, pos, st1)
 
@@ -764,7 +764,7 @@ depsWithBody deps body =
 
 replaceDefBody : IrDef -> Ir -> IrDef
 replaceDefBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) expr =
-  IrDef@{ name, arity, deps = depsWithBody deps expr, ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionArity, recOk, initGuard, span }
+  IrDef@{ name, arity, deps = depsWithBody deps expr, ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk, initGuard, span }
 
 finishSp : Sp -> List IrDef
 finishSp st = orderDefs st (reverse st.spOrder)

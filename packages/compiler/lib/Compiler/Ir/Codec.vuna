@@ -746,10 +746,15 @@ encAllocFunctionSummary fuel s acc =
     B.encStr
       s.iafsName
       (B.encInt s.iafsRuntimeArity
-        (encAllocResult (fuel - 1) s.iafsResult
-          (B.encList B.encInt s.iafsParamSharing
-            (encRegionConstraint (fuel - 1) s.iafsRegionConstraint
-              (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses acc)))))
+        (B.encInt s.iafsRegionArity
+          (encAllocResult (fuel - 1) s.iafsResult
+            (B.encList B.encInt s.iafsParamSharing
+              (encRegionConstraint (fuel - 1) s.iafsRegionConstraint
+                (B.encMaybe (encRegionRef (fuel - 1)) s.iafsResultRegion
+                  (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) s.iafsParamRegions
+                    (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) s.iafsOutlives
+                      (B.encList (encRegionRef (fuel - 1)) s.iafsCaptureRegions
+                        (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses acc))))))))))
 
 decAllocFunctionSummary : Int -> B.Cur -> Maybe (IrAllocFunctionSummary, B.Cur)
 decAllocFunctionSummary fuel c =
@@ -758,11 +763,16 @@ decAllocFunctionSummary fuel c =
   else
     B.thenPair (B.decStr (fuel - 1) c) (\name, c1 =>
       B.thenPair (B.decInt (fuel - 1) c1) (\arity, c2 =>
-        B.thenPair (decAllocResult (fuel - 1) c2) (\result, c3 =>
-          B.thenPair (B.decList B.decInt (fuel - 1) c3) (\sharing, c4 =>
-            B.thenPair (decRegionConstraint (fuel - 1) c4) (\constraint, c5 =>
-              B.thenPair (B.decList decAllocClass (fuel - 1) c5) (\classes, c6 =>
-                Just (IrAllocFunctionSummary name arity result sharing constraint classes, c6)))))))
+        B.thenPair (B.decInt (fuel - 1) c2) (\regionArity, c3 =>
+          B.thenPair (decAllocResult (fuel - 1) c3) (\result, c4 =>
+            B.thenPair (B.decList B.decInt (fuel - 1) c4) (\sharing, c5 =>
+              B.thenPair (decRegionConstraint (fuel - 1) c5) (\constraint, c6 =>
+                B.thenPair (B.decMaybe decRegionRef (fuel - 1) c6) (\resultRegion, c7 =>
+                  B.thenPair (B.decList (B.decPair B.decInt decRegionRef) (fuel - 1) c7) (\paramRegions, c8 =>
+                    B.thenPair (B.decList (B.decPair decRegionRef decRegionRef) (fuel - 1) c8) (\outlives, c9 =>
+                      B.thenPair (B.decList decRegionRef (fuel - 1) c9) (\captures, c10 =>
+                        B.thenPair (B.decList decAllocClass (fuel - 1) c10) (\classes, c11 =>
+                          Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures classes, c11))))))))))))
 
 encAllocModuleSummary : Int -> IrAllocModuleSummary -> List String -> List String
 encAllocModuleSummary fuel s acc =
@@ -973,6 +983,13 @@ encTyDecl fuel decl acc =
 -- ---------------------------------------------------------------
 -- IrDef / IrGroup
 -- ---------------------------------------------------------------
+encDefRegionSig : Int -> IrDefRegionSig -> List String -> List String
+encDefRegionSig fuel sig acc =
+  B.encInt sig.drsArity
+    (B.encMaybe (encRegionRef (fuel - 1)) sig.drsResultRegion
+      (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) sig.drsParamRegions
+        (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) sig.drsOutlives acc)))
+
 encDef : Int -> IrDef -> List String -> List String
 encDef fuel decl acc =
   if fuel <= 0 then
@@ -984,7 +1001,7 @@ encDef fuel decl acc =
           encBinders (fuel - 1) body.defParams $
           encIrTyM (fuel - 1) body.defResultTy $
           B.encStr body.defUnit $
-          B.encInt body.defRegionArity $
+          encDefRegionSig (fuel - 1) body.defRegionSig $
           encIr (fuel - 1) body.defExpr $
           B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
 

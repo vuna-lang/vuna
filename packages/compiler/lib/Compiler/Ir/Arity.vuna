@@ -43,9 +43,9 @@ normalizeDefs defs = map normalizeDef defs
 
 -- | 规范化定义体：反复吸收根部的运行时 λ 前缀。
 normalizeBody : IrDefBody -> IrDefBody
-normalizeBody body = normalizeBodyGo body.defUnit body.defRegionArity body.defParams body.defResultTy body.defExpr
+normalizeBody body = normalizeBodyGo body.defUnit body.defRegionSig body.defParams body.defResultTy body.defExpr
 
-normalizeBodyGo : String -> Int -> List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
+normalizeBodyGo : String -> IrDefRegionSig -> List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
 normalizeBodyGo unit regionArity params resultTy expr =
   case expr of
     IrLam bs spec inner =>
