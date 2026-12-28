@@ -90,6 +90,7 @@ let
       description = "vuna bootstrap chain ${stage} (source build, x86-64 native)";
       mainProgram = "vuna";
       strip = false;
+      nativeBuildInputs = [ pkgs.time ];
       build = ''
         cp -r ${srcFor "native" vunaSrcDeps}/packages packages
         chmod -R u+w packages
@@ -99,7 +100,9 @@ let
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
         vuna=${prev}/bin/vuna
-        "$vuna" build --out "$TMPDIR/stage" packages/vuna
+        ${pkgs.time}/bin/time \
+          -f 'vuna-chain-timing stage=${stage} wall_s=%e user_s=%U sys_s=%S rss_kb=%M' \
+          "$vuna" build --out "$TMPDIR/stage" packages/vuna
         bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
         [ -n "$bin" ] || { echo "stage: build produced no binary" >&2; exit 1; }
         cp "$bin" "$out/bin/vuna"

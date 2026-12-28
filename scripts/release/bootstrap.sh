@@ -10,6 +10,7 @@
 #   vuna/bin/vuna         stage 3 单一二进制（发布产物）
 #   vuna/lib/vuna/        stage 3 的 vuna home 数据与身份（base / prelude 源码与身份文件）
 #   stages.env            stage1 / stage2 / stage3 的 store 路径
+#   chain/                stage1 / stage2 / stage3 的构建日志与计时 JSON（只进日志，不进产物）
 set -eu
 
 out=${1:?usage: bootstrap.sh OUT}
@@ -30,12 +31,12 @@ sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 rm -rf "$out/vuna"
 
 build_stage() {
-  nix build --impure --no-link --print-out-paths ".#src-vuna-$1"
+  bash scripts/ci/build-timing.sh run --impure --stage "$1" --attr ".#src-vuna-$1" --outdir "$out/chain"
 }
 
 anchor=$(nix build --impure --no-link --print-out-paths .#release-vuna)
 anchor_bin="$anchor/bin/vuna"
-say "stage1 ← 自举锚点（bootstrap.lock，$(sha_of "$anchor_bin" | cut -c1-12)）（opt=3）"
+say "stage1 ← 自举锚点（bootstrap.lock，$(sha_of "$anchor_bin" | cut -c1-12)）"
 s1=$(build_stage stage1)
 
 say "stage2 ← stage1"
@@ -62,6 +63,8 @@ fi
 
 say "stage2 检查当前源码"
 sh scripts/ci/check-stage.sh "$s2"
+say "stage2 零 GC / 分配回退门禁"
+sh scripts/ci/check-alloc.sh "$s2/bin/vuna"
 
 mkdir -p "$out/vuna/bin" "$out/vuna/lib"
 cp "$s3/bin/vuna" "$out/vuna/bin/vuna"

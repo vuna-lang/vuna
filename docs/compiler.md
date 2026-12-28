@@ -154,8 +154,9 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 - stage0：锚点，检查当前源码全仓并跑包内测试（本地快速验证与 PR 门禁）。
 - stage1：stage0 编译当前源码得到的 `vuna`。
-- stage2 / stage3：stage1 / stage2 依次编译同一份源码；PR 门禁构建到 stage2 并用 stage2 检查
-  当前源码全仓；发布判据 `stage2 == stage3` 且 stage2 检查当前源码通过。
+- stage2 / stage3：stage1 / stage2 依次编译同一份源码；PR 门禁构建到 stage2，并用 stage2
+  检查当前源码全仓、跑包内测试语料与零 GC 门禁；发布判据 `stage2 == stage3` 且 stage2 检查
+  当前源码通过。
 
 自举时每一跳的编译器用上一跳随包携带的默认包清单提供的三个库编译当前编译器源码，产物再装入
 当前仓库的三个库源码。判据是 `stage2 == stage3`，发布时 stage2 还必须 `elab .` 通过。发布

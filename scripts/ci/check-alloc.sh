@@ -14,11 +14,9 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 store="$work/store"
 fixtures="scoped_region scoped_string scoped_closure scoped_cross_pkg scoped_array"
 
-has_report=0
-if "$vuna" help 2>/dev/null | grep -q -- '--alloc-report'; then
-  has_report=1
-else
-  echo "alloc-gate: 当前编译器不支持 --alloc-report；跳过静态分配报告检查（旧锚点兼容）" >&2
+if ! "$vuna" help 2>/dev/null | grep -q -- '--alloc-report'; then
+  echo "alloc-gate: 编译器不支持 --alloc-report；锚点必须能编译当前源码（含分配报告入口）" >&2
+  exit 1
 fi
 
 name_of_fixture() {
@@ -26,35 +24,34 @@ name_of_fixture() {
 }
 
 for name in $fixtures; do
+  started=$(date +%s)
   entry=$(name_of_fixture "$name")
-  if [ "$has_report" -eq 1 ]; then
-    if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --alloc-report --entry "$entry") \
-      >"$work/$name.report" 2>"$work/$name.report.err"; then
-      echo "alloc-gate: $name 静态报告失败" >&2
-      cat "$work/$name.report.err" >&2 || true
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --alloc-report --entry "$entry") \
+    >"$work/$name.report" 2>"$work/$name.report.err"; then
+    echo "alloc-gate: $name 静态报告失败" >&2
+    cat "$work/$name.report.err" >&2 || true
+    exit 1
+  fi
+  header=$(head -n 1 "$work/$name.report")
+  case "$header" in
+    alloc-audit\ points=*\ gc-fallback=*) ;;
+    *)
+      echo "alloc-gate: $name 静态报告格式异常: $header" >&2
       exit 1
-    fi
-    header=$(head -n 1 "$work/$name.report")
-    case "$header" in
-      alloc-audit\ points=*\ gc-fallback=*) ;;
-      *)
-        echo "alloc-gate: $name 静态报告格式异常: $header" >&2
-        exit 1
-        ;;
-    esac
-    # 夹具路径 = 非默认库单元的分配点；默认包的顶层字典 CAF 可能显式回退，不计入夹具循环路径。
-    fixture_lines=$(grep '^  def=' "$work/$name.report" | grep -Ev ' unit=(Prelude|Base|Test)([.]| )' || true)
-    points=$(printf '%s\n' "$fixture_lines" | grep -c '^  def=' || true)
-    fallbacks=$(printf '%s\n' "$fixture_lines" | grep -c 'place=gc-fallback' || true)
-    if [ "$points" -le 0 ] 2>/dev/null; then
-      echo "alloc-gate: $name 静态报告没有夹具分配点: $header" >&2
-      exit 1
-    fi
-    if [ "$fallbacks" -ne 0 ] 2>/dev/null; then
-      echo "alloc-gate: $name 夹具路径静态 GcFallback 非 0（$fallbacks）" >&2
-      printf '%s\n' "$fixture_lines" | grep 'place=gc-fallback' >&2 || true
-      exit 1
-    fi
+      ;;
+  esac
+  # 夹具路径 = 非默认库单元的分配点；默认包的顶层字典 CAF 可能显式回退，不计入夹具循环路径。
+  fixture_lines=$(grep '^  def=' "$work/$name.report" | grep -Ev ' unit=(Prelude|Base|Test)([.]| )' || true)
+  points=$(printf '%s\n' "$fixture_lines" | grep -c '^  def=' || true)
+  fallbacks=$(printf '%s\n' "$fixture_lines" | grep -c 'place=gc-fallback' || true)
+  if [ "$points" -le 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 静态报告没有夹具分配点: $header" >&2
+    exit 1
+  fi
+  if [ "$fallbacks" -ne 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 夹具路径静态 GcFallback 非 0（$fallbacks）" >&2
+    printf '%s\n' "$fixture_lines" | grep 'place=gc-fallback' >&2 || true
+    exit 1
   fi
 
   outdir="$work/bin-$name"
@@ -110,9 +107,7 @@ for name in $fixtures; do
     echo "alloc-gate: $name 稳态非零：alloc=${steady}B collections=${collections}" >&2
     exit 1
   fi
-  static_note="static=skipped"
-  [ "$has_report" -eq 1 ] && static_note="static-fallbacks=0"
-  echo "alloc-gate: $name ok ($static_note steady-alloc=0 collections=0)"
+  echo "alloc-gate: $name ok (static-fallbacks=0 steady-alloc=0 collections=0 $(($(date +%s) - started))s)"
 done
 
 echo "alloc-gate: ok ($fixtures)"

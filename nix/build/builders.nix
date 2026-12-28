@@ -21,12 +21,15 @@ let
       mainProgram,
       build,
       strip ? true,
+      # 阶段构建额外的构建期依赖（自举链用它注入 GNU time 采样构建耗时）。
+      nativeBuildInputs ? [ ],
     }:
     pkgs.runCommand name {
       nativeBuildInputs = [
         pkgs.stdenv.cc
         pkgs.binutils
-      ];
+      ]
+      ++ nativeBuildInputs;
       meta = {
         inherit description mainProgram;
         license = lib.licenses.mit;

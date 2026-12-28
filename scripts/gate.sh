@@ -1,68 +1,111 @@
 #!/bin/sh
-# 仓库门禁：本地 = stage0 检查；PR = stage0 检查 + stage0 测试 + stage0 → stage1 → stage2 构建 + stage2 检查；
-# 发版走 scripts/release/bootstrap.sh。
-# CI 把 stage0 检查、stage0 测试与 stage2 构建/检查拆成独立 job 并行执行：
-#   stage0       构建锚点并检查全仓
-#   stage0-test  用 stage0 跑当前源码全部包内测试
-#   stage1-build 构建 stage1，stdout 输出 store 路径（Cachix 推送用）
-#   stage2-build 经 stage1 构建 stage2，stdout 输出 store 路径
-#   stage2-check 用给定 stage2 路径检查全仓（缺省则先构建）
-# 用法: scripts/gate.sh local|pr|stage0|stage0-test|stage1-build|stage2-build|stage2-check [STAGE2_DIR]
+# 仓库门禁入口：本地与 CI 共用同一套阶段动作；实现都在 scripts/ci/。
+#
+# 用法: scripts/gate.sh MODE [ARGS]
+#   local             用 stage0 检查全仓（本地快速门禁，分钟级）
+#   pr                本地完整 PR 门禁（约 10 分钟）：stage0 检查 + stage0 测试 +
+#                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + alloc + 构建性能
+#   stage0-check      用 stage0 检查全仓
+#   stage0-test       用 stage0 跑 test --all
+#   build-chain DIR   依次构建 stage1 / stage2；计时、日志与 store 路径落 DIR；
+#                     stdout 打印 `stage1=<path>` / `stage2=<path>`
+#   stage2-path       只取 stage2 的 store 路径（Cachix 命中时不重编）
+#   stage2-check DIR  用 DIR 的 stage2 检查全仓
+#   stage2-test DIR   用 DIR 的 stage2 跑 test --all
+#   alloc DIR         用 DIR 的 stage2 跑零 GC / 分配回退门禁
+#   build-perf DIR    对比 DIR 里 stage1 / stage2 的构建耗时与峰值 RSS
+#
+# CI（.github/workflows/verify.yml）把 stage0-check、stage0-test、build-chain、
+# stage2-check、stage2-test、alloc 拆成独立 job 并行执行；gate 聚合结果。
 set -eu
 
 mode=${1:-}
+if [ $# -gt 0 ]; then shift; fi
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-build_stage0() {
+die() {
+  echo "gate: $*" >&2
+  exit 2
+}
+
+need_dir() {
+  [ -n "${1:-}" ] || die "$mode 需要编译器 / 链目录参数"
+}
+
+stage0_dir() {
   nix build -L --no-link --print-out-paths .#release-vuna
 }
 
-build_stage1() {
-  nix build -L --no-link --print-out-paths .#src-vuna-stage1
+stage2_path() {
+  nix build --no-link --print-out-paths .#src-vuna-stage2
 }
 
-build_stage2() {
-  nix build -L --no-link --print-out-paths .#src-vuna-stage2
+build_timed() { # stage attr outdir
+  bash scripts/ci/build-timing.sh run --stage "$1" --attr "$2" --outdir "$3"
+}
+
+build_chain() { # outdir
+  s1=$(build_timed stage1 .#src-vuna-stage1 "$1")
+  s2=$(build_timed stage2 .#src-vuna-stage2 "$1")
+  printf 'stage1=%s\nstage2=%s\n' "$s1" "$s2"
 }
 
 stage0_test() {
   nix develop -c stage0-vuna test --all
 }
 
+stage2_test() { # dir
+  nix develop -c "$1/bin/vuna" test --all
+}
+
 case "$mode" in
-  local | stage0)
-    compiler=$(build_stage0)
+  local)
+    sh scripts/ci/check-stage.sh "$(stage0_dir)"
+    ;;
+  pr)
+    chain=$(mktemp -d "${TMPDIR:-/tmp}/vuna-gate-chain.XXXXXX")
+    trap 'rm -rf "$chain"' EXIT HUP INT TERM
+    sh scripts/ci/check-stage.sh "$(stage0_dir)"
+    stage0_test
+    s2=$(build_chain "$chain" | sed -n 's/^stage2=//p')
+    [ -n "$s2" ] || die "构建链没有输出 stage2 路径"
+    sh scripts/ci/check-stage.sh "$s2"
+    stage2_test "$s2"
+    sh scripts/ci/check-alloc.sh "$s2/bin/vuna"
+    sh scripts/ci/check-build-perf.sh "$chain"
+    ;;
+  stage0-check)
+    sh scripts/ci/check-stage.sh "$(stage0_dir)"
     ;;
   stage0-test)
     stage0_test
-    exit 0
     ;;
-  stage1-build)
-    build_stage1
-    exit 0
+  build-chain)
+    need_dir "${1:-}"
+    mkdir -p "$1"
+    build_chain "$1"
     ;;
-  stage2-build)
-    build_stage2
-    exit 0
+  stage2-path)
+    stage2_path
     ;;
   stage2-check)
-    if [ $# -ge 2 ] && [ -n "$2" ]; then
-      compiler=$2
-    else
-      compiler=$(build_stage2)
-    fi
+    need_dir "${1:-}"
+    sh scripts/ci/check-stage.sh "$1"
     ;;
-  pr)
-    stage0=$(build_stage0)
-    sh scripts/ci/check-stage.sh "$stage0"
-    stage0_test
-    compiler=$(build_stage2)
+  stage2-test)
+    need_dir "${1:-}"
+    stage2_test "$1"
+    ;;
+  alloc)
+    need_dir "${1:-}"
+    sh scripts/ci/check-alloc.sh "$1/bin/vuna"
+    ;;
+  build-perf)
+    need_dir "${1:-}"
+    sh scripts/ci/check-build-perf.sh "$1"
     ;;
   *)
-    echo "usage: scripts/gate.sh local|pr|stage0|stage0-test|stage1-build|stage2-build|stage2-check [STAGE2_DIR]" >&2
-    exit 2
+    die "usage: scripts/gate.sh local|pr|stage0-check|stage0-test|build-chain DIR|stage2-path|stage2-check DIR|stage2-test DIR|alloc DIR|build-perf DIR"
     ;;
 esac
-
-exec sh scripts/ci/check-stage.sh "$compiler"
