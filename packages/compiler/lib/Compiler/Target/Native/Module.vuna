@@ -2027,11 +2027,14 @@ genDivInto bud st pool a (DivMagic _ m shift) =
       in case frees of
         s1 :: s2 :: s3 :: _ =>
           let
+            -- magic 为负（M >= 2^63）：signed high(x*m) 比 high(x*M) 少 x，先补回 x；
+            -- 此时 x 还在 s1（`imul` 只写 rax/rdx），加到 rdx 后再拷进 s1。
+            addDiv = ((if m < 0 then [(IOp (IBinReg "add" Rdx (OpReg s1)))] else []) : List Instr)
             shiftIns = ((if shift == 0 then [] else [(IOp (IBinReg "sar" s1 (OpImm shift)))]) : List Instr)
             instrs =
               append
                 inInstrs
-                (append [(IOp (IMov (OpReg s1) (OpReg r))), (IOp (IMov (OpReg s2) (OpReg s1))), (IOp (IBinReg "sar" s2 (OpImm 63))), (IOp (IMov (OpReg Rax) (OpReg s1))), (IOp (IMov (OpReg s3) (OpImm m))), (IOp (IMulSigned s3)), (IOp (IMov (OpReg s1) (OpReg Rdx)))] (append shiftIns [(IOp (IBinReg "sub" s1 (OpReg s2)))]))
+                (append [(IOp (IMov (OpReg s1) (OpReg r))), (IOp (IMov (OpReg s2) (OpReg s1))), (IOp (IBinReg "sar" s2 (OpImm 63))), (IOp (IMov (OpReg Rax) (OpReg s1))), (IOp (IMov (OpReg s3) (OpImm m))), (IOp (IMulSigned s3))] (append addDiv (append [(IOp (IMov (OpReg s1) (OpReg Rdx)))] (append shiftIns [(IOp (IBinReg "sub" s1 (OpReg s2)))]))))
             -- 结果在 s1：它不能再回到空闲池，否则父节点会在 s1 还活着时把它当 scratch。
             -- s2 / s3 只是中间量，放回池首；rax 被 `imul` 写坏，必须一起去掉。
             outPool =
