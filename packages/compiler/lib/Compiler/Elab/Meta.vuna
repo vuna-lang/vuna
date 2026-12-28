@@ -619,8 +619,8 @@ teleOf _ env = []
 -- 元变量 `?m`，检查时解成构造子自己的 `a`（level 形态的局部变量）。若把 `?m` 留在
 -- dtCtorType 里，使用点按另一份上下文求值时解出来的 `a` 就是悬空变量
 -- （否则会报 `constructor Refl: type mismatch: expected Nat, got a`）。
--- 解是 level 形态：按**当前 binder 深度** quote 成项即可；解里出现越界 index（负数）说明
--- 它引用了当前项作用域外的变量，此时不替换（保守，留原元变量）。
+-- 解是 level 形态：按**当前 binder 深度** quote 成项即可；解引用当前项作用域外的变量时
+-- `quoteWithMaybe` 返回 `Nothing`，此时不替换（保守，留原元变量）。
 -- 策略与遍历都复用 `Core.Eval.substSolvedMetasAtTblFuel`（唯一实现：覆盖全部 Term
 -- 构造子，`TRecUpd.body` 的深度加 `tele`）；这里只保留观察计数与固定 fuel。
 export zonkTerm : Ec -> Int -> Term -> Term
@@ -634,9 +634,9 @@ zonkTerm ec depth t =
 zonkFuelMax : Int
 zonkFuelMax = 1000000
 
--- quote 出来的项里出现负 index：解引用了当前项作用域外的变量，不能替换。
--- 判据与遍历**只有一份**：`Core.Term.hasNegativeVar`（含 `TProj`/`TRecUpd`/`TProjAt`
--- 分支）。这里保留旧名作为薄转发（调用点零改动），新增核心节点时必须同步 Core 的那份。
+-- 反序列化 / 缓存摘要边界仍需拒绝历史产物里的负 index：判据与遍历**只有一份**：
+-- `Core.Term.hasNegativeVar`（含 `TProj`/`TRecUpd`/`TProjAt` 分支）。正常 quote 越界已改走
+-- `Maybe`，不再构造负下标哨兵。
 
 
 -- 剥掉外层 Pi（`resultSpine` 需要看返回类型）。

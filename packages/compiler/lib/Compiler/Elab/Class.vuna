@@ -601,9 +601,9 @@ resolveTeleKind : List Expr -> String -> Term -> Ec -> Term
 resolveTeleKind scanExprs v (TMeta m) ec =
   case solsLookup m (ecSolsP ec) of
     Just val =>
-      let
-        q = quote (ecLangOf ec) 0 val
-      in if hasFreeTermVar 0 q then fallbackTeleKind (ecLangOf ec) scanExprs v else q
+      case quoteMaybe (ecLangOf ec) 0 val of
+        Just q => q
+        Nothing => fallbackTeleKind (ecLangOf ec) scanExprs v
     Nothing => fallbackTeleKind (ecLangOf ec) scanExprs v
 resolveTeleKind scanExprs v k ec = k
 

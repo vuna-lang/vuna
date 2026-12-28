@@ -1147,15 +1147,116 @@ normalizeIfFuel fuel defs sols evalFuel c th el =
 export quoteFuelBound : Int
 quoteFuelBound = 262144
 
--- | 值 → 项。实参 rig 没有来源：应用脊与构造子实参一律 `RigOmega`，
---   只用于 rig 不参与语义的展示 / 相等路径。需要保真 multiplicity 时用 `quoteWith`。
-export quote : LangNames -> Int -> Value -> Term
-quote ln = quoteWith ln noArgRigs
+-- | 值 → 项（作用域检查版）。
+--   越界 level 返回 `Nothing`；调用方必须显式处理，不能把越界变量编码成非法 de Bruijn index。
+export quoteMaybe : LangNames -> Int -> Value -> Maybe Term
+quoteMaybe ln = quoteWithMaybe ln noArgRigs
 
--- | 带实参 rig 来源的 quote：应用脊 / 构造子实参的 multiplicity 由 `rigs` 给出。
+-- | 带实参 rig 来源的 quote 作用域检查版：应用脊 / 构造子实参的 multiplicity 由 `rigs` 给出。
 --   同一符号的实参序号就是签名 Pi 前缀的位置，所以「值 → 项」在 rig 上可逆。
+export quoteWithMaybe : LangNames -> ArgRigs -> Int -> Value -> Maybe Term
+quoteWithMaybe ln rigs depth v =
+  if valueScopedFuel quoteFuelBound depth v then
+    Just (quoteFuelWith ln rigs quoteFuelBound depth v)
+  else
+    Nothing
+
+-- | 值 → 项（总函数包装）：实参 rig 没有来源，一律 `RigOmega`，只用于展示 / 相等路径。
+--   越界或预算耗尽回退 `TType 0`；需要区分作用域失败时必须用 `quoteMaybe`。
+export quote : LangNames -> Int -> Value -> Term
+quote ln depth v =
+  case quoteMaybe ln depth v of
+    Just t => t
+    Nothing => TType levelZero
+
+-- | 带实参 rig 来源的总函数包装；越界或预算耗尽回退 `TType 0`。
 export quoteWith : LangNames -> ArgRigs -> Int -> Value -> Term
-quoteWith ln rigs depth v = quoteFuelWith ln rigs quoteFuelBound depth v
+quoteWith ln rigs depth v =
+  case quoteWithMaybe ln rigs depth v of
+    Just t => t
+    Nothing => TType levelZero
+
+-- 作用域预检：只检查值里出现的 `NVar` level 是否落在 quote 深度内，不构造 `Maybe` 树。
+-- 预算耗尽按旧行为保守放行（随后 quote 自己的预算路径返回 `TType 0`）。
+valueScopedFuel : Int -> Int -> Value -> Bool
+valueScopedFuel fuel depth v =
+  if fuel <= 0 then
+    True
+  else
+    case v of
+      VType _ => True
+      VPi@{ name, row, dom, clo, .. } =>
+        valueScopedFuel (fuel - 1) depth row
+          && valueScopedFuel (fuel - 1) depth dom
+          && valueScopedFuel (fuel - 1) (depth + 1) (applyClosure neutralLangNames clo (freshVar name depth))
+      VLam@{ name, clo, .. } =>
+        valueScopedFuel (fuel - 1) (depth + 1) (applyClosure neutralLangNames clo (freshVar name depth))
+      VNeutral n => valueScopedNeutralFuel (fuel - 1) depth n
+      VMeta _ sp => valueScopedSpineFuel (fuel - 1) depth sp
+      VCon _ args => valueScopedArgsFuel (fuel - 1) depth args
+      VApp f a _rig =>
+        valueScopedFuel (fuel - 1) depth f && valueScopedFuel (fuel - 1) depth a
+      VCase scrut alts =>
+        valueScopedFuel (fuel - 1) depth scrut && valueScopedAltsFuel (fuel - 1) depth alts
+      VProj@{ base, .. } => valueScopedFuel (fuel - 1) depth base
+      VRecUpd@{ base, tele, body = clo, .. } =>
+        let
+          n = length tele
+          argVals = argValsAt tele depth 0
+        in valueScopedFuel (fuel - 1) depth base
+             && valueScopedFuel (fuel - 1) (depth + n) (applyClosureBinder neutralLangNames clo argVals)
+      VProjAt base offset _fieldTy =>
+        valueScopedFuel (fuel - 1) depth base && valueScopedFuel (fuel - 1) depth offset
+      VIf c th el =>
+        valueScopedFuel (fuel - 1) depth c
+          && valueScopedFuel (fuel - 1) depth (evalClosure neutralLangNames th)
+          && valueScopedFuel (fuel - 1) depth (evalClosure neutralLangNames el)
+      VInt _ => True
+      VNat _ => True
+      VStr _ => True
+      VBool _ => True
+      VFloat _ => True
+
+valueScopedNeutralFuel : Int -> Int -> Neutral -> Bool
+valueScopedNeutralFuel fuel depth n =
+  case n of
+    NVar _ level sp => level < depth && valueScopedSpineFuel fuel depth sp
+    NGlobal _ sp => valueScopedSpineFuel fuel depth sp
+
+valueScopedSpineFuel : Int -> Int -> List (Value, Rig) -> Bool
+valueScopedSpineFuel fuel depth sp =
+  if fuel <= 0 then
+    True
+  else
+    case sp of
+      [] => True
+      p :: rest =>
+        valueScopedFuel (fuel - 1) depth (firstOf p) && valueScopedSpineFuel (fuel - 1) depth rest
+
+valueScopedArgsFuel : Int -> Int -> List Value -> Bool
+valueScopedArgsFuel fuel depth vs =
+  if fuel <= 0 then
+    True
+  else
+    case vs of
+      [] => True
+      v :: rest => valueScopedFuel (fuel - 1) depth v && valueScopedArgsFuel (fuel - 1) depth rest
+
+valueScopedAltsFuel : Int -> Int -> List VCaseAlt -> Bool
+valueScopedAltsFuel fuel depth alts =
+  if fuel <= 0 then
+    True
+  else
+    case alts of
+      [] => True
+      alt :: rest =>
+        let
+          binders = vCaseAltBinders alt
+          n = length binders
+          argVals = argValsAt binders depth 0
+          body = applyClosureBinder neutralLangNames (vCaseAltClosure alt) argVals
+        in valueScopedFuel (fuel - 1) (depth + n) body
+             && valueScopedAltsFuel (fuel - 1) depth rest
 
 quoteSlotWith : LangNames -> ArgRigs -> Int -> Int -> String -> LamSlot -> Closure -> LamSlot
 quoteSlotWith ln rigs fuel depth name slot clo =
@@ -1253,9 +1354,8 @@ quoteNeutralFuelWith ln rigs fuel depth n =
           idx =
             case varIndexM depth level of
               Just i => i
-              -- 作用域外的 level：`quote` 是纯函数，仍要落成一个项。保留 `-1` 作为
-              -- 「越界」哨兵（`hasNegativeVar` 会拒绝它），但作用域判据不再依赖它。
-              Nothing => 0 - 1
+              -- 预检已拒绝越界；保留无哨兵兜底（例如总函数绕过预检的直接内部调用）。
+              Nothing => 0
         in applyTermSpineItems (TVar name idx (Span "" 0 0 0 0 0 0)) (quoteSpineItemsWith ln rigs (fuel - 1) depth sp)
       NGlobal g sp => applyTermSpineItems (TGlobal g) (quoteSpineItemsWith ln rigs (fuel - 1) depth sp)
 
@@ -1297,14 +1397,11 @@ rigTail (_r :: rest) = rest
 -- 三个入口策略不同（闭解 / 给定深度 / 哈希表），遍历统一走 `Core.Term.substMetas*`：
 -- 覆盖集合与 `TRecUpd` 的深度口径只有一份，新增 Term 构造子不会漏。
 --
--- 解在**求解点**已保证作用域；按出现点深度 quote 后若出现负索引，说明它引用了当前项
+-- 解在**求解点**已保证作用域；按出现点深度 quote 若返回 `Nothing`，说明它引用了当前项
 -- 作用域外的 binder（跨定义上下文），此时**不内联**、保留 `TMeta`，由调用方的安全阀拒绝
 -- 这份摘要（宁可回退全量，不静默错位）。
 quoteSolvedWith : LangNames -> ArgRigs -> Int -> Value -> Maybe Term
-quoteSolvedWith ln rigs depth v =
-  let
-    q = quoteWith ln rigs depth v
-  in if hasNegativeVar q then Nothing else Just q
+quoteSolvedWith ln rigs depth v = quoteWithMaybe ln rigs depth v
 
 
 isNilList : List a -> Bool
@@ -1681,9 +1778,9 @@ normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
 
 
 -- 已解元变量的**深度感知**内联（接口摘要 zonk 与字典提升共用的唯一入口）。
--- `depth` 是 `?m` 出现点的 binder 深度：解是 level 形态的 Value，必须按出现点深度 quote，
--- 否则 binder 下的解会得到错位的 de Bruijn 索引（按深度 0 quote 整项会产生
--- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
+-- `depth` 是 `?m` 出现点的 binder 深度：解是 level 形态的 Value，必须按出现点深度 quote；
+-- 若解引用的是出现点作用域外的 binder，`quoteWithMaybe` 返回 `Nothing`，保留 `TMeta`
+-- 交由调用方安全阀拒绝，而不是构造越界 de Bruijn 索引。
 -- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
 
 export substSolvedMetasAtTblWith : LangNames -> ArgRigs -> SolTable -> Int -> Term -> Term

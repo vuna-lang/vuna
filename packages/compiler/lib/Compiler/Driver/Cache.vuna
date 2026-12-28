@@ -2,8 +2,9 @@
 -- **只含闭合结果，不携带任何 elab 状态**（sols / next / dict goals）。
 --
 -- 写摘要（`cachedOfProgram`）：把 DtProgram 的项按**出现点深度**内联已解元变量
--- （`substSolvedMetasAtTbl`）。深度 0 的 quote 会把 binder 下的解拍成错位/负索引
--- （`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder），所以必须传真实深度。
+-- （`substSolvedMetasAtTbl`）。深度 0 的 quote 会把 binder 下的解拍成错位（`lookupEnv`
+-- 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder），所以必须传真实深度；跨作用域解由
+-- `quoteWithMaybe` 拒绝并保留 `TMeta`。
 --
 -- 读摘要（`cachedProgramValid`）：签名面 / 类型 / 实例 / 类必须闭合且无 `TMeta`、无负
 -- 索引；def **body** 只允许保留**擦除位置**的未解 meta（精化器本来就不要求它们有解，
