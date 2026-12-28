@@ -13,8 +13,8 @@ static volatile int64_t handler_installs = 0;
 /* handle { P x k -> k (x + 1) }。 */
 static int64_t p_handler(int64_t x) { return x + p_delta; }
 
-/* layer 0 = pure 0；
- * layer (Succ m) = 安装本层 handler，执行 layer m，再在层内 perform (P x)。 */
+/* layer 0 = 0；
+ * layer (Succ m) = 安装本层 handler，执行 layer m，再在层内 ping x。 */
 static int64_t layer(int64_t n) {
   if (n == 0) return 0;
   handler_installs += 1; /* 安装本层 handler，内层在该帧之下运行 */

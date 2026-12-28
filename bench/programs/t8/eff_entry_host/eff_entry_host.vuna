@@ -1,6 +1,6 @@
 -- 效应基准：**入口宿主叶子**。main 的行是内建 `console`，没有用户 handler：
--- native 由 entry 预装默认实现；每轮一次机器转移后由 opH 直接调宿主叶子。空串让每次叶子只有一次零字节 write，测到的是效应机器
--- （perform 派发 + opH 的固定成本；opH 的 resume 走尾路径后不压 ctx）+ 宿主叶子成本。
+-- native 由 entry 预装默认实现；每轮 perform 派发后由 opH 直接调宿主叶子。空串让每次叶子只有一次零字节 write，测到的是效应运行时
+-- （perform 派发 + opH 尾 resume 的固定成本）+ 宿主叶子成本。
 -- 所以比值里含 vuna 侧那 N 次零字节 write 的常数，W5 的前后对比不受影响）。
 
 

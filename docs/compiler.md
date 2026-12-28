@@ -28,7 +28,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
 
 ## IR 与表示
 
-- 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
+- 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，没有独立 `Action` 数据壳；
   Base/Test 表面只写箭头行。
 - Core λ 槽（`LamSlot`）携带必选角色 `LamOrigin` 与可选类型注记；值层与 quote 保留该槽及
   应用脊的 multiplicity，λ 角色在构造点决定，下游不从类型形状反推。
@@ -61,7 +61,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
 - native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
   绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
   answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler
-  直接报编译期错误，不再回退到其他执行机器。效应续延是一次性的：二次 resume 是错误，
+  直接报编译期错误，不存在其他执行路径。效应续延是一次性的：二次 resume 是错误，
   当前不支持多射续延。
 
 ## 作用域、分配规划与运行时

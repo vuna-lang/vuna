@@ -10,7 +10,7 @@ static volatile int64_t p_value = 1;
 /* handle { P n k -> k n }：把 n 原样 resume 回去。 */
 static int64_t p_handler(void) { return p_value; }
 
-/* sum 0 = pure 0；sum (Succ m) = do x <- perform (P 1); y <- sum m; pure (x + y)。 */
+/* sum 0 = 0；sum (Succ m) = let x = ping 1; y = sum m in x + y。 */
 static int64_t sum(int64_t n) {
   if (n == 0) return 0;
   return p_handler() + sum(n - 1);

@@ -7537,7 +7537,7 @@ prepareNativeProgram ln level fullChecks printResult dump summaries required pro
                       EntryShowBool => baseSeeds
                   reachPre = reachableDefs seeds0 defs0
                   -- 所有程序统一走 direct lowering；无法静态证明的 handler 形状在编译期明确拒绝，
-                  -- 不再回退到其他执行机器。Direct 融合会新增 `__direct` 双发射，所以先做一次
+                  -- 不存在其他执行路径。Direct 融合会新增 `__direct` 双发射，所以先做一次
                   -- 便宜的探测，再在融合后的定义上重跑；重跑若因形状变化失败，仍用探测结果。
                   probeDetail = PassTable.passSpan PassTable.nativeDirect (\_ => DirectEffect.lowerDetail ln seeds0 reachPre)
                   _ = obsCountAt 2 "native.direct.defs" probeDetail.dlDirectCount

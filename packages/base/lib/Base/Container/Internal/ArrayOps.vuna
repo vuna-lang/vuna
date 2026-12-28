@@ -1,8 +1,7 @@
 -- | 内部存储层：不可变数组的构造、下标、折叠与 `Eq`/`Show` 原语；不跨包公开。
 -- `Array` 是内建类型构造子，没有 data 构造子。`set` 返回**新数组**（copy-on-write），
--- 原数组不变；`get` / `set` 越界是宿主 `Invalid_argument`。`HashMap` 只依赖本模块，避免
--- `Array -> MutDynArray -> Effect.Kernel -> HashMap -> Array` 的模块环；`map` / `init` 在
--- [Base.Container.Array] 里实现。
+-- 原数组不变；`get` / `set` 越界是宿主 `Invalid_argument`。本模块只依赖 `Base.Data.List`，
+-- 供容器模块单向引用；`map` / `init` 在 [Base.Container.Array] 里实现。
 
 import Base.Data.List
 -- | 从 `List` 构造不可变数组（列表入口；另一个构造器是 `make`）。

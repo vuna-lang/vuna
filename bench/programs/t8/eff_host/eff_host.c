@@ -11,14 +11,14 @@ static volatile int64_t tick_value = 1;
 /* 外层：handle { Tick n k -> k n }。 */
 static int64_t tick_handler(void) { return tick_value; }
 
-/* 内层 Console handler 的 opH：先 perform (Tick 1)，再 continue k 0。 */
+/* 内层 Console handler 的 opH：先 perform (Tick 1)，再以 0 调用续延 k。 */
 static int64_t console_print(const char *s) {
   (void)s;
   (void)tick_handler();
   return 0;
 }
 
-/* loop 0 = pure 0；loop (Succ m) = do _ <- consolePrint "x"; y <- loop m; pure (y + 1)。 */
+/* loop 0 = 0；loop (Succ m) = let _ = log "x"; y = loop m in y + 1。 */
 static int64_t loop(int64_t n) {
   if (n == 0) return 0;
   (void)console_print("x");
