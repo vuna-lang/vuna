@@ -66,7 +66,7 @@ packageShown pkg ds = List.take diagCap $ filter (ownedByPackage pkg) $ dedupeWa
 -- ---------------------------------------------------------------
 -- | 单文件 check：与 `vuna elab <file>` 同一分派（loader 路径身份 → 库模块 / 入口）。
 -- 返回裁剪后的诊断列表（`OkC` 时可能只有 warning；`ErrC` 时首错 + children）。
-export checkFile : String ->{fs, env, EffProcess.process} (Check (List Diagnostic))
+export checkFile : String ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
 checkFile path =
   let
     ctxR = contextForFile path
@@ -74,25 +74,10 @@ checkFile path =
       ErrC e => (ErrC e)
       OkC ctx =>
         let
-          mode = dtFileCheckModeOfPath ctx path
-        in case mode of
-            ErrC e => (ErrC e)
-            OkC FcmModule =>
-              let
-                checked = dtCheckModuleFile ctx path
-              in (
-                    case checked of
-                      ErrC e => ErrC e
-                      OkC ws => OkC (fileShown path ws)
-                  )
-            OkC FcmEntry =>
-              let
-                checked = dtCheck ctx path
-              in (
-                    case checked of
-                      ErrC e => ErrC e
-                      OkC ws => OkC (fileShown path ws)
-                  )
+          checked = checkFileEff ctx path True
+        in case checked of
+            ErrC e => ErrC e
+            OkC ws => OkC (fileShown path ws)
 
 -- | case 的模块 trace：只加载（不精化）并取实际加载到的模块名。
 --

@@ -3678,6 +3678,16 @@ checkListBridgeGuard env defs =
   else
     checkListBridgeDefs (NameSet.fromFoldable bridgingIntrinsicNames) defs
 
+-- | 程序级 List 桥接判据（不依赖 `LwEnv` 擦除）：增量 / 摘要路径只检查本次新精化的
+-- defs，但桥接判据依赖**整程序**的 datas 与运行时 defs（依赖包 defs 也可能引用桥接
+-- 内建）；这里用装配后的完整视图复核，与 lowering 的 `lowerBridgeGuard` 同口径。
+export checkProgramListBridgeOf : LangNames -> List DtData -> List DtDef -> Check Int
+checkProgramListBridgeOf ln datas defs =
+  if hasDataNamed (listFamilyName ln) datas then
+    OkC 0
+  else
+    checkListBridgeDefs (NameSet.fromFoldable bridgingIntrinsicNames) (partitionRuntimeDefs ln defs)
+
 checkListBridgeDefs : NameSet.NameSet -> List DtDef -> Check Int
 checkListBridgeDefs bridgeTbl [] = OkC 0
 checkListBridgeDefs bridgeTbl (d :: rest) =

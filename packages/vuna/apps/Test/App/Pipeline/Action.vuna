@@ -71,7 +71,7 @@ export check : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestE
 check path = checkIn path
 
 -- | 内部：check 的实际动作行。
-checkIn : String ->{fs, env, EffProcess.process} (Check (List Diagnostic))
+checkIn : String ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
 checkIn path = Apps.Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。

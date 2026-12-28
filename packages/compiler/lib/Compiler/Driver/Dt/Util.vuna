@@ -97,3 +97,8 @@ checkDtProgramOf ln datas defs globals = checkProgramCodegenOf ln datas defs glo
 export dtCheckScoped : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
 dtCheckScoped ln allDatas defs globals =
   obsCheck "vuna.codegen.check" (\_ => checkProgramCodegenOf ln allDatas defs globals)
+
+-- | 程序级 List 桥接复核：装配后的 full defs 参与，避免收窄检查漏掉依赖包里的
+-- 桥接内建引用（lowering 会生成整个程序的 defs）。
+export checkDtProgramBridgeOf : LangNames -> List DtData -> List DtDef -> Check Int
+checkDtProgramBridgeOf ln datas defs = checkProgramListBridgeOf ln datas defs
