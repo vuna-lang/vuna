@@ -248,54 +248,69 @@ revOnto : List a -> List a -> List a
 revOnto [] acc = acc
 revOnto (x :: xs) acc = revOnto xs (x :: acc)
 
--- | 内部：两两拆半（尾递归），`left` / `right` 保持原相对顺序。
-splitHalves : List a -> List a -> List a -> (List a, List a)
-splitHalves left right [] = (left, right)
-splitHalves left right (x :: rest) =
-  case rest of
-    [] => (x :: left, right)
-    y :: more => splitHalves (x :: left) (y :: right) more
+-- | 内部：从列表头取最多 `n` 个元素到 `acc`（逆序），返回剩余尾。
+takeChunk : Int -> List a -> List a -> (List a, List a)
+takeChunk n xs acc =
+  if n <= 0 then
+    (acc, xs)
+  else
+    case xs of
+      [] => (acc, [])
+      x :: rest => takeChunk (n - 1) rest (x :: acc)
 
--- | 内部：两路归并（尾递归，结果经 `revOnto` 还原顺序）；相等时取左侧，保持稳定。
-mergeOnto : (a -> a -> Bool) -> List a -> List a -> List a -> List a
-mergeOnto le acc [] b = revOnto acc b
-mergeOnto le acc a [] = revOnto acc a
-mergeOnto le acc (x :: xs) (y :: ys) =
-  if le x y then mergeOnto le (x :: acc) xs (y :: ys) else mergeOnto le (y :: acc) (x :: xs) ys
+-- | 内部：切成固定大小的小段并各自插入排序；每段还原原序后再排，保持稳定性。
+chunkSort : (a -> a -> Bool) -> Int -> Int -> List a -> List (List a)
+chunkSort le fuel size xs =
+  if fuel <= 0 then
+    []
+  else
+    case xs of
+      [] => []
+      _ =>
+        let
+          p = takeChunk size xs []
+          chunk = revOnto (firstOf p) []
+        in insertionSortBy le chunk :: chunkSort le (fuel - 1) size (secondOf p)
 
--- | 内部：直接按序构造结果的归并；每层只分配一份结果 cons，不再经反向累加器 + revOnto
---   多复制一整份列表。
+-- | 内部：直接按序构造结果的归并；每层只分配一份结果 cons。
 mergeDirect : (a -> a -> Bool) -> List a -> List a -> List a
 mergeDirect le [] b = b
 mergeDirect le a [] = a
 mergeDirect le (x :: xs) (y :: ys) =
   if le x y then x :: mergeDirect le xs (y :: ys) else y :: mergeDirect le (x :: xs) ys
 
--- | 内部：归并排序主体；`fuel` 以列表长度为上界，每层减 1（守卫保证终止）。
-msort : (a -> a -> Bool) -> Int -> List a -> List a
-msort le fuel xs =
-  if fuel <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      [_] => xs
-      _ :: _ :: _ =>
-        if shortList 32 xs then
-          insertionSortBy le xs
-        else
-          case splitHalves [] [] xs of
-            (left, right) => mergeDirect le (msort le (fuel - 1) left) (msort le (fuel - 1) right)
+-- | 内部：相邻两段两路归并（尾递归，每层一次）。
+mergePairs : (a -> a -> Bool) -> List (List a) -> List (List a)
+mergePairs le [] = []
+mergePairs le [r] = [r]
+mergePairs le (a :: b :: rest) = mergeDirect le a b :: mergePairs le rest
 
--- | 自定义比较函数的**稳定**升序排序；`le` 表示 `<=`。已有序输入原样返回，长度 ≤ 16 用插入排序，其余归并。
+-- | 内部：自底向上归并所有已排序段；每层段数至少减半，`fuel` 封顶。
+mergeRuns : (a -> a -> Bool) -> Int -> List (List a) -> List a
+mergeRuns le fuel runs =
+  if fuel <= 0 then
+    case runs of
+      [] => []
+      r :: _ => r
+  else
+    case runs of
+      [] => []
+      [r] => r
+      _ => mergeRuns le (fuel - 1) (mergePairs le runs)
+
+-- | 自定义比较函数的**稳定**升序排序；`le` 表示 `<=`。已有序输入原样返回，长度 ≤ 8
+--   用插入排序；更长时一次切成 8 元小段排好，再自底向上归并（不再每层拆半复制）。
 export sortBy : (a -> a -> Bool) -> List a -> List a
 sortBy le xs =
   if sortedBy le xs then
     xs
-  else if shortList 32 xs then
+  else if shortList 8 xs then
     insertionSortBy le xs
   else
-    msort le (lenInt xs) xs
+    let
+      n = lenInt xs
+      chunks = chunkSort le n 8 xs
+    in mergeRuns le n chunks
 
 -- | 用 `Ord` 的 `<=` 排序的稳定升序排序；等价于 `sortBy (\x, y => x <= y)`。
 export mergeSort : Ord a => List a -> List a

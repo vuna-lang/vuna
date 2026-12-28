@@ -28,8 +28,22 @@ split sep text =
     ls = strLength sep
   in if ls == 0 then
     splitChars text 0 lt (2 * lt + 2)
+  else if ls == 1 then
+    splitSep1 (strAt sep 0) text 0 0 lt (2 * lt + ls + 2)
   else
     splitSep sep text 0 0 lt ls (2 * lt + ls + 2)
+
+-- | 单字节分隔符的快速扫描：分隔符字节只取一次，避免每字节走 `sameBytes`。
+splitSep1 : Collection c String => Int -> String -> Int -> Int -> Int -> Int -> c String
+splitSep1 c text start i n fuel =
+  if fuel <= 0 then
+    collectionCons (strSubstring start (n - start) text) collectionEmpty
+  else if i >= n then
+    collectionCons (strSubstring start (n - start) text) collectionEmpty
+  else if strAt text i == c then
+    collectionCons (strSubstring start (i - start) text) (splitSep1 c text (i + 1) (i + 1) n (fuel - 1))
+  else
+    splitSep1 c text start (i + 1) n (fuel - 1)
 
 -- | 内部：空分隔符的逐字节切分。
 splitChars : Collection c String => String -> Int -> Int -> Int -> c String
@@ -56,25 +70,27 @@ splitSep sep text start i n ls fuel =
 
 -- | 内部：`text` 从 `i` 起是否匹配整个分隔符。
 _sepAt : String -> String -> Int -> Int -> Int -> Bool
-_sepAt sep text i n ls = i + ls <= n && sameBytes i sep text 0 ls ls
+_sepAt sep text i n ls = i + ls <= n && sameBytes sep 0 text i ls ls
 
--- | 用 `sep` 连接可折叠容器中的字符串；内部收集成结构片段后一次 `strConcatMany` 拼接。
+-- | 用 `sep` 连接可折叠容器中的字符串；`fold` 是右折叠，直接在收集时插入分隔符，
+--   只建一份片段列表，再一次 `strConcatMany` 拼接。
 export join : Foldable t => String -> t String -> String
-join sep xs = strConcatMany (_interleave sep (fold (\x, acc => x :: acc) [] xs))
+join sep xs = strConcatMany (fold (\x, acc => joinNext sep x acc) [] xs)
 
--- | 内部：把 `sep` 插到相邻元素之间，结果交给一次 `strConcatMany`。
-_interleave : String -> List String -> List String
-_interleave sep [] = []
-_interleave sep [x] = [x]
-_interleave sep (x :: rest) = x :: sep :: _interleave sep rest
+joinNext : String -> String -> List String -> List String
+joinNext sep x acc =
+  case acc of
+    [] => [x]
+    _ => x :: sep :: acc
 
 -- | 按 `\n` 切分；与 `split` 一致，末尾换行会产生一个空串尾元素。
 export lines : Collection c String => String -> c String
 lines s = split "\n" s
 
--- | 每行补 `\n` 后拼接（`lines` 的逆操作，空容器得到空串）。
+-- | 每行补 `\n` 后拼接（`lines` 的逆操作，空容器得到空串）。行和换行作为两个片段
+--   交给同一次 `strConcatMany`，不为每行再分配中间字符串。
 export unlines : Foldable t => t String -> String
-unlines xs = strConcatMany (fold (\x, acc => "${x}\n" :: acc) [] xs)
+unlines xs = strConcatMany (fold (\x, acc => x :: "\n" :: acc) [] xs)
 
 -- | 去掉左侧空白（空格 / `\t` / `\n` / `\r`）。
 export trimLeft : String -> String
@@ -108,9 +124,24 @@ trimRightGo s i fuel =
   else
     strSubstring 0 (i + 1) s
 
--- | 去掉两端空白。
+-- | 去掉两端空白。两趟扫描在一次里完成，只构造一次结果；无空白时直接复用原串。
 export trim : String -> String
-trim s = trimLeft (trimRight s)
+trim s =
+  let
+    n = strLength s
+    lo = trimFindLeft s 0 n n
+    hi = trimFindRight s lo (n - 1) (n + 1)
+  in if hi < lo then "" else if lo == 0 && hi == n - 1 then s else strSubstring lo (hi - lo + 1) s
+
+trimFindLeft : String -> Int -> Int -> Int -> Int
+trimFindLeft s i n fuel =
+  if fuel <= 0 || i >= n then i
+  else if _isSpace (strAt s i) then trimFindLeft s (i + 1) n (fuel - 1) else i
+
+trimFindRight : String -> Int -> Int -> Int -> Int
+trimFindRight s lo hi fuel =
+  if fuel <= 0 || hi < lo then hi
+  else if _isSpace (strAt s hi) then trimFindRight s lo (hi - 1) (fuel - 1) else hi
 
 -- | `text` 是否包含子串 `needle`（按索引逐位置试前缀，不经过 `List Int`）。
 export contains : String -> String -> Bool
@@ -127,7 +158,7 @@ _containsAt needle text i ln lt fuel =
     False
   else if i + ln > lt then
     False
-  else if sameBytes i needle text 0 ln ln then
+  else if sameBytes needle 0 text i ln ln then
     True
   else
     _containsAt needle text (i + 1) ln lt (fuel - 1)
@@ -137,7 +168,7 @@ export startsWith : String -> String -> Bool
 startsWith prefix text =
   let
     lp = strLength prefix
-  in if lp > strLength text then False else sameBytes 0 prefix text 0 lp lp
+  in if lp > strLength text then False else sameBytes prefix 0 text 0 lp lp
 
 -- | `text` 是否以 `suffix` 结尾。
 export endsWith : String -> String -> Bool
@@ -145,17 +176,18 @@ endsWith suffix text =
   let
     ls = strLength suffix
     ltLen = strLength text
-  in if ls > ltLen then False else sameBytes (ltLen - ls) suffix text 0 ls ls
+  in if ls > ltLen then False else sameBytes suffix 0 text (ltLen - ls) ls ls
 
--- | 从 `off` 起比较 `pat[0..n)` 与 `text[off..off+n)`；`fuel` 只用于终止性检查。
-sameBytes : Int -> String -> String -> Int -> Int -> Int -> Bool
-sameBytes off pat text i n fuel =
+-- | 比较 `pat[pi..pi+n)` 与 `text[ti..ti+n)`。两个下标都是变量，`strAt` 才能内联；
+--   `fuel` 只用于终止性检查。
+sameBytes : String -> Int -> String -> Int -> Int -> Int -> Bool
+sameBytes pat pi text ti n fuel =
   if fuel <= 0 then
     True
-  else if i >= n then
+  else if pi >= n then
     True
-  else if strAt pat i == strAt text (off + i) then
-    sameBytes off pat text (i + 1) n (fuel - 1)
+  else if strAt pat pi == strAt text ti then
+    sameBytes pat (pi + 1) text (ti + 1) n (fuel - 1)
   else
     False
 
@@ -202,9 +234,25 @@ _natDigits s i n fuel =
   else if i >= n then
     Nothing
   else
-    case _digitsToInt s i n 0 (n - i + 1) of
-      Nothing => Nothing
-      Just v => Just (natFromInt v)
+    _digitsToNat s i n 0 (n - i + 1)
+
+-- | 非负数字段直接累成 `Nat`，成功时只分配一次 `Just`（不再经 `_digitsToInt` 的
+--   `Maybe Int` 中转）。
+_digitsToNat : String -> Int -> Int -> Int -> Int -> Maybe Nat
+_digitsToNat s i n acc fuel =
+  if fuel <= 0 then
+    Nothing
+  else if i >= n then
+    Just (natFromInt acc)
+  else
+    let
+      c = strAt s i
+    in if c < 48 || c > 57 then
+      Nothing
+    else
+      let
+        d = c - 48
+      in if acc > (maxInt - d) / 10 then Nothing else _digitsToNat s (i + 1) n (acc * 10 + d) (fuel - 1)
 
 -- | 十进制整数解析：只接受 `[+-]?[0-9]+`；空串、非数字、溢出 → `Nothing`。
 export parseInt : String -> Maybe Int
@@ -221,12 +269,52 @@ parseInt s =
       43 => if n == 1 then Nothing else _digitsToInt s 1 n 0 (n + 1)
       _ => _digitsToInt s 0 n 0 (n + 1)
 
--- | `parseInt` 的默认值版：解析失败给 `d`。
+-- | `parseInt` 的默认值版：解析失败给 `d`。直接在默认值上解析，不构造中间 `Maybe`。
 export parseIntOr : Int -> String -> Int
 parseIntOr d s =
-  case parseInt s of
-    Nothing => d
-    Just n => n
+  let
+    n = strLength s
+  in if n == 0 then
+    d
+  else
+    let
+      c = strAt s 0
+    in case c of
+      45 => if n == 1 then d else _digitsToNegIntOr d s 1 n 0 (n + 1)
+      43 => if n == 1 then d else _digitsToIntOr d s 1 n 0 (n + 1)
+      _ => _digitsToIntOr d s 0 n 0 (n + 1)
+
+_digitsToIntOr : Int -> String -> Int -> Int -> Int -> Int -> Int
+_digitsToIntOr dflt s i n acc fuel =
+  if fuel <= 0 then
+    dflt
+  else if i >= n then
+    acc
+  else
+    let
+      c = strAt s i
+    in if c < 48 || c > 57 then
+      dflt
+    else
+      let
+        d = c - 48
+      in if acc > (maxInt - d) / 10 then dflt else _digitsToIntOr dflt s (i + 1) n (acc * 10 + d) (fuel - 1)
+
+_digitsToNegIntOr : Int -> String -> Int -> Int -> Int -> Int -> Int
+_digitsToNegIntOr dflt s i n acc fuel =
+  if fuel <= 0 then
+    dflt
+  else if i >= n then
+    acc
+  else
+    let
+      c = strAt s i
+    in if c < 48 || c > 57 then
+      dflt
+    else
+      let
+        d = c - 48
+      in if acc < (_minInt + d) / 10 then dflt else _digitsToNegIntOr dflt s (i + 1) n (acc * 10 - d) (fuel - 1)
 
 -- | 内部：`minInt`（结构化常量，随宿主宽度取得当前下界）。
 _minInt : Int
