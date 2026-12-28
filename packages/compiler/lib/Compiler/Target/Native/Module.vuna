@@ -2485,8 +2485,19 @@ genRtApp fuel st isTail sym args =
           RtC RtOrElse => genBoolChain (fuel - 1) st args False
           _ => genGenericRtApp fuel st isTail sym args
 
+isConcatRtSym : IrRtSym -> Bool
+isConcatRtSym (RtC RtConcat) = True
+isConcatRtSym _ = False
+
 genGenericRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genGenericRtApp fuel st isTail sym args =
+  if isConcatRtSym sym then
+    strConcatInline (fuel - 1) st Nothing args
+  else
+    genGenericRtAppCore fuel st isTail sym args
+
+genGenericRtAppCore : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
+genGenericRtAppCore fuel st isTail sym args =
   case floatTreeOf st sym args of
     Just instrs => NOk (instrs, st)
     Nothing =>
@@ -2643,6 +2654,71 @@ genRtValueCallFallback fuel st isTail sym args =
               Just label => if isTail && not (heapActive st) then genTailCall fuel st label args else genSaturatedCall fuel st label args
           else
             genApplyHead fuel st isTail (IrRt sym) args
+
+-- | `++` 调用点内联：求值两段入槽、算总长、调用分配、按段拷贝字节。
+--   `flag` 为 `Just v` 时按放置分配协议在分配前写 `rt_alloc_region = v`、分配后清 0
+--   （`v=1` 走 region/destination 分配，`v=0` 是堆回退）。
+strConcatInline : Int -> FGen -> Maybe Int -> List Ir -> NRes (List Instr, FGen)
+strConcatInline fuel st flag args =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    case args of
+      [_, _] =>
+        nbind (genArgs (fuel - 1) st args) (
+            \p =>
+              let
+                (pInstrs, slots, st1) = p
+              in case slots of
+                  [sa, sb] =>
+                    let
+                      totalP = freshSlot st1
+                      totalSlot = firstOf totalP
+                      st2 = secondOf totalP
+                      labelP = freshLabel st2
+                      tag = "scx_" ++ labelString (firstOf labelP)
+                      st3 = secondOf labelP
+                      flagSet = case flag of
+                        Just v => allocFlagSet v
+                        Nothing => []
+                      flagClear = case flag of
+                        Just _ => allocFlagSet 0
+                        Nothing => []
+                      headIns : List Instr
+                      headIns =
+                        [
+                          (IOp (IMov (OpReg R10) (OpMem (slotMem sa)))),
+                          (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 0)))),
+                          (IOp (IMov (OpReg R10) (OpMem (slotMem sb)))),
+                          (IOp (IBinReg "add" Rax (OpMem (PtrRef PR10 0)))),
+                          (IOp (IMov (OpMem (slotMem totalSlot)) (OpReg Rax))),
+                          (IOp (IMov (OpReg Rdi) (OpReg Rax)))
+                        ]
+                      afterAlloc : List Instr
+                      afterAlloc =
+                        [
+                          (IOp (IMov (OpReg R11) (OpReg Rax))),
+                          (IOp (IMov (OpReg Rax) (OpMem (slotMem totalSlot)))),
+                          (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rax))),
+                          (IOp (ILeaMem Rdi R11 8)),
+                          (IOp (IMov (OpReg Rsi) (OpMem (slotMem sa)))),
+                          (IOp (IBinReg "add" Rsi (OpImm 8))),
+                          (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8)))))
+                        ]
+                      copy1 = copyBytesInstrs (tag ++ "_a")
+                      copy2 =
+                        append
+                          [
+                            (IOp (IMov (OpReg Rsi) (OpMem (slotMem sb)))),
+                            (IOp (IBinReg "add" Rsi (OpImm 8))),
+                            (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8)))))
+                          ]
+                          (append (copyBytesInstrs (tag ++ "_b")) [(IOp (IMov (OpReg Rax) (OpReg R11)))])
+                      seq = append (append headIns flagSet) (append [ICall (nativeRtLabel "str_alloc")] (append flagClear (append afterAlloc (append copy1 copy2))))
+                    in NOk (append pInstrs seq, st3)
+                  _ => internal "runtime symbol arity mismatch: ++"
+          )
+      _ => internal "runtime symbol arity mismatch: ++"
 
 -- | `IrConcatMany`：先按源码顺序求值各段，再按总长一次分配、逐段拷贝。
 --   不再两两 `str_concat`，避免每段都分配并复制已累积的前缀；`parts` 至少 3 项
@@ -4651,28 +4727,31 @@ genPlacedAlloc fuel st place inner =
 
 genPlacedRtAlloc : Int -> FGen -> IrAllocPlace -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genPlacedRtAlloc fuel st place sym args =
-  case nativeRtTarget sym of
-    Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
-    Just label =>
-      let
-        directArity = irInlineArity (irRtSymText sym)
-        expectedArity = if directArity > 0 then directArity else nativeRtValueArity sym
-      in if length args /= expectedArity then
-        internal "runtime symbol arity mismatch: ${irRtSymText sym}"
-      else
-        let
-          flagVal =
-            case place of
-              IrAllocRegion _ => 1
-              IrAllocDestination => 1
-              IrAllocGcFallback _ => 0
-              IrAllocStack => 0
-        in nbind (genArgs (fuel - 1) st args) (
-             \p =>
-               let
-                 (pInstrs, slots, st1) = p
-               in NOk (append pInstrs (callSlotsInstrsWithFlag label flagVal slots), st1)
-           )
+  let
+    flagVal =
+      case place of
+        IrAllocRegion _ => 1
+        IrAllocDestination => 1
+        IrAllocGcFallback _ => 0
+        IrAllocStack => 0
+  in if isConcatRtSym sym then
+       strConcatInline (fuel - 1) st (Just flagVal) args
+     else
+       case nativeRtTarget sym of
+         Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
+         Just label =>
+           let
+             directArity = irInlineArity (irRtSymText sym)
+             expectedArity = if directArity > 0 then directArity else nativeRtValueArity sym
+           in if length args /= expectedArity then
+             internal "runtime symbol arity mismatch: ${irRtSymText sym}"
+           else
+             nbind (genArgs (fuel - 1) st args) (
+                 \p =>
+                   let
+                     (pInstrs, slots, st1) = p
+                   in NOk (append pInstrs (callSlotsInstrsWithFlag label flagVal slots), st1)
+               )
 
 genAllocWithPlace : FGen -> Int -> IrAllocPlace -> (List Instr, Slot, FGen)
 genAllocWithPlace st slots place =
@@ -6347,6 +6426,8 @@ opLabelRefs (IDiv _) = []
 opLabelRefs (IDivUnsigned _) = []
 opLabelRefs (IMulSigned _) = []
 opLabelRefs (IMulUnsigned _) = []
+opLabelRefs (IBsr _ _) = []
+opLabelRefs (IBtsMem op _) = operandLabelRefs op
 opLabelRefs IRepMovsb = []
 opLabelRefs IRepeCmpsb = []
 opLabelRefs (ILabel _) = []
@@ -6874,21 +6955,55 @@ strPackFn d =
     5
     [(IOp (IMov (OpMem (rawSlot lst)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot n)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot n)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (rawSlot out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot idx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))]
 
--- | `strConcatMany`：rdi = List String -> rax = String。两遍：求和 → 分配 → `rep movsb`。
+-- | `strConcatMany`：rdi = List String -> rax = String。两遍：求和 → 分配 → 逐段拷贝。
+--   两遍循环都在寄存器里推进游标与目标指针，只在分配调用前后读写帧槽。
 strConcatManyFn : NListDesc -> NativeFunc
 strConcatManyFn d =
   let
     lst = natFromInt 0
-    cur = natFromInt 1
     total = natFromInt 2
     out = natFromInt 3
-    idx = natFromInt 4
-    src = natFromInt 5
-    len = natFromInt 6
   in bridgeFn
     "strConcatMany"
     7
-    (append [(IOp (IMov (OpMem (rawSlot lst)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot total)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_counted"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg "add" Rcx (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (rawSlot total)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_cm_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (rawSlot out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_done"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpMem (rawSlot src)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (rawSlot len)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot src)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot len))))](append (copyBytesInstrs "cm") [(IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg "add" Rcx (OpMem (rawSlot len)))), (IOp (IMov (OpMem (rawSlot idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (rawSlot cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_cm_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))]))
+    (append
+      [
+        (IOp (IMov (OpMem (rawSlot lst)) (OpReg Rdi))),
+        (IOp (IMov (OpReg R9) (OpReg Rdi))),
+        (IOp (IBinReg "xor" R10 (OpReg R10))),
+        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_count"))),
+        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 0)))),
+        (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
+        (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_counted"))),
+        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 8)))),
+        (IOp (IBinReg "add" R10 (OpMem (PtrRef PRdx 0)))),
+        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 16)))),
+        (IOp (IJmp (rawLabel ".Lrt_bridge_cm_count"))),
+        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_counted"))),
+        (IOp (IMov (OpMem (rawSlot total)) (OpReg R10))),
+        (IOp (IMov (OpReg Rdi) (OpReg R10))),
+        ICall (nativeRtLabel "str_alloc"),
+        (IOp (IMov (OpMem (rawSlot out)) (OpReg Rax))),
+        (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))),
+        (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))),
+        (IOp (IMov (OpReg R9) (OpMem (rawSlot lst)))),
+        (IOp (ILeaMem R10 Rax 8)),
+        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_fill"))),
+        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 0)))),
+        (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
+        (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_done"))),
+        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 8)))),
+        (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx 0)))),
+        (IOp (ILeaMem Rsi Rdx 8)),
+        (IOp (IMov (OpReg Rdi) (OpReg R10)))
+      ]
+      (append (copyBytesInstrs "cm") [
+        (IOp (IMov (OpReg R10) (OpReg Rdi))),
+        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 16)))),
+        (IOp (IJmp (rawLabel ".Lrt_bridge_cm_fill"))),
+        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_done"))),
+        (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))
+      ]))
 
 -- | `arrayFromList`：rdi = List -> rax = 新数组 `[len][elem...]`。
 arrayFromListFn : NListDesc -> NativeFunc
