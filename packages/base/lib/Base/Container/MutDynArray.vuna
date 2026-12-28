@@ -66,12 +66,12 @@ freeze m = @vuna@prim_dynToArraySt (raw m)
 -- | 引入一个元素只读借用作用域：作用域内只能经 `Borrow.read` 读元素；回调内原容器不可使用，
 -- 因此扩容 / 清空不会在借用存活期间发生（旧借用到作用域边界失效）。仅支持饱和直接调用。
 export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
-withBorrowAt _arr _i _body = prim_fail "MutDynArray.withBorrowAt must be called directly"
+withBorrowAt _arr _i _body = prim_effectPerformId "MutDynArray.withBorrowAt" 0 MkUnit
 
 -- | 引入一个元素独占借用作用域：回调可 `Borrow.update` 原地更新并写回元素槽；原容器在
 -- 回调内不可使用，扩容 / 清空被阻止。仅支持饱和直接调用。
 export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> MutDynArray s a -> Nat -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
-inoutAt _arr _i _body = prim_fail "MutDynArray.inoutAt must be called directly"
+inoutAt _arr _i _body = prim_effectPerformId "MutDynArray.inoutAt" 0 MkUnit
 
 -- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b

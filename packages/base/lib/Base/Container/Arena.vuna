@@ -76,12 +76,12 @@ clear a =
 -- | 引入一个节点只读借用作用域；NodeId 保持稳定，回调内原 arena 不可使用。
 -- 受控编译期契约：仅支持饱和直接调用。
 export withBorrowAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow s0 a -> b) ->{st s} b
-withBorrowAt _ar _id _body = prim_fail "Arena.withBorrowAt must be called directly"
+withBorrowAt _ar _id _body = prim_effectPerformId "Arena.withBorrowAt" 0 MkUnit
 
 -- | 引入一个节点独占借用作用域；回调可 `Borrow.update` 原地更新并在结束时写回节点槽。
 -- 受控编译期契约：仅支持饱和直接调用。
 export inoutAt : {s : Type} -> {a : Type} -> {b : Type} -> Arena s a -> NodeId a -> ({s0 : Type} -> Borrow.BorrowMut s0 a -> b) ->{st s} b
-inoutAt _ar _id _body = prim_fail "Arena.inoutAt must be called directly"
+inoutAt _ar _id _body = prim_effectPerformId "Arena.inoutAt" 0 MkUnit
 
 -- | 引入一个空 arena 的作用域：结束时释放底层缓冲区。
 export withArena : {a : Type} -> {b : Type} -> ({s : Type} -> Arena s a ->{st s | r} b) ->{ | r} b

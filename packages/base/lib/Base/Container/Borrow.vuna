@@ -8,7 +8,9 @@
 -- 编译器把 `withBorrow` / `inout` 的 owner 块原地借给回调（不分配临时单元），
 -- `Borrow.read` 不消费 owner 地物化只读副本，`BorrowMut.update` 与 `Mut.update` 一样擦除
 -- 更新意图为原地写入。`Borrow` 契约只允许饱和直接调用；作为函数值、局部别名或高阶实参等
--- 非直接使用由编译器诊断 `TC_BorrowNonDirect` 拒绝（无库级 `@vuna@Cell` 回退实现）。
+-- 契约由编译器按 Common.Intrinsics 的元数据识别；非直接使用报 `TC_BorrowNonDirect`，
+-- 回调形态不合法报 `TC_BorrowCallbackShape`（无库级 `@vuna@Cell` 回退实现）。
+-- 下面的定义体只为旧锚点保留同签名壳；编译器把它当契约声明并忽略其体，不进入运行时定义。
 
 import Base.Mut as Mut
 
@@ -29,19 +31,19 @@ export linear record Borrowed a b(..) where
 -- | 引入一个只读借用作用域：消费 owner，回调结束后原样归还原 owner。
 -- 受控编译期契约：仅支持饱和直接调用；非直接使用由编译器报 `TC_BorrowNonDirect`。
 export withBorrow : {a : Type} -> {b : Type} -> Mut.Mut a -> ({s : Type} -> Borrow s a -> b) -> Borrowed a b
-withBorrow _owner _body = prim_fail "Borrow.withBorrow must be called directly"
+withBorrow _owner _body = prim_effectPerformId "Borrow.withBorrow" 0 MkUnit
 
 -- | 引入一个独占借用作用域：消费 owner，回调可原地更新，结束后归还原 owner。
 -- 受控编译期契约：仅支持饱和直接调用；非直接使用由编译器报 `TC_BorrowNonDirect`。
 export inout : {a : Type} -> {b : Type} -> Mut.Mut a -> ({s : Type} -> BorrowMut s a -> b) -> Borrowed a b
-inout _owner _body = prim_fail "Borrow.inout must be called directly"
+inout _owner _body = prim_effectPerformId "Borrow.inout" 0 MkUnit
 
 -- | 在只读借用视图上读出当前值（不消费 owner；物化为只读副本）。
 -- 受控编译期契约：仅支持饱和直接调用；非直接使用由编译器报 `TC_BorrowNonDirect`。
 export read : {s : Type} -> {a : Type} -> Borrow s a -> a
-read _b = prim_fail "Borrow.read must be called directly"
+read _b = prim_effectPerformId "Borrow.read" 0 MkUnit
 
 -- | 在独占借用视图上原地更新：回调返回结构化更新意图，擦除为原地写入并返回同一视图。
 -- 受控编译期契约：仅支持饱和直接调用；非直接使用由编译器报 `TC_BorrowNonDirect`。
 export update : {s : Type} -> {a : Type} -> BorrowMut s a -> (a -> a) -> BorrowMut s a
-update _view _f = prim_fail "Borrow.update must be called directly"
+update _view _f = prim_effectPerformId "Borrow.update" 0 MkUnit
