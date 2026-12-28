@@ -393,6 +393,17 @@ case_kinds () =
     _ = checkCase "missing" (sameKindAs (Kinds.irKindOfTy decls Nothing) Kinds.KMissing) "missing kind"
   in MkUnit
 
+-- | @name borrow-view-layout
+export case_borrow_view : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_borrow_view () =
+  let
+    viewL = Layout.irTyLayoutOf [] (Just (IrTyBorrowView IrTyInt))
+    refL = Layout.irTyLayoutOf [] (Just (IrTyRef IrTyInt))
+    viewKind = Kinds.irKindOfTy [] (Just (IrTyBorrowView IrTyInt))
+    _ = checkCase "borrow-view-layout" (isPtrElem viewL.irTyElemLayout && viewL.irTyValueClass == Layout.IrVBorrowView && viewL.irTyValueClass /= refL.irTyValueClass) "borrow view is pointer layout distinct from Cell ref"
+    _ = checkCase "borrow-view-kind" (sameKindAs viewKind Kinds.KRef) "borrow view still projects to pointer kind"
+  in MkUnit
+
 -- | @name geometry-validation
 export case_geometry_validation : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_geometry_validation () =

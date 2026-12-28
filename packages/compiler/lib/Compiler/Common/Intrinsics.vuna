@@ -81,6 +81,8 @@ export data BuiltinTy(..) : Type where
   IArray : BuiltinTy -> BuiltinTy
   -- `@vuna@Cell a`：`Base.Effect.St.STRef` 私有的可变单元类型（源码写不出）。
   ICell : BuiltinTy -> BuiltinTy
+  -- `_BorrowView a`：`Borrow` / `BorrowMut` 私有的借用视图指针（指向 owner block）。
+  IBorrowView : BuiltinTy -> BuiltinTy
   -- `@vuna@Mut a`：owned 内联可变值（阶段 2 私有类型，源码写不出）。
   IMut : BuiltinTy -> BuiltinTy
   -- `@vuna@MDynArray a`：私有可变长容器类型（源码写不出）。
@@ -148,6 +150,10 @@ vecFlatMarkerName ln = backendItemName ln LiVecFlatMarkerName
 export cellTypeName : String
 cellTypeName = "@vuna@Cell"
 
+-- | `_BorrowView a`：`Borrow` / `BorrowMut` 专用的借用视图内部标记类型（与 Cell 分开）。
+export borrowViewTypeName : LangNames -> String
+borrowViewTypeName ln = backendItemName ln LiBorrowViewTypeName
+
 -- | `@vuna@Mut a`：owned 内联可变值（阶段 2 私有类型，源码写不出）。
 export mutTypeName : String
 mutTypeName = "@vuna@Mut"
@@ -170,6 +176,7 @@ typeIntrinsicArities ln =
   [
     TypeIntrinsic (arrayTypeName ln) 1,
     TypeIntrinsic cellTypeName 1,
+    TypeIntrinsic (borrowViewTypeName ln) 1,
     TypeIntrinsic mutTypeName 1,
     TypeIntrinsic mdynArrayTypeName 1
   ]
@@ -696,10 +703,12 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 export typeIntrinsicNames : LangNames -> List String
 typeIntrinsicNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, regionTypeName ln]
 
--- | 由 `Prelude` 的 `axiom` 声明类型身份的内建类型：编译器只保留它们的 intrinsic 元数据
--- （kind / arity / 运行时表示 / 操作），不再在 `BuiltinEnv` 里合成同名声明。
+-- | 由源码声明类型身份的内建类型（`Prelude` 的 `axiom` / `Base` 的内部标记类型）：
+-- 编译器只保留它们的 intrinsic 元数据（kind / arity / 运行时表示 / 操作），不再在
+-- `BuiltinEnv` 里合成同名声明。
 export builtinDeclaredTypeNames : LangNames -> List String
-builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln, regionTypeName ln]
+builtinDeclaredTypeNames ln =
+  [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln, regionTypeName ln, borrowViewTypeName ln]
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : LangNames -> String

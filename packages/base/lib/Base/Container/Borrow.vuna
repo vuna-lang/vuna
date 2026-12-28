@@ -9,19 +9,22 @@
 -- `Borrow.read` 不消费 owner 地物化只读副本，`BorrowMut.update` 与 `Mut.update` 一样擦除
 -- 更新意图为原地写入。`Borrow` 契约只允许饱和直接调用；作为函数值、局部别名或高阶实参等
 -- 契约由编译器按 Common.Intrinsics 的元数据识别；非直接使用报 `TC_BorrowNonDirect`，
--- 回调形态不合法报 `TC_BorrowCallbackShape`（无库级 `@vuna@Cell` 回退实现）。
+-- 回调形态不合法报 `TC_BorrowCallbackShape`（无库级分配 / 读写回退实现）。
 -- 下面的定义体只为旧锚点保留同签名壳；编译器把它当契约声明并忽略其体，不进入运行时定义。
 
 import Base.Mut as Mut
 
+-- | 借用视图内部标记类型：编译器识别的专用视图指针（指向 owner block），与普通
+-- 单槽单元引用分开；不接受构造，用户面不直接使用。
+export data _BorrowView a : Type where
+
 -- | 作用域内只读借用视图：类型级作用域 `s` 运行时擦除；运行期视图是 owner block 指针。
--- 内部字段只作为与 lowering 视图指针 ABI 对齐的隐藏单字指针类型，不执行 Cell 分配 / 读写回退。
 export newtype Borrow s a : Type where
-  Borrow : @vuna@Cell a -> Borrow s a
+  Borrow : _BorrowView a -> Borrow s a
 
 -- | 作用域内独占可变借用视图；仿射类型，不可复制。
 export newtype BorrowMut s a : Type where
-  BorrowMut : @vuna@Cell a -> BorrowMut s a
+  BorrowMut : _BorrowView a -> BorrowMut s a
 
 -- | 借用作用域结束后的归还结果：原 owner 与回调返回值（线性记录，必须恰好解构一次）。
 export linear record Borrowed a b(..) where

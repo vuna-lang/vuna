@@ -116,7 +116,8 @@ export data BackendItem(..) : Type where
   -- | 显式共享不可变间接 `Ref` 的创建 / 读取。
   LiRefNewName : BackendItem
   LiRefGetName : BackendItem
-  -- | 作用域借用：`BorrowMut` 的仿射身份、借用作用域入口与视图操作 / 归还记录类型。
+  -- | 作用域借用：视图内部标记类型、`BorrowMut` 的仿射身份、借用作用域入口与视图操作 / 归还记录类型。
+  LiBorrowViewTypeName : BackendItem
   LiBorrowMutTypeName : BackendItem
   LiBorrowWithName : BackendItem
   LiBorrowInoutName : BackendItem
@@ -262,6 +263,7 @@ backendContractSpec LiArenaWithPureName = ContractSpec "Base.Container.Arena" ""
 backendContractSpec LiArenaWithCapacityPureName = ContractSpec "Base.Container.Arena" "" "withArenaCapacityPure" CkVal
 backendContractSpec LiRefNewName = ContractSpec "Base.Container.Ref" "" "new" CkVal
 backendContractSpec LiRefGetName = ContractSpec "Base.Container.Ref" "" "get" CkVal
+backendContractSpec LiBorrowViewTypeName = ContractSpec "Base.Container.Borrow" "" "_BorrowView" CkType
 backendContractSpec LiBorrowMutTypeName = ContractSpec "Base.Container.Borrow" "" "BorrowMut" CkType
 backendContractSpec LiBorrowWithName = ContractSpec "Base.Container.Borrow" "" "withBorrow" CkVal
 backendContractSpec LiBorrowInoutName = ContractSpec "Base.Container.Borrow" "" "inout" CkVal
@@ -409,6 +411,7 @@ record BackendNames where
   bnArenaWithCapacityPureName : String
   bnRefNewName : String
   bnRefGetName : String
+  bnBorrowViewTypeName : String
   bnBorrowMutTypeName : String
   bnBorrowWithName : String
   bnBorrowInoutName : String
@@ -562,6 +565,7 @@ backendNamesFrom resolve =
       bnArenaWithCapacityPureName = resolve LiArenaWithCapacityPureName,
       bnRefNewName = resolve LiRefNewName,
       bnRefGetName = resolve LiRefGetName,
+      bnBorrowViewTypeName = resolve LiBorrowViewTypeName,
       bnBorrowMutTypeName = resolve LiBorrowMutTypeName,
       bnBorrowWithName = resolve LiBorrowWithName,
       bnBorrowInoutName = resolve LiBorrowInoutName,
@@ -726,6 +730,7 @@ backendItemName ln item =
        LiArenaWithCapacityPureName => bnArenaWithCapacityPureName names
        LiRefNewName => bnRefNewName names
        LiRefGetName => bnRefGetName names
+       LiBorrowViewTypeName => bnBorrowViewTypeName names
        LiBorrowMutTypeName => bnBorrowMutTypeName names
        LiBorrowWithName => bnBorrowWithName names
        LiBorrowInoutName => bnBorrowInoutName names
