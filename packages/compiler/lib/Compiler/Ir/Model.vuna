@@ -274,7 +274,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 5
+allocSummaryVersion = 6
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
 -- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
@@ -282,6 +282,82 @@ export data IrRegionRef(..) : Type where
   IrRegionLocal : Int -> IrRegionRef
   IrRegionParam : Int -> IrRegionRef
   IrRegionCaller : IrRegionRef
+deriving (Eq)
+
+-- | 定义签名派生的 region 图：Lowering 从 Core 定义类型一次派生的单一来源。
+-- 摘要与校验都消费它，不在消费点重建猜测。
+export record IrDefRegionSig(..) where
+  -- | 函数签名里 region 索引参数（域是 `Region` 的擦除 Pi）的个数。
+  drsArity : Int
+  -- | 结果值的 home region（来自结果类型；普通值 / 闭包为 Nothing）。
+  drsResultRegion : Maybe IrRegionRef
+  -- | 运行时参数下标 → 参数值所在 region（按参数下标升序）。
+  drsParamRegions : List (Int, IrRegionRef)
+  -- | 签名可推出的 outlives 方向 `(r, r')`：`r` outlives `r'`（按规范序去重）。
+  drsOutlives : List (IrRegionRef, IrRegionRef)
+
+export emptyDefRegionSig : IrDefRegionSig
+emptyDefRegionSig = IrDefRegionSig 0 Nothing [] []
+
+-- | region 引用的规范键（排序 / 去重 / 跨层摘要比对的唯一序）。
+export irRegionRefKey : IrRegionRef -> String
+irRegionRefKey (IrRegionLocal sid) = "L" ++ strFromInt sid
+irRegionRefKey (IrRegionParam i) = "P" ++ strFromInt i
+irRegionRefKey IrRegionCaller = "C"
+
+export sortDedupRegionRefs : List IrRegionRef -> List IrRegionRef
+sortDedupRegionRefs xs = foldRegionRefs xs []
+
+foldRegionRefs : List IrRegionRef -> List IrRegionRef -> List IrRegionRef
+foldRegionRefs [] acc = acc
+foldRegionRefs (x :: rest) acc = foldRegionRefs rest (insertRegionRef x acc)
+
+insertRegionRef : IrRegionRef -> List IrRegionRef -> List IrRegionRef
+insertRegionRef r [] = [r]
+insertRegionRef r (x :: rest) =
+  if irRegionRefKey r == irRegionRefKey x then
+    x :: rest
+  else if irRegionRefKey r <= irRegionRefKey x then
+    r :: x :: rest
+  else
+    x :: insertRegionRef r rest
+
+regionPairKey : (IrRegionRef, IrRegionRef) -> String
+regionPairKey p = irRegionRefKey (firstOf p) ++ ">" ++ irRegionRefKey (secondOf p)
+
+export sortDedupRegionPairs : List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+sortDedupRegionPairs xs = foldRegionPairs xs []
+
+foldRegionPairs : List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+foldRegionPairs [] acc = acc
+foldRegionPairs (p :: rest) acc = foldRegionPairs rest (insertRegionPair p acc)
+
+insertRegionPair : (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> List (IrRegionRef, IrRegionRef)
+insertRegionPair p [] = [p]
+insertRegionPair p (q :: rest) =
+  if regionPairKey p == regionPairKey q then
+    q :: rest
+  else if regionPairKey p <= regionPairKey q then
+    p :: q :: rest
+  else
+    q :: insertRegionPair p rest
+
+export sortDedupParamRegions : List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+sortDedupParamRegions xs = foldParamRegionPairs xs []
+
+foldParamRegionPairs : List (Int, IrRegionRef) -> List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+foldParamRegionPairs [] acc = acc
+foldParamRegionPairs (p :: rest) acc = foldParamRegionPairs rest (insertParamRegionPair p acc)
+
+insertParamRegionPair : (Int, IrRegionRef) -> List (Int, IrRegionRef) -> List (Int, IrRegionRef)
+insertParamRegionPair p [] = [p]
+insertParamRegionPair p (q :: rest) =
+  if firstOf p == firstOf q then
+    q :: rest
+  else if firstOf p < firstOf q then
+    p :: q :: rest
+  else
+    q :: insertParamRegionPair p rest
 
 export data IrAllocResultSummary(..) : Type where
   IrAllocResultConstructed : IrAllocResultSummary
@@ -303,10 +379,21 @@ export data IrAllocClass(..) : Type where
 export record IrAllocFunctionSummary(..) where
   iafsName : String
   iafsRuntimeArity : Int
+  -- | 函数签名里 region 索引参数个数（顺序即 `IrRegionParam i` 的下标）。
+  iafsRegionArity : Int
   iafsResult : IrAllocResultSummary
   -- | 返回结果构造表达式可能直接引用的运行时参数下标（升序）。
   iafsParamSharing : List Int
+  -- | 结果分配目的地：无 / 调用方 active / 第 i 个 region 参数。
   iafsRegionConstraint : IrAllocRegionConstraint
+  -- | 结果值的 home region（签名携带；与分配目的地分开）。
+  iafsResultRegion : Maybe IrRegionRef
+  -- | 运行时参数下标 → 参数值所在 region（与 `iafsParamSharing` 的值共享关系分开）。
+  iafsParamRegions : List (Int, IrRegionRef)
+  -- | 签名可推出的 outlives 方向 `(r, r')`：`r` outlives `r'`。
+  iafsOutlives : List (IrRegionRef, IrRegionRef)
+  -- | 函数体内闭包捕获携带的 region（按规范序去重）。
+  iafsCaptureRegions : List IrRegionRef
   -- | 函数体内出现的分配类别（按声明序去重；覆盖构造子、闭包环境与运行时字符串 / 数组）。
   iafsAllocClasses : List IrAllocClass
 
@@ -465,10 +552,10 @@ export record IrDefBody(..) where
   -- | 定义所属代码单元（模块 / 入口单元）：由 Lowering 按显式归属表写入，后端不得再从
   -- 定义名的点号前缀反推。
   defUnit : String
-  -- | 定义签名里 region 索引参数（域是 `Region` 的擦除 Pi）的个数；按签名顺序编号，
-  --   分配事实的 `IrRegionParam i` 与摘要约束都以下标访问它们。擦除后运行时不可见，
+  -- | 定义签名派生的 region 图（region 参数个数 / 参数与结果所在 region / outlives）；
+  --   分配事实的 `IrRegionParam i` 与摘要约束都以下标访问它。擦除后运行时不可见，
   --   但校验与跨包摘要解析必须保留。Lowering 从 Core 定义类型唯一派生。
-  defRegionArity : Int
+  defRegionSig : IrDefRegionSig
 
 
 -- | 把定义体是外层 IrLam 链的形态拆成参数表 + 表达式体。
@@ -476,8 +563,8 @@ export record IrDefBody(..) where
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
-    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body "" 0
-    _ => IrDefBody [] Nothing ir "" 0
+    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body "" emptyDefRegionSig
+    _ => IrDefBody [] Nothing ir "" emptyDefRegionSig
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
 export defBodyAsIr : IrDefBody -> Ir

@@ -97,10 +97,12 @@ export record LwEnv where
   lwMutView : Maybe MutViewCtx
   -- | 程序级布局声明缓存（一次 `tyDeclsOf` 构建，多次 `Mut` / 借用 lowering 复用）。
   lwLayoutDecls : Ref.Ref (List IrTyDecl)
+  -- | 族名 → region 索引参数位置（从 `dtDataKind` 的 Pi 链派生；确定性排序）。
+  lwRegionFamilies : List (String, List Int)
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _layoutDecls) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _layoutDecls _regionFamilies) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -116,7 +118,7 @@ export lwEnvWithLayoutDecls : Ref.Ref (List IrTyDecl) -> LwEnv -> LwEnv
 lwEnvWithLayoutDecls decls env = { env | lwLayoutDecls = decls }
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView layoutDecls) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView layoutDecls regionFamilies) =
   LwEnv
     shared
     datas
@@ -142,10 +144,11 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     structNames
     mutView
     layoutDecls
+    regionFamilies
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView layoutDecls) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView layoutDecls regionFamilies) =
   LwEnv
     shared
     datas
@@ -171,6 +174,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     structNames
     mutView
     layoutDecls
+    regionFamilies
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -1023,6 +1027,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     structNames
     Nothing
     (Ref.new ([] : List IrTyDecl))
+    (familyRegionTableOf ln datas)
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef
@@ -1080,3 +1085,50 @@ hasDataNamedIn name dataTbl = NameIndex.member name dataTbl
 export hasDataNamed : String -> List DtData -> Bool
 hasDataNamed name [] = False
 hasDataNamed name (d :: rest) = dtDataName d == name || hasDataNamed name rest
+
+-- ---------------------------------------------------------------
+-- 族 region 索引参数位置（region 签名派的单一来源）
+-- ---------------------------------------------------------------
+export isRegionDom : LangNames -> Value -> Bool
+isRegionDom ln dom =
+  case dom of
+    VNeutral (NGlobal g []) => g == regionTypeName ln
+    _ => False
+
+-- | 族声明的 Pi kind 里域为 `Region` 的参数位置（按族参数顺序）。
+export familyRegionPositions : LangNames -> DtData -> List Int
+familyRegionPositions ln d = familyRegionPositionsGo ln 256 0 (eval ln [] d.dtDataKind)
+
+familyRegionPositionsGo : LangNames -> Int -> Int -> Value -> List Int
+familyRegionPositionsGo ln fuel idx v =
+  if fuel <= 0 then
+    []
+  else
+    case v of
+      VPi@{ name, dom, clo, .. } =>
+        let
+          next = applyClosure ln clo (VNeutral (NVar name 0 []))
+          rest = familyRegionPositionsGo ln (fuel - 1) (idx + 1) next
+        in if isRegionDom ln dom then idx :: rest else rest
+      _ => []
+
+-- | 族名 → region 参数位置表（按名字排序，确定性）。消费方查表，不再猜。
+export familyRegionTableOf : LangNames -> List DtData -> List (String, List Int)
+familyRegionTableOf ln datas =
+  let
+    pairs = map (\d => (dtDataName d, familyRegionPositions ln d)) datas
+    keep = filter (\p => not (isEmptyIntList (secondOf p))) pairs
+  in sortNamePairs keep
+
+isEmptyIntList : List Int -> Bool
+isEmptyIntList [] = True
+isEmptyIntList (_ :: _) = False
+
+sortNamePairs : List (String, List Int) -> List (String, List Int)
+sortNamePairs [] = []
+sortNamePairs (p :: rest) = insertNamePair p (sortNamePairs rest)
+
+insertNamePair : (String, List Int) -> List (String, List Int) -> List (String, List Int)
+insertNamePair p [] = [p]
+insertNamePair p (q :: rest) =
+  if firstOf p <= firstOf q then p :: q :: rest else q :: insertNamePair p rest

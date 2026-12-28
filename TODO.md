@@ -7,11 +7,12 @@
 
 ## v0.1.1-alpha.16
 
-- `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但没有生产者：region 索引在运行时
-  擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做 `defRegionArity`
-  范围校验与 `IrRegionCaller` 形态统一；等运行时 region 身份穿参或调用点实例化规则落地后接上
-  生产者（若决定放弃该方向则删除表示）。（允许版本：`v0.1.1-alpha.16`；验收：
-  `stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
+- `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引
+  在运行时擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做
+  `defRegionSig.drsArity` 范围校验与 `IrRegionCaller` 形态统一（摘要的 region 参数 / 结果 home
+  region / outlives / 捕获 region 已从 Core 类型派生）；等运行时 region 身份穿参或调用点实例化
+  规则落地后接上分配侧生产者（若决定放弃该方向则删除表示）。（允许版本：`v0.1.1-alpha.16`；
+  验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
 - `Base.Effect.St` 保留显式 `export effect st (s : Region)` 与 `Loader.Effects.markBaseStDecls`
   兼容壳：当前锚点（`v0.1.1-alpha.15`）的内建 `st` 注入仍是裸 `s : Type`（二进制已固定，
   不随源码更新），需要源码显式声明供旧锚点跳过注入；新编译器把该声明归为 `EffectLabelOnly`。

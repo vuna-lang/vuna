@@ -712,7 +712,7 @@ checkAllocDefs declIdx ((d, fuel) :: rest) =
     parts = irDefBodyParts d
     body = parts.defExpr
   in Compiler.Common.Check.bind
-    (checkAllocExpr declIdx parts.defRegionArity [] fuel body)
+    (checkAllocExpr declIdx parts.defRegionSig.drsArity [] fuel body)
     (\_ => checkAllocDefs declIdx rest)
 
 checkAllocExpr : Family.IrDeclIndex -> Int -> List Int -> Int -> Ir -> Check Int

@@ -120,9 +120,13 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
   最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
   作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
-  下标由定义体的 `defRegionArity` 给出并以范围校验；按参数 region 分配需要运行时 region 身份，
-  当前尚无生产者，见 `TODO.md`）。函数级 region / 分配摘要（结果目的地可指向调用方或 region
-  参数、参数共享、region 约束与分配类别）作为编译期元数据随模块接口保存，参与接口哈希、接口
+  下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
+  身份，当前尚无分配侧生产者，见 `TODO.md`）。函数级 region / 分配摘要是一个结构化签名：
+  region 参数个数、结果分配目的地与结果 home region、参数值共享（`paramSharing`）与参数 region
+  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region 以及分配类别；其中 region
+  参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
+  `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），捕获 region 由
+  闭包捕获的运行时形参经该签名派生。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口
   codec 与 native 模块缓存 key（版本段同步换代）；跨包
   已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，不静默退回
   GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /

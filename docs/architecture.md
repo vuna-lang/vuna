@@ -47,3 +47,26 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链：检查、精�
 分发到 vuna home 的 `lib/vuna/packages/{prelude,base,test}`，默认映射与 override 见上节。
 编译器与工具运行时从源码加载它们，不再内嵌精化产物；发布产物只有 `vuna` 与 vuna home，不含 `.s`
 （自举与发布链见 [compiler.md](compiler.md) 与 [process.md](process.md)）。
+
+## region 与生命周期
+
+`Region` 是与 `Type` 同宇宙的不透明擦除索引类型（见 [language.md](language.md)）：无构造子、
+无运行时值、不得作运行时值类型；合法 region 项由作用域 / 借用包装的隐式 binder 引入，句柄
+（`STRef` / `Borrow` / `MutArray` / `MutDynArray` / `Arena`）以 `s : Region` 索引携带 home
+region。类型层细节与用户可见规则以 [language.md](language.md)、[ownership.md](ownership.md)
+为真源；IR 与摘要实现细节以 [compiler.md](compiler.md) 为真源，本页只固定方向与边界：
+
+- **outlives 方向**：外层 region outlives 内层 region，兄弟 region 不可比较；值从 region
+  `r` 流向上下文 region `r'` 要求 `r` outlives `r'`。只通过词法作用域嵌套与跨函数摘要约束
+  检查，不新增用户签名里的显式 outlives 语法，不实现完整 Rust lifetime / NLL。
+- **方向规则**：嵌套类型 `Box s (Box t a)` 中 `t` outlives `s`；结果类型里出现的 region `r`
+  流向调用方 active region，要求 `r` outlives 调用方 active。不可变纯值从年轻 region 逃到
+  老 region 只允许经登记的提升 / 复制边界；线性 / owned / 可变句柄 / 借用视图禁止复制提升。
+- **region 多态与 capability**：`{s : Region}` binder 就是全称量化的 region 索引参数，函数
+  可对调用方 region 多态并在调用点实例化；访问 / 分配可变 region 要求对应 `st s` 能力行，
+  不新增用户面 capability 语法。
+- **跨层唯一来源**：Lowering 从 Core 定义类型派生 region 图（region 参数个数、参数与结果所在
+  region、签名 outlives）写入 `IrDefBody.defRegionSig`，分配事实与函数摘要（`iafsRegionArity`
+  / `iafsResultRegion` / `iafsParamRegions` / `iafsOutlives` / `iafsCaptureRegions`）只消费该
+  事实；摘要进入接口哈希、codec 与 native 缓存 key，不进入用户类型或定义性相等。
+- **非目标**：跨 effect handler / fiber 的长寿命借用与返回借用的完整推断不属于本层。

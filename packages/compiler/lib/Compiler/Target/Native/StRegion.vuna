@@ -618,4 +618,4 @@ planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, spa
     blocked : List String
     blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name recNames else []
     expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
-  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionArity, recOk = recOk, initGuard = initGuard, span = span }
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }

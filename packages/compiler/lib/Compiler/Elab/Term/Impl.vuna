@@ -1645,6 +1645,12 @@ elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
                               )
                     )
 
+isRegionValueType : Ec -> Value -> Bool
+isRegionValueType ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g []) => g == regionTypeName (ecLangOf ec)
+    _ => False
+
 -- | 箭头精化：所有表面箭头（匿名/命名、显式/隐式、纯/带行）共用这一条路径。
 -- row 属于箭头本身；`{r : Row} ->{F | r} B` 的隐式 binder 后箭头行按零参效应箭头
 -- 作为余域，保留原语义。
@@ -1678,7 +1684,10 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                     Just q => (qtyIsZero q || qtyIsAtMost1 q) && isLinDom
                     Nothing => False
                 lang = ecLangOf ec
-              in if badQty then
+                badRegionDom = isRegionValueType ec1 domVal && not implicit
+              in if badRegionDom then
+                tcErr0 sp RegionNotValue
+              else if badQty then
                 if implicit then tcErr1 sp (MultiplicityImplicit name) name else tcErr1 sp (MultiplicityTypeDomain name) name
               else if badLinQty then
                 tcErr1 sp (LinearTypeNeedsOne name) name
@@ -1702,7 +1711,10 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                            \pc =>
                              case pc of
                                (codTerm, codSort, ec2) =>
-                                 OkC (TPi@{ name, implicit, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = codTerm }, VType (levelMax domSort codSort), ec2)
+                                 if isRegionValueType ec2 (evalCtx lang ctx2 codTerm) then
+                                   tcErr0 sp RegionNotValue
+                                 else
+                                   OkC (TPi@{ name, implicit, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = codTerm }, VType (levelMax domSort codSort), ec2)
                          )
                      Just rowE =>
                        if implicit then
@@ -1718,7 +1730,10 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                                Compiler.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx lang ctx2 rowTerm)) (
                                                    \_ =>
                                                      let unitTerm = TGlobal (unitTypeName lang)
-                                                     in OkC (TPi@{ name, implicit = True, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = (TPi@{ name = "_", implicit = False, rig = RigOmega, row = rowTerm, dom = unitTerm, cod = bodyTerm }) }, VType (levelMax domSort levelZero), ec2)
+                                                     in if isRegionValueType ec2 (evalCtx lang ctx2 bodyTerm) then
+                                                          tcErr0 sp RegionNotValue
+                                                        else
+                                                          OkC (TPi@{ name, implicit = True, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = (TPi@{ name = "_", implicit = False, rig = RigOmega, row = rowTerm, dom = unitTerm, cod = bodyTerm }) }, VType (levelMax domSort levelZero), ec2)
                                                  )
                                              else
                                                let expectedSort = showValue (ecLangOf ec) (VType levelZero)
@@ -1737,7 +1752,11 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                            (bodyTerm, bodySort, ec2) =>
                                              if levelEq bodySort levelZero then
                                                Compiler.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx lang ctx2 rowTerm)) (
-                                                   \_ => OkC (TPi@{ name, implicit = False, rig = piRig, row = (shift 0 (0 - 1) rowTerm), dom = domTerm, cod = bodyTerm }, VType (levelMax domSort levelZero), ec2)
+                                                   \_ =>
+                                                     if isRegionValueType ec2 (evalCtx lang ctx2 bodyTerm) then
+                                                       tcErr0 sp RegionNotValue
+                                                     else
+                                                       OkC (TPi@{ name, implicit = False, rig = piRig, row = (shift 0 (0 - 1) rowTerm), dom = domTerm, cod = bodyTerm }, VType (levelMax domSort levelZero), ec2)
                                                  )
                                              else
                                                let expectedSort = showValue (ecLangOf ec) (VType levelZero)

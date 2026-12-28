@@ -81,7 +81,7 @@ expandDef : List (String, ScopeWrapper) -> Int -> IrDef -> (IrDef, Int)
 expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
-    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionArity, recOk = recOk, initGuard = initGuard, span = span }
+    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
   in (d, secondOf p)
 
 expandIr : Int -> List (String, ScopeWrapper) -> Int -> Ir -> (Ir, Int)

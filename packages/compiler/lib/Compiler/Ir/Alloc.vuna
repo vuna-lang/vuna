@@ -863,18 +863,70 @@ isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
 isConstructedSummary IrAllocResultNotConstructed = False
 
+paramRegionOfIndex : Int -> List (Int, IrRegionRef) -> Maybe IrRegionRef
+paramRegionOfIndex _ [] = Nothing
+paramRegionOfIndex idx ((i, ref) :: rest) =
+  if idx == i then Just ref else paramRegionOfIndex idx rest
+
+runtimeParamRegionBinders : List IrBinder -> List (Int, IrRegionRef) -> Int -> List (Int, IrRegionRef)
+runtimeParamRegionBinders [] _ _ = []
+runtimeParamRegionBinders (b :: rest) regions idx =
+  let tail = runtimeParamRegionBinders rest regions (idx + 1)
+  in case paramRegionOfIndex idx regions of
+       Just ref => (b.irBinderId, ref) :: tail
+       Nothing => tail
+
+lookupBinderRegion : Int -> List (Int, IrRegionRef) -> Maybe IrRegionRef
+lookupBinderRegion _ [] = Nothing
+lookupBinderRegion id ((bid, ref) :: rest) =
+  if id == bid then Just ref else lookupBinderRegion id rest
+
+captureRegionRefsOfIds : List (Int, IrRegionRef) -> List Int -> List IrRegionRef
+captureRegionRefsOfIds _ [] = []
+captureRegionRefsOfIds tbl (id :: rest) =
+  case lookupBinderRegion id tbl of
+    Just ref => ref :: captureRegionRefsOfIds tbl rest
+    Nothing => captureRegionRefsOfIds tbl rest
+
+captureRegionsFuel : List (Int, IrRegionRef) -> Int -> Ir -> List IrRegionRef
+captureRegionsFuel tbl fuel ir =
+  if fuel <= 0 then
+    []
+  else
+    let
+      own =
+        case ir of
+          IrLam bs _ body =>
+            if irLamAllocatesEnv bs body then
+              captureRegionRefsOfIds tbl (freeVarsIn (insertBinderIds bs IntSet.empty) body)
+            else
+              []
+          _ => []
+    in foldl (\acc, child => append acc (captureRegionsFuel tbl (fuel - 1) child)) own (irChildren ir)
+
+-- | 函数体闭包捕获的 region：捕获的运行时形参若其类型带 region 索引，即该闭包
+-- 携带了对应 region 关系（来自 `defRegionSig.drsParamRegions` 的单一来源）。
+export captureRegionsOfDef : IrDef -> List IrRegionRef
+captureRegionsOfDef d =
+  let
+    parts = irDefBodyParts d
+    tbl = runtimeParamRegionBinders (runtimeBindersOf parts.defParams) parts.defRegionSig.drsParamRegions 0
+  in sortDedupRegionRefs (captureRegionsFuel tbl (64 + 8 * irSize parts.defExpr) parts.defExpr)
+
 allocFunctionSummaryOf : List IrTyDecl -> NameSet.NameSet -> IrDef -> IrAllocFunctionSummary
 allocFunctionSummaryOf decls recs d =
   let
     name = irDefName d
     params = irDefParams d
     arity = length (runtimeBindersOf params)
-    expr = (irDefBodyParts d).defExpr
+    body = irDefBodyParts d
+    expr = body.defExpr
+    sig = body.defRegionSig
     constructed = arity > 0 && not (NameSet.member name recs) && resultHasDirectAlloc decls expr
     result = if constructed then IrAllocResultConstructed else IrAllocResultNotConstructed
     constraint = if constructed then IrAllocRegionCallerActive else IrAllocRegionNone
     sharing = if constructed then paramSharingOf params expr else ([] : List Int)
-  in IrAllocFunctionSummary name arity result sharing constraint (allocClassesOf decls expr)
+  in IrAllocFunctionSummary name arity sig.drsArity result sharing constraint sig.drsResultRegion sig.drsParamRegions sig.drsOutlives (captureRegionsOfDef d) (allocClassesOf decls expr)
 
 funcSummaryName : IrAllocFunctionSummary -> String
 funcSummaryName s = s.iafsName
@@ -903,13 +955,20 @@ summaryMatchesDef decls recs d s =
     name = irDefName d
     params = irDefParams d
     arity = length (runtimeBindersOf params)
-    expr = (irDefBodyParts d).defExpr
+    body = irDefBodyParts d
+    expr = body.defExpr
+    sig = body.defRegionSig
     constructed = arity > 0 && not (NameSet.member name recs) && resultHasDirectAlloc decls expr
   in s.iafsName == name
     && s.iafsRuntimeArity == arity
+    && s.iafsRegionArity == sig.drsArity
     && isConstructedSummary s.iafsResult == constructed
-    && regionConstraintMatches (irDefBodyParts d).defRegionArity s.iafsResult s.iafsRegionConstraint
+    && regionConstraintMatches sig.drsArity s.iafsResult s.iafsRegionConstraint
     && indicesInRange arity s.iafsParamSharing
+    && s.iafsResultRegion == sig.drsResultRegion
+    && s.iafsParamRegions == sig.drsParamRegions
+    && s.iafsOutlives == sig.drsOutlives
+    && s.iafsCaptureRegions == captureRegionsOfDef d
 
 data SummaryStatus : Type where
   SummaryOwn : SummaryStatus
@@ -1358,7 +1417,7 @@ planDef decls tbl destDefs recs summaryTbl required (IrDef@{ name, arity, deps, 
         SummaryOwn => Nothing
         SummaryOk => Nothing
     expr = planDefBody decls tbl destDefs dest fbOverride body.defExpr
-  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionArity, recOk = recOk, initGuard = initGuard, span = span }
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
 
 export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsWithSummaries decls summaryTbl required defs =
