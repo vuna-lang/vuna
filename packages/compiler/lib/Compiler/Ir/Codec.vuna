@@ -130,6 +130,8 @@ data IrAllocClassTag : Type where
   IrAllocClassTagRuntimeString : IrAllocClassTag
   IrAllocClassTagRuntimeArray : IrAllocClassTag
   IrAllocClassTagRuntimePrimitive : IrAllocClassTag
+  -- | 线格式只能尾部追加：新类别一律排在既有类别之后。
+  IrAllocClassTagBorrowMaterialize : IrAllocClassTag
 deriving (Eq, Enumerate)
 
 irAllocClassTags : List IrAllocClassTag
@@ -721,6 +723,7 @@ encAllocClass fuel cls acc =
       IrAllocClassRuntimeString => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeString acc
       IrAllocClassRuntimeArray => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeArray acc
       IrAllocClassRuntimePrimitive => B.encTagAt irAllocClassTags IrAllocClassTagRuntimePrimitive acc
+      IrAllocClassBorrowMaterialize => B.encTagAt irAllocClassTags IrAllocClassTagBorrowMaterialize acc
 
 decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
 decAllocClass fuel c =
@@ -736,7 +739,8 @@ decAllocClass fuel c =
             IrAllocClassTagClosureEnv => Just (IrAllocClassClosureEnv, c1)
             IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1)
             IrAllocClassTagRuntimeArray => Just (IrAllocClassRuntimeArray, c1)
-            IrAllocClassTagRuntimePrimitive => Just (IrAllocClassRuntimePrimitive, c1))
+            IrAllocClassTagRuntimePrimitive => Just (IrAllocClassRuntimePrimitive, c1)
+            IrAllocClassTagBorrowMaterialize => Just (IrAllocClassBorrowMaterialize, c1))
 
 encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
 encAllocFunctionSummary fuel s acc =

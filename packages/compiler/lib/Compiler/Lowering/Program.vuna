@@ -1772,7 +1772,7 @@ lowerBorrowContractCall fuel env st binders call =
       BlsBorrowScopeInout => lowerBorrowScopeCall fuel env st binders call True
       BlsBorrowRead =>
         case call.bccRuntimeArgs of
-          [b] => lowerBorrowRead (fuel - 1) env st binders b
+          [b] => lowerBorrowRead (fuel - 1) env st binders call.bccErased b
           _ => icInternal "borrow read contract arity mismatch"
       BlsBorrowUpdate =>
         case call.bccRuntimeArgs of
@@ -1847,14 +1847,61 @@ lowerRefGet fuel env st binders rTerm =
         \p => OkC (Synthetic.applyAllIr (IrRt (RtC RtPrimMrefReadSt)) [firstOf p], secondOf p)
       )
 
-lowerBorrowRead : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
-lowerBorrowRead fuel env st binders bTerm =
+lowerBorrowRead : Int -> LwEnv -> LwSt -> List IrBinder -> List Term -> Term -> Check (Ir, LwSt)
+lowerBorrowRead fuel env st binders erased bTerm =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders bTerm) (
-        \p => OkC (Synthetic.applyAllIr (IrRt (RtC RtPrimMutReadCopy)) [firstOf p], secondOf p)
-      )
+    Compiler.Common.Check.bind (mutLayoutDecls env) (
+        \decls =>
+          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders bTerm) (
+              \p =>
+                let
+                  elemTy = borrowReadElemTyOf decls env binders erased bTerm
+                in OkC (borrowReadIr decls elemTy (firstOf p), secondOf p)
+          )
+    )
+
+-- | 借用读取的元素类型：借用视图 binder 的标注类型就是 `_BorrowView a`，与 `Mut.read`
+--   的元素类型来源一致；binder 类型不可命名时退回契约调用里擦除的 `{a}` 实参。
+--   两者都推断不出来时退回旧物化路径。
+borrowReadElemTyOf : List IrTyDecl -> LwEnv -> List IrBinder -> List Term -> Term -> Maybe IrTy
+borrowReadElemTyOf decls env binders erased bTerm =
+  case borrowReadElemTyOfBinder decls env binders bTerm of
+    Just t => Just t
+    Nothing =>
+      case mutElemInfoFromTerms decls env binders erased of
+        Just info => Just (secondOf info)
+        Nothing => Nothing
+
+borrowReadElemTyOfBinder : List IrTyDecl -> LwEnv -> List IrBinder -> Term -> Maybe IrTy
+borrowReadElemTyOfBinder decls env binders bTerm =
+  case annotRunTyOf env binders bTerm of
+    Just ty => mutElemTyOfUnboxed decls ty
+    Nothing => Nothing
+
+-- | 借用读取按 owned block 的根描述符事实降级：word 根（标量 / 指针 / 纯枚举）只读复制
+--   一个字；其余布局仍是 boxed 物化（借出不释放 owner）。分类复用 `Mut.new` 生成描述符树
+--   的同一份布局事实，不引入第二个「可直读」判定，也不在后端重新推断。
+--   借用回调是纯的、没有活跃 region，聚合值无法在回调内放置，因此物化点保留为显式
+--   `borrow-materialize` 分配类别而不是静默走 GC。
+borrowReadIr : List IrTyDecl -> Maybe IrTy -> Ir -> Ir
+borrowReadIr decls elemTy bIr =
+  case elemTy of
+    Nothing => borrowMaterialize bIr
+    Just ty =>
+      case mutDescTreeOfElem 128 (Layout.irFlatLayoutOfTy decls (Just ty)) of
+        Just MutDescWord => borrowWordRead bIr
+        _ => borrowMaterialize bIr
+
+-- | word 根借用读：`mut_peek_word` 非消费读 payload 首字，不分配、不释放 owner。
+--   `Just MutDescWord` 保证 `Mut.new` 对该元素走 owned block（不可静态物化时才回落 boxed），
+--   因此句柄指向载荷起点，不需要旧 boxed 视图的 magic 分支。
+borrowWordRead : Ir -> Ir
+borrowWordRead bIr = IrRtApp (RtC RtPrimMutPeekWord) [bIr, IrInt 0]
+
+borrowMaterialize : Ir -> Ir
+borrowMaterialize bIr = Synthetic.applyAllIr (IrRt (RtC RtPrimMutReadCopy)) [bIr]
 
 borrowElemTyOf : List IrTyDecl -> LwEnv -> List IrBinder -> IrTy -> List Term -> IrTy
 borrowElemTyOf decls env binders mutTy erased =
@@ -2621,6 +2668,24 @@ mutReadFieldLets mB (f :: fs) (b :: bs) body =
     (mutReadFieldLets mB fs bs body)
 mutReadFieldLets mB (_ :: fs) [] body = mutReadFieldLets mB fs [] body
 
+-- | 用已读出的字段字重建 record 构造子：分配交给 `IrCtor` 的常规放置
+--   （region / destination），不在这里决定落点。
+flatRecordCtorIr : LwEnv -> IrTy -> List Layout.IrFieldLayout -> List IrBinder -> Ir
+flatRecordCtorIr env elemTy fields fbs =
+  let
+    family =
+      case elemTy of
+        IrTyData fam _ => fam
+        _ => ""
+    runtimeFamily = recordRuntimeFamilyOf env family
+    ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else family
+  in IrCtor@{
+    family = runtimeFamily,
+    ctor = ctorName,
+    tys = Just (map mutFieldTypeOf fields),
+    args = map IrVar fbs
+  }
+
 lowerMutReadMaybe : Int -> LwEnv -> LwSt -> List IrBinder -> Maybe Term -> Term -> Check (Maybe (Ir, LwSt))
 lowerMutReadMaybe fuel env st binders tyArg mTerm =
   if fuel <= 0 then
@@ -2631,44 +2696,60 @@ lowerMutReadMaybe fuel env st binders tyArg mTerm =
           case mutReadElemTyOf env binders decls tyArg mTerm of
             Nothing => OkC Nothing
             Just elemTy =>
-              case Layout.irFlatLayoutOfTy decls (Just elemTy) of
-                Layout.IrElemInline p =>
-                  case mutDescTreeOfElem 128 (Layout.IrElemInline p) of
-                    Just tree =>
-                      case mutDescShallowKind tree of
-                        Just 2 =>
-                          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders mTerm) (
-                              \pm =>
-                                case pm of
-                                  (mIr, st1) =>
-                                    let
-                                      mutTy = annotRunTyOf env binders mTerm
-                                      pMB = freshIrBinder st1 "__mutRead" (maybeOpaqueTy mutTy)
-                                      mB = firstOf pMB
-                                      pFields = mutReadFieldBinders (secondOf pMB) p.irProductFields
-                                      fbs = firstOf pFields
-                                      st2 = secondOf pFields
-                                      family =
-                                        case elemTy of
-                                          IrTyData fam _ => fam
-                                          _ => ""
-                                      runtimeFamily = recordRuntimeFamilyOf env family
-                                      ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else family
-                                      ctorIr =
-                                        IrCtor@{
-                                          family = runtimeFamily,
-                                          ctor = ctorName,
-                                          tys = Just (map mutFieldTypeOf p.irProductFields),
-                                          args = map IrVar fbs
-                                        }
-                                      discardCall = Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar mB]
-                                      body = mutReadFieldLets mB p.irProductFields fbs (IrLet [] discardCall ctorIr)
-                                    in OkC (Just (IrLet [mB] mIr body, st2))
-                            )
-                        _ => OkC Nothing
-                    _ => OkC Nothing
-                _ => OkC Nothing
+              let elem = Layout.irFlatLayoutOfTy decls (Just elemTy)
+              in case mutDescTreeOfElem 128 elem of
+                   Just MutDescWord => lowerMutReadWord (fuel - 1) env st binders mTerm elemTy
+                   Just tree =>
+                     case elem of
+                       Layout.IrElemInline p =>
+                         case mutDescShallowKind tree of
+                           Just 2 =>
+                             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders mTerm) (
+                                 \pm =>
+                                   case pm of
+                                     (mIr, st1) =>
+                                       let
+                                         mutTy = annotRunTyOf env binders mTerm
+                                         pMB = freshIrBinder st1 "__mutRead" (maybeOpaqueTy mutTy)
+                                         mB = firstOf pMB
+                                         pFields = mutReadFieldBinders (secondOf pMB) p.irProductFields
+                                         fbs = firstOf pFields
+                                         st2 = secondOf pFields
+                                         discardCall = Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar mB]
+                                         body =
+                                           mutReadFieldLets mB p.irProductFields fbs
+                                             (IrLet [] discardCall (flatRecordCtorIr env elemTy p.irProductFields fbs))
+                                       in OkC (Just (IrLet [mB] mIr body, st2))
+                                 )
+                           _ => OkC Nothing
+                       _ => OkC Nothing
+                   Nothing => OkC Nothing
         )
+
+-- | word 根的 `Mut.read`：先读出字，再释放 owned block，不物化成 boxed 值。
+--   描述符根是 word 时 `mut_read` 的 tag-0 路径本就只归还一个字，这里省掉运行时分支
+--   并把这次读取从 GC 物化点里移出。
+lowerMutReadWord : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> IrTy -> Check (Maybe (Ir, LwSt))
+lowerMutReadWord fuel env st binders mTerm elemTy =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders mTerm) (
+        \pm =>
+          case pm of
+            (mIr, st1) =>
+              let
+                mutTy = annotRunTyOf env binders mTerm
+                pMB = freshIrBinder st1 "__mutReadWord" (maybeOpaqueTy mutTy)
+                mB = firstOf pMB
+                pVB = freshIrBinder (secondOf pMB) "__mutRead" elemTy
+                vB = firstOf pVB
+                discardCall = Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar mB]
+                body =
+                  IrLet [vB] (IrRtApp (RtC RtPrimMutPeekWord) [IrVar mB, IrInt 0])
+                    (IrLet [] discardCall (IrVar vB))
+              in OkC (Just (IrLet [mB] mIr body, secondOf pVB))
+      )
 
 -- ---------------------------------------------------------------
 -- Mut.update：回调更新意图擦除为原地字段写入

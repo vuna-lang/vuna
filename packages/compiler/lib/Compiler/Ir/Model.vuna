@@ -274,7 +274,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 6
+allocSummaryVersion = 7
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
 -- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
@@ -373,7 +373,9 @@ export data IrAllocClass(..) : Type where
   IrAllocClassClosureEnv : IrAllocClass
   IrAllocClassRuntimeString : IrAllocClass
   IrAllocClassRuntimeArray : IrAllocClass
-  -- | 其他会触发运行时分配的原语（浮点装箱、可变/借用边界物化、宿主结果、效应句柄等）。
+  -- | 借用读取交出聚合值时的 boxed 物化（`Borrow.read` 无法用字读或字段重建覆盖）。
+  IrAllocClassBorrowMaterialize : IrAllocClass
+  -- | 其他会触发运行时分配的原语（浮点装箱、宿主结果、效应句柄等）。
   IrAllocClassRuntimePrimitive : IrAllocClass
 
 export record IrAllocFunctionSummary(..) where

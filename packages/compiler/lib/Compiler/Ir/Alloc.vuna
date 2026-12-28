@@ -173,8 +173,8 @@ irScopedRuntimeAllocSym sym = irStringAllocSym sym || irArrayAllocSym sym
 
 -- | 实际会在 native 运行时落到 GC 堆、但当前没有作用域放置协议的其他原语。
 --   这些点必须由分配规划写成显式 `GcFallback(IrGcRuntimePrimitive)`，不能静默分配。
---   清单与 `Target/Native` 的运行时实现逐项对应：浮点装箱、可变 / 借用边界的 boxed
---   物化、字符串拆包桥接、宿主结果包装和 direct handler 分配。
+--   清单与 `Target/Native` 的运行时实现逐项对应：浮点装箱、可变边界物化、字符串拆包
+--   桥接、宿主结果包装和 direct handler 分配；借用读取的物化另有 `IrAllocClassBorrowMaterialize`。
 export irRuntimePrimitiveAllocSym : IrRtSym -> Bool
 irRuntimePrimitiveAllocSym (RtC RtStrUnpack) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimMrefNewSt) = True
@@ -233,7 +233,9 @@ irRuntimeAllocArity sym =
 
 runtimeAllocClassBit : IrRtSym -> Int
 runtimeAllocClassBit sym =
-  if irStringAllocSym sym then
+  if symIsBorrowMaterialize sym then
+    32
+  else if irStringAllocSym sym then
     4
   else if irArrayAllocSym sym then
     8
@@ -241,6 +243,12 @@ runtimeAllocClassBit sym =
     16
   else
     0
+
+-- | 借用读取的 boxed 物化：word 根已在 Lowering 走非分配字读，
+--   只有这里登记的点真的在 GC 堆分配。
+symIsBorrowMaterialize : IrRtSym -> Bool
+symIsBorrowMaterialize (RtC RtPrimMutReadCopy) = True
+symIsBorrowMaterialize _ = False
 
 irRuntimeAllocSymOf : Ir -> Maybe IrRtSym
 irRuntimeAllocSymOf (IrRtApp sym _) =
@@ -820,8 +828,9 @@ paramSharingOf params expr =
   let refs = resultVarIdsFuel (64 + 8 * irSize expr) expr
   in paramIndicesOf (runtimeBindersOf params) refs 0
 
--- | 分配类别用 4-bit 掩码在参数里折叠（bit0 构造子 / bit1 闭包环境 / bit2 字符串 /
--- bit3 数组）：遍历树只传一个 Int，不为每个节点与子项合并分配记录。
+-- | 分配类别用 6-bit 掩码在参数里折叠（bit0 构造子 / bit1 闭包环境 / bit2 字符串 /
+-- bit3 数组 / bit4 运行时原语 / bit5 借用物化）：遍历树只传一个 Int，不为每个节点
+-- 与子项合并分配记录。
 ownAllocClassBits : List IrTyDecl -> Ir -> Int
 ownAllocClassBits decls ir =
   case ir of
@@ -857,7 +866,9 @@ allocClassesOf decls expr =
         ((if band s 4 /= 0 then [IrAllocClassRuntimeString] else []) : List IrAllocClass)
         (append
           ((if band s 8 /= 0 then [IrAllocClassRuntimeArray] else []) : List IrAllocClass)
-          ((if band s 16 /= 0 then [IrAllocClassRuntimePrimitive] else []) : List IrAllocClass))))
+          (append
+            ((if band s 16 /= 0 then [IrAllocClassRuntimePrimitive] else []) : List IrAllocClass)
+            ((if band s 32 /= 0 then [IrAllocClassBorrowMaterialize] else []) : List IrAllocClass)))))
 
 isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
@@ -1488,6 +1499,7 @@ irAllocClassText IrAllocClassClosureEnv = "closure-env"
 irAllocClassText IrAllocClassRuntimeString = "runtime-string"
 irAllocClassText IrAllocClassRuntimeArray = "runtime-array"
 irAllocClassText IrAllocClassRuntimePrimitive = "runtime-primitive"
+irAllocClassText IrAllocClassBorrowMaterialize = "borrow-materialize"
 
 export irAllocFallbackReasonText : IrAllocFallbackReason -> String
 irAllocFallbackReasonText IrGcNoScope = "no-scope"
@@ -1552,7 +1564,9 @@ irAllocPointText p =
 
 runtimeAllocClassOf : IrRtSym -> IrAllocClass
 runtimeAllocClassOf sym =
-  if irStringAllocSym sym then
+  if symIsBorrowMaterialize sym then
+    IrAllocClassBorrowMaterialize
+  else if irStringAllocSym sym then
     IrAllocClassRuntimeString
   else if irArrayAllocSym sym then
     IrAllocClassRuntimeArray

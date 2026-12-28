@@ -26,7 +26,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   目标生命周期由 GC/region 管理。公开入口 `Base.Container.Ref`（`new` / `get`，构造子不导出）。
 - `Borrow` / `BorrowMut s a`（`s : Region`）：作用域内只读/独占借用视图。`Base.Container.Borrow` 的
   `withBorrow` / `inout` 消费一次 `Mut a` owner 并绑定新鲜作用域 `s`，回调返回 `Borrowed a b`
-  归还 owner；`Borrow.read` 读出只读物化视图而不消费 owner，`BorrowMut.update` 擦除更新意图为
+  归还 owner；`Borrow.read` 读出只读副本而不消费 owner（word 根只读字、不分配），
+  `BorrowMut.update` 擦除更新意图为
   原地写入并返回同一视图。视图底层是专用内部标记 `_BorrowView a`（IR 为 `IrTyBorrowView a`），
   指向 owner block 指针，与 `STRef` / `Ref` 使用的 `@vuna@Cell a` 单槽单元表示分开（不分配
   临时 Cell）。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
@@ -51,9 +52,12 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 
 - 不走 GC 回收：`Mut` 外壳、内联数组缓冲区、arena、借用视图、修改意图、flat 无指针值；
   由栈/region/owned heap 与 drop/free 管理。新编译器把 `withBorrow` / `inout` 的 owner block
-  原地借给回调（不分配临时单元），`Borrow.read` 降成 `mut_read_copy`（物化不释放），
-  `BorrowMut.update` 复用原地写入降级；容器元素借用用 `dyn_elem_load` 载入临时 owned block、
-  `inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用以 `mut_discard` 释放。借用契约只允许
+  原地借给回调（不分配临时单元），`Borrow.read` 按 owner block 的根描述符降级：word 根
+  （标量 / 指针 / 纯枚举）只读复制一个字、不分配，其余布局仍物化成 boxed 值（不释放 owner，
+  借用回调是纯的、没有可放置的活跃 region），并由分配审计登记为 `borrow-materialize` 类别；
+  `BorrowMut.update` 复用原地写入降级；容器元素借用用
+  `dyn_elem_load` 载入临时 owned block、`inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用
+  以 `mut_discard` 释放。借用契约只允许
   饱和直接调用，非直接使用报 `TC_BorrowNonDirect`；契约名称、运行时 arity、回调形态与 lowering
   策略只在 `Compiler.Common.Intrinsics` 的闭合元数据表维护（Elab 与 Lowering 共用），回调形态
   不满足契约约束报 `TC_BorrowCallbackShape`。库级定义体仅为旧锚点保留同签名壳，当前编译器按契约
