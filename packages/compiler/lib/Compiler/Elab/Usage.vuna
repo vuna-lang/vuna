@@ -19,6 +19,7 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Elab.Meta
 import Compiler.Elab.Types
 import Compiler.Common.ErrorCatalog.Usage
@@ -427,6 +428,115 @@ isRigZero : Rig -> Bool
 isRigZero Rig0 = True
 isRigZero _ = False
 
+-- ---------------------------------------------------------------
+-- Borrow 受控编译期契约：非直接使用检查
+-- ---------------------------------------------------------------
+-- Borrow / 容器元素借用是编译期契约，只支持饱和直接调用；作为函数值、局部别名、部分应用
+-- 或高阶实参使用都报 `TC_BorrowNonDirect`（不再保留 `@vuna@Cell` 库级 fallback）。
+borrowContractArity : LangNames -> String -> Maybe (String, Int)
+borrowContractArity ln g =
+  if g == borrowWithName ln then Just ("Borrow.withBorrow", 2)
+  else if g == borrowInoutName ln then Just ("Borrow.inout", 2)
+  else if g == borrowReadName ln then Just ("Borrow.read", 1)
+  else if g == borrowMutUpdateName ln then Just ("Borrow.update", 2)
+  else if g == mutArrayWithBorrowAtName ln then Just ("MutArray.withBorrowAt", 3)
+  else if g == mutArrayInoutAtName ln then Just ("MutArray.inoutAt", 3)
+  else if g == mutDynWithBorrowAtName ln then Just ("MutDynArray.withBorrowAt", 3)
+  else if g == mutDynInoutAtName ln then Just ("MutDynArray.inoutAt", 3)
+  else if g == arenaWithBorrowAtName ln then Just ("Arena.withBorrowAt", 3)
+  else if g == arenaInoutAtName ln then Just ("Arena.inoutAt", 3)
+  else Nothing
+
+borrowRuntimeArgs : List (Term, Rig) -> List Term
+borrowRuntimeArgs [] = []
+borrowRuntimeArgs (p :: rest) =
+  if rigIsErased (secondOf p) then
+    borrowRuntimeArgs rest
+  else
+    firstOf p :: borrowRuntimeArgs rest
+
+checkBorrowTerms : Int -> LangNames -> Span -> List Term -> Check Int
+checkBorrowTerms fuel _ _ [] = OkC 0
+checkBorrowTerms fuel ln sp (t :: rest) =
+  if fuel <= 0 then
+    OkC 0
+  else
+    Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp t) (
+        \_ => checkBorrowTerms (fuel - 1) ln sp rest
+      )
+
+checkBorrowAltBodies : Int -> LangNames -> Span -> List CaseAlt -> Check Int
+checkBorrowAltBodies fuel _ _ [] = OkC 0
+checkBorrowAltBodies fuel ln sp (alt :: rest) =
+  if fuel <= 0 then
+    OkC 0
+  else
+    Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp alt.caseAltBody) (
+        \_ => checkBorrowAltBodies (fuel - 1) ln sp rest
+      )
+
+checkBorrowRuntimeArgs : Int -> LangNames -> Span -> List (Term, Rig) -> Check Int
+checkBorrowRuntimeArgs fuel ln sp args =
+  checkBorrowTerms fuel ln sp (borrowRuntimeArgs args)
+
+checkBorrowContractTerm : Int -> LangNames -> Span -> Term -> Check Int
+checkBorrowContractTerm fuel ln sp t =
+  if fuel <= 0 then
+    OkC 0
+  else
+    case t of
+      TApp@{ fn = f, arg = a, rig = rig, span = appSp } =>
+        case flattenTermApp t of
+          (TGlobal g, args) =>
+            case borrowContractArity ln g of
+              Just (label, arity) =>
+                if natToInt (length (borrowRuntimeArgs args)) == arity then
+                  checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                else
+                  tcErr1 appSp (BorrowNonDirect label) label
+              Nothing =>
+                Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp f) (
+                    \_ => if rigIsErased rig then OkC 0 else checkBorrowContractTerm (fuel - 1) ln sp a
+                  )
+          _ =>
+            Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp f) (
+                \_ => if rigIsErased rig then OkC 0 else checkBorrowContractTerm (fuel - 1) ln sp a
+              )
+      TGlobal g =>
+        case borrowContractArity ln g of
+          Just (label, _) => tcErr1 sp (BorrowNonDirect label) label
+          Nothing => OkC 0
+      TVar _ _ _ => OkC 0
+      TMeta _ => OkC 0
+      TType _ => OkC 0
+      TPi@{ .. } => OkC 0
+      TInt _ => OkC 0
+      TNat _ => OkC 0
+      TStr _ => OkC 0
+      TFloat _ => OkC 0
+      TBool _ => OkC 0
+      TLam@{ body, .. } => checkBorrowContractTerm (fuel - 1) ln sp body
+      TCon _ args => checkBorrowRuntimeArgs (fuel - 1) ln sp args
+      TCase scrut alts =>
+        Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp scrut) (
+            \_ => checkBorrowAltBodies (fuel - 1) ln sp alts
+          )
+      TProj@{ base, .. } => checkBorrowContractTerm (fuel - 1) ln sp base
+      TProjAt base offset _fieldTy =>
+        Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp base) (
+            \_ => checkBorrowContractTerm (fuel - 1) ln sp offset
+          )
+      TRecUpd@{ base, body, .. } =>
+        Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp base) (
+            \_ => checkBorrowContractTerm (fuel - 1) ln sp body
+          )
+      TIf c th el =>
+        Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp c) (
+            \_ => Compiler.Common.Check.bind (checkBorrowContractTerm (fuel - 1) ln sp th) (
+                \_ => checkBorrowContractTerm (fuel - 1) ln sp el
+              )
+          )
+
 -- 顶层入口：body 是闭项；遍历后应无残留用量（有残留说明存在未绑定变量，作用域护栏会
 -- 在 codegen 侧再查；这里只保证不静默）。进入前清空使用点登记（每个定义体一份）。
 export checkDefUsage : Ec -> Maybe Span -> String -> Term -> Check Ec
@@ -437,7 +547,9 @@ checkDefUsage ec msp _name body =
         Just s => s
         Nothing => Span "" 0 0 0 0 0 0
     ec0 = resetUseSpans ec
-  in Compiler.Common.Check.step (checkTerm ec0 sp [] [] body) (\_rest => \ec1 => OkC ec1)
+  in Compiler.Common.Check.bind (checkBorrowContractTerm (1024 + 4 * termSize body) (ecLangOf ec) sp body) (
+      \_ => Compiler.Common.Check.step (checkTerm ec0 sp [] [] body) (\_rest => \ec1 => OkC ec1)
+    )
 
 -- ---------------------------------------------------------------
 -- 线性捕获的「立即消费」规则
