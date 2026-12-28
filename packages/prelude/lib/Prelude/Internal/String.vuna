@@ -27,33 +27,34 @@ split sep text =
     lt = strLength text
     ls = strLength sep
   in if ls == 0 then
-    splitChars text 0 lt (2 * lt + 2)
+    splitCharsRev text (lt - 1) (2 * lt + 2) collectionEmpty
   else if ls == 1 then
-    splitSep1 (strAt sep 0) text 0 0 lt (2 * lt + ls + 2)
+    splitSep1Rev (strAt sep 0) text lt (lt - 1) (2 * lt + ls + 2) collectionEmpty
   else
     splitSep sep text 0 0 lt ls (2 * lt + ls + 2)
 
--- | 单字节分隔符的快速扫描：分隔符字节只取一次，避免每字节走 `sameBytes`。
-splitSep1 : Collection c String => Int -> String -> Int -> Int -> Int -> Int -> c String
-splitSep1 c text start i n fuel =
+-- | 单字节分隔符的快速扫描：从右向左扫、结果前插到累加器，整个循环是尾递归，
+--   不再按字段嵌套调用帧；分隔符字节只取一次，避免每字节走 `sameBytes`。
+splitSep1Rev : Collection c String => Int -> String -> Int -> Int -> Int -> c String -> c String
+splitSep1Rev c text end i fuel acc =
   if fuel <= 0 then
-    collectionCons (strSubstring start (n - start) text) collectionEmpty
-  else if i >= n then
-    collectionCons (strSubstring start (n - start) text) collectionEmpty
+    collectionCons (strSubstring 0 end text) acc
+  else if i < 0 then
+    collectionCons (strSubstring 0 end text) acc
   else if strAt text i == c then
-    collectionCons (strSubstring start (i - start) text) (splitSep1 c text (i + 1) (i + 1) n (fuel - 1))
+    splitSep1Rev c text i (i - 1) (fuel - 1) (collectionCons (strSubstring (i + 1) (end - i - 1) text) acc)
   else
-    splitSep1 c text start (i + 1) n (fuel - 1)
+    splitSep1Rev c text end (i - 1) (fuel - 1) acc
 
--- | 内部：空分隔符的逐字节切分。
-splitChars : Collection c String => String -> Int -> Int -> Int -> c String
-splitChars s i n fuel =
+-- | 内部：空分隔符的逐字节切分（同样从右向左 Tail 递归，结果正序）。
+splitCharsRev : Collection c String => String -> Int -> Int -> c String -> c String
+splitCharsRev s i fuel acc =
   if fuel <= 0 then
-    collectionEmpty
-  else if i >= n then
-    collectionEmpty
+    acc
+  else if i < 0 then
+    acc
   else
-    collectionCons (strSubstring i 1 s) (splitChars s (i + 1) n (fuel - 1))
+    splitCharsRev s (i - 1) (fuel - 1) (collectionCons (strSubstring i 1 s) acc)
 
 -- | 内部：`split` 的扫描循环。`start` 是当前段起点，`i` 是扫描位置；命中分隔符时
 -- 收下当前段并跳到分隔符之后。
@@ -136,12 +137,18 @@ trim s =
 trimFindLeft : String -> Int -> Int -> Int -> Int
 trimFindLeft s i n fuel =
   if fuel <= 0 || i >= n then i
-  else if _isSpace (strAt s i) then trimFindLeft s (i + 1) n (fuel - 1) else i
+  else
+    let
+      c = strAt s i
+    in if c == 32 || c == 9 || c == 10 || c == 13 then trimFindLeft s (i + 1) n (fuel - 1) else i
 
 trimFindRight : String -> Int -> Int -> Int -> Int
 trimFindRight s lo hi fuel =
   if fuel <= 0 || hi < lo then hi
-  else if _isSpace (strAt s hi) then trimFindRight s lo (hi - 1) (fuel - 1) else hi
+  else
+    let
+      c = strAt s hi
+    in if c == 32 || c == 9 || c == 10 || c == 13 then trimFindRight s lo (hi - 1) (fuel - 1) else hi
 
 -- | `text` 是否包含子串 `needle`（按索引逐位置试前缀，不经过 `List Int`）。
 export contains : String -> String -> Bool

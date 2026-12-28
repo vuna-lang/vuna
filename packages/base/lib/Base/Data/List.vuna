@@ -226,7 +226,11 @@ lenIntGo acc (_ :: xs) = lenIntGo (acc + 1) xs
 sortedBy : (a -> a -> Bool) -> List a -> Bool
 sortedBy le [] = True
 sortedBy le [_] = True
-sortedBy le (x :: y :: rest) = le x y && sortedBy le (y :: rest)
+sortedBy le (x :: rest) = sortedFrom le x rest
+
+sortedFrom : (a -> a -> Bool) -> a -> List a -> Bool
+sortedFrom le _ [] = True
+sortedFrom le x (y :: rest) = le x y && sortedFrom le y rest
 
 -- | 内部：长度是否不超过 `k`（最多走 `k` 步；走满仍未到表尾即 `False`）。
 shortList : Int -> List a -> Bool
@@ -248,17 +252,25 @@ revOnto : List a -> List a -> List a
 revOnto [] acc = acc
 revOnto (x :: xs) acc = revOnto xs (x :: acc)
 
--- | 内部：从列表头取最多 `n` 个元素到 `acc`（逆序），返回剩余尾。
-takeChunk : Int -> List a -> List a -> (List a, List a)
-takeChunk n xs acc =
+-- | 内部：把 `y` 插到已排序列表里所有 `<= y` 的元素之后（与 `insertBy` 方向相反，
+--   用于从左到右消费输入时保持相等元素的输入顺序）。
+insertAfterEqual : (a -> a -> Bool) -> a -> List a -> List a
+insertAfterEqual le y [] = [y]
+insertAfterEqual le y (x :: xs) =
+  if le x y then x :: insertAfterEqual le y xs else y :: x :: xs
+
+-- | 内部：从输入头取最多 `n` 个元素，边取边插入已排序累加器（省掉先取块再整块排序的
+--   一份 cons 复制），返回（排好的小段, 剩余尾）。
+insertChunk : (a -> a -> Bool) -> Int -> List a -> List a -> (List a, List a)
+insertChunk le n xs acc =
   if n <= 0 then
     (acc, xs)
   else
     case xs of
       [] => (acc, [])
-      x :: rest => takeChunk (n - 1) rest (x :: acc)
+      x :: rest => insertChunk le (n - 1) rest (insertAfterEqual le x acc)
 
--- | 内部：切成固定大小的小段并各自插入排序；每段还原原序后再排，保持稳定性。
+-- | 内部：切成固定大小的小段并各自插入排序；保持稳定性。
 chunkSort : (a -> a -> Bool) -> Int -> Int -> List a -> List (List a)
 chunkSort le fuel size xs =
   if fuel <= 0 then
@@ -268,16 +280,19 @@ chunkSort le fuel size xs =
       [] => []
       _ =>
         let
-          p = takeChunk size xs []
-          chunk = revOnto (firstOf p) []
-        in insertionSortBy le chunk :: chunkSort le (fuel - 1) size (secondOf p)
+          p = insertChunk le size xs []
+        in firstOf p :: chunkSort le (fuel - 1) size (secondOf p)
 
 -- | 内部：直接按序构造结果的归并；每层只分配一份结果 cons。
 mergeDirect : (a -> a -> Bool) -> List a -> List a -> List a
-mergeDirect le [] b = b
-mergeDirect le a [] = a
-mergeDirect le (x :: xs) (y :: ys) =
-  if le x y then x :: mergeDirect le xs (y :: ys) else y :: mergeDirect le (x :: xs) ys
+mergeDirect le a b =
+  case a of
+    [] => b
+    x :: xs =>
+      case b of
+        [] => a
+        y :: ys =>
+          if le x y then x :: mergeDirect le xs b else y :: mergeDirect le a ys
 
 -- | 内部：相邻两段两路归并（尾递归，每层一次）。
 mergePairs : (a -> a -> Bool) -> List (List a) -> List (List a)
@@ -298,18 +313,18 @@ mergeRuns le fuel runs =
       [r] => r
       _ => mergeRuns le (fuel - 1) (mergePairs le runs)
 
--- | 自定义比较函数的**稳定**升序排序；`le` 表示 `<=`。已有序输入原样返回，长度 ≤ 8
---   用插入排序；更长时一次切成 8 元小段排好，再自底向上归并（不再每层拆半复制）。
+-- | 自定义比较函数的**稳定**升序排序；`le` 表示 `<=`。已有序输入原样返回，长度 ≤ 4
+--   用插入排序；更长时一次切成 4 元小段排好，再自底向上归并（不再每层拆半复制）。
 export sortBy : (a -> a -> Bool) -> List a -> List a
 sortBy le xs =
   if sortedBy le xs then
     xs
-  else if shortList 8 xs then
+  else if shortList 4 xs then
     insertionSortBy le xs
   else
     let
       n = lenInt xs
-      chunks = chunkSort le n 8 xs
+      chunks = chunkSort le n 4 xs
     in mergeRuns le n chunks
 
 -- | 用 `Ord` 的 `<=` 排序的稳定升序排序；等价于 `sortBy (\x, y => x <= y)`。
