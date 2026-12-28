@@ -27,8 +27,10 @@ scripts/release/bootstrap.sh bootstrap
 
 - 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
 - 零 GC 长期循环夹具门禁（`scripts/ci/check-alloc.sh`）是独立阶段，只在 stage2 上跑一次：
-  夹具路径静态 `GcFallback` 为 0 与稳态 0 GC 分配 / 0 回收；锚点不跑（它用的是随包发布的
-  库，测不到本次改动）。
+  夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、无逃逸边界，稳态 0 GC 分配 / 0 回收，且
+  region 退出保留归零、复位有释放、峰值不超过 sidecar `region_peak_max`（默认 64 KiB）；
+  登记逃逸边界夹具 `scoped_escape` 检查静态逃逸边界 ≥ 1、`copy-sites=0`，动态无副本读数且
+  region 有界；锚点不跑（它用的是随包发布的库，测不到本次改动）。
 - 构建性能回退：`build-chain` 在同一次运行里记录 stage1（上一版 release 编译器编译当前源码）
   与 stage2（本版编译器编译同一份源码）的墙钟 / CPU / 峰值 RSS，比值 `stage2 / stage1`
   超过 1.20（墙钟或峰值 RSS）硬失败，超过 1.10 警告；Cachix 命中、没有同机对照时跳过对比。
