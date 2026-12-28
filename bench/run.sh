@@ -24,6 +24,7 @@
 #       timeout_x=N   运行超时 = N × 参照耗时（缺省按 tier）
 #       timeout_ms=N  绝对运行超时
 #       skip=1        不参与默认集合
+#       region_peak_max=N  region 峰值上限（字节，分配门禁断言用；缺省 65536）
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
 #     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。
@@ -697,6 +698,7 @@ declare -A MED CPU RSS WALLVALS CPUVALS \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
   GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
   GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
+  GCU_REGION_ALLOC GCU_REGION_LIVE GCU_REGION_PEAK GCU_REGION_FREED GCU_REGION_ENTERS \
   ART_BYTES ART_LINES SAMPLE_LOG \
   BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
@@ -844,6 +846,21 @@ gc_measure() { # name target
           END { printf "%d %d", mi + 0, fu + 0 }
         ' || true)
         read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
+      fi
+      # region 生命周期读数：退出快照的累计分配 / 当前保留 / 单 fiber 高水位 / 复位释放 / 进入次数。
+      if [ -n "$enline" ]; then
+        ral=$(printf '%s' "$enline" | sed -n 's/.* ralloc=\([0-9][0-9]*\).*/\1/p')
+        rlv=$(printf '%s' "$enline" | sed -n 's/.* rlive=\([0-9][0-9]*\).*/\1/p')
+        rpk=$(printf '%s' "$enline" | sed -n 's/.* rpeak=\([0-9][0-9]*\).*/\1/p')
+        rfr=$(printf '%s' "$enline" | sed -n 's/.* rfreed=\([0-9][0-9]*\).*/\1/p')
+        ren=$(printf '%s' "$enline" | sed -n 's/.* renter=\([0-9][0-9]*\).*/\1/p')
+        if [ -n "$ral" ] && [ -n "$rlv" ] && [ -n "$rpk" ] && [ -n "$rfr" ] && [ -n "$ren" ]; then
+          GCU_REGION_ALLOC[$key]=$ral
+          GCU_REGION_LIVE[$key]=$rlv
+          GCU_REGION_PEAK[$key]=$rpk
+          GCU_REGION_FREED[$key]=$rfr
+          GCU_REGION_ENTERS[$key]=$ren
+        fi
       fi
       ;;
   esac
@@ -1137,6 +1154,16 @@ emit_gc_object() { # name target
     "$(json_or_null "${GCU_STEADY_TIME_OP[$gkey]:-}")"
 }
 
+emit_region_object() { # name target
+  local rkey="$1:$2"
+  printf '{ "alloc_bytes": %s, "live_bytes": %s, "peak_bytes": %s, "freed_bytes": %s, "enters": %s }' \
+    "$(json_or_null "${GCU_REGION_ALLOC[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_LIVE[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_PEAK[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_FREED[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_ENTERS[$rkey]:-}")"
+}
+
 run_obs_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
@@ -1251,6 +1278,8 @@ emit_obs_json() {
     zfull=$(json_or_null "${GCU_STEADY_COLL_FULL[$gkey]:-}")
     printf ', "zero_gc": { "status": "%s", "steady_alloc_bytes": %s, "steady_alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s }' \
       "$zstatus" "$zalloc" "$zallocop" "$zminor" "$zfull"
+    printf ', "region": '
+    emit_region_object "$name" native
     zg_total=$((zg_total + 1))
     case $zstatus in
       zero-gc) zg_zero=$((zg_zero + 1)) ;;

@@ -25,7 +25,9 @@
   单独跑一次，收 GC 分配/回收次数。观测 JSON 的 `benchmarks.<name>.native` 包含
   `compiler.counters`、`gc`（`alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
   `gc_time_us` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `startup` / `steady`；
-  不可得写 `null`）以及 `zero_gc`（`status` + 稳态分配/回收字段）；顶层 `summary.zero_gc`
+  不可得写 `null`）、`zero_gc`（`status` + 稳态分配/回收字段）以及 `region`（`alloc_bytes` /
+  `live_bytes` / `peak_bytes` / `freed_bytes` / `enters`，来自 `gcend` 行尾的 `ralloc=` /
+  `rlive=` / `rpeak=` / `rfreed=` / `renter=`；不可得写 `null`）；顶层 `summary.zero_gc`
   给出总数统计。观测趟不产时间/RSS 基线，不参与生产阈值。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
