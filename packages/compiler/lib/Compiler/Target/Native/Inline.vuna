@@ -28,6 +28,7 @@ import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.Model
+import Compiler.Ir.BoolSelect
 import Compiler.Ir.Sym
 import Compiler.Ir.PassTable as PassTable
 import Compiler.Ir.Synthetic as Synthetic
@@ -296,12 +297,20 @@ rwGo fuel defs ir st =
     IrBool _ => (ir, st)
     IrFloatLit _ => (ir, st)
 
--- | 找第一个 `IrIf` 实参，返回 (前缀, 条件, then, else, 后缀)。
+-- | 找第一个**控制流** `IrIf` 实参，返回 (前缀, 条件, then, else, 后缀)。
+--   `if b then 1 else 0` 这类 Bool 值选择不拆：拆成两支会把 `x + (if b then 1 else 0)`
+--   变成嵌套分支，丢掉 native 侧的 `boolSelectModeOf` 直通优化。
 splitIfArgs : List Ir -> Maybe (List Ir, Ir, Ir, Ir, List Ir)
 splitIfArgs [] = Nothing
 splitIfArgs (a :: rest) =
   case a of
-    IrIf c t e => Just ([], c, t, e, rest)
+    IrIf c t e =>
+      case boolSelectModeOf t e of
+        Just _ =>
+          case splitIfArgs rest of
+            Just (pre, c2, t2, e2, post) => Just (a :: pre, c2, t2, e2, post)
+            Nothing => Nothing
+        Nothing => Just ([], c, t, e, rest)
     _ =>
       case splitIfArgs rest of
         Just (pre, c, t, e, post) => Just (a :: pre, c, t, e, post)

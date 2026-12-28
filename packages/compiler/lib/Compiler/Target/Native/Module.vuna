@@ -32,6 +32,7 @@ import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Codec
 import Compiler.Ir.Sym
+import Compiler.Ir.BoolSelect
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.PassTable
 import Compiler.Ir.Analysis
@@ -2699,22 +2700,7 @@ genExpr fuel st ir = genExprAt fuel st False ir
 -- ---------------------------------------------------------------
 -- Bool 槽的选择
 -- ---------------------------------------------------------------
--- | `if b then 1 else 0` / `if b then 0 else 1` 里的 Bool 选择。native 的 Bool 就是
---   0/1，所以前者直接复用值，后者只翻转最低位——都不需要分支。
-export data BoolSelect(..) : Type where
-  BoolAsIs : BoolSelect
-  BoolInvert : BoolSelect
-  -- | `if b then a else a+1`：结果 = a + (1 - b)，两条指令。
-  BoolStep : Int -> BoolSelect
-
-export boolSelectModeOf : Ir -> Ir -> Maybe BoolSelect
-boolSelectModeOf (IrInt 1) (IrInt 0) = Just BoolAsIs
-boolSelectModeOf (IrBool True) (IrBool False) = Just BoolAsIs
-boolSelectModeOf (IrInt 0) (IrInt 1) = Just BoolInvert
-boolSelectModeOf (IrBool False) (IrBool True) = Just BoolInvert
-boolSelectModeOf (IrInt a) (IrInt b) = if b == a + 1 then Just (BoolStep a) else Nothing
-boolSelectModeOf _ _ = Nothing
-
+-- `BoolSelect` 与 `boolSelectModeOf` 由 `Compiler.Ir.BoolSelect` 单点维护。
 boolSelectInstrs : BoolSelect -> Reg -> List Instr
 boolSelectInstrs BoolAsIs _ = []
 boolSelectInstrs BoolInvert r = [(IOp (IBinReg "xor" r (OpImm 1)))]
