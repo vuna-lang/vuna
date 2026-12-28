@@ -620,7 +620,7 @@ inlineWrappers ln fuel defs =
 -- ---------------------------------------------------------------
 -- | 降级判定的可见结果：整组能否降级、残留协议的定义名与首个不支持原因，以及
 --   direct / residual 两组定义的划分与计数。`ldResult` 为 `Nothing` 时调用方在
---   编译期报告不支持，不再回退其他执行机器。
+--   编译期报告不支持，不存在其他执行路径。
 export record DirectLowerDetail(..) where
   dlResult : Maybe (List IrDef)
   dlResidualDefs : List String

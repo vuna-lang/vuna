@@ -10,7 +10,7 @@ static volatile int64_t tick_value = 1;
 /* handle { Tick n k -> k n }：把 n 原样 resume 回去。 */
 static int64_t tick_handler(void) { return tick_value; }
 
-/* sum 0 = perform (Tick 1)；sum (Succ m) = do y <- sum m; pure (y + 1)。
+/* sum 0 = tock 1；sum (Succ m) = let y = sum m in y + 1。
  * 续延恢复交回的 y 落在栈槽里，每层必须真实保存一次，避免编译器把整段
  * 非尾递归折成闭式。 */
 static int64_t sum(int64_t n) {

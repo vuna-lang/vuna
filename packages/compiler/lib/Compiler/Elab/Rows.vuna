@@ -34,7 +34,7 @@ unitCtorValueIn : LangNames -> Value
 unitCtorValueIn ln = VCon (unitCtorName ln) []
 
 -- | 零参箭头 `() ->{row} result` 的 (row, result)。它和普通效应箭头使用同一个
--- TPi 表示（域为 Unit，row 在 Pi 的行槽里），不再有独立的 Action 类型构造子。
+-- TPi 表示（域为 Unit，row 在 Pi 的行槽里），没有独立的 Action 类型构造子。
 export zeroArgArrowParts : LangNames -> Value -> Maybe (Value, Value)
 zeroArgArrowParts ln (VPi@{ implicit = False, row, dom, clo, .. }) =
   if isUnitTypeValueIn ln dom then

@@ -462,7 +462,7 @@ elabInstanceSig classes globals allDecls ec0 sp headExpr ctxE =
 --   ② 其余 tele 变量先绑一只 kind 元变量，实参精化时由构造子的参数 kind 解出
 --      （`instance Foo e (Cons e r)` 的 `r` 从 `Cons` 第二个参数解成 `Row`）；
 --   ③ 仍解不出（元变量自由 / 解里含自由变量）⇒ 回退「应用次数」启发式，
---      单参数 class（Functor/Monad/Eq/Ord/MonadIO）走这条。
+--      单参数 class（Functor/Monad/Eq/Ord）走这条。
 elabInstanceConstrained : List DtClass -> List (String, Term) -> List (Decl, Span) -> Ec -> Span -> DtClass -> List Expr -> List (String, List Expr) -> Check (InstSigInfo, Ec)
 elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
   let

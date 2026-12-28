@@ -474,9 +474,9 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- ---------------------------------------------------------------
 -- 效果协议：库层效应编码的 canonical 身份
 -- ---------------------------------------------------------------
--- 通用效应系统把行 / 行删除编码在 `base` 的数据里；编译器按**这些全名**识别该编码
--- （不是内建：base 是唯一真源，名字集中在此处，不再散落）。
--- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`）。
+-- 通用效应系统把行 / 行删除编码在 `Prelude` 的数据里；编译器按**这些全名**识别该编码
+-- （不是内建：库层是唯一真源，名字集中在此处，不再散落）。
+-- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是内部行标签）。
 -- | 效应行族 `Prelude.Row`（Type-1 数据）。
 export effRowFamilyName : LangNames -> String
 effRowFamilyName ln = protocolItemName ln LiActionRowFamilyName
@@ -503,12 +503,13 @@ effRowRestrictName _ = rowRestrictHiddenName
 export effRowExtendName : LangNames -> String
 effRowExtendName _ = rowExtendHiddenName
 
--- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
+-- | 行标签类型：兼容契约主名 `Prelude.EffLabel`，缺失时解析到 Loader 注入的
+-- `Prelude.Vuna__row__label`（kind `(Type -> Type) -> Type`）。
 export effLabelName : LangNames -> String
 effLabelName ln = protocolItemName ln LiActionLabelName
 
 -- | 编译器生成行标签时使用的内部引用标记；Resolver 按当前 LangNames 解析到
--- 真实行标签类型（源码 EffLabel 或编译器注入的 `Prelude.Vuna__row__label`）。
+-- 真实行标签类型（当前为 Loader 注入的 `Prelude.Vuna__row__label`）。
 export internalRowLabelRef : String
 internalRowLabelRef = "@vuna@row@label"
 

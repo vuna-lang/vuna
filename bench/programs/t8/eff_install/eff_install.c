@@ -21,7 +21,7 @@ static int64_t once(void) {
   return 0;
 }
 
-/* loop 0 = pure 0；loop (Succ m) = do x <- once; y <- loop m; pure (x + y)。 */
+/* loop 0 = \_ => 0；loop (Succ m) = \_ => let x = once (); y = loop m () in x + y。 */
 static int64_t loop(int64_t n) {
   int64_t acc = 0;
   while (n > 0) {

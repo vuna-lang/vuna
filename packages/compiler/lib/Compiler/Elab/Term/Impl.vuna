@@ -2114,8 +2114,7 @@ isRowTypeTerm ec ty =
     VNeutral (NGlobal fam _) => fam == effRowFamilyName (ecLangOf ec)
     _ => False
 
--- | 行 cons 的实参：显式写的 `EffLabel f` / `EffTagged f tag` / `Field` 原样使用，
--- 其余裸标签包成 `EffLabel`。
+-- | 行 cons 的实参：显式写出的内部行标签或 `Field` 原样使用，其余裸标签包成内部行标签。
 rowConsArgs : Ec -> Expr -> Expr -> Span -> List Expr
 rowConsArgs ec e t sp = [rowConsEntry ec e sp, t]
 

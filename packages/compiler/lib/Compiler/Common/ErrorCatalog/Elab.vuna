@@ -141,7 +141,7 @@ export data TcError(..) : Nat -> Type where
   MainArity : String -> TcError 1
   -- 入口 `main` 的形状既不是零参动作 / 值，也不是单参数 `Unit` 函数。
   MainEntryUnsupported : String -> TcError 1
-  -- `perform` 找不到 op 族（`<Op> : params… -> Type -> Type`）。
+  -- handler 子句 / 操作找不到所属 effect（effect 结果族未声明）。
   EffResFamilyMissing : String -> TcError 1
   -- `effect` 声明里 v1 不支持的形式（`ctl` 操作、类型参数）。
   EffectDeclUnsupported : String -> TcError 1
