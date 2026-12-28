@@ -6335,6 +6335,9 @@ export record InitNeeds(..) where
   inShadow : Bool
   inScratch : Bool
   inClock : Bool
+  -- | 可达代码用作用域 region（进入 / 分配 / 复位）：GC 诊断探针要覆盖它，
+  --   否则纯 region 程序读不到 region 生命周期读数。
+  inRegion : Bool
 
 -- | 操作数里的标签引用（`[rip + label]`）。
 operandLabelRefs : Operand -> List String
@@ -6559,6 +6562,7 @@ initNeedsWith facts live =
     (anyFacts (\x => anyMem [nativeRtLabel "shadow_overflow"] (ffRefsOf x)) liveFacts)
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
+    (anyInSet liveSet [nativeRtLabel "st_region_enter", nativeRtLabel "st_region_alloc", nativeRtLabel "st_region_leave"])
 
 funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)
@@ -6649,7 +6653,7 @@ startFunc ln show mainName mainUnit cafs needs =
           (IOp (ILabel (rawLabel ".Lstart_keep_stack")))
         ]) : List Instr)
     initMemGc =
-      ((if not needs.inHeap then
+      ((if not (needs.inHeap || needs.inRegion) then
         []
       else
         [ICall (nativeRtLabel "init_mem"), ICall (nativeRtLabel "init_gc")]) : List Instr)
@@ -6678,8 +6682,8 @@ startFunc ln show mainName mainUnit cafs needs =
         [ICall (nativeRtLabel "init_runtime_state")]
         (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_io_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
-    gcProbeStartInstrs = ((if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []) : List Instr)
-    gcProbeEndInstrs = ((if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []) : List Instr)
+    gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtLabel "gc_probe_start")] else []) : List Instr)
+    gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtLabel "gc_probe_end")] else []) : List Instr)
     allocFastSetup = ((if needs.inHeap then allocFastSetupInstrs else []) : List Instr)
     callMain =
       append
