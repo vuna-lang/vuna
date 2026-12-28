@@ -445,6 +445,39 @@ natSuccFn =
 -- ---------------------------------------------------------------
 -- 字符串：堆分配与基本操作
 -- ---------------------------------------------------------------
+-- | 小串复制循环（`rdi` 目的、`rsi` 源、`rcx` 字节数；只改 rdi/rsi/rcx/r8）。
+--   短串上 `rep movsb` 的启动开销明显，按 8 字节字 + 字节尾循环更快。
+export copyBytesInstrs : String -> List Instr
+copyBytesInstrs tag =
+  let
+    loop = rawLabel (".Lrt_" ++ tag ++ "_loop")
+    tail = rawLabel (".Lrt_" ++ tag ++ "_tail")
+    byte = rawLabel (".Lrt_" ++ tag ++ "_byte")
+    done = rawLabel (".Lrt_" ++ tag ++ "_done")
+  in
+    [
+      (IOp (ILabel loop)),
+      (IOp (ICmp (OpReg Rcx) (OpImm 8))),
+      (IOp (IJcc "jb" tail)),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRsi 0)))),
+      (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg R8))),
+      (IOp (IBinReg "add" Rsi (OpImm 8))),
+      (IOp (IBinReg "add" Rdi (OpImm 8))),
+      (IOp (IBinReg "sub" Rcx (OpImm 8))),
+      (IOp (IJmp loop)),
+      (IOp (ILabel tail)),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc "jz" done)),
+      (IOp (ILabel byte)),
+      (IOp (IMovzx R8 (OpMem (PtrRef PRsi 0)))),
+      (IOp (IMovByteRegOp (OpMem (PtrRef PRdi 0)) R8)),
+      (IOp (IBinReg "add" Rsi (OpImm 1))),
+      (IOp (IBinReg "add" Rdi (OpImm 1))),
+      (IOp (IBinReg "sub" Rcx (OpImm 1))),
+      (IOp (IJcc "jnz" byte)),
+      (IOp (ILabel done))
+    ]
+
 -- | `rdi` = 字符串**数据字节数**（不含长度头），返回 `rax` = 新对象起始地址。
 --   分配 = 数据 + 8 字节头；payload 是字节，标记时不扫。
 strAllocFn : NativeFunc
@@ -457,7 +490,10 @@ strAllocFn =
       (IOp (IMov (OpReg Rax) (OpRip allocRegionFlagLabel))),
       (IOp (ITest Rax Rax)),
       (IOp (IJcc "jnz" (rawLabel ".Lrt_str_alloc_region"))),
-      ICall (nativeRtLabel "alloc_leaf"),
+      ICall (nativeRtLabel "alloc_fast"),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRax (0 - 8))))),
+      (IOp (IBinReg "or" R11 (OpImm nativeLeafFlag))),
+      (IOp (IMov (OpMem (PtrRef PRax (0 - 8))) (OpReg R11))),
       (IOp IRet),
       (IOp (ILabel (rawLabel ".Lrt_str_alloc_region"))),
       ICall (nativeRtLabel "st_region_alloc"),
@@ -474,7 +510,9 @@ strConcatFn =
   rtFunc
     "str_concat"
     32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (IBin "add" (OpMem (PtrRef PRsi 0)))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rax))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8))))), (IOp IRepMovsb), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8))))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]
+    (append
+      [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (IBin "add" (OpMem (PtrRef PRsi 0)))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rax))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8)))))]
+      (append (copyBytesInstrs "sc1") (append [(IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi (0 - 8)))))] (append (copyBytesInstrs "sc2") [(IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]))))
 
 -- | `==`：rdi/rsi = 两个字符串 -> rax = 0/1。
 -- | 逐字节相等（`rdi`/`rsi` = 数据起点、`rcx` = 字节数）→ rax = 0/1。
@@ -527,12 +565,74 @@ strCompareFnOf name cond =
     [ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (ISetcc cond Rax)), (IOp IMovzxAl), (IOp IRet)]
 
 -- | `strFromInt`：rdi = Int -> rax = 十进制字符串（含负号）。
+--   用无符号乘法 magic 做 /10：`q = high(x * ceil2^64/10) >> 3`，替代逐位硬件 `div`。
 strFromIntFn : NativeFunc
 strFromIntFn =
   rtFunc
     "str_from_int"
     32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IMov (OpReg R9) (OpImm 0))), (IOp (ITest Rax Rax)), (IOp (IJcc "jns" (rawLabel ".Lrt_fi_pos"))), (IOp (INeg Rax)), (IOp (IMov (OpReg R9) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_fi_pos"))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpReg R10) (OpImm 10))), (IOp (ILabel (rawLabel ".Lrt_fi_count"))), (IOp (ICmp (OpReg Rax) (OpReg R10))), (IOp (IJcc "jb" (rawLabel ".Lrt_fi_count_done"))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IDivUnsigned R10)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_fi_count"))), (IOp (ILabel (rawLabel ".Lrt_fi_count_done"))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (ITest R9 R9)), (IOp (IJcc "jz" (rawLabel ".Lrt_fi_len_ok"))), (IOp (IBin "add" (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_fi_len_ok"))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (ILeaMem Rdi R11 8)), (IOp (IBinReg "add" Rdi (OpMem (rawSlot 2)))), (IOp (IMov (OpReg R10) (OpImm 10))), (IOp (ILabel (rawLabel ".Lrt_fi_fill"))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IDivUnsigned R10)), (IOp (IBinReg "sub" Rdi (OpImm 1))), (IOp (IBinReg "add" Rdx (OpImm 48))), (IOp (IMovByteRegOp (OpMem (PtrRef PRdi 0)) Rdx)), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jne" (rawLabel ".Lrt_fi_fill"))), (IOp (ITest R9 R9)), (IOp (IJcc "jz" (rawLabel ".Lrt_fi_done"))), (IOp (IBinReg "sub" Rdi (OpImm 1))), (IOp (IMovByteOp (OpMem (PtrRef PRdi 0)) 45)), (IOp (ILabel (rawLabel ".Lrt_fi_done"))), (IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]
+    [
+      (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))),
+      (IOp (IMov (OpReg Rax) (OpReg Rdi))),
+      (IOp (IMov (OpReg R9) (OpImm 0))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc "jns" (rawLabel ".Lrt_fi_pos"))),
+      (IOp (INeg Rax)),
+      (IOp (IMov (OpReg R9) (OpImm 1))),
+      (IOp (ILabel (rawLabel ".Lrt_fi_pos"))),
+      (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))),
+      (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rcx) (OpImm 1))),
+      (IOp (IMov (OpReg R9) (OpImm (0 - 3689348814741910323)))),
+      (IOp (IMov (OpReg R8) (OpReg Rax))),
+      (IOp (ILabel (rawLabel ".Lrt_fi_count"))),
+      (IOp (ICmp (OpReg R8) (OpImm 10))),
+      (IOp (IJcc "jb" (rawLabel ".Lrt_fi_count_done"))),
+      (IOp (IMov (OpReg Rax) (OpReg R8))),
+      (IOp (IMulUnsigned R9)),
+      (IOp (IBinReg "shr" Rdx (OpImm 3))),
+      (IOp (IMov (OpReg R8) (OpReg Rdx))),
+      (IOp (IBinReg "add" Rcx (OpImm 1))),
+      (IOp (IJmp (rawLabel ".Lrt_fi_count"))),
+      (IOp (ILabel (rawLabel ".Lrt_fi_count_done"))),
+      (IOp (IMov (OpReg Rax) (OpReg Rcx))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Lrt_fi_len_ok"))),
+      (IOp (IBin "add" (OpImm 1))),
+      (IOp (ILabel (rawLabel ".Lrt_fi_len_ok"))),
+      (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      ICall (nativeRtLabel "str_alloc"),
+      (IOp (IMov (OpReg R11) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rdx))),
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot 1)))),
+      (IOp (ILeaMem Rdi R11 8)),
+      (IOp (IBinReg "add" Rdi (OpMem (rawSlot 2)))),
+      (IOp (IMov (OpReg R9) (OpImm (0 - 3689348814741910323)))),
+      (IOp (ILabel (rawLabel ".Lrt_fi_fill"))),
+      (IOp (IMov (OpReg R8) (OpReg Rax))),
+      (IOp (IMulUnsigned R9)),
+      (IOp (IBinReg "shr" Rdx (OpImm 3))),
+      (IOp (IMov (OpReg R10) (OpReg Rdx))),
+      (IOp (IBinReg "imul" R10 (OpImm 10))),
+      (IOp (IBinReg "sub" R8 (OpReg R10))),
+      (IOp (IBinReg "add" R8 (OpImm 48))),
+      (IOp (IBinReg "sub" Rdi (OpImm 1))),
+      (IOp (IMovByteRegOp (OpMem (PtrRef PRdi 0)) R8)),
+      (IOp (IMov (OpReg Rax) (OpReg Rdx))),
+      (IOp (ICmp (OpReg Rax) (OpImm 0))),
+      (IOp (IJcc "jne" (rawLabel ".Lrt_fi_fill"))),
+      (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Lrt_fi_done"))),
+      (IOp (IBinReg "sub" Rdi (OpImm 1))),
+      (IOp (IMovByteOp (OpMem (PtrRef PRdi 0)) 45)),
+      (IOp (ILabel (rawLabel ".Lrt_fi_done"))),
+      (IOp (IMov (OpReg Rax) (OpReg R11))),
+      (IOp IRet)
+    ]
 
 -- | `strAt`：rdi = 字符串、rsi = 下标 -> rax = 字节值，越界 -1（与 `dtp_strAt` 一致）。
 strAtFn : NativeFunc
@@ -548,7 +648,9 @@ strSubstringFn =
   rtFunc
     "str_substring"
     32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jge" (rawLabel ".Lrt_ssub_st_hi"))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_ssub_st_hi"))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (IJcc "jle" (rawLabel ".Lrt_ssub_st_ok"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (ILabel (rawLabel ".Lrt_ssub_st_ok"))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jge" (rawLabel ".Lrt_ssub_ln_hi"))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_ssub_ln_hi"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IBinReg "sub" Rcx (OpMem (rawSlot 2)))), (IOp (ICmp (OpReg Rax) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_ssub_ln_ok"))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_ssub_ln_ok"))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 3)))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rdx))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IBinReg "add" Rsi (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 3)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]
+    (append
+      [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jge" (rawLabel ".Lrt_ssub_st_hi"))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_ssub_st_hi"))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (IJcc "jle" (rawLabel ".Lrt_ssub_st_ok"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (ILabel (rawLabel ".Lrt_ssub_st_ok"))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jge" (rawLabel ".Lrt_ssub_ln_hi"))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_ssub_ln_hi"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IBinReg "sub" Rcx (OpMem (rawSlot 2)))), (IOp (ICmp (OpReg Rax) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_ssub_ln_ok"))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_ssub_ln_ok"))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 3)))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpReg Rdx))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" Rsi (OpImm 8))), (IOp (IBinReg "add" Rsi (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 3))))]
+      (append (copyBytesInstrs "ssub") [(IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]))
 
 -- | `strHash`：`h = h * 131 + c` 的 64-bit 多项式。四字节一组按
 --   `h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3` 推进，尾字节走单字节循环。

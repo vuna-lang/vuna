@@ -352,6 +352,8 @@ export data Op(..) : Type where
   IDivUnsigned : Reg -> Op
   -- | `imul reg`（单操作数：`rdx:rax <- rax * reg`，有符号高半）。
   IMulSigned : Reg -> Op
+  -- | `mul reg`（单操作数：`rdx:rax <- rax * reg`，无符号高半）。
+  IMulUnsigned : Reg -> Op
   -- | `rep movsb`（rdi=目的、rsi=源、rcx=字节数）。
   IRepMovsb : Op
   -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
@@ -461,6 +463,7 @@ opWrittenRegs (IXmmToReg d _) = [d]
 opWrittenRegs (IXmmToInt d _) = [d]
 opWrittenRegs ISyscall = nativeCallerSavedRegs
 opWrittenRegs (IMulSigned _) = [Rax, Rdx]
+opWrittenRegs (IMulUnsigned _) = [Rax, Rdx]
 opWrittenRegs (IDiv _) = [Rax, Rdx]
 opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
 opWrittenRegs ICqo = [Rdx]

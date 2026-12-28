@@ -236,6 +236,7 @@ replaceInstrReg s src ((IOp (IMovByteRegOp o x))) =
 replaceInstrReg s src ((IOp (IDiv x))) = (IOp (IDiv (replaceReg s src x)))
 replaceInstrReg s src ((IOp (IDivUnsigned x))) = (IOp (IDivUnsigned (replaceReg s src x)))
 replaceInstrReg s src ((IOp (IMulSigned x))) = (IOp (IMulSigned (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IMulUnsigned x))) = (IOp (IMulUnsigned (replaceReg s src x)))
 replaceInstrReg _ _ i = i
 
 scratchFreeAfter : Reg -> List Instr -> Bool
@@ -674,6 +675,7 @@ cacheWrittenRegs (ICall _) = callerSavedRegs
 cacheWrittenRegs (ICallReg _) = callerSavedRegs
 cacheWrittenRegs (IOp ISyscall) = callerSavedRegs
 cacheWrittenRegs ((IOp (IMulSigned _))) = [Rax, Rdx]
+cacheWrittenRegs ((IOp (IMulUnsigned _))) = [Rax, Rdx]
 cacheWrittenRegs ((IOp (IDiv _))) = [Rax, Rdx]
 cacheWrittenRegs ((IOp (IDivUnsigned _))) = [Rax, Rdx]
 cacheWrittenRegs (IOp ICqo) = [Rdx]
