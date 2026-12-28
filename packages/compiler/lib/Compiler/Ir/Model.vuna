@@ -251,6 +251,8 @@ export data IrAllocFallbackReason(..) : Type where
   IrGcUnsupportedShape : IrAllocFallbackReason
   IrGcMissingSummary : IrAllocFallbackReason
   IrGcSummaryMismatch : IrAllocFallbackReason
+  -- | 运行时原语自身会在 GC 堆分配，但当前没有作用域放置协议；保留显式回退而不是隐藏。
+  IrGcRuntimePrimitive : IrAllocFallbackReason
 
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
@@ -272,7 +274,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 3
+allocSummaryVersion = 4
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
 -- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
@@ -295,6 +297,8 @@ export data IrAllocClass(..) : Type where
   IrAllocClassClosureEnv : IrAllocClass
   IrAllocClassRuntimeString : IrAllocClass
   IrAllocClassRuntimeArray : IrAllocClass
+  -- | 其他会触发运行时分配的原语（浮点装箱、可变/借用边界物化、宿主结果、效应句柄等）。
+  IrAllocClassRuntimePrimitive : IrAllocClass
 
 export record IrAllocFunctionSummary(..) where
   iafsName : String
@@ -325,8 +329,9 @@ export data Ir(..) : Type where
   -- （已按 keep 形状对齐、不可命名字段已 cast）。record 构造也走这里：
   -- nominal record 与显式 Struct 都使用规范 Struct 布局族，槽位顺序由族声明给出。
   IrCtor : @{ family : String, ctor : String, tys : Maybe (List IrTy), args : List Ir } -> Ir
-  -- | 已规划分配点：显式放置事实 + 分配表达式（当前为构造子）。规划后普通
-  --   record/data/list 构造子分配都由此节点承载，native 只按事实生成。
+  -- | 已规划分配点：显式放置事实 + 分配表达式（构造子 / record 更新 / 闭包环境 /
+  --   运行时分配）。规划后所有已识别分配点都由此节点承载（栈分配标记除外），
+  --   native 只按事实生成。
   IrAllocPlaced : IrAllocPlace -> Ir -> Ir
   -- | record 投影：base、族名、字段源码名、结果运行时类型（可选）。
   IrProj : @{ base : Ir, family : String, field : String, resTy : Maybe IrTy } -> Ir

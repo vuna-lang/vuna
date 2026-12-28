@@ -4,7 +4,8 @@
 
 - `vuna`：唯一入口（单二进制）。命令：
   - 编译器：`elab`（精化 / 检查，写接口缓存）/ `build`（复用精化缓存，lower + codegen +
-    链接；`--emit-only` 只产后端文件与 `build.sh`）/ `version` / `help`
+    链接；`--emit-only` 只产后端文件与 `build.sh`；`--alloc-report` 只输出规划后的分配点 /
+    放置 / GC 回退原因审计报告）/ `version` / `help`
   - 测试：`test`
   - 命令与 flag 以 `vuna help` 与用法文本为准。
 - 环境变量：编译器与 native 运行时的键只在 `Compiler.Common.EnvVar` 闭合登记，工具 / 测试协议键
@@ -61,5 +62,6 @@ bug 修复验证或类型保证落地前的快速修复；写入时必须在 `ca
 
 ## 性能
 
-`bench/` 保留为手动基准，不参与门禁；基准用法与读数口径见 [bench/README.md](../bench/README.md)，
+`bench/` 运行器保留为手动基准，不参与门禁；基准用法与读数口径见 [bench/README.md](../bench/README.md)，
+其中 t5 长期循环夹具经 `scripts/ci/check-alloc.sh` 接入阶段检查的零 GC / 静态回退门禁。
 发布后的性能基线流程见 [process.md](process.md)。`nix build .#src-vuna` 构建当前源码的 `vuna`。

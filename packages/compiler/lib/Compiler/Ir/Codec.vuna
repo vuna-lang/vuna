@@ -93,6 +93,7 @@ data IrAllocFallbackTag : Type where
   IrAllocGcTagUnsupported : IrAllocFallbackTag
   IrAllocGcTagMissingSummary : IrAllocFallbackTag
   IrAllocGcTagSummaryMismatch : IrAllocFallbackTag
+  IrAllocGcTagRuntimePrimitive : IrAllocFallbackTag
 deriving (Eq, Enumerate)
 
 irAllocFallbackTags : List IrAllocFallbackTag
@@ -129,6 +130,7 @@ data IrAllocClassTag : Type where
   IrAllocClassTagClosureEnv : IrAllocClassTag
   IrAllocClassTagRuntimeString : IrAllocClassTag
   IrAllocClassTagRuntimeArray : IrAllocClassTag
+  IrAllocClassTagRuntimePrimitive : IrAllocClassTag
 deriving (Eq, Enumerate)
 
 irAllocClassTags : List IrAllocClassTag
@@ -555,6 +557,7 @@ encAllocFallback fuel reason acc =
       IrGcUnsupportedShape => B.encTagAt irAllocFallbackTags IrAllocGcTagUnsupported acc
       IrGcMissingSummary => B.encTagAt irAllocFallbackTags IrAllocGcTagMissingSummary acc
       IrGcSummaryMismatch => B.encTagAt irAllocFallbackTags IrAllocGcTagSummaryMismatch acc
+      IrGcRuntimePrimitive => B.encTagAt irAllocFallbackTags IrAllocGcTagRuntimePrimitive acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -659,6 +662,7 @@ decAllocFallbackTag IrAllocGcTagUnknown _ c = Just (IrGcUnknownCallee, c)
 decAllocFallbackTag IrAllocGcTagUnsupported _ c = Just (IrGcUnsupportedShape, c)
 decAllocFallbackTag IrAllocGcTagMissingSummary _ c = Just (IrGcMissingSummary, c)
 decAllocFallbackTag IrAllocGcTagSummaryMismatch _ c = Just (IrGcSummaryMismatch, c)
+decAllocFallbackTag IrAllocGcTagRuntimePrimitive _ c = Just (IrGcRuntimePrimitive, c)
 
 -- ---------------------------------------------------------------
 -- 函数级 region / 分配摘要（接口哈希 / codec）
@@ -719,6 +723,7 @@ encAllocClass fuel cls acc =
       IrAllocClassClosureEnv => B.encTagAt irAllocClassTags IrAllocClassTagClosureEnv acc
       IrAllocClassRuntimeString => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeString acc
       IrAllocClassRuntimeArray => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeArray acc
+      IrAllocClassRuntimePrimitive => B.encTagAt irAllocClassTags IrAllocClassTagRuntimePrimitive acc
 
 decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
 decAllocClass fuel c =
@@ -733,7 +738,8 @@ decAllocClass fuel c =
             IrAllocClassTagConstructor => Just (IrAllocClassConstructor, c1)
             IrAllocClassTagClosureEnv => Just (IrAllocClassClosureEnv, c1)
             IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1)
-            IrAllocClassTagRuntimeArray => Just (IrAllocClassRuntimeArray, c1))
+            IrAllocClassTagRuntimeArray => Just (IrAllocClassRuntimeArray, c1)
+            IrAllocClassTagRuntimePrimitive => Just (IrAllocClassRuntimePrimitive, c1))
 
 encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
 encAllocFunctionSummary fuel s acc =

@@ -19,7 +19,10 @@ scripts/gate.sh pr
 scripts/release/bootstrap.sh bootstrap
 ```
 
-- 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
+- 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。阶段检查同时跑
+  零 GC 长期循环夹具门禁（`scripts/ci/check-alloc.sh`）：夹具路径静态 `GcFallback` 为 0
+  （编译器带分配报告入口时）与稳态 0 GC 分配 / 0 回收；旧锚点兼容分支见
+  [TODO.md](../TODO.md)。
 - 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物
   由 release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。

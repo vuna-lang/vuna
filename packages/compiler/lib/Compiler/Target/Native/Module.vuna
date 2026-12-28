@@ -3744,10 +3744,12 @@ genTmcResult fuel st ctx ir =
       IrCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrNatCase@{ .. } => genExprCore (fuel - 1) st True ir
       IrCtor@{ family, ctor, args, .. } => genTmcCtor (fuel - 1) st ctx family ctor args
-      IrAllocPlaced place (IrLam bs spec body) => genPlacedAlloc (fuel - 1) st place (IrLam bs spec body)
+      IrAllocPlaced place (IrLam bs spec body) => genPlacedAlloc (fuel - 1) st False place (IrLam bs spec body)
+      IrAllocPlaced place inner@(IrRecUpd@{ .. }) =>
+        genPlacedAlloc (fuel - 1) st False place inner
       IrAllocPlaced place inner =>
         if Alloc.irRuntimeAllocOp inner then
-          genPlacedAlloc (fuel - 1) st place inner
+          genPlacedAlloc (fuel - 1) st False place inner
         else
           genTmcResult (fuel - 1) st ctx inner
       IrApp _ _ _ =>
@@ -4073,7 +4075,7 @@ genExprCore fuel st isTail ir =
                             )
                       )
       IrCtor@{ family, ctor, args, .. } => genCtor (fuel - 1) st (IrAllocGcFallback IrGcUnsupportedShape) family ctor args
-      IrAllocPlaced place inner => genPlacedAlloc (fuel - 1) st place inner
+      IrAllocPlaced place inner => genPlacedAlloc (fuel - 1) st isTail place inner
       IrProj@{ base, family, field, .. } => genProj (fuel - 1) st base family field
       IrRecUpd@{ base, family, fields, .. } => genRecUpd (fuel - 1) st base family fields
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
@@ -4690,13 +4692,15 @@ tailZero slots payload =
 -- | 分配 `slots` 个 8 字节槽的对象；返回 (分配指令, 对象槽)。
 --   16 / 32 字节类走共享的专用叶子（`alloc16` / `alloc32`）：检查、空闲链与 bump
 --   只发射一次；其余尺寸类仍直接 `alloc_fast`（再落回 `alloc`）。
-genPlacedAlloc : Int -> FGen -> IrAllocPlace -> Ir -> NRes (List Instr, FGen)
-genPlacedAlloc fuel st place inner =
+genPlacedAlloc : Int -> FGen -> Bool -> IrAllocPlace -> Ir -> NRes (List Instr, FGen)
+genPlacedAlloc fuel st isTail place inner =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case inner of
       IrCtor@{ family, ctor, args, .. } => genCtor fuel st place family ctor args
+      IrRecUpd@{ base = base, family = fam, fields = fields, .. } =>
+        genRecUpdWithPlace fuel st place base fam fields
       IrLam bs _ body => genLamValue fuel st False (Just place) bs body
       IrConcatMany parts =>
         case place of
@@ -4704,13 +4708,17 @@ genPlacedAlloc fuel st place inner =
           IrAllocStack => internal "string concatenation allocation cannot use stack placement"
           _ => genConcatManyWithFlag fuel st parts
       IrRt sym =>
-        if Alloc.irRuntimeAllocSym sym then
+        if Alloc.irScopedRuntimeAllocSym sym then
           genPlacedRtAlloc fuel st place sym []
+        else if Alloc.irRuntimePrimitiveAllocSym sym then
+          genPlacedPrimitiveFallback fuel st isTail place inner
         else
           internal "planned runtime allocation does not wrap an allocating runtime symbol"
       IrRtApp sym args =>
-        if Alloc.irRuntimeAllocSym sym then
+        if Alloc.irScopedRuntimeAllocSym sym then
           genPlacedRtAlloc fuel st place sym args
+        else if Alloc.irRuntimePrimitiveAllocSym sym then
+          genPlacedPrimitiveFallback fuel st isTail place inner
         else
           internal "planned runtime allocation does not wrap an allocating runtime symbol"
       IrApp _ _ _ =>
@@ -4718,12 +4726,22 @@ genPlacedAlloc fuel st place inner =
           (head, args) =>
             case head of
               IrRt sym =>
-                if Alloc.irRuntimeAllocSym sym then
+                if Alloc.irScopedRuntimeAllocSym sym then
                   genPlacedRtAlloc fuel st place sym args
+                else if Alloc.irRuntimePrimitiveAllocSym sym then
+                  genPlacedPrimitiveFallback fuel st isTail place inner
                 else
                   internal "planned runtime allocation does not wrap an allocating runtime symbol"
               _ => internal "planned application does not wrap a runtime allocation symbol"
       _ => internal "planned allocation does not wrap an allocating operation"
+
+-- 未接入作用域放置协议的运行时原语仍显式保留 GC 回退；生成行为与原路径一致，
+-- 不改变尾调用与已有内联选择，只在 IR 上留下可审计的事实。
+genPlacedPrimitiveFallback : Int -> FGen -> Bool -> IrAllocPlace -> Ir -> NRes (List Instr, FGen)
+genPlacedPrimitiveFallback fuel st isTail place inner =
+  case place of
+    IrAllocGcFallback IrGcRuntimePrimitive => genExprAt fuel st isTail inner
+    _ => internal "runtime primitive allocation must use explicit runtime-primitive GC fallback"
 
 genPlacedRtAlloc : Int -> FGen -> IrAllocPlace -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
 genPlacedRtAlloc fuel st place sym args =
@@ -4941,23 +4959,27 @@ genProjFinish p idx =
 -- | record 更新：分配新对象；逐字段写（被改字段求新值，其余从旧对象复制）。
 genRecUpd : Int -> FGen -> Ir -> String -> List (String, Ir) -> NRes (List Instr, FGen)
 genRecUpd fuel st base family fields =
+  genRecUpdWithPlace fuel st (IrAllocGcFallback IrGcUnsupportedShape) base family fields
+
+genRecUpdWithPlace : Int -> FGen -> IrAllocPlace -> Ir -> String -> List (String, Ir) -> NRes (List Instr, FGen)
+genRecUpdWithPlace fuel st place base family fields =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case Layout.irDeclOfIndex family st.fgFamIdx of
       Nothing => internal "unknown record family in native codegen: ${family}"
-      Just (IrRecordDecl@{ fields = flds, .. }) => nbind (genExpr (fuel - 1) st base) (\p => genRecUpdStart fuel (firstOf p) (secondOf p) flds fields)
+      Just (IrRecordDecl@{ fields = flds, .. }) => nbind (genExpr (fuel - 1) st base) (\p => genRecUpdStart fuel place (firstOf p) (secondOf p) flds fields)
       _ => internal "family `${family}` is not a record"
 
-genRecUpdStart : Int -> List Instr -> FGen -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
-genRecUpdStart fuel baseInstrs st flds fields =
+genRecUpdStart : Int -> IrAllocPlace -> List Instr -> FGen -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
+genRecUpdStart fuel place baseInstrs st flds fields =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     let
       baseP = freshSlot st
       baseSlot = firstOf baseP
-      (allocIns, obj, st2) = genAlloc (secondOf baseP) (ElemLayout.irBoxedRecordWords (listLengthI flds))
+      (allocIns, obj, st2) = genAllocWithPlace (secondOf baseP) (ElemLayout.irBoxedRecordWords (listLengthI flds)) place
     in nbind (genUpdFields (fuel - 1) st2 baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, allocIns, firstOf q, getLocal obj], secondOf q))
 
 genUpdFields : Int -> FGen -> Slot -> Slot -> Int -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
@@ -6047,7 +6069,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 12"
+    keyVersion = "native-unit-codegen 13"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -7413,6 +7435,18 @@ buildWithLevelCacheDebugSummaries ln level fullChecks salt cached summaries requ
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
+
+-- | 编译侧分配回退审计：复用 native pass 链与规划后校验，停在 `native.alloc.plan`
+--   并输出确定性报告文本（不发射代码、不写缓存）。
+export allocReportWithSummaries : LangNames -> OptLevel -> List (String, IrAllocFunctionSummary) -> List String -> IrProgram -> NativeAllocReport
+allocReportWithSummaries ln level summaries required program =
+  let
+    tyDecls = (irProgUnitOf program).irUnitTyDecls
+  in case prepareNativeProgram ln level False False (Just "native.alloc.plan") summaries required program of
+       NativePreparedRejected err => NativeAllocReportRejected err
+       NativePreparedDump ds => NativeAllocReportOk (Alloc.allocReportText tyDecls ds)
+       NativePreparedReady _ =>
+         NativeAllocReportRejected (NativeInternal "allocation report reached full build preparation")
 
 
 stageDefs : String -> List (PassSpec, List IrDef) -> Maybe (List IrDef)

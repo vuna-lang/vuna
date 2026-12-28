@@ -35,13 +35,20 @@ import Compiler.Target.Native.UnitCache
 import Base.Effect.Process as EffProcess
 
 
--- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
-export compileBackendWithOpts : PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
-compileBackendWithOpts level ctx entry printResult outDir debug =
+record TargetInput where
+  tiLang : LangNames
+  tiCtx : PackageContext
+  tiEntry : String
+  tiProgram : IrProgram
+  tiSummaries : List (String, IrAllocFunctionSummary)
+  tiRequired : List String
+
+-- | 精化 + 共享装配 + Lowering：native 构建与分配报告共用同一条输入路径。
+targetInputWithOpts : PassTable.OptLevel -> PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check TargetInput)
+targetInputWithOpts _level ctx entry =
+  -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
+  -- 也把本次精化结果写回同一份接口缓存。
   let
-    _ = ensureDirPath outDir
-    -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
-    -- 也把本次精化结果写回同一份接口缓存。
     checked = elabTargetChecked ctx (TargetEntry entry)
   in case checked of
       ErrC e => (ErrC e)
@@ -72,7 +79,32 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
                 requiredNames =
                   map irDefName
                     (filter (\d => NameSet.member (irDefUnit d) foreignModules) loweredDefs)
-              in runNativeBackendSummaries lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) summaryList requiredNames printResult outDir debug
+              in OkC (TargetInput lang ctx entry (Evidence.evidenceProgram lang loweredProgram) summaryList requiredNames)
+
+-- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
+export compileBackendWithOpts : PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
+compileBackendWithOpts level ctx entry printResult outDir debug =
+  let
+    _ = ensureDirPath outDir
+  in case targetInputWithOpts level ctx entry of
+      ErrC e => ErrC e
+      OkC ti =>
+        runNativeBackendSummaries ti.tiLang level ti.tiCtx ti.tiEntry ti.tiProgram ti.tiSummaries ti.tiRequired printResult outDir debug
+
+-- | 分配回退审计报告：同一精化 / 装配 / Lowering 路径，停在分配规划后输出文本。
+export allocationReportWithOpts : PassTable.OptLevel -> PackageContext -> String ->{fs, clock, env, EffProcess.process} (Check (String, List Diagnostic))
+allocationReportWithOpts level ctx entry =
+  case targetInputWithOpts level ctx entry of
+    ErrC e => ErrC e
+    OkC ti =>
+      let
+        program0 = normalizeRtLocPathsProgram (nativeLocNorm ti.tiCtx ti.tiEntry) ti.tiProgram
+      in case validateTarget "native" program0.irProgUnit of
+          ErrC e => ErrC e
+          OkC _ =>
+            case NativeModule.allocReportWithSummaries ti.tiLang level ti.tiSummaries ti.tiRequired program0 of
+              NativeModel.NativeAllocReportOk text => OkC (text, [])
+              NativeModel.NativeAllocReportRejected err => ErrC (nativeErrDiag err)
 
 
 allocSummaryName : IrAllocFunctionSummary -> String
