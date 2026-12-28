@@ -121,6 +121,8 @@ export data TcError(..) : Nat -> Type where
   BorrowCallbackShape : String -> String -> TcError 2
   -- Region 是不透明擦除索引类型，不能作运行时值类型（显式值 binder / 结果类型 / 字段）。
   RegionNotValue : TcError 0
+  -- 值的 home region 不 outlive 目标 region（年轻 region 流向老 region / 兄弟 region 混用）。
+  RegionOutlives : String -> String -> TcError 2
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
   UnhandledEffects : String -> TcError 1
   -- `io` 是原语效应，不能被 handler 处理。
@@ -303,6 +305,7 @@ data TcCode : Type where
   TC_BorrowNonDirect : TcCode
   TC_BorrowCallbackShape : TcCode
   TC_RegionNotValue : TcCode
+  TC_RegionOutlives : TcCode
   TC_UnhandledEffects : TcCode
   TC_EffectRowMismatch : TcCode
   TC_StructRowBadEntry : TcCode
@@ -460,6 +463,7 @@ tcCodeOf (BorrowOwnerUsed _) = TC_BorrowOwnerUsed
 tcCodeOf (BorrowNonDirect _) = TC_BorrowNonDirect
 tcCodeOf (BorrowCallbackShape _ _) = TC_BorrowCallbackShape
 tcCodeOf RegionNotValue = TC_RegionNotValue
+tcCodeOf (RegionOutlives _ _) = TC_RegionOutlives
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (EffectRowMismatch _ _) = TC_EffectRowMismatch
 tcCodeOf (StructRowBadEntry _) = TC_StructRowBadEntry
@@ -695,6 +699,8 @@ tcTemplate TC_BorrowCallbackShape =
   "borrow contract <0> callback must be <1>"
 tcTemplate TC_RegionNotValue =
   "Region is an erased index type and cannot be used as a runtime value type (use an implicit index binder such as {s : Region})"
+tcTemplate TC_RegionOutlives =
+  "region <0> does not outlive region <1>: a value from a younger region cannot flow into an older region"
 tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
 tcTemplate TC_EffectRowMismatch =
@@ -814,6 +820,7 @@ tcDesc TC_BorrowOwnerUsed = "借用作用域内不能使用被借用的 owner"
 tcDesc TC_BorrowNonDirect = "Borrow 契约只能饱和直接调用，不能作为函数值、别名或部分应用"
 tcDesc TC_BorrowCallbackShape = "Borrow 契约回调形态不满足契约约束（直接 lambda / 顶层 helper / 更新 lambda）"
 tcDesc TC_RegionNotValue = "Region 是不透明擦除索引类型，不能作运行时值类型（只能作隐式索引 binder / 索引参数）"
+tcDesc TC_RegionOutlives = "值的 home region 不 outlive 目标 region（年轻 region 逃向老 region 或兄弟 region 混用）"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"

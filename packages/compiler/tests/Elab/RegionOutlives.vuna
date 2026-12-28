@@ -1,0 +1,121 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Compiler.Common.LangItem as LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Term
+import Compiler.Elab.Types
+import Compiler.Elab.Region
+
+isRegionItem : LangItem.CoreItem -> Bool
+isRegionItem item =
+  case item of
+    LangItem.LiRegionTypeName => True
+    _ => False
+
+isIntItem : LangItem.CoreItem -> Bool
+isIntItem item =
+  case item of
+    LangItem.LiIntTypeName => True
+    _ => False
+
+resolvedLang : LangItem.LangNames
+resolvedLang =
+  LangItem.langNamesFrom
+    (LangItem.ContractResolvers
+      { crCore = \item =>
+          if isRegionItem item then "Prelude.Region"
+          else if isIntItem item then "Prelude.Int"
+          else "Other",
+        crClass = \_ => "Class",
+        crProtocol = \_ => "Protocol",
+        crBackend = \_ => "Backend",
+        crEffect = \_ => "Effect" })
+
+boxKind : Term
+boxKind =
+  TPi@{
+    name = "s",
+    implicit = False,
+    rig = Rig0,
+    row = emptyRowTermWith resolvedLang,
+    dom = TGlobal "Prelude.Region",
+    cod =
+      TPi@{
+        name = "a",
+        implicit = False,
+        rig = Rig0,
+        row = emptyRowTermWith resolvedLang,
+        dom = TType levelZero,
+        cod = TType levelZero
+      }
+  }
+
+boxData : DtData
+boxData = DtData "Box" [("s", Rig0), ("a", Rig0)] (DtDataVariants []) boxKind [] False
+
+baseEc : Ec
+baseEc = ecAddData (ecEmptyFor resolvedLang) boxData
+
+spanT : Span
+spanT = Span "RegionOutlives.vuna" 1 1 1 1 0 0
+
+intVal : Value
+intVal = VNeutral (NGlobal "Prelude.Int" [])
+
+outerVal : Value
+outerVal = VNeutral (NVar "outer" 0 [])
+
+innerVal : Value
+innerVal = VNeutral (NVar "inner" 1 [])
+
+boxVal : Value -> Value -> Value
+boxVal s a = VNeutral (NGlobal "Box" [(s, Rig0), (a, Rig0)])
+
+codeOf : Check Int -> String
+codeOf c =
+  case c of
+    OkC _ => ""
+    ErrC d => d.diagCode
+
+-- 外层参数 level 0，内层作用域 level 1。
+nestedEc : Ec
+nestedEc =
+  ecPutRegionScopes (ecPutRegionParamLevels baseEc [0]) [1]
+
+childOutlivesOuter : Value
+childOutlivesOuter = boxVal outerVal (boxVal innerVal intVal)
+
+outerOutlivesChild : Value
+outerOutlivesChild = boxVal innerVal (boxVal outerVal intVal)
+
+sameRegion : Value
+sameRegion = boxVal innerVal (boxVal innerVal intVal)
+
+-- 兄弟 region 参数：level 0 与 1 都是参数，彼此不可比较。
+siblingsEc : Ec
+siblingsEc = ecPutRegionParamLevels baseEc [0, 1]
+
+siblingsWithAssumption : Ec
+siblingsWithAssumption = ecAddRegionAssumption siblingsEc (1, 0)
+
+outlivesChecks : Bool
+outlivesChecks =
+  codeOf (validateRegionType nestedEc spanT childOutlivesOuter) == "TC_RegionOutlives"
+    && codeOf (validateRegionType nestedEc spanT outerOutlivesChild) == ""
+    && codeOf (validateRegionType nestedEc spanT sameRegion) == ""
+    && codeOf (validateRegionType siblingsEc spanT childOutlivesOuter) == "TC_RegionOutlives"
+    && codeOf (validateRegionType siblingsWithAssumption spanT childOutlivesOuter) == ""
+
+-- | @name region-outlives-direction
+export case_region_outlives_direction : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_outlives_direction () =
+  TEnv.check
+    (TExpect.expectTrue
+      "region-outlives-direction"
+      outlivesChecks
+      "outlives accepts old-to-new flow, rejects young-to-old and unconstrained sibling regions")

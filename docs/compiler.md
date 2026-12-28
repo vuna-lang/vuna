@@ -131,7 +131,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界；登记逃逸边界夹具（`scoped_escape`）静态
   要求至少一个 `escape:escapes-scope` 且 `copy-sites=0`，动态要求无副本读数且 region 有界
   （允许非零 GC 分配：逃逸值当前由 GC 堆兜底）（默认库顶层 CAF 等其他未覆盖路径仍保留显式
-  回退原因）。  分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
+  回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
   最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
   作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
   下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
@@ -145,6 +145,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，不静默退回
   GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /
   fiber 快照路径。
+- **region outlives 检查**：Elab 维护活跃词法 region 作用域、函数 region 参数与参数类型推出的
+  outlives 假设；表达式检查与推断在期望 / 结果类型上校验嵌套 region 方向（内层值必须 outlive
+  容器 region），违反给稳定诊断 `TC_RegionOutlives`；方向规则与跨函数摘要真源见
+  [architecture.md](architecture.md) 与 [language.md](language.md)。
 - **栈、fiber 与 GC**：native 运行时带单线程 fiber 调度器与 GC。主线程与 fiber 各有一块独立
   可增长栈：启动只映射较小初始容量（主线程默认 1 MiB，fiber 256 KiB，均为 `MAP_NORESERVE` +
   一页 `PROT_NONE` 护栏；`VUNA_NATIVE_STACK_MIB` 只设置主线程初始容量）。函数序言拿

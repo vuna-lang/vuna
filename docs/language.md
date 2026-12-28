@@ -82,7 +82,9 @@
   `newtype STRef (s : Region) (a : Type)`），`effect` 参数也可写显式域（如
   `effect st (s : Region)`）；裸参数等价隐式 `Type` 参数。`Region` 是 Prelude 提供的
   不透明索引类型：无构造子、无运行时值、运行时擦除，与 `Type` 处于同一宇宙但不是同一个
-  类型；`s : Region` 只能作为类型 / effect / 行的索引参数使用，不能当普通类型或构造值。
+  类型；`s : Region` 只能作为类型 / effect / 行的索引参数使用，不能当普通类型或构造值
+  （违反报 `TC_RegionNotValue`）。值的 home region 不 outlive 目标 region（年轻 region 流向
+  老 region，或未建立 outlives 关系的兄弟 region 混用）报 `TC_RegionOutlives`。
 - **透明类型别名**：普通顶层类型层定义即透明别名（如 `Point : Type` +
   `Point = { x : Int, y : Bool }`，参数化如 `PointR : Row -> Type` +
   `PointR r = { x : Int | r }`），按定义性相等完全展开，不产生名义身份或构造子。效应行缩写

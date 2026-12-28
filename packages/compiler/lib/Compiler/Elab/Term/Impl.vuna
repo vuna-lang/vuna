@@ -26,6 +26,7 @@ import Compiler.Elab.MetaSpans
 import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Records
 import Compiler.Elab.Rows
+import Compiler.Elab.Region
 import Compiler.Elab.Sig
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
@@ -1214,12 +1215,24 @@ elabCtorFieldsFuel fuel globals ctx ec name fields sp =
                                         in OkC (wrapped, resTy, ec1)
                              )
 
+inferEFuelRaw : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
+inferEFuelRaw fuel globals ctx ec expr =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    inferEFuelRest fuel globals ctx ec expr
+
 export inferEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
 inferEFuel fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
   else
-    inferEFuelRest fuel globals ctx ec expr
+    Compiler.Common.Check.bind (inferEFuelRaw fuel globals ctx ec expr) (
+        \p =>
+          case p of
+            (term, ty, ec1) =>
+              Compiler.Common.Check.bind (Region.validateRegionType ec1 (exprSpan expr) ty) (\_ => OkC p)
+      )
 
 inferEFuelRest : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
 inferEFuelRest fuel globals ctx ec expr =
@@ -2636,8 +2649,8 @@ directActionFallbackShaped expr diag =
 -- | 简单 comp（裸变量）的行通常已具体；do/内联块的行仍要靠期望类型定。
 --    direct-style 体内期望纯值而动作语法（`handle` / do 块）产出零参闭包时，
 --    接受为动作洞并显式应用到 Unit，交给 Core 后展开提升；普通零参函数值不自动执行。
-export checkEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
-checkEFuel fuel globals ctx ec expr expected =
+checkEFuelRaw : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkEFuelRaw fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else if directRowsNonEmpty ec && isActionSurface expr then
@@ -2662,6 +2675,18 @@ checkEFuel fuel globals ctx ec expr expected =
          ErrC e0 => if directActionFallbackShaped expr e0 then viaAction else ErrC e0
   else
     checkEFuelNormCheck fuel globals ctx ec expr expected
+
+export checkEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkEFuel fuel globals ctx ec expr expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Compiler.Common.Check.bind (checkEFuelRaw fuel globals ctx ec expr expected) (
+        \p =>
+          case p of
+            (term, ec1) =>
+              Compiler.Common.Check.bind (Region.validateRegionType ec1 (exprSpan expr) expected) (\_ => OkC p)
+      )
 
 checkEFuelNormCheck : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuelNormCheck fuel globals ctx ec expr expected =
@@ -4178,6 +4203,10 @@ checkLamFuelGo fuel globals ctx ec names body expected sp =
   else
     checkLamFuelGoPi fuel globals ctx ec names body expected sp
 
+regionLevelIn : Int -> List Int -> Bool
+regionLevelIn _ [] = False
+regionLevelIn lvl (x :: rest) = if lvl == x then True else regionLevelIn lvl rest
+
 checkLamFuelGoPi : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
 checkLamFuelGoPi fuel globals ctx ec [] body expected sp =
   if fuel <= 0 then icFuel "inference" else checkDirectBodyFuel (fuel - 1) globals ctx ec body expected
@@ -4201,10 +4230,17 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               ctx2 = ctxBindValue (ecLangOf ec) pname dom ctx
               expected2 = applyClosure (ecLangOf ec) clo v
               slotRes = lambdaSlotResult (ecLangOf ec) row expected2
-            in Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
+              oldScopes = ecRegionScopesOf ecDir
+              oldAssumptions = ecRegionAssumptionsOf ecDir
+              isScopeRegion = isRegionDomValue (ecLangOf ecDir) dom && not (regionLevelIn lvl (ecRegionParamLevelsOf ecDir))
+              ecBody = if isScopeRegion then ecPutRegionScopes ecDir (lvl :: oldScopes) else ecDir
+            in Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecBody ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
-                    (inner, ec1) => OkC (TLam@{ name = pname, rig, slot = (lamTyOfOrigin LamValue (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) slotRes), span = spanEmpty, body = inner }, ec1)
+                    (inner, ec1) =>
+                      let
+                        ec1b = ecPutRegionAssumptions (ecPutRegionScopes ec1 oldScopes) oldAssumptions
+                      in OkC (TLam@{ name = pname, rig, slot = (lamTyOfOrigin LamValue (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) slotRes), span = spanEmpty, body = inner }, ec1b)
               )
           else
             tcErr0 sp ImplicitParamKind
@@ -4214,11 +4250,13 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             v = freshVarValue pname lvl
             ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
             ecA = recordBinderAt name nameSp ctx2 ecDir
+            oldAssumptions = ecRegionAssumptionsOf ecA
+            ecBody = addRegionTypeAssumptions ecA dom
             expected2 = applyClosure (ecLangOf ec) clo v
             slotRes = lambdaSlotResult (ecLangOf ec) row expected2
           in Compiler.Common.Check.bind (rigForLinearDomain ec sp name rig dom) (
               \lamRig =>
-                Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
+                Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecBody rest body expected2 sp) (
                     \p =>
                       case p of
                         -- lambda 形参与定义参数同一条规则——隐式 binder 恒擦除（隐式实参由
@@ -4231,7 +4269,8 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                             -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝。
                             slot0 = lamTyOfOrigin LamValue (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) slotRes
                             slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
-                          in OkC (TLam@{ name, rig = lamRig, slot, span = nameSp, body = inner2 }, ec1)
+                            ec1b = ecPutRegionAssumptions ec1 oldAssumptions
+                          in OkC (TLam@{ name, rig = lamRig, slot, span = nameSp, body = inner2 }, ec1b)
                   )
             )
       -- case 在推断位置时结果类型先是元变量；分支体是 λ 没有现成 Pi 可查。
