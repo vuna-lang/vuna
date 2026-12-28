@@ -721,7 +721,7 @@ summaryIrProgramOf prog meta =
         Nothing => ""
     lang = prog.dtProgLang
   in Compiler.Common.Check.bind
-    (mkLwEnv lang prog.dtProgDatas prog.dtProgDefs prog.dtProgGlobals "" owners.loDictFams)
+    (mkLowerEnv lang prog.dtProgDatas prog.dtProgDefs prog.dtProgGlobals "" owners.loDictFams)
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
 allocSummaryMapOfProgram : DtProgram -> SplitMeta -> List String -> Check (List (String, IrAllocModuleSummary))

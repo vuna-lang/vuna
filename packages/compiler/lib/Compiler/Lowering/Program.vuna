@@ -22,6 +22,7 @@ import Compiler.Common.ErrorCatalog
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
+import Base.Container.Ref as Ref
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Eval
@@ -2746,10 +2747,7 @@ record MutLoweredValue where
 
 -- | `Mut.update` 需要与 `Ir.Layout` 相同的完整数据类型 + Struct 布局声明。
 mutLayoutDecls : LwEnv -> Check (List IrTyDecl)
-mutLayoutDecls env =
-  Compiler.Common.Check.bind
-    (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas)
-    (\baseDecls => OkC (append baseDecls (map structIrDeclOf env.lwStructNames)))
+mutLayoutDecls env = OkC (Ref.get env.lwLayoutDecls)
 
 termIsRecUpd : Term -> Bool
 termIsRecUpd (TRecUpd@{ .. }) = True
@@ -3624,6 +3622,19 @@ mapMaybeDef tbl (n :: rest) =
 -- 都必须稳定。
 export checkProgramOf : LwEnv -> Check Int
 checkProgramOf env = Compiler.Common.Check.bind (prepareProgram env) (\_ => checkRuntimeContract)
+
+-- | 构建带程序级布局声明的 lowering 环境：`tyDeclsOf` 只算一次，放进 `Ref` 共享给后续
+-- 所有 `Mut` / 借用 lowering 复用。
+export mkLowerEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> List String -> Check LwEnv
+mkLowerEnv ln datas defs globals unit dictFams =
+  Compiler.Common.Check.bind (mkLwEnv ln datas defs globals unit dictFams) (
+      \env =>
+        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas) (
+            \baseDecls =>
+              let decls = append baseDecls (map structIrDeclOf env.lwStructNames)
+              in OkC (lwEnvWithLayoutDecls (Ref.new decls) env)
+          )
+    )
 
 -- | `vuna elab` 的 codegen 检查：程序级检查 + 名字级分组护栏 + List 桥接判据，
 -- 不装配 `IrUnit` / `IrEntry`（check 不消费 IR）。

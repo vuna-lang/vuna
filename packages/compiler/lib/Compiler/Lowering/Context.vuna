@@ -13,6 +13,7 @@ import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.IntSet as IntSet
 import Base.Data.List as List
 import Base.Container.MutDynArray as MutDynArray
+import Base.Container.Ref as Ref
 import Base.Effect.St
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -94,10 +95,12 @@ export record LwEnv where
   lwStructNames : List String
   -- | 仅 `Mut.update` 回调 lowering 期间设置；其余时刻为空。
   lwMutView : Maybe MutViewCtx
+  -- | 程序级布局声明缓存（一次 `tyDeclsOf` 构建，多次 `Mut` / 借用 lowering 复用）。
+  lwLayoutDecls : Ref.Ref (List IrTyDecl)
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _layoutDecls) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -109,8 +112,11 @@ lwEnvWithLang ln env = { env | lwLang = ln }
 export lwEnvWithMutView : Maybe MutViewCtx -> LwEnv -> LwEnv
 lwEnvWithMutView mt env = { env | lwMutView = mt }
 
+export lwEnvWithLayoutDecls : Ref.Ref (List IrTyDecl) -> LwEnv -> LwEnv
+lwEnvWithLayoutDecls decls env = { env | lwLayoutDecls = decls }
+
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView layoutDecls) =
   LwEnv
     shared
     datas
@@ -135,10 +141,11 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     recordRuntimeTbl
     structNames
     mutView
+    layoutDecls
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView layoutDecls) =
   LwEnv
     shared
     datas
@@ -163,6 +170,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     recordRuntimeTbl
     structNames
     mutView
+    layoutDecls
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -536,7 +544,7 @@ floatRenderRefName ln = backendItemName ln LiFloatRenderName
 newNameBuffer : {s : Type} -> () ->{st s} MutDynArray.MutDynArray s String
 newNameBuffer () = MutDynArray.new ()
 
--- | 已用前缀按顺序转成列表（只用旧锚点也有的 size/get，不依赖 toList/freeze）。
+-- | 已用前缀按顺序转成列表（走 size/get，不额外物化 Array 快照）。
 dynNamesToList : {s : Type} -> MutDynArray.MutDynArray s String ->{st s} List String
 dynNamesToList xs =
   let
@@ -1010,6 +1018,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     (recordRuntimeTblOf runtime)
     structNames
     Nothing
+    (Ref.new ([] : List IrTyDecl))
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef

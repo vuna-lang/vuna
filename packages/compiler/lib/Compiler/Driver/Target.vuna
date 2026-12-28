@@ -105,7 +105,7 @@ artifactOwnerPairs ((n, o) :: rest) =
 export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners -> Check IrProgram
 lowerProgramForCodegen ln entryMain datas defs globals owners =
   Compiler.Common.Check.bind
-    (mkLwEnv ln datas defs globals "" owners.loDictFams)
+    (mkLowerEnv ln datas defs globals "" owners.loDictFams)
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
 -- | codegen 的 lowering 入口：固定模块级装配。
