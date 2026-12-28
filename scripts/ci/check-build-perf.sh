@@ -60,6 +60,7 @@ is_built() { # file
 
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 ratio() { awk -v a="$1" -v b="$2" 'BEGIN { if (b + 0 > 0) printf "%.4f", a / b }'; }
+pct() { awk -v r="$1" 'BEGIN { printf "%+.1f%%", (r - 1) * 100 }'; }
 secs() { awk -v s="$1" 'BEGIN { printf "%.1fs", s }'; }
 hbytes() { # rss_kb
   awk -v kb="$1" 'BEGIN {
@@ -82,7 +83,9 @@ if [ ! -f "$dir/stage1.json" ] || [ ! -f "$dir/stage2.json" ]; then
 fi
 
 if ! is_built "$dir/stage1.json" || ! is_built "$dir/stage2.json"; then
-  line='构建性能：跳过（至少一个阶段来自 Cachix，同一次运行内没有可比对照）。'
+  detail='skipped（至少一个阶段来自 Cachix，同一次运行内没有可比对照）'
+  printf '%s\n' "$detail" >"$dir/build-perf-detail.txt"
+  line="构建性能：$detail。"
   printf '%s\n' "$line"
   printf '\n%s\n' "$line" | emit_summary
   printf '{"schema":1,"status":"skipped"}\n' >"$dir/build-perf.json"
@@ -99,7 +102,9 @@ s2=$(field "$dir/stage2.json" sys_s)
 r2=$(field "$dir/stage2.json" rss_kb)
 
 if [ -z "$w1" ] || [ -z "$w2" ] || [ -z "$r1" ] || [ -z "$r2" ]; then
-  line='构建性能：跳过（构建了但没有解析到计时行，检查 build-timing 日志）。'
+  detail='skipped（构建了但没有解析到计时行，检查 build-timing 日志）'
+  printf '%s\n' "$detail" >"$dir/build-perf-detail.txt"
+  line="构建性能：$detail。"
   printf '%s\n' "$line"
   printf '\n%s\n' "$line" | emit_summary
   printf '{"schema":1,"status":"skipped"}\n' >"$dir/build-perf.json"
@@ -111,6 +116,9 @@ c2=$(awk -v u="$u2" -v s="$s2" 'BEGIN { printf "%.2f", u + s }')
 wall_ratio=$(ratio "$w2" "$w1")
 cpu_ratio=$(ratio "$c2" "$c1")
 rss_ratio=$(ratio "$r2" "$r1")
+wall_pct=$(pct "$wall_ratio")
+cpu_pct=$(pct "$cpu_ratio")
+rss_pct=$(pct "$rss_ratio")
 
 warn_ratio=$(awk -v p="$warn_pct" 'BEGIN { printf "%.6f", 1 + p / 100 }')
 fail_ratio=$(awk -v p="$fail_pct" 'BEGIN { printf "%.6f", 1 + p / 100 }')
@@ -131,12 +139,18 @@ emit_markdown() {
     "$(secs "$w1")" "$c1" "$(hbytes "$r1")"
   printf '| stage2（本版编译器） | %s | %ss | %s |\n' \
     "$(secs "$w2")" "$c2" "$(hbytes "$r2")"
-  printf '| 比值（stage2 / stage1） | %sx | %sx | %sx |\n' \
-    "$wall_ratio" "$cpu_ratio" "$rss_ratio"
+  printf '| 比值（stage2 / stage1） | %sx (%s) | %sx (%s) | %sx (%s) |\n' \
+    "$wall_ratio" "$wall_pct" "$cpu_ratio" "$cpu_pct" "$rss_ratio" "$rss_pct"
   echo
   printf '判定：`%s`（警告 >%s%%，硬失败 >%s%%；墙钟或峰值 RSS 超硬失败阈值即失败）。\n' \
     "$status" "$warn_pct" "$fail_pct"
 }
+
+detail=$(printf 'wall %s→%s (%s) | cpu %ss→%ss (%s) | rss %s→%s (%s)' \
+  "$(secs "$w1")" "$(secs "$w2")" "$wall_pct" \
+  "$c1" "$c2" "$cpu_pct" \
+  "$(hbytes "$r1")" "$(hbytes "$r2")" "$rss_pct")
+printf '%s\n' "$detail" >"$dir/build-perf-detail.txt"
 
 emit_markdown
 emit_markdown | emit_summary
@@ -148,16 +162,13 @@ printf '{"schema":1,"status":"%s","stage1":{"wall_s":%s,"cpu_s":%s,"rss_kb":%s},
 
 case "$status" in
   fail)
-    printf 'build-perf: 构建回退超过阈值（wall %sx / cpu %sx / rss %sx）\n' \
-      "$wall_ratio" "$cpu_ratio" "$rss_ratio" >&2
+    printf 'build-perf: fail（%s；阈值 warn>%s%% fail>%s%%）\n' "$detail" "$warn_pct" "$fail_pct" >&2
     exit 1
     ;;
   warn)
-    printf 'build-perf: 构建回退在警告区间（wall %sx / cpu %sx / rss %sx）\n' \
-      "$wall_ratio" "$cpu_ratio" "$rss_ratio" >&2
+    printf 'build-perf: warn（%s；阈值 warn>%s%% fail>%s%%）\n' "$detail" "$warn_pct" "$fail_pct"
     ;;
   *)
-    printf 'build-perf: ok（wall %sx / cpu %sx / rss %sx）\n' \
-      "$wall_ratio" "$cpu_ratio" "$rss_ratio" >&2
+    printf 'build-perf: ok（%s；阈值 warn>%s%% fail>%s%%）\n' "$detail" "$warn_pct" "$fail_pct"
     ;;
 esac

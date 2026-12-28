@@ -52,6 +52,7 @@ jobs:
       stage1: ${{ steps.chain.outputs.stage1 }}
       stage2: ${{ steps.chain.outputs.stage2 }}
       perf: ${{ steps.perf.outcome }}
+      perf_detail: ${{ steps.perf.outputs.detail }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
@@ -73,10 +74,17 @@ jobs:
           cachix push vuna-lang "${{ steps.chain.outputs.stage1 }}" "${{ steps.chain.outputs.stage2 }}" \
             "$(nix build --no-link --print-out-paths .#src-vuna-version-module)"
       # 结果由 gate 统一判定：性能回退不吞掉 check / test / alloc 的信号。
+      # 具体数值写进 step output，gate job 的日志里也能看到。
       - name: Build perf
         id: perf
         continue-on-error: true
-        run: sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain"
+        run: |
+          rc=0
+          sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain" || rc=$?
+          if [ -f "$RUNNER_TEMP/chain/build-perf-detail.txt" ]; then
+            echo "detail=$(cat "$RUNNER_TEMP/chain/build-perf-detail.txt")" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
 
   stage2_check:
     name: verify / stage2-check
@@ -139,6 +147,7 @@ jobs:
           echo "stage2-test: ${{ needs.stage2_test.result }}"
           echo "alloc: ${{ needs.alloc.result }}"
           echo "build-perf: ${{ needs.build_chain.outputs.perf }}"
+          echo "build-perf 数值: ${{ needs.build_chain.outputs.perf_detail }}"
           test "${{ needs.stage0.result }}" = success
           test "${{ needs.stage0_test.result }}" = success
           test "${{ needs.build_chain.result }}" = success
