@@ -9,6 +9,12 @@ vuna=${1:?usage: check-alloc.sh VUNA_BIN}
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
+# 项目资源预算（budgets.toml）：夹具构建也走同一份内存上限。
+VUNA_REPO_ROOT="$root"
+export VUNA_REPO_ROOT
+# shellcheck source=budgets.sh
+. "$root/scripts/ci/budgets.sh"
+
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-alloc-gate.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 store="$work/store"

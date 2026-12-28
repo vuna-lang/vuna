@@ -29,8 +29,9 @@
 
 - 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；本地开发循环
   的快速验证用 stage0 跑包内测试：`nix develop -c stage0-vuna test <包目录>`（不用 stage1 验证）。
-  `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。门禁命令与验证纪律见
-  [process.md](process.md)。
+  `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。devShell 会从根
+  `budgets.toml` 导出项目内存预算（`VUNA_NATIVE_MEM_LIMIT_BYTES` / `VUNA_NATIVE_INHERIT`），
+  门禁与自举链派生用同一份值。门禁命令与验证纪律见 [process.md](process.md)。
 - 调试：
   - 运行时错误默认向 stderr 写首行 `vuna: runtime error: <原因>`（稳定契约），随后输出
     `  at <文件>:<行>:<列>`：可能失败的运行时调用取表达式位置，其余 trap 取所在定义的
@@ -63,5 +64,7 @@ bug 修复验证或类型保证落地前的快速修复；写入时必须在 `ca
 ## 性能
 
 `bench/` 运行器保留为手动基准，不参与门禁；基准用法与读数口径见 [bench/README.md](../bench/README.md)，
-其中 t5 长期循环夹具经 `scripts/ci/check-alloc.sh` 接入阶段检查的零 GC / 静态回退门禁。
-发布后的性能基线流程见 [process.md](process.md)。`nix build .#src-vuna` 构建当前源码的 `vuna`。
+其中 t5 长期循环夹具经 `scripts/ci/check-alloc.sh` 接入门禁的零 GC / 静态回退检查。
+构建耗时 / 峰值 RSS 的相对回退由门禁的 `scripts/gate.sh build-perf` 判定（自举链两跳的比值，
+阈值与口径见 [process.md](process.md)）。发布后的性能基线流程见 [process.md](process.md)。
+`nix build .#src-vuna` 构建当前源码的 `vuna`。

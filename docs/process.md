@@ -33,6 +33,11 @@ scripts/release/bootstrap.sh bootstrap
   与 stage2（本版编译器编译同一份源码）的墙钟 / CPU / 峰值 RSS，比值 `stage2 / stage1`
   超过 1.20（墙钟或峰值 RSS）硬失败，超过 1.10 警告；Cachix 命中、没有同机对照时跳过对比。
   源码规模和机器快慢被比值抵消，所以这条就是「相对上一版」的构建回退门槛。
+- 项目内存预算：`budgets.toml` 的 `[memory] limit-mib`（当前 5120）由 devShell、门禁脚本与
+  自举链派生导出成 `VUNA_NATIVE_MEM_LIMIT_BYTES` + `VUNA_NATIVE_INHERIT=1`。它是**每进程
+  GC 堆**硬上限（live set + 单次分配，不是 RSS）；超限时运行时原地报
+  `vuna: runtime error: memory limit exceeded`（exit 2）。确实需要放宽时只改这一处，并在 PR
+  说明里写清原因。
 - 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物
   由 release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。

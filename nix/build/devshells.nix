@@ -23,6 +23,10 @@ let
   shellHook = ''
     root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
     export VUNA_REPO_ROOT="$root"
+    # 项目资源预算：与门禁 / 自举链共用 budgets.toml 的同一份数值。
+    if [ -f "$root/scripts/ci/budgets.sh" ]; then
+      . "$root/scripts/ci/budgets.sh"
+    fi
     export VUNA_STAGE0="${stage0Vuna}/bin/stage0-vuna"
     export VUNA_TREEFMT="${treefmt}/bin/treefmt"
   '';

@@ -24,6 +24,11 @@ if [ $# -gt 0 ]; then shift; fi
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
+VUNA_REPO_ROOT="$root"
+export VUNA_REPO_ROOT
+# shellcheck source=ci/budgets.sh
+. "$root/scripts/ci/budgets.sh"
+
 die() {
   echo "gate: $*" >&2
   exit 2
@@ -58,6 +63,11 @@ stage0_test() {
 stage2_test() { # dir
   nix develop -c "$1/bin/vuna" test --all
 }
+
+if [ -n "${VUNA_NATIVE_MEM_LIMIT_BYTES:-}" ]; then
+  printf 'gate: 内存预算 %s MiB/进程（budgets.toml）\n' \
+    "$((VUNA_NATIVE_MEM_LIMIT_BYTES / 1024 / 1024))" >&2
+fi
 
 case "$mode" in
   local)
