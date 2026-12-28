@@ -79,7 +79,6 @@ irTags = allValues
 data IrAllocPlaceTag : Type where
   IrAllocPlaceTagStack : IrAllocPlaceTag
   IrAllocPlaceTagRegion : IrAllocPlaceTag
-  IrAllocPlaceTagDestination : IrAllocPlaceTag
   IrAllocPlaceTagGc : IrAllocPlaceTag
 deriving (Eq, Enumerate)
 
@@ -518,7 +517,6 @@ encAllocPlace fuel place acc =
     case place of
       IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
       IrAllocRegion ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (encRegionRef (fuel - 1) ref acc)
-      IrAllocDestination => B.encTagAt irAllocPlaceTags IrAllocPlaceTagDestination acc
       IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
 
 encRegionRef : Int -> IrRegionRef -> List String -> List String
@@ -642,7 +640,6 @@ decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur
 decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
 decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
   B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocRegion ref, c1))
-decAllocPlaceTag IrAllocPlaceTagDestination _ c = Just (IrAllocDestination, c)
 decAllocPlaceTag IrAllocPlaceTagGc fuel c =
   B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
 
@@ -987,6 +984,7 @@ encDef fuel decl acc =
           encBinders (fuel - 1) body.defParams $
           encIrTyM (fuel - 1) body.defResultTy $
           B.encStr body.defUnit $
+          B.encInt body.defRegionArity $
           encIr (fuel - 1) body.defExpr $
           B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
 

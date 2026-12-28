@@ -117,10 +117,13 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   输出确定性分配报告（按定义逐点列出类别、放置与回退原因，头部给出总点数和 GC 回退数），
   不另建 profile / ledger 文件。零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback`
   为 0 与稳态 0 GC 分配 / 0 回收（默认库顶层 CAF 等其他未覆盖路径仍保留显式回退原因）。
-  分配事实中的 region 引用使用闭合的结构化表示（词法局部 / 函数 region 参数 / 调用方 active）；
-  函数级 region / 分配摘要（结果目的地可指向调用方或 region 参数、参数共享、region 约束与分配
-  类别）作为编译期元数据随模块接口保存，参与接口哈希、接口 codec 与 native 模块缓存 key（版本段
-  同步换代）；跨包
+  分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
+  最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
+  作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
+  下标由定义体的 `defRegionArity` 给出并以范围校验；按参数 region 分配需要运行时 region 身份，
+  当前尚无生产者，见 `TODO.md`）。函数级 region / 分配摘要（结果目的地可指向调用方或 region
+  参数、参数共享、region 约束与分配类别）作为编译期元数据随模块接口保存，参与接口哈希、接口
+  codec 与 native 模块缓存 key（版本段同步换代）；跨包
   已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，不静默退回
   GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /
   fiber 快照路径。

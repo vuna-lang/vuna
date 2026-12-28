@@ -219,7 +219,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
                 arity = 0,
                 deps = irDefDeps d,
                 ty = irDefTy d,
-                body = IrDefBody [] Nothing info.ciBody (irDefUnit d),
+                body = IrDefBody [] Nothing info.ciBody (irDefUnit d) 0,
                 recOk = irDefRecValueOk d,
                 initGuard = irDefInitGuard d,
                 span = irDefSpan d
@@ -602,7 +602,7 @@ inlineDefOnce : List (String, Wrapper) -> IrDef -> (IrDef, Bool)
 inlineDefOnce ws (IrDef@{ name, arity = ar, deps, ty, body, recOk = r, initGuard = g, span = sp }) =
   let
     q = inlineWrappersIn ws (64 + 8 * irSize body.defExpr) body.defExpr
-  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf q) body.defUnit, recOk = r, initGuard = g, span = sp }, secondOf q)
+  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf q) body.defUnit body.defRegionArity, recOk = r, initGuard = g, span = sp }, secondOf q)
 
 -- | 反复内联包装层直到不再变化（包装链最多几层，16 足够）。
 inlineWrappers : LangNames -> Int -> List IrDef -> List IrDef
@@ -1640,7 +1640,7 @@ rewriteDef : LangNames -> List ClauseClone -> Int -> IrDef -> (IrDef, Int)
 rewriteDef ln clones next (d@(IrDef@{ name, arity = ar, deps, ty, body, recOk = r, initGuard = g, span = sp })) =
   let
     p = rewriteExpr ln clones (64 + 8 * irSize body.defExpr) next body.defExpr
-  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit, recOk = r, initGuard = g, span = sp }, secondOf p)
+  in (IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionArity, recOk = r, initGuard = g, span = sp }, secondOf p)
 
 -- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
 rewriteExpr : LangNames -> List ClauseClone -> Int -> Int -> Ir -> (Ir, Int)

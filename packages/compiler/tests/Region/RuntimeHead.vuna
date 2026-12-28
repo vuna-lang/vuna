@@ -5,11 +5,31 @@ import Test.Expect as TExpect
 import Compiler.Common.Intrinsics as Intrinsics
 import Compiler.Common.LangItem as LangItem
 
+isRegionItem : LangItem.CoreItem -> Bool
+isRegionItem item =
+  case item of
+    LangItem.LiRegionTypeName => True
+    _ => False
+
+resolvedLang : LangItem.LangNames
+resolvedLang =
+  LangItem.langNamesFrom
+    (LangItem.ContractResolvers
+      { crCore = \item => if isRegionItem item then "Prelude.Region" else "Other",
+        crClass = \_ => "Class",
+        crProtocol = \_ => "Protocol",
+        crBackend = \_ => "Backend",
+        crEffect = \_ => "Effect" })
+
 regionRuntimeHeadOk : Bool
 regionRuntimeHeadOk =
   let
-    ln = LangItem.neutralLangNames
+    ln = resolvedLang
+    neutral = LangItem.neutralLangNames
   in Intrinsics.isTypeConstructorName ln (Intrinsics.regionTypeName ln)
+    && Intrinsics.isTypeConstructorName ln "Prelude.Region"
+    && not (Intrinsics.isTypeConstructorName ln "NotRegion")
+    && not (Intrinsics.isTypeConstructorName neutral "Prelude.Region")
 
 -- | @name region-runtime-head
 export case_region_runtime_head : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
@@ -18,4 +38,4 @@ case_region_runtime_head () =
     (TExpect.expectTrue
       "region-runtime-head"
       regionRuntimeHeadOk
-      "Region is a runtime-namable type head")
+      "Region is a runtime-namable type head only when canonically resolved")

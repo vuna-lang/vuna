@@ -167,7 +167,7 @@ irArraySafeArity (RtC RtArrayGet) = 2
 irArraySafeArity (RtC RtPrimVecGet) = 2
 irArraySafeArity sym = irArrayAllocArity sym
 
--- 已经具备作用域目的地协议的运行时构造（字符串 / 数组）：允许 region / destination。
+-- 已经具备作用域目的地协议的运行时构造（字符串 / 数组）：允许 region / caller。
 export irScopedRuntimeAllocSym : IrRtSym -> Bool
 irScopedRuntimeAllocSym sym = irStringAllocSym sym || irArrayAllocSym sym
 
@@ -891,11 +891,11 @@ indicesInRange : Int -> List Int -> Bool
 indicesInRange arity [] = True
 indicesInRange arity (i :: rest) = i >= 0 && i < arity && indicesInRange arity rest
 
-regionConstraintMatches : IrAllocResultSummary -> IrAllocRegionConstraint -> Bool
-regionConstraintMatches IrAllocResultConstructed IrAllocRegionCallerActive = True
-regionConstraintMatches IrAllocResultConstructed (IrAllocRegionParam i) = i >= 0
-regionConstraintMatches IrAllocResultNotConstructed IrAllocRegionNone = True
-regionConstraintMatches _ _ = False
+regionConstraintMatches : Int -> IrAllocResultSummary -> IrAllocRegionConstraint -> Bool
+regionConstraintMatches _ IrAllocResultConstructed IrAllocRegionCallerActive = True
+regionConstraintMatches arity IrAllocResultConstructed (IrAllocRegionParam i) = i >= 0 && i < arity
+regionConstraintMatches _ IrAllocResultNotConstructed IrAllocRegionNone = True
+regionConstraintMatches _ _ _ = False
 
 summaryMatchesDef : List IrTyDecl -> NameSet.NameSet -> IrDef -> IrAllocFunctionSummary -> Bool
 summaryMatchesDef decls recs d s =
@@ -908,7 +908,7 @@ summaryMatchesDef decls recs d s =
   in s.iafsName == name
     && s.iafsRuntimeArity == arity
     && isConstructedSummary s.iafsResult == constructed
-    && regionConstraintMatches s.iafsResult s.iafsRegionConstraint
+    && regionConstraintMatches (irDefBodyParts d).defRegionArity s.iafsResult s.iafsRegionConstraint
     && indicesInRange arity s.iafsParamSharing
 
 data SummaryStatus : Type where
@@ -1037,7 +1037,7 @@ computeDestDefs decls summaryTbl required defs =
   in filter (\name => candidateRefsOk refs unsafe name) shapeNames
 
 -- ---------------------------------------------------------------
--- 入口式重写：按消费上下文选择 Region / Destination / GcFallback
+-- 入口式重写：按消费上下文选择 Region / Caller / GcFallback
 -- ---------------------------------------------------------------
 scrutLamArity : Ir -> Maybe Int
 scrutLamArity (IrLam bs _ body) =
@@ -1143,7 +1143,7 @@ planExpr fuel ctx ir =
                  if region then
                    IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
                  else if dest then
-                   IrAllocDestination
+                   IrAllocRegion IrRegionCaller
                  else
                    IrAllocGcFallback (fallbackReason ctx)
              in IrAllocPlaced place lam
@@ -1190,7 +1190,7 @@ rtAllocPlace ctx =
   in if region then
        (IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope)), True)
      else if dest then
-       (IrAllocDestination, True)
+       (IrAllocRegion IrRegionCaller, True)
      else
        (IrAllocGcFallback (fallbackReason ctx), False)
 
@@ -1254,7 +1254,7 @@ planCtor fuel ctx family ctor tys args =
              if region then
                IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
              else if dest then
-               IrAllocDestination
+               IrAllocRegion IrRegionCaller
              else
                IrAllocGcFallback (fallbackReason ctx)
            argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
@@ -1358,7 +1358,7 @@ planDef decls tbl destDefs recs summaryTbl required (IrDef@{ name, arity, deps, 
         SummaryOwn => Nothing
         SummaryOk => Nothing
     expr = planDefBody decls tbl destDefs dest fbOverride body.defExpr
-  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit, recOk = recOk, initGuard = initGuard, span = span }
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionArity, recOk = recOk, initGuard = initGuard, span = span }
 
 export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsWithSummaries decls summaryTbl required defs =
@@ -1383,7 +1383,6 @@ hasRegionFuel fuel ir =
   else
     case ir of
       IrAllocPlaced (IrAllocRegion _) _ => True
-      IrAllocPlaced IrAllocDestination _ => True
       IrAllocPlaced _ inner => hasRegionFuel (fuel - 1) inner
       _ => anyTrue (map (hasRegionFuel (fuel - 1)) (irChildren ir))
 
@@ -1393,7 +1392,7 @@ hasDestPlaceFuel fuel ir =
     False
   else
     case ir of
-      IrAllocPlaced IrAllocDestination _ => True
+      IrAllocPlaced (IrAllocRegion IrRegionCaller) _ => True
       IrAllocPlaced _ inner => hasDestPlaceFuel (fuel - 1) inner
       _ => anyTrue (map (hasDestPlaceFuel (fuel - 1)) (irChildren ir))
 
@@ -1445,7 +1444,6 @@ irAllocPlaceText IrAllocStack = "stack"
 irAllocPlaceText (IrAllocRegion (IrRegionLocal sid)) = "region(local:${strFromInt sid})"
 irAllocPlaceText (IrAllocRegion (IrRegionParam i)) = "region(param:${strFromInt i})"
 irAllocPlaceText (IrAllocRegion IrRegionCaller) = "region(caller)"
-irAllocPlaceText IrAllocDestination = "destination"
 irAllocPlaceText (IrAllocGcFallback reason) = "gc-fallback(${irAllocFallbackReasonText reason})"
 
 export record IrAllocPoint(..) where

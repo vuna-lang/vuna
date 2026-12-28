@@ -40,7 +40,7 @@ mkDef expr =
     arity = 0,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [] (Just IrTyInt) expr "Main",
+    body = IrDefBody [] (Just IrTyInt) expr "Main" 0,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -201,7 +201,7 @@ mkPairDef =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) "",
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) "" 0,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -218,7 +218,7 @@ memStrT _ [] = False
 memStrT x (y :: rest) = if x == y then True else memStrT x rest
 
 isDestPlace : IrAllocPlace -> Bool
-isDestPlace IrAllocDestination = True
+isDestPlace (IrAllocRegion IrRegionCaller) = True
 isDestPlace _ = False
 
 isAnyFallback : IrAllocPlace -> Bool
@@ -327,7 +327,7 @@ recHelper =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrIf (IrBool True) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) (IrApp Nothing (IrGlobal "mkRec") (IrVar xHelper))) "",
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrIf (IrBool True) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] }) (IrApp Nothing (IrGlobal "mkRec") (IrVar xHelper))) "" 0,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -359,7 +359,7 @@ placedPairDef =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced IrAllocDestination (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "",
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced (IrAllocRegion IrRegionCaller) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "" 0,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -558,7 +558,7 @@ mkClosureDef name params expr =
     arity = length params,
     deps = [],
     ty = Nothing,
-    body = IrDefBody params (Just IrTyInt) expr "",
+    body = IrDefBody params (Just IrTyInt) expr "" 0,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -833,6 +833,73 @@ case_cross_package_summary_mismatch () =
       Nothing => False
   in
     checkCase "mismatch-fallback" ok "arity-mismatched summary falls back explicitly"
+
+mkRegionDef : Int -> Ir -> IrDef
+mkRegionDef regArity expr =
+  IrDef@{
+    name = "rf",
+    arity = 0,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody [] (Just IrTyInt) expr "Main" regArity,
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+validatesOk : List IrDef -> Bool
+validatesOk defs =
+  case Validate.validateAllocationPlan decls defs of
+    OkC _ => True
+    ErrC _ => False
+
+-- | @name region-ref-rules
+export case_region_ref_rules : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_region_ref_rules () =
+  let
+    paramPlace = IrAllocPlaced (IrAllocRegion (IrRegionParam 0)) mkCtor
+    paramTooHigh = IrAllocPlaced (IrAllocRegion (IrRegionParam 1)) mkCtor
+    callerPlace = IrAllocPlaced (IrAllocRegion IrRegionCaller) mkCtor
+    paramOk = validatesOk [mkRegionDef 1 paramPlace]
+    paramTooHighRej = not (validatesOk [mkRegionDef 1 paramTooHigh])
+    paramNoArityRej = not (validatesOk [mkRegionDef 0 paramPlace])
+    paramInScopeRej = not (validatesOk [mkRegionDef 1 (IrRtApp (RtM RtIrStScope) [IrInt 1, paramPlace])])
+    callerOk = validatesOk [mkRegionDef 0 callerPlace]
+    callerInScopeRej = not (validatesOk [mkRegionDef 0 (IrRtApp (RtM RtIrStScope) [IrInt 1, callerPlace])])
+  in
+    let
+      _ = checkCase "param-ok" paramOk "in-range region param fact is accepted outside a scope"
+      _ = checkCase "param-too-high" paramTooHighRej "region param fact beyond region arity is rejected"
+      _ = checkCase "param-no-arity" paramNoArityRej "region param fact without region params is rejected"
+      _ = checkCase "param-in-scope" paramInScopeRej "region param fact inside a local scope is rejected"
+      _ = checkCase "caller-ok" callerOk "caller region fact is accepted outside a scope"
+      _ = checkCase "caller-in-scope" callerInScopeRej "caller region fact inside a local scope is rejected"
+    in MkUnit
+
+-- | @name cross-package-summary-region-param-out-of-range
+export case_cross_package_summary_region_param_out_of_range : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_cross_package_summary_region_param_out_of_range () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    badSummary = IrAllocFunctionSummary "mkPair" 1 IrAllocResultConstructed [0] (IrAllocRegionParam 1) [IrAllocClassConstructor]
+    summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
+    planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isSummaryMismatchFallback p
+      Nothing => False
+    valid = validatesOk planned
+  in
+    let
+      _ = checkCase "region-param-out-of-range" ok "summary region param beyond def region arity falls back explicitly"
+      _ = checkCase "valid" valid "validator accepts mismatch fallback"
+    in MkUnit
 
 -- ---------------------------------------------------------------
 -- 数组运行时构造分配显式放置

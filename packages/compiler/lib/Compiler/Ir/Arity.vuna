@@ -43,19 +43,19 @@ normalizeDefs defs = map normalizeDef defs
 
 -- | 规范化定义体：反复吸收根部的运行时 λ 前缀。
 normalizeBody : IrDefBody -> IrDefBody
-normalizeBody body = normalizeBodyGo body.defUnit body.defParams body.defResultTy body.defExpr
+normalizeBody body = normalizeBodyGo body.defUnit body.defRegionArity body.defParams body.defResultTy body.defExpr
 
-normalizeBodyGo : String -> List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
-normalizeBodyGo unit params resultTy expr =
+normalizeBodyGo : String -> Int -> List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
+normalizeBodyGo unit regionArity params resultTy expr =
   case expr of
     IrLam bs spec inner =>
       let
         runtimeBs = filter keepRuntimeBinder bs
       in if isEmptyList runtimeBs then
-           normalizeBodyGo unit params resultTy inner
+           normalizeBodyGo unit regionArity params resultTy inner
          else
-           normalizeBodyGo unit (append params runtimeBs) spec.irLamResultTy inner
-    _ => IrDefBody params resultTy expr unit
+           normalizeBodyGo unit regionArity (append params runtimeBs) spec.irLamResultTy inner
+    _ => IrDefBody params resultTy expr unit regionArity
 
 keepRuntimeBinder : IrBinder -> Bool
 keepRuntimeBinder b = not b.irBinderErased

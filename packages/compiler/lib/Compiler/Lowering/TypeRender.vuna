@@ -292,6 +292,28 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
                (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
       _ => renderTyFuel ln fuel levels table defs dataTbl v
 
+-- | 定义签名里 region 索引参数（域是 canonical `Region` 的擦除 Pi）的个数。
+-- 按签名 Pi 顺序计数，与 `IrRegionParam` 的下标一致；擦除后运行时不可见。
+export regionArityOf : LangNames -> Value -> Int
+regionArityOf ln v = regionArityFuel ln 256 0 v
+
+regionArityFuel : LangNames -> Int -> Int -> Value -> Int
+regionArityFuel ln fuel lvl v =
+  if fuel <= 0 then
+    0
+  else
+    case v of
+      VPi@{ name, rig, dom, clo, .. } =>
+        let next = applyClosure ln clo (VNeutral (NVar name lvl []))
+        in (if rigIsErased rig && isRegionDom ln dom then 1 else 0) + regionArityFuel ln (fuel - 1) (lvl + 1) next
+      _ => 0
+
+isRegionDom : LangNames -> Value -> Bool
+isRegionDom ln dom =
+  case dom of
+    VNeutral (NGlobal g []) => g == regionTypeName ln
+    _ => False
+
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让
 -- 声明的 arity 超过族真实参数个数（后端渲染成未绑定的 `'a<i>`）。
