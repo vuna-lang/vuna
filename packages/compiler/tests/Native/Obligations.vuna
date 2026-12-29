@@ -6,21 +6,22 @@ import Test.Expect as TExpect
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Obligation as Obligation
 import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
 
 checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 mkFramed : String -> List Model.Instr -> Model.NativeFunc
 mkFramed label body =
-  Model.NativeFunc label (Model.frameSizeOfBytes 16) body ["test"]
+  Model.NativeFunc (Symbol.exactCodeSym label) (Model.frameSizeOfBytes 16) body ["test"]
 
 mkLeaf : String -> List Model.Instr -> Model.NativeFunc
 mkLeaf label body =
-  Model.NativeFunc label Model.frameSizeZero body ["test"]
+  Model.NativeFunc (Symbol.exactCodeSym label) Model.frameSizeZero body ["test"]
 
 mkSyscall : String -> List Model.Instr -> Model.NativeFunc
 mkSyscall label body =
-  Model.NativeFunc label (Model.frameSizeOfBytes 16) body ["test"]
+  Model.NativeFunc (Symbol.exactCodeSym label) (Model.frameSizeOfBytes 16) body ["test"]
 
 pushInstr : Model.Reg -> Model.Instr
 pushInstr r = Model.IOp (Model.IPush r)
@@ -68,7 +69,7 @@ goodTailBody =
     (frameSaveBody Model.Rbx)
     (append
       (frameClosePopBody Model.Rbx)
-      [Model.IOp (Model.IJmp (Model.rawLabel "target"))])
+      [Model.IOp (Model.IJmpFn (Symbol.exactCodeSym "target"))])
 
 missingPopBody : List Model.Instr
 missingPopBody =
@@ -189,11 +190,11 @@ branchMismatchBody =
   [
     scopeEnter Obligation.ScopeStRegion,
     Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rax)),
-    Model.IOp (Model.IJcc Model.CondE (Model.rawLabel ".Lbranch_close")),
-    Model.IOp (Model.IJmp (Model.rawLabel ".Ljoin")),
-    Model.IOp (Model.ILabel (Model.rawLabel ".Lbranch_close")),
+    Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lbranch_close")),
+    Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Ljoin")),
+    Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lbranch_close")),
     scopeLeave Obligation.ScopeStRegion,
-    Model.IOp (Model.ILabel (Model.rawLabel ".Ljoin")),
+    Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ljoin")),
     Model.IOp Model.IRet
   ]
 

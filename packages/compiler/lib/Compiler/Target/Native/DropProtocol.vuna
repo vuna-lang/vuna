@@ -13,7 +13,9 @@ import Base
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Gc
+import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model
+import qualified Compiler.Target.Native.Symbol as Sym
 
 -- ---------------------------------------------------------------
 -- 闭合协议词汇
@@ -242,10 +244,12 @@ nextIndices labels idx instr =
   case instr of
     -- 外部标签跳转（尾调用运行时 helper）结束本函数路径。
     IOp (IJmp l) => optionList (findLabelIndex (labelString l) labels)
+    IOp (IJmpFn _) => []
     IOp (IJcc _ l) => append (optionList (findLabelIndex (labelString l) labels)) [idx + 1]
+    IOp (IJccFn _ _) => [idx + 1]
     -- trap_impossible_at 不返回（报告后终止）；同一函数里紧随其后的 trap 标签不是 fallthrough。
     ICall callee =>
-      if callee == nativeRtLabel "trap_impossible_at" then [] else [idx + 1]
+      if Sym.codeSymText callee == nativeRtLabel "trap_impossible_at" then [] else [idx + 1]
     IOp IRet => []
     _ => [idx + 1]
 
@@ -326,28 +330,32 @@ scanOne : Int -> Instr -> List DropHookHit
 scanOne idx instr =
   case instr of
     ICall callee =>
-      if callee == nativeRtLabel "cleanups_unwind" then
-        [DropHookHit DropRunCleanup callee idx]
-      else if callee == nativeRtLabel "cleanups_unwind_to" then
-        [DropHookHit DropUnwindCleanupToBase callee idx]
-      else if callee == nativeRtLabel "owned_scope_leave" then
-        [DropHookHit DropReleaseOwnedScope callee idx]
-      else if callee == nativeRtLabel "st_region_leave" then
-        [DropHookHit DropLeaveRegion callee idx]
-      else if callee == nativeRtLabel "fiber_free" then
-        [DropHookHit DropFreeFiber callee idx]
+      let
+        target = Sym.codeSymText callee
+      in if target == nativeRtLabel "cleanups_unwind" then
+        [DropHookHit DropRunCleanup target idx]
+      else if target == nativeRtLabel "cleanups_unwind_to" then
+        [DropHookHit DropUnwindCleanupToBase target idx]
+      else if target == nativeRtLabel "owned_scope_leave" then
+        [DropHookHit DropReleaseOwnedScope target idx]
+      else if target == nativeRtLabel "st_region_leave" then
+        [DropHookHit DropLeaveRegion target idx]
+      else if target == nativeRtLabel "fiber_free" then
+        [DropHookHit DropFreeFiber target idx]
       else
         []
-    IOp (IMovMem (OpMem (PtrRef _ off)) val) =>
-      if off == fiberRegionTopOff then
+    IOp (IMovMem (OpMem (PtrRef _ field)) val) =>
+      if NativeLayout.fieldOffsetOf field == NativeLayout.fiberRegionTopOff then
         [DropHookHit DropLeaveRegion "fiberRegionTopOff" idx]
-      else if off == fiberStateOff && isZeroImm val then
+      else if NativeLayout.fieldOffsetOf field == NativeLayout.fiberStateOff && isZeroImm val then
         [DropHookHit DropFreeFiber "fiberStateOff" idx]
       else
         []
     IOp (IMovMem (OpRip label) _) =>
-      if label == fiberCurLabel then
-        [DropHookHit DropPreserveFiberState label idx]
+      let
+        target = Sym.dataSymText label
+      in if target == fiberCurLabel then
+        [DropHookHit DropPreserveFiberState target idx]
       else
         []
     _ => []
@@ -360,11 +368,11 @@ scanHooks idx body =
     [] => []
     first :: rest =>
       case first of
-        IOp (ILea _ target) =>
+        IOp (ILeaData _ target) =>
           case rest of
             ICall callee :: more =>
-              if callee == nativeRtLabel "trap_impossible_at" then
-                append (trapHits idx target) (scanHooks (idx + 2) more)
+              if Sym.codeSymText callee == nativeRtLabel "trap_impossible_at" then
+                append (trapHits idx (Sym.dataSymText target)) (scanHooks (idx + 2) more)
               else
                 append (scanOne idx first) (scanHooks (idx + 1) rest)
             _ => append (scanOne idx first) (scanHooks (idx + 1) rest)
@@ -434,7 +442,7 @@ checkDropPath site func reqs instrs =
 
 findFunc : String -> List NativeFunc -> Maybe NativeFunc
 findFunc _ [] = Nothing
-findFunc label (f :: rest) = if f.nfLabel == label then Just f else findFunc label rest
+findFunc label (f :: rest) = if Sym.codeSymText f.nfLabel == label then Just f else findFunc label rest
 
 -- | 按契约检查函数集合里的一个 site；函数或路径标签缺失也归为协议违反。
 export checkDropSpec : List NativeFunc -> DropSiteSpec -> DropReport
