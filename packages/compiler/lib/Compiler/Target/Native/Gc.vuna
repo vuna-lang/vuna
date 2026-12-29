@@ -161,17 +161,12 @@ markSizeLabel = "rt_mark_size"
 gcTmpLabel : String
 gcTmpLabel = "rt_gc_tmp"
 
--- | 段定位的最近命中缓存：`[lo, hi)` 是上次命中段的块区，`seg` 是段头。
---   一次保守扫描里绝大多数候选字落在同一个段，命中时省掉一次 `seg_find` 二分
---   （每字一次 call/ret + log(段数) 次访存）。
-gcCacheLoLabel : String
-gcCacheLoLabel = "rt_gc_cache_lo"
-
-gcCacheHiLabel : String
-gcCacheHiLabel = "rt_gc_cache_hi"
-
-gcCacheSegLabel : String
-gcCacheSegLabel = "rt_gc_cache_seg"
+-- | 段定位的直接映射缓存（16 项）：每项 `[lo][hi][seg]`（24 B），`lo..hi` 是段的
+--   块区 `[段头之后, bump)`；槽位取块头地址第 20..23 位（段规模约 1 MiB 级）。
+--   一次保守扫描里候选字在多个活动段间跳转，单项/环形缓存命中率或分支成本不佳；
+--   缓存命中判据仍是完整 `[lo, hi)` 比较，碰撞只替换槽位，不影响正确性。
+gcCacheTableLabel : String
+gcCacheTableLabel = "rt_gc_cache"
 
 -- | 全部堆段的地址包络 `[lo, hi)`：段只增不缩，`seg_index_add` / `seg_index_init` 维护。
 --   保守扫描的每个机器字先过这一对边界比较，明显不是堆地址的字（整数、字符串字节）
@@ -414,9 +409,7 @@ nativeGcBss =
     NativeBss (nativeBssSym markEndLabel) 8 8,
     NativeBss (nativeBssSym markSizeLabel) 8 8,
     NativeBss (nativeBssSym gcTmpLabel) 8 8,
-    NativeBss (nativeBssSym gcCacheLoLabel) 8 8,
-    NativeBss (nativeBssSym gcCacheHiLabel) 8 8,
-    NativeBss (nativeBssSym gcCacheSegLabel) 8 8,
+    NativeBss (nativeBssSym gcCacheTableLabel) 384 8,
     NativeBss (nativeBssSym heapLoLabel) 8 8,
     NativeBss (nativeBssSym heapHiLabel) 8 8,
     NativeBss (nativeBssSym gcSpanLabel) 8 8,
@@ -509,7 +502,81 @@ segFindFn : NativeFunc
 segFindFn =
   rtRawFunc
     "seg_find"
-    [(IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym gcCacheSegLabel)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))), (IOp (ICmp (OpReg Rdi) (OpRip (nativeExactDataSym gcCacheLoLabel)))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))), (IOp (ICmp (OpReg Rdi) (OpRip (nativeExactDataSym gcCacheHiLabel)))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_hit"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))), (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym segIdxCountLabel)))), (IOp (ITest R8 R8)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))), (IOp (ICmp (OpReg Rcx) (OpReg R9))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_before"))), (IOp (IMov (OpReg R11) (OpReg Rcx))), (IOp (IBinReg AluAdd R11 (OpReg R9))), (IOp (IBinReg AluShr R11 (OpImm 1))), (IOp (IMov (OpReg Rsi) (OpReg R11))), (IOp (IBinReg AluShl Rsi (OpImm 4))), (IOp (ILeaData Rdx (nativeExactDataSym segIdxLabel))), (IOp (IBinReg AluAdd Rdx (OpReg Rsi))), (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRdx NativeLayout.segIndexStartField)))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_upper"))), (IOp (IMov (OpReg Rcx) (OpReg R11))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_upper"))), (IOp (IMov (OpReg R9) (OpReg R11))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_before"))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), (IOp (IBinReg AluShl Rsi (OpImm 4))), (IOp (ILeaData Rdx (nativeExactDataSym segIdxLabel))), (IOp (IBinReg AluAdd Rdx (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.segIndexSegField)))), (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.segBumpField)))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg AluAdd Rcx (OpImm nativeSegHeaderBytes))), (IOp (IMovMem (OpRip (nativeExactDataSym gcCacheLoLabel)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.segBumpField)))), (IOp (IMovMem (OpRip (nativeExactDataSym gcCacheHiLabel)) (RegImmReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym gcCacheSegLabel)) (RegImmReg Rax))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_hit"))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))), (IOp (IBinReg AluXor Rax (OpReg Rax))), (IOp IRet)]
+    [
+      (IOp (IMov (OpReg R9) (OpReg Rdi))),
+      (IOp (IBinReg AluShr R9 (OpImm 20))),
+      (IOp (IBinReg AluAnd R9 (OpImm 15))),
+      (IOp (IMov (OpReg Rdx) (OpReg R9))),
+      (IOp (IBinReg AluShl Rdx (OpImm 1))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R9))),
+      (IOp (IBinReg AluShl Rdx (OpImm 3))),
+      (IOp (ILeaData R11 (nativeExactDataSym gcCacheTableLabel))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R11))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 16))))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))),
+      (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 0))))),
+      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))),
+      (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 8))))),
+      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_hit"))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_slow"))),
+      (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym segIdxCountLabel)))),
+      (IOp (ITest R8 R8)),
+      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))),
+      (IOp (IBinReg AluXor Rcx (OpReg Rcx))),
+      (IOp (IMov (OpReg R9) (OpReg R8))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))),
+      (IOp (ICmp (OpReg Rcx) (OpReg R9))),
+      (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_before"))),
+      (IOp (IMov (OpReg R11) (OpReg Rcx))),
+      (IOp (IBinReg AluAdd R11 (OpReg R9))),
+      (IOp (IBinReg AluShr R11 (OpImm 1))),
+      (IOp (IMov (OpReg Rsi) (OpReg R11))),
+      (IOp (IBinReg AluShl Rsi (OpImm 4))),
+      (IOp (ILeaData Rdx (nativeExactDataSym segIdxLabel))),
+      (IOp (IBinReg AluAdd Rdx (OpReg Rsi))),
+      (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRdx NativeLayout.segIndexStartField)))),
+      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_upper"))),
+      (IOp (IMov (OpReg Rcx) (OpReg R11))),
+      (IOp (IBinReg AluAdd Rcx (OpImm 1))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_upper"))),
+      (IOp (IMov (OpReg R9) (OpReg R11))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_loop"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_before"))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))),
+      (IOp (IBinReg AluSub Rcx (OpImm 1))),
+      (IOp (IMov (OpReg Rsi) (OpReg Rcx))),
+      (IOp (IBinReg AluShl Rsi (OpImm 4))),
+      (IOp (ILeaData Rdx (nativeExactDataSym segIdxLabel))),
+      (IOp (IBinReg AluAdd Rdx (OpReg Rsi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.segIndexSegField)))),
+      (IOp (ICmp (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.segBumpField)))),
+      (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))),
+      (IOp (IMov (OpReg R9) (OpReg Rdi))),
+      (IOp (IBinReg AluShr R9 (OpImm 20))),
+      (IOp (IBinReg AluAnd R9 (OpImm 15))),
+      (IOp (IMov (OpReg Rdx) (OpReg R9))),
+      (IOp (IBinReg AluShl Rdx (OpImm 1))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R9))),
+      (IOp (IBinReg AluShl Rdx (OpImm 3))),
+      (IOp (ILeaData R11 (nativeExactDataSym gcCacheTableLabel))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R11))),
+      (IOp (IMov (OpReg Rcx) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rcx (OpImm nativeSegHeaderBytes))),
+      (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 0))) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.segBumpField)))),
+      (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 8))) (RegImmReg Rcx))),
+      (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeGcRoot 16))) (RegImmReg Rax))),
+      (IOp IRet),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_hit"))),
+      (IOp IRet),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeGcRoot ".Lsf_miss"))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp IRet)
+    ]
 
 -- | `rdi` = 新段（段头地址）。按块区起点插入有序数组；保留全部 caller-saved 寄存器
 --   （`alloc` 在段创建点调用它，之后还要用 `rcx` 的块大小等）。

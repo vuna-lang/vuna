@@ -555,3 +555,20 @@ isBoundaryInlineSum e =
   case Layout.irElemBoundary e of
     Layout.IrBoundaryInlineSum _ => True
     _ => False
+
+-- | @name always-word-repr
+export case_always_word : () ->{TEnv.testenv} Unit
+case_always_word () =
+  let
+    decls = ([variantDecl, recursiveVariantDecl, enumDecl] : List IrTyDecl)
+    choice = Layout.irFlatLayoutOfTy decls (Just (IrTyData "Choice" []))
+    rlist = Layout.irFlatLayoutOfTy decls (Just (IrTyData "RList" [IrTyInt]))
+    color = Layout.irFlatLayoutOfTy decls (Just (IrTyData "Color" []))
+    _ = checkCase "scalar-word" (Layout.irElemAlwaysWordRepr Layout.IrElemScalar) "标量元素恒为 word 根"
+    _ = checkCase "ptr-word" (Layout.irElemAlwaysWordRepr Layout.IrElemPtr) "指针元素恒为 word 根"
+    _ = checkCase "enum-word" (Layout.irElemAlwaysWordRepr color) "纯枚举恒为 word 根"
+    _ = checkCase "recursive-word" (Layout.irElemAlwaysWordRepr rlist) "递归回退描述符恒缺失，落默认 word"
+    _ = checkCase "packed-not-word" (not (Layout.irElemAlwaysWordRepr choice)) "有效内联 sum 不是 word 根"
+    _ = checkCase "typevar-not-word" (not (Layout.irElemAlwaysWordRepr (Layout.IrElemFallback Layout.IrFallbackTypeVar))) "类型变量可被具体 packed 实参替换"
+    _ = checkCase "depth-not-word" (not (Layout.irElemAlwaysWordRepr (Layout.IrElemFallback Layout.IrFallbackDepth))) "深度回退不假定恒为 word"
+  in MkUnit

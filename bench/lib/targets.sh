@@ -72,7 +72,10 @@ vuna_toolchain() { # dir [extra.c ...]
   local dir=$1
   shift
   local -a csrcs=("$@")
-  (cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
+  # `-z noseparate-code` 合并 RX/R LOAD 段，避免 .text 轻微增长跨 4KiB 页边界时
+  # 产物平白多出一页对齐填充；`--section-start=.text=0x401000` 保持默认代码地址与
+  # 函数对齐，避免合并段后 `.text` 贴到 ELF 头导致热循环代码布局漂移。
+  (cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noseparate-code -Wl,--section-start=.text=0x401000 -o prog \
     $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}")
 }
 

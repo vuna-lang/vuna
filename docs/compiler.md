@@ -17,11 +17,16 @@ Prelude 门面的内部实现片段：不自动注入 `Prelude`，由门面 impo
 解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型形状重建布局。普通
 record/data/闭包的全局单字值 ABI 保持不变；不可变 `Array` 头部为 `[len][stride][elem_desc]`
 （24 B），元素按同一 flat 布局内联，描述符由 `irElemDescBytes` 从元素布局派生并由 header
-自描述，未知 / 多态回退到通用单字数组（`desc = 0` 映射默认描述符）。`Array.get` / 越界检查在
-元素边界物化 inline 元素；native `NpArrayLayout` 把 word 记录字段投影融合为
+自描述，未知 / 多态回退到通用单字数组（`desc = 0` 映射默认描述符）。对任意实例化都恒为
+word 根的静态布局（含描述符恒缺失、落默认 word 的递归 / 透明回退）的 `Array.get` 与平坦
+`Vec.get` 内联为 stride-8 单字装载；其余 `Array.get` 在元素边界物化 inline 元素，运行时对
+word 布局走直接装载快路径；`Array.make` / `set` / `insertAt` 对 word 布局内联填充或直写，
+不逐元素走通用 materialize。native `NpArrayLayout` 把 word 记录字段投影融合为
 `@vuna@prim_arrayGetFieldLayout` 直读，聚合字段 / 嵌套投影暂回退物化。`Array.set` /
 `insertAt` / `removeAt` 按源数组描述符 copy-on-write，空数组由调用点类型提示升级布局，
-`dynToArray` 复用 `MutDynArray` 描述符直接复制 inline 字节。
+`dynToArray` 复用 `MutDynArray` 描述符直接复制 inline 字节。native 链接使用
+`-z noseparate-code` 并固定 `.text` 默认地址 `0x401000`：保持函数地址与对齐不变，同时避免
+`.text` 轻微增长跨 4KiB 页边界时产物多出整页对齐填充。
 
 `Float` 字面量在 `Expr`/诊断保留源码文本；`Elab` 用单一精确解析转成 IEEE-754 binary64 bits，
 Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇编器解析十进制文本。
@@ -105,6 +110,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   作用域封装帧 / 保存恢复 / 作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token
   恰好消费一次，保存恢复顺序与作用域标记语义由同一 `Obligation` 检查器在产出指令上检查
   （不另造持久 IR 或第二套机制）。
+- native 封帧前按指令实际引用的槽（含 pinned 栈块，保序保持相邻槽位移）做帧槽压缩，
+  消除寄存器提升 / 死存储留下的未写槽洞，避免保守 GC 在 prologue 为每个洞写 0；互递归
+  堆降级组共享统一填充帧，保留原槽布局不做压缩。GC 段索引使用 16 项直接映射命中缓存
+  加速保守根扫描的段定位。
 - native 符号按作用域与类别分开：`LocalLabel` 仅作函数内控制流标签，`CodeSym` 表示函数 /
   运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、字符串 / 浮点字面量、`.bss` 与闭包等
   数据符号；构造子不导出，只由 `Abi` / `Native.Symbol` 命名工厂或 `newLabel` 发出。`ICall`、
