@@ -122,6 +122,16 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   校验、codec 与缓存 key 同步覆盖该表示，运行期 ABI 仍是 owner block 指针。
   Lowering 在程序级环境里用 `Ref` 缓存一次构建的 `Ir.Layout` 声明表，供每个 `Mut` / 借用 /
   容器布局调用复用。
+- **owned 释放规划**：共享 IR pass `Compiler.Ir.Owned` 在分配规划之后、代码生成之前识别
+  `IrTyMut`（含去装箱 newtype），跟踪 owned 句柄的移动 / 消费（函数实参按被调签名区分移动与
+  只读借用视图、`Mut.update` 别名链、借用契约返回的 `Borrowed` owner 模式）并插入显式
+  `@ir@owned@drop [kind, placement, binder, inner]` 事实；闭合枚举 `IrOwnedDropKind` /
+  `IrOwnedDropPlacement` 区分未使用 / 模式未用 / 最后使用与前后位置，分支逐路径释放。native
+  代码生成只消费事实发射 `mut_discard`，不重新推断释放点；运行时把块挂回尺寸类空闲链供后续
+  分配复用，`gcend` 行尾额外给出 `oalloc=` / `ofree=` / `oreuse=` 观测计数。`Ir.Validate` 的
+  分配规划校验同时验证 owned 事实目标、路径上的恰好一次消费 / 释放 / 返回与无释放后使用；
+  捕获 owned 的 lambda 显式拒绝。`IrTyMut` codec tag 追加在末尾，接口哈希与 native 缓存 key
+  随释放表示升级。
 - **分配规划**：普通 record / data / list 构造子分配在 native 优化之后、代码生成之前由共享
   IR 分配规划显式标注放置事实：栈、带作用域身份的迭代 region、模块内目的地分配，或带原因
   （无作用域 / 逃逸 / 未知被调 / 暂不支持形状）的 GC 回退；只有作用域内生命周期可证明不逃逸

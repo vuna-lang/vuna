@@ -1,0 +1,101 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Ir.Model
+import Compiler.Ir.Sym
+import Compiler.Ir.Owned as Owned
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+mutDecl : IrTyDecl
+mutDecl = IrUnboxedDecl "MutBox" 1 (IrTyMut (IrTyVar 0))
+
+decls : List IrTyDecl
+decls = [mutDecl]
+
+ownedTy : IrTy
+ownedTy = IrTyData "MutBox" [IrTyOpaque]
+
+ownedBinder : Int -> String -> IrBinder
+ownedBinder id name = IrBinder id (IrBUser name) False (Just ownedTy)
+
+mkDef : String -> List IrBinder -> Ir -> IrDef
+mkDef name params expr =
+  IrDef@{
+    name = name,
+    arity = 0,
+    deps = [],
+    ty = Nothing,
+    body = IrDefBody params (Just IrTyInt) expr "Main" emptyDefRegionSig,
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+planOne : IrDef -> IrDef
+planOne d =
+  case Owned.planOwnedDrops decls [d] of
+    x :: _ => x
+    [] => d
+
+isOk : Check a -> Bool
+isOk (OkC _) = True
+isOk (ErrC _) = False
+
+-- | @name owned-drop-plan
+export case_owned_drop_plan : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_owned_drop_plan () =
+  let
+    mUnused = ownedBinder 1 "m"
+    unusedDef = mkDef "unused" [mUnused] (IrInt 0)
+    unusedPlanned = planOne unusedDef
+    unusedReport = Owned.ownedDropReportText [unusedPlanned]
+    unusedValid = isOk (Owned.validateOwnedPlan decls [unusedPlanned])
+
+    mLast = ownedBinder 2 "m"
+    lastDef =
+      mkDef "last" [mLast]
+        (IrLet [] (IrRtApp (RtC RtPrimMutSetWord) [IrVar mLast, IrInt 0, IrInt 1]) (IrInt 7))
+    lastPlanned = planOne lastDef
+    lastReport = Owned.ownedDropReportText [lastPlanned]
+    lastValid = isOk (Owned.validateOwnedPlan decls [lastPlanned])
+
+    mBranch = ownedBinder 3 "m"
+    branchDef =
+      mkDef "branch" [mBranch]
+        (IrIf (IrBool True) (IrRtApp (RtC RtPrimMutDiscard) [IrVar mBranch]) (IrInt 0))
+    branchPlanned = planOne branchDef
+    branchReport = Owned.ownedDropReportText [branchPlanned]
+    branchValid = isOk (Owned.validateOwnedPlan decls [branchPlanned])
+
+    mRaw = ownedBinder 4 "m"
+    rawDef = mkDef "raw" [mRaw] (IrInt 0)
+    rawRejected = not (isOk (Owned.validateOwnedPlan decls [rawDef]))
+
+    mDouble = ownedBinder 5 "m"
+    doubleBody =
+      IrRtApp (RtM RtIrOwnedDrop)
+        [ IrInt 0, IrInt 0, IrVar mDouble
+        , IrRtApp (RtM RtIrOwnedDrop) [IrInt 0, IrInt 0, IrVar mDouble, IrInt 0]
+        ]
+    doubleRejected = not (isOk (Owned.validateOwnedPlan decls [mkDef "double" [mDouble] doubleBody]))
+
+    mAfter = ownedBinder 6 "m"
+    afterBody =
+      IrLet []
+        (IrRtApp (RtM RtIrOwnedDrop) [IrInt 0, IrInt 0, IrVar mAfter, IrInt 0])
+        (IrRtApp (RtC RtPrimMutSetWord) [IrVar mAfter, IrInt 0, IrInt 1])
+    afterRejected = not (isOk (Owned.validateOwnedPlan decls [mkDef "after" [mAfter] afterBody]))
+  in
+    let
+      _ = checkCase "unused-plan" (contains "owned-drop def=unused unit=Main binder=m kind=unused placement=before" unusedReport && unusedValid) "unused owned parameter gets explicit before-drop and validates"
+      _ = checkCase "last-use-plan" (contains "owned-drop def=last unit=Main binder=m kind=last-use placement=after" lastReport && lastValid) "last non-consuming use releases immediately after it"
+      _ = checkCase "branch-plan" (contains "owned-drop def=branch unit=Main binder=m kind=unused placement=before" branchReport && branchValid) "branch that does not consume the owner drops it on that path only"
+      _ = checkCase "missing-drop-rejected" rawRejected "validator rejects an owned binder without release fact"
+      _ = checkCase "duplicate-drop-rejected" doubleRejected "validator rejects duplicate release facts"
+      _ = checkCase "use-after-drop-rejected" afterRejected "validator rejects use of a released owned binder"
+    in MkUnit

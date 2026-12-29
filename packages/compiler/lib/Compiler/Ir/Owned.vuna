@@ -1,0 +1,1087 @@
+-- Compiler.Ir.Owned：owned block 的自由点 / 最后使用释放计划。
+--
+-- 共享 IR 阶段（native 优化之后、Alloc 规划之后、代码生成之前）只做一次：
+--   * 以 `IrTyMut`（经 unboxed newtype 解析）识别 owned `Mut` 句柄；
+--   * 跟踪所有权转移（`Mut.update` 的 let 别名链、函数实参传递、`Borrowed` 字段移动），
+--     显式消费（`mut_discard` / `mut_read`）不再重复释放；
+--   * 对作用域结束仍未消费的 owner 插入显式释放事实 `@ir@owned@drop`（闭合
+--     `IrOwnedDropKind` / `IrOwnedDropPlacement`），位置选在最后一次非消费使用之后或
+--     后续表达式之前；native 只按事实发射 `mut_discard`，不重新推断；
+--   * 线性容器 / arena 的句柄 / 缓冲区继续由 `@ir@st@scope` 的 owned 作用域链表统一在
+--     作用域退出释放（它们不属于 `IrTyMut`）；借用回调里的临时 owned block 由借用契约
+--     自身的 `mut_discard` / `mut_field_store_free` 释放。
+--
+-- 边界：只 import Base 与 `Compiler.Ir.*`（以及通用 `Check` 返回校验诊断）。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.IntSet as IntSet
+import Compiler.Common.Check
+import Compiler.Ir.Model
+import Compiler.Ir.Sym
+import Compiler.Ir.Analysis as Analysis
+import qualified Compiler.Common.NameIndex as NameIndex
+
+-- ---------------------------------------------------------------
+-- owned 类型识别
+-- ---------------------------------------------------------------
+lookupUnboxedTy : List IrTyDecl -> String -> Maybe IrTy
+lookupUnboxedTy [] _ = Nothing
+lookupUnboxedTy (d :: rest) fam =
+  case d of
+    IrUnboxedDecl name _ fieldTy => if name == fam then Just fieldTy else lookupUnboxedTy rest fam
+    _ => lookupUnboxedTy rest fam
+
+resolveOwnedTy : Int -> OwnCtx -> IrTy -> Bool
+resolveOwnedTy fuel ctx ty =
+  if fuel <= 0 then
+    False
+  else
+    case ty of
+      IrTyMut _ => True
+      IrTyData fam args =>
+        case lookupUnboxedTy ctx.ocDecls fam of
+          Just fieldTy => resolveOwnedTy (fuel - 1) ctx (irTySubstVars args fieldTy)
+          Nothing => False
+      _ => False
+
+resolveOwnedMaybeTy : OwnCtx -> Maybe IrTy -> Bool
+resolveOwnedMaybeTy _ Nothing = False
+resolveOwnedMaybeTy ctx (Just ty) = resolveOwnedTy 32 ctx ty
+
+isOwnedBinder : OwnCtx -> IrBinder -> Bool
+isOwnedBinder ctx b =
+  if b.irBinderErased then
+    False
+  else
+    resolveOwnedMaybeTy ctx b.irBinderTy
+
+record OwnCtx where
+  ocDecls : List IrTyDecl
+  ocDefTys : NameIndex.NameIndex (Maybe IrTy)
+
+ctxOf : List IrTyDecl -> List IrDef -> OwnCtx
+ctxOf decls0 defs =
+  OwnCtx decls0 (NameIndex.fromFoldableLast (map (\d => (irDefName d, irDefTy d)) defs))
+
+defTyOf : OwnCtx -> String -> Maybe IrTy
+defTyOf ctx name =
+  case NameIndex.lookup name ctx.ocDefTys of
+    Just t => t
+    Nothing => Nothing
+
+binderIdOf : IrBinder -> Int
+binderIdOf b = b.irBinderId
+
+binderText : IrBinder -> String
+binderText b =
+  case b.irBinderName of
+    IrBUser n => n ++ "#" ++ strFromInt (binderIdOf b)
+    _ => "arm#" ++ strFromInt (binderIdOf b)
+
+notErasedBinder : IrBinder -> Bool
+notErasedBinder b = not b.irBinderErased
+
+-- ---------------------------------------------------------------
+-- 使用 / 环境小工具
+-- ---------------------------------------------------------------
+usedIdsOf : Ir -> IntSet.IntSet
+usedIdsOf ir =
+  case ir of
+    IrVar b => IntSet.insert (binderIdOf b) IntSet.empty
+    IrCtor@{ args, .. } => usedIdsList args
+    IrAllocPlaced _ inner => usedIdsOf inner
+    IrProj@{ base, .. } => usedIdsOf base
+    IrRecUpd@{ base, fields, .. } =>
+      IntSet.union (usedIdsOf base) (usedIdsFields fields)
+    IrRtApp _ args => usedIdsList args
+    IrCast _ _ inner => usedIdsOf inner
+    IrLet _ scrut body => IntSet.union (usedIdsOf scrut) (usedIdsOf body)
+    IrLam _ _ body => usedIdsOf body
+    IrApp _ f a => IntSet.union (usedIdsOf f) (usedIdsOf a)
+    IrIf c t e =>
+      IntSet.union (usedIdsOf c) (IntSet.union (usedIdsOf t) (usedIdsOf e))
+    IrCase@{ scrut, alts, .. } =>
+      IntSet.union (usedIdsOf scrut) (usedIdsAltList alts)
+    IrNatCase@{ scrut, zero, succ, catch, .. } =>
+      IntSet.union (usedIdsOf scrut)
+        (usedIdsAltList (append (maybeAltList zero) (append (maybeAltList succ) (maybeAltList catch))))
+    IrConcatMany parts => usedIdsList parts
+    IrGlobal _ => IntSet.empty
+    IrRt _ => IntSet.empty
+    IrInt _ => IntSet.empty
+    IrStr _ => IntSet.empty
+    IrBool _ => IntSet.empty
+    IrFloatLit _ => IntSet.empty
+
+usedIdsList : List Ir -> IntSet.IntSet
+usedIdsList [] = IntSet.empty
+usedIdsList (x :: rest) = IntSet.union (usedIdsOf x) (usedIdsList rest)
+
+usedIdsFields : List (String, Ir) -> IntSet.IntSet
+usedIdsFields [] = IntSet.empty
+usedIdsFields (p :: rest) = IntSet.union (usedIdsOf (secondOf p)) (usedIdsFields rest)
+
+usedIdsAltList : List IrAlt -> IntSet.IntSet
+usedIdsAltList [] = IntSet.empty
+usedIdsAltList (alt :: rest) = IntSet.union (usedIdsOf alt.irAltBody) (usedIdsAltList rest)
+
+maybeAltList : Maybe IrAlt -> List IrAlt
+maybeAltList Nothing = []
+maybeAltList (Just a) = [a]
+
+envHasId : Int -> List IrBinder -> Bool
+envHasId _ [] = False
+envHasId id (b :: rest) = (binderIdOf b) == id || envHasId id rest
+
+envRemoveId : Int -> List IrBinder -> List IrBinder
+envRemoveId _ [] = []
+envRemoveId id (b :: rest) =
+  if (binderIdOf b) == id then envRemoveId id rest else b :: envRemoveId id rest
+
+envAdd : IrBinder -> List IrBinder -> List IrBinder
+envAdd b env = if envHasId (binderIdOf b) env then env else b :: env
+
+envUsedIn : List IrBinder -> Ir -> List IrBinder
+envUsedIn env ir =
+  let used = usedIdsOf ir
+  in filter (\b => IntSet.member (binderIdOf b) used) env
+
+envUsedInList : List IrBinder -> List Ir -> List IrBinder
+envUsedInList env irs =
+  let used = usedIdsList irs
+  in filter (\b => IntSet.member (binderIdOf b) used) env
+
+envIdsSet : List IrBinder -> IntSet.IntSet
+envIdsSet env = IntSet.fromFoldable (map (\b => binderIdOf b) env)
+
+intSetRemove : Int -> IntSet.IntSet -> IntSet.IntSet
+intSetRemove id set = IntSet.filter (\x => not (x == id)) set
+
+intSetInsertBinder : IrBinder -> IntSet.IntSet -> IntSet.IntSet
+intSetInsertBinder b set = IntSet.insert (binderIdOf b) set
+
+-- ---------------------------------------------------------------
+-- 计划结果 / 释放节点构造
+-- ---------------------------------------------------------------
+record PlanRes where
+  prIr : Ir
+  prEnv : List IrBinder
+  -- | 表达式结果本身是否携带一个 owned token（已经移出环境，交给外层绑定 / 返回）。
+  prOwned : Bool
+
+ownedDropNode : IrOwnedDropKind -> IrOwnedDropPlacement -> IrBinder -> Ir -> Ir
+ownedDropNode kind placement b inner =
+  IrRtApp
+    (RtM RtIrOwnedDrop)
+    [IrInt (irOwnedDropKindCode kind), IrInt (irOwnedDropPlacementCode placement), IrVar b, inner]
+
+wrapBefore : List IrBinder -> IrOwnedDropKind -> Ir -> Ir
+wrapBefore [] _ inner = inner
+wrapBefore (b :: rest) kind inner =
+  ownedDropNode kind IrOwnedDropBefore b (wrapBefore rest kind inner)
+
+listIsEmpty : List a -> Bool
+listIsEmpty [] = True
+listIsEmpty _ = False
+
+wrapAfter : List IrBinder -> IrOwnedDropKind -> Ir -> Ir
+wrapAfter [] _ inner = inner
+wrapAfter (b :: rest) kind inner =
+  ownedDropNode kind IrOwnedDropAfter b (wrapAfter rest kind inner)
+
+-- ---------------------------------------------------------------
+-- 运行时调用分类
+-- ---------------------------------------------------------------
+isMutConsumeSym : IrRtSym -> Bool
+isMutConsumeSym (RtC RtPrimMutDiscard) = True
+isMutConsumeSym (RtC RtPrimMutRead) = True
+isMutConsumeSym _ = False
+
+isMutFreshSym : IrRtSym -> Bool
+isMutFreshSym (RtC RtPrimMutNew) = True
+isMutFreshSym (RtC RtPrimMutNewOwned) = True
+isMutFreshSym (RtC RtPrimMutAlloc) = True
+isMutFreshSym _ = False
+
+isMutBorrowSym : IrRtSym -> Bool
+isMutBorrowSym (RtC RtPrimMutPeekWord) = True
+isMutBorrowSym (RtC RtPrimMutSetWord) = True
+isMutBorrowSym (RtC RtPrimMutReadCopy) = True
+isMutBorrowSym (RtC RtPrimMutFieldLoad) = True
+isMutBorrowSym (RtC RtPrimMutFieldStoreFree) = True
+isMutBorrowSym _ = False
+
+-- ---------------------------------------------------------------
+-- 规划主体（互递归，fuel 严格递减）
+-- ---------------------------------------------------------------
+planExpr : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
+planExpr ctx fuel env later ir =
+  if fuel <= 0 then
+    PlanRes ir env False
+  else
+    let
+      used = usedIdsOf ir
+      live = filter (\b => IntSet.member (binderIdOf b) later) env
+      dying = filter (\b => not (IntSet.member (binderIdOf b) later)) env
+      unused = filter (\b => not (IntSet.member (binderIdOf b) used)) dying
+      usedDying = filter (\b => IntSet.member (binderIdOf b) used) dying
+      envCore = append live usedDying
+      core = planCore ctx (fuel - 1) envCore later ir
+      residual = filter (\b => envHasId (binderIdOf b) core.prEnv) usedDying
+      envOut = filter (\b => not (envHasId (binderIdOf b) residual)) core.prEnv
+      expr1 = wrapAfter residual IrOwnedDropLastUse core.prIr
+      expr2 = wrapBefore unused IrOwnedDropUnused expr1
+    in PlanRes expr2 envOut core.prOwned
+
+planCore : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
+planCore ctx fuel env later ir =
+  if fuel <= 0 then
+    PlanRes ir env False
+  else
+    case ir of
+      IrVar b =>
+        let had = envHasId (binderIdOf b) env
+        in PlanRes ir (envRemoveId (binderIdOf b) env) had
+      IrGlobal _ => PlanRes ir env False
+      IrRt _ => PlanRes ir env False
+      IrInt _ => PlanRes ir env False
+      IrStr _ => PlanRes ir env False
+      IrBool _ => PlanRes ir env False
+      IrFloatLit _ => PlanRes ir env False
+      IrAllocPlaced place inner =>
+        let r = planExpr ctx (fuel - 1) env later inner
+        in PlanRes (IrAllocPlaced place r.prIr) r.prEnv r.prOwned
+      IrCast from to inner =>
+        let r = planExpr ctx (fuel - 1) env later inner
+        in PlanRes (IrCast from to r.prIr) r.prEnv r.prOwned
+      IrProj@{ base, family, field, resTy } =>
+        let r = planExpr ctx (fuel - 1) env later base
+        in PlanRes (IrProj@{ base = r.prIr, family = family, field = field, resTy = resTy }) r.prEnv (resolveOwnedMaybeTy ctx resTy)
+      IrRecUpd@{ base, family, fields, resTy } =>
+        let
+          fieldExprs = map secondOf fields
+          laterBase = IntSet.union later (envIdsSet (envUsedInList env fieldExprs))
+          rb = planExpr ctx (fuel - 1) env laterBase base
+          pf = planFields ctx (fuel - 1) rb.prEnv later fields
+        in PlanRes (IrRecUpd@{ base = rb.prIr, family = family, fields = firstOf pf, resTy = resTy }) (secondOf pf) False
+      IrCtor@{ family, ctor, tys, args } =>
+        let p = planArgs ctx (fuel - 1) env later args
+        in PlanRes (IrCtor@{ family = family, ctor = ctor, tys = tys, args = firstOf p }) (secondOf p) False
+      IrConcatMany parts =>
+        let p = planArgs ctx (fuel - 1) env later parts
+        in PlanRes (IrConcatMany (firstOf p)) (secondOf p) False
+      IrRtApp (RtC RtIrAt) [file, line, col, inner] =>
+        let r = planExpr ctx (fuel - 1) env later inner
+        in PlanRes (IrRtApp (RtC RtIrAt) [file, line, col, r.prIr]) r.prEnv r.prOwned
+      IrRtApp sym args => planRtOp ctx fuel env later sym args
+      IrApp _ _ _ => planApp ctx fuel env later ir
+      IrIf c t e =>
+        let
+          branchUsed =
+            IntSet.union
+              (envIdsSet (envUsedIn env t))
+              (envIdsSet (envUsedIn env e))
+          laterC = IntSet.union later branchUsed
+          rc = planExpr ctx (fuel - 1) env laterC c
+          rt = planExpr ctx (fuel - 1) rc.prEnv later t
+          re = planExpr ctx (fuel - 1) rc.prEnv later e
+          envOut = filter (\b => IntSet.member (binderIdOf b) later) rc.prEnv
+        in PlanRes (IrIf rc.prIr rt.prIr re.prIr) envOut (rt.prOwned || re.prOwned)
+      IrCase@{ scrutTy, resTy, scrut, alts } =>
+        planCase ctx fuel env later scrutTy resTy scrut alts
+      IrNatCase@{ scrut, fresh, zero, succ, catch } =>
+        planNatCase ctx fuel env later scrut fresh zero succ catch
+      IrLet bs scrut body =>
+        planLet ctx fuel env later bs scrut body
+      IrLam bs spec body =>
+        planLam ctx fuel env later bs spec body
+
+planLet : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> PlanRes
+planLet ctx fuel env later bs scrut body =
+  let
+    rbs = filter notErasedBinder bs
+    bodyUsed = envUsedIn env body
+    laterScrut = IntSet.union later (envIdsSet bodyUsed)
+    rs = planExpr ctx (fuel - 1) env laterScrut scrut
+    added =
+      case (rbs, rs.prOwned) of
+        (b :: [], True) => envAdd b rs.prEnv
+        (_, _) => rs.prEnv
+    rb = planExpr ctx (fuel - 1) added later body
+    body0 =
+      if listIsEmpty rbs && rs.prOwned then
+        case rs.prIr of
+          IrVar target =>
+            if isOwnedBinder ctx target then
+              ownedDropNode IrOwnedDropUnused IrOwnedDropBefore target rb.prIr
+            else
+              rb.prIr
+          _ => rb.prIr
+      else
+        rb.prIr
+  in PlanRes (IrLet bs rs.prIr body0) rb.prEnv rb.prOwned
+
+planLam : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List IrBinder -> IrLamSpec -> Ir -> PlanRes
+planLam ctx fuel env later bs spec body =
+  let
+    captured = envUsedIn env body
+    envOuter = subtractEnv env captured
+    rbs = filter notErasedBinder bs
+    ownedParams = filter (isOwnedBinder ctx) rbs
+    envBody = foldl (\acc, b => envAdd b acc) [] ownedParams
+    rb = planExpr ctx (fuel - 1) envBody IntSet.empty body
+  in PlanRes (IrLam bs spec rb.prIr) envOuter False
+
+subtractEnv : List IrBinder -> List IrBinder -> List IrBinder
+subtractEnv env removeList =
+  filter (\b => not (envHasId (binderIdOf b) removeList)) env
+
+planCase : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> PlanRes
+planCase ctx fuel env later scrutTy resTy scrut alts =
+  let
+    altBodies = map irAltBodyOf alts
+    altUsed = envUsedInList env altBodies
+    laterScrut = IntSet.union later (envIdsSet altUsed)
+    rs = planExpr ctx (fuel - 1) env laterScrut scrut
+    planned = planAltsWithFlags ctx (fuel - 1) rs.prEnv later alts
+    altsOut = map firstOf planned
+    anyOwned = anyFlag (map secondOf planned)
+    envOut = filter (\b => IntSet.member (binderIdOf b) later) rs.prEnv
+  in PlanRes (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = rs.prIr, alts = altsOut }) envOut anyOwned
+
+anyFlag : List Bool -> Bool
+anyFlag [] = False
+anyFlag (x :: rest) = if x then True else anyFlag rest
+
+planAltsWithFlags : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List IrAlt -> List (IrAlt, Bool)
+planAltsWithFlags _ _ _ _ [] = []
+planAltsWithFlags ctx fuel env later (alt :: rest) =
+  case planAltWithFlag ctx fuel env later alt of
+    (a, owned) => (a, owned) :: planAltsWithFlags ctx fuel env later rest
+
+planAltWithFlag : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> IrAlt -> (IrAlt, Bool)
+planAltWithFlag ctx fuel env later alt =
+  let
+    rbs = filter notErasedBinder alt.irAltBinders
+    ownedBs = filter (isOwnedBinder ctx) rbs
+    usedBody = envUsedInList ownedBs [alt.irAltBody]
+    unusedPattern = filter (\b => not (envHasId (binderIdOf b) usedBody)) ownedBs
+    keptPattern = filter (\b => envHasId (binderIdOf b) usedBody) ownedBs
+    envEntry = foldl (\acc, b => envAdd b acc) env keptPattern
+    rb = planExpr ctx (fuel - 1) envEntry later alt.irAltBody
+    body1 = wrapBefore unusedPattern IrOwnedDropPattern rb.prIr
+  in (IrAlt alt.irAltCtor alt.irAltBinders body1, rb.prOwned)
+
+planNatCase : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> PlanRes
+planNatCase ctx fuel env later scrut fresh zero succ catch =
+  let
+    altList = append (maybeAltList zero) (append (maybeAltList succ) (maybeAltList catch))
+    altBodies = map irAltBodyOf altList
+    altUsed = envUsedInList env altBodies
+    laterScrut = IntSet.union later (envIdsSet altUsed)
+    rs = planExpr ctx (fuel - 1) env laterScrut scrut
+    pz = planAltM ctx (fuel - 1) rs.prEnv later zero
+    ps = planAltM ctx (fuel - 1) rs.prEnv later succ
+    pc = planAltM ctx (fuel - 1) rs.prEnv later catch
+    anyOwned = altOwnedM pz || altOwnedM ps || altOwnedM pc
+    envOut = filter (\b => IntSet.member (binderIdOf b) later) rs.prEnv
+  in PlanRes (IrNatCase@{ scrut = rs.prIr, fresh = fresh, zero = firstOf pz, succ = firstOf ps, catch = firstOf pc }) envOut anyOwned
+
+planAltM : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Maybe IrAlt -> (Maybe IrAlt, Bool)
+planAltM _ _ _ _ Nothing = (Nothing, False)
+planAltM ctx fuel env later (Just alt) =
+  case planAltWithFlag ctx fuel env later alt of
+    (a, owned) => (Just a, owned)
+
+altOwnedM : (Maybe IrAlt, Bool) -> Bool
+altOwnedM p = secondOf p
+
+planArgs : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List Ir -> (List Ir, List IrBinder)
+planArgs _ _ env _ [] = ([], env)
+planArgs ctx fuel env later (arg :: rest) =
+  let
+    restUsed = envUsedInList env rest
+    laterArg = IntSet.union later (envIdsSet restUsed)
+    p = planExpr ctx (fuel - 1) env laterArg arg
+    tailP = planArgs ctx (fuel - 1) p.prEnv later rest
+  in (p.prIr :: firstOf tailP, secondOf tailP)
+
+planFields : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List (String, Ir) -> (List (String, Ir), List IrBinder)
+planFields _ _ env _ [] = ([], env)
+planFields ctx fuel env later (p :: rest) =
+  let
+    restExprs = map secondOf rest
+    restUsed = envUsedInList env restExprs
+    laterArg = IntSet.union later (envIdsSet restUsed)
+    q = planExpr ctx (fuel - 1) env laterArg (secondOf p)
+    tailP = planFields ctx (fuel - 1) q.prEnv later rest
+  in ((firstOf p, q.prIr) :: firstOf tailP, secondOf tailP)
+
+record RtPlan where
+  rtpArgs : List Ir
+  rtpEnv : List IrBinder
+  rtpOwned : Bool
+
+fnTyOf : OwnCtx -> Ir -> Maybe IrTy
+fnTyOf ctx ir =
+  case ir of
+    IrGlobal n => defTyOf ctx n
+    IrVar b => b.irBinderTy
+    IrCast _ to _ => to
+    IrApp _ f _ => arrowResTy (fnTyOf ctx f)
+    IrLam bs _ _ =>
+      case bs of
+        b :: _ => b.irBinderTy
+        [] => Nothing
+    _ => Nothing
+
+arrowDomTy : Maybe IrTy -> Maybe IrTy
+arrowDomTy Nothing = Nothing
+arrowDomTy (Just (IrTyArrow _ dom _)) = Just dom
+arrowDomTy (Just _) = Nothing
+
+arrowResTy : Maybe IrTy -> Maybe IrTy
+arrowResTy Nothing = Nothing
+arrowResTy (Just (IrTyArrow _ _ cod)) = Just cod
+arrowResTy (Just _) = Nothing
+
+argDomainOf : OwnCtx -> Ir -> Maybe IrTy
+argDomainOf ctx f = arrowDomTy (fnTyOf ctx f)
+
+appResultTyOf : OwnCtx -> Ir -> Maybe (IrTy, IrTy) -> Maybe IrTy
+appResultTyOf ctx f appTy =
+  case arrowResTy (fnTyOf ctx f) of
+    Just t => Just t
+    Nothing =>
+      case appTy of
+        Just p => Just (secondOf p)
+        Nothing => Nothing
+
+planArgExpected : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> Bool -> (Ir, List IrBinder)
+planArgExpected ctx fuel env later a expectedOwned =
+  if expectedOwned then
+    let r = planExpr ctx (fuel - 1) env later a
+    in (r.prIr, r.prEnv)
+  else
+    case a of
+      IrVar b =>
+        if isOwnedBinder ctx b && envHasId (binderIdOf b) env then
+          (a, env)
+        else
+          let r = planExpr ctx (fuel - 1) env later a
+          in (r.prIr, r.prEnv)
+      _ =>
+        let r = planExpr ctx (fuel - 1) env later a
+        in (r.prIr, r.prEnv)
+
+planApp : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
+planApp ctx fuel env later ir =
+  let
+    flat = Analysis.flattenApp ir
+    head = firstOf flat
+    args = secondOf flat
+  in case head of
+       IrRt sym =>
+         let
+           pa = planRtArgs ctx fuel env later sym args
+           slots = appTySlots ir
+           rebuilt = rebuildAppSlots head slots pa.rtpArgs
+         in PlanRes rebuilt pa.rtpEnv pa.rtpOwned
+       _ =>
+         case ir of
+           IrApp appTy f a =>
+             let
+               laterHead = IntSet.union later (envIdsSet (envUsedInList env [a]))
+               rh = planExpr ctx (fuel - 1) env laterHead f
+               expectedOwned =
+                 case argDomainOf ctx f of
+                   Just dom => resolveOwnedTy 32 ctx dom
+                   Nothing => False
+               ra = planArgExpected ctx fuel rh.prEnv later a expectedOwned
+               resOwned = resolveOwnedMaybeTy ctx (appResultTyOf ctx f appTy)
+             in PlanRes (IrApp appTy rh.prIr (firstOf ra)) (secondOf ra) resOwned
+           _ => PlanRes ir env False
+
+appTySlots : Ir -> List (Maybe (IrTy, IrTy))
+appTySlots (IrApp ty f _) = append (appTySlots f) [ty]
+appTySlots _ = []
+
+zipAppArgs : List (Maybe (IrTy, IrTy)) -> List Ir -> List (Maybe (IrTy, IrTy), Ir)
+zipAppArgs [] _ = []
+zipAppArgs _ [] = []
+zipAppArgs (s :: ss) (a :: arest) = (s, a) :: zipAppArgs ss arest
+
+rebuildAppSlots : Ir -> List (Maybe (IrTy, IrTy)) -> List Ir -> Ir
+rebuildAppSlots head slots args =
+  foldl (\acc, p => IrApp (firstOf p) acc (secondOf p)) head (zipAppArgs slots args)
+
+planRtOp : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> IrRtSym -> List Ir -> PlanRes
+planRtOp ctx fuel env later sym args =
+  let p = planRtArgs ctx fuel env later sym args
+  in PlanRes (IrRtApp sym p.rtpArgs) p.rtpEnv p.rtpOwned
+
+planRtArgs : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> IrRtSym -> List Ir -> RtPlan
+planRtArgs ctx fuel env later sym args =
+  if isMutConsumeSym sym then
+    case args of
+      firstArg :: rest =>
+        let
+          restUsed = envUsedInList env rest
+          laterArg = IntSet.union later (envIdsSet restUsed)
+          pf = planExpr ctx (fuel - 1) env laterArg firstArg
+          pa = planArgs ctx (fuel - 1) pf.prEnv later rest
+        in RtPlan (pf.prIr :: firstOf pa) (secondOf pa) False
+      [] => RtPlan [] env False
+  else if isMutFreshSym sym then
+    let pa = planArgs ctx (fuel - 1) env later args
+    in RtPlan (firstOf pa) (secondOf pa) True
+  else if isMutBorrowSym sym then
+    planBorrowRtArgs ctx fuel env later sym args
+  else
+    case sym of
+      RtM RtIrStScope =>
+        case args of
+          [sid, body] =>
+            let
+              ps = planArgs ctx (fuel - 1) env later [sid]
+              pb = planExpr ctx (fuel - 1) (secondOf ps) later body
+            in RtPlan (append (firstOf ps) [pb.prIr]) pb.prEnv pb.prOwned
+          _ => planGenericRtArgs ctx fuel env later args
+      _ => planGenericRtArgs ctx fuel env later args
+
+planGenericRtArgs : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List Ir -> RtPlan
+planGenericRtArgs ctx fuel env later args =
+  let pa = planArgs ctx (fuel - 1) env later args
+  in RtPlan (firstOf pa) (secondOf pa) False
+
+planBorrowRtArgs : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> IrRtSym -> List Ir -> RtPlan
+planBorrowRtArgs ctx fuel env later sym args =
+  case args of
+    handleArg :: rest =>
+      case handleArg of
+        IrVar b =>
+          if envHasId (binderIdOf b) env then
+            let
+              laterRest = IntSet.insert (binderIdOf b) later
+              pa = planArgs ctx (fuel - 1) env laterRest rest
+            in RtPlan (handleArg :: firstOf pa) (secondOf pa) False
+          else
+            let pa = planArgs ctx (fuel - 1) env later args
+            in RtPlan (firstOf pa) (secondOf pa) False
+        _ =>
+          let pa = planArgs ctx (fuel - 1) env later args
+          in RtPlan (firstOf pa) (secondOf pa) False
+    [] => RtPlan [] env False
+
+-- ---------------------------------------------------------------
+-- 定义级入口
+-- ---------------------------------------------------------------
+initialEnvOfDef : OwnCtx -> List IrBinder -> List IrBinder
+initialEnvOfDef ctx params =
+  filter (isOwnedBinder ctx) (filter notErasedBinder params)
+
+planDef : OwnCtx -> IrDef -> IrDef
+planDef ctx (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  let
+    env0 = initialEnvOfDef ctx body.defParams
+    fuel = 256 + 16 * irSize body.defExpr
+    r = planExpr ctx fuel env0 IntSet.empty body.defExpr
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy r.prIr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
+
+export planOwnedDrops : List IrTyDecl -> List IrDef -> List IrDef
+planOwnedDrops decls0 defs =
+  let ctx = ctxOf decls0 defs
+  in map (planDef ctx) defs
+
+-- ---------------------------------------------------------------
+-- 校验：每个 owned binder 沿每条路径恰有一次释放 / 消费 / 返回，
+-- 释放事实目标合法且不在已消费后使用。
+-- ---------------------------------------------------------------
+validDropPair : IrOwnedDropKind -> IrOwnedDropPlacement -> Bool
+validDropPair IrOwnedDropUnused IrOwnedDropBefore = True
+validDropPair IrOwnedDropPattern IrOwnedDropBefore = True
+validDropPair IrOwnedDropLastUse IrOwnedDropAfter = True
+validDropPair IrOwnedDropScopeExit _ = True
+validDropPair _ _ = False
+
+checkExprs : OwnCtx -> Int -> IntSet.IntSet -> List Ir -> Check IntSet.IntSet
+checkExprs ctx fuel avail xs =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case xs of
+      [] => OkC avail
+      x :: rest =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail x) (
+          \p => checkExprs ctx (fuel - 1) (firstOf p) rest
+        )
+
+checkFields : OwnCtx -> Int -> IntSet.IntSet -> List (String, Ir) -> Check IntSet.IntSet
+checkFields ctx fuel avail xs =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case xs of
+      [] => OkC avail
+      p :: rest =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail (secondOf p)) (
+          \q => checkFields ctx (fuel - 1) (firstOf q) rest
+        )
+
+checkOwnedDropFact : OwnCtx -> Int -> IntSet.IntSet -> List Ir -> Check (IntSet.IntSet, Bool)
+checkOwnedDropFact ctx fuel avail args =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case args of
+      [IrInt kindCode, IrInt placeCode, IrVar target, inner] =>
+        if not (isOwnedBinder ctx target) then
+          icInternal "owned drop fact target is not an owned Mut binder"
+        else
+          case (irOwnedDropKindOfCode kindCode, irOwnedDropPlacementOfCode placeCode) of
+            (Nothing, _) => icInternal "owned drop fact has invalid kind code"
+            (_, Nothing) => icInternal "owned drop fact has invalid placement code"
+            (Just kind, Just placement) =>
+              if not (validDropPair kind placement) then
+                icInternal "owned drop fact kind and placement disagree"
+              else
+                case placement of
+                  IrOwnedDropBefore =>
+                    if not (IntSet.member (binderIdOf target) avail) then
+                      icInternal "owned drop fact releases an unavailable or already released binder"
+                    else
+                      Compiler.Common.Check.bind
+                        (checkExpr ctx (fuel - 1) (intSetRemove (binderIdOf target) avail) inner)
+                        (\s => OkC (firstOf s, secondOf s))
+                  IrOwnedDropAfter =>
+                    Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail inner) (
+                      \s =>
+                        if not (IntSet.member (binderIdOf target) (firstOf s)) then
+                          icInternal "owned last-use drop target was consumed inside its inner expression"
+                        else
+                          OkC (intSetRemove (binderIdOf target) (firstOf s), secondOf s)
+                    )
+      _ => icInternal "malformed owned drop fact"
+
+checkIf : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
+checkIf ctx fuel avail c t e =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail c) (
+      \sc =>
+        if secondOf sc then
+          icInternal "if condition evaluates to an owned value"
+        else
+          let availC = firstOf sc
+          in Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) availC t) (
+              \st =>
+                Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) availC e) (
+                  \se =>
+                    if not (IntSet.equal (firstOf st) (firstOf se)) then
+                      icInternal "owned binder availability differs between if branches"
+                    else if not (secondOf st == secondOf se) then
+                      icInternal "owned result presence differs between if branches"
+                    else
+                      OkC (firstOf st, secondOf st)
+                )
+            )
+    )
+
+checkAlt : OwnCtx -> Int -> IntSet.IntSet -> IrAlt -> Check (IntSet.IntSet, Bool)
+checkAlt ctx fuel avail alt =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    let
+      owns = filter (isOwnedBinder ctx) (filter notErasedBinder alt.irAltBinders)
+      entry = foldl (\acc, b => IntSet.insert (binderIdOf b) acc) avail owns
+    in Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) entry alt.irAltBody) (
+         \s =>
+           if anyOwnedRemains owns (firstOf s) then
+             icInternal "owned pattern binder is still live at branch exit"
+           else
+             OkC (firstOf s, secondOf s)
+       )
+
+anyOwnedRemains : List IrBinder -> IntSet.IntSet -> Bool
+anyOwnedRemains [] _ = False
+anyOwnedRemains (b :: rest) avail =
+  IntSet.member (binderIdOf b) avail || anyOwnedRemains rest avail
+
+checkAltMatches : OwnCtx -> Int -> IntSet.IntSet -> List IrAlt -> IntSet.IntSet -> Bool -> Check Int
+checkAltMatches ctx fuel avail alts wantAvail wantOwned =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case alts of
+      [] => OkC 0
+      alt :: rest =>
+        Compiler.Common.Check.bind (checkAlt ctx (fuel - 1) avail alt) (
+          \s =>
+            if not (IntSet.equal (firstOf s) wantAvail) then
+              icInternal "owned binder availability differs between match branches"
+            else if not (secondOf s == wantOwned) then
+              icInternal "owned result presence differs between match branches"
+            else
+              checkAltMatches ctx (fuel - 1) avail rest wantAvail wantOwned
+        )
+
+checkAlts : OwnCtx -> Int -> IntSet.IntSet -> List IrAlt -> Check (IntSet.IntSet, Bool)
+checkAlts ctx fuel avail alts =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case alts of
+      [] => OkC (avail, False)
+      alt :: rest =>
+        Compiler.Common.Check.bind (checkAlt ctx (fuel - 1) avail alt) (
+          \s =>
+            Compiler.Common.Check.bind
+              (checkAltMatches ctx (fuel - 1) avail rest (firstOf s) (secondOf s))
+              (\_ => OkC (firstOf s, secondOf s))
+        )
+
+checkCase : OwnCtx -> Int -> IntSet.IntSet -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> Check (IntSet.IntSet, Bool)
+checkCase ctx fuel avail scrutTy resTy scrut alts =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+      \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
+    )
+
+checkNatCase : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Check (IntSet.IntSet, Bool)
+checkNatCase ctx fuel avail scrut fresh zero succ catch =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    let alts = append (maybeAltList zero) (append (maybeAltList succ) (maybeAltList catch))
+    in Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+         \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
+       )
+
+checkLet : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
+checkLet ctx fuel avail bs scrut body =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    let rbs = filter notErasedBinder bs
+    in if listIsEmpty rbs then
+         case scrut of
+           IrVar b =>
+             if isOwnedBinder ctx b then
+               if not (IntSet.member (binderIdOf b) avail) then
+                 icInternal "discarded owned variable was already released"
+               else
+                 checkExpr ctx (fuel - 1) avail body
+             else
+               Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+                 \ss =>
+                   if secondOf ss then
+                     icInternal "owned let statement result is discarded without release"
+                   else
+                     Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                       \sb => OkC (firstOf sb, secondOf sb)
+                     )
+               )
+           _ =>
+             Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+               \ss =>
+                 if secondOf ss then
+                   icInternal "owned let statement result is discarded without release"
+                 else
+                   Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                     \sb => OkC (firstOf sb, secondOf sb)
+                   )
+             )
+       else
+         case rbs of
+           b :: [] =>
+             Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+               \ss =>
+                 if secondOf ss then
+                   let entry = IntSet.insert (binderIdOf b) (firstOf ss)
+                   in Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) entry body) (
+                        \sb =>
+                          if IntSet.member (binderIdOf b) (firstOf sb) then
+                            icInternal "owned let binder ${binderText b} is still live at scope exit"
+                          else
+                            OkC (firstOf sb, secondOf sb)
+                      )
+                 else if isOwnedBinder ctx b then
+                   icInternal "owned let binder is not initialized from an owned value"
+                 else
+                   Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                     \sb => OkC (firstOf sb, secondOf sb)
+                   )
+             )
+           _ => icInternal "let binds more than one binder carrying owned value"
+
+checkLam : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Check (IntSet.IntSet, Bool)
+checkLam ctx fuel outerAvail bs body =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    let
+      rbs = filter notErasedBinder bs
+      ownedPs = filter (isOwnedBinder ctx) rbs
+      used = usedIdsOf body
+      captured = IntSet.filter (\id => IntSet.member id outerAvail) used
+      entry = IntSet.fromFoldable (map binderIdOf ownedPs)
+    in if not (IntSet.isEmpty captured) then
+         icInternal "lambda captures an owned Mut value; escaping ownership is unsupported"
+       else
+         Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) entry body) (
+           \s =>
+             if anyOwnedRemains ownedPs (firstOf s) then
+               icInternal "owned lambda parameter is still live at lambda exit"
+             else
+               OkC (outerAvail, False)
+         )
+
+checkRtApp : OwnCtx -> Int -> IntSet.IntSet -> IrRtSym -> List Ir -> Check (IntSet.IntSet, Bool)
+checkRtApp ctx fuel avail sym args =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case sym of
+      RtM RtIrOwnedDrop => checkOwnedDropFact ctx fuel avail args
+      RtC RtIrAt =>
+        case args of
+          [file, line, col, inner] =>
+            Compiler.Common.Check.bind
+              (checkExprs ctx (fuel - 1) avail [file, line, col])
+              (\a => checkExpr ctx (fuel - 1) a inner)
+          _ => icInternal "malformed @ir@at location annotation"
+      RtM RtIrStScope =>
+        case args of
+          [IrInt _sid, inner] => checkExpr ctx (fuel - 1) avail inner
+          _ => icInternal "malformed @ir@st@scope scope marker"
+      _ =>
+        if isMutConsumeSym sym then
+          Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+            \a => OkC (a, False)
+          )
+        else if isMutFreshSym sym then
+          Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+            \a => OkC (a, True)
+          )
+        else if isMutBorrowSym sym then
+          checkBorrowRtApp ctx fuel avail sym args
+        else
+          Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+            \a => OkC (a, False)
+          )
+
+checkBorrowRtApp : OwnCtx -> Int -> IntSet.IntSet -> IrRtSym -> List Ir -> Check (IntSet.IntSet, Bool)
+checkBorrowRtApp ctx fuel avail sym args =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case args of
+      handleArg :: rest =>
+        case handleArg of
+          IrVar b =>
+            if isOwnedBinder ctx b || IntSet.member (binderIdOf b) avail then
+              if not (IntSet.member (binderIdOf b) avail) then
+                icInternal "borrowed owned handle was already released"
+              else
+                Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail rest) (
+                  \a => OkC (a, False)
+                )
+            else
+              Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+                \a => OkC (a, False)
+              )
+          _ =>
+            Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail handleArg) (
+              \s =>
+                if secondOf s then
+                  icInternal "borrow receiver must be a tracked owned binder"
+                else
+                  Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) (firstOf s) rest) (
+                    \a => OkC (a, False)
+                  )
+            )
+      [] => icInternal "borrow runtime symbol has no receiver"
+
+checkNonOwnedArg : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check IntSet.IntSet
+checkNonOwnedArg ctx fuel avail a =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case a of
+      IrVar b =>
+        let id = binderIdOf b
+        in if isOwnedBinder ctx b || IntSet.member id avail then
+             if IntSet.member id avail then
+               OkC avail
+             else
+               icInternal "borrowed owned handle was already released"
+           else
+             Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail a) (
+               \s =>
+                 if secondOf s then
+                   icInternal "owned value passed to non-owned parameter"
+                 else
+                   OkC (firstOf s)
+             )
+      IrCast _ _ inner => checkNonOwnedArg ctx (fuel - 1) avail inner
+      _ =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail a) (
+          \s =>
+            if secondOf s then
+              icInternal "owned value passed to non-owned parameter"
+            else
+              OkC (firstOf s)
+        )
+
+checkApp : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check (IntSet.IntSet, Bool)
+checkApp ctx fuel avail ir =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    let
+      flat = Analysis.flattenApp ir
+      head = firstOf flat
+      args = secondOf flat
+    in case head of
+         IrRt sym => checkRtApp ctx fuel avail sym args
+         _ =>
+           case ir of
+             IrApp appTy f a =>
+               Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail f) (
+                 \sf =>
+                   let
+                     availF = firstOf sf
+                     expectedOwned =
+                       case argDomainOf ctx f of
+                         Just dom => resolveOwnedTy 32 ctx dom
+                         Nothing => False
+                     resOwned = resolveOwnedMaybeTy ctx (appResultTyOf ctx f appTy)
+                   in if expectedOwned then
+                        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) availF a) (
+                          \sa => OkC (firstOf sa, resOwned)
+                        )
+                      else
+                        Compiler.Common.Check.bind (checkNonOwnedArg ctx (fuel - 1) availF a) (
+                          \aAvail => OkC (aAvail, resOwned)
+                        )
+               )
+             _ => icInternal "expected application node in owned plan validation"
+
+checkExpr : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check (IntSet.IntSet, Bool)
+checkExpr ctx fuel avail ir =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case ir of
+      IrVar b =>
+        let id = binderIdOf b
+        in if isOwnedBinder ctx b || IntSet.member id avail then
+             if IntSet.member id avail then
+               OkC (intSetRemove id avail, True)
+             else
+               icInternal "owned Mut binder is used after release or move"
+           else
+             OkC (avail, False)
+      IrGlobal _ => OkC (avail, False)
+      IrRt _ => OkC (avail, False)
+      IrInt _ => OkC (avail, False)
+      IrStr _ => OkC (avail, False)
+      IrBool _ => OkC (avail, False)
+      IrFloatLit _ => OkC (avail, False)
+      IrAllocPlaced _ inner =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail inner) (
+          \s => OkC (firstOf s, secondOf s)
+        )
+      IrCast _ _ inner =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail inner) (
+          \s => OkC (firstOf s, secondOf s)
+        )
+      IrProj@{ base, resTy, .. } =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail base) (
+          \s => OkC (firstOf s, resolveOwnedMaybeTy ctx resTy)
+        )
+      IrRecUpd@{ base, fields, .. } =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail base) (
+          \s => Compiler.Common.Check.bind (checkFields ctx (fuel - 1) (firstOf s) fields) (
+            \a => OkC (a, False)
+          )
+        )
+      IrCtor@{ args, .. } =>
+        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+          \a => OkC (a, False)
+        )
+      IrConcatMany parts =>
+        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail parts) (
+          \a => OkC (a, False)
+        )
+      IrRtApp sym args => checkRtApp ctx fuel avail sym args
+      IrApp _ _ _ => checkApp ctx fuel avail ir
+      IrIf c t e => checkIf ctx fuel avail c t e
+      IrCase@{ scrutTy, resTy, scrut, alts } => checkCase ctx fuel avail scrutTy resTy scrut alts
+      IrNatCase@{ scrut, fresh, zero, succ, catch } =>
+        checkNatCase ctx fuel avail scrut fresh zero succ catch
+      IrLet bs scrut body => checkLet ctx fuel avail bs scrut body
+      IrLam bs _ body => checkLam ctx fuel avail bs body
+
+checkOwnedDef : OwnCtx -> IrDef -> Check Int
+checkOwnedDef ctx d =
+  let
+    parts = irDefBodyParts d
+    env0 = IntSet.fromFoldable (map binderIdOf (initialEnvOfDef ctx parts.defParams))
+    fuel = 64 + 8 * irSize parts.defExpr
+  in Compiler.Common.Check.bind (checkExpr ctx fuel env0 parts.defExpr) (
+       \s =>
+         if not (IntSet.isEmpty (firstOf s)) then
+           icInternal "owned Mut binder leaks out of definition `${irDefName d}`"
+         else
+           OkC 0
+     )
+
+export validateOwnedPlan : List IrTyDecl -> List IrDef -> Check Int
+validateOwnedPlan decls0 defs =
+  let ctx = ctxOf decls0 defs
+  in checkOwnedDefs ctx defs 0
+
+checkOwnedDefs : OwnCtx -> List IrDef -> Int -> Check Int
+checkOwnedDefs _ [] acc = OkC acc
+checkOwnedDefs ctx (d :: rest) acc =
+  Compiler.Common.Check.bind (checkOwnedDef ctx d) (
+    \n => checkOwnedDefs ctx rest (acc + n)
+  )
+
+-- ---------------------------------------------------------------
+-- 计划事实展示（分配报告 / 校验辅助，不重新推断）
+-- ---------------------------------------------------------------
+ownedDropLinesFuel : Int -> String -> String -> Ir -> List String
+ownedDropLinesFuel fuel defName unitName ir =
+  if fuel <= 0 then
+    []
+  else
+    case ir of
+      IrRtApp (RtM RtIrOwnedDrop) [IrInt kindCode, IrInt placeCode, IrVar b, inner] =>
+        let
+          kindText = case irOwnedDropKindOfCode kindCode of
+            Just k => irOwnedDropKindText k
+            Nothing => "invalid:${strFromInt kindCode}"
+          placeText = case irOwnedDropPlacementOfCode placeCode of
+            Just p => irOwnedDropPlacementText p
+            Nothing => "invalid:${strFromInt placeCode}"
+          bText = case b.irBinderName of
+            IrBUser n => n
+            _ => strFromInt (binderIdOf b)
+          line = "  owned-drop def=${defName} unit=${unitName} binder=${bText} kind=${kindText} placement=${placeText}"
+        in line :: ownedDropLinesFuel (fuel - 1) defName unitName inner
+      _ => concatMap (ownedDropLinesFuel (fuel - 1) defName unitName) (irChildren ir)
+
+export ownedDropReportText : List IrDef -> String
+ownedDropReportText defs =
+  let
+    lines = concatMap (\d =>
+      let expr = (irDefBodyParts d).defExpr
+      in ownedDropLinesFuel (64 + 8 * irSize expr) (irDefName d) (irDefUnit d) expr) defs
+  in if length lines == 0 then "" else join "\n" lines ++ "\n"

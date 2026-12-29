@@ -5,7 +5,9 @@
 #   * 动态：构建并运行夹具，用 VUNA_NATIVE_GC_LOG 的 gcstart/gcend 差值确认稳态 0 GC 分配 / 0 回收，
 #     并确认 region 保留归零、复位有释放、峰值有界、无副本读数；
 #   * 提升复制夹具（scoped_escape）：静态登记 promote: 复制边界、copy-sites=1、无 GcFallback，
-#     动态复制次数 / 字节与 sidecar 一致、region 有界、稳态 0 GC。
+#     动态复制次数 / 字节与 sidecar 一致、region 有界、稳态 0 GC；
+#   * owned 最后使用夹具（owned_reuse_loop）：静态可见 `@ir@owned@drop` last-use 事实，
+#     动态稳态 0 GC、每次分配都有释放且空闲链持续复用（oreuse >= 循环次数 - 1）。
 # 用法: scripts/ci/check-alloc.sh VUNA_BIN
 set -eu
 
@@ -24,6 +26,7 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 store="$work/store"
 fixtures="scoped_region scoped_string scoped_closure scoped_cross_pkg scoped_array borrow_read_loop"
 escape_fixtures="scoped_escape"
+owned_fixtures="owned_reuse_loop"
 default_region_peak_max=65536
 
 if ! "$vuna" help 2>/dev/null | grep -q -- '--alloc-report'; then
@@ -259,4 +262,92 @@ for name in $escape_fixtures; do
   echo "alloc-gate: $name ok (promote-copies=$copies copies=$rcp copy-bytes=$rcb region-bounded $(($(date +%s) - started))s)"
 done
 
-echo "alloc-gate: ok ($fixtures $escape_fixtures)"
+for name in $owned_fixtures; do
+  started=$(date +%s)
+  entry=$(name_of_fixture "$name")
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --alloc-report --entry "$entry") \
+    >"$work/$name.report" 2>"$work/$name.report.err"; then
+    echo "alloc-gate: $name 静态报告失败" >&2
+    cat "$work/$name.report.err" >&2 || true
+    exit 1
+  fi
+  header=$(head -n 1 "$work/$name.report")
+  case "$header" in
+    alloc-audit\ points=*\ gc-fallback=0\ boundaries=*\ copy-sites=0) ;;
+    *)
+      echo "alloc-gate: $name 静态报告格式异常: $header" >&2
+      exit 1
+      ;;
+  esac
+  if ! grep -q 'owned-drop def=step unit=Main .*kind=last-use placement=after' "$work/$name.report"; then
+    echo "alloc-gate: $name 静态报告缺少 owned last-use drop 事实" >&2
+    head -n 30 "$work/$name.report" >&2 || true
+    exit 1
+  fi
+
+  outdir="$work/bin-$name"
+  if ! (cd bench/programs && VUNA_PKG_STATE="$store" "$vuna" build --out "$outdir" --entry "$entry") \
+    >"$work/$name.build.log" 2>&1; then
+    echo "alloc-gate: $name 构建失败" >&2
+    tail -n 30 "$work/$name.build.log" >&2 || true
+    exit 1
+  fi
+  bin=$(find "$outdir/bin" -type f -perm -111 | head -n 1)
+  [ -n "$bin" ] || {
+    echo "alloc-gate: $name 未找到可执行产物" >&2
+    exit 1
+  }
+  rc=0
+  if command -v timeout >/dev/null 2>&1; then
+    (cd bench/programs && VUNA_NATIVE_GC_LOG=1 timeout -s TERM -k 2 60 "$bin") \
+      >"$work/$name.out" 2>"$work/$name.gc.log" || rc=$?
+  else
+    (cd bench/programs && VUNA_NATIVE_GC_LOG=1 "$bin") \
+      >"$work/$name.out" 2>"$work/$name.gc.log" || rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "alloc-gate: $name 运行失败（exit $rc）" >&2
+    tail -n 20 "$work/$name.gc.log" >&2 || true
+    exit 1
+  fi
+  expected=$(cat "bench/programs/t5/$name/$name.out")
+  actual=$(cat "$work/$name.out")
+  if [ "$actual" != "$expected" ]; then
+    echo "alloc-gate: $name 输出不匹配（expected=$expected actual=$actual）" >&2
+    exit 1
+  fi
+  start=$(grep ' gcstart ' "$work/$name.gc.log" | tail -n 1 || true)
+  end=$(grep ' gcend ' "$work/$name.gc.log" | tail -n 1 || true)
+  if [ -z "$start" ] || [ -z "$end" ]; then
+    echo "alloc-gate: $name 缺少 gcstart/gcend 读数" >&2
+    exit 1
+  fi
+  stot=$(printf '%s\n' "$start" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+  etot=$(printf '%s\n' "$end" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+  sn=$(printf '%s\n' "$start" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
+  en=$(printf '%s\n' "$end" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
+  oal=$(printf '%s\n' "$end" | sed -n 's/.* oalloc=\([0-9][0-9]*\).*/\1/p')
+  ofr=$(printf '%s\n' "$end" | sed -n 's/.* ofree=\([0-9][0-9]*\).*/\1/p')
+  ore=$(printf '%s\n' "$end" | sed -n 's/.* oreuse=\([0-9][0-9]*\).*/\1/p')
+  [ -n "$stot" ] && [ -n "$etot" ] && [ -n "$sn" ] && [ -n "$en" ] && [ -n "$oal" ] && [ -n "$ofr" ] && [ -n "$ore" ] || {
+    echo "alloc-gate: $name GC / owned 读数格式异常" >&2
+    exit 1
+  }
+  if [ "$((etot - stot))" -ne 0 ] || [ "$((en - sn))" -ne 0 ]; then
+    echo "alloc-gate: $name 稳态非零 GC：alloc=$((etot - stot)) collections=$((en - sn))" >&2
+    exit 1
+  fi
+  if [ "$oal" -lt 10000 ] || [ "$ofr" -ne "$oal" ] || [ "$ore" -lt 9999 ]; then
+    echo "alloc-gate: $name owned 释放/复用不足（oalloc=$oal ofree=$ofr oreuse=$ore）" >&2
+    exit 1
+  fi
+  rcp=$(printf '%s\n' "$end" | sed -n 's/.* rcopy=\([0-9][0-9]*\).*/\1/p')
+  rcb=$(printf '%s\n' "$end" | sed -n 's/.* rcopyb=\([0-9][0-9]*\).*/\1/p')
+  if [ "${rcp:-0}" -ne 0 ] || [ "${rcb:-0}" -ne 0 ]; then
+    echo "alloc-gate: $name owned 循环出现副本读数（rcopy=$rcp rcopyb=$rcb）" >&2
+    exit 1
+  fi
+  echo "alloc-gate: $name ok (owned oalloc=$oal ofree=$ofr oreuse=$ore steady-alloc=0 collections=0 $(($(date +%s) - started))s)"
+done
+
+echo "alloc-gate: ok ($fixtures $escape_fixtures $owned_fixtures)"

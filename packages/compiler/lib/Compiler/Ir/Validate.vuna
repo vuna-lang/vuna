@@ -17,6 +17,7 @@ import Compiler.Ir.FamilyShape as Family
 import Compiler.Ir.Layout as Layout
 import Compiler.Ir.Analysis
 import Compiler.Ir.Alloc as Alloc
+import Compiler.Ir.Owned as Owned
 import Compiler.Ir.RuntimeContract
 import Compiler.Ir.Sym
 import Compiler.Common.Check
@@ -394,6 +395,7 @@ checkTyArityIn decls slots IrTyOpaque = OkC 0
 checkTyArityIn decls slots IrTyBoxed = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
+checkTyArityIn decls slots (IrTyMut a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyBorrowView a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyArrow _ d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
@@ -703,7 +705,11 @@ validateAllocationPlan decls defs =
   let
     declIdx = Family.irDeclIndexOf decls
     sizedDefs = map (\d => (d, 64 + 8 * irSize (irDefBodyParts d).defExpr)) defs
-  in Compiler.Common.Check.bind (checkAllocDefs declIdx sizedDefs) (\_ => checkDestCallSiteDefs sizedDefs)
+  in Compiler.Common.Check.bind (checkAllocDefs declIdx sizedDefs) (
+       \_ => Compiler.Common.Check.bind (checkDestCallSiteDefs sizedDefs) (
+         \_ => Owned.validateOwnedPlan decls defs
+       )
+     )
 
 checkAllocDefs : Family.IrDeclIndex -> List (IrDef, Int) -> Check Int
 checkAllocDefs _ [] = OkC 0

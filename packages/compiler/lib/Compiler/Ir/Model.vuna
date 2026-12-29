@@ -92,6 +92,10 @@ export data IrTy(..) : Type where
   IrTyArray : IrTy -> IrTy
   -- | 单槽堆单元（`@vuna@Cell a` 等隐藏可变单元）。
   IrTyRef : IrTy -> IrTy
+  -- | owned 内联可变值句柄（用户面 `Mut a` / 内部 `@vuna@Mut a`）：运行时单字
+  --   指针，指向独立 owned block 分配器；与普通 `IrTyRef` 的 GC 单元分开，
+  --   供最后使用 / 释放计划区分 owned 句柄。
+  IrTyMut : IrTy -> IrTy
   -- | 借用视图指针（`Borrow` / `BorrowMut` 底层 `_BorrowView a`）：指向 owner block，
   --   与普通 `IrTyRef` 单槽单元分开，运行期仍是单字指针 ABI。
   IrTyBorrowView : IrTy -> IrTy
@@ -114,6 +118,7 @@ irTySubstVars args IrTyOpaque = IrTyOpaque
 irTySubstVars args IrTyBoxed = IrTyBoxed
 irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
+irTySubstVars args (IrTyMut a) = IrTyMut (irTySubstVars args a)
 irTySubstVars args (IrTyBorrowView a) = IrTyBorrowView (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyArrow row d c) = IrTyArrow row (irTySubstVars args d) (irTySubstVars args c)
@@ -150,6 +155,7 @@ irTyAnnotatable IrTyOpaque = False
 irTyAnnotatable IrTyBoxed = False
 irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
+irTyAnnotatable (IrTyMut a) = irTyAnnotatable a
 irTyAnnotatable (IrTyBorrowView a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyArrow _ a b) = if irTyAnnotatable a then irTyAnnotatable b else False
@@ -411,6 +417,59 @@ export record IrAllocModuleSummary(..) where
   -- | 模块全部运行时函数摘要，按函数名排序。
   iamsFunctions : List IrAllocFunctionSummary
 
+
+-- ---------------------------------------------------------------
+-- owned block 最后使用 / 释放计划事实
+-- ---------------------------------------------------------------
+-- 由共享 IR 分析产出、native 代码生成直接消费的闭合事实；不在后端重新推断释放点。
+export data IrOwnedDropKind(..) : Type where
+  -- | 绑定后从未使用，进入后续表达式前释放。
+  IrOwnedDropUnused : IrOwnedDropKind
+  -- | 最后一次非消费使用之后释放（仍保留结果值）。
+  IrOwnedDropLastUse : IrOwnedDropKind
+  -- | 借用模式提取出的 owner 字段未被使用，分支入口释放。
+  IrOwnedDropPattern : IrOwnedDropKind
+  -- | 作用域退出前释放（保守覆盖路径）。
+  IrOwnedDropScopeExit : IrOwnedDropKind
+
+export data IrOwnedDropPlacement(..) : Type where
+  -- | 先释放，再求值后继表达式（保留后继尾位置）。
+  IrOwnedDropBefore : IrOwnedDropPlacement
+  -- | 先求值内层表达式，保存结果后释放，再返回结果。
+  IrOwnedDropAfter : IrOwnedDropPlacement
+
+export irOwnedDropKindText : IrOwnedDropKind -> String
+irOwnedDropKindText IrOwnedDropUnused = "unused"
+irOwnedDropKindText IrOwnedDropLastUse = "last-use"
+irOwnedDropKindText IrOwnedDropPattern = "pattern-unused"
+irOwnedDropKindText IrOwnedDropScopeExit = "scope-exit"
+
+export irOwnedDropPlacementText : IrOwnedDropPlacement -> String
+irOwnedDropPlacementText IrOwnedDropBefore = "before"
+irOwnedDropPlacementText IrOwnedDropAfter = "after"
+
+-- | 线格式 / 计划节点里使用的闭合编码；解码拒绝越界值。
+export irOwnedDropKindCode : IrOwnedDropKind -> Int
+irOwnedDropKindCode IrOwnedDropUnused = 0
+irOwnedDropKindCode IrOwnedDropLastUse = 1
+irOwnedDropKindCode IrOwnedDropPattern = 2
+irOwnedDropKindCode IrOwnedDropScopeExit = 3
+
+export irOwnedDropKindOfCode : Int -> Maybe IrOwnedDropKind
+irOwnedDropKindOfCode 0 = Just IrOwnedDropUnused
+irOwnedDropKindOfCode 1 = Just IrOwnedDropLastUse
+irOwnedDropKindOfCode 2 = Just IrOwnedDropPattern
+irOwnedDropKindOfCode 3 = Just IrOwnedDropScopeExit
+irOwnedDropKindOfCode _ = Nothing
+
+export irOwnedDropPlacementCode : IrOwnedDropPlacement -> Int
+irOwnedDropPlacementCode IrOwnedDropBefore = 0
+irOwnedDropPlacementCode IrOwnedDropAfter = 1
+
+export irOwnedDropPlacementOfCode : Int -> Maybe IrOwnedDropPlacement
+irOwnedDropPlacementOfCode 0 = Just IrOwnedDropBefore
+irOwnedDropPlacementOfCode 1 = Just IrOwnedDropAfter
+irOwnedDropPlacementOfCode _ = Nothing
 
 -- ---------------------------------------------------------------
 -- IR 节点
@@ -801,6 +860,7 @@ irInlineArity "@vuna@prim_dynNewLayoutFill" = 3
 irInlineArity "@ir@st@scope" = 2
 irInlineArity "@ir@st@mrefNew" = 1
 irInlineArity "@ir@st@dynNew" = 1
+irInlineArity "@ir@owned@drop" = 4
 irInlineArity _ = 0
 
 -- | canonical List 族名。

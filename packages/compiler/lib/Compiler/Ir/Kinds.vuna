@@ -311,6 +311,7 @@ irRtKindOfMachine RtIrDHandleInline = RtKUnknown
 irRtKindOfMachine RtIrStScope = RtKUnknown
 irRtKindOfMachine RtIrStMrefNew = RtKRef
 irRtKindOfMachine RtIrStDynNew = RtKRef
+irRtKindOfMachine RtIrOwnedDrop = RtKUnknown
 
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind
