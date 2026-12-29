@@ -1624,12 +1624,13 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
       ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      oldAssumptions = ecRegionAssumptionsOf ec
       ecBody = addRegionTypeAssumptions ec dom
       expected2 = applyClosure (ecLangOf ec) clo v
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecBody pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
+            (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ecPutRegionAssumptions ec1 oldAssumptions)
       )
 
 -- 隐式索引 binder（`{n : Nat}`）：绑成擦除的 lambda（Rig0），体在扩展上下文里继续。
@@ -1642,16 +1643,19 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
       ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      oldParams = ecRegionParamLevelsOf ec
+      oldAssumptions = ecRegionAssumptionsOf ec
       ecP =
         if isRegionDomValue (ecLangOf ec) dom then
-          ecPutRegionParamLevels ec (append (ecRegionParamLevelsOf ec) [lvl])
+          ecPutRegionParamLevels ec (append oldParams [lvl])
         else
           ec
       expected2 = applyClosure (ecLangOf ec) clo v
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecP pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
+            (inner, ec1) =>
+              OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ecPutRegionAssumptions (ecPutRegionParamLevels ec1 oldParams) oldAssumptions)
       )
 
 -- 模式用完后仍剩 Pi：隐式 Pi 继续绑定（字典 / index binder 由精化器插入）；显式 Pi 交给
@@ -1753,6 +1757,7 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
       lvl = ctxDepth ctx
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue (ecLangOf ec) pname dom ctx
+      oldAssumptions = ecRegionAssumptionsOf ec
       ecA = addRegionTypeAssumptions (ctxRecordBinder pname binderSp ctx2 ec) dom
     in Check.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
@@ -1762,7 +1767,7 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
                   (inner, ec1) =>
                     let
                       inner2 = if opaqueRuntimeBinder ec1 ctx erasure dom then wrapOpaqueUses [0] inner else inner
-                    in OkC (TLam@{ name = pname, rig = erasure, slot = lamSlotEmpty LamDefParam, span = binderSp, body = inner2 }, ec1)
+                    in OkC (TLam@{ name = pname, rig = erasure, slot = lamSlotEmpty LamDefParam, span = binderSp, body = inner2 }, ecPutRegionAssumptions ec1 oldAssumptions)
             )
       )
 
