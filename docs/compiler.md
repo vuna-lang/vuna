@@ -14,8 +14,14 @@ Prelude 门面的内部实现片段：不自动注入 `Prelude`，由门面 impo
 
 运行时元素布局的单一真源是 `Compiler.Ir.Layout`：闭合积的字段/元素偏移、大小/对齐、stride、
 指针槽与 leaf、显式回退原因以及内联物化/投影融合契约都在这里判定；`Ir.Kinds` 由同一份类型
-解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型形状重建布局。本阶段不
-改变普通 record/data/闭包的全局单字值 ABI，也不落地数组 packed 表示。
+解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型形状重建布局。普通
+record/data/闭包的全局单字值 ABI 保持不变；不可变 `Array` 头部为 `[len][stride][elem_desc]`
+（24 B），元素按同一 flat 布局内联，描述符由 `irElemDescBytes` 从元素布局派生并由 header
+自描述，未知 / 多态回退到通用单字数组（`desc = 0` 映射默认描述符）。`Array.get` / 越界检查在
+元素边界物化 inline 元素；native `NpArrayLayout` 把 word 记录字段投影融合为
+`@vuna@prim_arrayGetFieldLayout` 直读，聚合字段 / 嵌套投影暂回退物化。`Array.set` /
+`insertAt` / `removeAt` 按源数组描述符 copy-on-write，空数组由调用点类型提示升级布局，
+`dynToArray` 复用 `MutDynArray` 描述符直接复制 inline 字节。
 
 `Float` 字面量在 `Expr`/诊断保留源码文本；`Elab` 用单一精确解析转成 IEEE-754 binary64 bits，
 Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇编器解析十进制文本。
@@ -156,7 +162,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `arrayInsertAt`、`arrayRemoveAt`、`arrayMake`、`arrayFromList`、`arrayToList` 与
   `dynToArray`）同样由分配规划标注放置事实：作用域内被消费的临时数组与桥接列表走迭代 region
   （调用点设置共享的运行时分配目的地，运行时经 `alloc_scoped` 选择 region / GC），逃逸 /
-  无作用域路径保持显式 `GcFallback`。带捕获的闭包环境（有参数且自由变量非空的 `IrLam`
+  无作用域路径保持显式 `GcFallback`；数组运行时按元素描述符的 pointer map 区分 leaf 与可扫描
+  对象，`Array` 的 COW 布局创建同样经共享分配目的地选择 region / GC。带捕获的闭包环境（有参数且自由变量非空的 `IrLam`
   作为值）同样由分配规划标注放置事实：作用域内被立即消费且不逃逸的闭包环境走迭代 region，
   无捕获静态闭包与饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式
   `GcFallback`。年轻 `st` 作用域内直接逃逸到直接外层本地作用域的叶无指针不可变构造

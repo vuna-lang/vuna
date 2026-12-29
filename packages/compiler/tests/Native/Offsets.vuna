@@ -49,7 +49,9 @@ case_native_layout_fields () =
         && NativeLayout.fieldOffsetOf NativeLayout.listHeadField == IrLayout.irBoxedVariantFieldOffset 0
         && NativeLayout.fieldOffsetOf NativeLayout.listTailField == IrLayout.irBoxedVariantFieldOffset 1
         && NativeLayout.fieldOffsetOf NativeLayout.arrayLengthField == 0
-        && NativeLayout.fieldOffsetOf NativeLayout.arrayDataField == IrLayout.irWordBytes)
+        && NativeLayout.fieldOffsetOf NativeLayout.arrayStrideField == IrLayout.irWordBytes
+        && NativeLayout.fieldOffsetOf NativeLayout.arrayDescField == 2 * IrLayout.irWordBytes
+        && NativeLayout.fieldOffsetOf NativeLayout.arrayDataField == NativeLayout.arrayHeaderBytes)
       "变体 / 列表 / 数组字段由布局单一来源派生"
     _ = checkCase "record-fields"
       (offsetIs (IrLayout.irBoxedRecordFieldOffset 3) (NativeLayout.boxedRecordField 3)

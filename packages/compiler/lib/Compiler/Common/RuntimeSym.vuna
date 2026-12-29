@@ -182,6 +182,19 @@ export data IrRtContractSym(..) : Type where
   RtIrShowBool : IrRtContractSym
   -- 开行结构投影：`@vuna@struct@getAt base offset` -> 运行时字段值（dynamic offset）。
   RtStructGetAt : IrRtContractSym
+  -- 布局感知数组原语（Lowering 产出；描述符参数由 native array-layout pass 定向）：
+  -- `@vuna@prim_arrayEmptyLayout desc`
+  -- `@vuna@prim_arrayMakeLayout n v desc`
+  -- `@vuna@prim_arraySetLayout arr i v desc`
+  -- `@vuna@prim_arrayInsertAtLayout arr i v desc`
+  -- `@vuna@prim_arrayFromListLayout list desc`
+  -- `@vuna@prim_arrayGetFieldLayout arr i boxedFieldIdx`（投影融合）
+  RtPrimArrayEmptyLayout : IrRtContractSym
+  RtPrimArrayMakeLayout : IrRtContractSym
+  RtPrimArraySetLayout : IrRtContractSym
+  RtPrimArrayInsertAtLayout : IrRtContractSym
+  RtPrimArrayFromListLayout : IrRtContractSym
+  RtPrimArrayGetFieldLayout : IrRtContractSym
 deriving (Enumerate)
 
 export irRtContractSymText : IrRtContractSym -> String
@@ -346,6 +359,12 @@ irRtContractSymText RtIrShowStr = "@ir@showStr"
 irRtContractSymText RtIrShowFloat = "@ir@showFloat"
 irRtContractSymText RtIrShowBool = "@ir@showBool"
 irRtContractSymText RtStructGetAt = "@vuna@struct@getAt"
+irRtContractSymText RtPrimArrayEmptyLayout = "@vuna@prim_arrayEmptyLayout"
+irRtContractSymText RtPrimArrayMakeLayout = "@vuna@prim_arrayMakeLayout"
+irRtContractSymText RtPrimArraySetLayout = "@vuna@prim_arraySetLayout"
+irRtContractSymText RtPrimArrayInsertAtLayout = "@vuna@prim_arrayInsertAtLayout"
+irRtContractSymText RtPrimArrayFromListLayout = "@vuna@prim_arrayFromListLayout"
+irRtContractSymText RtPrimArrayGetFieldLayout = "@vuna@prim_arrayGetFieldLayout"
 
 -- | 契约符号是否允许作为纯 handler 子句里的运行时调用（闭合分类；新增符号必须给出决定）。
 export irRtContractSymPure : IrRtContractSym -> Bool
@@ -419,6 +438,12 @@ irRtContractSymPure RtStrConcatMany = True
 irRtContractSymPure RtStrSubstTemplate = True
 irRtContractSymPure RtArrayFromList = True
 irRtContractSymPure RtArrayToList = True
+irRtContractSymPure RtPrimArrayEmptyLayout = True
+irRtContractSymPure RtPrimArrayMakeLayout = True
+irRtContractSymPure RtPrimArraySetLayout = True
+irRtContractSymPure RtPrimArrayInsertAtLayout = True
+irRtContractSymPure RtPrimArrayFromListLayout = True
+irRtContractSymPure RtPrimArrayGetFieldLayout = True
 irRtContractSymPure RtEffectId = False
 irRtContractSymPure RtPrimVecToArray = False
 irRtContractSymPure RtPrimVecFromArray = False
@@ -683,3 +708,9 @@ rtTargetSupportOf RtIrShowStr = RtSupportAll
 rtTargetSupportOf RtIrShowFloat = RtSupportAll
 rtTargetSupportOf RtIrShowBool = RtSupportAll
 rtTargetSupportOf RtStructGetAt = RtSupportAll
+rtTargetSupportOf RtPrimArrayEmptyLayout = RtSupportAll
+rtTargetSupportOf RtPrimArrayMakeLayout = RtSupportAll
+rtTargetSupportOf RtPrimArraySetLayout = RtSupportAll
+rtTargetSupportOf RtPrimArrayInsertAtLayout = RtSupportAll
+rtTargetSupportOf RtPrimArrayFromListLayout = RtSupportAll
+rtTargetSupportOf RtPrimArrayGetFieldLayout = RtSupportAll

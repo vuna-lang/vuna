@@ -46,8 +46,10 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   sum 通过只读视图上的 `match` refine 构造子。修改意图只能作为 `update` 回调内临时描述，
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
 - 内联容器：`Array`（不可变 dense 语义容器）/ `MutArray` / `MutDynArray` 对 flat 元素内联存储；
-  需要共享/稳定地址/递归边界时显式使用 `Ref`。动态数组扩容搬移内联元素，元素借用失效；逻辑下标
-  稳定。`MutArray s a` / `MutDynArray s a` 用 region 索引 `s : Region` 绑定生命周期，缓冲区是独立 owned
+  需要共享/稳定地址/递归边界时显式使用 `Ref`。`Array` 头部记录长度、stride 与元素布局描述符，
+  元素按 word 根或 flat product/sum 内联；`get` 在边界物化，COW 复制保留同一描述符，未知元素
+  布局回退通用单字数组，越界按宿主 `Invalid_argument` 处理。动态数组扩容搬移内联元素，元素借用失效；
+  逻辑下标稳定。`MutArray s a` / `MutDynArray s a` 用 region 索引 `s : Region` 绑定生命周期，缓冲区是独立 owned
   block，按元素布局描述符（含扁平 pointer map）由 GC 显式扫根；`MutDynArray` 扩容分配新 owned
   缓冲区、按 stride 搬移并释放旧块，旧元素借用失效而逻辑下标不变。
 - 递归结构：非 GC 路径使用 typed arena + 稳定 `NodeId`（节点内联在槽中，递归引用存索引）；

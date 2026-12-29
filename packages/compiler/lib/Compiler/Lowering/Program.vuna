@@ -217,8 +217,60 @@ lowerTAppFuel fuel env st binders whole f a rig sp =
           )
       Nothing => lowerTAppNormal fuel env st binders whole f a rig sp
 
+-- | 源码侧数组内建（饱和应用）：Lowering 定向到布局感知运行时符号；描述符参数先放
+--   `IrInt 0` 占位（由 native array-layout pass 根据最终 IR 的静态类型填写；仍未知时
+--   运行时按通用单字描述符处理）。
+arrayBuiltinAppOf : Term -> Maybe (IrRtContractSym, List Term)
+arrayBuiltinAppOf t =
+  case flattenAppSpine t of
+    (TGlobal name, args) =>
+      let
+        runtimeArgs = filter runtimeArg args
+        n = listLength runtimeArgs
+      in if name == irRtContractSymText RtArrayEmpty && n == 0 then
+           Just (RtArrayEmpty, map firstOf runtimeArgs)
+         else if name == irRtContractSymText RtArrayMake && n == 2 then
+           Just (RtArrayMake, map firstOf runtimeArgs)
+         else if name == irRtContractSymText RtArraySet && n == 3 then
+           Just (RtArraySet, map firstOf runtimeArgs)
+         else if name == irRtContractSymText RtArrayInsertAt && n == 3 then
+           Just (RtArrayInsertAt, map firstOf runtimeArgs)
+         else if name == irRtContractSymText RtArrayFromList && n == 1 then
+           Just (RtArrayFromList, map firstOf runtimeArgs)
+         else
+           Nothing
+    _ => Nothing
+
+arrayLayoutSymOf : IrRtContractSym -> IrRtContractSym
+arrayLayoutSymOf RtArrayEmpty = RtPrimArrayEmptyLayout
+arrayLayoutSymOf RtArrayMake = RtPrimArrayMakeLayout
+arrayLayoutSymOf RtArraySet = RtPrimArraySetLayout
+arrayLayoutSymOf RtArrayInsertAt = RtPrimArrayInsertAtLayout
+arrayLayoutSymOf RtArrayFromList = RtPrimArrayFromListLayout
+arrayLayoutSymOf sym = sym
+
+lowerArrayBuiltin : Int -> LwEnv -> LwSt -> List IrBinder -> (IrRtContractSym, List Term) -> Span -> Check (Ir, LwSt)
+lowerArrayBuiltin fuel env st binders call sp =
+  case call of
+    (oldSym, rargs) =>
+      Compiler.Common.Check.bind (lowerTermsFuel (fuel - 1) env st binders rargs) (
+          \p =>
+            let
+              nsym = RtC (arrayLayoutSymOf oldSym)
+              ir = IrRtApp nsym (append (firstOf p) [IrInt 0])
+            in Compiler.Common.Check.bind (lowerBridgeGuard env nsym ir) (
+                \guarded => OkC (wrapRtLocIfRaises sp nsym guarded, secondOf p)
+              )
+      )
+
 lowerTAppNormal : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerTAppNormal fuel env st binders whole f a rig sp =
+  case arrayBuiltinAppOf whole of
+    Just call => lowerArrayBuiltin fuel env st binders call sp
+    Nothing => lowerTAppNormalCore fuel env st binders whole f a rig sp
+
+lowerTAppNormalCore : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerTAppNormalCore fuel env st binders whole f a rig sp =
   case mutNewCallOf (lwLangOf env) whole of
     Just p =>
       Compiler.Common.Check.bind (lowerMutNewOwnedMaybe (fuel - 1) env st binders whole (firstOf p) (secondOf p)) (

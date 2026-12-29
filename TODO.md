@@ -7,6 +7,13 @@
 
 ## v0.1.1-alpha.16
 
+- `#1634` 数组元素布局落地后保留旧运行时符号 `arrayEmpty` / `arrayMake` / `arraySet` /
+  `arrayInsertAt` 作为兼容包装：它们转发到布局感知的 `*_layout` 符号并传入默认单字描述符，
+  供旧锚点生成的 IR / 既有产物继续运行；源码 lowering 与 native 内联已定向到布局感知符号。
+  移除条件：锚点钉住包含数组元素布局的版本（`v0.1.1-alpha.16`）且旧产物 / 缓存无需兼容后，
+  删除旧符号包装及其 `nativeRtTarget` / arity / 运行时表条目，并同步 `ifaceHashVersion` /
+  `native-unit-codegen` 与运行时表测试。（允许版本：`v0.1.1-alpha.16`；验收：
+  `stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
 - `#1780` owned 最后使用规划首版覆盖直接 `Mut` 句柄（`IrTyMut` / 去装箱 newtype）、`Borrowed`
   立即匹配的 owner 字段与分支逐路径释放；捕获 owned 的 lambda 由 IR 校验显式拒绝。经普通
   record / data 聚合构造器跨函数传递 owned 句柄、以及其他非直接聚合所有权流动尚未规划（内联

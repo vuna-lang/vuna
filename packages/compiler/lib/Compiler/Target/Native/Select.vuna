@@ -323,6 +323,12 @@ scalarPlanOf (RtC RtIrShowStr) = Nothing
 scalarPlanOf (RtC RtIrShowFloat) = Nothing
 scalarPlanOf (RtC RtIrShowBool) = Nothing
 scalarPlanOf (RtC RtStructGetAt) = Just (ScalarStructGetAt, nativeRtLabel "struct_get_at")
+scalarPlanOf (RtC RtPrimArrayEmptyLayout) = Nothing
+scalarPlanOf (RtC RtPrimArrayMakeLayout) = Nothing
+scalarPlanOf (RtC RtPrimArraySetLayout) = Nothing
+scalarPlanOf (RtC RtPrimArrayInsertAtLayout) = Nothing
+scalarPlanOf (RtC RtPrimArrayFromListLayout) = Nothing
+scalarPlanOf (RtC RtPrimArrayGetFieldLayout) = Nothing
 scalarPlanOf (RtM RtIrDPerform) = Nothing
 scalarPlanOf (RtM RtIrDHandle) = Nothing
 scalarPlanOf (RtM RtIrDResume) = Nothing
@@ -375,8 +381,9 @@ scalarInstrs ScalarNatFromInt a b =
   (a, [(IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmp (OpReg a) (OpReg b))), (IOp (ICmov CondL a (RmReg b)))])
 scalarInstrs ScalarNatToInt a _ = (a, [])
 scalarInstrs (ScalarConst n) a _ = (a, [(IOp (IMov (OpReg a) (OpImm n)))])
--- | 数组布局 `[len][elem0]…`：`a` = 数组、`b` = 下标。上界从长度头读，越界仍走
---   `trap_array_oob`；`lea` 把数组指针推进到 payload，元素按 `[base + index*8]` 装载。
+-- | 数组布局 `[len][stride][desc][elem0]…`：`a` = 数组、`b` = 下标。上界从长度头读，
+--   越界仍走 `trap_array_oob`；`lea` 把数组指针推进到 payload（`arrayDataField`）。
+--   这里只用于 word 根元素（stride 8）；packed 聚合由运行时 `array_get` 物化。
 scalarInstrs ScalarArrayGet a b =
   (a,
     [
@@ -384,7 +391,7 @@ scalarInstrs ScalarArrayGet a b =
       (IOp (IJccFn CondL (nativeRtSym "trap_array_oob_codegen"))),
       (IOp (ICmp (OpReg b) (OpMem (ptrRefZero a)))),
       (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob_codegen"))),
-      (IOp (ILeaMem a a 8)),
+      (IOp (ILeaMem a a NativeLayout.arrayHeaderBytes)),
       (IOp (IMov (OpReg a) (OpMemS a b Scale8)))
     ])
 -- | 结构记录对象：字段从 `[obj+0]` 起连续排列，偏移由证据参数给出。

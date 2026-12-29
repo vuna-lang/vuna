@@ -136,6 +136,11 @@ nativeMergeTailIf = PassSpec "native.merge-tail-if" "native" "fold" PsTerm PcMod
 export nativeAlias : PassSpec
 nativeAlias = PassSpec "native.alias" "native" "fold" PsDef PcModule False True True
 
+-- | 数组元素布局定向与投影融合（`Target.Native.ArrayLayout`）：descriptor 参数与
+--   `arrayGet` 字段投影在最终 IR 上按静态类型改写。
+export nativeArrayLayout : PassSpec
+nativeArrayLayout = PassSpec "native.array-layout" "native" "lower" PsProgram PcProgram False True True
+
 export nativeFoldNatSums : PassSpec
 nativeFoldNatSums = PassSpec "native.fold-nat-sums" "native" "fold" PsDef PcModule False True True
 

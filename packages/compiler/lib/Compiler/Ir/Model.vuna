@@ -589,6 +589,45 @@ irLamTyFuel fuel bodyTy bs =
                 Just ty => Just (IrTyArrow emptyIrRow ty inner)
                 Nothing => Just (IrTyArrow emptyIrRow IrTyOpaque inner)
 
+-- | 从 IR 节点自带注解 / 构造子形状推导静态运行时类型（只供 layout pass / codegen 判定，
+--   不引入第二套类型检查）。构造子保留具体族名（不折叠成 `IrTyBoxed`）。
+export irStaticTyOf : Ir -> Maybe IrTy
+irStaticTyOf ir = irStaticTyFuel 256 ir
+
+irStaticTyFuel : Int -> Ir -> Maybe IrTy
+irStaticTyFuel fuel ir =
+  if fuel <= 0 then
+    Nothing
+  else
+    case ir of
+      IrVar b => if b.irBinderErased then Nothing else b.irBinderTy
+      IrCtor@{ family, tys, .. } =>
+        Just (IrTyData family (case tys of
+          Just ts => ts
+          Nothing => []))
+      IrAllocPlaced _ inner => irStaticTyFuel (fuel - 1) inner
+      IrProj@{ resTy, .. } => resTy
+      IrRecUpd@{ resTy, .. } => resTy
+      IrCast _ to _ => to
+      IrInt _ => Just IrTyInt
+      IrStr _ => Just IrTyStr
+      IrBool _ => Just IrTyBool
+      IrFloatLit _ => Just IrTyFloat
+      IrLet _ _ body => irStaticTyFuel (fuel - 1) body
+      IrLam bs spec _ => irLamTyFuel (fuel - 1) spec.irLamResultTy bs
+      IrApp (Just appTy) _ _ => Just (secondOf appTy)
+      IrApp Nothing _ _ => Nothing
+      IrIf _ th el =>
+        case irStaticTyFuel (fuel - 1) th of
+          Just ty => Just ty
+          Nothing => irStaticTyFuel (fuel - 1) el
+      IrCase@{ resTy, .. } => resTy
+      IrNatCase@{ .. } => Just IrTyInt
+      IrConcatMany _ => Just IrTyStr
+      IrGlobal _ => Nothing
+      IrRt _ => Nothing
+      IrRtApp _ _ => Nothing
+
 
 -- ---------------------------------------------------------------
 -- 类型声明
@@ -861,6 +900,12 @@ irInlineArity "@ir@st@scope" = 2
 irInlineArity "@ir@st@mrefNew" = 1
 irInlineArity "@ir@st@dynNew" = 1
 irInlineArity "@ir@owned@drop" = 4
+irInlineArity "@vuna@prim_arrayEmptyLayout" = 1
+irInlineArity "@vuna@prim_arrayMakeLayout" = 3
+irInlineArity "@vuna@prim_arraySetLayout" = 4
+irInlineArity "@vuna@prim_arrayInsertAtLayout" = 4
+irInlineArity "@vuna@prim_arrayFromListLayout" = 2
+irInlineArity "@vuna@prim_arrayGetFieldLayout" = 3
 irInlineArity _ = 0
 
 -- | canonical List 族名。

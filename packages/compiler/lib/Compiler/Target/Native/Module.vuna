@@ -66,6 +66,7 @@ import Compiler.Target.Native.Gc
 import Compiler.Target.Native.Runtime
 import Compiler.Target.Native.Select
 import Compiler.Target.Native.Specialize
+import Compiler.Target.Native.ArrayLayout
 import Compiler.Target.Native.StRegion as StRegion
 import Compiler.Target.Native.Inline
 import Compiler.Target.Native.Affine
@@ -2073,6 +2074,28 @@ genDivInto bud st pool a (DivIdiv c) =
 ipow2 : Int -> Int
 ipow2 k = if k <= 0 then 1 else 2 * ipow2 (k - 1)
 
+-- | 数组下标读取只有在元素布局是静态可证的 word 根（scalar / ptr / 纯枚举）时才能直接
+--   内联成 stride 8 的单字装载；packed product / sum 与未知 / 多态 fallback 走运行时
+--   `array_get` 按 header 描述符物化（同一数组值可能经泛型函数流入 packed 表示）。
+arrayGetWordLayoutOk : FGen -> List Ir -> Bool
+arrayGetWordLayoutOk st args =
+  case args of
+    [arr, _idx] =>
+      case irStaticTyOf (stripIrCasts arr) of
+        Just (IrTyArray elem) =>
+          ElemLayout.irElemStaticWordRepr (ElemLayout.irFlatLayoutOfTyIn st.fgFamIdx (Just elem))
+        _ => False
+    _ => False
+
+scalarPlanFor : FGen -> IrRtSym -> List Ir -> Maybe (ScalarOp, String)
+scalarPlanFor st sym args =
+  case sym of
+    RtC RtArrayGet =>
+      if arrayGetWordLayoutOk st args then scalarPlanOf sym else Nothing
+    RtC RtPrimVecGet =>
+      if arrayGetWordLayoutOk st args then scalarPlanOf sym else Nothing
+    _ => scalarPlanOf sym
+
 -- | 标量求值失败后改试「先右后左」/ 溢出到栈的深度窗口：每下沉一层子表达式消耗 1。
 --   窗口之外只按源码顺序求值、失败即回退通用路径，回溯次数钉在 `3^窗口` 倍以内。
 scalarRetryDepth : Int
@@ -2138,7 +2161,7 @@ genScalarIntoCore bud st pool (IrRtApp sym args) =
               Nothing => Nothing
           _ => Nothing
       _ =>
-        case scalarPlanOf sym of
+        case scalarPlanFor st sym args of
           Nothing => Nothing
           Just plan => if length args /= irInlineArity (irRtSymText sym) then Nothing else genScalarOpW bud st pool (firstOf plan) args
 -- 值形态的运行时叶子（`IrApp (IrRt sym) …`）：饱和度对齐后走同一份标量计划。
@@ -2150,7 +2173,7 @@ genScalarIntoCore bud st pool (app@(IrApp _ _ _)) =
   else
     case flattenApp app of
       (IrRt sym, args) =>
-        case scalarPlanOf sym of
+        case scalarPlanFor st sym args of
           Nothing => Nothing
           Just plan => if length args /= inlineArityOf sym then Nothing else genScalarOpW (bud - 1) st pool (firstOf plan) args
       _ => Nothing
@@ -2380,7 +2403,7 @@ genInlineRt st (RtC RtDiv) args =
         Nothing => Nothing
     _ => Nothing
 genInlineRt st sym args =
-  case scalarPlanOf sym of
+  case scalarPlanFor st sym args of
     Nothing => Nothing
     Just plan =>
       if length args /= inlineArityOf sym then
@@ -2514,7 +2537,7 @@ genGenericRtApp fuel st isTail sym args =
                       case genInlineRt st sym args of
                         Just p => NOk (firstOf p, secondOf p)
                         Nothing =>
-                          case scalarSlotPlanOf sym args of
+                          case scalarSlotPlanOf st sym args of
                             Just plan => genScalarSlotOp fuel st plan args
                             Nothing =>
                               case nativeRtTarget sym of
@@ -2535,9 +2558,9 @@ strLengthAny fuel st sym args =
 
 -- | 标量算子操作数里含调用 / case 时，先把每个实参按顺序求值进槽，再装回寄存器做
 --   一次真正的算术指令（避免因一个操作数不能纯寄存器内联就退回 `call rt_add`）。
-scalarSlotPlanOf : IrRtSym -> List Ir -> Maybe ScalarOp
-scalarSlotPlanOf sym args =
-  case scalarPlanOf sym of
+scalarSlotPlanOf : FGen -> IrRtSym -> List Ir -> Maybe ScalarOp
+scalarSlotPlanOf st sym args =
+  case scalarPlanFor st sym args of
     Nothing => Nothing
     Just plan =>
       case firstOf plan of
@@ -6072,7 +6095,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 18"
+    keyVersion = "native-unit-codegen 19"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -7072,22 +7095,83 @@ strConcatManyFn d =
         (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge out))))
       ]))
 
--- | `arrayFromList`：rdi = List -> rax = 新数组 `[len][elem...]`。
+-- | `arrayFromList`（旧通用符号）：rdi = List -> rax = 新数组（回退单字 descriptor）。
 arrayFromListFn : NListDesc -> NativeFunc
-arrayFromListFn d =
+arrayFromListFn _d =
+  bridgeFn
+    "arrayFromList"
+    0
+    [
+      (IOp (IMov (OpReg Rsi) (OpImm 0))),
+      ICall (nativeRtSym "arrayFromListLayout")
+    ]
+
+-- | 布局感知 `arrayFromListLayout`：rdi = List、rsi = 元素描述符（0 = 回退）。
+--   先数长度，再按描述符分配数组头并逐个把 boxed 元素写入 inline 槽。
+arrayFromListLayoutFn : NListDesc -> NativeFunc
+arrayFromListLayoutFn d =
   let
-    _cell = nlistCellBytes d
     lst = natFromInt 0
     cur = natFromInt 1
     n = natFromInt 2
     arr = natFromInt 3
     idx = natFromInt 4
+    desc = natFromInt 5
   in bridgeFn
-    "arrayFromList"
-    5
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge lst)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMovMem (OpMemX Rdx Rcx 0) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_fill"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge arr))))]
+    "arrayFromListLayout"
+    6
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge lst)) (RegImmReg Rdi))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rsi))),
+      ICall (nativeRtSym "array_desc_resolve"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge desc)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmImm 0))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_count"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))),
+      (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
+      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_counted"))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))),
+      (IOp (IBinReg AluAdd Rcx (OpImm 1))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_count"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_counted"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeModuleBridge desc)))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmImm 0))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))),
+      (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
+      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_done"))),
+      (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 NativeLayout.arrayStrideField)))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))),
+      (IOp (IBinReg AluImul R9 (OpReg R10))),
+      (IOp (ILeaMem Rdi R8 NativeLayout.arrayHeaderBytes)),
+      (IOp (IBinReg AluAdd Rdi (OpReg R9))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge desc)))),
+      ICall (nativeRtSym "array_elem_store"),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))),
+      (IOp (IBinReg AluAdd Rcx (OpImm 1))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge arr))))
+    ]
 
--- | `arrayToList`：rdi = 数组 -> rax = List（从末元素向前构造 cons）。
+-- | `arrayToList`：rdi = 数组 -> rax = List（从末元素向前构造 cons）；元素按数组描述符物化。
 arrayToListFn : NListDesc -> NativeFunc
 arrayToListFn d =
   let
@@ -7100,7 +7184,43 @@ arrayToListFn d =
   in bridgeFn
     "arrayToList"
     5
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmImm 0))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge elem)) (RegImmReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge elem)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge acc)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge acc))))]
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rdi))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg Rdi) (OpImm cell))),
+      ICall (nativeRtSym "alloc_scoped"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmImm 0))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmImm 0))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))),
+      (IOp (IBinReg AluSub Rcx (OpImm 1))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul R9 (OpReg Rcx))),
+      (IOp (ILeaMem Rdi R8 NativeLayout.arrayHeaderBytes)),
+      (IOp (IBinReg AluAdd Rdi (OpReg R9))),
+      (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR8 NativeLayout.arrayDescField)))),
+      ICall (nativeRtSym "array_elem_load"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge elem)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpImm cell))),
+      ICall (nativeRtSym "alloc_scoped"),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge elem)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg R8))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge acc)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge acc))))
+    ]
 
 -- | 内部 helper：rdi = List、rsi = k -> rax = 第 k 个元素（调用方保证 k < 长度）。
 strArgAtFn : NativeFunc
@@ -7423,6 +7543,7 @@ nativeBridgeFuncs lfM fams =
         strArgAtFn,
         strSubstTemplateFn d,
         arrayFromListFn d,
+        arrayFromListLayoutFn d,
         arrayToListFn d
       ]
 
@@ -7524,6 +7645,7 @@ export data NativePass(..) : Type where
   NpIrSimplifyAgain : NativePass
   NpMergeTailIf : NativePass
   NpAlias : NativePass
+  NpArrayLayout : NativePass
   NpFoldNatSums : NativePass
   NpFoldAffine : NativePass
   NpStPlan : NativePass
@@ -7546,6 +7668,7 @@ nativePassSpec NpSimplify = nativeSimplify
 nativePassSpec NpIrSimplifyAgain = nativeIrSimplifyAgain
 nativePassSpec NpMergeTailIf = nativeMergeTailIf
 nativePassSpec NpAlias = nativeAlias
+nativePassSpec NpArrayLayout = nativeArrayLayout
 nativePassSpec NpFoldNatSums = nativeFoldNatSums
 nativePassSpec NpFoldAffine = nativeFoldAffine
 nativePassSpec NpStPlan = nativeStPlan
@@ -7572,6 +7695,7 @@ nativePasses =
     NpIrSimplifyAgain,
     NpMergeTailIf,
     NpAlias,
+    NpArrayLayout,
     NpFoldNatSums,
     NpFoldAffine,
     NpStPlan,
@@ -7675,6 +7799,8 @@ runNativePass shared unit seeds NpMergeTailIf st =
   { st | nsDefs = PassTable.passSpan nativeMergeTailIf (\_ => Inline.mergeTailIfs st.nsDefs) }
 runNativePass shared unit seeds NpAlias st =
   { st | nsDefs = PassTable.passSpan nativeAlias (\_ => resolveAliasDefs st.nsDefs) }
+runNativePass shared unit seeds NpArrayLayout st =
+  { st | nsDefs = PassTable.passSpan nativeArrayLayout (\_ => ArrayLayout.arrayLayoutDefs unit.irUnitTyDecls st.nsDefs) }
 runNativePass shared unit seeds NpFoldNatSums st =
   let
     r = PassTable.passSpan nativeFoldNatSums (\_ => Affine.foldNatSums st.nsDefs)

@@ -381,11 +381,23 @@ listTailField = mkField "list.tail" (IrLayout.irBoxedVariantFieldOffset 1)
 export stackDynHandleLenField : FieldRef
 stackDynHandleLenField = mkField "stack-dyn-handle.len" 8
 
+-- | 不可变数组头（24 B）：`[len][stride][elem_desc]`，payload 从 `arrayDataField` 起。
+--   `elem_desc` 是 `Ir.Layout.irElemDescBytes` 生成的 `.rodata` 描述符（word / product / sum）；
+--   回退数组用 word 描述符（stride 8，pointer map 保守按指针扫）。
+export arrayHeaderBytes : Int
+arrayHeaderBytes = 24
+
 export arrayLengthField : FieldRef
 arrayLengthField = mkField "array.length" 0
 
+export arrayStrideField : FieldRef
+arrayStrideField = mkField "array.stride" 8
+
+export arrayDescField : FieldRef
+arrayDescField = mkField "array.elem-desc" 16
+
 export arrayDataField : FieldRef
-arrayDataField = mkField "array.data" 8
+arrayDataField = mkField "array.data" arrayHeaderBytes
 
 export floatPayloadField : FieldRef
 floatPayloadField = mkField "float.payload" 0
