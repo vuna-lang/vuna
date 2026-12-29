@@ -1,7 +1,7 @@
 -- | 模块 case 发现：把 `tests/` 下导出 `export case_*` 的模块变成用例规格。
 --
--- 契约：一个模块导出若干 `case_<binding> : TestFn`；每个声明的 docstring 用 `@tag` 给出
--- 元数据（`@name` 必填，其余可继承模块 docstring）。绑定名只用于发现，case 名 只看 `@name`。
+-- 契约：一个模块导出若干 `case_<binding> : TestFn`；每个声明的 docstring 用 `@name` 给出
+-- 元数据（`@name` 必填，`@timeout` 可继承模块 docstring）。绑定名只用于发现，case 名只看 `@name`。
 -- 解析发生在发现期（不编译、不运行），所以 `--list` / 账本不需要执行模块。
 
 import Base
@@ -13,19 +13,16 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.DocComments
 import Compiler.Frontend.DocTypes
 import Compiler.Frontend.Parser
-import Apps.Test.App.Matrix as Matrix
 import Test.Case as TCase
 
--- | 一条 模块 case：绑定名（wrapper 引用用）、`@name`、解析后的元数据与跳过原因。
+-- | 一条模块 case：绑定名（wrapper 引用用）、`@name` 与超时。
 export record ModuleCaseSpec where
   -- | 源码里的声明名（`case_xxx`）。
   mcBinding : String
-  -- | `@name`：case 名 的模块内部分。
+  -- | `@name`：case 名的模块内部分。
   mcName : String
-  -- | 解析后的运行时元数据。
-  mcMeta : TCase.Meta
-  -- | 非空表示发现期跳过（当前只由 `@requires*` 产生，P1 先保留字段）。
-  mcSkip : Maybe String
+  -- | 超时预算（秒；`0` 表示沿用调用方默认）。
+  mcTimeout : Int
 
 -- | 解析一个模块的源码文本；失败返回带位置的诊断。
 export parseCases : String -> String -> Check (List ModuleCaseSpec)
@@ -74,47 +71,18 @@ collect table modTags exported (d :: rest) seen acc =
 
 -- | 内部：声明是否带了任何测试 tag（用于抓漏写 `case_` 前缀）。
 hasTestTags : TagFields -> Bool
-hasTestTags t =
-  isJust t.tfName
-    || isJust t.tfCost
-    || isJust t.tfTimeout
-    || isJust t.tfIsolate
-    || isJust t.tfMatrix
-    || not (isEmpty t.tfAreas) || not (isEmpty t.tfTags)
-
--- | 内部：列表是否为空。
-isEmpty : List a -> Bool
-isEmpty [] = True
-isEmpty _ = False
+hasTestTags t = isJust t.tfName || isJust t.tfTimeout
 
 -- | 内部：合并模块默认与 case 自己的 tag，生成规格。
 buildSpec : TagFields -> String -> TagFields -> Check ModuleCaseSpec
 buildSpec modTags binding caseTags =
   let
     name = pick caseTags.tfName modTags.tfName
-    cost =
-      let
-        t = pickNothing caseTags.tfCost modTags.tfCost
-      in if t == "" then "fast" else t
-    areas = append modTags.tfAreas caseTags.tfAreas
-    rawTags = append modTags.tfTags caseTags.tfTags
-    matrix = pick caseTags.tfMatrix modTags.tfMatrix
     timeout = pickInt caseTags.tfTimeout modTags.tfTimeout
-    iso = pickBool caseTags.tfIsolate modTags.tfIsolate
-    matrixTags = ((if matrix == "" then [] else Matrix.tagsOf matrix) : List String)
-    meta =
-      TCase.Meta
-        (append (map areaTag areas) $ append rawTags matrixTags)
-        cost
-        []
-        TCase.InProc
-        (if iso then TCase.Private else TCase.Shared)
-        timeout
-        0
   in if name == "" then
     bad "`${binding}` needs `@name` in its docstring"
   else
-    OkC (ModuleCaseSpec binding name meta Nothing)
+    OkC (ModuleCaseSpec binding name timeout)
 
 -- | 内部：case 字段优先，模块字段兜底。
 pick : Maybe String -> Maybe String -> String
@@ -133,30 +101,16 @@ pickInt (Just v) _ = v
 pickInt Nothing (Just v) = v
 pickInt Nothing Nothing = 0
 
--- | 内部：`Maybe Bool` 的兜底（缺省 False）。
-pickBool : Maybe Bool -> Maybe Bool -> Bool
-pickBool (Just v) _ = v
-pickBool Nothing (Just v) = v
-pickBool Nothing Nothing = False
-
-areaTag : String -> String
-areaTag a = "area:${a}"
-
 -- ---------------------------------------------------------------
 -- docstring tag
 -- ---------------------------------------------------------------
 -- | 作者可写的 tag；全部走闭合匹配，未知 tag / 非法取值都是发现失败。
 record TagFields where
   tfName : Maybe String
-  tfCost : Maybe String
-  tfAreas : List String
-  tfTags : List String
   tfTimeout : Maybe Int
-  tfIsolate : Maybe Bool
-  tfMatrix : Maybe String
 
 emptyTags : TagFields
-emptyTags = TagFields Nothing Nothing [] [] Nothing Nothing Nothing
+emptyTags = TagFields Nothing Nothing
 
 -- | 解析一段 docstring：只有以 `@` 开头的行算 tag，其余是描述。
 parseTags : String -> Check TagFields
@@ -187,19 +141,10 @@ parseTag text acc =
         value = join " " vals
       in case key of
         "name" => OkC { acc | tfName = Just value }
-        "cost" => OkC { acc | tfCost = Just value }
-        "area" => OkC { acc | tfAreas = append acc.tfAreas [value] }
-        "tag" => OkC { acc | tfTags = append acc.tfTags [value] }
-        "matrix" => OkC { acc | tfMatrix = Just value }
         "timeout" =>
           case parseInt value of
             Just n => OkC { acc | tfTimeout = Just n }
             Nothing => bad "`@timeout` needs an integer, got `${value}`"
-        "isolate" =>
-          case value of
-            "private" => OkC { acc | tfIsolate = Just True }
-            "shared" => OkC { acc | tfIsolate = Just False }
-            _ => bad "`@isolate` must be `private` or `shared`, got `${value}`"
         _ => bad "unknown doc tag `@${key}`"
 
 -- | 内部：带位置无关诊断的发现失败。

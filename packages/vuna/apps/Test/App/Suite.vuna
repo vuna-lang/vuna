@@ -42,7 +42,7 @@ export record SuiteOpts(..) where
   suiteFilter : List String
   -- | `--timeout` 的解析值（0 = 未给出）；> 0 时作为每个 case 预算的上限。
   suiteTimeout : Int
-  -- | `Just (i, n)`：把选中的 case 按耗时均衡切成 `n` 份，只跑第 `i` 份。
+  -- | `Just (i, n)`：把选中的 case 按发现顺序切成 `n` 份，只跑第 `i` 份。
   suiteShard : Maybe (Int, Int)
   -- | `--quiet`：pretty 的逐条行只保留失败与汇总。
   suiteQuiet : Bool
@@ -60,12 +60,6 @@ export record SuiteOpts(..) where
   suiteStrictSkips : Bool
   -- | `--audit`：做 suite 覆盖审计而不是跑 case。
   suiteAudit : Bool
-  -- | 可重复的 `--cost`；空 = 全部。
-  suiteCosts : List String
-  -- | 可重复的 `--matrix`；空 = 全部。
-  suiteMatrices : List String
-  -- | 可重复的 `--area`：按 case 的 `area:<名>` tag 精确筛选（空 = 全部）。
-  suiteAreas : List String
   -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
   suiteNames : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
@@ -98,9 +92,6 @@ defaultSuiteOpts =
     False
     False
     False
-    []
-    []
-    []
     Nothing
     False
     1
@@ -157,26 +148,16 @@ export record Suite(..) where
   -- | 解析出的 family（按首次出现顺序）。
   suiteFamilies : List Family
 
--- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
+-- | 一个可执行的用例：运行必要信息 + 可由 `Env` 物化的 `Test.Case` body。
 export record Case (s : Region) (..) where
   -- | 用例 id（`<owner>/<family>/<相对路径>`）。
   caseName : String
-  -- | tag 列表。
-  caseTags : List String
   -- | 超时秒数。
   caseTimeout : Int
-  -- | fast | standard | slow（用于 `--cost` 过滤与 CI 分层）。
-  caseCost : String
-  -- | 后端矩阵分类。
-  caseMatrix : String
-  -- | 执行通道。
-  caseLane : TCase.Lane
   -- | 发现失败 / 可执行。
   caseState : TCase.CaseState
   -- | 该 case 认领的输入路径（绝对路径；audit / changed 用）。
   caseInputs : List String
-  -- | LPT 的默认权重。
-  caseCostHint : Int
   -- | case 的 body：在运行的会话作用域 `s` 里执行。
   caseBodyOf : VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
@@ -185,9 +166,9 @@ export record Case (s : Region) (..) where
   caseStages : List TStage.Stage
 
 -- | 普通 case 构造器。
-export mkCase : {s : Region} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit) -> Case s
-mkCase id tags timeout cost matrix lane inputs costHint body =
-  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] []
+export mkCase : {s : Region} -> String -> Int -> List String -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit) -> Case s
+mkCase id timeout inputs body =
+  Case id timeout TCase.Ready inputs body [] []
 
 -- | 换 `--explain` 计划。
 export withExplain : {s : Region} -> List String -> Case s -> Case s
@@ -198,21 +179,9 @@ export withStages : {s : Region} -> List TStage.Stage -> Case s -> Case s
 withStages stages c = { c | caseStages = stages }
 
 -- | 发现失败 case。
-export brokenCase : {s : Region} -> String -> List String -> Int -> String -> String -> String -> Case s
-brokenCase id tags timeout cost matrix msg =
-  Case
-    id
-    tags
-    timeout
-    cost
-    matrix
-    TCase.InProc
-    (TCase.Broken msg)
-    []
-    100
-    (\_, _ => MkUnit)
-    [msg]
-    []
+export brokenCase : {s : Region} -> String -> Int -> String -> Case s
+brokenCase id timeout msg =
+  Case id timeout (TCase.Broken msg) [] (\_, _ => MkUnit) [msg] []
 
 -- ---------------------------------------------------------------
 -- TOML 读取
@@ -597,17 +566,14 @@ memberCase _ family name source expected =
   in withCaseDirInput
     $ withStages [TStage.StageCheck]
     $ withExplain explains
-    $ mkCase id [] family.familyTimeout "fast" "tool" TCase.InProc inputs 100 body
+    $ mkCase id family.familyTimeout inputs body
 
 -- | 内部：family 级错误的占位 case。
 brokenFamilyCase : {s : Region} -> Family -> String -> Case s
 brokenFamilyCase family msg =
   brokenCase
     "${family.familyOwner}/${family.familyName}/__missing__"
-    []
     family.familyTimeout
-    "slow"
-    "tool"
     msg
 
 -- | 内部：把夹具所在目录也登记为输入。

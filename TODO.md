@@ -7,6 +7,18 @@
 
 ## v0.1.1-alpha.16
 
+- 旧锚点测试 runner 仍通过单文件 `VUNA_CASE_RESULTS` 读取 inner case 结果；`Test.Harness` 在
+  路径不以 `/` 结尾时保留整文件重写协议，新 runner 改为结果目录逐 case 文件。移除条件：锚点
+  钉住包含结果目录协议的版本（`v0.1.1-alpha.16`）后，删除 `Test.Harness` 的单文件分支与
+  `Runner.reportInnerResults` 之外的旧兼容路径。（允许版本：`v0.1.1-alpha.16`；验收：
+  `scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举固定点通过）。
+- 旧锚点生成的 module wrapper 仍以 `Case "<name>" (Meta [tags] "fast" [...] InProc Shared <timeout> 0) Ready body`
+  构造 `Test.Case`；`Test.Case` 暂保留 `Meta` / `Lane` / `Isolation` ABI 壳字段（引擎不再消费，
+  只读 `metaTimeoutSecs`），wrapper 生成侧已改用 `Test.Case.mkCase`。移除条件：锚点钉住包含
+  `mkCase` wrapper 的版本（`v0.1.1-alpha.16`）后，删除 `Test.Case` 的 `Meta` 旧字段 /
+  `Lane` / `Isolation` 与 `defaultMeta`，把 `mkCase` 收成最小 `Case` 字段实现。（允许版本：
+  `v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举
+  固定点通过）。
 - 跨 region 提升复制首版只覆盖“当前 `st` 作用域体直接为叶无指针不可变构造子（字段运行时 kind
   是立即数标量 / 纯枚举）且存在直接外层本地作用域”的形状；无外层本地作用域、作用域体经
   let / cast 间接返回、字段含指针 / 句柄 / 借用视图、运行时字符串 / 数组 / 闭包以及线性 /

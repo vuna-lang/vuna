@@ -5,22 +5,19 @@
 import Base
 import Base.Data.List
 
--- | 一行 inventory JSON（form / name / owner / family / cost / matrix / tags / areas /
--- stages / inputs）。
+-- | 一行 inventory JSON（form / name / owner / family / stages / inputs）。
 --
 -- `form` 是 case 的形态（`family` / `module`）；`name` 是选择用的 id（模块 case 是
 -- `<owner>/<module>#<@name>`）。`family` 只有 family case 有，模块 case 传空串。
-export inventoryJson : String -> String -> String -> String -> String -> List String -> List String -> List String -> List String -> String
-inventoryJson form name family cost matrix tags areas stages inputs =
+export inventoryJson : String -> String -> String -> List String -> List String -> String
+inventoryJson form name family stages inputs =
   let
     owner = segmentAt 0 (split "/" name)
-    tagText = jsonStrings tags
-    areaText = jsonStrings areas
     stageText = jsonStrings stages
     inputText = jsonStrings inputs
-  in "{\"form\":\"${form}\",\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"tags\":[${tagText}],\"areas\":[${areaText}],\"stages\":[${stageText}],\"inputs\":[${inputText}]}"
+  in "{\"form\":\"${form}\",\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"stages\":[${stageText}],\"inputs\":[${inputText}]}"
 
--- | 内部：字符串数组 → JSON 数组元素（name / area 只含安全字符）。
+-- | 内部：字符串数组 → JSON 数组元素（只含安全字符）。
 jsonStrings : List String -> String
 jsonStrings xs = join "," (map (\x => "\"${x}\"") xs)
 

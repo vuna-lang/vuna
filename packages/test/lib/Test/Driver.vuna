@@ -1,11 +1,7 @@
 -- | 测试驱动器：把来源、选择、执行、报告与退出码组合成一条公共接缝。
 --
--- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（id / tag / cost / matrix /
--- area）、分片、并行（LPT + 每桶环境）、报告与退出码都在这里，包内测试与
--- family / 模块 case 走同一条路径。
---
--- 一处适配由调用方注入（纯闭包，Driver 不依赖编译器）：
---   * `driverCost`：LPT 权重（耗时表 / discovery 的默认权重）。
+-- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（子串过滤）、分片、报告与
+-- 退出码都在这里，包内测试与 family / 模块 case 走同一条路径。
 --
 -- case 的 body 在发现时已经可执行；桶相关环境由 body 自己从 `Test.Env` 读取，
 -- Driver 不再做第二遍物化。
@@ -19,7 +15,6 @@ import Test.Expect
 import Test.Env
 import Test.Project
 import Test.Report
-import Test.Schedule
 import Test.Source
 
 -- | 报告形态。
@@ -70,18 +65,16 @@ withAllowFail ids d = { d | driverAllowFail = ids }
 export withQuiet : Bool -> DriverOpts -> DriverOpts
 withQuiet quiet d = { d | driverQuiet = quiet }
 
--- | 驱动器：选项 + 来源 + 两处适配闭包。
+-- | 驱动器：选项 + 来源。
 export record Driver where
   -- | 选项。
   driverOpts : DriverOpts
   -- | 来源（按加入顺序）。
   driverSources : List Source
-  -- | LPT 权重（缺省 1）。
-  driverCost : Case -> Int
 
 -- | 空驱动器。
 export emptyDriver : Driver
-emptyDriver = Driver defaultDriverOpts [] (\_ => 0)
+emptyDriver = Driver defaultDriverOpts []
 
 -- | 加入一个来源。
 export addSource : Source -> Driver -> Driver
@@ -90,10 +83,6 @@ addSource s d = { d | driverSources = append d.driverSources [s] }
 -- | 换选项。
 export withOpts : DriverOpts -> Driver -> Driver
 withOpts o d = { d | driverOpts = o }
-
--- | 接到 LPT 权重的适配。
-export withCost : (Case -> Int) -> Driver -> Driver
-withCost f d = { d | driverCost = f }
 
 -- | 全部来源合成项目（未选择）。
 export projectOf : Driver -> CaseSet
@@ -110,52 +99,17 @@ export selectedOf : Driver -> CaseSet
 selectedOf d =
   let
     p = selectProject d.driverOpts.driverEngine (projectOf d)
-  in applyShardCost (costOfCase d) d.driverOpts.driverShard p
+  in applyShard d.driverOpts.driverShard p
 
 -- | 选中 case 的 id（`--list`）。
 export selectedIds : Driver -> List String
 selectedIds d = map caseNameOf (selectedOf d).projectCases
 
--- | 内部：按 `(i, n)` 取一片（空 = 不切；n ≤ 0 给空片）。
-applyShardCost : (Case -> Int) -> Maybe (Int, Int) -> CaseSet -> CaseSet
-applyShardCost cost Nothing p = p
-applyShardCost cost (Just pair) p =
-  { p | projectCases = shardBy cost (firstOf pair) (secondOf pair) p.projectCases }
-
--- | 按耗时 LPT 分成 `n` 桶后取第 `i` 桶（union 覆盖全集；n ≤ 0 给空）。
--- 与 `Test.Engine.shard`（下标取模）不同：分片要按耗时均衡，同一片在任意并行度下一致。
-export shardBy : (Case -> Int) -> Int -> Int -> List Case -> List Case
-shardBy cost index count cases =
-  if count <= 0 then
-    []
-  else
-    let
-      bins = lpt count (map (\c => Job c (cost c)) cases)
-      total = natToInt $ length $ concatCases bins
-    in if total /= natToInt (length cases) then [] else concatCases (takeBin index bins)
-
--- | 内部：取第 `n` 个桶（越界给空）。
-takeBin : Int -> List (List a) -> List (List a)
-takeBin n bins =
-  if n < 0 then
-    []
-  else
-    case bins of
-      [] => []
-      b :: rest => if n == 0 then [b] else takeBin (n - 1) rest
-
--- | 内部：所有桶的 case 拼起来。
-concatCases : List (List (Job Case)) -> List Case
-concatCases bins = map jobValueOf (concatJobs bins)
-
--- | 内部：拍平 job 列表。
-concatJobs : List (List (Job a)) -> List (Job a)
-concatJobs [] = []
-concatJobs (b :: rest) = append b (concatJobs rest)
-
--- | 内部：job → 值。
-jobValueOf : Job a -> a
-jobValueOf j = j.jobValue
+-- | 内部：按 `(i, n)` 取一片（空 = 不切；按发现顺序取模）。
+applyShard : Maybe (Int, Int) -> CaseSet -> CaseSet
+applyShard Nothing p = p
+applyShard (Just pair) p =
+  { p | projectCases = shard (firstOf pair) (secondOf pair) p.projectCases }
 
 -- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
 export runIO : {r : Row} -> Env -> Driver ->{cli | r} (List CaseResult)
@@ -165,15 +119,6 @@ runIO env d = runIOWith (\_, _ => MkUnit) env d
 export runIOWith : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> Env -> Driver ->{cli | r} (List CaseResult)
 runIOWith sink env d =
   runProjectWithOn sink d.driverOpts.driverEngine env (selectedOf d)
-
--- | 内部：LPT 权重：实测耗时表优先，否则用 case 自带的 `metaCostHint`（再回落 1）。
-costOfCase : Driver -> Case -> Int
-costOfCase d c =
-  let
-    hint = c.caseMeta.metaCostHint
-    measured = d.driverCost c
-    fallback = if hint > 0 then hint else 1
-  in if measured > 0 then measured else fallback
 
 -- | 退出码（失败；`--strict-skips` 时 skip 也算失败）。
 export exitCode : Driver -> List CaseResult -> Int

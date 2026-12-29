@@ -20,7 +20,6 @@ import Apps.Tool.EffectExec
 import Apps.Tool.Cli.Args as CliArgs
 import Apps.Tool.SourceScan
 import Apps.Test.App.Lock as Lock
-import Apps.Test.App.Matrix as Matrix
 import Apps.Test.App.CaseModule as TCaseModule
 import Apps.Test.App.Discovery as Discovery
 import Test.Stage as TStage
@@ -44,15 +43,9 @@ joinList sep parts = join sep parts
 export record PkgTestOpts where
   -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/<rel>` 做子串匹配。
   pkgFilters : List String
-  -- | `--cost NAME`（可重复）。
-  pkgCosts : List String
-  -- | `--matrix NAME`（可重复）。
-  pkgMatrices : List String
-  -- | `--area NAME`（可重复；匹配 `area:<name>` tag）。
-  pkgAreas : List String
   -- | `--case PAT`（可重复）：模块 case 内部 case 名 的子串过滤。
   pkgCaseFilters : List String
-  -- | `--shard i/N`：按耗时把全部包内 case 均衡切成 N 份、只跑第 i 份。
+  -- | `--shard i/N`：按发现顺序把全部包内 case 切成 N 份、只跑第 i 份。
   pkgShard : Maybe (Int, Int)
   -- | `--list`：只列 case 名，不执行。
   pkgListOnly : Bool
@@ -60,8 +53,6 @@ export record PkgTestOpts where
   pkgVerbose : Bool
   -- | `--fail-fast`：首个失败后不再启动后续 case。
   pkgFailFast : Bool
-  -- | `--jobs N`：并行度（`<= 1` = 顺序）。
-  pkgJobs : Int
   -- | 每个 case 的超时预算（秒；`0` = 不设预算）。
   pkgTimeout : Int
   -- | skip 计为失败（`--strict-skips`）。
@@ -88,14 +79,10 @@ defaultPkgTestOpts =
   PkgTestOpts
     []
     []
-    []
-    []
-    []
     Nothing
     False
     False
     False
-    1
     0
     False
     Nothing
@@ -405,29 +392,25 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
 -- 一行，让执行期照旧报 `Broken` 而不是从清单里消失。
 moduleInventoryLines : String -> String -> String -> Check (List TCaseModule.ModuleCaseSpec) -> List String
 moduleInventoryLines owner rel path (ErrC _) =
-  [moduleInventoryLine "${owner}/${rel}" path "fast" ["area:tests"]]
+  [moduleInventoryLine "${owner}/${rel}" path]
 moduleInventoryLines owner rel path (OkC cases) =
   if isEmptyList cases then
-    [moduleInventoryLine "${owner}/${rel}" path "fast" ["area:tests"]]
+    [moduleInventoryLine "${owner}/${rel}" path]
   else
     map (moduleBindingLine "${owner}/${rel}" path) cases
 
 -- | 内部：一个 module binding 的 inventory 行。
 moduleBindingLine : String -> String -> TCaseModule.ModuleCaseSpec -> String
 moduleBindingLine moduleId path c =
-  moduleInventoryLine "${moduleId}#${c.mcName}" path c.mcMeta.metaCost c.mcMeta.metaTags
+  moduleInventoryLine "${moduleId}#${c.mcName}" path
 
 -- | 内部：一个模块 binding（或退化的整文件）的 inventory 行。
-moduleInventoryLine : String -> String -> String -> List String -> String
-moduleInventoryLine name path cost tags =
+moduleInventoryLine : String -> String -> String
+moduleInventoryLine name path =
   TInventory.inventoryJson
     "module"
     name
     ""
-    cost
-    "tool"
-    tags
-    ["tests"]
     (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec])
     [path]
 
@@ -481,10 +464,6 @@ driverOf opts sources =
     engine =
       { TEngine.defaultOpts |
         optsFilters = opts.pkgFilters,
-        optsTags = map (\a => "area:${a}") opts.pkgAreas,
-        optsCosts = opts.pkgCosts,
-        optsMatrices = opts.pkgMatrices,
-        optsJobs = opts.pkgJobs,
         optsFailFast = opts.pkgFailFast,
         optsStrictSkips = opts.pkgStrictSkips
       }
@@ -722,14 +701,11 @@ manifestDeps (pkg :: rest) =
 -- | 内部：spec → `Test.Case`。
 caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> TCase.Case
 caseOf cache ctx inputs spec bundle =
-  let
-    tags = (["area:tests"] : List String)
-    -- 模块 case 的墙钟含一次性 wrapper 构建（冷包 1–3 min），不参与引擎预算：
-    -- 运行预算与构建预算由 runner 分别记 `timeout` / `compile` / `build` 断言。
-    meta = TCase.Meta tags "fast" (Matrix.tagsOf "tool") TCase.Process TCase.Shared 0 0
-  in case spec.specError of
-    Just reason => TCase.Case spec.specName meta (TCase.Broken reason) (\_ => MkUnit)
-    Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec bundle)
+  -- 模块 case 的墙钟含一次性 wrapper 构建（冷包 1–3 min），不参与引擎预算：
+  -- 运行预算与构建预算由 runner 分别记 `timeout` / `compile` / `build` 断言。
+  case spec.specError of
+    Just reason => TCase.mkCase spec.specName 0 (TCase.Broken reason) (\_ => MkUnit)
+    Nothing => TCase.mkCase spec.specName 0 TCase.Ready (caseBody cache ctx inputs spec bundle)
 
 -- ---------------------------------------------------------------
 -- | 内部：module case → case 列表。
@@ -1507,7 +1483,7 @@ bundleEntry alias spec =
 -- | 一个 inner case 的 bundle 条目（引用模块别名）。
 bundleCaseEntry : String -> TCaseModule.ModuleCaseSpec -> String
 bundleCaseEntry alias c =
-  "      Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready ${alias}.${c.mcBinding}"
+  "      mkCase \"${escapeStr c.mcName}\" ${strFromInt c.mcTimeout} Ready ${alias}.${c.mcBinding}"
 
 -- | 内部：`case_*` 契约：逐条声明带元数据装成 `Case`。
 caseWrapperSource : PkgTestSpec -> List TCaseModule.ModuleCaseSpec -> String
@@ -1524,22 +1500,7 @@ caseWrapperSource spec cases =
     [imports, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TCaseModule.ModuleCaseSpec -> String
-caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"
-
-metaLiteral : TCase.Meta -> String
-metaLiteral m =
-  "Meta [${join ", " (map quote m.metaTags)}] \"${escapeStr m.metaCost}\" [${join ", " (map quote m.metaLabels)}] ${laneText m.metaLane} ${isoText m.metaIsolation} ${strFromInt m.metaTimeoutSecs} ${strFromInt m.metaCostHint}"
-
-laneText : TCase.Lane -> String
-laneText TCase.InProc = "InProc"
-laneText TCase.Process = "Process"
-
-isoText : TCase.Isolation -> String
-isoText TCase.Shared = "Shared"
-isoText TCase.Private = "Private"
-
-quote : String -> String
-quote s = "\"${escapeStr s}\""
+caseEntry c = "    mkCase \"${escapeStr c.mcName}\" ${strFromInt c.mcTimeout} Ready M.${c.mcBinding}"
 
 escapeStr : String -> String
 escapeStr s = join "" $ map escapeChar $ strUnpack s
