@@ -94,6 +94,18 @@ case_native_escape_bounds () =
   let
     validFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 0)))] ["M"]
     badFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 1)))] ["M"]
+    framelessSlotFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 0)))] ["M"]
     _ = checkCase "escape-slot-fits" (length (Verify.verifyFunc validFn) == 0) "帧内逃逸槽通过 Verify 帧界检查"
     _ = checkCase "escape-slot-oob" (length (Verify.verifyFunc badFn) > 0) "越界逃逸槽被 Verify 拒绝"
+    _ = checkCase "escape-slot-frameless" (length (Verify.verifyFunc framelessSlotFn) > 0) "无帧函数的逃逸槽被 Verify 拒绝"
+    _ = checkCase "escape-slot-site"
+      (case memRefEscapeSite (escapeSlot Symbol.EscapeTest 2) of
+         Just Symbol.EscapeTest => True
+         _ => False)
+      "escapeSlot 保留审计站点"
+    _ = checkCase "escape-slot-site-none"
+      (case memRefEscapeSite HdrRef of
+         Nothing => True
+         _ => False)
+      "非逃逸帧槽不带逃逸站点"
   in MkUnit

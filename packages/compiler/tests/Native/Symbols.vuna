@@ -59,10 +59,33 @@ case_native_symbol_verify () =
     missingDataErrs = Verify.verifyProgram (programWith [missingDataFn])
     missingLocalFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lmissing"))] ["M"]
     missingLocalErrs = Verify.verifyFunc missingLocalFn
+    duplicateLocalFn =
+      NativeFunc
+        (Symbol.funcCodeSym "f")
+        frameSizeZero
+        [
+          IOp (ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ldup")),
+          IOp (ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ldup"))
+        ]
+        ["M"]
+    duplicateLocalErrs = Verify.verifyFunc duplicateLocalFn
+    escapedLabel = Symbol.escapeLabel Symbol.EscapeTest ".Lsite"
+    plainLabel = firstOf (Symbol.newLabel 0)
     _ = checkCase "valid-refs" (length okRefs == 0) "同函数代码符号引用通过 Verify"
     _ = checkCase "cross-code-to-data" (length crossCodeErrs > 0) "Verify 拒绝代码符号引用数据定义"
     _ = checkCase "cross-data-to-code" (length crossDataErrs > 0) "Verify 拒绝数据符号引用代码定义"
     _ = checkCase "missing-code" (length missingCodeErrs > 0) "Verify 拒绝未定义运行时代码符号"
     _ = checkCase "missing-data" (length missingDataErrs > 0) "Verify 拒绝未定义运行时数据符号"
     _ = checkCase "missing-local" (length missingLocalErrs > 0) "Verify 拒绝未定义局部标签"
+    _ = checkCase "duplicate-local" (length duplicateLocalErrs > 0) "Verify 拒绝重复局部标签"
+    _ = checkCase "label-escape-site"
+      (case Symbol.labelEscapeSite escapedLabel of
+         Just Symbol.EscapeTest => True
+         _ => False)
+      "escapeLabel 保留审计站点"
+    _ = checkCase "label-new-site"
+      (case Symbol.labelEscapeSite plainLabel of
+         Nothing => True
+         _ => False)
+      "newLabel 标签不带逃逸站点"
   in MkUnit

@@ -7,6 +7,7 @@ import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Obligation as Obligation
 import Compiler.Target.Native.Runtime as Runtime
 import Compiler.Target.Native.Symbol as Symbol
+import Compiler.Target.Native.Verify as Verify
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
@@ -138,6 +139,18 @@ missingFrameOpenBody = [Model.IOp Model.INop, Model.IOp Model.IRet]
 missingFrameCloseBody : List Model.Instr
 missingFrameCloseBody = append openFrameBody [Model.IOp Model.IRet]
 
+-- 堆降级续延：目标寄存器动态指回本函数续点，不是静态函数出口。
+continuationFrameBody : List Model.Instr
+continuationFrameBody =
+  append openFrameBody
+    (append
+      [
+        Model.IOp (Model.ILeaLocal Model.R11 (Symbol.escapeLabel Symbol.EscapeTest ".Lcont")),
+        Model.IOp (Model.IJmpReg Model.R11),
+        Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lcont"))
+      ]
+      (append closeFrameBody [Model.IOp Model.IRet]))
+
 duplicateFrameCloseBody : List Model.Instr
 duplicateFrameCloseBody =
   append closeFrameBody [popInstr Model.Rbp, Model.IOp Model.IRet]
@@ -198,6 +211,19 @@ branchMismatchBody =
     Model.IOp Model.IRet
   ]
 
+loopScopeBody : List Model.Instr
+loopScopeBody =
+  append openFrameBody
+    (append
+      [
+        Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lloop_scope")),
+        scopeEnter Obligation.ScopeStRegion,
+        scopeLeave Obligation.ScopeStRegion,
+        Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rax)),
+        Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lloop_scope"))
+      ]
+      (append closeFrameBody [Model.IOp Model.IRet]))
+
 diagsOf : List Model.Instr -> List Obligation.ObligationDiag
 diagsOf body = Obligation.checkFunc (mkFramed "probe" body)
 
@@ -224,6 +250,7 @@ case_native_obligations_frame () =
     noOpen = diagsOf missingFrameOpenBody
     noClose = diagsOf missingFrameCloseBody
     dupClose = diagsOf duplicateFrameCloseBody
+    continuation = diagsOf continuationFrameBody
     _ = checkCase "frame-good" (length good == 0) "well-formed framed prologue/epilogue passes"
     _ = checkCase "frame-tail-good" (length tail == 0) "tail jump after full teardown passes"
     _ = checkCase "frame-missing-pop" (hasKind Obligation.OblMissingRestore missing) "missing callee-saved restore detected"
@@ -237,6 +264,7 @@ case_native_obligations_frame () =
     _ = checkCase "frame-missing-open" (hasKind Obligation.OblMissingFrameOpen noOpen) "missing frame open detected"
     _ = checkCase "frame-missing-close" (hasKind Obligation.OblMissingFrameClose noClose) "missing frame close detected"
     _ = checkCase "frame-duplicate-close" (hasKind Obligation.OblDuplicateFrameClose dupClose) "duplicate frame close detected"
+    _ = checkCase "frame-continuation-indirect" (length continuation == 0) "dynamic intra-function continuation jump is not a static exit"
   in MkUnit
 
 -- | @name native-obligations-scope
@@ -249,12 +277,14 @@ case_native_obligations_scope () =
     orphan = scopeDiagsOf leaveWithoutEnterBody
     wrong = scopeDiagsOf wrongNestingBody
     branch = scopeDiagsOf branchMismatchBody
+    loop = diagsOf loopScopeBody
     _ = checkCase "scope-good" (length good == 0) "nested enter/leave pairs pass"
     _ = checkCase "scope-missing-leave" (hasKind Obligation.OblScopeMissingClose missing) "missing scope leave detected"
     _ = checkCase "scope-duplicate-leave" (hasKind Obligation.OblScopeDuplicateClose dup) "duplicate scope leave detected"
     _ = checkCase "scope-leave-without-enter" (hasKind Obligation.OblScopeCloseWithoutOpen orphan) "leave without enter detected"
     _ = checkCase "scope-wrong-nesting" (hasKind Obligation.OblScopeWrongNesting wrong) "wrong scope nesting detected"
     _ = checkCase "scope-branch-mismatch" (hasKind Obligation.OblBranchStateMismatch branch) "branch state mismatch detected"
+    _ = checkCase "scope-loop-balanced" (length loop == 0) "balanced scope in a loop back-edge passes"
   in MkUnit
 
 -- | @name native-obligations-escapes
@@ -311,28 +341,17 @@ allEscapeKindsOk (e :: rest) =
         Model.FnFramed => False
   in ok && allEscapeKindsOk rest
 
--- | 当前运行时模板里尚未收口的义务缺口（不修 Runtime；只登记，等后续运行时/Verify 迁移）。
---   四条都是非返回陷阱/处理器尾转移在拆帧前直接 `jmp` 到 `rt_trap_*` 或
---   `restore_handler_loop`；入口/陷阱路径不允许返回，所以运行时模板当前不恢复帧。
-knownRuntimeGaps : List String
-knownRuntimeGaps = ["rt_assert", "rt_prim_fail", "rt_todo", "rt_d_perform"]
+-- | 登记的非返回尾转移逃逸口形状：函数 + 目标 + 闭合类别一一对应。
+tailEscapeOk : Obligation.TailEscape -> Bool
+tailEscapeOk e =
+  (e.teFunc == Abi.nativeRtLabel "assert" && e.teTarget == Abi.nativeRtLabel "trap_assert" && e.teKind == Obligation.TailEscapeTrap)
+    || (e.teFunc == Abi.nativeRtLabel "prim_fail" && e.teTarget == Abi.nativeRtLabel "trap_msg" && e.teKind == Obligation.TailEscapeTrap)
+    || (e.teFunc == Abi.nativeRtLabel "todo" && e.teTarget == Abi.nativeRtLabel "trap_todo" && e.teKind == Obligation.TailEscapeTrap)
+    || (e.teFunc == Abi.nativeRtLabel "d_perform" && e.teTarget == Abi.nativeRtLabel "restore_handler_loop" && e.teKind == Obligation.TailEscapeHandlerRestore)
 
-containsString : String -> List String -> Bool
-containsString _ [] = False
-containsString s (x :: rest) = s == x || containsString s rest
-
-diagsAllMissingFrameClose : List Obligation.ObligationDiag -> Bool
-diagsAllMissingFrameClose [] = True
-diagsAllMissingFrameClose (d :: rest) =
-  d.odKind == Obligation.OblMissingFrameClose && diagsAllMissingFrameClose rest
-
-runtimeGapOk : Obligation.FuncObligation -> Bool
-runtimeGapOk fo =
-  containsString fo.foFunc knownRuntimeGaps && diagsAllMissingFrameClose fo.foDiags
-
-allRuntimeGapsOk : List Obligation.FuncObligation -> Bool
-allRuntimeGapsOk [] = True
-allRuntimeGapsOk (fo :: rest) = runtimeGapOk fo && allRuntimeGapsOk rest
+allTailEscapesOk : List Obligation.TailEscape -> Bool
+allTailEscapesOk [] = True
+allTailEscapesOk (e :: rest) = tailEscapeOk e && allTailEscapesOk rest
 
 scopeEscapeOk : Obligation.ScopeEscape -> Bool
 scopeEscapeOk e =
@@ -351,9 +370,59 @@ case_native_obligations_runtime () =
     runtimeDiags = runtimeReport.orDiags
     runtimeEscapes = runtimeReport.orEscapes
     scopeEscapes = runtimeReport.orScopeEscapes
+    tailEscapes = runtimeReport.orTailEscapes
     _ = checkCase "runtime-escapes-count" (length runtimeEscapes == countEscapes Runtime.nativeRtFuncs) "every FnLeaf/FnSyscall runtime function is listed as escape"
     _ = checkCase "runtime-escapes-kinds" (allEscapeKindsOk runtimeEscapes) "runtime escapes only use FnLeaf/FnSyscall"
     _ = checkCase "runtime-scope-escapes-count" (length scopeEscapes == 2) "runtime whole-chain scope releases are listed as explicit scope escapes"
     _ = checkCase "runtime-scope-escapes-shape" (allScopeEscapesOk scopeEscapes) "only registered runtime scope release calls are escaped"
-    _ = checkCase "runtime-known-gaps" (length runtimeDiags == length knownRuntimeGaps && allRuntimeGapsOk runtimeDiags) "only registered runtime non-returning tail-transfer gaps remain"
+    _ = checkCase "runtime-tail-escapes-count" (length tailEscapes == 4) "four registered runtime non-returning tail transfers are listed"
+    _ = checkCase "runtime-tail-escapes-shape" (allTailEscapesOk tailEscapes) "only registered runtime noreturn tail escapes are exempt"
+    _ = checkCase "runtime-no-remaining-gaps" (length runtimeDiags == 0) "runtime templates satisfy every frame and scope obligation"
+  in MkUnit
+
+tailTrapBody : List Model.Instr
+tailTrapBody =
+  append openFrameBody [Model.IOp (Model.IJmpFn (Symbol.exactCodeSym "rt_trap_assert"))]
+
+-- | @name native-obligations-tail-escapes
+export case_native_obligations_tail_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_tail_escapes () =
+  let
+    registeredFn = mkFramed (Abi.nativeRtLabel "assert") tailTrapBody
+    unregisteredFn = mkFramed "probe" tailTrapBody
+    registeredDiags = Obligation.checkFunc registeredFn
+    unregisteredDiags = Obligation.checkFunc unregisteredFn
+    escapes = Obligation.tailEscapesOf registeredFn
+    report = Obligation.checkFuncs [registeredFn]
+    _ = checkCase "tail-registered-passes" (length registeredDiags == 0) "registered noreturn tail transfer is an explicit escape"
+    _ = checkCase "tail-unregistered-rejected" (hasKind Obligation.OblMissingFrameClose unregisteredDiags) "unregistered tail transfer still reports missing frame close"
+    _ = checkCase "tail-escape-recorded" (length escapes == 1 && allTailEscapesOk escapes) "registered tail escape is listed with its closed kind"
+    _ = checkCase "tail-escape-report" (length report.orDiags == 0 && length report.orTailEscapes == 1) "report carries the tail escape separately from diagnostics"
+  in MkUnit
+
+programWith : List Model.NativeFunc -> Model.NativeProgram
+programWith funcs = Model.NativeProgram [] [] [] funcs [] [] [] [] [] []
+
+-- | @name native-obligations-verify
+export case_native_obligations_verify : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_verify () =
+  let
+    goodFn = mkFramed "good_probe" goodFramedBody
+    missingRestoreFn = mkFramed "missing_restore_probe" missingPopBody
+    dupRestoreFn = mkFramed "dup_restore_probe" duplicatePopBody
+    missingCloseFn = mkFramed "missing_close_probe" missingFrameCloseBody
+    missingScopeFn = mkLeaf "missing_scope_probe" missingLeaveBody
+    unregisteredTailFn = mkFramed "probe" tailTrapBody
+    leafScopeFn = mkLeaf "leaf_scope_probe" missingLeaveBody
+    syscallScopeFn = mkSyscall "syscall_scope_probe" [Model.IOp Model.ISyscall, scopeEnter Obligation.ScopeStRegion, Model.IOp Model.IRet]
+    goodErrs = Verify.verifyProgram (programWith [goodFn])
+    _ = checkCase "verify-good" (length goodErrs == 0) "well-formed program passes Verify with obligations"
+    _ = checkCase "verify-missing-restore" (length (Verify.verifyProgram (programWith [missingRestoreFn])) > 0) "Verify rejects missing callee-saved restore"
+    _ = checkCase "verify-duplicate-restore" (length (Verify.verifyProgram (programWith [dupRestoreFn])) > 0) "Verify rejects duplicate callee-saved restore"
+    _ = checkCase "verify-missing-frame-close" (length (Verify.verifyProgram (programWith [missingCloseFn])) > 0) "Verify rejects missing frame close"
+    _ = checkCase "verify-missing-scope" (length (Verify.verifyProgram (programWith [missingScopeFn])) > 0) "Verify rejects unclosed scope marker"
+    _ = checkCase "verify-unregistered-tail" (length (Verify.verifyObligations unregisteredTailFn) > 0) "Verify rejects unregistered noreturn tail transfer"
+    _ = checkCase "verify-fnleaf-scope" (length (Verify.verifyObligations leafScopeFn) > 0) "FnLeaf escape still checks scope obligations"
+    _ = checkCase "verify-fnsyscall-scope" (length (Verify.verifyObligations syscallScopeFn) > 0) "FnSyscall escape still checks scope obligations"
+    _ = checkCase "verify-tag-stable" (Obligation.obligationKindTag Obligation.OblMissingRestore == "missing-restore") "obligation diagnostic tag is stable"
   in MkUnit
