@@ -63,8 +63,10 @@ testArgs rest =
     OkC parsed =>
       case testJobsOf parsed of
         ErrC e => toolError (diagText e)
-        OkC jobs =>
-          case testTimeoutOf parsed of
+        OkC jobs0 =>
+          let
+            jobs = resolveAutoJobs parsed jobs0
+          in case testTimeoutOf parsed of
             ErrC e => toolError (diagText e)
             OkC timeout =>
               case testExecOf parsed of
@@ -78,7 +80,30 @@ testArgs rest =
                       [dir] => testRun parsed jobs timeout exec dir
                       _ => usageErrorIn commands (renderOverview commands) ["test"]
 
--- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
+-- | 内部：`--jobs auto` 在入口解析成实际 worker 数（1..8）；显式数字 / 缺省原样返回。
+-- 必须在切 worker 之前解析：进程级 worker 数只看正数，不能把 -1 当「无并行」。
+resolveAutoJobs : Parsed -> Int ->{fs, clock, env, EffProcess.process} Int
+resolveAutoJobs parsed jobs =
+  if jobs == 0 - 1 then
+    minWorkerCount (detectJobsAuto ())
+  else
+    jobs
+
+minWorkerCount : Int -> Int
+minWorkerCount n = if n < 1 then 1 else if n > 8 then 8 else n
+
+detectJobsAuto : () ->{fs, clock, env, EffProcess.process} Int
+detectJobsAuto () =
+  let
+    rawTmp = getEnv "TMPDIR"
+    tmp = if rawTmp == "" then "/tmp" else rawTmp
+    out = "${tmp}/vuna-jobs-probe-${strFromInt (now ())}"
+    _ = EffProcess.childRunIn "/" (argvFromList ["sh", "-c", "nproc > \"$1\"", "sh", out])
+    text = if fileExists out then readFile out else ""
+    _ = EffProcess.childRunIn "/" (argvFromList ["rm", "-f", out])
+  in fromMaybe 1 (parseInt (trim text))
+
+-- | 内部：`--jobs N|auto`——缺省 1；`auto` = -1，入口按机器核数解析成 1..8 worker。
 testJobsOf : Parsed -> Check Int
 testJobsOf parsed =
   case flagValue parsed "jobs" of
