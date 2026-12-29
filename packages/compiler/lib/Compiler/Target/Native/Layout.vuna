@@ -78,11 +78,11 @@ fiberOwnedScopeHeadOff = 120
 export fiberIndexOff : Int
 fiberIndexOff = 88
 
--- | Handler 帧（208 B）：`[key][ret][opH][prev][comp][handlerFiber][opVal][resumeVal]`
+-- | Handler 帧（216 B）：`[key][ret][opH][prev][comp][handlerFiber][opVal][resumeVal]`
 --   `[result][status][used][compClosure][loopSp][loopWords × 7][perfFiber]`
---   `[resumeDepth][kind][cleanupBase][loopShadow][loopRegion]`。
+--   `[resumeDepth][kind][cleanupBase][loopShadow][loopRegion][ownedScopeBase]`。
 export handlerFrameBytes : Int
-handlerFrameBytes = 208
+handlerFrameBytes = 216
 
 export handlerKeyOff : Int
 handlerKeyOff = 0
@@ -146,6 +146,10 @@ handlerLoopShadowOff = 192
 
 export handlerLoopRegionOff : Int
 handlerLoopRegionOff = 200
+
+-- | 安装 inline handler 时的 owned container 作用域链头边界；abort 只释放该边界内登记的链。
+export handlerOwnedScopeBaseOff : Int
+handlerOwnedScopeBaseOff = 208
 
 -- | owned `Mut` block 头（32 B，位于 payload 前）：`[next][prev][magic][descriptor]`。
 export mutOwnedHeaderBytes : Int
@@ -507,6 +511,9 @@ handlerLoopShadowField = mkField "handler.loop-shadow" handlerLoopShadowOff
 
 export handlerLoopRegionField : FieldRef
 handlerLoopRegionField = mkField "handler.loop-region" handlerLoopRegionOff
+
+export handlerOwnedScopeBaseField : FieldRef
+handlerOwnedScopeBaseField = mkField "handler.owned-scope-base" handlerOwnedScopeBaseOff
 
 -- ---------------------------------------------------------------
 -- segment / GC 诊断 / 观测槽

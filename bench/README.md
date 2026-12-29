@@ -29,7 +29,8 @@
   `live_bytes` / `peak_bytes` / `freed_bytes` / `enters` / `copy_count` / `copy_bytes`，来自
   `gcend` 行尾的 `ralloc=` / `rlive=` / `rpeak=` / `rfreed=` / `renter=` / `rcopy=` /
   `rcopyb=`；`gcend` 另带 owned 分配器 `oalloc=` / `ofree=` / `oreuse=` 供 `check-alloc.sh`
-  断言按需释放与复用；不可得写 `null`）；顶层 `summary.zero_gc`
+  断言按需释放与复用，以及运行时 drop 计数 `dropclean=` / `dropowned=` / `droprelease=`；不可得
+  写 `null`）；顶层 `summary.zero_gc`
   给出总数统计。观测趟不产时间/RSS 基线，不参与生产阈值。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C

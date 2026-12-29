@@ -557,24 +557,7 @@ export record DropGap(..) where
   dgReason : String
 
 export knownDropGaps : List DropGap
-knownDropGaps =
-  [
-    DropGap
-      DropFiberFree
-      (nativeRtLabel "fiber_free")
-      DropRunCleanup
-      "fiber_free 直接清零 fiberCleanupsOff，没有执行悬挂 cleanup thunk",
-    DropGap
-      DropFiberFree
-      (nativeRtLabel "fiber_free")
-      DropReleaseOwnedScope
-      "fiber_free 直接清零 fiberOwnedScopeHeadOff，没有释放 owned scope 里的句柄与数据块",
-    DropGap
-      DropHandlerInlineAbort
-      (nativeRtLabel "d_handle_inline")
-      DropReleaseOwnedScope
-      "inline abort 恢复 handler 快照与 cleanup 边界，但没有回退 fiber 的 owned scope 链"
-  ]
+knownDropGaps = []
 
 export dropDiagnosticMatchesGap : DropDiagnostic -> DropGap -> Bool
 dropDiagnosticMatchesGap diag gap =

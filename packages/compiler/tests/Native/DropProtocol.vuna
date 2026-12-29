@@ -1,5 +1,6 @@
 import Base
 import Base.Data.List
+import Base.Container.MutDynArray as MutDynArray
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
@@ -101,6 +102,95 @@ abortSpec : DropProtocol.DropSiteSpec
 abortSpec =
   synthSpec DropProtocol.DropHandlerAbort "synthetic" (DropProtocol.DropPathLabel ".Lgo") abortHooks
 
+inlineAbortHooks : List DropProtocol.DropHookReq
+inlineAbortHooks =
+  [
+    DropProtocol.dropRequireTarget DropProtocol.DropUnwindCleanupToBase (Abi.nativeRtLabel "cleanups_unwind_to"),
+    DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_leave")
+  ]
+
+inlineAbortSpec : DropProtocol.DropSiteSpec
+inlineAbortSpec =
+  synthSpec DropProtocol.DropHandlerInlineAbort "synthetic-inline" (DropProtocol.DropPathLabel ".Lab") inlineAbortHooks
+
+fixedFreeSpec : DropProtocol.DropSiteSpec
+fixedFreeSpec =
+  synthSpec
+    DropProtocol.DropFiberFree
+    "fiber_free_fixed"
+    DropProtocol.DropPathStart
+    [
+      DropProtocol.dropRequireTarget DropProtocol.DropRunCleanup (Abi.nativeRtLabel "cleanups_unwind"),
+      DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_leave"),
+      DropProtocol.dropRequire DropProtocol.DropLeaveRegion,
+      DropProtocol.dropRequire DropProtocol.DropFreeFiber
+    ]
+
+hasBssLabel : String -> List Model.NativeBss -> Bool
+hasBssLabel _ [] = False
+hasBssLabel label (b :: rest) =
+  if Symbol.dataSymText b.nbLabel == label then True else hasBssLabel label rest
+
+hasRodataLabel : String -> List Model.NativeRodata -> Bool
+hasRodataLabel _ [] = False
+hasRodataLabel label (r :: rest) =
+  if Symbol.dataSymText r.nrLabel == label then True else hasRodataLabel label rest
+
+effect dropInlineProbe
+  ctl dropInlineAbort : Int -> Int
+
+effect dropBackgroundProbe
+  ctl dropBackgroundAbort : Int -> Int
+
+abortOwnedInlineComp : () ->{dropInlineProbe} Int
+abortOwnedInlineComp =
+  MutDynArray.withMutDynArray (\xs =>
+    let
+      _ = MutDynArray.push xs 7
+    in dropInlineAbort 1)
+
+abortOwnedInlineMain : () ->{} Int
+abortOwnedInlineMain =
+  handle abortOwnedInlineComp {
+    ctl dropInlineAbort n _k -> n + 41
+  }
+
+abortOwnedBackgroundComp : () ->{dropBackgroundProbe} Int
+abortOwnedBackgroundComp =
+  MutDynArray.withMutDynArray (\xs =>
+    let
+      _ = MutDynArray.push xs 9
+    in dropBackgroundAbort 0)
+
+abortOwnedBackgroundMain : () ->{} Int
+abortOwnedBackgroundMain =
+  handle abortOwnedBackgroundComp {
+    ctl dropBackgroundAbort n k ->
+      if n > 0 then
+        let
+          v = k n
+        in v + 1
+      else 5
+  }
+
+repeatInlineAbort : Int -> Int
+repeatInlineAbort n =
+  if n <= 0 then
+    0
+  else
+    let
+      x = abortOwnedInlineMain ()
+    in x + repeatInlineAbort (n - 1)
+
+repeatBackgroundAbort : Int -> Int
+repeatBackgroundAbort n =
+  if n <= 0 then
+    0
+  else
+    let
+      x = abortOwnedBackgroundMain ()
+    in x + repeatBackgroundAbort (n - 1)
+
 -- | @name native-drop-protocol-synthetic
 export case_native_drop_protocol_synthetic : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_native_drop_protocol_synthetic () =
@@ -186,20 +276,42 @@ case_native_drop_protocol_synthetic () =
         [Model.IOp (Model.ILabel (localLabel ".Lgo"))]
         (append (trapAt "site_dresume_nt_used") [Model.IOp Model.IRet])
     trapWrongResult = checkSynthetic trapWrongBody trapPassSpec
-    fixedFreeSpec =
-      synthSpec
-        DropProtocol.DropFiberFree
-        "fiber_free_fixed"
-        DropProtocol.DropPathStart
-        [
-          DropProtocol.dropRequireTarget DropProtocol.DropRunCleanup (Abi.nativeRtLabel "cleanups_unwind"),
-          DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_leave"),
-          DropProtocol.dropRequire DropProtocol.DropLeaveRegion,
-          DropProtocol.dropRequire DropProtocol.DropFreeFiber
-        ]
     fixedFreeBody : List Model.Instr
     fixedFreeBody = [cleanupUnwind, ownedLeave, regionTopReset, fiberStateZero, Model.IOp Model.IRet]
     fixedFreeResult = checkSynthetic fixedFreeBody fixedFreeSpec
+    freeMissingOwnedBody : List Model.Instr
+    freeMissingOwnedBody = [cleanupUnwind, regionTopReset, fiberStateZero, Model.IOp Model.IRet]
+    freeMissingOwnedResult = checkSynthetic freeMissingOwnedBody fixedFreeSpec
+    freeDuplicateOwnedBody : List Model.Instr
+    freeDuplicateOwnedBody = [cleanupUnwind, ownedLeave, ownedLeave, regionTopReset, fiberStateZero, Model.IOp Model.IRet]
+    freeDuplicateOwnedResult = checkSynthetic freeDuplicateOwnedBody fixedFreeSpec
+    inlineOkBody : List Model.Instr
+    inlineOkBody =
+      [
+        Model.IOp (Model.ILabel (localLabel ".Lab")),
+        cleanupUnwindTo,
+        ownedLeave,
+        Model.IOp Model.IRet
+      ]
+    inlineOkResult = checkSynthetic inlineOkBody inlineAbortSpec
+    inlineMissingOwnedBody : List Model.Instr
+    inlineMissingOwnedBody =
+      [
+        Model.IOp (Model.ILabel (localLabel ".Lab")),
+        cleanupUnwindTo,
+        Model.IOp Model.IRet
+      ]
+    inlineMissingOwnedResult = checkSynthetic inlineMissingOwnedBody inlineAbortSpec
+    inlineDuplicateOwnedBody : List Model.Instr
+    inlineDuplicateOwnedBody =
+      [
+        Model.IOp (Model.ILabel (localLabel ".Lab")),
+        cleanupUnwindTo,
+        ownedLeave,
+        ownedLeave,
+        Model.IOp Model.IRet
+      ]
+    inlineDuplicateOwnedResult = checkSynthetic inlineDuplicateOwnedBody inlineAbortSpec
     _ = checkCase "pass" (DropProtocol.dropResultOk okResult) "complete abort path has both required hooks"
     _ = checkCase "missing" (hasDiagAction DropProtocol.DropDiagMissing DropProtocol.DropRunCleanup missingResult) "missing cleanup hook is reported"
     _ = checkCase "duplicate" (hasDiagAction DropProtocol.DropDiagDuplicate DropProtocol.DropRunCleanup duplicateResult) "duplicate cleanup hook is reported"
@@ -224,6 +336,26 @@ case_native_drop_protocol_synthetic () =
           "fixed-fiber-free"
           (DropProtocol.dropResultOk fixedFreeResult)
           "fiber_free passes once cleanup, owned scope, region and free hooks are present"
+    _ = checkCase
+          "fiber-free-missing-owned"
+          (hasDiagAction DropProtocol.DropDiagMissing DropProtocol.DropReleaseOwnedScope freeMissingOwnedResult)
+          "fiber_free missing owned scope release is reported"
+    _ = checkCase
+          "fiber-free-duplicate-owned"
+          (hasDiagAction DropProtocol.DropDiagDuplicate DropProtocol.DropReleaseOwnedScope freeDuplicateOwnedResult)
+          "fiber_free duplicate owned scope release is reported"
+    _ = checkCase
+          "inline-abort-pass"
+          (DropProtocol.dropResultOk inlineOkResult)
+          "inline abort passes with cleanup base + owned scope release"
+    _ = checkCase
+          "inline-abort-missing-owned"
+          (hasDiagAction DropProtocol.DropDiagMissing DropProtocol.DropReleaseOwnedScope inlineMissingOwnedResult)
+          "inline abort missing owned scope release is reported"
+    _ = checkCase
+          "inline-abort-duplicate-owned"
+          (hasDiagAction DropProtocol.DropDiagDuplicate DropProtocol.DropReleaseOwnedScope inlineDuplicateOwnedResult)
+          "inline abort duplicate owned scope release is reported"
   in MkUnit
 
 findReports : DropProtocol.DropSite -> String -> List DropProtocol.DropReport -> List DropProtocol.DropReport
@@ -354,7 +486,7 @@ case_native_drop_protocol_runtime () =
   let
     reports = DropProtocol.checkRuntimeDropProtocol Runtime.nativeRtFuncs
     allViolations = DropProtocol.dropProtocolViolations reports
-    allPassed = hasAny (\_ => False) allViolations
+    allPassed = length allViolations == 0
     _ = checkCase
           "handler-abort"
           (reportPassed DropProtocol.DropHandlerAbort (Abi.nativeRtLabel "d_handle_impl") reports)
@@ -384,14 +516,9 @@ case_native_drop_protocol_runtime () =
           (reportPassed DropProtocol.DropFiberSwitch (Abi.nativeRtLabel "fiber_switch_tail") reports)
           "fiber_switch_tail preserves per-fiber state"
     _ = checkCase
-          "inline-abort-gap-owned"
-          (reportHasDiag
-            DropProtocol.DropHandlerInlineAbort
-            (Abi.nativeRtLabel "d_handle_inline")
-            DropProtocol.DropDiagMissing
-            DropProtocol.DropReleaseOwnedScope
-            reports)
-          "known gap: inline abort does not release the owned scope chain"
+          "inline-abort-owned"
+          (reportPassed DropProtocol.DropHandlerInlineAbort (Abi.nativeRtLabel "d_handle_inline") reports)
+          "inline abort unwinds cleanups to base and releases the owned scope chain"
     _ = checkCase
           "inline-abort-cleanup-base"
           (reportHasDiag
@@ -401,29 +528,31 @@ case_native_drop_protocol_runtime () =
             DropProtocol.DropUnwindCleanupToBase
             reports
             == False)
-          "inline abort already unwinds cleanups to the handler base"
+          "inline abort unwinds cleanups to the handler base"
     _ = checkCase
-          "inline-abort-only-gap"
-          (length (reportViolationsOf DropProtocol.DropHandlerInlineAbort (Abi.nativeRtLabel "d_handle_inline") reports) == 1)
-          "inline abort has exactly the registered owned-scope gap"
+          "inline-abort-clean"
+          (length (reportViolationsOf DropProtocol.DropHandlerInlineAbort (Abi.nativeRtLabel "d_handle_inline") reports) == 0)
+          "inline abort has no remaining drop protocol violations"
     _ = checkCase
-          "fiber-free-gap-cleanup"
+          "fiber-free-cleanup"
           (reportHasDiag
             DropProtocol.DropFiberFree
             (Abi.nativeRtLabel "fiber_free")
             DropProtocol.DropDiagMissing
             DropProtocol.DropRunCleanup
-            reports)
-          "known gap: fiber_free clears cleanup head without running cleanups"
+            reports
+            == False)
+          "fiber_free runs remaining cleanup hooks before clearing the slot"
     _ = checkCase
-          "fiber-free-gap-owned"
+          "fiber-free-owned"
           (reportHasDiag
             DropProtocol.DropFiberFree
             (Abi.nativeRtLabel "fiber_free")
             DropProtocol.DropDiagMissing
             DropProtocol.DropReleaseOwnedScope
-            reports)
-          "known gap: fiber_free clears owned scope head without releasing it"
+            reports
+            == False)
+          "fiber_free releases the owned scope chain before clearing the slot"
     _ = checkCase
           "fiber-free-region"
           (reportHasDiag
@@ -433,25 +562,67 @@ case_native_drop_protocol_runtime () =
             DropProtocol.DropLeaveRegion
             reports
             == False)
-          "fiber_free already resets its region top"
+          "fiber_free resets its region top"
     _ = checkCase
-          "fiber-free-only-gaps"
-          (length (reportViolationsOf DropProtocol.DropFiberFree (Abi.nativeRtLabel "fiber_free") reports) == 2)
-          "fiber_free has exactly the two registered cleanup / owned-scope gaps"
+          "fiber-free-clean"
+          (reportPassed DropProtocol.DropFiberFree (Abi.nativeRtLabel "fiber_free") reports)
+          "fiber_free satisfies cleanup, owned scope, region and free hooks"
     _ = checkCase
           "gap-count"
-          (length allViolations == length DropProtocol.knownDropGaps)
-          "the only runtime protocol violations are the registered gaps"
+          (length allViolations == 0)
+          "no runtime protocol violations remain"
+    _ = checkCase
+          "gap-table-empty"
+          (length DropProtocol.knownDropGaps == 0)
+          "fixed gaps are removed from knownDropGaps"
     _ = checkCase
           "gap-covered"
           (allGapsCovered allViolations DropProtocol.knownDropGaps)
-          "every registered gap is exercised by a real runtime violation"
+          "empty known gap table has no uncovered entries"
     _ = checkCase
           "gap-registered"
           (allViolationsRegistered allViolations DropProtocol.knownDropGaps)
-          "every real runtime violation is registered as a known gap"
+          "every real runtime violation (none) is registered"
     _ = checkCase
-          "all-other-sites"
-          (allPassed == False)
-          "known gaps keep the aggregate report non-empty until the fix slice"
+          "all-sites"
+          allPassed
+          "all runtime drop sites pass"
+    _ = checkCase
+          "drop-counters-bss"
+          (hasBssLabel Runtime.dropCleanupCountLabel Runtime.nativeBss
+            && hasBssLabel Runtime.dropOwnedCountLabel Runtime.nativeBss
+            && hasBssLabel Runtime.dropReleaseCountLabel Runtime.nativeBss)
+          "drop cleanup / owned / release counters live in runtime .bss"
+    _ = checkCase
+          "drop-counters-probe"
+          (hasRodataLabel (Abi.nativeDataLabel "drop_cleanup") Runtime.nativeRodata
+            && hasRodataLabel (Abi.nativeDataLabel "drop_owned") Runtime.nativeRodata
+            && hasRodataLabel (Abi.nativeDataLabel "drop_release") Runtime.nativeRodata)
+          "drop counters are emitted by the runtime probe line"
+  in MkUnit
+
+-- | @name native-drop-runtime-objects
+export case_native_drop_runtime_objects : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_drop_runtime_objects () =
+  let
+    inlineValue = abortOwnedInlineMain ()
+    backgroundValue = abortOwnedBackgroundMain ()
+    inlineStress = repeatInlineAbort 100
+    backgroundStress = repeatBackgroundAbort 50
+    _ = checkCase
+          "inline-abort-owned-container"
+          (inlineValue == 42)
+          "inline handler abort releases an owned container opened inside comp"
+    _ = checkCase
+          "background-abort-owned-container"
+          (backgroundValue == 5)
+          "background handler abort releases an owned container via fiber_free"
+    _ = checkCase
+          "inline-abort-owned-repeat"
+          (inlineStress == 4200)
+          "repeated inline aborts release owned scopes without double free"
+    _ = checkCase
+          "background-abort-owned-repeat"
+          (backgroundStress == 250)
+          "repeated background aborts release owned scopes without double free"
   in MkUnit
