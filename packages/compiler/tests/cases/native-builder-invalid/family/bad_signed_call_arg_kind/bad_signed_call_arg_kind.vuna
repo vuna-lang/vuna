@@ -1,0 +1,14 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1817 带签名运行时调用：参数种类与签名不匹配在构造期被拒绝（rsi 是 KBool，签名要 KInt）。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KBool
+      p2 = Builder.callSigned p1 Builder.RtAdd Builder.isOk
+    in p2)

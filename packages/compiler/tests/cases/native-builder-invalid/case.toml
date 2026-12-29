@@ -1,5 +1,5 @@
-# 负向编译用例：#1815 构造期索引状态 builder 拒绝非法状态组合；#1816 结构化控制流与作用域句柄拒绝分支/循环汇合不一致、跨作用域与逃逸句柄。
-# CORPUS-TRANSITIONAL purpose=锁定 #1815 读未初始化寄存器/槽、未对齐 call、flags 失效后再用、call 后复用 clobbered 寄存器在构造期被类型拒绝，以及 #1816 if/while 分支汇合值种类/flags/栈/槽不一致、循环头 flags 与回边状态不一致、跨作用域引用/逃逸标签与槽句柄在编译期被拒绝 destination=Native.Builder 索引状态类型谓词、ifThenElse/whileLoop 的 Env 索引与守卫、withBlockScope 的 Region 作用域句柄（负向用例长期保留，删除对应状态更新/检查/作用域参数时这些用例必须重新编译失败） remove-when=Native.Builder 状态谓词或结构化控制流/作用域句柄 API 改写时按新 API 同步改写/删除
+# 负向编译用例：#1815 构造期索引状态 builder 拒绝非法状态组合；#1816 结构化控制流与作用域句柄拒绝分支/循环汇合不一致、跨作用域与逃逸句柄；#1817 带签名运行时调用拒绝错误参数种类、未登记签名、未对齐栈与 clobber 后复用。
+# CORPUS-TRANSITIONAL purpose=锁定 #1815 读未初始化寄存器/槽、未对齐 call、flags 失效后再用、call 后复用 clobbered 寄存器在构造期被类型拒绝，以及 #1816 if/while 分支汇合值种类/flags/栈/槽不一致、循环头 flags 与回边状态不一致、跨作用域引用/逃逸标签与槽句柄在编译期被拒绝，以及 #1817 callSigned 的错误参数种类/未登记签名/未对齐/clobber 在构造期被拒绝 destination=Native.Builder 索引状态类型谓词、ifThenElse/whileLoop 的 Env 索引与守卫、withBlockScope 的 Region 作用域句柄与 RtFn/CallSig 签名守卫（负向用例长期保留，删除对应状态更新/检查/作用域参数/签名守卫时这些用例必须重新编译失败） remove-when=Native.Builder 状态谓词或结构化控制流/作用域句柄 API 或 RtFn 签名表/守卫改写时按新 API 同步改写/删除
 [case]
 name = "native-builder-invalid"
 

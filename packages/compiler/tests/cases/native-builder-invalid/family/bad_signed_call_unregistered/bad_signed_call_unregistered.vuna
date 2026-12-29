@@ -1,0 +1,15 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Symbol as Symbol
+
+-- #1817 带签名运行时调用：未登记签名（逃逸符号）在构造期被拒绝。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.callSigned p1 (Builder.RtUnregistered (Symbol.exactCodeSym "rt_unknown")) Builder.isOk
+    in p2)
