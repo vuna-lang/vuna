@@ -13,11 +13,6 @@ import Base.Effect
 import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.16): 旧锚点同项目签名阶段还看不到跨模块行缩写，
--- 先在入口模块声明本地转发别名；锚点包含行缩写预登记后删除，直接使用 Base.Effect.cli。
-cli : Row
-cli = Base.Effect.cli
-
 main : () ->{cli, EffTty.tty} Int
 main = mainBody
 

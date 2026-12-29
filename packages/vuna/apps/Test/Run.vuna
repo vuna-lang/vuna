@@ -879,7 +879,7 @@ affectedBy env touchScope c traceMods =
     (casePaths env c)
     traceMods
 
-runNext : {s : Region} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runNext : {s : Region} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{cli, st s} Int
 runNext sess env opts suite cases =
   let
     jobs = resolveJobs env opts suite
@@ -888,7 +888,7 @@ runNext sess env opts suite cases =
     driver = driverOf env opts suite jobs allowIds costs cases
     total = listLength (TDriver.selectedOf driver).projectCases
     selected = selectedSuiteCases cases (TDriver.selectedOf driver).projectCases
-    sink : Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit
+    sink : Int -> TReport.CaseResult ->{cli, st s} Unit
     sink = progressSink driver total
     results = runDriverWith sess env sink opts.suiteFailFast selected
     _ = recordTraces env cases results
@@ -1023,14 +1023,14 @@ lookupSelectedCase : {s : Region} -> NameIndex.NameIndex (Case s) -> TCase.Case 
 lookupSelectedCase byName tc = NameIndex.lookup tc.caseName byName
 
 -- | 内部：Driver 选中的 suite case 顺序执行；每条完成时回调 sink。
-runDriverWith : {s : Region} -> STRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWith : {s : Region} -> STRef s Session -> VEnv.Env -> (Int -> TReport.CaseResult ->{cli, st s} Unit) -> Bool -> List (Case s) ->{cli, st s} (List TReport.CaseResult)
 runDriverWith sess env sink failFast cases =
   let
     tenv = mkDriverEnv env (driverStore env)
   in runDriverWithGo sess env tenv sink failFast cases 1 []
 
 -- | 内部：顺序执行递归体；`failFast` 后剩余 case 记 skip。
-runDriverWithGo : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} (List TReport.CaseResult)
+runDriverWithGo : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> (Int -> TReport.CaseResult ->{cli, st s} Unit) -> Bool -> List (Case s) -> Int -> List TReport.CaseResult ->{cli, st s} (List TReport.CaseResult)
 runDriverWithGo _ _ _ _ _ [] _ acc = reverse acc
 runDriverWithGo sess env tenv sink failFast (c :: rest) done acc =
   if failFast && anyFailedResult acc then
@@ -1050,7 +1050,7 @@ anyFailedResult [] = False
 anyFailedResult (r :: rest) = if isFailed r then True else anyFailedResult rest
 
 -- | 内部：执行一个 suite case（含超时预算与重复运行包装）。
-runSuiteCaseWith : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TReport.CaseResult
+runSuiteCaseWith : {s : Region} -> STRef s Session -> VEnv.Env -> TEnv.Env -> Case s ->{cli, st s} TReport.CaseResult
 runSuiteCaseWith sess env tenv c =
   case c.caseState of
     TCase.Broken msg =>
@@ -1060,7 +1060,7 @@ runSuiteCaseWith sess env tenv c =
     TCase.Ready =>
       let
         start = now ()
-        body : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+        body : () ->{cli, TEnv.testenv, st s} Unit
         body = if env.envRepeat > 1 then repeatBody sess env c else caseBody sess env c
         bundle = runSuiteBodyWith tenv env body
         end = now ()
@@ -1112,14 +1112,14 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：在标准效应行 + 会话作用域 `st s` 里安装 `testenv` handler。
-runSuiteBodyWith : {s : Region} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
+runSuiteBodyWith : {s : Region} -> TEnv.Env -> VEnv.Env -> ( () ->{cli, TEnv.testenv, st s} Unit ) ->{cli, st s} TBundle.Bundle
 runSuiteBodyWith tenv env body = withSTRef TBundle.emptyBundle (\ref => runSuiteBodyWithAt ref tenv env body)
 
 -- | 内部：`runSuiteBodyWith` 打开 bundle 单元作用域后的 handler 体。
-runSuiteBodyWithAt : {q : Region} -> {s : Region} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
+runSuiteBodyWithAt : {q : Region} -> {s : Region} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{cli, TEnv.testenv, st s} Unit ) ->{cli, st s, st q} TBundle.Bundle
 runSuiteBodyWithAt ref tenv env body =
   let
-    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s, st q} Unit
+    wrapped : () ->{cli, TEnv.testenv, st s, st q} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
@@ -1228,11 +1228,11 @@ mkDriverEnv : VEnv.Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+caseBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{cli, TEnv.testenv, st s} Unit
 caseBody sess env c = c.caseBodyOf env sess
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+repeatBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{cli, TEnv.testenv, st s} Unit
 repeatBody sess env c =
   let
     durations = runRepeated sess env c env.envRepeat 0 []
@@ -1244,7 +1244,7 @@ repeatBody sess env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : {s : Region} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} (List Int)
+runRepeated : {s : Region} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{cli, TEnv.testenv, st s} (List Int)
 runRepeated sess env c fuel i acc =
   if fuel <= 0 then
     (reverse acc)
@@ -1519,7 +1519,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : {s : Region} -> Int -> STRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchLoop : {s : Region} -> Int -> STRef s Session -> SuiteOpts -> Suite -> Int -> Int ->{cli, st s} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     rc
@@ -1536,7 +1536,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+watchSuite : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{cli, st s} Int
 watchSuite sess opts suite =
   let
     rc = runSuiteOnce sess opts suite
@@ -1544,7 +1544,7 @@ watchSuite sess opts suite =
   in watchLoop 100000000 sess opts suite snapshot rc
 
 -- | `vuna test` 的入口：`--audit`、`--watch`、正常跑一次三选一。
-export runSuite : SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process} Int
+export runSuite : SuiteOpts -> Suite ->{cli} Int
 runSuite opts suite =
   withSTRef
     (sessionNew "")
@@ -1553,7 +1553,7 @@ runSuite opts suite =
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `VEnv.Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Int
+runSuiteOnce : {s : Region} -> STRef s Session -> SuiteOpts -> Suite ->{cli, st s} Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot

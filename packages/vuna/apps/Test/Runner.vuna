@@ -171,11 +171,11 @@ record PkgBundle where
 -- 对外入口
 -- ---------------------------------------------------------------
 -- | 单包：没有 `tests/` 是输入错误（退出码 2，由 CLI 映射）。
-export runPackageTests : PkgTestOpts -> Package ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
+export runPackageTests : PkgTestOpts -> Package ->{cli} (Check Int)
 runPackageTests opts pkg = runPackages opts [pkg] (packageDir pkg) True
 
 -- | workspace：缺 `tests/` 的成员跳过。
-export runWorkspaceTests : PkgTestOpts -> String -> List Package ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
+export runWorkspaceTests : PkgTestOpts -> String -> List Package ->{cli} (Check Int)
 runWorkspaceTests opts root pkgs = runPackages opts pkgs root False
 
 -- | 只发现 workspace 的包内测试 source（`vuna test --all` / dev 维护命令复用）。
@@ -195,7 +195,7 @@ discoverPackageSource opts pkg =
 -- 运行
 -- ---------------------------------------------------------------
 -- | 内部：包 / workspace 的统一运行。
-runPackages : PkgTestOpts -> List Package -> String -> Bool ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
+runPackages : PkgTestOpts -> List Package -> String -> Bool ->{cli} (Check Int)
 runPackages opts pkgs root strict =
   let
     missing = if strict then missingTestDir pkgs else Nothing
@@ -216,7 +216,7 @@ missingTestDir (pkg :: rest) =
 
 -- | `--explain`：逐包输出模块 case 的输入与动作；module wrapper 以
 -- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case 名。
-explainPackages : PkgTestOpts -> List Package -> String ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
+explainPackages : PkgTestOpts -> List Package -> String ->{cli} (Check Int)
 explainPackages opts pkgs root =
   let
     env = makeEnv root pkgs
@@ -224,7 +224,7 @@ explainPackages opts pkgs root =
   in (OkC 0)
 
 -- | 内部：按顺序输出包（打印不能用 `mapEff`，其 effect 顺序会反转）。
-explainAllPkgs : PkgTestOpts -> TEnv.Env -> List Package ->{fs, console, clock, Prelude.env, EffProcess.process} Unit
+explainAllPkgs : PkgTestOpts -> TEnv.Env -> List Package ->{cli} Unit
 explainAllPkgs opts env [] = MkUnit
 explainAllPkgs opts env (pkg :: rest) =
   let
@@ -232,7 +232,7 @@ explainAllPkgs opts env (pkg :: rest) =
   in explainAllPkgs opts env rest
 
 -- | 内部：一个包的 explain 输出。
-explainPkg : PkgTestOpts -> TEnv.Env -> Package ->{fs, console, clock, Prelude.env, EffProcess.process} Unit
+explainPkg : PkgTestOpts -> TEnv.Env -> Package ->{cli} Unit
 explainPkg opts env pkg =
   let
     hasTest = pathExistsDir "${packageDir pkg}/tests"
@@ -292,7 +292,7 @@ printModuleSpecs (spec :: rest) =
   in printModuleSpecs rest
 
 -- | 内部：发现后运行 / 列表。
-runPackagesGo : PkgTestOpts -> List Package -> String ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
+runPackagesGo : PkgTestOpts -> List Package -> String ->{cli} (Check Int)
 runPackagesGo opts pkgs root =
   if opts.pkgInventory then
     let
@@ -765,10 +765,6 @@ caseWrapperImports =
     "Test.Harness",
     "Base.Effect"
   ]
-
--- | 旧锚点兼容：wrapper 入口的本地转发行别名；锚点支持跨模块行缩写后删除。
-cliAliasSource : String
-cliAliasSource = "cli : Row\ncli = Base.Effect.cli\n"
 
 -- | 内部：module wrapper 的缓存键。
 --
@@ -1483,7 +1479,7 @@ bundleWrapperSource specs =
     entries = bundleEntries 0 specs
   in joinList
     ""
-    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : () ->{cli} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
 
 -- | bundle wrapper 的别名 import 行。
 bundleImportLines : Int -> List PkgTestSpec -> String
@@ -1525,7 +1521,7 @@ caseWrapperSource spec cases =
     entries = map caseEntry cases
   in joinList
     ""
-    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TCaseModule.ModuleCaseSpec -> String
 caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"

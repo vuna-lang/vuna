@@ -9,7 +9,6 @@
 
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Test.Env as TEnv
@@ -21,7 +20,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 执行一个 family 成员：进程内检查 source，按 expected 判断言。
-export runElabCase : VEnv.Env -> Int -> String -> String -> Maybe String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export runElabCase : VEnv.Env -> Int -> String -> String -> Maybe String ->{cli, TEnv.testenv} Unit
 runElabCase env timeout caseName source expected =
   let
     start = TEnv.hostClockNow ()
@@ -31,7 +30,7 @@ runElabCase env timeout caseName source expected =
   in Judge.recordAll (append checks [Judge.withinBudgetExpectation timeout start end "elab case"])
 
 -- | 内部：按期望文件形态生成断言。
-expectationsOf : VEnv.Env -> String -> String -> Maybe String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsOf : VEnv.Env -> String -> String -> Maybe String -> Check (List Diagnostic) ->{cli, TEnv.testenv} (List TExpect.Expectation)
 expectationsOf _ _ _ Nothing r =
   let
     obs = Judge.observationOfCheck r
@@ -43,7 +42,7 @@ expectationsOf env _ _ (Just path) r =
     expectationsIncludes path r
 
 -- | 内部：结构化 `.diag.json` 期望（保留给需要锁定诊断键的夹具）。
-expectationsDiag : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsDiag : VEnv.Env -> String -> Check (List Diagnostic) ->{cli, TEnv.testenv} (List TExpect.Expectation)
 expectationsDiag env path r =
   let
     expectedR = Diag.expectKeysOf env path
@@ -55,7 +54,7 @@ expectationsDiag env path r =
   in (append stages (Diag.keyExpectations env path expectedR r))
 
 -- | 内部：文本片段期望（任意非 `.diag.json` 期望文件，如 `*.includes`）。
-expectationsIncludes : String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsIncludes : String -> Check (List Diagnostic) ->{cli, TEnv.testenv} (List TExpect.Expectation)
 expectationsIncludes path r =
   let
     raw = TEnv.hostReadFile path
