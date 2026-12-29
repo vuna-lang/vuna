@@ -91,10 +91,13 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `MutArray` / `MutDynArray` / `Arena` 的分配点在 Lowering 按
   元素 flat 布局生成数组数据块描述符（`block_kind=1`，带 stride 与元素 pointer map）并分配
   owned 缓冲区；缓冲区的扩容搬移、元素读写/物化与作用域释放由 native 运行时实现。
-  `Borrow` / 容器元素借用契约的单一元数据表（规范身份、展示名、运行时 arity、直接调用策略、
-  回调形态与 lowering 策略）在 `Common.Intrinsics`，Elab 与 Lowering 共同读取；非直接使用报
-  `TC_BorrowNonDirect`，非法回调形态报 `TC_BorrowCallbackShape`，Lowering 只处理直接契约调用，
-  不保留 `@vuna@Cell` 回退路径。`Borrow` / `BorrowMut` 视图底层使用专用内部标记 `_BorrowView`
+  `Borrow` / 容器元素借用 / record 字段投影借用契约的单一元数据表（规范身份、展示名、运行时
+  arity、直接调用策略、回调 / selector 形态与 lowering 策略）在 `Common.Intrinsics`，Elab 与
+  Lowering 共同读取；非直接使用报 `TC_BorrowNonDirect`，非法回调 / selector 形态报
+  `TC_BorrowCallbackShape`，Lowering 只处理直接契约调用，不保留 `@vuna@Cell` 回退路径。
+  `withBorrowField` / `inoutField` 的 selector 直接 projection lambda 解析为 `Ir.Mut` 字段路径，
+  偏移与字段描述符复用 `Ir.Layout`；运行时经 `mut_field_load` / `mut_field_store_free`
+  （或只读 `mut_discard`）复用临时 owned block 的既有借用原语。`Borrow` / `BorrowMut` 视图底层使用专用内部标记 `_BorrowView`
   （`Common.Intrinsics` / IR 的 `IrTyBorrowView`），与 `STRef` / `Ref` 的 Cell 引用分开；布局、
   校验、codec 与缓存 key 同步覆盖该表示，运行期 ABI 仍是 owner block 指针。
   Lowering 在程序级环境里用 `Ref` 缓存一次构建的 `Ir.Layout` 声明表，供每个 `Mut` / 借用 /

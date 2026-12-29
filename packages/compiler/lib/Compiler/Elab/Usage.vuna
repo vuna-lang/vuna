@@ -507,6 +507,31 @@ checkBorrowCallbackShape sp spec rterms =
                     tcErr2 sp (BorrowCallbackShape spec.bcsDisplayName requirement) spec.bcsDisplayName requirement
                 BcsNone => OkC 0
 
+isProjectionBodyAt0 : Term -> Bool
+isProjectionBodyAt0 (TVar _ idx _) = idx == 0
+isProjectionBodyAt0 (TProj@{ base, .. }) = isProjectionBodyAt0 base
+isProjectionBodyAt0 _ = False
+
+isDirectProjectionLambda : Term -> Bool
+isDirectProjectionLambda t =
+  case t of
+    TLam@{ rig, body, .. } =>
+      if rigIsErased rig then isDirectProjectionLambda body else isProjectionBodyAt0 body
+    _ => False
+
+checkBorrowSelectorShape : Span -> BorrowContractSpec -> List Term -> Check Int
+checkBorrowSelectorShape sp spec rterms =
+  case spec.bcsSelectorArg of
+    Nothing => OkC 0
+    Just i =>
+      case termAtMaybe i rterms of
+        Nothing => OkC 0
+        Just sel =>
+          if isDirectProjectionLambda sel then
+            OkC 0
+          else
+            tcErr2 sp (BorrowCallbackShape spec.bcsDisplayName "a direct record projection lambda") spec.bcsDisplayName "a direct record projection lambda"
+
 checkBorrowTerms : Int -> LangNames -> Span -> List Term -> Check Int
 checkBorrowTerms fuel _ _ [] = OkC 0
 checkBorrowTerms fuel ln sp (t :: rest) =
@@ -547,7 +572,9 @@ checkBorrowContractTerm fuel ln sp t =
                   rterms = borrowRuntimeArgs args
                 in if natToInt (length rterms) == spec.bcsRuntimeArity then
                      Compiler.Common.Check.bind (checkBorrowCallbackShape appSp spec rterms) (
-                         \_ => checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                         \_ => Compiler.Common.Check.bind (checkBorrowSelectorShape appSp spec rterms) (
+                           \_ => checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                         )
                        )
                    else if spec.bcsDirectOnly then
                      tcErr1 appSp (BorrowNonDirect spec.bcsDisplayName) spec.bcsDisplayName

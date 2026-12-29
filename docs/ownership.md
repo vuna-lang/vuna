@@ -34,9 +34,13 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   临时 Cell）。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
   借用期间原 owner 不能 move/freeze/覆盖/扩容（词法检查拒绝回调内直接引用 owner、`let` 别名与
   字段投影，效果行与仿射用量同时阻止可变访问）。不先引入完整 Rust lifetime/NLL。
+- record 字段投影借用：`Borrow.withBorrowField` / `inoutField` 接受 owner、直接 record 投影
+  selector lambda（如 `\r => r.field` / 嵌套 `\r => r.inner.field`）与借用回调，回调内只可经
+  该字段视图读写，原 owner 使用、非投影 / 不兼容 selector 与同一 owner 的独占重入在编译期拒绝；
+  字段偏移与临时 owned block 描述符来自 `Ir.Layout` / `Ir.Mut` 同一布局事实。
 - 容器元素借用：`MutArray` / `MutDynArray` / `Arena` 提供 `withBorrowAt`（只读 `Borrow`）与
-  `inoutAt`（独占 `BorrowMut`），借用回调与原容器使用同一作用域约束；动态容器扩容/清空仍在借用
-  作用域边界之外，旧借用到边界失效。
+  `inoutAt`（独占 `BorrowMut`），借用回调与原容器使用同一作用域约束；动态容器扩容 / 清空 / 释放 /
+  冻结是 `st` 效应操作，不能在纯借用回调内存活，旧借用到作用域边界失效，不引入运行期版本跟踪。
 - `Focus` / `Path`：record 字段、位置语法 sum 构造子位置、零字段构造子等 place 投影；
   sum 通过只读视图上的 `match` refine 构造子。修改意图只能作为 `update` 回调内临时描述，
   线性/仿射、不可保存/返回，编译期 lower 成 tag 检查与偏移写入。
@@ -60,7 +64,9 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   `borrow-materialize` 类别；
   `BorrowMut.update` 复用原地写入降级；容器元素借用用
   `dyn_elem_load` 载入临时 owned block、`inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用
-  以 `mut_discard` 释放。借用契约只允许
+  以 `mut_discard` 释放。字段投影借用用 `mut_field_load` 把 owner inline 字段平拷贝到带字段布局
+  描述符的临时 owned block，`inoutField` 结束经 `mut_field_store_free` 写回并释放，只读借用以
+  `mut_discard` 释放；不支持 flat owned 布局的 owner / 字段在编译期拒绝。借用契约只允许
   饱和直接调用，非直接使用报 `TC_BorrowNonDirect`；契约名称、运行时 arity、回调形态与 lowering
   策略只在 `Compiler.Common.Intrinsics` 的闭合元数据表维护（Elab 与 Lowering 共用），回调形态
   不满足契约约束报 `TC_BorrowCallbackShape`。库级定义体仅为旧锚点保留同签名壳，当前编译器按契约

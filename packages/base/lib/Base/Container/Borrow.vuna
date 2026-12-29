@@ -43,6 +43,18 @@ withBorrow _owner _body = prim_effectPerformId "Borrow.withBorrow" 0 MkUnit
 export inout : {a : Type} -> {b : Type} -> Mut.Mut a -> ({s : Region} -> BorrowMut s a -> b) -> Borrowed a b
 inout _owner _body = prim_effectPerformId "Borrow.inout" 0 MkUnit
 
+-- | 从 owner record 的字段（支持嵌套 record 投影）引入只读借用作用域：
+--   selector 必须是直接 record 投影 lambda（如 `\r => r.inner.value`），只借该字段路径。
+--   字段视图通过临时 owned block 拷贝 / 回写，owner 在回调期间仍被构造期线性持有；
+--   回调结束归还原 owner 与回调结果。
+export withBorrowField : {a : Type} -> {b : Type} -> {r : Type} -> Mut.Mut a -> (a -> b) -> ({s : Region} -> Borrow s b -> r) -> Borrowed a r
+withBorrowField _owner _selector _body = prim_effectPerformId "Borrow.withBorrowField" 0 MkUnit
+
+-- | 从 owner record 的字段（支持嵌套 record 投影）引入独占借用作用域；回调可经
+--   `BorrowMut.update` 原地更新该字段，结束后写回 owner 同一路径并归还原 owner。
+export inoutField : {a : Type} -> {b : Type} -> {r : Type} -> Mut.Mut a -> (a -> b) -> ({s : Region} -> BorrowMut s b -> r) -> Borrowed a r
+inoutField _owner _selector _body = prim_effectPerformId "Borrow.inoutField" 0 MkUnit
+
 -- | 在只读借用视图上读出当前值（不消费 owner；物化为只读副本）。
 -- 受控编译期契约：仅支持饱和直接调用；非直接使用由编译器报 `TC_BorrowNonDirect`。
 export read : {s : Region} -> {a : Type} -> Borrow s a -> a

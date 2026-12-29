@@ -1795,6 +1795,8 @@ lowerBorrowContractCall fuel env st binders call =
     case call.bccSpec.bcsLowering of
       BlsBorrowScopeRead => lowerBorrowScopeCall fuel env st binders call False
       BlsBorrowScopeInout => lowerBorrowScopeCall fuel env st binders call True
+      BlsBorrowScopeReadField => lowerBorrowFieldScopeCall fuel env st binders call False
+      BlsBorrowScopeInoutField => lowerBorrowFieldScopeCall fuel env st binders call True
       BlsBorrowRead =>
         case call.bccRuntimeArgs of
           [b] => lowerBorrowRead (fuel - 1) env st binders call.bccErased b
@@ -1817,6 +1819,108 @@ lowerBorrowScopeCall fuel env st binders call isMut =
               Nothing => icInternal "borrow scope lowering returned no IR"
         )
     _ => icInternal "borrow scope contract arity mismatch"
+
+lowerBorrowFieldScopeCall : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowContractCall -> Bool -> Check (Ir, LwSt)
+lowerBorrowFieldScopeCall fuel env st binders call isMut =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (mutLayoutDecls env) (
+        \decls =>
+          case call.bccRuntimeArgs of
+            [owner, selector, body] =>
+              case borrowFieldSelectorPath env selector of
+                Nothing => cgErr1 (MutUpdateUnsupported "Borrow field selector must be a direct record projection lambda") "selector"
+                Just labels =>
+                  let
+                    mutTy = maybeOpaqueTy (annotRunTyOf env binders owner)
+                    elemTy = borrowElemTyOf decls env binders mutTy call.bccErased
+                    steps = map (\l => Mut.IrMutField l) labels
+                  in case Mut.irMutPlaceOfPath decls (Just elemTy) steps of
+                       Mut.IrMutPlaceErr e => cgErr1 (MutUpdateUnsupported (mutPathErrorText e)) "selector"
+                       Mut.IrMutPlaceOk place =>
+                         case place.irMutPlaceKind of
+                           Mut.IrMutPlaceTag => cgErr1 (MutUpdateUnsupported "field borrow requires a record field path") "selector"
+                           Mut.IrMutPlaceField =>
+                             case place.irMutPlaceTargetTy of
+                               Nothing => cgErr1 (MutUpdateUnsupported "field borrow target type is unavailable") "selector"
+                               Just fieldTy =>
+                                 case mutOwnedLayoutOfElem (Layout.irFlatLayoutOfTy decls (Just elemTy)) of
+                                   Nothing => cgErr1 (MutUpdateUnsupported "field borrow requires a flat owned owner layout") "owner"
+                                   Just _ =>
+                                     case mutOwnedLayoutOfElem place.irMutPlaceElem of
+                                       Nothing => cgErr1 (MutUpdateUnsupported "field borrow requires a flat owned field layout") "selector"
+                                       Just (tree, ptrs) =>
+                                         let desc = mutOwnedDescBytes tree ptrs
+                                         in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders owner) (
+                                              \po =>
+                                                let
+                                                  mIr = firstOf po
+                                                  pMB = freshIrBinder (secondOf po) "__borrowOwner" mutTy
+                                                  mB = firstOf pMB
+                                                  st2 = secondOf pMB
+                                                  pTemp = freshIrBinder st2 "__borrowField" (IrTyRef fieldTy)
+                                                  tempB = firstOf pTemp
+                                                  st3 = secondOf pTemp
+                                                  pView = freshIrBinder st3 "__borrowView" (IrTyBorrowView fieldTy)
+                                                  viewB = firstOf pView
+                                                  st4 = secondOf pView
+                                                  loadCall = Synthetic.applyAllIr (IrRt (RtC RtPrimMutFieldLoad)) [IrVar mB, IrInt place.irMutPlaceOffset, IrStr desc]
+                                                  postCall =
+                                                    if isMut then
+                                                      Synthetic.applyAllIr (IrRt (RtC RtPrimMutFieldStoreFree)) [IrVar mB, IrInt place.irMutPlaceOffset, IrVar tempB]
+                                                    else
+                                                      Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar tempB]
+                                                in Compiler.Common.Check.bind (lowerBorrowFieldBody (fuel - 1) env st4 binders body viewB) (
+                                                     \pbody =>
+                                                       let
+                                                         bodyIr = firstOf pbody
+                                                         pRes = freshIrBinder (secondOf pbody) "__borrowResult" IrTyOpaque
+                                                         resB = firstOf pRes
+                                                         st5 = secondOf pRes
+                                                       in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                                                            \pc =>
+                                                              OkC
+                                                                (IrLet [mB] mIr
+                                                                  (IrLet [tempB] loadCall
+                                                                    (IrLet [viewB] (IrVar tempB)
+                                                                      (IrLet [resB] bodyIr
+                                                                        (IrLet [] postCall pc)))), st5)
+                                                          )
+                                                   )
+                                            )
+            _ => icInternal "borrow field contract arity mismatch"
+    )
+
+borrowFieldSelectorPath : LwEnv -> Term -> Maybe (List String)
+borrowFieldSelectorPath env selector =
+  case collectLamChainIn selector of
+    LamChainIn params inner _ =>
+      if countRuntimeParams params == 1 then
+        let dummy = mkIrBinderOpaque 0 "__borrowFieldSelector"
+        in case mutViewProjectionLabels env [dummy] dummy inner of
+             Just [] => Nothing
+             Just path => Just path
+             Nothing => Nothing
+      else Nothing
+
+lowerBorrowFieldBody : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> IrBinder -> Check (Ir, LwSt)
+lowerBorrowFieldBody fuel env st binders bodyTerm viewB =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case mutCallbackParts bodyTerm of
+      Just parts =>
+        Compiler.Common.Check.bind (mutCallbackBinders st (firstOf parts) viewB) (
+            \pb =>
+              Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf pb) (append (firstOf pb) binders) (secondOf parts)) (
+                  \p => OkC p
+                )
+          )
+      Nothing =>
+        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders bodyTerm) (
+            \pf => OkC (Synthetic.applyAllIr (firstOf pf) [IrVar viewB], secondOf pf)
+          )
 
 lowerContainerBorrowCall : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowContractCall -> Bool -> Check (Ir, LwSt)
 lowerContainerBorrowCall fuel env st binders call isMut =
