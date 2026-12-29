@@ -1,0 +1,19 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Symbol as Symbol
+
+-- 离开作用域后引用标签：块内发出的标签句柄逃出作用域后被另一作用域使用。
+bad : List Model.Instr
+bad =
+  let
+    leaked =
+      Builder.withBlockScope (\scope0 =>
+        Builder.bindLabel scope0 (Symbol.escapeLabel Symbol.EscapeTest ".Lleak"))
+  in
+    Builder.withBlockScope (\scope1 =>
+      let
+        p0 = Builder.beginPlan
+        p1 = Builder.jumpScoped scope1 p0 leaked
+      in Builder.erase p1)

@@ -67,6 +67,17 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `Model.nativeCallerSavedRegs`，callee 元数据只保留 mayAlloc / maySlow / 结果 / clobber，不推导 GC
   根集合；callee-saved 保存/恢复与作用域配对仍由 `Native.Obligation` / `Native.ScopeToken` 检查
   （不造第二套义务机制）。
+- native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
+  `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
+  `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /
+  `jccScoped` / `loadScopedSlot` / `storeScopedSlot`）要求句柄与当前 `Scope` 同 `s`，离开作用域
+  或跨作用域引用在构造期被类型拒绝。`ifThenElse` / `ifThen` 分支前要求 flags 有效，两支必须从
+  同一状态出发并在同一 `Env` 索引汇合（值种类 / flags / 栈对齐深度 / 槽种类均不可伪造）；
+  `whileLoop` 要求循环头 flags 未定义、条件体结束时 flags 有效，回边状态与循环头在寄存器 / 槽 /
+  栈上一致（flags 由条件体先建立，回边不比较 flags 是显式保守收敛规则）；`block` 在全新作用域内
+  组合一段计划。所有控制流组合子只单向下降为既有 `LocalLabel` + `ILabel` / `IJmp` / `IJcc`，
+  不改持久 IR；底层 `labelAt` / `jcc` 保留给未迁移路径作逃逸口，`Verify` 仍对所有 `List Instr`
+  （含 `emitUnchecked` 与底层路径）兜底检查局部标签唯一/存在与槽界。
 - native 运行时构造层的义务与 token：`Native.Obligation` 只读 `NativeFunc` / `List Instr`
   与 `Model` 的闭合事实，对 `FnFramed` 做基本块前向检查——prologue 保存集合与所有出口
   （`IRet` / 尾跳转 / 单出口 epilogue）的帧与 callee-saved 恢复配对（漏恢复、重复恢复、错序、
