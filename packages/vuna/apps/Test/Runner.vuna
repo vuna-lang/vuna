@@ -461,8 +461,8 @@ printResultSummary driver results =
 warmBaseStore : TEnv.Env ->{fs, Prelude.env, EffProcess.process} Unit
 warmBaseStore env =
   let
-    -- 与 StateDir/StoreNs 的落盘布局一致：`<state>/<namespace>/elab`。
-    hasIface = pathExistsDir "${env.envStore}/prelude/elab"
+    -- 与 Artifact/StoreNs 的落盘布局一致：`<state>/<namespace>/artifacts/checked-module`。
+    hasIface = pathExistsDir "${env.envStore}/prelude/artifacts/checked-module"
   in if hasIface then
       MkUnit
     else

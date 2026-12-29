@@ -104,23 +104,6 @@ ensurePkgStateDirAction pkgDir =
     _ = ensureDirAction (strLength dir + 2) dir
   in dir
 
--- | 精化单元根目录（每个包一个子目录，按模块名镜像）。
-export elabDirOf : String -> String
-elabDirOf stateDir = "${stateDir}/elab"
-
--- | 某个包的精化单元目录（`pkgKey` 隔离同一状态目录下的不同包）。
-export pkgElabDirOf : String -> String -> String
-pkgElabDirOf stateDir pkgKey = "${elabDirOf stateDir}/${pkgKey}"
-
-
--- | native 模块产物根目录。
-export nativeDirOf : String -> String
-nativeDirOf stateDir = "${stateDir}/native"
-
--- | 某个包的 native 模块产物目录。
-export pkgNativeDirOf : String -> String -> String
-pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
-
 -- | 递归建目录（`makeDir` 只建一层）；fuel 用路径长度上界守卫。
 export ensureDirAction : Int -> String ->{fs} Int
 ensureDirAction fuel path =

@@ -1193,7 +1193,7 @@ payloadSelfOk _m = True
 
 -- 精化单元的**影子写**。整包 check / build 成功后按声明归属把 DtProgram
 -- 切成每模块一份 `ElabUnit`，按输入摘要分槽写
--- `<包状态>/prelude/elab/<pkgKey>/<模块>/<输入摘要>.elab`（依赖侧的状态加载与失效判定读它）；
+-- `<包状态>/prelude/artifacts/checked-module/<pkgKey>/<模块>/<输入摘要>.elab`（依赖侧的状态加载与失效判定读它）；
 -- 写失败/归属缺口只打 note（不影响 check 结果），缺口存在时**不写**（避免依赖方拿到不完整状态）。
 -- | 精化输入摘要的环境段用**编译器源码身份**（`build-id`，`compilerTagEff`）；帧 tag 另带
 -- 二进制 `cache-tag` 作为安全门。

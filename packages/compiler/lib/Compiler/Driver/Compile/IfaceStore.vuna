@@ -1,7 +1,7 @@
 -- 精化单元的落盘位置与读写。
 --
 -- 物理路径由**包身份 + 模块名 + 输入摘要**决定：
--- `<包状态>/<内建 Prelude 摘要>/elab/<pkgKey>/<模块名路径>/<输入摘要>.elab`。
+-- `<包状态>/<namespace>/artifacts/checked-module/<pkgKey>/<模块名路径>/<输入摘要>.elab`。
 -- 命名空间把内建 `Prelude` 不同的编译器代际分开（见 `Compiler.Driver.StoreNs`）。
 -- 输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
 -- 不同编译变体 / 输入版本各自落独立文件，不再互相覆盖。旧版本/已删模块的文件成为孤儿，
@@ -18,6 +18,7 @@
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
 
 import Base
+import Compiler.Common.Artifact
 import Compiler.Common.Encoding
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
@@ -80,9 +81,10 @@ modNameOf m = m.cmName
 export modulePathOf : String -> String
 modulePathOf name = join "/" (splitOnDot name)
 
--- | 精化单元文件路径（目录由调用方给出；按输入摘要分槽，避免不同变体互相覆盖）。
+-- | 精化单元文件路径（按输入摘要分槽，避免不同变体互相覆盖）。
 export elabUnitPathOf : String -> ClosureMod -> String
-elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}/${m.cmAddr}.elab"
+elabUnitPathOf state m =
+  artifactPathOf state ArtifactCheckedModule m.cmPkgKey (modulePathOf m.cmName) m.cmAddr "elab"
 
 -- 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
 elabUnitBaseDirAction : PackageContext -> ClosureMod ->{fs, env} String
@@ -91,19 +93,12 @@ elabUnitBaseDirAction ctx m =
     Just root => pkgStateDirAction (rootPkgDir root)
     Nothing => pkgStateDirAction (contextDir ctx)
 
--- | 精化单元目录（读路径，不创建）。
-export elabUnitDirAction : PackageContext -> ClosureMod ->{fs, env} String
-elabUnitDirAction ctx m =
-  let
-    state = elabUnitBaseDirAction ctx m
-  in (pkgElabDirOf (scopedStateDir state) m.cmPkgKey)
-
 -- | 精化单元文件（读路径，不创建）。
 export elabUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
 elabUnitPathEff ctx m =
   let
-    dir = elabUnitDirAction ctx m
-  in (elabUnitPathOf dir m)
+    state = elabUnitBaseDirAction ctx m
+  in (elabUnitPathOf (scopedStateDir state) m)
 
 -- | 模块精化单元文件（写路径：创建模块所属包的状态 / 模块上级目录）。
 --
@@ -117,8 +112,7 @@ ownElabUnitPathEff ctx m =
         Just root => ensurePkgStateDirAction (rootPkgDir root)
         Nothing => ensurePkgStateDirAction (contextDir ctx)
   in let
-      dir = pkgElabDirOf (scopedStateDir state) m.cmPkgKey
-      path = elabUnitPathOf dir m
+      path = elabUnitPathOf (scopedStateDir state) m
     in let
       _ = ensureDirAction (strLength path + 2) (parentOfPath path)
     in path

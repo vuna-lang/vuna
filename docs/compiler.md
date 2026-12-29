@@ -299,8 +299,8 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 编译器按源文件内容与包环境做增量检查与代码生成；精化产物（`ElabUnit`）默认保存在
 包目录 `.vuna/`，`VUNA_PKG_STATE` 非空时整体重定向，只读包目录回退到用户缓存根；
-落盘布局为 `<状态>/prelude/elab/<pkgKey>/<模块路径>/<输入摘要>.elab`（按输入摘要分槽，
-不同变体不互相覆盖）。`build` 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装
+落盘布局为 `<状态>/prelude/artifacts/checked-module/<pkgKey>/<模块路径>/<输入摘要>.elab`
+（按输入摘要分槽，不同变体不互相覆盖）。`build` 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装
 分发的 prelude 包源码在运行时加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有
 DT 一条路径。`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
 入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
