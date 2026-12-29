@@ -1,0 +1,38 @@
+# 负向编译用例：运行时构造层线性 token 的恰好一次消费与作用域逃逸。
+# CORPUS-TRANSITIONAL purpose=锁定 #1819 线性帧/保存恢复/作用域 token 的漏消费/重复消费/部分分支消费/跨作用域逃逸在编译期拒绝 destination=类型系统线性用量与 Region 逃逸检查（负向守卫长期保留） remove-when=线性 token API 被 #1816 词法 scope 句柄或更完整依赖索引构造层取代时改写/删除
+[case]
+name = "native-frame-token"
+tags = ["area:native", "typecheck"]
+matrix = "tool"
+
+[policy]
+isolation = "private"
+
+[[observe]]
+exec = ["$VUNA_COMPILER", "elab", "tests/cases/native-frame-token/good.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA_COMPILER", "elab", "tests/cases/native-frame-token/bad_missing.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["TC_LinearUnused"]
+
+[[observe]]
+exec = ["$VUNA_COMPILER", "elab", "tests/cases/native-frame-token/bad_duplicate.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["TC_LinearOverused"]
+
+[[observe]]
+exec = ["$VUNA_COMPILER", "elab", "tests/cases/native-frame-token/bad_partial.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["TC_LinearPartialUse"]
+
+[[observe]]
+exec = ["$VUNA_COMPILER", "elab", "tests/cases/native-frame-token/bad_escape.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["TC_EffectRowMismatch"]

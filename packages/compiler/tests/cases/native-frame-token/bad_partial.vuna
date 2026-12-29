@@ -1,0 +1,13 @@
+-- CORPUS-TRANSITIONAL purpose=锁定 #1819 线性 token 只在部分分支消费的编译期拒绝 destination=类型系统线性用量检查（负向守卫长期保留） remove-when=线性 token API 被 #1816 词法 scope 句柄取代时改写/删除
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.ScopeToken as ScopeToken
+
+export badPartial : List Instr
+badPartial =
+  withSTPure (\_ =>
+    let
+      tok = ScopeToken.beginFrame []
+    in if True then ScopeToken.closeFrame tok else ([] : List Instr))

@@ -50,6 +50,16 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   或有界类型表示，操作数按寄存器 / 立即数 / 内存索引区分；内存目标与源的合法形状由构造子类型
   约束（mem→mem 等不可构造）。`Render`、读写集合与操作数枚举对指令和枚举穷尽匹配，新增或删除
   分支必须在编译期同步。
+- native 运行时构造层的义务与 token：`Native.Obligation` 只读 `NativeFunc` / `List Instr`
+  与 `Model` 的闭合事实，对 `FnFramed` 做基本块前向检查——prologue 保存集合与所有出口
+  （`IRet` / 尾跳转 / 单出口 epilogue）的帧与 callee-saved 恢复配对（漏恢复、重复恢复、错序、
+  恢复后再写、无保存却恢复、提前 `ret`），并对 `st_region_enter/leave`、
+  `owned_scope_enter/leave`、`cleanup_push/pop` 调用做作用域配对检查；诊断是闭合枚举
+  `ObligationKind`。`FnLeaf` / `FnSyscall` 作为显式逃逸口在 `ObligationReport.orEscapes`
+  单独列出（不静默豁免），运行时模板当前 4 条非返回尾转移缺口按 `TODO.md` 登记。
+  `Native.ScopeToken` 以构造子不导出的 `linear record` + `Region` 作用域封装帧 / 保存恢复 /
+  作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token 恰好消费一次，保存恢复顺序与
+  作用域标记语义由同一 `Obligation` 检查器在产出指令上检查（不另造持久 IR 或第二套机制）。
 
 ## 效应 lowering
 
