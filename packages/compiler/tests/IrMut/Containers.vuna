@@ -17,6 +17,11 @@ record Point where
   py : Int
   label : String
 
+-- 闭合标量 record：数组 packed 表示与字段投影融合的目标形状。
+record Cell where
+  cx : Int
+  cy : Int
+
 record Inner where
   ix : Int
   text : String
@@ -159,6 +164,66 @@ arenaGraph =
       total = walkNodes a 200 root
     in n == 200 && total > 0)
 
+packedArrayBasics : Bool
+packedArrayBasics =
+  let
+    base = Array.make 8 (Cell 1 2)
+    updated = Array.set base 3 (Cell 7 9)
+    a = Array.get updated (natFromInt 3)
+    b = Array.get base (natFromInt 3)
+    inserted = Array.insertAt updated (natFromInt 8) (Cell 11 13)
+    removed = Array.removeAt inserted (natFromInt 0)
+    list = arrayToList removed
+    roundtrip = arrayFromList list
+  in a.cx == 7
+      && a.cy == 9
+      && b.cx == 1
+      && b.cy == 2
+      && natToInt (Array.length inserted) == 9
+      && natToInt (Array.length removed) == 8
+      && natToInt (Array.length roundtrip) == 8
+      && (Array.get removed (natFromInt 0)).cx == 1
+      && (Array.get removed (natFromInt 0)).cy == 2
+      && (Array.get removed (natFromInt 7)).cx == 11
+      && (Array.get roundtrip (natFromInt 7)).cy == 13
+
+packedArrayMixed : Bool
+packedArrayMixed =
+  let
+    base = Array.make 4 (Point 1 2 "a")
+    updated = Array.set base 1 (Point 3 4 (makeLabel 9))
+    _ = forceGc
+    x = Array.get updated (natFromInt 1)
+    y = Array.get updated (natFromInt 0)
+    z = Array.get base (natFromInt 1)
+  in x.px == 3
+      && x.label == "label-9"
+      && y.label == "a"
+      && z.px == 1
+
+genericArrayRead : Array a -> Int -> a
+genericArrayRead xs i = arrayGet xs i
+
+packedArrayPolymorphic : Bool
+packedArrayPolymorphic =
+  let
+    arr = Array.make 4 (Cell 5 6)
+    c = genericArrayRead arr 2
+  in c.cx == 5 && c.cy == 6
+
+insertGenericRec : Array a -> Int -> a -> Int -> Array a
+insertGenericRec xs i v k =
+  if k <= 0 then arrayInsertAt xs i v
+  else insertGenericRec xs i v (k - 1)
+
+packedArrayWordFallback : Bool
+packedArrayWordFallback =
+  let
+    empty = Array.make 0 (Cell 0 0)
+    arr = insertGenericRec empty 0 (Cell 7 8) 0
+    c = Array.get arr 0
+  in c.cx == 7 && c.cy == 8
+
 -- | @name mut-containers-e2e
 export case_mut_containers_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_mut_containers_e2e () =
@@ -167,4 +232,8 @@ case_mut_containers_e2e () =
     _ = checkCase "mut-dyn-growth" mutDynGrowth "MutDynArray pushes/grows/updates/freeze"
     _ = checkCase "mut-dyn-sum" mutDynSum "MutDynArray materializes inline sum elements"
     _ = checkCase "arena-graph" arenaGraph "Arena keeps NodeId stable across growth and GC"
+    _ = checkCase "packed-array-basics" packedArrayBasics "Array packed make/set/insert/remove/toList/fromList"
+    _ = checkCase "packed-array-mixed" packedArrayMixed "Array packed mixed scalar+pointer fields survive GC"
+    _ = checkCase "packed-array-poly" packedArrayPolymorphic "polymorphic arrayGet reads packed array through descriptor"
+    _ = checkCase "packed-array-fallback" packedArrayWordFallback "word fallback array projection reads boxed field"
   in MkUnit

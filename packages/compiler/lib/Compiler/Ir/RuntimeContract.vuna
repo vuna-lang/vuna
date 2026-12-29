@@ -59,7 +59,13 @@ export irRtSyntheticNames : List String
 irRtSyntheticNames =
   map
     irRtSymText
-    [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool, irRtStructGetAt]
+    [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool, irRtStructGetAt,
+      RtC RtPrimArrayEmptyLayout,
+      RtC RtPrimArrayMakeLayout,
+      RtC RtPrimArraySetLayout,
+      RtC RtPrimArrayInsertAtLayout,
+      RtC RtPrimArrayFromListLayout,
+      RtC RtPrimArrayGetFieldLayout]
 
 -- | 需要 canonical `Base.Data.List.List` 族桥接 helper 的符号（文本）。
 export irRtBridgedNames : List String
@@ -71,6 +77,7 @@ irRtBridgedNames =
     "strSubstTemplate",
     "arrayFromList",
     "arrayToList",
+    "@vuna@prim_arrayFromListLayout",
     "@vuna@io@readDir",
     "@vuna@io@runIn",
     "@vuna@io@getArgs",
@@ -118,6 +125,10 @@ irRtMayRaise (RtC RtArraySet) = True
 irRtMayRaise (RtC RtArrayInsertAt) = True
 irRtMayRaise (RtC RtArrayRemoveAt) = True
 irRtMayRaise (RtC RtArrayMake) = True
+irRtMayRaise (RtC RtPrimArrayMakeLayout) = True
+irRtMayRaise (RtC RtPrimArraySetLayout) = True
+irRtMayRaise (RtC RtPrimArrayInsertAtLayout) = True
+irRtMayRaise (RtC RtPrimArrayGetFieldLayout) = True
 irRtMayRaise (RtC RtFail) = True
 irRtMayRaise (RtC RtAssert) = True
 irRtMayRaise (RtC RtTodo) = True

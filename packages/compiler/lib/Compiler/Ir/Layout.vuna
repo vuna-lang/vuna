@@ -745,3 +745,210 @@ irTyListSame fuel xs ys =
       x :: xr => case ys of
         [] => False
         y :: yr => irTySame (fuel - 1) x y && irTyListSame (fuel - 1) xr yr
+
+-- ---------------------------------------------------------------
+-- 元素布局描述符（数组 / owned block 共用的线格式）
+-- ---------------------------------------------------------------
+-- 描述符是 `.rodata` 字节串（运行时把它当 String 对象：+0 长度头、+8 起为字）。
+-- 头部字段与 `Target.Native.Runtime` 的 mut 描述符一致：
+--   `[flat_size, root_offset, block_kind, ptr_count, ptr_offsets...]`，
+-- 根节点紧随其后；节点字：
+--   * word:    `[0, 8, 0, 0]`
+--   * product: `[1, size, field_count, 0]` + `(inline_off, boxed_idx, child_off) * n` + children
+--   * sum:     `[2, size, ctor_count, 0]` + `(tag, data_off) * n` + ctor data + children
+-- 数组分配器据此决定 stride / leaf / 物化与字段投影；不支持或回退布局返回 `Nothing`。
+
+data IrElemDescTree : Type where
+  IrElemDescWord : IrElemDescTree
+  IrElemDescProduct : Int -> List (Int, Int, IrElemDescTree) -> IrElemDescTree
+  IrElemDescSum : Int -> List (Int, List (Int, Int, IrElemDescTree)) -> IrElemDescTree
+
+export irElemWordRepr : IrElemLayout -> Bool
+irElemWordRepr IrElemScalar = True
+irElemWordRepr IrElemPtr = True
+irElemWordRepr (IrElemFallback _) = True
+irElemWordRepr (IrElemInline _) = False
+irElemWordRepr (IrElemSum s) = irDescCtorsAllNullary s.irSumCtors
+
+-- | 静态可证明的 stride-8 word 根：多态 / 未知 fallback 不算，因为同一数组值可以
+--   由具体调用点以 packed 布局构造后经泛型函数流入；这些位置必须走运行时按
+--   header descriptor 物化，不能按静态 8 字节直接装载。
+export irElemStaticWordRepr : IrElemLayout -> Bool
+irElemStaticWordRepr IrElemScalar = True
+irElemStaticWordRepr IrElemPtr = True
+irElemStaticWordRepr (IrElemSum s) = irDescCtorsAllNullary s.irSumCtors
+irElemStaticWordRepr _ = False
+
+irDescCtorsAllNullary : List IrCtorLayout -> Bool
+irDescCtorsAllNullary [] = True
+irDescCtorsAllNullary (c :: rest) =
+  irListEmpty c.irCtorPayload.irProductFields && irDescCtorsAllNullary rest
+
+irElemDescTreeOfElem : Int -> IrElemLayout -> Maybe IrElemDescTree
+irElemDescTreeOfElem fuel elem =
+  if fuel <= 0 then
+    Nothing
+  else
+    case elem of
+      IrElemScalar => Just IrElemDescWord
+      IrElemPtr => Just IrElemDescWord
+      IrElemFallback _ => Nothing
+      IrElemInline p =>
+        case irDescFieldsOf (fuel - 1) 0 p.irProductFields of
+          Nothing => Nothing
+          Just fields => Just (IrElemDescProduct p.irProductSize fields)
+      IrElemSum s =>
+        if irDescCtorsAllNullary s.irSumCtors then
+          Just IrElemDescWord
+        else
+          case irDescCtorsOf (fuel - 1) s.irSumPayloadOffset s.irSumCtors of
+            Nothing => Nothing
+            Just ctors => Just (IrElemDescSum s.irSumSize ctors)
+
+irDescFieldsOf : Int -> Int -> List IrFieldLayout -> Maybe (List (Int, Int, IrElemDescTree))
+irDescFieldsOf fuel base fields =
+  if fuel <= 0 then
+    Nothing
+  else
+    case fields of
+      [] => Just []
+      f :: rest =>
+        case irElemDescTreeOfElem (fuel - 1) f.irFieldElem of
+          Nothing => Nothing
+          Just child =>
+            case irDescFieldsOf (fuel - 1) base rest of
+              Nothing => Nothing
+              Just more => Just ((base + f.irFieldOffset, f.irFieldIndex, child) :: more)
+
+irDescCtorsOf : Int -> Int -> List IrCtorLayout -> Maybe (List (Int, List (Int, Int, IrElemDescTree)))
+irDescCtorsOf fuel payloadOffset ctors =
+  if fuel <= 0 then
+    Nothing
+  else
+    case ctors of
+      [] => Just []
+      c :: rest =>
+        case irDescFieldsOf (fuel - 1) payloadOffset c.irCtorPayload.irProductFields of
+          Nothing => Nothing
+          Just fields =>
+            case irDescCtorsOf (fuel - 1) payloadOffset rest of
+              Nothing => Nothing
+              Just more => Just ((c.irCtorTag, fields) :: more)
+
+irDescFlatSize : IrElemDescTree -> Int
+irDescFlatSize IrElemDescWord = 8
+irDescFlatSize (IrElemDescProduct size _) = size
+irDescFlatSize (IrElemDescSum size _) = size
+
+irDescNodeSize : IrElemDescTree -> Int
+irDescNodeSize IrElemDescWord = 32
+irDescNodeSize (IrElemDescProduct _ fields) =
+  32 + 24 * irListLength fields + irDescChildSizes fields
+irDescNodeSize (IrElemDescSum _ ctors) =
+  32 + 16 * irListLength ctors + irDescSumCtorDataSizes ctors + irDescSumChildSizes ctors
+
+irDescChildSizes : List (Int, Int, IrElemDescTree) -> Int
+irDescChildSizes [] = 0
+irDescChildSizes ((_, _, child) :: rest) = irDescNodeSize child + irDescChildSizes rest
+
+irDescCtorDataSize : List (Int, Int, IrElemDescTree) -> Int
+irDescCtorDataSize fields = 8 + 24 * irListLength fields
+
+irDescSumCtorDataSizes : List (Int, List (Int, Int, IrElemDescTree)) -> Int
+irDescSumCtorDataSizes [] = 0
+irDescSumCtorDataSizes ((_, fields) :: rest) = irDescCtorDataSize fields + irDescSumCtorDataSizes rest
+
+irDescSumChildSizes : List (Int, List (Int, Int, IrElemDescTree)) -> Int
+irDescSumChildSizes [] = 0
+irDescSumChildSizes ((_, fields) :: rest) = irDescChildSizes fields + irDescSumChildSizes rest
+
+irDescProductEntries : List (Int, Int, IrElemDescTree) -> Int -> List Int
+irDescProductEntries [] _ = []
+irDescProductEntries ((inlineOff, boxedIdx, child) :: rest) cursor =
+  append
+    [inlineOff, boxedIdx, cursor]
+    (irDescProductEntries rest (cursor + irDescNodeSize child))
+
+irDescChildWords : List (Int, Int, IrElemDescTree) -> List Int
+irDescChildWords [] = []
+irDescChildWords ((_, _, child) :: rest) = append (irDescNodeWords child) (irDescChildWords rest)
+
+irDescCtorTableWords : List (Int, List (Int, Int, IrElemDescTree)) -> Int -> List Int
+irDescCtorTableWords [] _ = []
+irDescCtorTableWords ((tag, fields) :: rest) cursor =
+  append [tag, cursor] (irDescCtorTableWords rest (cursor + irDescCtorDataSize fields))
+
+irDescCtorFieldEntries : List (Int, Int, IrElemDescTree) -> Int -> List Int
+irDescCtorFieldEntries [] _ = []
+irDescCtorFieldEntries ((inlineOff, boxedIdx, child) :: rest) cursor =
+  append
+    [inlineOff, boxedIdx, cursor]
+    (irDescCtorFieldEntries rest (cursor + irDescNodeSize child))
+
+irDescSumDataWords : List (Int, List (Int, Int, IrElemDescTree)) -> Int -> (List Int, Int)
+irDescSumDataWords [] cursor = ([], cursor)
+irDescSumDataWords ((_, fields) :: rest) cursor =
+  let
+    entries = append [irListLength fields] (irDescCtorFieldEntries fields cursor)
+    nextCursor = cursor + irDescChildSizes fields
+    restP = irDescSumDataWords rest nextCursor
+  in (append entries (firstOf restP), secondOf restP)
+
+irDescSumChildWords : List (Int, List (Int, Int, IrElemDescTree)) -> List Int
+irDescSumChildWords [] = []
+irDescSumChildWords ((_, fields) :: rest) = append (irDescChildWords fields) (irDescSumChildWords rest)
+
+irDescNodeWords : IrElemDescTree -> List Int
+irDescNodeWords tree =
+  case tree of
+    IrElemDescWord => [0, 8, 0, 0]
+    IrElemDescProduct size fields =>
+      let
+        count = irListLength fields
+        entries = irDescProductEntries fields (32 + 24 * count)
+      in append
+           [1, size, count, 0]
+           (append entries (irDescChildWords fields))
+    IrElemDescSum size ctors =>
+      let
+        count = irListLength ctors
+        dataBase = 32 + 16 * count
+        childBase = dataBase + irDescSumCtorDataSizes ctors
+        table = irDescCtorTableWords ctors dataBase
+        dataWords = firstOf (irDescSumDataWords ctors childBase)
+      in append
+           [2, size, count, 0]
+           (append table (append dataWords (irDescSumChildWords ctors)))
+
+irIntWordBytes : Int -> List Int
+irIntWordBytes n =
+  [
+    bitAnd n 255,
+    bitAnd (bitShr n 8) 255,
+    bitAnd (bitShr n 16) 255,
+    bitAnd (bitShr n 24) 255,
+    bitAnd (bitShr n 32) 255,
+    bitAnd (bitShr n 40) 255,
+    bitAnd (bitShr n 48) 255,
+    bitAnd (bitShr n 56) 255
+  ]
+
+-- | 元素布局的描述符字节串；回退 / 不支持布局返回 `Nothing`（调用方走单字回退）。
+export irElemDescBytes : IrElemLayout -> Maybe String
+irElemDescBytes layout =
+  case irElemDescTreeOfElem 128 layout of
+    Nothing => Nothing
+    Just tree =>
+      let
+        ptrs = irElemPtrOffsets layout
+        ptrCount = irListLength ptrs
+        rootOffset = (4 + ptrCount) * 8
+        meta = ([irDescFlatSize tree, rootOffset, 0, ptrCount] : List Int)
+      in Just (strPack (concatMap irIntWordBytes (append (append meta ptrs) (irDescNodeWords tree))))
+
+-- | 已知布局的静态字节串；元组第二项是 stride（与描述符 flat_size 相同）。
+export irElemDescInfo : IrElemLayout -> Maybe (String, Int)
+irElemDescInfo layout =
+  case irElemDescBytes layout of
+    Nothing => Nothing
+    Just bytes => Just (bytes, irElemStride layout)

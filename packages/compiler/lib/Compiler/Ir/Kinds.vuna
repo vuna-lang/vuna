@@ -300,6 +300,12 @@ irRtKindOfContract RtIrShowStr = RtKUnknown
 irRtKindOfContract RtIrShowFloat = RtKRef
 irRtKindOfContract RtIrShowBool = RtKRef
 irRtKindOfContract RtStructGetAt = RtKDependent
+irRtKindOfContract RtPrimArrayEmptyLayout = RtKRef
+irRtKindOfContract RtPrimArrayMakeLayout = RtKRef
+irRtKindOfContract RtPrimArraySetLayout = RtKRef
+irRtKindOfContract RtPrimArrayInsertAtLayout = RtKRef
+irRtKindOfContract RtPrimArrayFromListLayout = RtKRef
+irRtKindOfContract RtPrimArrayGetFieldLayout = RtKDependent
 
 irRtKindOfMachine : IrRtMachineSym -> IrRtKind
 irRtKindOfMachine RtIrDPerform = RtKUnknown

@@ -1884,26 +1884,171 @@ effExitFn =
 -- ---------------------------------------------------------------
 -- 数组（不可变、copy-on-write）
 -- ---------------------------------------------------------------
--- 布局：`[len][elem0][elem1]...`，每个元素一个机器字
--- （Int 未装箱；String / 对象 / 闭包都是指针）。`arraySet` 复制整块再写，原数组不变。
--- | 空数组 `[||]`：`[0]` = 长度 0（后续 `arraySet` 走 COW，不会原地改它）。
+-- | 数组布局（不可变、copy-on-write）：
+--   `[len][stride][elem_desc][elem0][elem1]...`（头部 24 B，见 `Native.Layout`）。
+--   `elem_desc` 来自 `Ir.Layout.irElemDescBytes`：word 根直接存一个字；product / sum
+--   inline 元素按 stride 存放，`get` 在边界物化，字段投影由 `array_get_field` 融合直读。
+--   `desc = 0` 表示回退到通用单字描述符（word 根、stride 8、pointer map [0]）。
+--   所有数组构造 / COW 复制都保留同一 descriptor，同一运行时类型不会出现未同步表示。
+
+-- | `array_desc_resolve(rdi = desc)`：0 → 通用单字描述符。
+arrayDescResolveFn : NativeFunc
+arrayDescResolveFn =
+  rtFunc
+    "array_desc_resolve"
+    0
+    [
+      (IOp (ITest Rdi Rdi)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_adr_have"))),
+      (IOp (ILeaData Rdi (nativeDataSym "dyn_default_desc"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_adr_have"))),
+      (IOp (IMov (OpReg Rax) (OpReg Rdi)))
+    ]
+
+-- | `array_alloc_desc(rdi = len, rsi = desc)` -> rax = 新数组（头部写入 len/stride/desc）。
+arrayAllocDescFn : NativeFunc
+arrayAllocDescFn =
+  rtFunc
+    "array_alloc_desc"
+    48
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rsi))),
+      ICall (nativeRtSym "array_desc_resolve"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.mutDescFlatSizeField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluImul Rdi (OpReg Rcx))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (ICmpMem (OpMem (PtrRef PR8 NativeLayout.mutDescPtrCountField)) (RegImmImm 0))),
+      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_leaf"))),
+      ICall (nativeRtSym "alloc_scoped"),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_after"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_leaf"))),
+      (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym allocRegionFlagLabel)))),
+      (IOp (ITest R9 R9)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_region"))),
+      ICall (nativeRtSym "alloc_leaf"),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_after"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_region"))),
+      ICall (nativeRtSym "st_region_alloc"),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aad_after"))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayStrideField)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayDescField)) (RegImmReg R8)))
+    ]
+
+-- | `array_elem_store(rdi = slot, rsi = value, rdx = desc)` -> rax = 0。
+arrayElemStoreFn : NativeFunc
+arrayElemStoreFn =
+  rtFunc
+    "array_elem_store"
+    48
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdx NativeLayout.mutDescRootOffsetField)))),
+      (IOp (IBinReg AluAdd R8 (OpImm 8))),
+      (IOp (IBinReg AluAdd R8 (OpReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (ITest R9 R9)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_inline"))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IMovMem (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R10))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_inline"))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR10 NativeLayout.mutDescFlatSizeField)))),
+      (IOp (IBinReg AluShr Rcx (OpImm 3))),
+      (IOp (IMov (OpReg R11) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluXor R9 (OpReg R9))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_zero"))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_zero_done"))),
+      (IOp (IMovMem (OpMem (PtrRef PR11 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R9))),
+      (IOp (IBinReg AluAdd R11 (OpImm 8))),
+      (IOp (IBinReg AluSub Rcx (OpImm 1))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_zero"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aes_zero_done"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      ICall (nativeRtSym "mut_box_to_inline"),
+      (IOp (IBinReg AluXor Rax (OpReg Rax)))
+    ]
+
+-- | `array_elem_load(rdi = slot, rsi = desc)` -> rax = 元素值。
+arrayElemLoadFn : NativeFunc
+arrayElemLoadFn =
+  rtFunc
+    "array_elem_load"
+    0
+    [
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRsi NativeLayout.mutDescRootOffsetField)))),
+      (IOp (IBinReg AluAdd R8 (OpImm 8))),
+      (IOp (IBinReg AluAdd R8 (OpReg Rsi))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (ITest R9 R9)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ael_inline"))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ael_inline"))),
+      (IOp (IMov (OpReg Rsi) (OpReg R8))),
+      ICall (nativeRtSym "mut_inline_to_boxed")
+    ]
+
+-- | 空数组（旧通用符号，回退单字描述符）。
 arrayEmptyFn : NativeFunc
 arrayEmptyFn =
-  rtFunc
+  rtRawFunc
     "array_empty"
-    0
-    [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmImm 0)))]
+    [
+      (IOp (ILeaData Rdi (nativeDataSym "dyn_default_desc"))),
+      (IOp (IJmpFn (nativeRtSym "array_empty_layout")))
+    ]
+
+-- | `array_empty_layout(rdi = desc)` -> rax = 空数组。
+arrayEmptyLayoutFn : NativeFunc
+arrayEmptyLayoutFn =
+  rtRawFunc
+    "array_empty_layout"
+    [
+      (IOp (IMov (OpReg Rsi) (OpReg Rdi))),
+      (IOp (IBinReg AluXor Rdi (OpReg Rdi))),
+      (IOp (IJmpFn (nativeRtSym "array_alloc_desc")))
+    ]
 
 arrayLengthFn : NativeFunc
 arrayLengthFn = rtFunc "array_length" 0 [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField))))]
 
--- | `arrayGet`：rdi = 数组、rsi = 下标 -> rax = 元素；越界 trap（exit 2）。
+-- | `array_get`：rdi = 数组、rsi = 下标 -> rax = 元素；越界 trap（exit 2）。
 arrayGetFn : NativeFunc
 arrayGetFn =
   rtFunc
     "array_get"
-    0
-    [(IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))), (IOp (IBinReg AluShl Rsi (OpImm 3))), (IOp (ILeaMem Rdx Rdi 8)), (IOp (IMov (OpReg Rax) (OpMemX Rdx Rsi 0)))]
+    32
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))),
+      (IOp (IMov (OpReg R8) (OpReg Rdi))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR8 NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul Rdx (OpReg Rsi))),
+      (IOp (ILeaMem Rdi R8 NativeLayout.arrayHeaderBytes)),
+      (IOp (IBinReg AluAdd Rdi (OpReg Rdx))),
+      (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR8 NativeLayout.arrayDescField)))),
+      ICall (nativeRtSym "array_elem_load")
+    ]
 
 -- | `@vuna@struct@getAt`：rdi = 结构记录对象、rsi = 字段运行时偏移 -> rax = 字段值。
 -- 偏移由调用点静态计算并经证据参数传入，运行时不需要布局表或边界检查。
@@ -1914,47 +2059,328 @@ structGetAtFn =
     0
     [(IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp (IBinReg AluShl Rax (OpImm 3))), (IOp (IBinReg AluAdd Rax (OpReg Rdi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0)))))]
 
--- | `arraySet`：rdi = 数组、rsi = 下标、rdx = 新值 -> rax = 新数组。
+-- | 布局感知 `arraySet`：rdi = 数组、rsi = 下标、rdx = 新值、rcx = 布局提示。
+arraySetLayoutFn : NativeFunc
+arraySetLayoutFn =
+  rtFunc
+    "array_set_layout"
+    96
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))),
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg R8))),
+      (IOp (ITest R8 R8)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_asl_use_src"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
+      ICall (nativeRtSym "array_desc_resolve"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_asl_have_desc"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_asl_use_src"))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 NativeLayout.arrayDescField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_asl_have_desc"))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRax NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul Rcx (OpReg R9))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.mutDescFlatSizeField)))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul R8 (OpReg Rcx))),
+      (IOp (IBinReg AluAdd Rdi (OpReg R8))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      ICall (nativeRtSym "array_elem_store"),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6))))
+    ]
+
 arraySetFn : NativeFunc
 arraySetFn =
-  rtFunc
+  rtRawFunc
     "array_set"
-    64
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (ILeaMem Rdi Rax 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (ILeaMem Rax Rax 8)), (IOp (IMovMem (OpMemX Rax Rcx 0) (RegImmReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4))))]
+    [
+      (IOp (ILeaData Rcx (nativeDataSym "dyn_default_desc"))),
+      (IOp (IJmpFn (nativeRtSym "array_set_layout")))
+    ]
 
--- | `arrayInsertAt`：rdi = 数组、rsi = 下标、rdx = 新值 -> rax = 新数组。
--- 下标允许等于长度（尾插），越界 trap；复制后把 `[i..n)` 右移一格，原数组不变。
+-- | 布局感知 `arrayInsertAt`：rdi = 数组、rsi = 下标、rdx = 新值、rcx = 布局提示。
+arrayInsertAtLayoutFn : NativeFunc
+arrayInsertAtLayoutFn =
+  rtFunc
+    "array_insert_at_layout"
+    128
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))),
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IJccFn CondG (nativeRtSym "trap_array_oob"))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg R8))),
+      (IOp (ITest R8 R8)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ail_use_src"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
+      ICall (nativeRtSym "array_desc_resolve"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ail_have_desc"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ail_use_src"))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 NativeLayout.arrayDescField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ail_have_desc"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRax NativeLayout.arrayStrideField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)) (RegImmReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul R10 (OpReg R9))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rcx) (OpReg R10))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IBinReg AluAdd Rdi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
+      ICall (nativeRtSym "array_elem_store"),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)))),
+      (IOp (IBinReg AluAdd Rdi (OpReg Rcx))),
+      (IOp (IBinReg AluAdd Rdi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IBinReg AluAdd Rsi (OpReg Rcx))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IBinReg AluSub Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6))))
+    ]
+
 arrayInsertAtFn : NativeFunc
 arrayInsertAtFn =
-  rtFunc
+  rtRawFunc
     "array_insert_at"
-    56
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IJccFn CondG (nativeRtSym "trap_array_oob"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdi (OpImm 2))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (ILeaMem Rdi Rax 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMovMem (OpMemX Rax Rcx 8) (RegImmReg Rdx))), (IOp (ILeaMem Rdi Rax 16)), (IOp (IBinReg AluAdd Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IBinReg AluAdd Rsi (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IBinReg AluSub Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4))))]
+    [
+      (IOp (ILeaData Rcx (nativeDataSym "dyn_default_desc"))),
+      (IOp (IJmpFn (nativeRtSym "array_insert_at_layout")))
+    ]
 
--- | `arrayRemoveAt`：rdi = 数组、rsi = 下标 -> rax = 新数组。
--- 下标必须在 `[0, n)`，越界 trap；复制后把 `(i..n)` 左移一格，原数组不变。
+-- | `array_remove_at`：rdi = 数组、rsi = 下标 -> rax = 新数组（COW）。
 arrayRemoveAtFn : NativeFunc
 arrayRemoveAtFn =
   rtFunc
     "array_remove_at"
-    40
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (ILeaMem Rdi Rax 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (ILeaMem Rdi Rax 8)), (IOp (IBinReg AluAdd Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IBinReg AluAdd Rsi (OpReg Rcx))), (IOp (IBinReg AluAdd Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IBinReg AluSub Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3))))]
+    96
+    [
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdi NativeLayout.arrayDescField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.arrayStrideField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg R10))),
+      (IOp (IBinReg AluSub R8 (OpImm 1))),
+      (IOp (IMov (OpReg Rdi) (OpReg R8))),
+      (IOp (IMov (OpReg Rsi) (OpReg R9))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul R10 (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rcx) (OpReg R10))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IBinReg AluAdd Rdi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IBinReg AluAdd Rsi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
+      (IOp (IBinReg AluAdd Rsi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IBinReg AluSub Rcx (OpImm 1))),
+      (IOp (IBinReg AluSub Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5))))
+    ]
 
--- | `arrayMake`：rdi = 长度、rsi = 初值 -> rax = 新数组。
+-- | `array_make_layout`：rdi = 长度、rsi = 初值、rdx = 描述符 -> rax = 新数组。
+arrayMakeLayoutFn : NativeFunc
+arrayMakeLayoutFn =
+  rtFunc
+    "array_make_layout"
+    64
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
+      ICall (nativeRtSym "array_desc_resolve"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IMov (OpReg Rsi) (OpReg Rax))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rax))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_loop"))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (ICmp (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_done"))),
+      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul R10 (OpReg R11))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IBinReg AluAdd Rdi (OpReg R10))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      ICall (nativeRtSym "array_elem_store"),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 1))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg R10))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_loop"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3))))
+    ]
+
 arrayMakeFn : NativeFunc
 arrayMakeFn =
-  rtFunc
+  rtRawFunc
     "array_make"
-    48
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpReg Rdi))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMov (OpReg R8) (OpImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_array_make_fill"))), (IOp (ICmp (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_array_make_done"))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.arrayLengthField)) (RegImmReg Rax))), (IOp (IBinReg AluAdd Rdx (OpImm 8))), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_array_make_fill"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_array_make_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2))))]
+    [
+      (IOp (ILeaData Rdx (nativeDataSym "dyn_default_desc"))),
+      (IOp (IJmpFn (nativeRtSym "array_make_layout")))
+    ]
 
--- | `arrayCopy`：rdi = 数组 -> rax = 新数组（长度与全部元素复制）。
+-- | `array_copy`：rdi = 数组 -> rax = 新数组（同布局复制整块）。
 arrayCopyFn : NativeFunc
 arrayCopyFn =
   rtFunc
     "array_copy"
-    32
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (ILeaMem Rdi Rax 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2))))]
+    48
+    [
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdi NativeLayout.arrayStrideField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.arrayDescField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdi) (OpReg R8))),
+      (IOp (IMov (OpReg Rsi) (OpReg R10))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluImul Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4))))
+    ]
+
+-- | `array_get_field_layout(rdi = arr, rsi = idx, rdx = boxedFieldIdx)` -> rax = 字段值。
+--   product 根按描述符字段表的 inline 偏移直读；回退 word 根读 boxed 字段。
+--   融合点只来自静态闭合 inline product 的 word 字段，其它描述符形态不可达（返回 0 不分配）。
+arrayGetFieldLayoutFn : NativeFunc
+arrayGetFieldLayoutFn =
+  rtFunc
+    "array_get_field_layout"
+    64
+    [
+      (IOp (ICmp (OpReg Rsi) (OpImm 0))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob"))),
+      (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))),
+      (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob"))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul R8 (OpReg Rsi))),
+      (IOp (ILeaMem R9 Rdi NativeLayout.arrayHeaderBytes)),
+      (IOp (IBinReg AluAdd R9 (OpReg R8))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.arrayDescField)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 NativeLayout.mutDescRootOffsetField)))),
+      (IOp (IBinReg AluAdd R11 (OpImm 8))),
+      (IOp (IBinReg AluAdd R11 (OpReg R10))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg R11))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (ITest R8 R8)),
+      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_not_word"))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (IMov (OpReg R9) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IBinReg AluShl R9 (OpImm 3))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_not_word"))),
+      (IOp (ICmp (OpReg R8) (OpImm 1))),
+      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_product"))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_fallback"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_product"))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))))),
+      (IOp (IBinReg AluXor R9 (OpReg R9))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_loop"))),
+      (IOp (ICmp (OpReg R9) (OpReg R11))),
+      (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_fallback"))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 32))),
+      (IOp (IMov (OpReg R8) (OpReg R9))),
+      (IOp (IBinReg AluImul R8 (OpImm 24))),
+      (IOp (IBinReg AluAdd R10 (OpReg R8))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))),
+      (IOp (ICmp (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_next"))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
+      (IOp (IBinReg AluAdd R10 (OpReg R8))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_next"))),
+      (IOp (IBinReg AluAdd R9 (OpImm 1))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_loop"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_agf_fallback"))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax)))
+    ]
 
 -- ---------------------------------------------------------------
 -- 内联可变长元素容器（`@vuna@MDynArray a`）
@@ -2703,58 +3129,34 @@ dynClearFn =
       (IOp (IMov (OpReg Rax) (OpImm 0)))
     ]
 
--- | `dynToArray`：rdi = 句柄 -> rax = 新 Array（只复制已用前缀，flat 元素在边界物化）。
+-- | `dynToArray`：rdi = 句柄 -> rax = 新 Array；按句柄 descriptor 复制已用前缀的 inline
+--   字节（保持与 MutDynArray 相同的 packed 表示，不逐元素物化）。
 dynToArrayFn : NativeFunc
 dynToArrayFn =
   rtFunc
     "dyn_to_array"
-    96
+    48
     [
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.mutHandleLenField)))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IBinReg AluShl Rdi (OpImm 3))),
-      ICall (nativeRtSym "alloc_scoped"),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.mutHandleLenField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg R8))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdi NativeLayout.mutHandleDataField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.mutHandleElemDescField)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdi) (OpReg R8))),
+      (IOp (IMov (OpReg Rsi) (OpReg R10))),
+      ICall (nativeRtSym "array_alloc_desc"),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IBinReg AluAdd Rdi (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
+      (IOp (IBinReg AluAdd Rsi (OpImm 8))),
       (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.mutHandleDataField)))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.mutHandleElemDescField)))),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx NativeLayout.mutDescRootOffsetField)))),
-      (IOp (IBinReg AluAdd Rcx (OpImm 8))),
-      (IOp (IBinReg AluAdd Rcx (OpReg R8))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.mutHandleStrideField)))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rcx))),
-      (IOp (IBinReg AluXor Rax (OpReg Rax))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg Rax))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_dta_loop"))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (ICmp (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_dta_done"))),
-      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 8))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
-      (IOp (IBinReg AluImul R10 (OpReg Rcx))),
-      (IOp (IBinReg AluAdd Rdi (OpReg R10))),
-      (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)))),
-      ICall (nativeRtSym "mut_inline_to_boxed"),
-      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
-      (IOp (IBinReg AluAdd Rdx (OpImm 8))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IBinReg AluShl R10 (OpImm 3))),
-      (IOp (IBinReg AluAdd Rdx (OpReg R10))),
-      (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.mutHandleDataField)) (RegImmReg Rax))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IBinReg AluAdd R10 (OpImm 1))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg R10))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_dta_loop"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_dta_done"))),
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2))))
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax NativeLayout.arrayStrideField)))),
+      (IOp (IBinReg AluImul Rcx (OpReg R8))),
+      (IOp IRepMovsb),
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4))))
     ]
 
 -- ---------------------------------------------------------------
@@ -5152,7 +5554,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" AluAdd, intBinary "sub" AluSub, intBinary "mul" AluImul, divFn, intBinary "bit_and" AluAnd, intBinary "bit_or" AluOr, intBinary "bit_xor" AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" CondL, strCompareFnOf "str_le" CondLe, strCompareFnOf "str_gt" CondG, strCompareFnOf "str_ge" CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" FloatAdd, floatBinFn "float_sub" FloatSub, floatBinFn "float_mul" FloatMul, floatBinFn "float_div" FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
+    [intBinary "add" AluAdd, intBinary "sub" AluSub, intBinary "mul" AluImul, divFn, intBinary "bit_and" AluAnd, intBinary "bit_or" AluOr, intBinary "bit_xor" AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" CondL, strCompareFnOf "str_le" CondLe, strCompareFnOf "str_gt" CondG, strCompareFnOf "str_ge" CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" FloatAdd, floatBinFn "float_sub" FloatSub, floatBinFn "float_mul" FloatMul, floatBinFn "float_div" FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
@@ -5321,6 +5723,12 @@ nativeRtTarget (RtC RtIrShowStr) = Nothing
 nativeRtTarget (RtC RtIrShowFloat) = Nothing
 nativeRtTarget (RtC RtIrShowBool) = Nothing
 nativeRtTarget (RtC RtStructGetAt) = Just (nativeRtLabel "struct_get_at")
+nativeRtTarget (RtC RtPrimArrayEmptyLayout) = Just (nativeRtLabel "array_empty_layout")
+nativeRtTarget (RtC RtPrimArrayMakeLayout) = Just (nativeRtLabel "array_make_layout")
+nativeRtTarget (RtC RtPrimArraySetLayout) = Just (nativeRtLabel "array_set_layout")
+nativeRtTarget (RtC RtPrimArrayInsertAtLayout) = Just (nativeRtLabel "array_insert_at_layout")
+nativeRtTarget (RtC RtPrimArrayFromListLayout) = Just (nativeRtLabel "arrayFromListLayout")
+nativeRtTarget (RtC RtPrimArrayGetFieldLayout) = Just (nativeRtLabel "array_get_field_layout")
 nativeRtTarget (RtM RtIrDPerform) = Just (nativeRtLabel "d_perform")
 nativeRtTarget (RtM RtIrDHandle) = Just (nativeRtLabel "d_handle")
 nativeRtTarget (RtM RtIrDResume) = Just (nativeRtLabel "d_resume")
@@ -5499,6 +5907,12 @@ nativeRtValueArity (RtC RtIrShowStr) = 0
 nativeRtValueArity (RtC RtIrShowFloat) = 0
 nativeRtValueArity (RtC RtIrShowBool) = 0
 nativeRtValueArity (RtC RtStructGetAt) = 2
+nativeRtValueArity (RtC RtPrimArrayEmptyLayout) = 1
+nativeRtValueArity (RtC RtPrimArrayMakeLayout) = 3
+nativeRtValueArity (RtC RtPrimArraySetLayout) = 4
+nativeRtValueArity (RtC RtPrimArrayInsertAtLayout) = 4
+nativeRtValueArity (RtC RtPrimArrayFromListLayout) = 2
+nativeRtValueArity (RtC RtPrimArrayGetFieldLayout) = 3
 nativeRtValueArity (RtM RtIrDPerform) = 0
 nativeRtValueArity (RtM RtIrDHandle) = 0
 nativeRtValueArity (RtM RtIrDResume) = 0

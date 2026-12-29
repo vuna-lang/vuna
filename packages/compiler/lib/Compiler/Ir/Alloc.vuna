@@ -142,12 +142,18 @@ irArrayAllocSym (RtC RtArrayMake) = True
 irArrayAllocSym (RtC RtArrayFromList) = True
 irArrayAllocSym (RtC RtArrayToList) = True
 irArrayAllocSym (RtC RtPrimDynToArraySt) = True
+irArrayAllocSym (RtC RtPrimArrayEmptyLayout) = True
+irArrayAllocSym (RtC RtPrimArrayMakeLayout) = True
+irArrayAllocSym (RtC RtPrimArraySetLayout) = True
+irArrayAllocSym (RtC RtPrimArrayInsertAtLayout) = True
+irArrayAllocSym (RtC RtPrimArrayFromListLayout) = True
 irArrayAllocSym _ = False
 
 irArrayReadSym : IrRtSym -> Bool
 irArrayReadSym (RtC RtArrayLength) = True
 irArrayReadSym (RtC RtArrayGet) = True
 irArrayReadSym (RtC RtPrimVecGet) = True
+irArrayReadSym (RtC RtPrimArrayGetFieldLayout) = True
 irArrayReadSym _ = False
 
 irArrayAllocArity : IrRtSym -> Int
@@ -159,12 +165,18 @@ irArrayAllocArity (RtC RtArrayMake) = 2
 irArrayAllocArity (RtC RtArrayFromList) = 1
 irArrayAllocArity (RtC RtArrayToList) = 1
 irArrayAllocArity (RtC RtPrimDynToArraySt) = 1
+irArrayAllocArity (RtC RtPrimArrayEmptyLayout) = 1
+irArrayAllocArity (RtC RtPrimArrayMakeLayout) = 3
+irArrayAllocArity (RtC RtPrimArraySetLayout) = 4
+irArrayAllocArity (RtC RtPrimArrayInsertAtLayout) = 4
+irArrayAllocArity (RtC RtPrimArrayFromListLayout) = 2
 irArrayAllocArity _ = 0
 
 irArraySafeArity : IrRtSym -> Int
 irArraySafeArity (RtC RtArrayLength) = 1
 irArraySafeArity (RtC RtArrayGet) = 2
 irArraySafeArity (RtC RtPrimVecGet) = 2
+irArraySafeArity (RtC RtPrimArrayGetFieldLayout) = 3
 irArraySafeArity sym = irArrayAllocArity sym
 
 -- 已经具备作用域目的地协议的运行时构造（字符串 / 数组）：允许 region / caller。
