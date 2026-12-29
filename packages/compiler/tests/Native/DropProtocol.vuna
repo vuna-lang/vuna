@@ -135,13 +135,13 @@ hasRodataLabel _ [] = False
 hasRodataLabel label (r :: rest) =
   if Symbol.dataSymText r.nrLabel == label then True else hasRodataLabel label rest
 
-effect dropInlineProbe
+effect dropinlineprobe
   ctl dropInlineAbort : Int -> Int
 
-effect dropBackgroundProbe
+effect dropbackgroundprobe
   ctl dropBackgroundAbort : Int -> Int
 
-abortOwnedInlineComp : () ->{dropInlineProbe} Int
+abortOwnedInlineComp : () ->{dropinlineprobe} Int
 abortOwnedInlineComp =
   MutDynArray.withMutDynArray (\xs =>
     let
@@ -154,7 +154,7 @@ abortOwnedInlineMain =
     ctl dropInlineAbort n _k -> n + 41
   }
 
-abortOwnedBackgroundComp : () ->{dropBackgroundProbe} Int
+abortOwnedBackgroundComp : () ->{dropbackgroundprobe} Int
 abortOwnedBackgroundComp =
   MutDynArray.withMutDynArray (\xs =>
     let
