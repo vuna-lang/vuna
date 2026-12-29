@@ -1,6 +1,7 @@
 -- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
 --
--- 路径固定为 `<包状态>/<namespace>/artifacts/module-asm/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 路径固定为 `<包状态>/<namespace>/artifacts/module-asm/<pkgKey>/<模块名路径>/<variant>.s`；
+-- 变体 = 编译器身份 + target + debug；帧 tag 另带编译器身份，
 -- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
 -- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
 
@@ -50,23 +51,33 @@ nativeWriteBaseDirAction ctx m =
     Just root => ensurePkgStateDirAction (rootPkgDir root)
     Nothing => ensurePkgStateDirAction (contextDir ctx)
 
+-- | native 产物的变体地址：编译器二进制身份 + target + debug。普通/调试构建与不同编译器
+-- 产出的同模块 `.s` 分槽存放，不互相覆盖。
+export nativeUnitVariantOf : Bool ->{fs, env} String
+nativeUnitVariantOf debug =
+  let
+    identity = cacheTagEff ()
+    dbg = if debug then "1" else "0"
+  in hashHex "${identity}|target=native|debug=${dbg}"
+
 -- | 模块 native 产物文件（读路径，不创建）。
-export nativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
-nativeUnitPathEff ctx m =
+export nativeUnitPathEff : PackageContext -> ClosureMod -> Bool ->{fs, env} String
+nativeUnitPathEff ctx m debug =
   let
     state = nativeBaseDirAction ctx m
-  in "${artifactModulePathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName)}.s"
+    variant = nativeUnitVariantOf debug
+  in artifactPathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName) variant "s"
 
 -- | 模块 native 产物文件（写路径：按模块所属包解析状态根并创建目录）。
-export ownNativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
-ownNativeUnitPathEff ctx m =
+export ownNativeUnitPathEff : PackageContext -> ClosureMod -> Bool ->{fs, env} String
+ownNativeUnitPathEff ctx m debug =
   let
     state = nativeWriteBaseDirAction ctx m
+    variant = nativeUnitVariantOf debug
+    path = artifactPathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName) variant "s"
   in let
-      path = "${artifactModulePathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName)}.s"
-    in let
-      _ = ensureDirAction (strLength path + 2) (parentOfPath path)
-    in path
+    _ = ensureDirAction (strLength path + 2) (parentOfPath path)
+  in path
 
 -- | 当前编译器身份的帧 tag。
 currentNativeTagEff : () ->{fs, env} String
@@ -89,10 +100,10 @@ decodeNativeUnit tag raw =
         Nothing
 
 -- | 读一个模块的 native 产物；帧头不匹配 / 缺失 / 损坏都当没有。
-export readNativeUnitEff : PackageContext -> ClosureMod ->{fs, env} (Maybe NativeUnitCache)
-readNativeUnitEff ctx m =
+export readNativeUnitEff : PackageContext -> ClosureMod -> Bool ->{fs, env} (Maybe NativeUnitCache)
+readNativeUnitEff ctx m debug =
   let
-    path = nativeUnitPathEff ctx m
+    path = nativeUnitPathEff ctx m debug
     tag = currentNativeTagEff ()
   in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
@@ -106,10 +117,10 @@ readNativeUnitEff ctx m =
       )
 
 -- | 写一个模块的 native 产物（内容不变返回 0）。
-export writeNativeUnitEff : PackageContext -> ClosureMod -> NativeUnitCache ->{fs, env} Int
-writeNativeUnitEff ctx m cache =
+export writeNativeUnitEff : PackageContext -> ClosureMod -> NativeUnitCache -> Bool ->{fs, env} Int
+writeNativeUnitEff ctx m cache debug =
   let
-    path = ownNativeUnitPathEff ctx m
+    path = ownNativeUnitPathEff ctx m debug
     tag = currentNativeTagEff ()
   in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ =>
       storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache))
