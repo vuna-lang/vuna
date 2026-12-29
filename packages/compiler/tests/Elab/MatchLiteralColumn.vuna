@@ -37,7 +37,7 @@ matchesExpected (OkC (ELam _ (ELam _ body _) _)) = rootBranchChecks body
 matchesExpected _ = False
 
 -- | @name literal-column
-export case_literal_column : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_literal_column : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_literal_column () =
   let
     generated = Match.multiToExpr neutralLangNames [] clauses

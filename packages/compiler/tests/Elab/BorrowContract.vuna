@@ -206,7 +206,7 @@ contractChecks =
     && metadataOk
 
 -- | @name borrow-contract-diagnostics
-export case_borrow_contract_diagnostics : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_borrow_contract_diagnostics : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_borrow_contract_diagnostics () =
   TEnv.check
     (TExpect.expectTrue

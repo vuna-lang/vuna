@@ -32,7 +32,7 @@ regionRuntimeHeadOk =
     && not (Intrinsics.isTypeConstructorName neutral "Prelude.Region")
 
 -- | @name region-runtime-head
-export case_region_runtime_head : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_region_runtime_head : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_region_runtime_head () =
   TEnv.check
     (TExpect.expectTrue

@@ -23,7 +23,7 @@ nonNegTotal (h :: rest) =
   in v + nonNegTotal rest
 
 -- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。
-export buildCacheDir : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} String
+export buildCacheDir : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} String
 buildCacheDir env staging =
   let
     files = Action.collectSourceFiles staging
@@ -33,7 +33,7 @@ buildCacheDir env staging =
     in "${env.envBuildDir}/set-${buildSetKey rels}"
 
 -- | 把 staging 同步进共享构建目录，返回 `cp` 退出码。
-export syncBuildDir : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Int
+export syncBuildDir : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Int
 syncBuildDir env staging dir =
   let
     _ = Action.ensureDir dir
@@ -41,14 +41,14 @@ syncBuildDir env staging dir =
   in r.procExit
 
 -- | 构建桶锁的副作用原语（`console, fs, env, clock, EffProcess.process` 行）。
-lockOps : LockOps [console, fs, env, clock, EffProcess.process, TEnv.TestEnv]
+lockOps : LockOps [console, fs, env, clock, EffProcess.process, TEnv.testenv]
 lockOps = MkLockOps@{ mkDir = Action.makeDirExclusive, sleep = Action.sleepMicros, remove = Action.removeTree, ensure = Action.ensureDir }
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
-export withBuildLock : {a : Type} -> String -> (() ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} a) ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} a
+export withBuildLock : {a : Type} -> String -> (() ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} a) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} a
 withBuildLock = Lock.withBuildLock lockOps
 
 -- | 跑 `build.sh`，产物名固定为 `prog`（native 脚本按参数输出到当前目录）。
-export runBuild : VEnv.Env -> String -> String -> Int ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} TEnv.ProcResult
+export runBuild : VEnv.Env -> String -> String -> Int ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} TEnv.ProcResult
 runBuild env tag dir secs =
   Action.runMerged env tag dir secs (VEnv.withBuildJobs env ["sh", "build.sh", "prog"])

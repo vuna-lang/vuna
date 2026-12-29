@@ -1,6 +1,6 @@
 -- | 引擎：选择、执行、汇总与失败聚合的唯一解释器。
 --
--- 执行口径：case 体的 `TestEnv` 由 handler 解释（环境快照 + bundle 累加），宿主操作
+-- 执行口径：case 体的 `testenv` 由 handler 解释（环境快照 + bundle 累加），宿主操作
 -- 直接在标准效应行中执行。耗时来自标准 clock 效应，
 -- 超时按「跑完后判预算」的协作式语义处理（硬超时与崩溃隔离属于 `Lane=Process` 的传输层）。
 -- 结果按输入顺序返回，失败在结果里聚合。
@@ -19,7 +19,7 @@ import Test.Report
 import qualified Test.SelectorSet as SelectorSet
 import Test.Schedule
 
--- | 进程参数快照转回 List（`TestEnv` 的宿主协议查询边界）。
+-- | 进程参数快照转回 List（`testenv` 的宿主协议查询边界）。
 argsToList : Array String -> List String
 argsToList args = Array.foldr (\arg, acc => arg :: acc) [] args
 
@@ -214,16 +214,16 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `STRef` 原地累加），
+-- | 执行 case 体：在标准效应行里安装 `testenv` handler（bundle 经 `STRef` 原地累加），
 -- 返回最终 bundle。
-runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
+runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
 runBodyWith env body = withSTRef emptyBundle (\ref => runBodyWithAt ref env body)
 
--- | 内部：在打开的 bundle 单元作用域里安装 `TestEnv` handler。
-runBodyWithAt : {s : Region} -> STRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
+-- | 内部：在打开的 bundle 单元作用域里安装 `testenv` handler。
+runBodyWithAt : {s : Region} -> STRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
 runBodyWithAt ref env body =
   let
-    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, st s} Unit
+    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv, st s} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {

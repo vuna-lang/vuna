@@ -10,7 +10,7 @@ import Test.Expect as TExpect
 import Test.Observe as TObserve
 
 -- | 用例私有目录（`$TMPDIR/cmd-<tag>`）。
-export caseDir : String ->{TestEnv} String
+export caseDir : String ->{testenv} String
 caseDir tag =
   let
     base = TEnv.hostGetEnv "TMPDIR"
@@ -18,7 +18,7 @@ caseDir tag =
   in "${fromMaybe env.envTmp base}/cmd-${safeName tag}"
 
 -- | 被测 `vuna` 统一入口。
-export vunaPath : () ->{TestEnv} String
+export vunaPath : () ->{testenv} String
 vunaPath =
   let
     declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
@@ -30,7 +30,7 @@ vunaPath =
       )
 
 -- | 被测统一入口（`VUNA`；缺省 `vuna`）。
-export compilerPath : () ->{TestEnv} String
+export compilerPath : () ->{testenv} String
 compilerPath =
   let
     declaredV = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
@@ -41,7 +41,7 @@ compilerPath =
       )
 
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
-export devPath : () ->{TestEnv} String
+export devPath : () ->{testenv} String
 devPath =
   let
     declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVDev)
@@ -50,7 +50,7 @@ devPath =
       Nothing => devPathFallback ()
 
 -- | 内部：`vuna` 同目录的 `vuna-dev`。
-devPathFallback : () ->{TestEnv} String
+devPathFallback : () ->{testenv} String
 devPathFallback =
   let
     vuna = vunaPath ()
@@ -69,39 +69,39 @@ isEmptyList [] = True
 isEmptyList _ = False
 
 -- | 跑 `vuna <args>`（stdout + stderr 合并）。
-export runVuna : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runVuna : String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runVuna tag extra stdin args =
   let
     exe = vunaPath ()
   in runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna <args>`。
-export runVunaIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runVunaIn : String -> String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runVunaIn cwd tag extra stdin args =
   let
     exe = vunaPath ()
   in runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `vuna-dev <args>`（stdout + stderr 合并）。
-export runDev : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runDev : String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runDev tag extra stdin args =
   let
     exe = devPath ()
   in runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna-dev <args>`。
-export runDevIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runDevIn : String -> String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runDevIn cwd tag extra stdin args =
   let
     exe = devPath ()
   in runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `sh -c <command>`（cwd = 仓库根）。
-export sh : String -> List (String, String) -> Maybe String -> String ->{TestEnv} TObserve.Observation
+export sh : String -> List (String, String) -> Maybe String -> String ->{testenv} TObserve.Observation
 sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
 
 -- | 项目（workspace）根；module case wrapper 用 `VUNA_SUITE_ROOT` 注入。
-export repoRoot : () ->{TestEnv} String
+export repoRoot : () ->{testenv} String
 repoRoot =
   let
     env = TEnv.askEnv ()
@@ -109,14 +109,14 @@ repoRoot =
   in (fromMaybe env.envRepo v)
 
 -- | 跑一条 argv（cwd = 仓库根）：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
-export runArgv : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runArgv : String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runArgv tag extra stdin argv =
   let
     cwd = repoRoot ()
   in runArgvIn cwd tag extra stdin argv
 
 -- | 在指定 cwd 跑一条 argv。
-export runArgvIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
+export runArgvIn : String -> String -> List (String, String) -> Maybe String -> List String ->{testenv} TObserve.Observation
 runArgvIn cwd tag extra stdin argv =
   let
     env = TEnv.askEnv ()
@@ -136,11 +136,11 @@ runArgvIn cwd tag extra stdin argv =
   in (TObserve.observationOfMerged res)
 
 -- | 记录一组观测断言（保持顺序）。
-export checkObs : TObserve.Observation -> List TExpect.Expect ->{TestEnv} Unit
+export checkObs : TObserve.Observation -> List TExpect.Expect ->{testenv} Unit
 checkObs obs expects = recordAll $ TObserve.stageExpectations $ TObserve.stageOf obs expects
 
 -- | `PATH` 上缺少任一命令时整条 case `skip`（对应 sidecar `[case] requires`）。
-export requireCommands : List String ->{TestEnv} Unit
+export requireCommands : List String ->{testenv} Unit
 requireCommands [] = MkUnit
 requireCommands (name :: rest) =
   let
@@ -148,7 +148,7 @@ requireCommands (name :: rest) =
   in if ok then requireCommands rest else TEnv.skipCase "missing tool: ${name}"
 
 -- | 环境变量缺失或为空时整条 case `skip`（对应 sidecar `requires-env`）。
-export requireEnv : List String ->{TestEnv} Unit
+export requireEnv : List String ->{testenv} Unit
 requireEnv [] = MkUnit
 requireEnv (name :: rest) =
   let
@@ -158,7 +158,7 @@ requireEnv (name :: rest) =
       Just v => if v == "" then TEnv.skipCase "missing env: ${name}" else requireEnv rest
 
 -- | 内部：命令是否在 `PATH` 上。
-commandExists : String ->{TestEnv} Bool
+commandExists : String ->{testenv} Bool
 commandExists name =
   let
     env = TEnv.askEnv ()
@@ -170,7 +170,7 @@ commandExists name =
   in (res.procExit == 0)
 
 -- | 内部：逐条记录断言。
-recordAll : List TExpect.Expectation ->{TestEnv} Unit
+recordAll : List TExpect.Expectation ->{testenv} Unit
 recordAll [] = MkUnit
 recordAll (e :: rest) =
   let

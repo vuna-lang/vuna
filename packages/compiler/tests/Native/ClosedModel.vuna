@@ -8,7 +8,7 @@ import Compiler.Target.Native.Model
 import Compiler.Target.Native.Render as Render
 import Compiler.Target.Native.Symbol as Symbol
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 regTexts : List Reg -> List String
@@ -24,7 +24,7 @@ renderProbe : String -> String
 renderProbe body = ".globl probe\nprobe:\n  " ++ body
 
 -- | @name native-closed-render
-export case_native_closed_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_closed_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_closed_render () =
   let
     movRr = renderOne (IOp (IMov (OpReg Rax) (OpReg Rcx)))
@@ -62,7 +62,7 @@ case_native_closed_render () =
   in MkUnit
 
 -- | @name native-closed-sets
-export case_native_closed_sets : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_closed_sets : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_closed_sets () =
   let
     writtenAdd = regTexts (instrWrittenRegs (IOp (IBinReg AluSub Rcx (OpImm 1))))
@@ -92,7 +92,7 @@ case_native_closed_sets () =
   in MkUnit
 
 -- | @name native-closed-bounds
-export case_native_closed_bounds : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_closed_bounds : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_closed_bounds () =
   let
     xmmOk =

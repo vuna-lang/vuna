@@ -173,6 +173,8 @@ export data PsError(..) : Nat -> Type where
   ClauseShadowed : String -> PsError 1
   -- 元组元素个数超过闭合 arity 集合的上界。
   TupleTooManyElements : String -> PsError 1
+  -- effect 声明名必须是全小写标识符（不含大写字母）。
+  EffectNameNotLowercase : String -> PsError 1
 
 -- ---------------------------------------------------------------
 -- 码集：与 `PsError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
@@ -229,6 +231,7 @@ data PsCode : Type where
   PS_DefinitionDuplicate : PsCode
   PS_ClauseShadowed : PsCode
   PS_TupleTooManyElements : PsCode
+  PS_EffectNameNotLowercase : PsCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -289,6 +292,7 @@ psCodeOf (ClauseNotAdjacent _) = PS_ClauseNotAdjacent
 psCodeOf (DefinitionDuplicate _) = PS_DefinitionDuplicate
 psCodeOf (ClauseShadowed _) = PS_ClauseShadowed
 psCodeOf (TupleTooManyElements _) = PS_TupleTooManyElements
+psCodeOf (EffectNameNotLowercase _) = PS_EffectNameNotLowercase
 
 
 -- ---------------------------------------------------------------
@@ -352,6 +356,7 @@ psTemplate PS_DefinitionDuplicate =
   "definition <0> has no parameters, so only one clause is allowed"
 psTemplate PS_ClauseShadowed = "clause of <0> is shadowed by an earlier clause and can never match"
 psTemplate PS_TupleTooManyElements = "tuple has too many elements (max <0>)"
+psTemplate PS_EffectNameNotLowercase = "effect name <0> must be lowercase"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 psDesc : PsCode -> String
@@ -407,6 +412,7 @@ psDesc PS_ClauseNotAdjacent =
 psDesc PS_DefinitionDuplicate = "零参定义只能有一条子句"
 psDesc PS_ClauseShadowed = "子句被前面的子句完全覆盖"
 psDesc PS_TupleTooManyElements = "元组元素超过上限"
+psDesc PS_EffectNameNotLowercase = "effect 名称必须全小写（不得含大写字母）"
 
 -- ---------------------------------------------------------------
 -- 文档遍历源

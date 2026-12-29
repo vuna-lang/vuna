@@ -1915,7 +1915,19 @@ parseEffect st ds =
   let line = posLine ds.declStartPos
   in Compiler.Common.Check.bind
     (expectKw st "effect")
-    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) line st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect@{ name, params, cls = EffectHandled, ops, ref = declRefAt st ds st4 }, st4)))))
+    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 =>
+      if effectNameLowercase name then
+        Compiler.Common.Check.step (parseEffectParams (stateFuel st2) line st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect@{ name, params, cls = EffectHandled, ops, ref = declRefAt st ds st4 }, st4)))
+      else ps1 st1 (EffectNameNotLowercase name) name))
+
+-- | effect 声明名必须全小写（不含 ASCII 大写字母）。
+effectNameLowercase : String -> Bool
+effectNameLowercase name = nameLowercaseGo (strUnpack name)
+
+nameLowercaseGo : List Int -> Bool
+nameLowercaseGo [] = True
+nameLowercaseGo (c :: rest) =
+  if c >= 65 && c <= 90 then False else nameLowercaseGo rest
 
 -- | 类型参数：空格风格 `effect state s`，显式 binder 写 `effect state (s : Type)` 或
 -- `effect st (s : Region)`；也兼容旧写法 `effect ask(a)`。裸参数等价隐式 `Type` 参数，

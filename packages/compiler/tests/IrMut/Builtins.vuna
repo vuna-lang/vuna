@@ -9,7 +9,7 @@ import Compiler.Ir.Sym as Sym
 import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.Runtime as NativeRuntime
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 intrinsicArityOfName : String -> Int
@@ -25,7 +25,7 @@ targetIs sym want =
     Nothing => False
 
 -- | @name mut-builtins-wiring
-export case_mut_builtins_wiring : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_mut_builtins_wiring : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_mut_builtins_wiring () =
   let
     _ = checkCase "runtime-text-new" (Rs.irRtContractSymText Rs.RtPrimMutNew == "@vuna@prim_mutNew") "mutNew contract text"

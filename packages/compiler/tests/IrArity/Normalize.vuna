@@ -44,11 +44,11 @@ isIntResult : Maybe IrTy -> Bool
 isIntResult (Just IrTyInt) = True
 isIntResult _ = False
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 -- | @name absorb-returned-lambdas
-export case_absorb_returned : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_absorb_returned : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_absorb_returned () =
   let
     x = intBinder 1 "x"
@@ -66,7 +66,7 @@ case_absorb_returned () =
     in MkUnit
 
 -- | @name keep-unit-boundary
-export case_keep_unit_boundary : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_keep_unit_boundary : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_keep_unit_boundary () =
   let
     u = unitBinder 3 "u"
@@ -82,7 +82,7 @@ case_keep_unit_boundary () =
     in MkUnit
 
 -- | @name absorb-before-unit
-export case_absorb_before_unit : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_absorb_before_unit : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_absorb_before_unit () =
   let
     x = intBinder 4 "x"
@@ -99,7 +99,7 @@ case_absorb_before_unit () =
     in MkUnit
 
 -- | @name do-not-cross-branches
-export case_do_not_cross_branches : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_do_not_cross_branches : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_do_not_cross_branches () =
   let
     x = intBinder 6 "x"
@@ -115,7 +115,7 @@ case_do_not_cross_branches () =
     in MkUnit
 
 -- | @name skip-erased-binders
-export case_skip_erased_binders : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_skip_erased_binders : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_skip_erased_binders () =
   let
     z = intBinder 8 "z"
@@ -130,7 +130,7 @@ case_skip_erased_binders () =
     in MkUnit
 
 -- | @name normalize-is-idempotent
-export case_idempotent : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_idempotent : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_idempotent () =
   let
     x = intBinder 9 "x"

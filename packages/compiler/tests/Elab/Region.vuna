@@ -103,7 +103,7 @@ regionChecks =
     && nonRegionIndex == "TC_TypeMismatch"
 
 -- | @name region-not-value-type
-export case_region_not_value_type : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_region_not_value_type : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_region_not_value_type () =
   TEnv.check
     (TExpect.expectTrue

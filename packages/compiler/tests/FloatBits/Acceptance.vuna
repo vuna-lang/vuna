@@ -13,7 +13,7 @@ import Compiler.Core.Term
 import Compiler.Elab.Dict as Dict
 import Compiler.Lowering.Checks as Checks
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 parsedBits : String -> Int
@@ -89,7 +89,7 @@ allRoundTripOk [] = True
 allRoundTripOk (bits :: rest) = roundTripOk bits && allRoundTripOk rest
 
 -- | @name float-literal-acceptance
-export case_float_literal_acceptance : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_float_literal_acceptance : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_float_literal_acceptance () =
   let
     _ = checkCase "canonical-roundtrip" (allRoundTripOk roundTripBits) "Canonical TFloat roundtrip preserves binary64 bits (including sign/NaN/subnormal/inf)"

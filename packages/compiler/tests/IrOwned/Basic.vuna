@@ -8,7 +8,7 @@ import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Owned as Owned
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 mutDecl : IrTyDecl
@@ -47,7 +47,7 @@ isOk (OkC _) = True
 isOk (ErrC _) = False
 
 -- | @name owned-drop-plan
-export case_owned_drop_plan : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_owned_drop_plan : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_owned_drop_plan () =
   let
     mUnused = ownedBinder 1 "m"
