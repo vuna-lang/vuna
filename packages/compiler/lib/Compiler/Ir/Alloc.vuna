@@ -366,6 +366,29 @@ substFieldTys : List IrTy -> List IrTy -> List IrTy
 substFieldTys _ [] = []
 substFieldTys args (t :: rest) = irTySubstVars args t :: substFieldTys args rest
 
+promoteFieldKindOk : Maybe Kinds.IrKind -> Bool
+promoteFieldKindOk (Just Kinds.KInt) = True
+promoteFieldKindOk (Just Kinds.KBool) = True
+promoteFieldKindOk (Just Kinds.KEnum) = True
+promoteFieldKindOk _ = False
+
+allPromoteArgs : (Ir -> Bool) -> List Ir -> Bool
+allPromoteArgs _ [] = True
+allPromoteArgs pred (x :: rest) = pred x && allPromoteArgs pred rest
+
+-- | 提升复制只接受叶无指针不可变构造子：会分配对象的构造子，且每个运行时字段
+--   的运行时 kind 都是立即数标量 / 纯枚举（不认识 / 不透明 / 指针 / 句柄一律拒绝）。
+export irCtorPromoteEligible : List IrTyDecl -> String -> String -> Maybe (List IrTy) -> List Ir -> Bool
+irCtorPromoteEligible decls family ctor _tys args =
+  irCtorAllocates decls family ctor
+    && allPromoteArgs (\arg => promoteFieldKindOk (Kinds.irKindOfValue decls [] [] arg)) args
+
+-- | 索引版叶无指针构造子判据（校验器 / 消费方与规划器共用同一份规则）。
+export irCtorPromoteEligibleIn : Family.IrDeclIndex -> String -> String -> Maybe (List IrTy) -> List Ir -> Bool
+irCtorPromoteEligibleIn declIdx family ctor _tys args =
+  irCtorAllocatesIn declIdx family ctor
+    && allPromoteArgs (\arg => promoteFieldKindOk (Kinds.irKindOfValueIn declIdx [] [] arg)) args
+
 fieldTysForAlt : List IrTyDecl -> Maybe IrTy -> (String, String) -> List IrTy
 fieldTysForAlt decls scrutTy pair =
   let
@@ -834,6 +857,7 @@ paramSharingOf params expr =
 ownAllocClassBits : List IrTyDecl -> Ir -> Int
 ownAllocClassBits decls ir =
   case ir of
+    IrAllocPlaced (IrAllocPromoteCopy _) _ => 64
     IrCtor@{ family, ctor, .. } => if irCtorAllocates decls family ctor then 1 else 0
     IrRecUpd@{ .. } => 1
     IrLam bs _ body => if irLamAllocatesEnv bs body then 2 else 0
@@ -868,7 +892,9 @@ allocClassesOf decls expr =
           ((if band s 8 /= 0 then [IrAllocClassRuntimeArray] else []) : List IrAllocClass)
           (append
             ((if band s 16 /= 0 then [IrAllocClassRuntimePrimitive] else []) : List IrAllocClass)
-            ((if band s 32 /= 0 then [IrAllocClassBorrowMaterialize] else []) : List IrAllocClass)))))
+            (append
+              ((if band s 32 /= 0 then [IrAllocClassBorrowMaterialize] else []) : List IrAllocClass)
+              ((if band s 64 /= 0 then [IrAllocClassPromoteCopy] else []) : List IrAllocClass))))))
 
 isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
@@ -1171,7 +1197,16 @@ planExpr fuel ctx ir =
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         let
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
-        in IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
+        in case (ctx.pcScope, body) of
+             (Just outerSid, IrCtor@{ family, ctor, tys, args }) =>
+               if irCtorPromoteEligible ctx.pcDecls family ctor tys args then
+                 let
+                   args2 = map (planExpr (fuel - 1) ctx2) args
+                   place = IrAllocPromoteCopy (IrRegionLocal outerSid)
+                 in IrRtApp (RtM RtIrStScope) [IrInt sid, IrAllocPlaced place (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })]
+               else
+                 IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
+             _ => IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
       IrRtApp (RtC RtIrAt) [IrStr file, IrInt line, IrInt col, inner] =>
         IrRtApp (RtC RtIrAt) [IrStr file, IrInt line, IrInt col, planExpr (fuel - 1) ctx inner]
       IrRtApp sym args =>
@@ -1453,6 +1488,7 @@ hasRegionFuel fuel ir =
   else
     case ir of
       IrAllocPlaced (IrAllocRegion _) _ => True
+      IrAllocPlaced (IrAllocPromoteCopy _) _ => True
       IrAllocPlaced _ inner => hasRegionFuel (fuel - 1) inner
       _ => anyTrue (map (hasRegionFuel (fuel - 1)) (irChildren ir))
 
@@ -1500,6 +1536,7 @@ irAllocClassText IrAllocClassRuntimeString = "runtime-string"
 irAllocClassText IrAllocClassRuntimeArray = "runtime-array"
 irAllocClassText IrAllocClassRuntimePrimitive = "runtime-primitive"
 irAllocClassText IrAllocClassBorrowMaterialize = "borrow-materialize"
+irAllocClassText IrAllocClassPromoteCopy = "promote-copy"
 
 export irAllocFallbackReasonText : IrAllocFallbackReason -> String
 irAllocFallbackReasonText IrGcNoScope = "no-scope"
@@ -1515,6 +1552,9 @@ irAllocPlaceText IrAllocStack = "stack"
 irAllocPlaceText (IrAllocRegion (IrRegionLocal sid)) = "region(local:${strFromInt sid})"
 irAllocPlaceText (IrAllocRegion (IrRegionParam i)) = "region(param:${strFromInt i})"
 irAllocPlaceText (IrAllocRegion IrRegionCaller) = "region(caller)"
+irAllocPlaceText (IrAllocPromoteCopy (IrRegionLocal sid)) = "promote-copy(scope:${strFromInt sid})"
+irAllocPlaceText (IrAllocPromoteCopy (IrRegionParam i)) = "promote-copy(param:${strFromInt i})"
+irAllocPlaceText (IrAllocPromoteCopy IrRegionCaller) = "promote-copy(caller)"
 irAllocPlaceText (IrAllocGcFallback reason) = "gc-fallback(${irAllocFallbackReasonText reason})"
 
 export record IrAllocPoint(..) where
@@ -1540,6 +1580,9 @@ irAllocBoundaryText place =
     IrAllocRegion (IrRegionLocal sid) => "scope:${strFromInt sid}"
     IrAllocRegion (IrRegionParam i) => "param:${strFromInt i}"
     IrAllocRegion IrRegionCaller => "caller"
+    IrAllocPromoteCopy (IrRegionLocal sid) => "promote:scope:${strFromInt sid}"
+    IrAllocPromoteCopy (IrRegionParam i) => "promote:param:${strFromInt i}"
+    IrAllocPromoteCopy IrRegionCaller => "promote:caller"
     IrAllocGcFallback IrGcEscapesScope => "escape:${irAllocFallbackReasonText IrGcEscapesScope}"
     IrAllocGcFallback reason => "fallback:${irAllocFallbackReasonText reason}"
 
@@ -1553,10 +1596,15 @@ allocBoundaryCount points =
     keys = filter (\b => b /= "none") (map allocPointBoundaryText points)
   in length (NameSet.toList (NameSet.fromFoldable keys))
 
--- | 已登记的提升复制点数：规划器现在只在登记逃逸边界解析为 GC 兜底、不发射复制，
---   因此恒为 0；实现逃逸复制时在这里按登记边界的复制点计数，报告与门禁一起改。
+irAllocPointIsPromoteCopy : IrAllocPoint -> Bool
+irAllocPointIsPromoteCopy p =
+  case p.iapPlace of
+    IrAllocPromoteCopy _ => True
+    _ => False
+
+-- | 已登记的提升复制点数（只从放置事实派生，消费点不重新推断）。
 export allocCopySiteCount : List IrAllocPoint -> Int
-allocCopySiteCount _ = 0
+allocCopySiteCount points = length (filter irAllocPointIsPromoteCopy points)
 
 export irAllocPointText : IrAllocPoint -> String
 irAllocPointText p =
@@ -1607,7 +1655,12 @@ innerAllocDetail inner =
 
 placeAllocPoint : String -> String -> IrAllocPlace -> Ir -> IrAllocPoint
 placeAllocPoint defName unitName place inner =
-  IrAllocPoint defName unitName (innerAllocCategory inner) (innerAllocDetail inner) place
+  let
+    category =
+      case place of
+        IrAllocPromoteCopy _ => IrAllocClassPromoteCopy
+        _ => innerAllocCategory inner
+  in IrAllocPoint defName unitName category (innerAllocDetail inner) place
 
 collectAllocPointsList : Int -> String -> String -> List Ir -> List IrAllocPoint -> List IrAllocPoint
 collectAllocPointsList fuel defName unitName xs acc =
@@ -1651,6 +1704,7 @@ allocPointsOfDefs _ defs = reverse (allocPointsDefsGo [] defs)
 
 export allocFallbackCount : List IrAllocPoint -> Int
 allocFallbackCount points = length (filter irAllocPointIsFallback points)
+
 
 export allocReportText : List IrTyDecl -> List IrDef -> String
 allocReportText decls defs =

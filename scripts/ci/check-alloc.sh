@@ -1,11 +1,11 @@
 #!/bin/sh
 # 零 GC 长期循环夹具门禁：
 #   * 静态：用编译器分配审计报告确认夹具路径没有 GcFallback，且逃逸边界 / 复制点读数一致
-#     （副本只允许落在登记逃逸边界，当前无复制实现，copy-sites 必须为 0）；
+#     （副本只允许落在登记提升复制边界，零 GC 夹具 copy-sites 必须为 0、复制读数必须为 0）；
 #   * 动态：构建并运行夹具，用 VUNA_NATIVE_GC_LOG 的 gcstart/gcend 差值确认稳态 0 GC 分配 / 0 回收，
 #     并确认 region 保留归零、复位有释放、峰值有界、无副本读数；
-#   * 逃逸边界夹具（scoped_escape）：静态登记了 escape 边界、copy-sites=0，动态 region 有界且无副本，
-#     但允许非零 GC 分配（逃逸值今天解析为 GC 堆兜底）。
+#   * 提升复制夹具（scoped_escape）：静态登记 promote: 复制边界、copy-sites=1、无 GcFallback，
+#     动态复制次数 / 字节与 sidecar 一致、region 有界、稳态 0 GC。
 # 用法: scripts/ci/check-alloc.sh VUNA_BIN
 set -eu
 
@@ -35,19 +35,18 @@ name_of_fixture() {
   printf 't5/%s/%s.vuna' "$1" "$1"
 }
 
-# 从退出快照行（gcend）取 region 读数：保留归零、复位有释放、进入过作用域、峰值有界、无副本读数。
+# 从退出快照行（gcend）取 region 读数：保留归零、复位有释放、进入过作用域、峰值有界、
+# 复制次数 / 字节字段齐全（具体期望值由调用方按夹具断言）。
 check_region_reading() { # name endline peak_max
-  local name=$1 end=$2 peak_max=$3 rlv rpk rfr ren
+  local name=$1 end=$2 peak_max=$3 rlv rpk rfr ren rcp rcb
   rlv=$(printf '%s\n' "$end" | sed -n 's/.* rlive=\([0-9][0-9]*\).*/\1/p')
   rpk=$(printf '%s\n' "$end" | sed -n 's/.* rpeak=\([0-9][0-9]*\).*/\1/p')
   rfr=$(printf '%s\n' "$end" | sed -n 's/.* rfreed=\([0-9][0-9]*\).*/\1/p')
   ren=$(printf '%s\n' "$end" | sed -n 's/.* renter=\([0-9][0-9]*\).*/\1/p')
-  if [ -z "$rlv" ] || [ -z "$rpk" ] || [ -z "$rfr" ] || [ -z "$ren" ]; then
+  rcp=$(printf '%s\n' "$end" | sed -n 's/.* rcopy=\([0-9][0-9]*\).*/\1/p')
+  rcb=$(printf '%s\n' "$end" | sed -n 's/.* rcopyb=\([0-9][0-9]*\).*/\1/p')
+  if [ -z "$rlv" ] || [ -z "$rpk" ] || [ -z "$rfr" ] || [ -z "$ren" ] || [ -z "$rcp" ] || [ -z "$rcb" ]; then
     echo "alloc-gate: $name 缺少 region 读数" >&2
-    exit 1
-  fi
-  if printf '%s\n' "$end" | grep -q ' rcopy='; then
-    echo "alloc-gate: $name 出现未登记的副本读数（当前应为 0 / 不输出）" >&2
     exit 1
   fi
   if [ "$ren" -le 0 ] 2>/dev/null; then
@@ -163,7 +162,13 @@ for name in $fixtures; do
   fi
   peak_max=$(sed -n 's/^region_peak_max=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
   check_region_reading "$name" "$end" "${peak_max:-$default_region_peak_max}"
-  echo "alloc-gate: $name ok (static-fallbacks=0 steady-alloc=0 collections=0 region-peak<=${peak_max:-$default_region_peak_max} $(($(date +%s) - started))s)"
+  rcp=$(printf '%s\n' "$end" | sed -n 's/.* rcopy=\([0-9][0-9]*\).*/\1/p')
+  rcb=$(printf '%s\n' "$end" | sed -n 's/.* rcopyb=\([0-9][0-9]*\).*/\1/p')
+  if [ "$rcp" -ne 0 ] || [ "$rcb" -ne 0 ]; then
+    echo "alloc-gate: $name 零复制路径出现副本读数（rcopy=$rcp rcopyb=$rcb）" >&2
+    exit 1
+  fi
+  echo "alloc-gate: $name ok (static-fallbacks=0 steady-alloc=0 collections=0 copy=0 region-peak<=${peak_max:-$default_region_peak_max} $(($(date +%s) - started))s)"
 done
 
 for name in $escape_fixtures; do
@@ -177,16 +182,22 @@ for name in $escape_fixtures; do
   fi
   header=$(head -n 1 "$work/$name.report")
   case "$header" in
-    alloc-audit\ points=*\ gc-fallback=*\ boundaries=*\ copy-sites=0) ;;
+    alloc-audit\ points=*\ gc-fallback=*\ boundaries=*\ copy-sites=1) ;;
     *)
       echo "alloc-gate: $name 静态报告格式异常: $header" >&2
       exit 1
       ;;
   esac
   fixture_lines=$(grep '^  def=' "$work/$name.report" | grep -Ev ' unit=(Prelude|Base|Test)([.]| )' || true)
-  escapes=$(printf '%s\n' "$fixture_lines" | grep -c 'boundary=escape:escapes-scope' || true)
-  if [ "$escapes" -le 0 ] 2>/dev/null; then
-    echo "alloc-gate: $name 静态报告没有登记逃逸边界" >&2
+  copies=$(printf '%s\n' "$fixture_lines" | grep -c 'boundary=promote:' || true)
+  if [ "$copies" -ne 1 ] 2>/dev/null; then
+    echo "alloc-gate: $name 静态报告提升复制点应恰为 1（实际 $copies）" >&2
+    exit 1
+  fi
+  fallbacks=$(printf '%s\n' "$fixture_lines" | grep -c 'place=gc-fallback' || true)
+  if [ "$fallbacks" -ne 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 提升复制夹具路径不应有 GcFallback（$fallbacks）" >&2
+    printf '%s\n' "$fixture_lines" | grep 'place=gc-fallback' >&2 || true
     exit 1
   fi
   if printf '%s\n' "$fixture_lines" | grep -vq 'boundary='; then
@@ -232,7 +243,20 @@ for name in $escape_fixtures; do
   }
   peak_max=$(sed -n 's/^region_peak_max=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
   check_region_reading "$name" "$end" "${peak_max:-$default_region_peak_max}"
-  echo "alloc-gate: $name ok (escape-boundaries=$escapes copy-sites=0 region-bounded $(($(date +%s) - started))s)"
+  rcp=$(printf '%s\n' "$end" | sed -n 's/.* rcopy=\([0-9][0-9]*\).*/\1/p')
+  rcb=$(printf '%s\n' "$end" | sed -n 's/.* rcopyb=\([0-9][0-9]*\).*/\1/p')
+  exp_copy_count=$(sed -n 's/^region_copy_count=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
+  exp_copy_bytes=$(sed -n 's/^region_copy_bytes=//p' "bench/programs/t5/$name/$name.bench" 2>/dev/null | tail -n 1)
+  if [ "${exp_copy_count:-0}" -gt 0 ] 2>/dev/null; then
+    if [ "$rcp" -ne "$exp_copy_count" ] || [ "$rcb" -ne "${exp_copy_bytes:-0}" ]; then
+      echo "alloc-gate: $name 提升复制读数不符（expected count=${exp_copy_count} bytes=${exp_copy_bytes:-?} actual count=$rcp bytes=$rcb）" >&2
+      exit 1
+    fi
+  elif [ "$rcp" -le 0 ] || [ "$rcb" -le 0 ] 2>/dev/null; then
+    echo "alloc-gate: $name 登记提升复制夹具没有复制读数（rcopy=$rcp rcopyb=$rcb）" >&2
+    exit 1
+  fi
+  echo "alloc-gate: $name ok (promote-copies=$copies copies=$rcp copy-bytes=$rcb region-bounded $(($(date +%s) - started))s)"
 done
 
 echo "alloc-gate: ok ($fixtures $escape_fixtures)"

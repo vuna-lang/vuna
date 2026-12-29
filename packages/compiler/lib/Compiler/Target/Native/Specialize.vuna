@@ -123,6 +123,11 @@ placeKey place =
         IrRegionLocal sid => "R" ++ wrapKey (strFromInt sid)
         IrRegionParam i => "P" ++ wrapKey (strFromInt i)
         IrRegionCaller => "C"
+    IrAllocPromoteCopy ref =>
+      case ref of
+        IrRegionLocal sid => "M" ++ wrapKey (strFromInt sid)
+        IrRegionParam i => "Q" ++ wrapKey (strFromInt i)
+        IrRegionCaller => "D"
     IrAllocGcFallback reason => "G" ++ fallbackKey reason
 
 fallbackKey : IrAllocFallbackReason -> String

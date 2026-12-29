@@ -7,6 +7,13 @@
 
 ## v0.1.1-alpha.16
 
+- 跨 region 提升复制首版只覆盖“当前 `st` 作用域体直接为叶无指针不可变构造子（字段运行时 kind
+  是立即数标量 / 纯枚举）且存在直接外层本地作用域”的形状；无外层本地作用域、作用域体经
+  let / cast 间接返回、字段含指针 / 句柄 / 借用视图、运行时字符串 / 数组 / 闭包以及线性 /
+  owned / 可变句柄仍保持显式 `GcFallback(escapes-scope)` 或按原语义拒绝，不做隐式复制。移除
+  条件：`#1807` / `#1810` 收口前扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：
+  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh`
+  与 `scripts/gate.sh local`）。
 - `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引
   在运行时擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做
   `defRegionSig.drsArity` 范围校验与 `IrRegionCaller` 形态统一（摘要的 region 参数 / 结果 home

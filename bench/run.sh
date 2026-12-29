@@ -699,6 +699,7 @@ declare -A MED CPU RSS WALLVALS CPUVALS \
   GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
   GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
   GCU_REGION_ALLOC GCU_REGION_LIVE GCU_REGION_PEAK GCU_REGION_FREED GCU_REGION_ENTERS \
+  GCU_REGION_COPY_COUNT GCU_REGION_COPY_BYTES \
   ART_BYTES ART_LINES SAMPLE_LOG \
   BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
@@ -847,19 +848,24 @@ gc_measure() { # name target
         ' || true)
         read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
       fi
-      # region 生命周期读数：退出快照的累计分配 / 当前保留 / 单 fiber 高水位 / 复位释放 / 进入次数。
+      # region 生命周期读数：退出快照的累计分配 / 当前保留 / 单 fiber 高水位 / 复位释放 /
+      # 进入次数 / 提升复制次数与负载字节。
       if [ -n "$enline" ]; then
         ral=$(printf '%s' "$enline" | sed -n 's/.* ralloc=\([0-9][0-9]*\).*/\1/p')
         rlv=$(printf '%s' "$enline" | sed -n 's/.* rlive=\([0-9][0-9]*\).*/\1/p')
         rpk=$(printf '%s' "$enline" | sed -n 's/.* rpeak=\([0-9][0-9]*\).*/\1/p')
         rfr=$(printf '%s' "$enline" | sed -n 's/.* rfreed=\([0-9][0-9]*\).*/\1/p')
         ren=$(printf '%s' "$enline" | sed -n 's/.* renter=\([0-9][0-9]*\).*/\1/p')
-        if [ -n "$ral" ] && [ -n "$rlv" ] && [ -n "$rpk" ] && [ -n "$rfr" ] && [ -n "$ren" ]; then
+        rcp=$(printf '%s' "$enline" | sed -n 's/.* rcopy=\([0-9][0-9]*\).*/\1/p')
+        rcb=$(printf '%s' "$enline" | sed -n 's/.* rcopyb=\([0-9][0-9]*\).*/\1/p')
+        if [ -n "$ral" ] && [ -n "$rlv" ] && [ -n "$rpk" ] && [ -n "$rfr" ] && [ -n "$ren" ] && [ -n "$rcp" ] && [ -n "$rcb" ]; then
           GCU_REGION_ALLOC[$key]=$ral
           GCU_REGION_LIVE[$key]=$rlv
           GCU_REGION_PEAK[$key]=$rpk
           GCU_REGION_FREED[$key]=$rfr
           GCU_REGION_ENTERS[$key]=$ren
+          GCU_REGION_COPY_COUNT[$key]=$rcp
+          GCU_REGION_COPY_BYTES[$key]=$rcb
         fi
       fi
       ;;
@@ -1156,12 +1162,14 @@ emit_gc_object() { # name target
 
 emit_region_object() { # name target
   local rkey="$1:$2"
-  printf '{ "alloc_bytes": %s, "live_bytes": %s, "peak_bytes": %s, "freed_bytes": %s, "enters": %s }' \
+  printf '{ "alloc_bytes": %s, "live_bytes": %s, "peak_bytes": %s, "freed_bytes": %s, "enters": %s, "copy_count": %s, "copy_bytes": %s }' \
     "$(json_or_null "${GCU_REGION_ALLOC[$rkey]:-}")" \
     "$(json_or_null "${GCU_REGION_LIVE[$rkey]:-}")" \
     "$(json_or_null "${GCU_REGION_PEAK[$rkey]:-}")" \
     "$(json_or_null "${GCU_REGION_FREED[$rkey]:-}")" \
-    "$(json_or_null "${GCU_REGION_ENTERS[$rkey]:-}")"
+    "$(json_or_null "${GCU_REGION_ENTERS[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_COPY_COUNT[$rkey]:-}")" \
+    "$(json_or_null "${GCU_REGION_COPY_BYTES[$rkey]:-}")"
 }
 
 run_obs_bench() { # name

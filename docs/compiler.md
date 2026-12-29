@@ -118,35 +118,43 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   无作用域路径保持显式 `GcFallback`。带捕获的闭包环境（有参数且自由变量非空的 `IrLam`
   作为值）同样由分配规划标注放置事实：作用域内被立即消费且不逃逸的闭包环境走迭代 region，
   无捕获静态闭包与饱和立即应用的 lambda 不分配环境，逃逸 / 无作用域路径保持显式
-  `GcFallback`。record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
+  `GcFallback`。年轻 `st` 作用域内直接逃逸到直接外层本地作用域的叶无指针不可变构造
+  （运行时字段 kind 均为立即数标量 / 纯枚举）标为 `IrAllocPromoteCopy`：值仍在内层 region
+  构造，边界处经 `st_region_promote` 前向重叠安全复制进外层 region 并更新当前作用域检查点，
+  作用域退出时保留副本；没有外层本地作用域、含指针 / 不确定字段、线性 / owned / 可变句柄 /
+  借用视图或其它逃逸形态保持显式 `GcFallback(escapes-scope)`，不静默复制（过渡项见
+  `TODO.md`）。record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
   （浮点装箱、可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
   由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入作用域放置协议
   前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置列出。规划后校验器
   要求每个已识别分配点（构造子 / record 更新 / 运行时字符串与数组 / 其他运行时原语 / 捕获闭包）
   恰有一个事实、runtime-primitive 事实只能使用显式回退、region 事实引用包围它的作用域、
-  目的地分配只出现在定义体且调用点在作用域内；未分类的分配操作直接校验失败。native 代码生成
+  提升复制事实只能指向直接外层本地作用域且只包叶无指针不可变构造子、目的地分配只出现在定义体
+  且调用点在作用域内；未分类的分配操作直接校验失败。native 代码生成
   只消费放置事实（构造子、record 更新、闭包环境与运行时构造；runtime-primitive 回退保持原
   生成路径），不在 codegen 重新决定分配。`vuna build --alloc-report` 复用同一规划 / 校验结果
   输出确定性分配报告（按定义逐点列出类别、放置、回退原因与派生 `boundary=`，头部给出总点数、
   GC 回退数、不同边界数与 `copy-sites`），不另建 profile / ledger 文件。`boundary=` 只从放置
   事实派生：`scope:N` / `param:N` / `caller`（调用方活跃 region，原目的地分配）/
-  `escape:escapes-scope`（登记的逃逸边界，未来提升复制只允许发生在这里）/ `fallback:<reason>` /
-  `none`；当前规划器不发复制，`copy-sites` 恒 0，门禁锁死。region 生命周期读数走 native 运行时
-  诊断（`gcstart` / `gcend` 行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=`
-  单 fiber 高水位（跨 fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数），由
-  `bench/run.sh --obs` 汇总成 `native.region`；统计只在运行时 `.bss` 计数器上累加，不参与分配
-  决策、不进 codegen，也不计入 GC `live` 或内存预算。零 GC 长期循环夹具在门禁中同时检查夹具
-  路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸边界为 0、稳态 0 GC 分配 / 0 回收，以及
-  `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界；登记逃逸边界夹具（`scoped_escape`）静态
-  要求至少一个 `escape:escapes-scope` 且 `copy-sites=0`，动态要求无副本读数且 region 有界
-  （允许非零 GC 分配：逃逸值当前由 GC 堆兜底）（默认库顶层 CAF 等其他未覆盖路径仍保留显式
-  回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
+  `escape:escapes-scope`（未覆盖逃逸的登记回退边界）/ `promote:scope:N`（提升复制目标外层
+  作用域）/ `fallback:<reason>` / `none`；`copy-sites` 按 `IrAllocPromoteCopy` 放置事实计数，
+  未覆盖逃逸仍为显式回退。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
+  行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=` 单 fiber 高水位（跨
+  fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数、`rcopy=` / `rcopyb=`
+  提升复制累计次数 / 负载字节），由 `bench/run.sh --obs` 汇总成 `native.region`；统计只在
+  运行时 `.bss` 计数器上累加，不参与分配决策、不进 codegen，也不计入 GC `live` 或内存预算。
+  零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸
+  边界为 0、稳态 0 GC 分配 / 0 回收，以及 `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界、
+  `rcopy=0` / `rcopyb=0`；提升复制夹具（`scoped_escape`）静态要求恰一个 `promote:scope:N`
+  边界、`copy-sites=1` 且无 `GcFallback`，动态要求 `rcopy` / `rcopyb` 与 sidecar
+  `region_copy_count` / `region_copy_bytes` 一致、稳态 0 GC 且 region 有界（默认库顶层 CAF
+  等其他未覆盖路径仍保留显式回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
   最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
   作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
   下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
   身份，当前尚无分配侧生产者，见 `TODO.md`）。函数级 region / 分配摘要是一个结构化签名：
   region 参数个数、结果分配目的地与结果 home region、参数值共享（`paramSharing`）与参数 region
-  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region 以及分配类别；其中 region
+  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region 以及分配类别（含 promote-copy）；其中 region
   参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
   `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），捕获 region 由
   闭包捕获的运行时形参经该签名派生。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口

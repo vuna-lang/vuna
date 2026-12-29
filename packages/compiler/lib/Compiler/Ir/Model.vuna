@@ -261,10 +261,15 @@ export data IrAllocPlace(..) : Type where
   --   即目的地分配：只允许出现在所有调用点都在作用域内且结果不逃出该作用域的
   --   模块内被调函数里。
   IrAllocRegion : IrRegionRef -> IrAllocPlace
+  -- | 年轻作用域逃逸到直接外层本地作用域的 leaf 无指针不可变纯值：值先在年轻
+  --   作用域构造，随后经前向重叠安全复制提升到目标外层 region，并计入复制边界。
+  --   目标必须是当前作用域的直接外层本地作用域；没有外层作用域时仍写显式回退。
+  IrAllocPromoteCopy : IrRegionRef -> IrAllocPlace
   IrAllocGcFallback : IrAllocFallbackReason -> IrAllocPlace
 
 export irAllocPlaceIsRegion : IrAllocPlace -> Bool
 irAllocPlaceIsRegion (IrAllocRegion _) = True
+irAllocPlaceIsRegion (IrAllocPromoteCopy _) = True
 irAllocPlaceIsRegion _ = False
 
 -- ---------------------------------------------------------------
@@ -274,7 +279,7 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 7
+allocSummaryVersion = 8
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
 -- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
@@ -377,6 +382,8 @@ export data IrAllocClass(..) : Type where
   IrAllocClassBorrowMaterialize : IrAllocClass
   -- | 其他会触发运行时分配的原语（浮点装箱、宿主结果、效应句柄等）。
   IrAllocClassRuntimePrimitive : IrAllocClass
+  -- | 年轻 region 逃逸到老 region 的登记提升复制（leaf 无指针不可变纯值）。
+  IrAllocClassPromoteCopy : IrAllocClass
 
 export record IrAllocFunctionSummary(..) where
   iafsName : String

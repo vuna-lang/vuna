@@ -1,9 +1,11 @@
 import Base
 import Base.Effect.St
 
--- 登记逃逸边界：每轮一个构造在作用域内、值本身带出作用域（`gc-fallback(escapes-scope)`，
--- 当前解析为 GC 堆分配、不复制），另一个构造只在作用域内做标量投影消费（落迭代 region）。
--- 用来观察：逃逸边界已登记且副本读数恒 0，region 峰值有界、退出时保留归零、复位有释放。
+-- 登记跨 region 提升复制：每轮外层作用域内，内层 `withSTPure` 返回的 leaf 无指针
+-- 不可变 record 逃逸到外层作用域，经 `IrAllocPromoteCopy` / `st_region_promote`
+-- 复制进外层 region（每次 1 次、负载 16 字节）；同层另一个构造与内层构造都在各自
+-- 作用域内消费。外层作用域每轮退出复位，用来观察：复制只发生在登记边界、次数 /
+-- 字节可统计且不随循环累积，region 峰值有界、退出时保留归零、复位有释放。
 
 record Pair where
   a : Int
@@ -18,12 +20,12 @@ step n acc =
     acc
   else
     let
-      escaped = withSTPure (\_ => Pair { a = n, b = n + 1 })
       k = withSTPure (\_ =>
         let
+          escaped = withSTPure (\_ => Pair { a = n, b = n + 1 })
           q = Pair { a = n, b = n + 2 }
-        in q.a)
-    in step (n - 1) (acc + consumePair escaped + k)
+        in consumePair escaped + q.a)
+    in step (n - 1) (acc + k)
 
 main : Int
 main = step 10000 0

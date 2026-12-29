@@ -722,36 +722,46 @@ checkAllocExpr decls regArity scopes fuel ir =
   else
     case ir of
       IrAllocPlaced place inner =>
-        case inner of
-          IrCtor@{ family, ctor, args, .. } =>
-            if not (Alloc.irCtorAllocatesIn decls family ctor) then
-              icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
-            else
-              Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) args)
-          IrRecUpd@{ family = fam, base = base, fields = fields, .. } =>
-            case Family.irDeclOfIndex fam decls of
-              Just (IrRecordDecl@{ .. }) =>
-                let
-                  children = base :: map secondOf fields
-                in Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) children)
-              _ => icInternal "allocation fact wraps a record update for a non-record family `${fam}`"
-          IrLam bs _ body =>
-            if not (Alloc.irLamAllocatesEnv bs body) then
-              icInternal "allocation fact wraps a non-allocating lambda"
-            else
-              Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocExpr decls regArity [] (fuel - 1) body)
+        case place of
+          IrAllocPromoteCopy _ =>
+            case inner of
+              IrCtor@{ family, ctor, tys, args } =>
+                if not (Alloc.irCtorPromoteEligibleIn decls family ctor tys args) then
+                  icInternal "promotion copy allocation must wrap a leaf pointer-free immutable constructor"
+                else
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) args)
+              _ => icInternal "promotion copy allocation must wrap a constructor"
           _ =>
-            if Alloc.irRuntimePrimitiveAllocOp inner then
-              case place of
-                IrAllocGcFallback IrGcRuntimePrimitive =>
-                  checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner)
-                _ => icInternal "runtime primitive allocation must use explicit runtime-primitive GC fallback"
-            else if Alloc.irScopedRuntimeAllocOp inner then
-              case place of
-                IrAllocStack => icInternal "runtime allocation cannot use stack placement"
-                _ => Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
-            else
-              icInternal "allocation fact does not wrap an allocating operation"
+            case inner of
+              IrCtor@{ family, ctor, args, .. } =>
+                if not (Alloc.irCtorAllocatesIn decls family ctor) then
+                  icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
+                else
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) args)
+              IrRecUpd@{ family = fam, base = base, fields = fields, .. } =>
+                case Family.irDeclOfIndex fam decls of
+                  Just (IrRecordDecl@{ .. }) =>
+                    let
+                      children = base :: map secondOf fields
+                    in Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) children)
+                  _ => icInternal "allocation fact wraps a record update for a non-record family `${fam}`"
+              IrLam bs _ body =>
+                if not (Alloc.irLamAllocatesEnv bs body) then
+                  icInternal "allocation fact wraps a non-allocating lambda"
+                else
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocExpr decls regArity [] (fuel - 1) body)
+              _ =>
+                if Alloc.irRuntimePrimitiveAllocOp inner then
+                  case place of
+                    IrAllocGcFallback IrGcRuntimePrimitive =>
+                      checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner)
+                    _ => icInternal "runtime primitive allocation must use explicit runtime-primitive GC fallback"
+                else if Alloc.irScopedRuntimeAllocOp inner then
+                  case place of
+                    IrAllocStack => icInternal "runtime allocation cannot use stack placement"
+                    _ => Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
+                else
+                  icInternal "allocation fact does not wrap an allocating operation"
       IrCtor@{ family, ctor, args, .. } =>
         if Alloc.irCtorAllocatesIn decls family ctor then
           icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
@@ -826,6 +836,15 @@ checkPlace regArity scopes place =
       case scopes of
         [] => OkC 0
         _ => icInternal "caller region allocation fact must not appear inside a local scope"
+    IrAllocPromoteCopy (IrRegionLocal outer) =>
+      case scopes of
+        inner :: parent :: _ =>
+          if inner /= parent && outer == parent then
+            OkC 0
+          else
+            icInternal "promotion copy allocation fact must target the immediate outer local scope"
+        _ => icInternal "promotion copy allocation fact requires an enclosing local scope"
+    IrAllocPromoteCopy _ => icInternal "promotion copy allocation fact must target a local scope"
     IrAllocGcFallback _ => OkC 0
 
 -- ---------------------------------------------------------------
