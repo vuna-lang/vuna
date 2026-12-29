@@ -1258,7 +1258,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
           cleanNames = NameSet.fromFoldable (map euNameOf clean)
           -- 完整性判据 = 本次检查目标覆盖的本包模块。
           required = requiredOwnOf ctx target (map moduleNameOf checked.checkedModules) own
-        in case elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) checked.checkedSplitMeta of
+        in case obsCheck "vuna.iface.package" (\_ => elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) checked.checkedSplitMeta) of
             ErrC e =>
               let
                   _ = log! "debug" "iface-reject=compute iface-skip ${diagText e}"

@@ -5,6 +5,7 @@ import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Capabilities
 import Compiler.Common.Diagnostic
+import Compiler.Common.CompilerObs
 import Compiler.Common.ErrorCatalog.Codegen
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
@@ -58,7 +59,7 @@ targetInput ctx entry =
           entryMain = fromMaybe "" program.dtProgEntryMain
           lang = program.dtProgLang
           owners = lowerOwnersOf checked.checkedSplitMeta program
-          lowered = lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals owners
+          lowered = obsSpanEff "vuna.lower" "vuna.phase" (\_ => lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals owners)
         in case lowered of
             ErrC e => (ErrC e)
             OkC loweredProgram =>
@@ -78,7 +79,7 @@ targetInput ctx entry =
                 requiredNames =
                   map irDefName
                     (filter (\d => NameSet.member (irDefUnit d) foreignModules) loweredDefs)
-              in OkC (TargetInput lang ctx entry (Evidence.evidenceProgram lang loweredProgram) summaryList requiredNames)
+              in OkC (TargetInput lang ctx entry (obsPure "vuna.evidence" (\_ => Evidence.evidenceProgram lang loweredProgram)) summaryList requiredNames)
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
 export compileBackend : PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))

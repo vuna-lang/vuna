@@ -32,6 +32,7 @@ import Compiler.Core.Canonical
 import Compiler.Elab.Canonical
 import Compiler.Elab.Meta
 import Compiler.Common.Check
+import Compiler.Common.CompilerObs
 import Compiler.Common.Hash
 import Compiler.Common.Store
 import qualified Compiler.Common.NameIndex as NameIndex
@@ -726,19 +727,20 @@ summaryIrProgramOf prog meta =
 
 allocSummaryMapOfProgram : DtProgram -> SplitMeta -> List String -> Check (List (String, IrAllocModuleSummary))
 allocSummaryMapOfProgram prog meta moduleNames =
-  Compiler.Common.Check.bind
-    (summaryIrProgramOf prog meta)
-    (\irprog =>
-      let
-        unit = irprog.irProgUnit
-        decls = unit.irUnitTyDecls
-        defs = concatMap irGroupDefs unit.irUnitGroups
-      in OkC
-        (map
-          (\modName =>
-            let modDefs = filter (\d => irDefUnit d == modName) defs in
-            (modName, Alloc.allocModuleSummary decls modDefs))
-          moduleNames))
+  obsCheck "vuna.iface.alloc-summary" (\_ =>
+    Compiler.Common.Check.bind
+      (summaryIrProgramOf prog meta)
+      (\irprog =>
+        let
+          unit = irprog.irProgUnit
+          decls = unit.irUnitTyDecls
+          defs = concatMap irGroupDefs unit.irUnitGroups
+        in OkC
+          (map
+            (\modName =>
+              let modDefs = filter (\d => irDefUnit d == modName) defs in
+              (modName, Alloc.allocModuleSummary decls modDefs))
+            moduleNames)))
 
 allocSummaryOfList : List (String, IrAllocModuleSummary) -> String -> IrAllocModuleSummary
 allocSummaryOfList [] _ = IrAllocModuleSummary allocSummaryVersion []
