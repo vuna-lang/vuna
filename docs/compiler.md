@@ -285,3 +285,5 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 不同变体不互相覆盖）。`build` 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装
 分发的 prelude 包源码在运行时加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有
 DT 一条路径。`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
+入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
+wrapper 构建时的其它测试模块）一起解码进内存。

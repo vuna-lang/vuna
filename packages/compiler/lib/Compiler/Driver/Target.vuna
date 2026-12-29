@@ -188,12 +188,39 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
+-- | 程序 IR 里实际出现的模块 key 集合（native 缓存只需读这些模块）。
+nativeProgramModuleSet : IrProgram -> NameSet.NameSet
+nativeProgramModuleSet program =
+  let
+    defs = concatMap irGroupDefs program.irProgUnit.irUnitGroups
+    keys = map nativeDefUnitKey defs
+  in NameSet.fromFoldable keys
+
+nativeDefUnitKey : IrDef -> String
+nativeDefUnitKey d =
+  let u = irDefUnit d
+  in if u == "" then "Main" else u
+
+closureModNameTarget : ClosureMod -> String
+closureModNameTarget m = m.cmName
+
+-- | 只读当前程序涉及的模块 native 缓存；整包闭包里未参与本次构建的模块不读。
+readProgramNativeCachesEff : PackageContext -> IrProgram ->{fs, env, EffProcess.process} (List ClosureMod, List (String, NativeUnitCache))
+readProgramNativeCachesEff ctx program =
+  let
+    allMods = ifaceModsWithoutClockEff ctx
+    needed = nativeProgramModuleSet program
+    wanted = filter (\m => NameSet.member (closureModNameTarget m) needed) allMods
+    cached = readNativeCachesEff ctx wanted
+  in (allMods, cached)
+
 emitNativeProgram : LangNames -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 emitNativeProgram lang ctx program summaries required printResult outDir debug =
   let
     identity = cacheTagEff ()
-    mods = ifaceModsWithoutClockEff ctx
-    cached = readNativeCachesEff ctx mods
+    cachePair = readProgramNativeCachesEff ctx program
+    mods = firstOf cachePair
+    cached = secondOf cachePair
     fullChecks = False
     dbgText = if debug then "1" else "0"
     salt = "${identity}|debug=${dbgText}"
