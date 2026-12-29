@@ -43,10 +43,15 @@
   `Native.Layout.escapeField` / `Native.Model.escapeSlot` 用于手写运行时模板、ABI 页探测、
   prologue 清洞、GC 根扫描、日志 / 观测模板、Module 桥接与 `Select` / `Regs` / `Live` 派生标签；
   这些位置尚未全部改为结构化布局或命名工厂。`LocalLabel` 保留逃逸站点，`RawSlotRef` 保留
-  站点；`Native.Verify` 覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。移除条件：为运行时模板 / 桥接
-  固定偏移与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用；验收：
-  `stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs` 的
-  `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）
+  站点；`Native.Verify` 覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。`#1817` 已把整数 / 位运算函数族
+  迁到 `Native.Builder` 的 `RtFn` / `CallSig` 签名表（`add` / `sub` / `mul` / `bit_and` / `bit_or`
+  / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / 6 个整数比较 / `nat_to_int`），删除该族旧裸
+  `List Instr` 构造入口；剩余族按 Nat 算术与除法（含 trap 调用）、字符串与字节拷贝、分配与慢
+  路径、浮点 / Select 序列、fiber / 续延、GC 相关路径分批迁移，未迁移模板继续用显式
+  `emitUnchecked` / `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
+  与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用，且全部运行时函数族完成签名表
+  迁移；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs`
+  的 `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）
 - `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引
   在运行时擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做
   `defRegionSig.drsArity` 范围校验与 `IrRegionCaller` 形态统一（摘要的 region 参数 / 结果 home

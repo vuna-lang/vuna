@@ -1,0 +1,145 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Render as Render
+import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
+import Compiler.Target.Native.Verify as Verify
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+renderWith : List Model.Instr -> String
+renderWith body =
+  let
+    lines = Render.renderFunc (Model.NativeFunc (Symbol.exactCodeSym "probe") Model.frameSizeZero body ["probe"])
+  in join "\n" lines
+
+checkIsTrue : Builder.Check -> Bool
+checkIsTrue Builder.CheckTrue = True
+checkIsTrue Builder.CheckFalse = False
+
+allOk : List a -> (a -> Bool) -> Bool
+allOk [] _ = True
+allOk (x :: rest) p = p x && allOk rest p
+
+findFunc : String -> List Model.NativeFunc -> Maybe Model.NativeFunc
+findFunc _ [] = Nothing
+findFunc label (f :: rest) = if Model.codeSymText f.nfLabel == label then Just f else findFunc label rest
+
+existsRuntime : String -> Bool
+existsRuntime label =
+  case findFunc label Runtime.nativeRtFuncs of
+    Nothing => False
+    Just _ => True
+
+runtimeVerifyOk : String -> Bool
+runtimeVerifyOk label =
+  case findFunc label Runtime.nativeRtFuncs of
+    Nothing => False
+    Just f => length (Verify.verifyFunc f) == 0
+
+justKind : Builder.ValKind -> Maybe Builder.ValKind -> Bool
+justKind k (Just x) = x == k
+justKind _ Nothing = False
+
+migratedRtFns : List Builder.RtFn
+migratedRtFns =
+  [
+    Builder.RtAdd,
+    Builder.RtSub,
+    Builder.RtMul,
+    Builder.RtBitAnd,
+    Builder.RtBitOr,
+    Builder.RtBitXor,
+    Builder.RtBitNot,
+    Builder.RtBitShl,
+    Builder.RtBitShr,
+    Builder.RtEqInt,
+    Builder.RtNeqInt,
+    Builder.RtLtInt,
+    Builder.RtLeInt,
+    Builder.RtGtInt,
+    Builder.RtGeInt,
+    Builder.RtNatToInt
+  ]
+
+rtFnAligned : Builder.RtFn -> Bool
+rtFnAligned fn =
+  existsRuntime (Model.codeSymText (Builder.rtFnSym fn))
+    && runtimeVerifyOk (Model.codeSymText (Builder.rtFnSym fn))
+
+rtFnLeafFact : Builder.RtFn -> Bool
+rtFnLeafFact fn =
+  not (Builder.calleeMayAlloc (Builder.rtFnMeta fn))
+    && not (Builder.calleeMaySlow (Builder.rtFnMeta fn))
+
+callEnv : Builder.Env
+callEnv =
+  Builder.setReg Model.Rbx Builder.KInt
+    (Builder.setReg Model.Rsi Builder.KInt
+      (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))
+
+wrongArgEnv : Builder.Env
+wrongArgEnv =
+  Builder.setReg Model.Rsi Builder.KBool
+    (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv)
+
+unalignedEnv : Builder.Env
+unalignedEnv =
+  Builder.setStackState (Builder.pushStack Builder.KInt (Builder.stackOf callEnv)) callEnv
+
+calledEnv : Builder.Env
+calledEnv = Builder.applyCall (Builder.rtFnMeta Builder.RtAdd) callEnv
+
+signedCallSeq : List Model.Instr
+signedCallSeq =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.callSigned p1 Builder.RtAdd Builder.isOk
+      p3 = Builder.movReg p2 Model.Rcx Model.Rax Builder.isOk
+    in p3)
+
+signedCallWant : List Model.Instr
+signedCallWant =
+  [
+    Model.ICall (Builder.rtFnSym Builder.RtAdd),
+    Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))
+  ]
+
+signedCallState :
+  Builder.Plan
+    Builder.initialEnv
+    (Builder.applyCall (Builder.rtFnMeta Builder.RtAdd) callEnv)
+    Unit
+signedCallState =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Model.Rbx Builder.KInt
+    p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+    p2 = Builder.assumeReg p1 Model.Rdi Builder.KInt
+  in Builder.callSigned p2 Builder.RtAdd Builder.isOk
+
+-- | @name native-runtime-signatures
+export case_native_runtime_signatures : () ->{TEnv.testenv} Unit
+case_native_runtime_signatures () =
+  let
+    _ = checkCase "table-runtime" (allOk migratedRtFns rtFnAligned) "each RtFn maps to a defined runtime function that passes Verify"
+    _ = checkCase "table-leaf" (allOk migratedRtFns rtFnLeafFact) "migrated int/bit signatures are leaf (no alloc/slow)"
+    _ = checkCase "sig-binary" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtAdd)) == 2 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtAdd))) "binary int signature has two int params and Int result"
+    _ = checkCase "sig-unary" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtNatToInt)) == 1 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtNatToInt))) "nat_to_int signature has one int param and Int result"
+    _ = checkCase "sig-compare" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtEqInt)) == 2 && justKind Builder.KBool (Builder.calleeResult (Builder.rtFnMeta Builder.RtEqInt))) "int compare signature returns Bool"
+    _ = checkCase "guard-ok" (checkIsTrue (Builder.callSignedGuard Builder.RtAdd callEnv)) "signed call guard accepts aligned matching args"
+    _ = checkCase "guard-arg-kind" (not (checkIsTrue (Builder.callSignedGuard Builder.RtAdd wrongArgEnv))) "signed call guard rejects wrong argument kind"
+    _ = checkCase "guard-unregistered" (not (checkIsTrue (Builder.callSignedGuard (Builder.RtUnregistered (Symbol.exactCodeSym "rt_unknown")) callEnv))) "signed call guard rejects unregistered runtime symbol"
+    _ = checkCase "guard-unaligned" (not (checkIsTrue (Builder.callSignedGuard Builder.RtAdd unalignedEnv))) "signed call guard rejects unaligned stack"
+    _ = checkCase "call-clobber" (Builder.regKindOf Model.Rsi calledEnv == Builder.KClobbered && Builder.regKindOf Model.Rdi calledEnv == Builder.KClobbered) "signed call clobbers caller-saved args"
+    _ = checkCase "call-result" (Builder.regKindOf Model.Rax calledEnv == Builder.KInt && Builder.regKindOf Model.Rbx calledEnv == Builder.KInt) "signed call writes result and preserves callee-saved"
+    _ = checkCase "call-seq" (renderWith signedCallSeq == renderWith signedCallWant) "callSigned emits ICall with the signature symbol and result remains readable"
+    _ = checkCase "typed-state" (length (Builder.erase signedCallState) == 1) "callSigned plan type locks the post-call Env"
+  in MkUnit

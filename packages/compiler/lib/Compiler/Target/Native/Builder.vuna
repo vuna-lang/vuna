@@ -11,7 +11,10 @@
 --
 -- 状态事实与现有 `Model` / `Abi` 同源：call 的默认 clobber 集合直接取
 -- `Model.nativeCallerSavedRegs`；寄存器 / 槽值种类、flags 有效位、栈对齐与深度
--- 由本模块的索引状态 `Env` 显式携带。状态索引用可结构归约的小数据类型与
+-- 由本模块的索引状态 `Env` 显式携带。运行时调用签名表用闭合 `RtFn` 枚举 +
+-- `CallSig`（参数值种类、返回值种类、clobber、mayAlloc / maySlow），`callSigned`
+-- 在构造期要求签名已登记、栈 16 对齐且参数寄存器种类匹配；`call` 保留显式
+-- `CalleeMeta` 入口给外部目标 / 未迁移路径。状态索引用可结构归约的小数据类型与
 -- `Nat` 编码（不用 `Int` / `String`），谓词返回闭合 `Check` 并由 `So CheckTrue`
 -- 提供唯一证明 `isOk`（`CheckFalse` 无构造子，非法组合构造不出证明）。
 --
@@ -31,12 +34,13 @@
 -- 栈对齐深度 / call clobber）。callee-saved 保存配对仍由 `Obligation` / 后续
 -- 作用域句柄议题收口；`ScopeToken` 可在后续整合为 builder 的线性义务外壳。
 --
--- 边界：只 import Base、`Base.Data.List`、`Base.Effect.St` 与 `Native.{Layout,Model,Symbol}`；
+-- 边界：只 import Base、`Base.Data.List`、`Base.Effect.St` 与 `Native.{Abi,Layout,Model,Symbol}`；
 -- 不 import Runtime / Module / Verify / Obligation。
 
 import Base
 import Base.Data.List as List
 import Base.Effect.St
+import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.Layout
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Symbol as Sym
@@ -273,6 +277,128 @@ clobberIn CallClobbersCallerSaved rk = setManyRegs nativeCallerSavedRegs KClobbe
 clobberIn (CallClobbersRegs rs) rk = setManyRegs rs KClobbered rk
 
 -- ---------------------------------------------------------------
+-- 运行时调用签名表（闭合枚举 + 元数据）
+-- ---------------------------------------------------------------
+-- | 运行时调用签名：参数值种类（按 `Abi.nativeArgRegs` 顺序绑定到 rdi/rsi/...）、
+--   返回值种类、clobber 集合、是否可能分配 / 进入慢路径。签名不推导 GC 根集合。
+export data CallSig : Type where
+  MkCallSig : @{ mayAlloc : Bool, maySlow : Bool, result : Maybe ValKind, clobber : CallClobber, params : List ValKind } -> CallSig
+
+-- | 已登记签名的运行时符号（闭合枚举）；`RtUnregistered` 是显式未登记逃逸值，
+--   `callSigned` 的守卫在构造期拒绝它。名字文本只在 `rtFnName` 的单点映射里出现。
+export data RtFn(..) : Type where
+  RtAdd : RtFn
+  RtSub : RtFn
+  RtMul : RtFn
+  RtBitAnd : RtFn
+  RtBitOr : RtFn
+  RtBitXor : RtFn
+  RtBitNot : RtFn
+  RtBitShl : RtFn
+  RtBitShr : RtFn
+  RtEqInt : RtFn
+  RtNeqInt : RtFn
+  RtLtInt : RtFn
+  RtLeInt : RtFn
+  RtGtInt : RtFn
+  RtGeInt : RtFn
+  RtNatToInt : RtFn
+  RtUnregistered : Sym.CodeSym -> RtFn
+
+-- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
+export rtFnName : RtFn -> String
+rtFnName RtAdd = "add"
+rtFnName RtSub = "sub"
+rtFnName RtMul = "mul"
+rtFnName RtBitAnd = "bit_and"
+rtFnName RtBitOr = "bit_or"
+rtFnName RtBitXor = "bit_xor"
+rtFnName RtBitNot = "bit_not"
+rtFnName RtBitShl = "bit_shl"
+rtFnName RtBitShr = "bit_shr"
+rtFnName RtEqInt = "eq_int"
+rtFnName RtNeqInt = "neq_int"
+rtFnName RtLtInt = "lt_int"
+rtFnName RtLeInt = "le_int"
+rtFnName RtGtInt = "gt_int"
+rtFnName RtGeInt = "ge_int"
+rtFnName RtNatToInt = "nat_to_int"
+rtFnName (RtUnregistered sym) = Sym.codeSymText sym
+
+-- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
+export rtFnSym : RtFn -> Sym.CodeSym
+rtFnSym (RtUnregistered sym) = sym
+rtFnSym fn = Sym.rtCodeSym (rtFnName fn)
+
+-- | 是否已登记签名（构造期守卫用；`RtUnregistered` 得到 `CheckFalse`）。
+export rtFnRegistered : RtFn -> Check
+rtFnRegistered (RtUnregistered _) = CheckFalse
+rtFnRegistered _ = CheckTrue
+
+emptyCallSig : CallSig
+emptyCallSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, result = Nothing, clobber = CallClobbersCallerSaved, params = [] }
+
+intBinarySig : CallSig
+intBinarySig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
+
+intUnarySig : CallSig
+intUnarySig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
+
+intCompareSig : CallSig
+intCompareSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
+
+-- | 运行时符号 -> 调用签名（按 `RtFn` 穷尽匹配；未登记签名显式落到空签名并拒绝）。
+export rtFnSig : RtFn -> CallSig
+rtFnSig RtAdd = intBinarySig
+rtFnSig RtSub = intBinarySig
+rtFnSig RtMul = intBinarySig
+rtFnSig RtBitAnd = intBinarySig
+rtFnSig RtBitOr = intBinarySig
+rtFnSig RtBitXor = intBinarySig
+rtFnSig RtBitNot = intUnarySig
+rtFnSig RtBitShl = intBinarySig
+rtFnSig RtBitShr = intBinarySig
+rtFnSig RtEqInt = intCompareSig
+rtFnSig RtNeqInt = intCompareSig
+rtFnSig RtLtInt = intCompareSig
+rtFnSig RtLeInt = intCompareSig
+rtFnSig RtGtInt = intCompareSig
+rtFnSig RtGeInt = intCompareSig
+rtFnSig RtNatToInt = intUnarySig
+rtFnSig (RtUnregistered _) = emptyCallSig
+
+export signatureParams : CallSig -> List ValKind
+signatureParams (MkCallSig@{ params = ps, .. }) = ps
+
+-- | 签名 -> 既有 `CalleeMeta`（状态转移唯一来源仍是 `applyCall`）。
+export callSigMeta : CallSig -> CalleeMeta
+callSigMeta (MkCallSig@{ mayAlloc = a, maySlow = s, result = r, clobber = c, .. }) =
+  MkCalleeMeta@{ mayAlloc = a, maySlow = s, result = r, clobber = c }
+
+export rtFnMeta : RtFn -> CalleeMeta
+rtFnMeta fn = callSigMeta (rtFnSig fn)
+
+-- | 调用点参数寄存器（按 `Abi.nativeArgRegs` 顺序）与签名参数种类逐一匹配。
+paramsMatchGo : List Reg -> List ValKind -> Env -> Check
+paramsMatchGo _ [] _ = CheckTrue
+paramsMatchGo (r :: rest) (k :: ks) e =
+  andCheck (sameValKind (regKindOf r e) k) (paramsMatchGo rest ks e)
+paramsMatchGo _ _ _ = CheckFalse
+
+-- | 签名调用的构造期守卫：已登记签名 + 栈 16 字节对齐 + 参数种类匹配。
+export callSignedGuard : RtFn -> Env -> Check
+callSignedGuard fn e =
+  andCheck
+    (rtFnRegistered fn)
+    (andCheck
+      (stackAligned16 (stackOf e))
+      (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e))
+
+-- ---------------------------------------------------------------
 -- Env 的读写与状态转移（类型级函数；同样可在值层直接检查）
 -- ---------------------------------------------------------------
 -- | 控制/存储内核状态（flags、栈、槽），与寄存器映射分开以便寄存器更新不重建它。
@@ -476,6 +602,10 @@ movReg p dst src _ = emitStep (IOp (IMov (OpReg dst) (OpReg src))) p
 export cmpRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpRegs p r1 r2 _ = emitStep (IOp (ICmp (OpReg r1) (OpReg r2))) p
 
+-- | `cmp r, imm`：源可读，设置 flags 有效。
+export cmpRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (n : Int) -> So (isReadable (regKindOf r e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+cmpRegImm p r n _ = emitStep (IOp (ICmp (OpReg r) (OpImm n))) p
+
 -- | `test r1, r2`：两源可读，设置 flags 有效。
 export testRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
 testRegs p r1 r2 _ = emitStep (IOp (ITest r1 r2)) p
@@ -484,6 +614,10 @@ testRegs p r1 r2 _ = emitStep (IOp (ITest r1 r2)) p
 --   `Model.aluOpSetsFlags` 更新。
 export aluRaxImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (n : Int) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
 aluRaxImm p op n _ = emitStep (IOp (IBin op (OpImm n))) p
+
+-- | `alu rax, reg`：读 rax 与源（都必须可读），结果写回 rax 为 `KInt`，flags 按事实更新。
+export aluRaxReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+aluRaxReg p op src _ = emitStep (IOp (IBin op (OpReg src))) p
 
 -- | `alu dst, imm`：读 dst（必须可读），写 dst 为 `KInt`，flags 按事实更新。
 export aluRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (n : Int) -> So (isReadable (regKindOf dst e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
@@ -535,14 +669,32 @@ jcc p cc l _ = emitStep (IOp (IJcc cc l)) p
 export setcc : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> So (flagsAreValid (flagsOf e1)) -> Plan e0 (setReg dst KBool e1) a
 setcc p cc dst _ = emitStep (IOp (ISetcc cc dst)) p
 
+-- | `movzx rax, al`：把 `setcc` 的低字节物化为 0/1，写 rax 为 `KBool`。
+export movzxAl : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (setReg Rax KBool e1) a
+movzxAl p = emitStep (IOp IMovzxAl) p
+
 -- | `cmovcc dst, src`：flags 有效且源可读；目标继承源值种类。
 export cmov : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> (src : Reg) -> So (andCheck (flagsAreValid (flagsOf e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
 cmov p cc dst src _ = emitStep (IOp (ICmov cc dst (RmReg src))) p
 
 -- | `call sym`：栈必须 16 字节对齐；按显式 callee 元数据把 clobber 寄存器置为
 --   `KClobbered`（默认取 `Model.nativeCallerSavedRegs`），返回值覆盖 `Rax`，flags 失效。
+--   显式元数据入口保留给非运行时目标与尚未登记的逃逸路径；运行时符号优先用 `callSigned`。
 export call : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.CodeSym) -> (meta : CalleeMeta) -> So (stackAligned16 (stackOf e1)) -> Plan e0 (applyCall meta e1) a
 call p sym meta _ = emitStep (ICall sym) p
+
+-- | 带签名运行时调用：从闭合 `RtFn` 表取符号、参数种类、返回值、clobber 与分配事实，
+--   构造期守卫要求签名已登记、栈 16 对齐且参数寄存器值种类匹配；状态转移复用 `applyCall`。
+export callSigned :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn)
+  -> So (callSignedGuard fn e1)
+  -> Plan e0 (applyCall (rtFnMeta fn) e1) a
+callSigned p fn _ = emitStep (ICall (rtFnSym fn)) p
+
+-- | `ret`：结束当前路径并进入保守 havoc 状态（无后继流；调用方后续只能经标签进入新块）。
+export ret : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (havocEnv e1) a
+ret p = emitStep (IOp IRet) p
 
 -- | 显式逃逸口：发射任意单条现有 `Instr`，随后进入保守 havoc 状态（所有寄存器/槽
 --   不可读、flags 失效、栈未知）。产物仍由 `Verify` 检查。

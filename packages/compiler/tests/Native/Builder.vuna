@@ -262,14 +262,66 @@ case_native_builder_migration () =
           Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_pow2_done")),
           Model.IOp Model.IRet
         ]
+    oldAdd : Model.NativeFunc
+    oldAdd = Abi.rtFunc "add" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)), Model.IOp (Model.IBin Model.AluAdd (Model.OpReg Model.Rsi))]
+    oldBitAnd : Model.NativeFunc
+    oldBitAnd = Abi.rtFunc "bit_and" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)), Model.IOp (Model.IBin Model.AluAnd (Model.OpReg Model.Rsi))]
+    oldIntEq : Model.NativeFunc
+    oldIntEq = Abi.rtFunc "eq_int" 0 [Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpReg Model.Rsi)), Model.IOp (Model.ISetcc Model.CondE Model.Rax), Model.IOp Model.IMovzxAl]
+    oldBitShl : Model.NativeFunc
+    oldBitShl =
+      Abi.rtFunc
+        "bit_shl"
+        0
+        [
+          Model.IOp (Model.ITest Model.Rsi Model.Rsi),
+          Model.IOp (Model.IJcc Model.CondS (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shl_zero")),
+          Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpImm 64)),
+          Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shl_zero")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rsi)),
+          Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpReg Model.Rcx)),
+          Model.IOp Model.IRet,
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shl_zero")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)),
+          Model.IOp Model.IRet
+        ]
+    oldBitShr : Model.NativeFunc
+    oldBitShr =
+      Abi.rtFunc
+        "bit_shr"
+        0
+        [
+          Model.IOp (Model.ITest Model.Rsi Model.Rsi),
+          Model.IOp (Model.IJcc Model.CondS (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shr_zero")),
+          Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpImm 64)),
+          Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shr_zero")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rsi)),
+          Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpReg Model.Rcx)),
+          Model.IOp Model.IRet,
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_bit_shr_zero")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)),
+          Model.IOp Model.IRet
+        ]
     _ = checkCase "bit-not-eq" (runtimeMatches "bit_not" oldBitNot) "migrated bit_not keeps identical rendered Instr"
     _ = checkCase "nat-to-int-eq" (runtimeMatches "nat_to_int" oldNatToInt) "migrated nat_to_int keeps identical rendered Instr"
     _ = checkCase "str-length-eq" (runtimeMatches "str_length" oldStrLength) "migrated str_length keeps identical rendered Instr"
     _ = checkCase "pow2-eq" (runtimeMatches "pow2_ceil" oldPow2) "migrated pow2_ceil keeps identical rendered Instr"
+    _ = checkCase "int-add-eq" (runtimeMatches "add" oldAdd) "migrated intBinary add keeps identical rendered Instr"
+    _ = checkCase "int-bit-and-eq" (runtimeMatches "bit_and" oldBitAnd) "migrated intBinary bit_and keeps identical rendered Instr"
+    _ = checkCase "int-eq-eq" (runtimeMatches "eq_int" oldIntEq) "migrated intCompareFor eq_int keeps identical rendered Instr"
+    _ = checkCase "bit-shl-eq" (runtimeMatches "bit_shl" oldBitShl) "migrated bit_shl keeps identical rendered Instr"
+    _ = checkCase "bit-shr-eq" (runtimeMatches "bit_shr" oldBitShr) "migrated bit_shr keeps identical rendered Instr"
     _ = checkCase "bit-not-verify" (runtimeVerifyOk "bit_not") "migrated bit_not passes Verify"
     _ = checkCase "nat-to-int-verify" (runtimeVerifyOk "nat_to_int") "migrated nat_to_int passes Verify"
     _ = checkCase "str-length-verify" (runtimeVerifyOk "str_length") "migrated str_length passes Verify"
     _ = checkCase "pow2-verify" (runtimeVerifyOk "pow2_ceil") "migrated pow2_ceil passes Verify"
+    _ = checkCase "int-add-verify" (runtimeVerifyOk "add") "migrated add passes Verify"
+    _ = checkCase "int-bit-and-verify" (runtimeVerifyOk "bit_and") "migrated bit_and passes Verify"
+    _ = checkCase "int-eq-verify" (runtimeVerifyOk "eq_int") "migrated eq_int passes Verify"
+    _ = checkCase "bit-shl-verify" (runtimeVerifyOk "bit_shl") "migrated bit_shl passes Verify"
+    _ = checkCase "bit-shr-verify" (runtimeVerifyOk "bit_shr") "migrated bit_shr passes Verify"
   in MkUnit
 
 -- | @name native-builder-control-flow
