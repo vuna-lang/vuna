@@ -1246,6 +1246,7 @@ isAbortResult _ (Just IrTyBool) = True
 isAbortResult _ (Just IrTyFloat) = True
 isAbortResult _ (Just (IrTyArray _)) = True
 isAbortResult _ (Just (IrTyRef _)) = True
+isAbortResult _ (Just (IrTyMut _)) = True
 isAbortResult _ (Just (IrTyBorrowView _)) = True
 isAbortResult _ (Just IrTyOpaque) = True
 isAbortResult _ (Just IrTyBoxed) = True

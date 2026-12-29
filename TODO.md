@@ -7,6 +7,13 @@
 
 ## v0.1.1-alpha.16
 
+- `#1780` owned 最后使用规划首版覆盖直接 `Mut` 句柄（`IrTyMut` / 去装箱 newtype）、`Borrowed`
+  立即匹配的 owner 字段与分支逐路径释放；捕获 owned 的 lambda 由 IR 校验显式拒绝。经普通
+  record / data 聚合构造器跨函数传递 owned 句柄、以及其他非直接聚合所有权流动尚未规划（内联
+  容器 / arena 继续由作用域链释放，借用临时块继续显式释放），当前不将其静默降级到 GC 路径。
+  移除条件：`#1776` / `#1807` / `#1809` 收口前补齐聚合 owned 所有权规划，或对构造器携带 owned
+  且未被立即解构的 IR 形状显式拒绝并删除本过渡说明。（允许版本：`v0.1.1-alpha.16`；验收：
+  `stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
 - 跨 region 提升复制首版只覆盖“当前 `st` 作用域体直接为叶无指针不可变构造子（字段运行时 kind
   是立即数标量 / 纯枚举）且存在直接外层本地作用域”的形状；无外层本地作用域、作用域体经
   let / cast 间接返回、字段含指针 / 句柄 / 借用视图、运行时字符串 / 数组 / 闭包以及线性 /

@@ -44,6 +44,8 @@ import Compiler.Ir.FamilyShape as Layout
 import Compiler.Ir.Layout as ElemLayout
 import Compiler.Ir.Alias as Alias
 import Compiler.Ir.Alloc as Alloc
+import Compiler.Ir.Owned as Owned
+import Compiler.Common.Diagnostic.Render as DiagRender
 import Compiler.Ir.Validate as Validate
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Audit
@@ -4032,6 +4034,7 @@ genExprCore fuel st isTail ir =
         else
           genStackDynNew (fuel - 1) st cap
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
+      IrRtApp (RtM RtIrOwnedDrop) args => genOwnedDrop (fuel - 1) st isTail args
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
       IrNatCase@{ scrut, zero, succ, catch, .. } => genNatCase (fuel - 1) st isTail scrut zero succ catch
@@ -4049,6 +4052,47 @@ genExprCore fuel st isTail ir =
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity (nativeExactCodeSym label)
       IrFloatLit bits => genFloatLit st bits
+
+-- `@ir@owned@drop [kind, placement, binder, inner]`：按 IR 计划事实释放 owned
+-- block，不在后端重新推断释放点；`after` 保留内层结果值。
+genOwnedDrop : Int -> FGen -> Bool -> List Ir -> NRes (List Instr, FGen)
+genOwnedDrop fuel st isTail args =
+  case args of
+    [IrInt kindCode, IrInt placeCode, IrVar target, inner] =>
+      case (irOwnedDropKindOfCode kindCode, irOwnedDropPlacementOfCode placeCode) of
+        (Just _, Just IrOwnedDropBefore) =>
+          case lookupBinder target st.fgSlots of
+            Nothing => internal "owned drop target is unbound"
+            Just slot =>
+              let
+                dropIns : List Instr
+                dropIns =
+                  [(IOp (IMov (OpReg Rdi) (OpMem (slotMem slot)))), ICall (nativeRtSym "mut_discard")]
+              in nbind (genExprAt fuel st isTail inner) (
+                  \q => NOk (append dropIns (firstOf q), secondOf q)
+                )
+        (Just _, Just IrOwnedDropAfter) =>
+          case lookupBinder target st.fgSlots of
+            Nothing => internal "owned drop target is unbound"
+            Just slot =>
+              let
+                resP = freshSlotCls NClsPtr st
+                res = firstOf resP
+                st1 = pinSlots [res] (secondOf resP)
+              in nbind (genExprAt fuel st1 False inner) (
+                  \q =>
+                    let
+                      save : List Instr
+                      save = [(IOp (IMovMem (OpMem (slotMem res)) (RegImmReg Rax)))]
+                      dropIns : List Instr
+                      dropIns =
+                        [(IOp (IMov (OpReg Rdi) (OpMem (slotMem slot)))), ICall (nativeRtSym "mut_discard")]
+                      restore : List Instr
+                      restore = [(IOp (IMov (OpReg Rax) (OpMem (slotMem res))))]
+                    in NOk (append (firstOf q) (append save (append dropIns restore)), secondOf q)
+                )
+        _ => internal "invalid owned drop fact"
+    _ => internal "malformed owned drop fact"
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
 -- `rt_cur_loc` 供运行时错误报告；调试构建再加一条 `ILoc` 行表标记。内层强制按值位置
@@ -6028,7 +6072,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 17"
+    keyVersion = "native-unit-codegen 18"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -6278,6 +6322,7 @@ rtMayAllocate sym =
     RtM RtIrStScope => False
     RtM RtIrStMrefNew => False
     RtM RtIrStDynNew => False
+    RtM RtIrOwnedDrop => False
     _ =>
       case nativeRtTarget sym of
         Just label => not (NameSet.member label pureRtLabelSet)
@@ -6391,6 +6436,9 @@ export record InitNeeds(..) where
   -- | 可达代码用作用域 region（进入 / 分配 / 复位）：GC 诊断探针要覆盖它，
   --   否则纯 region 程序读不到 region 生命周期读数。
   inRegion : Bool
+  -- | 可达代码使用 owned block（Mut / 内联容器）分配器：GC 诊断探针要覆盖它，
+  --   否则纯 owned 程序读不到 owned 分配 / 释放 / 复用读数。
+  inOwned : Bool
 
 -- | 操作数里的标签引用（`[rip + label]`）。
 operandLabelRefs : {k : OpKind} -> Operand k -> List String
@@ -6630,6 +6678,7 @@ initNeedsWith facts live =
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
     (anyInSet liveSet [nativeRtLabel "st_region_enter", nativeRtLabel "st_region_alloc", nativeRtLabel "st_region_promote", nativeRtLabel "st_region_leave"])
+    (anyInSet liveSet [nativeRtLabel "mut_alloc", nativeRtLabel "mut_alloc_raw", nativeRtLabel "mut_new", nativeRtLabel "mut_new_owned", nativeRtLabel "mut_discard", nativeRtLabel "mut_read", nativeRtLabel "mut_free", nativeRtLabel "mut_free_sized"])
 
 funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)
@@ -6720,7 +6769,7 @@ startFunc ln show mainName mainUnit cafs needs =
           (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lstart_keep_stack")))
         ]) : List Instr)
     initMemGc =
-      ((if not (needs.inHeap || needs.inRegion) then
+      ((if not (needs.inHeap || needs.inRegion || needs.inOwned) then
         []
       else
         [ICall (nativeRtSym "init_mem"), ICall (nativeRtSym "init_gc")]) : List Instr)
@@ -6749,8 +6798,8 @@ startFunc ln show mainName mainUnit cafs needs =
         [ICall (nativeRtSym "init_runtime_state")]
         (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtSym "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtSym "init_io_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
-    gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtSym "gc_probe_start")] else []) : List Instr)
-    gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtSym "gc_probe_end")] else []) : List Instr)
+    gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion || needs.inOwned then [ICall (nativeRtSym "gc_probe_start")] else []) : List Instr)
+    gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion || needs.inOwned then [ICall (nativeRtSym "gc_probe_end")] else []) : List Instr)
     allocFastSetup = ((if needs.inHeap then allocFastSetupInstrs else []) : List Instr)
     callMain =
       append
@@ -7436,7 +7485,7 @@ allocReportWithSummaries ln summaries required program =
     tyDecls = (irProgUnitOf program).irUnitTyDecls
   in case prepareNativeProgram ln False False (Just "native.alloc.plan") summaries required program of
        NativePreparedRejected err => NativeAllocReportRejected err
-       NativePreparedDump ds => NativeAllocReportOk (Alloc.allocReportText tyDecls ds)
+       NativePreparedDump ds => NativeAllocReportOk ((Alloc.allocReportText tyDecls ds ++ Owned.ownedDropReportText ds))
        NativePreparedReady _ =>
          NativeAllocReportRejected (NativeInternal "allocation report reached full build preparation")
 
@@ -7813,13 +7862,13 @@ prepareNativeProgram ln fullChecks printResult dump summaries required program =
                                 Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
                       endSt = firstOf pipeline
                       plannedDefs = Alloc.planAllocationsWithSummaries unit0.irUnitTyDecls (NameIndex.fromFoldable summaries) (NameSet.fromFoldable required) endSt.nsDefs
-                      finalDefs = plannedDefs
-                      stages = append ((PassTable.nativeDirect, direct0) :: secondOf pipeline) [(PassTable.nativeAllocPlan, plannedDefs)]
+                      finalDefs = Owned.planOwnedDrops unit0.irUnitTyDecls plannedDefs
+                      stages = append ((PassTable.nativeDirect, direct0) :: secondOf pipeline) [(PassTable.nativeAllocPlan, finalDefs)]
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
-                    in case Validate.validateAllocationPlan unit0.irUnitTyDecls plannedDefs of
-                         ErrC _ => NativePreparedRejected (NativeUnsupported "invalid allocation plan")
+                    in case Validate.validateAllocationPlan unit0.irUnitTyDecls finalDefs of
+                         ErrC e => NativePreparedRejected (NativeUnsupported ("invalid allocation plan: " ++ DiagRender.renderShort e))
                          OkC _ =>
                            case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
                              Err msg => NativePreparedRejected (NativeUnsupported msg)

@@ -27,6 +27,8 @@ export data IrRtMachineSym(..) : Type where
   RtIrStMrefNew : IrRtMachineSym
   -- | 非逃逸 `MutDynArray` 句柄/初始数据的栈槽或局部区域分配（替代 `@vuna@prim_dynNewSt`）。
   RtIrStDynNew : IrRtMachineSym
+  -- | owned block 释放计划事实：`@ir@owned@drop kind placement binder inner`。
+  RtIrOwnedDrop : IrRtMachineSym
 deriving (Enumerate)
 
 -- | IR 节点携带的运行时符号：契约符号或机器符号。
@@ -62,6 +64,7 @@ irRtMachineSymText RtIrDHandleInline = "@ir@d@handleInline"
 irRtMachineSymText RtIrStScope = "@ir@st@scope"
 irRtMachineSymText RtIrStMrefNew = "@ir@st@mrefNew"
 irRtMachineSymText RtIrStDynNew = "@ir@st@dynNew"
+irRtMachineSymText RtIrOwnedDrop = "@ir@owned@drop"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。
 symTbl : NameIndex.NameIndex IrRtSym

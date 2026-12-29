@@ -205,7 +205,7 @@ nativeRodata =
   append
     [NativeRodata (nativeDataSym "mut_handle_desc") mutHandleDescBytes, NativeRodata (nativeDataSym "dyn_default_desc") dynDefaultDescBytes]
     (append
-          [NativeRodata (nativeDataSym "true") "True", NativeRodata (nativeDataSym "false") "False", NativeRodata (nativeDataSym "nl") "\n", NativeRodata (nativeDataSym "divzero") divZeroMessage, NativeRodata (nativeDataSym "oom") oomMessage, NativeRodata (nativeDataSym "mem_limit") memLimitMessage, NativeRodata (nativeDataSym "timeout") timeoutMessage, NativeRodata (nativeDataSym "err_prefix") errPrefix, NativeRodata (nativeDataSym "assert_prefix") assertPrefix, NativeRodata (nativeDataSym "todo_prefix") todoPrefix, NativeRodata (nativeDataSym "impossible") impossibleMessage, NativeRodata (nativeDataSym "unhandled") unhandledMessage, NativeRodata (nativeDataSym "array_oob") arrayOobMessage, NativeRodata (nativeDataSym "path_long") pathTooLongMessage, NativeRodata (nativeDataSym "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataSym "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataSym "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataSym "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataSym "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataSym "dev_ptmx") ("/dev/ptmx" ++ strPack [0]), NativeRodata (nativeDataSym "dev_pts") ("/dev/pts/" ++ strPack [0]), NativeRodata (nativeDataSym "path_env") ("PATH" ++ strPack [0]), NativeRodata (nativeDataSym "env_mem_limit") memLimitKey, NativeRodata (nativeDataSym "env_stack") stackKey, NativeRodata (nativeDataSym "env_timeout") timeoutKey, NativeRodata (nativeDataSym "env_inherit") inheritKey, NativeRodata (nativeDataSym "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataSym "vdso_clock") ("clock_gettime" ++ strPack [0]), NativeRodata (nativeDataSym "region_rlive") (" rlive=" ++ strPack [0]), NativeRodata (nativeDataSym "region_ralloc") (" ralloc=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rpeak") (" rpeak=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rfreed") (" rfreed=" ++ strPack [0]), NativeRodata (nativeDataSym "region_renter") (" renter=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rcopy") (" rcopy=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rcopyb") (" rcopyb=" ++ strPack [0])]
+          [NativeRodata (nativeDataSym "true") "True", NativeRodata (nativeDataSym "false") "False", NativeRodata (nativeDataSym "nl") "\n", NativeRodata (nativeDataSym "divzero") divZeroMessage, NativeRodata (nativeDataSym "oom") oomMessage, NativeRodata (nativeDataSym "mem_limit") memLimitMessage, NativeRodata (nativeDataSym "timeout") timeoutMessage, NativeRodata (nativeDataSym "err_prefix") errPrefix, NativeRodata (nativeDataSym "assert_prefix") assertPrefix, NativeRodata (nativeDataSym "todo_prefix") todoPrefix, NativeRodata (nativeDataSym "impossible") impossibleMessage, NativeRodata (nativeDataSym "unhandled") unhandledMessage, NativeRodata (nativeDataSym "array_oob") arrayOobMessage, NativeRodata (nativeDataSym "path_long") pathTooLongMessage, NativeRodata (nativeDataSym "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataSym "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataSym "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataSym "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataSym "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataSym "dev_ptmx") ("/dev/ptmx" ++ strPack [0]), NativeRodata (nativeDataSym "dev_pts") ("/dev/pts/" ++ strPack [0]), NativeRodata (nativeDataSym "path_env") ("PATH" ++ strPack [0]), NativeRodata (nativeDataSym "env_mem_limit") memLimitKey, NativeRodata (nativeDataSym "env_stack") stackKey, NativeRodata (nativeDataSym "env_timeout") timeoutKey, NativeRodata (nativeDataSym "env_inherit") inheritKey, NativeRodata (nativeDataSym "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataSym "vdso_clock") ("clock_gettime" ++ strPack [0]), NativeRodata (nativeDataSym "region_rlive") (" rlive=" ++ strPack [0]), NativeRodata (nativeDataSym "region_ralloc") (" ralloc=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rpeak") (" rpeak=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rfreed") (" rfreed=" ++ strPack [0]), NativeRodata (nativeDataSym "region_renter") (" renter=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rcopy") (" rcopy=" ++ strPack [0]), NativeRodata (nativeDataSym "region_rcopyb") (" rcopyb=" ++ strPack [0]), NativeRodata (nativeDataSym "owned_alloc") (" oalloc=" ++ strPack [0]), NativeRodata (nativeDataSym "owned_free") (" ofree=" ++ strPack [0]), NativeRodata (nativeDataSym "owned_reuse") (" oreuse=" ++ strPack [0])]
           (append nativeGcRodata nativeTrapRodata))
 -- | `_start` 从初始栈拷下来的进程入参（`argc` / `argv` / `envp`）。
 export argcLabel : String
@@ -338,6 +338,16 @@ mutArenaEndLabel = "rt_mut_arena_end"
 mutFreeTableLabel : String
 mutFreeTableLabel = "rt_mut_free_tbl"
 
+-- | owned block 分配 / 释放 / 空闲链复用累计计数（只供 gc log 观测，不参与分配决策）。
+mutAllocCountLabel : String
+mutAllocCountLabel = "rt_mut_alloc_count"
+
+mutFreeCountLabel : String
+mutFreeCountLabel = "rt_mut_free_count"
+
+mutReuseCountLabel : String
+mutReuseCountLabel = "rt_mut_reuse_count"
+
 
 -- | owned block 头 magic（位于 payload 前 16 字节，用来区分 owned block 与旧 boxed fallback）。
 mutOwnedMagic : Int
@@ -347,7 +357,7 @@ mutOwnedMagic = 5572452680389182513
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss (nativeBssSym nativeHeapSegLabel) nativeSegHeaderBytes 8, NativeBss (nativeBssSym nativeHeapLabel) nativeHeapBytes 16, NativeBss (nativeBssSym nativeHeapEndLabel) 0 0, NativeBss (nativeBssSym nativeHeapCardsLabel) nativeHeapCardTableBytes 8, NativeBss (nativeBssSym nativeHeapBlockBitsLabel) nativeHeapBlockBitsBytes 8, NativeBss (nativeBssSym nativeHeapPtrLabel) 8 8, NativeBss (nativeBssSym nativeArenaEndLabel) 8 8, NativeBss (nativeBssSym nativeSegsLabel) 8 8, NativeBss (nativeBssSym nativeCurSegLabel) 8 8, NativeBss (nativeBssSym nativeFreeTableLabel) nativeFreeTableBytes 8, NativeBss (nativeBssSym nativeHugeFreeLabel) 8 8, NativeBss (nativeBssSym mutArenaPtrLabel) 8 8, NativeBss (nativeBssSym mutArenaEndLabel) 8 8, NativeBss (nativeBssSym mutFreeTableLabel) 256 8, NativeBss (nativeBssSym stackTopLabel) 8 8, NativeBss (nativeBssSym nativeStackLimitLabel) 8 8, NativeBss (nativeBssSym stackSaveLabel) 128 8, NativeBss (nativeBssSym stackSaveR11Label) 8 8, NativeBss (nativeBssSym stackGrowNewBaseLabel) 8 8, NativeBss (nativeBssSym stackGrowDeltaLabel) 8 8, NativeBss (nativeBssSym nativeIoScratchLabel) 8 8, NativeBss (nativeBssSym allocFastLabel) 8 8, NativeBss (nativeBssSym zeroCtorLabel) 8 8, NativeBss (nativeBssSym allocRegionFlagLabel) 8 8, NativeBss (nativeBssSym fiberZeroShadowLabel) 64 8, NativeBss (nativeBssSym fiberStackPoolLabel) 8 8, NativeBss (nativeBssSym fiberHintLabel) 8 8, NativeBss (nativeBssSym argcLabel) 8 8, NativeBss (nativeBssSym argvLabel) 8 8, NativeBss (nativeBssSym envpLabel) 8 8, NativeBss (nativeBssSym vdsoClockPtrLabel) 8 8, NativeBss (nativeBssSym childPidsLabel) 512 8, NativeBss (nativeBssSym childCountLabel) 8 8, NativeBss (nativeBssSym sessionPidsLabel) 512 8, NativeBss (nativeBssSym sessionRfdsLabel) 512 8, NativeBss (nativeBssSym sessionWfdsLabel) 512 8, NativeBss (nativeBssSym timeoutArmedLabel) 8 8, NativeBss (nativeBssSym forkBlockLabel) 8 8, NativeBss (nativeBssSym forwardOnLabel) 8 8, NativeBss (nativeBssSym forwardTsLabel) 16 8, NativeBss (nativeBssSym forwardDflActLabel) 32 8, NativeBss (nativeBssSym stackGuardLabel) 8 8, NativeBss (nativeBssSym segvActLabel) sigActBytes 8, NativeBss (nativeBssSym altStackDescLabel) 24 8, NativeBss (nativeBssSym altStackLabel) altStackBytes 16, NativeBss (nativeBssSym memLimitLabel) 8 8, NativeBss (nativeBssSym sigActLabel) sigActBytes 8, NativeBss (nativeBssSym itimerLabel) itimerBytes 8, NativeBss (nativeBssSym fiberStagesLabel) 64 8, NativeBss (nativeBssSym fiberItersLabel) 8 8, NativeBss (nativeBssSym fiberCountLabel) 8 8, NativeBss (nativeBssSym fiberAlloc0Label) 8 8, NativeBss (nativeBssSym fiberPhaseLabel) 8 8, NativeBss (nativeBssSym fiberOpLabel) 8 8, NativeBss (nativeBssSym fiberResultLabel) 8 8, NativeBss (nativeBssSym fiberAccLabel) 8 8, NativeBss (nativeBssSym fiberDoneLabel) 8 8, NativeBss (nativeBssSym fiberAlloc1Label) 8 8, NativeBss (nativeBssSym fiberHandlersLabel) 8 8, NativeBss (nativeBssSym fiberH1Label) 48 8, NativeBss (nativeBssSym fiberH2Label) 48 8, NativeBss (nativeBssSym fiberHopKeyLabel) 8 8, NativeBss (nativeBssSym fiberHopValLabel) 8 8, NativeBss (nativeBssSym fiberHopFrameLabel) 8 8, NativeBss (nativeBssSym fiberHresumeLabel) 8 8, NativeBss (nativeBssSym fiberHaccLabel) 8 8, NativeBss (nativeBssSym fiberHdoneLabel) 8 8, NativeBss (nativeBssSym fiberHallocLabel) 8 8, NativeBss (nativeBssSym dAllocLabel) 8 8, NativeBss (nativeBssSym regionAllocBytesLabel) 8 8, NativeBss (nativeBssSym regionPeakLabel) 8 8, NativeBss (nativeBssSym regionFreedLabel) 8 8, NativeBss (nativeBssSym regionEntersLabel) 8 8, NativeBss (nativeBssSym regionCopyCountLabel) 8 8, NativeBss (nativeBssSym regionCopyBytesLabel) 8 8]
+    [NativeBss (nativeBssSym nativeHeapSegLabel) nativeSegHeaderBytes 8, NativeBss (nativeBssSym nativeHeapLabel) nativeHeapBytes 16, NativeBss (nativeBssSym nativeHeapEndLabel) 0 0, NativeBss (nativeBssSym nativeHeapCardsLabel) nativeHeapCardTableBytes 8, NativeBss (nativeBssSym nativeHeapBlockBitsLabel) nativeHeapBlockBitsBytes 8, NativeBss (nativeBssSym nativeHeapPtrLabel) 8 8, NativeBss (nativeBssSym nativeArenaEndLabel) 8 8, NativeBss (nativeBssSym nativeSegsLabel) 8 8, NativeBss (nativeBssSym nativeCurSegLabel) 8 8, NativeBss (nativeBssSym nativeFreeTableLabel) nativeFreeTableBytes 8, NativeBss (nativeBssSym nativeHugeFreeLabel) 8 8, NativeBss (nativeBssSym mutArenaPtrLabel) 8 8, NativeBss (nativeBssSym mutArenaEndLabel) 8 8, NativeBss (nativeBssSym mutFreeTableLabel) 256 8, NativeBss (nativeBssSym mutAllocCountLabel) 8 8, NativeBss (nativeBssSym mutFreeCountLabel) 8 8, NativeBss (nativeBssSym mutReuseCountLabel) 8 8, NativeBss (nativeBssSym stackTopLabel) 8 8, NativeBss (nativeBssSym nativeStackLimitLabel) 8 8, NativeBss (nativeBssSym stackSaveLabel) 128 8, NativeBss (nativeBssSym stackSaveR11Label) 8 8, NativeBss (nativeBssSym stackGrowNewBaseLabel) 8 8, NativeBss (nativeBssSym stackGrowDeltaLabel) 8 8, NativeBss (nativeBssSym nativeIoScratchLabel) 8 8, NativeBss (nativeBssSym allocFastLabel) 8 8, NativeBss (nativeBssSym zeroCtorLabel) 8 8, NativeBss (nativeBssSym allocRegionFlagLabel) 8 8, NativeBss (nativeBssSym fiberZeroShadowLabel) 64 8, NativeBss (nativeBssSym fiberStackPoolLabel) 8 8, NativeBss (nativeBssSym fiberHintLabel) 8 8, NativeBss (nativeBssSym argcLabel) 8 8, NativeBss (nativeBssSym argvLabel) 8 8, NativeBss (nativeBssSym envpLabel) 8 8, NativeBss (nativeBssSym vdsoClockPtrLabel) 8 8, NativeBss (nativeBssSym childPidsLabel) 512 8, NativeBss (nativeBssSym childCountLabel) 8 8, NativeBss (nativeBssSym sessionPidsLabel) 512 8, NativeBss (nativeBssSym sessionRfdsLabel) 512 8, NativeBss (nativeBssSym sessionWfdsLabel) 512 8, NativeBss (nativeBssSym timeoutArmedLabel) 8 8, NativeBss (nativeBssSym forkBlockLabel) 8 8, NativeBss (nativeBssSym forwardOnLabel) 8 8, NativeBss (nativeBssSym forwardTsLabel) 16 8, NativeBss (nativeBssSym forwardDflActLabel) 32 8, NativeBss (nativeBssSym stackGuardLabel) 8 8, NativeBss (nativeBssSym segvActLabel) sigActBytes 8, NativeBss (nativeBssSym altStackDescLabel) 24 8, NativeBss (nativeBssSym altStackLabel) altStackBytes 16, NativeBss (nativeBssSym memLimitLabel) 8 8, NativeBss (nativeBssSym sigActLabel) sigActBytes 8, NativeBss (nativeBssSym itimerLabel) itimerBytes 8, NativeBss (nativeBssSym fiberStagesLabel) 64 8, NativeBss (nativeBssSym fiberItersLabel) 8 8, NativeBss (nativeBssSym fiberCountLabel) 8 8, NativeBss (nativeBssSym fiberAlloc0Label) 8 8, NativeBss (nativeBssSym fiberPhaseLabel) 8 8, NativeBss (nativeBssSym fiberOpLabel) 8 8, NativeBss (nativeBssSym fiberResultLabel) 8 8, NativeBss (nativeBssSym fiberAccLabel) 8 8, NativeBss (nativeBssSym fiberDoneLabel) 8 8, NativeBss (nativeBssSym fiberAlloc1Label) 8 8, NativeBss (nativeBssSym fiberHandlersLabel) 8 8, NativeBss (nativeBssSym fiberH1Label) 48 8, NativeBss (nativeBssSym fiberH2Label) 48 8, NativeBss (nativeBssSym fiberHopKeyLabel) 8 8, NativeBss (nativeBssSym fiberHopValLabel) 8 8, NativeBss (nativeBssSym fiberHopFrameLabel) 8 8, NativeBss (nativeBssSym fiberHresumeLabel) 8 8, NativeBss (nativeBssSym fiberHaccLabel) 8 8, NativeBss (nativeBssSym fiberHdoneLabel) 8 8, NativeBss (nativeBssSym fiberHallocLabel) 8 8, NativeBss (nativeBssSym dAllocLabel) 8 8, NativeBss (nativeBssSym regionAllocBytesLabel) 8 8, NativeBss (nativeBssSym regionPeakLabel) 8 8, NativeBss (nativeBssSym regionFreedLabel) 8 8, NativeBss (nativeBssSym regionEntersLabel) 8 8, NativeBss (nativeBssSym regionCopyCountLabel) 8 8, NativeBss (nativeBssSym regionCopyBytesLabel) 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -1098,6 +1108,9 @@ mutAllocRawFn =
       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 NativeLayout.freeTableCellField)))),
       (IOp (ITest Rax Rax)),
       (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lmut_raw_bump"))),
+      (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym mutReuseCountLabel)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 1))),
+      (IOp (IMovMem (OpRip (nativeExactDataSym mutReuseCountLabel)) (RegImmReg R10))),
       (IOp (IMov (OpReg R10) (OpMem (PtrRef PRax NativeLayout.mutOwnedHeaderNextField)))),
       (IOp (IMovMem (OpMem (PtrRef PR8 NativeLayout.freeTableCellField)) (RegImmReg R10))),
       (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lmut_raw_init"))),
@@ -1135,6 +1148,9 @@ mutAllocRawFn =
       (IOp (IBinReg AluAdd R11 (OpReg R10))),
       (IOp (IMovMem (OpRip (nativeExactDataSym mutArenaPtrLabel)) (RegImmReg R11))),
       (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lmut_raw_init"))),
+      (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym mutAllocCountLabel)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 1))),
+      (IOp (IMovMem (OpRip (nativeExactDataSym mutAllocCountLabel)) (RegImmReg R10))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 4)) (RegImmReg Rax))),
       (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym mutBlocksLabel)))),
       (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.mutOwnedHeaderNextField)) (RegImmReg R10))),
@@ -1184,6 +1200,9 @@ mutFreeFn =
     "mut_free"
     32
     [
+      (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym mutFreeCountLabel)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 1))),
+      (IOp (IMovMem (OpRip (nativeExactDataSym mutFreeCountLabel)) (RegImmReg R10))),
       (IOp (IBinReg AluSub Rdi (OpImm 32))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
       (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.mutOwnedHeaderNextField)))),
@@ -1232,6 +1251,9 @@ mutFreeSizedFn =
     "mut_free_sized"
     32
     [
+      (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym mutFreeCountLabel)))),
+      (IOp (IBinReg AluAdd R10 (OpImm 1))),
+      (IOp (IMovMem (OpRip (nativeExactDataSym mutFreeCountLabel)) (RegImmReg R10))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
       (IOp (IBinReg AluSub Rdi (OpImm 32))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
@@ -2181,7 +2203,7 @@ regionProbeLiveField keyLabel =
     (IOp (IMov (OpReg R10) (OpReg Rax)))
   ]
 
--- | 往 `gc_probe_*` 行尾追加 ` rlive= ralloc= rpeak= rfreed= renter= rcopy= rcopyb=`。
+-- | 往 `gc_probe_*` 行尾追加 ` rlive= ralloc= rpeak= rfreed= renter= rcopy= rcopyb= oalloc= ofree= oreuse=`。
 regionProbeAppendFn : NativeFunc
 regionProbeAppendFn =
   rtRawFunc
@@ -2202,7 +2224,13 @@ regionProbeAppendFn =
                   (regionProbeBssField "region_rcopy" regionCopyCountLabel)
                   (append
                     (regionProbeBssField "region_rcopyb" regionCopyBytesLabel)
-                    [(IOp (IMov (OpReg Rax) (OpReg R10))), (IOp IRet)]))))))))
+                    (append
+                      (regionProbeBssField "owned_alloc" mutAllocCountLabel)
+                      (append
+                        (regionProbeBssField "owned_free" mutFreeCountLabel)
+                        (append
+                          (regionProbeBssField "owned_reuse" mutReuseCountLabel)
+                          [(IOp (IMov (OpReg Rax) (OpReg R10))), (IOp IRet)])))))))))))
 
 -- | 局部 region：`st_region_enter` 返回当前 fiber 的活跃栈顶检查点（未使用时为 0）。
 stRegionEnterFn : NativeFunc
@@ -5181,6 +5209,7 @@ nativeRtTarget (RtM RtIrDHandleInline) = Just (nativeRtLabel "d_handle_inline")
 nativeRtTarget (RtM RtIrStScope) = Nothing
 nativeRtTarget (RtM RtIrStMrefNew) = Nothing
 nativeRtTarget (RtM RtIrStDynNew) = Nothing
+nativeRtTarget (RtM RtIrOwnedDrop) = Nothing
 
 -- | 以**运行时值**（非 `IrRtApp`）出现的符号的 arity（`irInlineArity` 为 0 的那些）。
 --   `IrApp (IrRt sym) args` 只有饱和到这个 arity 才生成调用；部分应用仍拒绝。
@@ -5357,3 +5386,4 @@ nativeRtValueArity (RtM RtIrDHandleInline) = 0
 nativeRtValueArity (RtM RtIrStScope) = 0
 nativeRtValueArity (RtM RtIrStMrefNew) = 0
 nativeRtValueArity (RtM RtIrStDynNew) = 0
+nativeRtValueArity (RtM RtIrOwnedDrop) = 0

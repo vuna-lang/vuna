@@ -2742,12 +2742,14 @@ mutElemTyOfUnboxed : List IrTyDecl -> IrTy -> Maybe IrTy
 mutElemTyOfUnboxed decls ty =
   case ty of
     IrTyRef t => mutElemTyConcrete (Just t)
+    IrTyMut t => mutElemTyConcrete (Just t)
     IrTyBorrowView t => mutElemTyConcrete (Just t)
     IrTyData fam args =>
       case lookupUnboxedDecl decls fam of
         Just fieldTy =>
           case irTySubstVars args fieldTy of
             IrTyRef inner => mutElemTyConcrete (Just inner)
+            IrTyMut inner => mutElemTyConcrete (Just inner)
             IrTyBorrowView inner => mutElemTyConcrete (Just inner)
             _ => Nothing
         Nothing => Nothing
@@ -2916,7 +2918,7 @@ mutNewCtorFused fuel env st binders xTerm tree ptrs =
                   Nothing => OkC Nothing
                   Just (maybeTag, fieldIrs, st1) =>
                     let
-                      pMB = freshIrBinder st1 "__mutNew" IrTyOpaque
+                      pMB = freshIrBinder st1 "__mutNew" (IrTyMut IrTyOpaque)
                       mB = firstOf pMB
                       st2 = secondOf pMB
                       fieldStart = case kind of
@@ -3211,8 +3213,9 @@ mutCallbackBindersGo st (p :: rest) viewB seen acc =
   else
     mutCallbackBindersGo st rest viewB True (viewB :: acc)
 
--- | `@vuna@Mut a` 的运行时类型是 `IrTyRef a`，借用视图是 `IrTyBorrowView a`；取元素类型。
+-- | `@vuna@Mut a` 的运行时类型是 `IrTyMut a`，借用视图是 `IrTyBorrowView a`；取元素类型。
 mutElemTyOf : Maybe IrTy -> IrTy
+mutElemTyOf (Just (IrTyMut t)) = t
 mutElemTyOf (Just (IrTyRef t)) = t
 mutElemTyOf (Just (IrTyBorrowView t)) = t
 mutElemTyOf _ = IrTyOpaque

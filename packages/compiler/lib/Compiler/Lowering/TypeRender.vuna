@@ -238,7 +238,7 @@ renderTyIntrinsicWith ln render g args =
       _ => Nothing
   else if g == mutTypeName then
     case args of
-      [a] => Just $ IrTyRef $ render a
+      [a] => Just $ IrTyMut $ render a
       _ => Nothing
   else if g == mdynArrayTypeName then
     case args of
@@ -730,7 +730,7 @@ annotHeadTy fuel dflt env binders g args =
       [a] =>
         case annotTyOfFuel (fuel - 1) dflt env binders a of
           Nothing => Nothing
-          Just t => Just (IrTyRef t)
+          Just t => Just (IrTyMut t)
       _ => dflt
   else if g == mdynArrayTypeName then
     case args of
@@ -1151,6 +1151,7 @@ tyNamesInto IrTyOpaque acc = acc
 tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
+tyNamesInto (IrTyMut a) acc = tyNamesInto a acc
 tyNamesInto (IrTyBorrowView a) acc = tyNamesInto a acc
 tyNamesInto (IrTyArrow _ d c) acc = tyNamesInto c (tyNamesInto d acc)
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)

@@ -18,7 +18,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - `Mut a`（`Base.Mut`）：owned、unique、affine 的内联可变值。`a` 必须满足 flat 布局；多构造子
   按 tag + 最大 payload 的 sum 布局存放；`Mut` 构造子不暴露。`update` 消费并返回 token，
   回调拿只读借用视图并返回编译期擦除的修改意图；`read` 消费 token 并 freeze 成不可变 `a`；
-  可显式 discard。顶层全局 `Mut` 禁止。
+  可显式 discard；未显式消费的仿射 owner 由编译器在最后使用后插入释放事实并复用 owned 块。
+  顶层全局 `Mut` 禁止。
 - `STRef s a`（`Base.Effect.St`）：作用域内可变单元，句柄携带 `st s` 作用域参数 `s : Region`；
   `withSTRef` / `withSTRefPure` 绑定新鲜作用域，句柄不能逃逸。它与 owned `Mut a` 属于不同的
   语义轴：共享可变状态由 `st` 作用域约束，纯所有权核心只保留独占 `Mut`。
@@ -52,6 +53,19 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - 递归结构：非 GC 路径使用 typed arena + 稳定 `NodeId`（节点内联在槽中，递归引用存索引）；
   `Arena s a` 以 flat 槽内联存储节点，`NodeId a` 用节点类型约束异类 id 混用，扩容移动
   槽内容但索引保持稳定；`Ref` 只承担受管共享不可变间接，不用于深改目标。
+
+## 释放与复用
+
+- 直接 `Mut a` owner 句柄由共享 IR 的 owned 规划在最后使用 / 路径结束时插入显式
+  `@ir@owned@drop` 事实：未使用或分支路径不再使用的 owner 在入口前释放，最后一次非消费使用
+  之后立即释放；显式 `Mut.read` / `Mut.discard` 已消费的句柄不重复释放。分支按路径分别规划，
+  native 只按事实发射 `mut_discard`，把块还回尺寸类空闲链供后续分配复用。
+- 内联容器 / arena 的句柄与缓冲区仍由 `@ir@st@scope` 作用域链表在退出时统一释放；借用契约的
+  临时 owner block 由 `mut_discard` / `mut_field_store_free` / `dyn_elem_store_free` 当即释放，
+  不进入最后使用计划。
+- 校验器保证每个被跟踪的 owned 句柄在各路径上恰有一次消费 / 释放 / 返回，释放事实目标与
+  位置合法，拒绝缺释放、重复释放与释放后使用；捕获 owned 句柄的 lambda 直接拒绝。经普通
+  record / data 聚合构造器跨函数传出 owned 句柄的形状尚未规划，登记在 [TODO.md](../TODO.md)。
 
 ## 非 GC 边界
 
