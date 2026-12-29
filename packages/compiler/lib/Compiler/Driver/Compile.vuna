@@ -465,24 +465,54 @@ contextIfaceModsEff raw ctx =
     pkgs = pkgTableEff ctx
   in ifaceModsWithRaw pkgs $ closureModsOfRoots raw $ contextScanRoots ctx
 
+-- | `TargetEntry` 的按需闭包：从入口文件的 import 头沿闭包图走到目标模块集合，
+-- 只保留入口真正可达的模块。整根扫描会把 `<pkg>/tests` 下未使用的测试模块 / 夹具
+-- 也纳入，若把它们全部交给接口与 native 缓存读侧，每个 wrapper 构建都会反复解码
+-- 前面测试积累的缓存载荷。入口 header 解析失败时保守回退完整闭包。
+entryReachableMods : List ClosureMod -> String ->{fs} (List ClosureMod)
+entryReachableMods mods entry =
+  if not (fileExists entry) then
+    mods
+  else
+    let
+      text = readFile entry
+    in case parseHeaderSource entry text of
+      ErrC _ => mods
+      OkC hdr =>
+        let
+          starts = append ["Prelude"] (importNamesOfHeader hdr.shImports hdr.shReexports)
+          reached = reachableFrom closureName closureImports starts mods
+          kept = filter (\m => NameSet.member (closureName m) reached) mods
+        in if length kept == 0 then mods else kept
+
+-- | 目标检查实际需要的闭包投影。只有入口目标可裁到入口 import 可达集合；
+-- 库 / app 模块面目标仍保持整包闭包语义。
+targetClosureMods : List ClosureMod -> PackageContext -> CheckTarget ->{fs, clock, env, EffProcess.process} (List ClosureMod)
+targetClosureMods raw ctx target =
+  let
+    mods = contextIfaceModsEff raw ctx
+  in case target of
+    TargetEntry entry => entryReachableMods mods entry
+    _ => mods
+
 -- | 摘要路径与 iface 影子写共用的闭包扫描：无包上下文时给出空表
 -- （`depIfacesOfWith` 对无包上下文直接返回 `Nothing`，不会用到它）。
-summaryClosureMods : List ClosureMod -> PackageContext ->{fs, clock, env, EffProcess.process} (List ClosureMod)
-summaryClosureMods raw ctx =
+summaryClosureMods : List ClosureMod -> PackageContext -> CheckTarget ->{fs, clock, env, EffProcess.process} (List ClosureMod)
+summaryClosureMods raw ctx target =
   case ctx.contextPackage of
     Nothing => []
-    Just _ => contextIfaceModsEff raw ctx
+    Just _ => targetClosureMods raw ctx target
 
 -- | 只给影子写用的闭包扫描：不可写影子时返回 `Nothing`，让写侧跳过并省掉这次扫描。
-shadowClosureMods : List ClosureMod -> PackageContext ->{fs, clock, env, EffProcess.process} (Maybe (List ClosureMod))
-shadowClosureMods raw ctx =
+shadowClosureMods : List ClosureMod -> PackageContext -> CheckTarget ->{fs, clock, env, EffProcess.process} (Maybe (List ClosureMod))
+shadowClosureMods raw ctx target =
   if contextPackageName ctx == "" then
     Nothing
   else if not (shadowAllowed ctx) then
     Nothing
   else
     let
-      mods = contextIfaceModsEff raw ctx
+      mods = targetClosureMods raw ctx target
     in (Just mods)
 
 -- | 某上下文的整个模块闭包接口（工具 / 单文件 / 测试会话用）。
@@ -878,7 +908,7 @@ checkUncachedUnitsAt : {s : Region} -> STRef s UnitMemo -> List ClosureMod -> In
 checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
   let
     _ = memoScopeBeginEff memo
-    mods = summaryClosureMods raw ctx
+    mods = summaryClosureMods raw ctx target
     -- 会话图只建一次：节点是当前上下文闭包的接口地址（含依赖包），边是 import。
     -- memo 用它算「还有几个依赖方没读完」，不接管读取顺序。
     _ = memoSeedGraphEff memo (ifaceNodesOf (moduleGraphOf mods))
@@ -977,7 +1007,7 @@ fullCheckTarget memo raw ctx target =
   let
     _ = log! "debug" "cache-path=full"
   in let
-    mods = shadowClosureMods raw ctx
+    mods = shadowClosureMods raw ctx target
   in checkAndShadowWithCleanPackage memo ctx target mods [] (\_ => dtCheckTargetParts ctx target)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
