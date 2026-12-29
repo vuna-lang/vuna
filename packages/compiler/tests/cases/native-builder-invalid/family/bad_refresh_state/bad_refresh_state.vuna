@@ -1,0 +1,19 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 状态检查点：快照寄存器种类与当前状态不一致时在构造期被拒绝。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 =
+        Builder.refreshState p0
+          [(Builder.regOrdinal Model.Rdi, Builder.KBool)]
+          []
+          Builder.FlagsDead
+          Builder.stackZero16
+          Builder.isOk
+    in p1)

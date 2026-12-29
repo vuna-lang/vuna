@@ -592,7 +592,7 @@ gcGrowMarkFrag p =
     p25 = gcKeep (Builder.aluRegReg p24 AluSub Rcx R11 Builder.isOk)
     p26 = gcKeep (Builder.movReg p25 Rdi R10 Builder.isOk)
     p27 = gcKeep (Builder.movReg p26 Rsi R11 Builder.isOk)
-    p28 = gcKeep (Builder.repMovsb p27 Builder.isOk)
+    p28 = gcKeep (Builder.repMovsbAny p27 Builder.isOk)
     p29 = gcKeep (Builder.labelAt p28 (Sym.escapeLabel Sym.EscapeGcRoot ".Lgc_mark_no_copy"))
     p30 = gcKeep (Builder.loadRipWord p29 Rcx (nativeExactDataSym markTopLabel))
     p31 = gcKeep (Builder.loadRipWord p30 Rdx (nativeExactDataSym markBaseLabel))
@@ -2750,7 +2750,7 @@ trapAppendMsgSlot slot p =
     p5 = gcKeep (Builder.cmov p4 CondAe Rcx R11 Builder.isOk)
     p6 = gcKeep (Builder.leaMem p5 Rsi Rsi 8 Builder.isOk)
     p7 = gcKeep (Builder.movReg p6 Rdi R13 Builder.isOk)
-    p8 = gcKeep (Builder.repMovsb p7 Builder.isOk)
+    p8 = gcKeep (Builder.repMovsbAny p7 Builder.isOk)
     p9 = gcKeep (Builder.movReg p8 R13 Rdi Builder.isOk)
   in gcResetAll p9
 

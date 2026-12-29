@@ -51,8 +51,8 @@ justKind : Builder.ValKind -> Maybe Builder.ValKind -> Bool
 justKind k (Just x) = x == k
 justKind _ Nothing = False
 
-migratedRtFns : List Builder.RtFn
-migratedRtFns =
+migratedLeafRtFns : List Builder.RtFn
+migratedLeafRtFns =
   [
     Builder.RtAdd,
     Builder.RtSub,
@@ -76,7 +76,21 @@ migratedRtFns =
     Builder.RtNatMul,
     Builder.RtNatDiv,
     Builder.RtNatFromInt,
-    Builder.RtNatSucc
+    Builder.RtNatSucc,
+    Builder.RtStrLength,
+    Builder.RtStrCopyData,
+    Builder.RtBytesEq,
+    Builder.RtStrEq,
+    Builder.RtStrNeq,
+    Builder.RtBytesCmp,
+    Builder.RtStrCompare,
+    Builder.RtStrLt,
+    Builder.RtStrLe,
+    Builder.RtStrGt,
+    Builder.RtStrGe,
+    Builder.RtStrAt,
+    Builder.RtStrHash,
+    Builder.RtEffectId
   ]
 
 floatRtFns : List Builder.RtFn
@@ -180,6 +194,29 @@ noreturnRtFns =
     Builder.RtPrimFail,
     Builder.RtTodo
   ]
+migratedAllocRtFns : List Builder.RtFn
+migratedAllocRtFns =
+  [
+    Builder.RtStrAlloc,
+    Builder.RtStrConcat,
+    Builder.RtStrFromInt,
+    Builder.RtStrSubstring,
+    Builder.RtStrShow,
+    Builder.RtAlloc,
+    Builder.RtAllocAny,
+    Builder.RtAllocFast,
+    Builder.RtAlloc32,
+    Builder.RtAlloc64,
+    Builder.RtAllocLeaf,
+    Builder.RtStRegionAlloc,
+    Builder.RtStrFromBytes,
+    Builder.RtStrFromC,
+    Builder.RtStrOneChar,
+    Builder.RtStrEmpty
+  ]
+
+migratedRtFns : List Builder.RtFn
+migratedRtFns = append migratedLeafRtFns migratedAllocRtFns
 
 rtFnAligned : Builder.RtFn -> Bool
 rtFnAligned fn =
@@ -190,6 +227,11 @@ rtFnLeafFact : Builder.RtFn -> Bool
 rtFnLeafFact fn =
   not (Builder.calleeMayAlloc (Builder.rtFnMeta fn))
     && not (Builder.calleeMaySlow (Builder.rtFnMeta fn))
+
+rtFnAllocFact : Builder.RtFn -> Bool
+rtFnAllocFact fn =
+  Builder.calleeMayAlloc (Builder.rtFnMeta fn)
+    && Builder.calleeMaySlow (Builder.rtFnMeta fn)
 
 callEnv : Builder.Env
 callEnv =
@@ -208,6 +250,16 @@ unalignedEnv =
 
 calledEnv : Builder.Env
 calledEnv = Builder.applyCall (Builder.rtFnMeta Builder.RtAdd) callEnv
+
+strCallEnv : Builder.Env
+strCallEnv =
+  Builder.setReg Model.Rsi (Builder.KPtr Builder.PtrLayoutString)
+    (Builder.setReg Model.Rdi (Builder.KPtr Builder.PtrLayoutString) Builder.initialEnv)
+
+strWrongArgEnv : Builder.Env
+strWrongArgEnv =
+  Builder.setReg Model.Rsi Builder.KInt
+    (Builder.setReg Model.Rdi (Builder.KPtr Builder.PtrLayoutString) Builder.initialEnv)
 
 signedCallSeq : List Model.Instr
 signedCallSeq =
@@ -263,10 +315,23 @@ export case_native_runtime_signatures : () ->{TEnv.testenv} Unit
 case_native_runtime_signatures () =
   let
     _ = checkCase "table-runtime" (allOk migratedRtFns rtFnAligned) "each RtFn maps to a defined runtime function that passes Verify"
-    _ = checkCase "table-leaf" (allOk migratedRtFns rtFnLeafFact) "migrated int/bit signatures are leaf (no alloc/slow)"
+    _ = checkCase "table-leaf" (allOk migratedLeafRtFns rtFnLeafFact) "migrated int/bit/string read signatures are leaf (no alloc/slow)"
+    _ = checkCase "table-alloc" (allOk migratedAllocRtFns rtFnAllocFact) "migrated allocating string/alloc signatures record mayAlloc/maySlow"
     _ = checkCase "sig-binary" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtAdd)) == 2 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtAdd))) "binary int signature has two int params and Int result"
     _ = checkCase "sig-unary" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtNatToInt)) == 1 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtNatToInt))) "nat_to_int signature has one int param and Int result"
     _ = checkCase "sig-compare" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtEqInt)) == 2 && justKind Builder.KBool (Builder.calleeResult (Builder.rtFnMeta Builder.RtEqInt))) "int compare signature returns Bool"
+    _ = checkCase "sig-str-alloc" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrAlloc)) == 1 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrAlloc))) "str_alloc takes one int param and returns String pointer"
+    _ = checkCase "sig-str-eq" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrEq)) == 2 && justKind Builder.KBool (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrEq))) "str_eq takes two string params and returns Bool"
+    _ = checkCase "sig-str-compare" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrCompare)) == 2 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrCompare))) "str_compare takes two strings and returns Int"
+    _ = checkCase "sig-str-substring" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrSubstring)) == 3 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrSubstring))) "str_substring takes start/len/string and returns String pointer"
+    _ = checkCase "sig-str-copy-data" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrCopyData)) == 2 && justKind (Builder.KPtr Builder.PtrLayoutAny) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrCopyData))) "str_copy_data copies from string into data cursor and returns cursor"
+    _ = checkCase "sig-alloc-fast" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtAllocFast)) == 1 && justKind (Builder.KPtr Builder.PtrLayoutAny) (Builder.calleeResult (Builder.rtFnMeta Builder.RtAllocFast))) "alloc_fast takes int bytes and returns payload pointer"
+    _ = checkCase "sig-str-from-bytes" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrFromBytes)) == 2 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrFromBytes))) "str_from_bytes takes data pointer/length and returns String pointer"
+    _ = checkCase "sig-str-from-c" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrFromC)) == 1 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrFromC))) "str_from_c takes C string pointer and returns String pointer"
+    _ = checkCase "sig-str-one-char" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrOneChar)) == 1 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrOneChar))) "str_one_char takes byte int and returns String pointer"
+    _ = checkCase "sig-str-empty" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtStrEmpty)) == 0 && justKind (Builder.KPtr Builder.PtrLayoutString) (Builder.calleeResult (Builder.rtFnMeta Builder.RtStrEmpty))) "str_empty takes no params and returns String pointer"
+    _ = checkCase "guard-str-ok" (checkIsTrue (Builder.callSignedGuard Builder.RtStrEq strCallEnv)) "signed call guard accepts string pointer arguments"
+    _ = checkCase "guard-str-kind" (not (checkIsTrue (Builder.callSignedGuard Builder.RtStrEq strWrongArgEnv))) "signed call guard rejects non-pointer string argument"
     _ = checkCase "guard-ok" (checkIsTrue (Builder.callSignedGuard Builder.RtAdd callEnv)) "signed call guard accepts aligned matching args"
     _ = checkCase "guard-arg-kind" (not (checkIsTrue (Builder.callSignedGuard Builder.RtAdd wrongArgEnv))) "signed call guard rejects wrong argument kind"
     _ = checkCase "guard-unregistered" (not (checkIsTrue (Builder.callSignedGuard (Builder.RtUnregistered (Symbol.exactCodeSym "rt_unknown")) callEnv))) "signed call guard rejects unregistered runtime symbol"

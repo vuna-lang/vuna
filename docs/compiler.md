@@ -81,24 +81,28 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `bit_not` / `bit_shl` / `bit_shr` / `eq_int` / `neq_int` / `lt_int` / `le_int` / `gt_int` /
   `ge_int` / `nat_to_int`）、Nat / 除法族（`div` / `nat_add` / `nat_sub` / `nat_mul` /
   `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero` 以 noreturn 签名登记并作为冷路径调用）、
-  浮点 / Select 序列族（`float_from_int` / `int_from_float` / 4 个浮点算术 / 6 个浮点比较 /
-  `float_abs` / `float_sqrt`，浮点比较物化计划由 `Native.Select` 与运行时共用一个 Builder 组合子）
-  以及 GC / 段索引 / 写屏障 / 诊断 / trap 报告与 trap / assert 失败路径族（`init_gc` /
-  `gc_collect` / `gc_try` / `write_barrier` / `gc_scan_words` / `gc_scan_mut_blocks` /
-  `seg_find` / `seg_index_add` / `seg_index_init` / `gc_grow_mark` / `gc_now_us` /
-  `gc_now_real_us` / `gc_log` / `gc_probe_start` / `gc_probe_end` / `gc_sweep` /
-  `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` / `gc_quarantine_release` /
-  `gc_append` / `gc_trap_line` / `gc_hex` / `gc_trap_bad` / `gc_free_audit` /
-  `gc_trap_report` 及 `trap_*` / `assert` / `prim_fail` / `todo`）改用 `Builder` 顺序 /
-  控制流组合子并从 `RtFn` 派生函数名；Builder 同时补齐内存宽度（32 位 / 字节读 / 索引字节读 /
-  字节写）、通用 `memLoadGuard` / `memStoreGuard`、RIP / 数据 `leaData` / `leaMem`、内存算术与
-  比较、无符号除法 / `bsr` / `rep movsb` / `syscall`、本地 `jumpAt`、`jccFn` 与 `tailJump`
-  组合子。GC 模板片段以固定入口状态 `gcEnv` 约定组合（`gcKeep` 归一化寄存器 / 槽种类并保留
-  flags 与栈，`gcResetAll` 回规范状态）；这两个模板边界逃逸使用显式审计的
-  `Builder.assumeTemplateRegs` / `assumeTemplateState`（不发射指令），不用于生成码或结构化
-  控制流，移除条件见 `TODO.md`。剩余族按字符串与字节拷贝、分配与慢路径、fiber / 续延分批迁移；
-  未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md`
-  登记移除条件。
+  字符串与字节拷贝族（`str_alloc` / `str_length` / `str_concat` / `str_copy_data` / `bytes_eq` /
+  `str_eq` / `str_neq` / `bytes_cmp` / `str_compare` / `str_lt` / `str_le` / `str_gt` / `str_ge` /
+  `str_from_int` / `str_at` / `str_substring` / `str_hash` / `effect_id` / `show_str` /
+  `str_from_bytes` / `str_from_c` / `str_one_char` / `str_empty`；`copyBytesInstrs` 保留导出 API
+  并由同一组 Builder 组合子生成）、浮点 / Select 序列族（`float_from_int` / `int_from_float` /
+  4 个浮点算术 / 6 个浮点比较 / `float_abs` / `float_sqrt`，浮点比较物化计划由 `Native.Select`
+  与运行时共用一个 Builder 组合子）以及 GC / 段索引 / 写屏障 / 诊断 / trap 报告与 trap / assert
+  失败路径族（`init_gc` / `gc_collect` / `gc_try` / `write_barrier` / `gc_scan_words` /
+  `gc_scan_mut_blocks` / `seg_find` / `seg_index_add` / `seg_index_init` / `gc_grow_mark` /
+  `gc_now_us` / `gc_now_real_us` / `gc_log` / `gc_probe_start` / `gc_probe_end` / `gc_sweep` /
+  `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` / `gc_quarantine_release` / `gc_append` /
+  `gc_trap_line` / `gc_hex` / `gc_trap_bad` / `gc_free_audit` / `gc_trap_report` 及 `trap_*` /
+  `assert` / `prim_fail` / `todo`）改用 `Builder` 顺序 / 控制流组合子并从 `RtFn` 派生函数名；
+  `CallSig` 登记字符串 / 字节 / `alloc*` / `st_region_alloc` / GC / trap 调用签名及 mayAlloc /
+  maySlow / noreturn 事实；Builder 补齐指针算术 / 指针字段读写 / 下标内存 / 栈对齐 / 无符号乘 /
+  长模板 `refreshState` 检查点、内存宽度、RIP / 数据 `leaData` / `leaMem`、内存算术与比较、
+  无符号除法 / `bsr` / `rep movsb` / `syscall`、本地 `jumpAt`、`jccFn` 与 `tailJump` 组合子。
+  GC 模板片段以固定入口状态 `gcEnv` 约定组合（`gcKeep` 归一化寄存器 / 槽种类并保留 flags 与栈，
+  `gcResetAll` 回规范状态）；这些模板边界逃逸使用显式审计的 `Builder.assumeTemplateRegs` /
+  `assumeTemplateState`（不发射指令），不用于生成码或结构化控制流，移除条件见 `TODO.md`。
+  剩余族按分配与慢路径、fiber / 续延分批迁移；未迁移模板继续保留显式 `emitUnchecked` /
+  `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md` 登记移除条件。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
   `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /
