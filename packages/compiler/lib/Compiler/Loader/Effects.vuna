@@ -15,44 +15,25 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.Reserved
 
 -- | 把声明表里的 effect 派生为数据族 + sender 声明（DEffect 原样保留在结果里）。
--- BOOTSTRAP-TODO(v0.1.1-alpha.16): 旧锚点（alpha.15）的内建 st 注入仍是裸 `s : Type`，
--- 源码保留 `export effect st (s : Region)` 供旧锚点跳过注入；这里把它归回 label-only。
--- 锚点升级后删除本兼容转换，仅保留下方带 Region 参数的注入路径。
--- | `Base.Effect.St` 的 `st` 是编译器内建 label-only 效应。源码声明当前只作旧锚点兼容壳
--- （见 TODO.md），新编译器在这里把它归回 `EffectLabelOnly` 元数据；普通源码仍不能声明该形态。
-markBaseStDecls : String -> List Decl -> List Decl
-markBaseStDecls prefix decls =
-  if prefix == "Base.Effect.St" then map markBaseStDecl decls else decls
-
-markBaseStDecl : Decl -> Decl
-markBaseStDecl (DEffect@{ name, params, cls, ops, ref }) =
-  if name == "st" && length ops == 0 then
-    DEffect@{ name, params, cls = EffectLabelOnly, ops, ref }
-  else
-    DEffect@{ name, params, cls, ops, ref }
-markBaseStDecl d = d
-
 stRegionParam : RecordParam
 stRegionParam = RecordParam "s" (Just (EVar "Region" (detachedNodeRef spanEmpty)))
 
 export expandEffects : String -> List Decl -> Check (List Decl)
 expandEffects prefix decls =
-  let
-    decls0 = markBaseStDecls prefix decls
-  in Compiler.Common.Check.bind
-    (expandEffectsGo prefix decls0)
+  Compiler.Common.Check.bind
+    (expandEffectsGo prefix decls)
     (\expanded =>
       let
         withRowLabel =
-          if prefix == "Prelude" && not (hasDeclNamed "Vuna__row__label" decls0) then
+          if prefix == "Prelude" && not (hasDeclNamed "Vuna__row__label" decls) then
             append expanded [hiddenRowLabelDecl (detachedNodeRef spanEmpty)]
           else expanded
         withIo =
-          if prefix == "Prelude.Io" && not (hasDeclNamed "io" decls0) then
+          if prefix == "Prelude.Io" && not (hasDeclNamed "io" decls) then
             append withRowLabel (labelOnlyEffectDecls prefix "io" [] (detachedNodeRef spanEmpty))
           else withRowLabel
         withSt =
-          if prefix == "Base.Effect.St" && not (hasDeclNamed "st" decls0) then
+          if prefix == "Base.Effect.St" && not (hasDeclNamed "st" decls) then
             append withIo (labelOnlyEffectDecls prefix "st" [stRegionParam] (detachedNodeRef spanEmpty))
           else withIo
       in OkC withSt)

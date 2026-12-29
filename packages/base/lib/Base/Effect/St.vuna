@@ -5,10 +5,6 @@
 -- `withST` / `withSTPure` 绑定一个全新作用域 `s`，只关闭匹配的 `st s`；
 -- 结果类型不能提到 `s`，因此句柄以及捕获句柄的闭包都无法逃出作用域。
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.16): 显式声明供当前锚点（alpha.15）解析；锚点升级后删除，
--- 改由编译器注入 `effect st (s : Region)` label-only 元数据。
-export effect st (s : Region)
-
 -- | 打开全新作用域 `s`：只关闭匹配的 `st s`，保留其余效应行 `r`。
 export withST : {b : Type} -> ({s : Region} -> () ->{st s | r} b) ->{ | r} b
 withST body = @vuna@scope@st (\_ => body ()) ()
