@@ -1,10 +1,11 @@
 -- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
 --
--- 路径固定为 `<包状态>/<内建 Prelude 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 路径固定为 `<包状态>/<namespace>/artifacts/module-asm/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
 -- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
 -- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
 
 import Base
+import Compiler.Common.Artifact
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.CompilerObs
@@ -49,19 +50,12 @@ nativeWriteBaseDirAction ctx m =
     Just root => ensurePkgStateDirAction (rootPkgDir root)
     Nothing => ensurePkgStateDirAction (contextDir ctx)
 
--- | 模块 native 产物目录（读路径，不创建）。
-export nativeUnitDirAction : PackageContext -> ClosureMod ->{fs, env} String
-nativeUnitDirAction ctx m =
-  let
-    state = nativeBaseDirAction ctx m
-  in (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
-
 -- | 模块 native 产物文件（读路径，不创建）。
 export nativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
 nativeUnitPathEff ctx m =
   let
-    dir = nativeUnitDirAction ctx m
-  in "${dir}/${modulePathOf m.cmName}.s"
+    state = nativeBaseDirAction ctx m
+  in "${artifactModulePathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName)}.s"
 
 -- | 模块 native 产物文件（写路径：按模块所属包解析状态根并创建目录）。
 export ownNativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
@@ -69,7 +63,7 @@ ownNativeUnitPathEff ctx m =
   let
     state = nativeWriteBaseDirAction ctx m
   in let
-      path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
+      path = "${artifactModulePathOf (scopedStateDir state) ArtifactModuleASM m.cmPkgKey (modulePathOf m.cmName)}.s"
     in let
       _ = ensureDirAction (strLength path + 2) (parentOfPath path)
     in path
