@@ -279,11 +279,15 @@ compilerHelperGlobals ln =
     ]
     (rowHelperGlobals ln)
 
+nonEmptyGlobals : List (String, Term) -> List (String, Term)
+nonEmptyGlobals gs = filter (\p => firstOf p /= "") gs
+
 export builtinGlobals : LangNames -> List (String, Term)
 builtinGlobals ln =
-  append
-    (builtinTypeGlobals ln)
-    (append (builtinValueGlobals ln) (append (compilerHelperGlobals ln) (internalValueGlobals ln)))
+  nonEmptyGlobals
+    (append
+      (builtinTypeGlobals ln)
+      (append (builtinValueGlobals ln) (append (compilerHelperGlobals ln) (internalValueGlobals ln))))
 
 -- | 共享内建 / 编译器 helper 的全局名（与 `builtinGlobals` 同一注入来源）。
 -- 已由源码模块声明的类型名（`Int` / `String` / `Float` / `Array`）归源码模块所有，
