@@ -16,8 +16,12 @@
 -- （`cache-tag` 变）时槽地址可以不变，但产物是那个二进制产出的，必须换代。身份只进
 -- 命中键、不进载荷：`cmAddr` 不掺身份；依赖边 `euDepHashes` 存上游语义接口摘要。
 --
--- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
--- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
+-- 位置 / 文档不写进精化载荷：`LocationTable` sidecar 按原始源摘要分槽、帧头带语义摘要
+-- 与语义锚点，注释/行移动只更新 sidecar 并重定位 `euDefLocs`；载荷只保存语义状态。
+--
+-- 读侧一律「读到即自证」：帧头不符 / 解码失败 / sidecar 缺失或语义不符都当作缺失，
+-- 调用方回退重算；写侧按内容比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」
+-- 最直接的信号。
 
 import Base
 import Compiler.Common.Artifact
@@ -30,11 +34,13 @@ import Compiler.Common.Walk
 import Compiler.Driver.Cache
 import Compiler.Driver.Iface
 import Compiler.Driver.Compile.IfaceDeps
+import Compiler.Driver.Compile.LocationStore
 import Compiler.Driver.Compile.Scan
 import Compiler.Driver.Compile.UnitMemo
 import Compiler.Driver.StoreNs
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Frontend.Packages.StateDir
+import Compiler.Frontend.SemanticSource
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.CompilerId
@@ -46,7 +52,7 @@ import Base.Effect.St
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 18"
+elabUnitObjectCodec = "elab-unit 20"
 
 -- | 帧 codec：`elab-unit <版本>@<槽地址>`。槽地址 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
@@ -82,7 +88,7 @@ modNameOf m = m.cmName
 
 -- | 模块名 → 目录路径（点分名按 `/` 展开）。
 export modulePathOf : String -> String
-modulePathOf name = join "/" (splitOnDot name)
+modulePathOf name = Artifact.modulePathOfName name
 
 -- | 精化单元文件路径（按输入摘要分槽，避免不同变体互相覆盖）。
 export elabUnitPathOf : String -> ClosureMod -> String
@@ -175,6 +181,84 @@ decodeElabUnitOfMod tag m raw =
       else
         Nothing
 
+-- 位置 / 文档 sidecar 覆盖到已精化载荷：位置行只由 sidecar 决定，不参与语义摘要。
+applyLocationTable : LocationTable -> ElabUnit -> ElabUnit
+applyLocationTable lt u =
+  let u1 = setDefLocs (defLocsOfLocationTable lt) u
+  in setDocs lt.ltDocs u1
+
+-- | 源码行号 / 注释变化后同步载荷里的源新鲜度快照（LSP 仍按当前源内容判 Fresh）。
+refreshSourceInfoEff : ClosureMod -> ElabUnit ->{fs} ElabUnit
+refreshSourceInfoEff m u =
+  let src = euSourceOf u
+  in if siHashOf src == m.cmSrc then
+      u
+    else
+      let
+        mtime = fromMaybe 0 (fileMtime m.cmPath)
+        size = natToInt (fromMaybe (natFromInt 0) (fileSize m.cmPath))
+      in setSourceInfo (SourceInfo m.cmPath m.cmSrc mtime size) u
+
+-- | 写回完整 sidecar：扫描阶段已落过锚点表时直接复用，不再二次解析源码。
+buildLocationTableForUnitEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} LocationTable
+buildLocationTableForUnitEff ctx m u =
+  let
+    existing = readLocationTableEff ctx m m.cmSrc
+    anchors =
+      case existing of
+        Just lt =>
+          if length lt.ltAnchors > 0 || length (euDefLocsOf u) == 0 then
+            lt.ltAnchors
+          else
+            let facts = analyzeSource m.cmPath (readFile m.cmPath)
+            in facts.sfAnchors
+        Nothing =>
+          let facts = analyzeSource m.cmPath (readFile m.cmPath)
+          in facts.sfAnchors
+  in LocationTable m.cmSrc m.cmSem True anchors (defLocEntriesOfAnchors anchors (euDefLocsOf u)) (euDocsOf u)
+
+writeUnitLocationEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} Unit
+writeUnitLocationEff ctx m u =
+  let
+    lt = buildLocationTableForUnitEff ctx m u
+    _ = writeLocationTableEff ctx m lt
+  in ()
+
+completeLocationFromOld : PackageContext -> ClosureMod -> ElabUnit -> String -> String -> List SourceAnchor -> LocationTable ->{fs, env} (Maybe ElabUnit)
+completeLocationFromOld ctx m u curRaw sem anchors oldLt =
+  if oldLt.ltComplete && oldLt.ltSemanticHash == sem then
+    let
+      lt2 = remapLocationTable anchors curRaw sem oldLt
+      _ = writeLocationTableEff ctx m lt2
+    in Just (refreshSourceInfoEff m (applyLocationTable lt2 u))
+  else
+    Nothing
+
+-- | 读取 sidecar 并把当前行号贴到载荷上。源码只改注释/行号时语义槽不变：
+-- 扫描阶段已为新 rawHash 落了锚点表（`ltComplete=False`），用旧 sidecar 的带锚点
+-- defLocs 重定位并补全；任一 sidecar 缺失 / 损坏 / 语义不符返回 `Nothing` ⇒ miss 重算。
+refreshElabUnitLocationEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} (Maybe ElabUnit)
+refreshElabUnitLocationEff ctx m u =
+  let
+    curRaw = m.cmSrc
+    sem = m.cmSem
+    oldRaw = siHashOf (euSourceOf u)
+  in case readLocationTableEff ctx m curRaw of
+      Just lt =>
+        if lt.ltRawHash == curRaw && lt.ltSemanticHash == sem then
+          if lt.ltComplete then
+            Just (refreshSourceInfoEff m (applyLocationTable lt u))
+          else if oldRaw == curRaw then
+            Nothing
+          else
+            case readLocationTableEff ctx m oldRaw of
+              Just oldLt => completeLocationFromOld ctx m u curRaw sem lt.ltAnchors oldLt
+              Nothing => Nothing
+        else
+          Nothing
+      Nothing =>
+        Nothing
+
 -- | 按固定路径读一个精化单元；帧头不匹配 / 缺失 / 损坏都当没有。
 --
 -- 同时返回载荷原始字节数（用于会话 memo 的字节账；没有载荷时为 0）。
@@ -192,7 +276,10 @@ readElabUnitWithSizeEff ctx m =
             in (
                   case decodeElabUnitOfMod tag m raw of
                     Nothing => (Nothing, 0)
-                    Just unit => (Just unit, strLength raw)
+                    Just unit =>
+                      case refreshElabUnitLocationEff ctx m unit of
+                        Nothing => (Nothing, 0)
+                        Just unit2 => (Just unit2, strLength raw)
                 )
           else
             (Nothing, 0)
@@ -409,7 +496,9 @@ writeElabUnitOfModEff ctx m st =
     prev = if length (euDefLocsOf st) > 0 then Nothing else readElabUnitOfModEff ctx m
   in let
       st2 = mergeDefLocsFrom prev st
-    in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path $ encElabUnit st2)
+      bytes = obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path $ encElabUnit st2)
+      _ = writeUnitLocationEff ctx m st2
+    in bytes
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeElabUnits : PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env} Int
@@ -439,6 +528,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
       payload = encElabUnit st2
     in let
       bytes = obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path payload)
+      _ = writeUnitLocationEff ctx m st2
       _ = memoInsertWriteEff memo (memoKeyOf m.cmAddr) st2 (strLength payload * memoPayloadFactor)
     in bytes
 

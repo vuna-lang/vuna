@@ -89,14 +89,10 @@ export record ElabUnit(..) where
   --   空函数表表示摘要缺失，跨包目的地规划必须保守回退。
   euAllocSummary : IrAllocModuleSummary
   -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
-  -- `euIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
-  -- 只服务运行时的位置表（`IrShared.irSharedDefLocs`，供运行时错误回溯）：增量路径从接口
-  -- 复用干净模块时，`DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则
-  -- 「首次全量构建」与「后续增量构建」的产物位置表不一致，产物身份就破了。
+  -- `euIfaceHash`**，也不落精化载荷：权威来源是 `LocationTable` sidecar。
+  -- 读侧把 sidecar 贴回本字段；增量路径复用干净模块 / codegen 仍经它补回定义行。
   euDefLocs : List (String, String, Int)
-  -- 名字 → docstring（内建模块的产物用；常规 `check` 写精化单元时为空表）。
-  -- 键约定：`""` 是模块 doc，顶层声明用名字本身，成员用 `父名.成员名`。
-  -- **不进 `euIfaceHash`**：注释变化不是语义变化。
+  -- 名字 → docstring。**不进 `euIfaceHash`**，与 `euDefLocs` 一起落 `LocationTable` sidecar。
   euDocs : List (String, String)
 
 export siPathOf : SourceInfo -> String
@@ -288,6 +284,46 @@ setDefLocs locs mi =
     mi.euAllocSummary
     locs
     mi.euDocs
+
+-- | 换源信息（源码噪声变化后刷新 LSP 新鲜度判据用）。
+export setSourceInfo : SourceInfo -> ElabUnit -> ElabUnit
+setSourceInfo src mi =
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    src
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euPrepared
+    mi.euCached
+    mi.euAllocSummary
+    mi.euDefLocs
+    mi.euDocs
+
+-- | 换 docs 表（位置 / 文档 sidecar 覆盖用）。
+export setDocs : List (String, String) -> ElabUnit -> ElabUnit
+setDocs docs mi =
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    mi.euDepHashes
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euPrepared
+    mi.euCached
+    mi.euAllocSummary
+    mi.euDefLocs
+    docs
 
 -- | 换直接依赖接口摘要表（写侧按最终接口表定型 `euDepHashes`）。
 export setDepHashes : List (String, String) -> ElabUnit -> ElabUnit
@@ -1024,11 +1060,13 @@ decDepPair fuel c =
     (\n, b1 => thenPair (decStr (fuel - 1) b1) (\h, b2 => Just ((n, h), b2)))
 
 -- | `ElabUnit` 的规范编码（字段顺序 = record 声明顺序）。
+-- 位置 `euDefLocs` 与文档 `euDocs` 只落 `LocationTable` sidecar，不进精化载荷：
+-- 注释 / 行移动只更新 sidecar，不改写或重算语义载荷。
 encElabUnitPayload : ElabUnit -> List String -> List String
 encElabUnitPayload m acc =
   encStr
     m.euName
-    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encStr (IrCodec.encodeAllocModuleSummary m.euAllocSummary) $ encList encDefLoc m.euDefLocs $ encList encDepPair m.euDocs acc)
+    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encStr (IrCodec.encodeAllocModuleSummary m.euAllocSummary) acc)
 
 
 export encElabUnit : ElabUnit -> String
@@ -1051,13 +1089,11 @@ decElabUnitPayload fuel c =
     p11 <- decList decDecl (fuel - 1) (secondOf p9b)
     p12 <- decCachedProgram (fuel - 1) (secondOf p11)
     p12a <- decStr (fuel - 1) (secondOf p12)
-    p13 <- decList decDefLoc (fuel - 1) (secondOf p12a)
-    p14 <- decList decDepPair (fuel - 1) (secondOf p13)
     pSum <- case IrCodec.decodeAllocModuleSummaryComplete (firstOf p12a) of
       Nothing => Nothing
       Just s => Just s
     pure
-      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) pSum (firstOf p13) (firstOf p14), secondOf p14)
+      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) pSum [] [], secondOf p12a)
 
 export decElabUnitComplete : String -> Maybe ElabUnit
 decElabUnitComplete s =

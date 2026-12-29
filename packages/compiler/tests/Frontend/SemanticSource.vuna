@@ -1,0 +1,38 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Frontend.SemanticSource as Semantic
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+srcBase : String
+srcBase = "export valA : Int\nvalA = 1\n"
+
+srcCommentMoved : String
+srcCommentMoved = "-- comment\n\nexport valA : Int\n\nvalA = 1\n"
+
+srcBodyChanged : String
+srcBodyChanged = "export valA : Int\nvalA = 2\n"
+
+-- | @name semantic-source-digest
+export case_semantic_source_digest : () ->{TEnv.testenv} Unit
+case_semantic_source_digest () =
+  let
+    base = Semantic.analyzeSource "Test.vuna" srcBase
+    moved = Semantic.analyzeSource "Test.vuna" srcCommentMoved
+    changed = Semantic.analyzeSource "Test.vuna" srcBodyChanged
+    anchor = Semantic.anchorAtLine base.sfAnchors 2
+    movedLine =
+      case anchor of
+        Nothing => 0
+        Just id =>
+          case Semantic.anchorLineOf moved.sfAnchors id of
+            Nothing => 0
+            Just line => line
+  in let
+      _ = checkCase "comment-same" (base.sfSemantic == moved.sfSemantic) "comment/line noise must not change semantic digest"
+      _ = checkCase "body-changes" (base.sfSemantic /= changed.sfSemantic) "body change must change semantic digest"
+      _ = checkCase "anchor-moved" (movedLine == 5) "line anchor follows declaration to new line"
+    in checkCase "semantic-prefix" (base.sfSemantic /= "raw:" && base.sfSemantic /= "") "valid source has semantic digest"
