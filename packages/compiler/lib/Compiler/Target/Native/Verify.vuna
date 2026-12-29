@@ -3,18 +3,22 @@
 -- 类型能表达的约束（槽号有界、帧大小对齐、`FnKind` 分类、普通指针基址闭合）不再在这里
 -- 重复检查。这里只覆盖留在动态边界上的不变量，按两个层入口组织：
 --   * `verifyFunc`：`NativeFunc` 层——槽引用落帧、callee-saved 先存后写、局部标签在
---     本函数内定义且唯一、有帧函数单出口；
+--     本函数内定义且唯一、有帧函数单出口，以及 `Native.Obligation` 的帧 / 保存恢复 /
+--     作用域配对义务（诊断文本由闭合 `ObligationKind` 标签派生）；
 --   * `verifyProgram`：`NativeProgram` 层——`.bss` 尺寸与标签唯一、逐函数
 --     层检查、模块缓存边界、跨函数引用有定义。
--- 违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
+-- 违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。每次
+-- native 构建经 `Module.verifyOutcome` 调用这里，保证义务检查在构建期发生。
 --
--- 只 import Base 与 `Native.{Abi,Model}`；不 import IR，也不改产物。
+-- 只 import Base、`Native.{Abi,Model,Obligation}` 与 `Common.NameSet`；不 import IR，
+-- 也不改产物。
 
 import Base
 import qualified Compiler.Common.NameSet as NameSet
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
+import Compiler.Target.Native.Obligation as Obligation
 
 -- ---------------------------------------------------------------
 -- 列表 helper
@@ -32,11 +36,22 @@ export verifyFunc : NativeFunc -> List String
 verifyFunc f =
   append
     (verifySlots f)
-    (append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
+    (append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ append (verifyExits f) (verifyObligations f))
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
 funcErr f msg = "${codeSymText f.nfLabel}: ${msg}"
+
+-- | 义务违反的稳定展示文本：闭合 `ObligationKind` 标签（`obligationKindTag`）与结构化
+--   寄存器 / 作用域事实；主消费方读 `Obligation.checkFunc` 的闭合诊断。
+export obligationErrText : NativeFunc -> Obligation.ObligationDiag -> String
+obligationErrText f d = funcErr f ("义务违反 `" ++ Obligation.obligationDiagText d ++ "`")
+
+-- | 一个函数的帧 / 保存恢复 / 作用域配对义务违反（空 = 通过）。`FnLeaf` / `FnSyscall`
+--   作为显式逃逸口只受作用域标记口径检查；登记的 noreturn 尾转移与整链作用域释放
+--   不在这里产生违反，未登记的仍按出口义务报告。
+export verifyObligations : NativeFunc -> List String
+verifyObligations f = map (obligationErrText f) (Obligation.checkFunc f)
 
 -- | `[rbp+off]` 在本帧内：帧头 `-8` 到最深的槽。
 -- | 本帧（`-8` 到 `-frameSizeBytes nfFrame`）或调用者一侧（`[rbp]` 旧 rbp、`[rbp+8]` 返回地址、
@@ -45,10 +60,12 @@ fitsFrame : NativeFunc -> Int -> Bool
 fitsFrame f off = (off <= 0 - 8 && off >= 0 - frameSizeBytes f.nfFrame) || off >= 0
 
 -- | 一个槽句柄必须落在这个函数的帧内。发射器句柄的 `Fin` 只保证不越出来源帧，
---   跨帧混用（两个帧的句柄类型相同）仍由这里按目标函数帧大小兜底。
+--   跨帧混用（两个帧的句柄类型相同）仍由这里按目标函数帧大小兜底；无帧函数
+--   （`FnLeaf` 等 frameless 路径）不允许引用帧槽，任何 `SlotRef` / `escapeSlot`
+--   都越过帧界被拒。
 checkSlotInFrame : NativeFunc -> SlotId -> List String
 checkSlotInFrame f sid =
-  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f (slotFrameOff sid)) then
+  if not (fitsFrame f (slotFrameOff sid)) then
     [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt (slotIdOf sid)}`）"]
   else
     []

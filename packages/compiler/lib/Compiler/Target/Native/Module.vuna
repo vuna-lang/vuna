@@ -3840,8 +3840,9 @@ genRegionScope fuel st withRegion body =
       \q =>
         let
           st4 = secondOf q
-          lP = freshLabel st4
-          lDone = firstOf lP
+          -- 进入顺序：region 在外、owned 在内；退出按逆序先释放 owned 再离开 region。
+          -- `st_region_leave` 无条件发射（运行时自行判断检查点是否变化），保证作用域标记
+          -- 在每条路径上严格配对，由 `Native.Obligation` / `Verify` 检查。
           enterRegion : List Instr
           enterRegion =
             if withRegion then
@@ -3853,20 +3854,15 @@ genRegionScope fuel st withRegion body =
             append
               [(IOp (IMovMem (OpMem (slotMem res)) (RegImmImm 0)))]
               (append
-                [ICall (nativeRtSym "owned_scope_enter")]
-                (append (storeSlot ock) enterRegion)
+                enterRegion
+                (append [ICall (nativeRtSym "owned_scope_enter")] (storeSlot ock))
               )
           leaveRegion : List Instr
           leaveRegion =
             if withRegion then
               [
                 (IOp (IMov (OpReg Rdi) (OpMem (slotMem ck)))),
-                (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
-                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx NativeLayout.fiberRegionTopField)))),
-                (IOp (ICmp (OpReg Rdi) (OpReg R10))),
-                (IOp (IJcc CondE lDone)),
-                ICall (nativeRtSym "st_region_leave"),
-                (IOp (ILabel lDone))
+                ICall (nativeRtSym "st_region_leave")
               ]
             else
               []
@@ -3881,8 +3877,7 @@ genRegionScope fuel st withRegion body =
           tailPart = append (storeSlot res) (append leavePart (loadSlot res))
           ins : List Instr
           ins = append enterPart (append (firstOf q) tailPart)
-          outSt = secondOf lP
-        in NOk (ins, { outSt | fgRegionCk = st.fgRegionCk })
+        in NOk (ins, { st4 | fgRegionCk = st.fgRegionCk })
     )
 
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：

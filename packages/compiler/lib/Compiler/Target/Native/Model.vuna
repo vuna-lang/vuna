@@ -212,6 +212,10 @@ newLabel n = Sym.newLabel n
 export sameLabel : Sym.LocalLabel -> Sym.LocalLabel -> Bool
 sameLabel a b = Sym.sameLabel a b
 
+-- | 标签的逃逸审计站点（普通 `newLabel` 标签返回 `Nothing`）。
+export labelEscapeSite : Sym.LocalLabel -> Maybe Sym.EscapeSite
+labelEscapeSite l = Sym.labelEscapeSite l
+
 -- | 显式局部标签逃逸口：手写布局 / 桥接层必须给出审计站点。
 export escapeLabel : Sym.EscapeSite -> String -> Sym.LocalLabel
 escapeLabel site s = Sym.escapeLabel site s
@@ -309,6 +313,11 @@ export data MemRef(..) : Type where
 --   调用点必须给出 `Sym.EscapeSite`；帧界由 `Verify` 覆盖。
 export escapeSlot : Sym.EscapeSite -> Nat -> MemRef
 escapeSlot site n = RawSlotRef site (MkSlotId (Succ n) (finLast n))
+
+-- | 内存基址的逃逸审计站点（仅 `escapeSlot` 的裸帧槽有；其余返回 `Nothing`）。
+export memRefEscapeSite : MemRef -> Maybe Sym.EscapeSite
+memRefEscapeSite (RawSlotRef site _) = Just site
+memRefEscapeSite _ = Nothing
 
 -- ---------------------------------------------------------------
 -- 条件码、算术/浮点操作、比例与 XMM 编号（闭合集合）
