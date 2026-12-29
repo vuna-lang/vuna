@@ -265,6 +265,183 @@ rtFnAllocFact fn =
   Builder.calleeMayAlloc (Builder.rtFnMeta fn)
     && Builder.calleeMaySlow (Builder.rtFnMeta fn)
 
+rtFnSlowFact : Builder.RtFn -> Bool
+rtFnSlowFact fn =
+  not (Builder.calleeMayAlloc (Builder.rtFnMeta fn))
+    && Builder.calleeMaySlow (Builder.rtFnMeta fn)
+
+rtFnNoReturnFact : Builder.RtFn -> Bool
+rtFnNoReturnFact fn = checkIsTrue (Builder.rtFnNoreturn fn)
+
+migratedFiberRtFns : List Builder.RtFn
+migratedFiberRtFns =
+  [
+    Builder.RtShadowStackInit,
+    Builder.RtShadowOverflow,
+    Builder.RtFiberNew,
+    Builder.RtFiberFree,
+    Builder.RtFiberSwitch,
+    Builder.RtFiberSwitchTail,
+    Builder.RtFiberEntry,
+    Builder.RtFiberPerform,
+    Builder.RtRestoreHandlerLoop,
+    Builder.RtSwitchToHandler,
+    Builder.RtDChildEntry,
+    Builder.RtDHandleImpl,
+    Builder.RtDHandle,
+    Builder.RtDHandleA,
+    Builder.RtDHandleInline,
+    Builder.RtDPerform,
+    Builder.RtDResume,
+    Builder.RtDResumeNt,
+    Builder.RtDSelftestRet,
+    Builder.RtDSelftestOph,
+    Builder.RtDSelftestComp,
+    Builder.RtOpDouble,
+    Builder.RtOpAdd100,
+    Builder.RtCleanupsUnwind,
+    Builder.RtCleanupsUnwindTo,
+    Builder.RtTrapOom,
+    Builder.RtAllocAny,
+    Builder.RtApply,
+    Builder.RtWriteBarrier,
+    Builder.RtGcCollect,
+    Builder.RtTrapImpossibleAt,
+    Builder.RtGcTrapReport,
+    Builder.RtOwnedScopeLeave
+  ]
+
+leafFiberRtFns : List Builder.RtFn
+leafFiberRtFns =
+  [
+    Builder.RtFiberSwitch,
+    Builder.RtFiberSwitchTail,
+    Builder.RtRestoreHandlerLoop,
+    Builder.RtOpDouble,
+    Builder.RtOpAdd100,
+    Builder.RtShadowOverflow,
+    Builder.RtTrapOom,
+    Builder.RtTrapImpossibleAt
+  ]
+
+allocFiberRtFns : List Builder.RtFn
+allocFiberRtFns =
+  [
+    Builder.RtFiberFree,
+    Builder.RtFiberEntry,
+    Builder.RtDChildEntry,
+    Builder.RtDHandleImpl,
+    Builder.RtDHandle,
+    Builder.RtDHandleA,
+    Builder.RtDHandleInline,
+    Builder.RtDPerform,
+    Builder.RtDResumeNt,
+    Builder.RtDSelftestOph,
+    Builder.RtDSelftestComp,
+    Builder.RtCleanupsUnwind,
+    Builder.RtCleanupsUnwindTo,
+    Builder.RtAllocAny,
+    Builder.RtApply
+  ]
+
+slowFiberRtFns : List Builder.RtFn
+slowFiberRtFns =
+  [
+    Builder.RtShadowStackInit,
+    Builder.RtFiberNew,
+    Builder.RtFiberPerform,
+    Builder.RtDResume,
+    Builder.RtOwnedScopeLeave,
+    Builder.RtWriteBarrier,
+    Builder.RtGcCollect
+  ]
+
+noreturnFiberRtFns : List Builder.RtFn
+noreturnFiberRtFns =
+  [
+    Builder.RtTrapDivZero,
+    Builder.RtShadowOverflow,
+    Builder.RtFiberSwitchTail,
+    Builder.RtFiberEntry,
+    Builder.RtRestoreHandlerLoop,
+    Builder.RtDChildEntry,
+    Builder.RtTrapOom,
+    Builder.RtTrapImpossibleAt,
+    Builder.RtGcTrapReport
+  ]
+
+fiberNewEnv : Builder.Env
+fiberNewEnv =
+  Builder.setReg Model.Rdx Builder.KInt
+    (Builder.setReg Model.Rsi Builder.KInt
+      (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))
+
+fiberNewWrongEnv : Builder.Env
+fiberNewWrongEnv =
+  Builder.setReg Model.Rdx Builder.KInt
+    (Builder.setReg Model.Rsi Builder.KBool
+      (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))
+
+fiveArgsEnv : Builder.Env
+fiveArgsEnv =
+  Builder.setReg Model.R8 Builder.KInt
+    (Builder.setReg Model.Rcx Builder.KInt
+      (Builder.setReg Model.Rdx Builder.KInt
+        (Builder.setReg Model.Rsi Builder.KInt
+          (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))))
+
+sixArgsEnv : Builder.Env
+sixArgsEnv = Builder.setReg Model.R9 Builder.KInt fiveArgsEnv
+
+tailJumpEnv : Builder.Env
+tailJumpEnv = Builder.setReg Model.Rbx Builder.KInt sixArgsEnv
+
+tailJumpSeq : List Model.Instr
+tailJumpSeq =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.assumeReg p1 Model.Rdx Builder.KInt
+      p3 = Builder.assumeReg p2 Model.Rcx Builder.KInt
+      p4 = Builder.assumeReg p3 Model.R8 Builder.KInt
+      p5 = Builder.assumeReg p4 Model.R9 Builder.KInt
+      p6 = Builder.tailJumpSigned p5 Builder.RtDHandleImpl Builder.isOk
+    in p6)
+
+tailJumpWant : List Model.Instr
+tailJumpWant =
+  [Model.IOp (Model.IJmpFn (Builder.rtFnSym Builder.RtDHandleImpl))]
+
+noReturnSeq : List Model.Instr
+noReturnSeq =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.callNoReturn p0 Builder.RtTrapImpossibleAt Builder.isOk
+    in p1)
+
+noReturnWant : List Model.Instr
+noReturnWant =
+  [Model.ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt)]
+
+trapBranchSeq : List Model.Instr
+trapBranchSeq =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.testRegs p1 Model.Rdi Model.Rdi Builder.isOk
+      p3 = Builder.jccNoReturnFn p2 Model.CondZ Builder.RtTrapOom Builder.isOk
+    in p3)
+
+trapBranchWant : List Model.Instr
+trapBranchWant =
+  [
+    Model.IOp (Model.ITest Model.Rdi Model.Rdi),
+    Model.IOp (Model.IJccFn Model.CondZ (Builder.rtFnSym Builder.RtTrapOom))
+  ]
+
 callEnv : Builder.Env
 callEnv =
   Builder.setReg Model.Rbx Builder.KInt
@@ -432,4 +609,21 @@ case_native_runtime_signatures () =
     _ = checkCase "tail-guard-ok" (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc rawCallEnv) && checkIsTrue (Builder.tailJumpGuard (Builder.RtAllocClass 16) rawCallEnv)) "tailJump guard accepts raw entry stack and matching param"
     _ = checkCase "tail-guard-bad" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc rawTailEnv)) && not (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc (Builder.setReg Model.Rdi Builder.KBool Builder.rawEntryEnv)))) "tailJump guard rejects non-entry alignment and wrong arg kind"
     _ = checkCase "jcc-fn-guard" (checkIsTrue (Builder.jccFnGuard Builder.RtTrapOom (Builder.setFlagsState Builder.FlagsValid Builder.rawEntryEnv)) && not (checkIsTrue (Builder.jccFnGuard Builder.RtAdd (Builder.setFlagsState Builder.FlagsValid Builder.rawEntryEnv))) && not (checkIsTrue (Builder.jccFnGuard Builder.RtTrapOom Builder.rawEntryEnv))) "jccFn guard requires valid flags and noreturn registered target"
+    _ = checkCase "fiber-table-runtime" (allOk migratedFiberRtFns rtFnAligned) "each fiber/continuation RtFn maps to a defined runtime function that passes Verify"
+    _ = checkCase "fiber-table-leaf" (allOk leafFiberRtFns rtFnLeafFact) "leaf fiber/continuation signatures record no alloc/slow"
+    _ = checkCase "fiber-table-alloc" (allOk allocFiberRtFns rtFnAllocFact) "allocating fiber/continuation signatures record mayAlloc/maySlow"
+    _ = checkCase "fiber-table-slow" (allOk slowFiberRtFns rtFnSlowFact) "syscall/slow fiber/continuation signatures record maySlow without mayAlloc"
+    _ = checkCase "fiber-table-noreturn" (allOk noreturnFiberRtFns rtFnNoReturnFact) "trap/tail-switch/entry signatures record noreturn"
+    _ = checkCase "fiber-sig-new" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtFiberNew)) == 3 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtFiberNew))) "fiber_new signature has three word args and Int result"
+    _ = checkCase "fiber-sig-switch" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtFiberSwitch)) == 2 && Builder.calleeResult (Builder.rtFnMeta Builder.RtFiberSwitch) == Nothing) "fiber_switch signature has two word args and no result"
+    _ = checkCase "fiber-sig-handle-impl" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtDHandleImpl)) == 6 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtDHandleImpl))) "d_handle_impl signature has six word args and Int result"
+    _ = checkCase "fiber-sig-child-noreturn" (checkIsTrue (Builder.rtFnNoreturn Builder.RtDChildEntry) && Builder.calleeResult (Builder.rtFnMeta Builder.RtDChildEntry) == Nothing) "d_child_entry signature is noreturn without result"
+    _ = checkCase "fiber-guard-ok" (checkIsTrue (Builder.callSignedGuard Builder.RtFiberNew fiberNewEnv)) "callSigned accepts aligned matching fiber_new args"
+    _ = checkCase "fiber-guard-arg-kind" (not (checkIsTrue (Builder.callSignedGuard Builder.RtFiberNew fiberNewWrongEnv))) "callSigned rejects wrong fiber_new argument kind"
+    _ = checkCase "fiber-tail-guard-ok" (checkIsTrue (Builder.tailJumpSignedGuard Builder.RtDHandleImpl tailJumpEnv)) "tailJump guard accepts matching six-word params"
+    _ = checkCase "fiber-tail-guard-wrong" (not (checkIsTrue (Builder.tailJumpSignedGuard Builder.RtDHandleImpl fiveArgsEnv))) "tailJump guard rejects wrong param count / kinds"
+    _ = checkCase "fiber-tail-seq" (renderWith tailJumpSeq == renderWith tailJumpWant) "tailJumpSigned emits IJmpFn with the RtFn symbol"
+    _ = checkCase "fiber-noreturn-seq" (renderWith noReturnSeq == renderWith noReturnWant) "callNoReturn emits ICall without a join label"
+    _ = checkCase "fiber-trap-branch-seq" (renderWith trapBranchSeq == renderWith trapBranchWant) "jccNoReturnFn emits IJccFn to the trap RtFn symbol"
+    _ = checkCase "fiber-trap-branch-guard" (checkIsTrue (Builder.callNoReturnGuard Builder.RtTrapOom fiveArgsEnv)) "trap_oom registers a zero-param noreturn guard"
   in MkUnit

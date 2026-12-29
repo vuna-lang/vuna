@@ -1,0 +1,11 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Symbol as Symbol
+
+-- #1844 未登记签名的符号不能经 leaCodeRt 取地址。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (Builder.leaCodeRt (Builder.startAt MkUnit) Model.Rax (Builder.RtUnregistered (Symbol.exactCodeSym "rt_unknown")) Builder.isOk)

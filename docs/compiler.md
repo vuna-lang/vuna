@@ -74,34 +74,41 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   （不造第二套义务机制）。运行时调用签名表是 `Native.Builder` 的闭合 `RtFn` 枚举 + `CallSig`
   （参数值种类、返回种类、clobber、mayAlloc / maySlow、noreturn），`rtFnSym` / `rtFnName` /
   `rtFnSig` 把符号与签名集中对齐；`callSigned` 构造期要求签名已登记、非 noreturn、栈 16 对齐且
-  参数寄存器种类匹配，再经同一 `applyCall` 转移状态；`callNoReturn` / `callNoReturnJoin` /
-  `retJoin` 与 `tailJump` / `jccFn` 把不返回调用、尾跳转与冷路径汇合显式建模并保持调用前状态。
-  显式 `call`（手写 `CalleeMeta`）只保留给未迁移路径 / 外部目标。运行时模板迁移按函数族分批
-  进行：已迁移整数 / 位运算族（`add` / `sub` / `mul` / `bit_and` / `bit_or` / `bit_xor` /
-  `bit_not` / `bit_shl` / `bit_shr` / `eq_int` / `neq_int` / `lt_int` / `le_int` / `gt_int` /
-  `ge_int` / `nat_to_int`）、Nat / 除法族（`div` / `nat_add` / `nat_sub` / `nat_mul` /
-  `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero` 以 noreturn 签名登记并作为冷路径调用）、
-  字符串与字节拷贝族（`str_alloc` / `str_length` / `str_concat` / `str_copy_data` / `bytes_eq` /
-  `str_eq` / `str_neq` / `bytes_cmp` / `str_compare` / `str_lt` / `str_le` / `str_gt` / `str_ge` /
-  `str_from_int` / `str_at` / `str_substring` / `str_hash` / `effect_id` / `show_str` /
-  `str_from_bytes` / `str_from_c` / `str_one_char` / `str_empty`；`copyBytesInstrs` 保留导出 API
-  并由同一组 Builder 组合子生成）、浮点 / Select 序列族（`float_from_int` / `int_from_float` /
-  4 个浮点算术 / 6 个浮点比较 / `float_abs` / `float_sqrt`，浮点比较物化计划由 `Native.Select`
-  与运行时共用一个 Builder 组合子）以及 GC / 段索引 / 写屏障 / 诊断 / trap 报告与 trap / assert
+  参数寄存器种类匹配，再经同一 `applyCall` 转移状态；`callNoReturn` / `callNoReturnJoin` / `retJoin`
+  把不返回调用 / `ret` 后的冷路径与汇合标签显式建模并保持调用前状态，`callSignedRaw` /
+  `callNoReturnRaw` / `jmpFn` / `jccFn` / `jccNoReturnFn` / `tailJumpSigned` / `leaCodeRt` 覆盖
+  原始入口模板调用与带签名的尾跳转 / 条件 trap 分支 / 运行时函数地址加载；caller-saved 的 call clobber
+  用独立 `ClobberState` 标记。模板使用的机器字内存、RIP 数据字、槽字、指针算术/字段读写/下标内存、
+  栈调整（`subRsp` / `addRsp`，守卫 16 对齐栈）、`syscall`、保存上下文栈指针恢复、`lea`（数据 / 代码 /
+  局部 / 基址偏移）、`JoinPoint` 多标签汇合与 `refreshState` 长模板检查点都进入构造期 `Env` 索引
+  状态守卫，未建模的原始指令才经 `emitUnchecked` 逃逸。显式 `call`（手写 `CalleeMeta`）只保留给
+  未迁移路径 / 外部目标。运行时模板迁移按函数族分批进行：已完成整数 / 位运算族（`add` / `sub` /
+  `mul` / `bit_and` / `bit_or` / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / `eq_int` /
+  `neq_int` / `lt_int` / `le_int` / `gt_int` / `ge_int` / `nat_to_int`）、Nat / 除法族（`div` /
+  `nat_add` / `nat_sub` / `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero`
+  noreturn 冷路径）、字符串与字节拷贝族（`str_alloc` / `str_length` / `str_concat` / `str_copy_data` /
+  `bytes_eq` / `str_eq` / `str_neq` / `bytes_cmp` / `str_compare` / `str_lt` / `str_le` / `str_gt` /
+  `str_ge` / `str_from_int` / `str_at` / `str_substring` / `str_hash` / `effect_id` / `show_str` /
+  `str_from_bytes` / `str_from_c` / `str_one_char` / `str_empty`；`copyBytesInstrs` 保留导出 API）、
+  浮点 / Select 序列族（`float_from_int` / `int_from_float` / 4 个浮点算术 / 6 个浮点比较 /
+  `float_abs` / `float_sqrt`，共享比较物化由 `Native.Select` 与运行时共用一个 Builder 组合子）、
+  分配与慢路径族（`alloc` / `alloc_any` / `alloc_fast` / `alloc16` / `alloc32` / `alloc64` /
+  `alloc_leaf` / `alloc_scoped` / `pow2_ceil` / `trap_oom` 及共享 `allocClassInstrs` /
+  `allocFastSetupInstrs`）、fiber / 续延族（`shadow_stack_init` / `shadow_overflow` / `fiber_new` /
+  `fiber_free` / `fiber_switch` / `fiber_switch_tail` / `fiber_entry` / `fiber_perform` /
+  `restore_handler_loop` / `switch_to_handler` / `d_child_entry` / `d_handle_impl` / `d_handle` /
+  `d_handle_a` / `d_handle_inline` / `d_perform` / `d_resume` / `d_resume_nt` / `d_selftest_*` /
+  `op_double` / `op_add100` / `cleanups_unwind` / `cleanups_unwind_to`，旧裸 `List Instr` 与
+  `stackSwitchContextInstrs` 已删除）以及 GC / 段索引 / 写屏障 / 诊断 / trap 报告与 trap / assert
   失败路径族（`init_gc` / `gc_collect` / `gc_try` / `write_barrier` / `gc_scan_words` /
   `gc_scan_mut_blocks` / `seg_find` / `seg_index_add` / `seg_index_init` / `gc_grow_mark` /
   `gc_now_us` / `gc_now_real_us` / `gc_log` / `gc_probe_start` / `gc_probe_end` / `gc_sweep` /
   `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` / `gc_quarantine_release` / `gc_append` /
   `gc_trap_line` / `gc_hex` / `gc_trap_bad` / `gc_free_audit` / `gc_trap_report` 及 `trap_*` /
-  `assert` / `prim_fail` / `todo`）改用 `Builder` 顺序 / 控制流组合子并从 `RtFn` 派生函数名；
-  `CallSig` 登记字符串 / 字节 / `alloc*` / `st_region_alloc` / GC / trap 调用签名及 mayAlloc /
-  maySlow / noreturn 事实；Builder 补齐指针算术 / 指针字段读写 / 下标内存 / 栈对齐 / 无符号乘 /
-  长模板 `refreshState` 检查点、内存宽度、RIP / 数据 `leaData` / `leaMem`、内存算术与比较、
-  无符号除法 / `bsr` / `rep movsb` / `syscall`、本地 `jumpAt`、`jccFn` 与 `tailJump` 组合子。
-  GC 模板片段以固定入口状态 `gcEnv` 约定组合（`gcKeep` 归一化寄存器 / 槽种类并保留 flags 与栈，
-  `gcResetAll` 回规范状态）；这些模板边界逃逸使用显式审计的 `Builder.assumeTemplateRegs` /
-  `assumeTemplateState`（不发射指令），不用于生成码或结构化控制流，移除条件见 `TODO.md`。
-  剩余族按分配与慢路径、fiber / 续延分批迁移；未迁移模板继续保留显式 `emitUnchecked` /
+  `assert` / `prim_fail` / `todo`）。`CallSig` 覆盖参数 / 结果 / clobber / mayAlloc / maySlow /
+  noreturn 事实；GC 模板片段边界用显式审计的 `assumeTemplateRegs`（`gcKeep`）与
+  `assumeTemplateState`（`gcResetAll` / `gcStart`）归一化构造状态（不发射指令，只服务手写模板迁移）。
+  未迁移的宿主系统调用包装与模板中的固定局部标签 / 裸帧槽 / 固定字段仍保留显式 `emitUnchecked` /
   `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md` 登记移除条件。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的

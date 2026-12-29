@@ -2667,10 +2667,10 @@ trapAppendSlot slot p =
     p4 = gcKeep (Builder.movReg p3 R13 Rax Builder.isOk)
   in gcResetAll p4
 
-trapDecReg : Reg -> (GcPlan -> GcPlan)
-trapDecReg r p =
+trapDecReg : (GcPlan -> GcPlan)
+trapDecReg p =
   let
-    p1 = gcKeep (Builder.movReg p Rdi r Builder.isOk)
+    p1 = gcKeep (Builder.movReg p Rdi R10 Builder.isOk)
     p2 = gcKeep (Builder.movReg p1 Rsi R13 Builder.isOk)
     p3 = gcKeep (Builder.callSigned p2 Builder.RtU64ToDec Builder.isOk)
     p4 = gcKeep (Builder.movReg p3 R13 Rax Builder.isOk)
@@ -2842,7 +2842,7 @@ trapImpossibleTag p =
     p1 = gcKeep (Builder.loadWord p R10 (gcSlot 2) Builder.isOk)
     p2 = gcKeep (Builder.cmpRegImm p1 R10 (0 - 1) Builder.isOk)
     p3 = gcKeep (Builder.jcc p2 CondE (gcLabel ".Ltrap_imp_tag_none") Builder.isOk)
-    p4 = gcBind (trapDecReg R10) p3
+    p4 = gcBind trapDecReg p3
     p5 = gcKeep (Builder.jumpAt p4 (gcLabel ".Ltrap_imp_tag_done"))
     p6 = gcKeep (Builder.labelAt p5 (gcLabel ".Ltrap_imp_tag_none"))
     p7 = gcBind (trapAppend "gc_dash") p6
