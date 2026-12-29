@@ -2,7 +2,7 @@
 --
 -- 执行口径：case 体的 `testenv` 由 handler 解释（环境快照 + bundle 累加），宿主操作
 -- 直接在标准效应行中执行。耗时来自标准 clock 效应，
--- 超时按「跑完后判预算」的协作式语义处理（硬超时与崩溃隔离属于 `Lane=Process` 的传输层）。
+-- 超时按「跑完后判预算」的协作式语义处理（硬超时与崩溃隔离属于执行层）。
 -- 结果按输入顺序返回，失败在结果里聚合。
 
 import Base
@@ -16,8 +16,6 @@ import Test.Env
 import Test.Expect
 import Test.Project
 import Test.Report
-import qualified Test.SelectorSet as SelectorSet
-import Test.Schedule
 
 -- | 进程参数快照转回 List（`testenv` 的宿主协议查询边界）。
 argsToList : Array String -> List String
@@ -32,67 +30,22 @@ getEnvNonEmpty k =
 
 -- | 一次运行的选择条件与执行开关。
 export record EngineOpts where
-  -- | 只跑这些 id（空 = 不过滤）。
-  optsIds : List String
-  -- | 只跑 id / tag 含这些子串的 case（空 = 不过滤）。
+  -- | 只跑 case 名含这些子串的 case（空 = 不过滤）。
   optsFilters : List String
-  -- | 只跑带这些 tag 的 case（空 = 不过滤）。
-  optsTags : List String
-  -- | 只跑这些成本层（空 = 不过滤）。
-  optsCosts : List String
-  -- | 只跑这些矩阵分类（空 = 不过滤）。
-  optsMatrices : List String
-  -- | 并行度（`<= 0` 表示不并行；进程内执行始终顺序，进程级并行由 CLI 子进程 worker 承担）。
-  optsJobs : Int
   -- | 首个失败后把剩余 case 记为 skip。
   optsFailFast : Bool
   -- | skip 计为失败（`--strict-skips`）。
   optsStrictSkips : Bool
 
--- | 默认条件：全跑、顺序执行、skip 不算失败。
+-- | 默认条件：全跑、skip 不算失败。
 export defaultOpts : EngineOpts
-defaultOpts = EngineOpts [] [] [] [] [] 1 False False
+defaultOpts = EngineOpts [] False False
 
--- | 按成本层选择。
-export selectCosts : List String -> CaseSet -> CaseSet
-selectCosts costs p =
-  let
-    selected = SelectorSet.fromFoldable costs
-  in if SelectorSet.isEmpty selected then
-    p
-  else
-    { p | projectCases = filter (\c => SelectorSet.member (caseCostOf c) selected) p.projectCases }
-
--- | 按矩阵分类选择（`--matrix layer:pure` 命中 `layer:` 标签，其余命中 `matrix:` 标签）。
-export selectMatrices : List String -> CaseSet -> CaseSet
-selectMatrices ms p =
-  if listEmpty ms then p else { p | projectCases = filter (matchesMatrixLabel ms) p.projectCases }
-
--- | 按子串过滤（id 或任一 tag 含子串）。
-export selectFilters : List String -> CaseSet -> CaseSet
-selectFilters pats p =
-  if listEmpty pats then
-    p
-  else
-    { p
-      | projectCases = filter (\c => matchesAny (caseNameOf c) (caseTagsOf c) pats) p.projectCases
-    }
-
--- | 按条件选择 case（过滤顺序：id → tag → cost → 矩阵 → 子串）。
+-- | 按条件选择 case（按 case 名子串过滤）。
 export selectProject : EngineOpts -> CaseSet -> CaseSet
-selectProject opts p =
-  selectFilters
-    opts.optsFilters
-    (selectMatrices opts.optsMatrices $ selectCosts opts.optsCosts $ selectTags opts.optsTags $ selectIds opts.optsIds p)
+selectProject opts p = selectFilters opts.optsFilters p
 
--- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
-export planJobs : EngineOpts -> CaseSet -> List (List (Job Case))
-planJobs opts p =
-  let
-    selected = selectProject opts p
-  in lpt (jobsOf opts) $ map (\c => Job c 1) $ casesOf selected
-
--- | 分片：`i/N`（`0 <= i < N`），按下标取模；union 覆盖全部 case 且每片非空（当 N ≤ 总数）。
+-- | 分片：`i/N`（`0 <= i < N`），按发现顺序取模；union 覆盖全部 case 且每片非空（当 N ≤ 总数）。
 export shard : Int -> Int -> List Case -> List Case
 shard index count cases =
   if count <= 0 then
@@ -171,21 +124,6 @@ runProjectMixed opts env p = runProjectMixedOn (\_, _ => MkUnit) opts env p
 export runProjectMixedOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> EngineOpts -> Env -> CaseSet ->{cli | r} (List CaseResult)
 runProjectMixedOn sink opts env p =
   runProjectWithOn sink opts env p
-
--- | 标准效果行的顺序执行；并行由 CLI 子进程 worker 承担。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{cli} (List CaseResult)
-runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => MkUnit) opts cost env p
-
--- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult ->{console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{cli} (List CaseResult)
-runProjectParIOWith sink opts cost env p =
-  let
-    selected = casesOf (selectProject opts p)
-  in runProjectWithOn (liftProgress sink) opts env ({ p | projectCases = selected })
-
--- | 内部：顺序路径的回调提升到标准行。
-liftProgress : (Int -> CaseResult ->{console} Unit) -> Int -> CaseResult ->{cli} Unit
-liftProgress sink done r = sink done r
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
 runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{cli | r} (List CaseResult)
@@ -360,26 +298,6 @@ readMaybeFile path =
 casesOf : CaseSet -> List Case
 casesOf p = p.projectCases
 
--- | 内部：并行度（显式投影）。
-jobsOf : EngineOpts -> Int
-jobsOf o = o.optsJobs
-
--- | 内部：case 名（显式投影）。
-caseNameOf : Case -> String
-caseNameOf c = c.caseName
-
--- | 内部：case tag 表（显式投影）。
-caseTagsOf : Case -> List String
-caseTagsOf c = c.caseMeta.metaTags
-
--- | 内部：case 成本层（显式投影）。
-caseCostOf : Case -> String
-caseCostOf c = c.caseMeta.metaCost
-
--- | 内部：case 执行 / 目标标签（显式投影）。
-caseLabelsOf : Case -> List String
-caseLabelsOf c = c.caseMeta.metaLabels
-
 -- | 内部：case 超时预算（显式投影）。
 timeoutOf : Case -> Int
 timeoutOf c = c.caseMeta.metaTimeoutSecs
@@ -392,33 +310,4 @@ statusOfResult r = r.resultStatus
 resultMsOf : CaseResult -> Int
 resultMsOf r = r.resultMs
 
--- | 内部：列表是否为空。
-listEmpty : List a -> Bool
-listEmpty [] = True
-listEmpty _ = False
 
--- | 内部：case 是否命中任一矩阵模式。
-matchesMatrixLabel : List String -> Case -> Bool
-matchesMatrixLabel patterns c = anyLabelPattern patterns (SelectorSet.fromFoldable (caseLabelsOf c))
-
--- | 内部：`--matrix` 模式命中标签表：`layer:<层>` 精确匹配层次标签，其余匹配 `matrix:<分类>`。
-anyLabelPattern : List String -> SelectorSet.SelectorSet -> Bool
-anyLabelPattern [] _ = False
-anyLabelPattern (pat :: rest) labels =
-  if startsWith "layer:" pat then
-    if SelectorSet.member pat labels then True else anyLabelPattern rest labels
-  else if SelectorSet.member ("matrix:" ++ pat) labels then
-    True
-  else
-    anyLabelPattern rest labels
-
--- | 内部：id 或 tag 命中任一子串。
-matchesAny : String -> List String -> List String -> Bool
-matchesAny id tags [] = False
-matchesAny id tags (pat :: rest) =
-  if contains pat id then True else if anyContains pat tags then True else matchesAny id tags rest
-
--- | 内部：任一 tag 含子串。
-anyContains : String -> List String -> Bool
-anyContains _ [] = False
-anyContains pat (t :: rest) = if contains pat t then True else anyContains pat rest

@@ -15,7 +15,6 @@ modules = [
   "Test.Observe",
   "Test.Project",
   "Test.Report",
-  "Test.Schedule",
   "Test.Source",
   "Test.Stage",
 ]

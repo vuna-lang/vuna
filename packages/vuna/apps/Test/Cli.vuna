@@ -128,19 +128,15 @@ testFormatJson parsed =
     _ => False
 
 -- | 内部：解析结果摊平成包内测试选项。
-testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> PkgTestOpts
-testOptsOf parsed jobs timeout shard names =
+testOptsOf : Parsed -> Int -> Maybe (Int, Int) -> Maybe (List String) -> PkgTestOpts
+testOptsOf parsed timeout shard names =
   PkgTestOpts
     (flagValues parsed "only")
-    (flagValues parsed "cost")
-    (flagValues parsed "matrix")
-    (flagValues parsed "area")
     (flagValues parsed "case")
     shard
     (flagSet parsed "list")
     (flagSet parsed "verbose")
     (flagSet parsed "fail-fast")
-    (if jobs <= 0 then 1 else jobs)
     timeout
     (flagSet parsed "strict-skips")
     (flagValue parsed "cache-dir")
@@ -338,7 +334,7 @@ runPkgTests parsed jobs timeout shard names root pkgs skipped =
   else
     let
       pkgTimeout = testTimeoutSecs timeout
-    in runWorkspaceTests (testOptsOf parsed jobs pkgTimeout shard names) root pkgs
+    in runWorkspaceTests (testOptsOf parsed pkgTimeout shard names) root pkgs
 
 -- | 内部：合并 suite / 包内测试退出码。
 combineRc : Int -> Check Int ->{console} Int
@@ -407,9 +403,6 @@ suiteOptsOf parsed jobs timeout shard repeat names =
     (flagSet parsed "timings")
     (flagSet parsed "strict-skips")
     (flagSet parsed "audit")
-    (flagValues parsed "cost")
-    (flagValues parsed "matrix")
-    (flagValues parsed "area")
     names
     (flagSet parsed "inventory")
     repeat

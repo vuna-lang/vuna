@@ -4,7 +4,7 @@
 -- case → 结果 / 汇总 / JSON。用例执行走 [Apps.Test.App.ElabExecutor] / [Apps.Test.App.InProc]。
 --
 -- 并行模型：进程级 `--jobs N` 由 CLI 起 N 个子进程 worker，各跑 `--shard i/N --jobs 1`；
--- 单进程内 `Test.Engine` 顺序执行。`--shard` 在 discovery 之后按耗时切成 N 份（CI 并行）。
+-- 单进程内 `Test.Engine` 顺序执行。`--shard` 在 discovery 之后按发现顺序切成 N 份。
 --
 -- 结果缓存：没有。case 每次都真正执行，结果不落对象库。
 
@@ -33,11 +33,9 @@ import qualified Test.Expect as TExpect
 import qualified Test.Observe as TObserve
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
-import qualified Apps.Test.App.CostTable as CostTable
 import qualified Test.Stage as TStage
 import Apps.Test.App.Suite
 import Apps.Test.App.InProc as TInProc
-import Apps.Test.App.Matrix as Matrix
 import Apps.Test.Inventory as TInventory
 import qualified Test.Source as TSource
 import Apps.Tool.SourceScan
@@ -381,34 +379,31 @@ allDigitChars : List Int -> Bool
 allDigitChars [] = True
 allDigitChars (c :: rest) = c >= 48 && c <= 57 && allDigitChars rest
 
--- | 内部：单个过滤模式匹配：在 `case 名 + tags` 拼串里做子串匹配；纯数字模式按
+-- | 内部：单个过滤模式匹配：在 case 名上做子串匹配；纯数字模式按
 -- `<数字>/` 前缀匹配（owner 化后不再有 section，数字前缀仅供旧习惯）。
-matchPatternOn : String -> String -> String -> Bool
-matchPatternOn pat caseName searchText =
+matchPatternOn : String -> String -> Bool
+matchPatternOn pat caseName =
   if allDigits pat then
     startsWith "${pat}/" caseName
   else
-    contains pat searchText
+    contains pat caseName
 
--- | 内部：任一模式命中；空模式列表给 False（同一 case 只拼一次检索文本）。
+-- | 内部：任一模式命中；空模式列表给 False。
 matchAny : {s : Region} -> List String -> Case s -> Bool
 matchAny [] _ = False
 matchAny pats c =
-  matchAnyOn pats c.caseName "${c.caseName} ${join " " c.caseTags}"
+  matchAnyOn pats c.caseName
 
--- | 内部：在已展开的 case 文本上匹配模式列表。
-matchAnyOn : List String -> String -> String -> Bool
-matchAnyOn [] _ _ = False
-matchAnyOn (pat :: rest) caseName searchText =
-  if matchPatternOn pat caseName searchText then True else matchAnyOn rest caseName searchText
+-- | 内部：在 case 名上匹配模式列表。
+matchAnyOn : List String -> String -> Bool
+matchAnyOn [] _ = False
+matchAnyOn (pat :: rest) caseName =
+  if matchPatternOn pat caseName then True else matchAnyOn rest caseName
 
 -- | 内部：一次筛选构造出的精确集合与模式表。
 record CaseFilter where
   cfOnly : List String
   cfFilter : List String
-  cfCosts : NameSet.NameSet
-  cfMatrices : List String
-  cfAreas : NameSet.NameSet
   cfNames : Maybe NameSet.NameSet
 
 -- | 内部：由 SuiteOpts 只构造一次精确集合。
@@ -417,14 +412,11 @@ caseFilterOf opts =
   CaseFilter
     opts.suiteOnly
     opts.suiteFilter
-    (NameSet.fromFoldable opts.suiteCosts)
-    opts.suiteMatrices
-    (NameSet.fromFoldable (map (\a => "area:${a}") opts.suiteAreas))
     (case opts.suiteNames of
       Nothing => Nothing
       Just names => Just (NameSet.fromFoldable names))
 
--- | 内部：用例是否通过 `--only`、`--filter`、`--cost` 等过滤（空集合表示不限制）。
+-- | 内部：用例是否通过 `--only`、`--filter` 等过滤（空集合表示不限制）。
 caseMatches : {s : Region} -> CaseFilter -> Case s -> Bool
 caseMatches filter c =
   let
@@ -436,25 +428,11 @@ caseMatches filter c =
       case filter.cfFilter of
         [] => True
         pats => matchAny pats c
-    costOk =
-      if NameSet.isEmpty filter.cfCosts then True else NameSet.member c.caseCost filter.cfCosts
-    matrixOk =
-      case filter.cfMatrices of
-        [] => True
-        pats => Matrix.matchesAny pats c.caseMatrix
-    areaOk =
-      if NameSet.isEmpty filter.cfAreas then True else anyTagInSet filter.cfAreas c.caseTags
     idsOk =
       case filter.cfNames of
         Nothing => True
         Just names => NameSet.member c.caseName names
-  in onlyOk && filterOk && costOk && matrixOk && areaOk && idsOk
-
--- | 内部：case tag 是否有任一个在选中集合里。
-anyTagInSet : NameSet.NameSet -> List String -> Bool
-anyTagInSet _ [] = False
-anyTagInSet selected (tag :: rest) =
-  if NameSet.member tag selected then True else anyTagInSet selected rest
+  in onlyOk && filterOk && idsOk
 
 -- | 内部：按 `SuiteOpts` 的过滤条件筛选用例列表。
 filterCases : {s : Region} -> SuiteOpts -> List (Case s) -> List (Case s)
@@ -592,87 +570,6 @@ not : Bool -> Bool
 not True = False
 not False = True
 
--- ---------------------------------------------------------------
--- LPT 调度（仅用于非 slow cost）
---
--- slow 的冷隔离长 case 对顺序敏感，仍按发现顺序；gate（fast/standard）按
--- 耗时表做 LPT 分桶：重 case 优先放到当前负载最小的 worker。
--- worker 各自读同一份耗时表，确定性地算出同一组 bins，再取自己的 bin。
---
--- 耗时表有两层：入库的 `checks/ledger/costs.baseline`（CI 与全新 checkout 的初值，
--- 按 `owner/family/` 给默认权重、少量重 case 用精确 id 覆盖）与
--- `.local/test-suite/costs.tsv`（本机实测，只有精确 id，查表时优先于基线）。
--- 写入时**按 case 名 合并**，不整文件覆盖——`--all` 依次跑各包 suite，覆盖写会让前面的
--- suite 丢掉权重。
--- ---------------------------------------------------------------
--- | 内部：本机实测耗时表路径（`.local/test-suite/costs.tsv`）。
-costsPath : VEnv.Env -> String
-costsPath env = "${env.envRoot}/.local/test-suite/costs.tsv"
-
--- | 内部：入库的调度权重基线（`.local` 表优先）。
-costsBaselinePath : VEnv.Env -> String
-costsBaselinePath env = "${env.envRoot}/checks/ledger/costs.baseline"
-
--- | 内部：读一份 `id<TAB><ms>` 表；文件不存在时给空表。
-readCostFile : String ->{fs} CostTable.CostTable
-readCostFile path =
-  let
-    exists = pathExistsFile path
-  in if not exists then
-      CostTable.emptyCostTable
-    else
-      let
-        text = readFile path
-      in CostTable.costTableFromPairs (mapMaybe parseCostLine $ lines text)
-
--- | 内部：读耗时表（基线 + 本机实测，后者覆盖前者）。
-loadCosts : VEnv.Env ->{fs} CostTable.CostTable
-loadCosts env =
-  let
-    baseline = readCostFile (costsBaselinePath env)
-    local = readCostFile (costsPath env)
-  in (CostTable.mergeCostTables baseline local)
-
--- | 内部：`id<TAB><ms>` → `(id, ms)`；没有第二个字段时跳过（`Nothing`），第二个字段不是数字时按 100。
-parseCostLine : String -> Maybe (String, Int)
-parseCostLine line =
-  case (split "\t" line : List String) of
-    id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
-    _ => Nothing
-
--- | 内部：是否参与写耗时表（非 `skip` 且有正耗时）。
-isCostRow : TReport.CaseResult -> Bool
-isCostRow r = not (isSkipped r) && TReport.resultMsOf r > 0
-
--- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
--- 返回写入字节数。`vuna test --all` 逐包跑 suite，每次都读改写同一份表，所以不能按本次
--- discovery 裁剪——那会让后面的 suite 丢掉前面各包的读数（已删除 case 的旧行留着无害，
--- 过期行只影响占用，不参与选择。
-recordCosts : VEnv.Env -> List TReport.CaseResult ->{fs, EffProcess.process} Int
-recordCosts env results =
-  let
-    rows = filter isCostRow results
-  in if listLength rows == 0 then
-    0
-  else
-    let
-      old = readCostFile (costsPath env)
-    in let
-        merged = CostTable.mergeCostTables old (CostTable.costTableFromPairs (map costPairOf rows))
-        text = join "\n" (map costPairText (CostTable.costTableToPairs merged))
-      in let
-        _ = ensureDirPath "${env.envRoot}/.local/test-suite"
-        n = writeFile (costsPath env) text
-      in natToInt n
-
--- | 内部：一条结果 → 耗时表的一行（`(id, ms)`）。
-costPairOf : TReport.CaseResult -> (String, Int)
-costPairOf r = (TReport.resultNameOf r, TReport.resultMsOf r)
-
--- | 内部：耗时表的一行（`id<TAB><ms>`）。
-costPairText : (String, Int) -> String
-costPairText p = "${firstOf p}\t${strOfInt (secondOf p)}"
-
 detectJobs : VEnv.Env ->{fs, Prelude.env, EffProcess.process} Int
 detectJobs env =
   let
@@ -697,7 +594,7 @@ resolveJobs env opts suite =
   else
     detectJobs env
 
--- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
+-- | 收尾：写上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
 -- | 允许失败清单已移除（保留空表口径）。
 allowFailIds : VEnv.Env ->{fs, Prelude.env} (List String)
@@ -715,12 +612,6 @@ finishResults env opts suite _allowIds rawResults =
         printLine "strict-skips: ${strOfInt skipped} skipped case(s)"
       else
         0
-    -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
-    -- union 会漂移），只在非分片运行里记录。
-    _ =
-      case opts.suiteShard of
-        Just _ => 0
-        Nothing => recordCosts env rawResults
     _ = recordLastFailed env rawResults
     _ = if opts.suiteTimings && not opts.suiteJSON then printTimings rawResults else 0
     _ = if opts.suiteRepeat > 1 && not opts.suiteJSON then printJitter rawResults else 0
@@ -882,13 +773,12 @@ affectedBy env touchScope c traceMods =
 runNext : {s : Region} -> STRef s Session -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) ->{cli, st s} Int
 runNext sess env opts suite cases =
   let
-    jobs = resolveJobs env opts suite
     allowIds = allowFailIds env
-    costs = loadCosts env
-    driver = driverOf env opts suite jobs allowIds costs cases
-    total = listLength (TDriver.selectedOf driver).projectCases
-    selected = selectedSuiteCases cases (TDriver.selectedOf driver).projectCases
-    sink : Int -> TReport.CaseResult ->{cli, st s} Unit
+    driver = driverOf env opts suite allowIds cases
+    selectedDriverCases = (TDriver.selectedOf driver).projectCases
+    total = listLength selectedDriverCases
+    selected = selectedSuiteCases cases selectedDriverCases
+    sink : Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, st s} Unit
     sink = progressSink driver total
     results = runDriverWith sess env sink opts.suiteFailFast selected
     _ = recordTraces env cases results
@@ -949,18 +839,14 @@ progressSink driver total done r =
       _ = printLine line
     in MkUnit
 
--- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
-driverOf : {s : Region} -> VEnv.Env -> SuiteOpts -> Suite -> Int -> List String -> CostTable.CostTable -> List (Case s) -> TDriver.Driver
-driverOf env0 opts suite jobs allowIds costs cases =
+-- | 内部：把 suite 的选择 / 分片 / 报告口径翻译成 `Test.Driver`。
+driverOf : {s : Region} -> VEnv.Env -> SuiteOpts -> Suite -> List String -> List (Case s) -> TDriver.Driver
+driverOf env0 opts suite allowIds cases =
   let
     engine : TEngine.EngineOpts
     engine =
       { TEngine.defaultOpts |
         optsFilters = append opts.suiteOnly opts.suiteFilter,
-        optsTags = map (\a => "area:${a}") opts.suiteAreas,
-        optsCosts = opts.suiteCosts,
-        optsMatrices = opts.suiteMatrices,
-        optsJobs = jobs,
         optsFailFast = opts.suiteFailFast,
         optsStrictSkips = opts.suiteStrictSkips
       }
@@ -978,7 +864,7 @@ driverOf env0 opts suite jobs allowIds costs cases =
         (map (bindCase env0) cases)
     base : TDriver.Driver
     base = TDriver.emptyDriver
-  in TDriver.withCost (costOfCase costs) $ TDriver.withOpts dopts $ TDriver.addSource src base
+  in TDriver.withOpts dopts (TDriver.addSource src base)
 
 -- | 内部：discovery 的 `Case` → 供 `Test.Driver` 选择 / 报告用的元数据壳；
 -- suite 的真实执行走带会话作用域 `s` 的 runner（见 `runDriverWith`）。
@@ -990,26 +876,7 @@ bindCase env0 c =
         c.caseTimeout * env0.envRepeat
       else
         c.caseTimeout
-    meta =
-      TCase.Meta
-        c.caseTags
-        c.caseCost
-        (Matrix.tagsOf c.caseMatrix)
-        c.caseLane
-        TCase.Shared
-        timeout
-        c.caseCostHint
-  in TCase.Case c.caseName meta c.caseState (\_ => MkUnit)
-
--- | 内部：LPT 权重：实测耗时表（精确 id 或 family 默认）覆盖发现时的默认权重。
-costOfCase : CostTable.CostTable -> TCase.Case -> Int
-costOfCase costs c =
-  let
-    hint = c.caseMeta.metaCostHint
-    fallback = if hint > 0 then hint else 1
-  in case CostTable.lookupCost costs c.caseName of
-    Nothing => fallback
-    Just ms => if ms > 0 then ms else fallback
+  in TCase.mkCase c.caseName timeout c.caseState (\_ => MkUnit)
 
 -- | 内部：把 Driver 选中的 name 映射回带作用域 `s` 的 suite case。
 selectedSuiteCases : {s : Region} -> List (Case s) -> List TCase.Case -> List (Case s)
@@ -1298,14 +1165,12 @@ listSuiteNext : {s : Region} -> VEnv.Env -> SuiteOpts -> Suite -> List (Case s) 
 listSuiteNext env opts suite cases =
   let
     _ = printCompiler env
-    costs = loadCosts env
-    driver = driverOf env opts suite 1 [] costs cases
+    driver = driverOf env opts suite [] cases
     _ = printLine (TDriver.renderList driver)
   in 0
 
--- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / tags /
--- areas / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
--- 数字与切片下限生成器消费。
+-- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / stages / inputs），
+-- 不编译也不执行。`--all` 时各 family 依次输出，供文档数字与切片下限生成器消费。
 printInventory : {s : Region} -> VEnv.Env -> List (Case s) ->{console} Int
 printInventory env cases =
   let
@@ -1319,10 +1184,6 @@ inventoryLine env c =
     "family"
     c.caseName
     (familyOfName c.caseName)
-    c.caseCost
-    c.caseMatrix
-    c.caseTags
-    (areasOfCase c)
     (TStage.stageNames c.caseStages)
     (map (stripRoot env) c.caseInputs)
 
@@ -1332,13 +1193,6 @@ familyOfName name =
   case (split "/" name : List String) of
     _ :: family :: _ => family
     _ => ""
-
--- | 内部：case 的 `area:<名>` tag → 名字。
-areasOfCase : {s : Region} -> Case s -> List String
-areasOfCase c =
-  map
-    (\tag => substring 5 (byteLength tag - 5) tag)
-    (filter (\tag => startsWith "area:" tag) c.caseTags)
 
 -- ---------------------------------------------------------------
 -- --audit / --watch
@@ -1472,10 +1326,7 @@ auditCases paths =
   [
     brokenCase
       "audit/orphans"
-      ["audit"]
       0
-      "e2e"
-      "tool"
       "${strOfInt (listLength paths)} orphan fixture(s): ${commaJoin (takeFirst 12 paths)}"
   ]
 
