@@ -60,6 +60,16 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `Native.ScopeToken` 以构造子不导出的 `linear record` + `Region` 作用域封装帧 / 保存恢复 /
   作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token 恰好消费一次，保存恢复顺序与
   作用域标记语义由同一 `Obligation` 检查器在产出指令上检查（不另造持久 IR 或第二套机制）。
+- native 符号按作用域与类别分开：`LocalLabel` 仅作函数内控制流标签，`CodeSym` 表示函数 /
+  运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、字符串 / 浮点字面量、`.bss` 与闭包等
+  数据符号；构造子不导出，只由 `Abi` / `Native.Symbol` 命名工厂或 `newLabel` 发出。`ICall`、
+  `OpRip`、`ILeaData` / `ILeaCode` / `ILeaLocal`、`IJmpFn` / `IJccFn` 等指令携带类型化符号，
+  `Render` 与 `Verify` 按类别检查未定义引用和跨类引用。
+- `PtrRef` 的偏移只来自 `Native.Layout.FieldRef`：内置布局常量（字符串、块头、闭包、列表、数组、
+  浮点、fiber、handler、segment、GC 诊断、观测槽、scratch、mut / owned header 等）与 `Ir.Layout`
+  的 boxed record / variant / elem 查询集中定义，未知字段返回 `Nothing`，不回退到手写偏移；
+  手写运行时模板 / 桥接固定偏移只能经带 `EscapeSite` 的 `escapeField` 逃逸口进入，逃逸站点在
+  `TODO.md` 登记并由 `Verify` 覆盖帧界。
 
 ## 效应 lowering
 

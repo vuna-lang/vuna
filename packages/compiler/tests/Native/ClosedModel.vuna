@@ -3,8 +3,10 @@ import Base.Data.List
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Render as Render
+import Compiler.Target.Native.Symbol as Symbol
 
 checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
@@ -15,7 +17,7 @@ regTexts regs = map regText regs
 renderOne : Instr -> String
 renderOne i =
   let
-    lines = Render.renderFunc (NativeFunc "probe" frameSizeZero [i] ["probe"])
+    lines = Render.renderFunc (NativeFunc (Symbol.exactCodeSym "probe") frameSizeZero [i] ["probe"])
   in join "\n" lines
 
 renderProbe : String -> String
@@ -27,14 +29,14 @@ case_native_closed_render () =
   let
     movRr = renderOne (IOp (IMov (OpReg Rax) (OpReg Rcx)))
     movImm = renderOne (IOp (IMov (OpReg Rax) (OpImm 7)))
-    movMemImm = renderOne (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmImm 4)))
-    movRip = renderOne (IOp (IMovMem (OpRip ".Lx") (RegImmReg Rax)))
-    cmpMemReg = renderOne (IOp (ICmpMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx)))
+    movMemImm = renderOne (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Symbol.EscapeTest 8))) (RegImmImm 4)))
+    movRip = renderOne (IOp (IMovMem (OpRip (Symbol.exactDataSym ".Lx")) (RegImmReg Rax)))
+    cmpMemReg = renderOne (IOp (ICmpMem (OpMem (PtrRef PRax (NativeLayout.escapeField Symbol.EscapeTest 8))) (RegImmReg Rcx)))
     addImm = renderOne (IOp (IBinReg AluAdd Rax (OpImm 1)))
     shiftCl = renderOne (IOp (IBinReg AluShl Rax (OpReg Rcx)))
     cmov = renderOne (IOp (ICmov CondGe Rax (RmReg Rcx)))
     setcc = renderOne (IOp (ISetcc CondNz Rax))
-    jcc = renderOne (IOp (IJcc CondAe (rawLabel ".Lgo")))
+    jcc = renderOne (IOp (IJcc CondAe (Symbol.escapeLabel Symbol.EscapeTest ".Lgo")))
     cmpsd = renderOne (IOp (IXmmCmpMask CmpMaskNlt Xmm0 Xmm1))
     andnpd = renderOne (IOp (IXmmMaskBin MaskAndNPd Xmm6 Xmm7))
     sqrtsd = renderOne (IOp (IXmmUnop FloatSqrt Xmm2))
@@ -65,9 +67,9 @@ case_native_closed_sets () =
   let
     writtenAdd = regTexts (instrWrittenRegs (IOp (IBinReg AluSub Rcx (OpImm 1))))
     writtenMul = regTexts (instrWrittenRegs (IOp (IMulSigned Rax)))
-    writtenCall = regTexts (instrWrittenRegs (ICall "f"))
-    mems = instrMemRefs (IOp (IXmmStore (OpMem (PtrRef PRdi 8)) Xmm0))
-    operands = length (instrOperands (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))))
+    writtenCall = regTexts (instrWrittenRegs (ICall (Symbol.exactCodeSym "f")))
+    mems = instrMemRefs (IOp (IXmmStore (OpMem (PtrRef PRdi (NativeLayout.escapeField Symbol.EscapeTest 8))) Xmm0))
+    operands = length (instrOperands (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (NativeLayout.escapeField Symbol.EscapeTest 0))))))
     invLt =
       case condInvert CondL of
         Just CondGe => True
@@ -78,7 +80,7 @@ case_native_closed_sets () =
         _ => False
     memOk =
       case mems of
-        (PtrRef PRdi 8) :: rest => True
+        (PtrRef PRdi field) :: rest => NativeLayout.fieldOffsetOf field == 8
         _ => False
     _ = checkCase "written-add" (writtenAdd == (["rcx"] : List String)) "instrWrittenRegs uses closed ALU op"
     _ = checkCase "written-mul" (writtenMul == (["rax", "rdx"] : List String)) "instrWrittenRegs keeps implicit mul writes"

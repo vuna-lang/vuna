@@ -14,6 +14,13 @@
   条件：`#1807` / `#1810` 收口前扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：
   `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh`
   与 `scripts/gate.sh local`）。
+- native 侧显式布局逃逸口仍保留：`Native.Symbol.EscapeSite` / `escapeLabel` 与
+  `Native.Layout.escapeField` / `Native.Model.escapeSlot` 用于手写运行时模板、ABI 页探测、
+  prologue 清洞、GC 根扫描、日志 / 观测模板、Module 桥接与 `Select` / `Regs` / `Live` 派生标签；
+  这些位置尚未全部改为结构化布局或命名工厂。移除条件：为运行时模板 / 桥接固定偏移与派生标签
+  补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用；验收：`stage0-vuna test packages/compiler`、
+  `scripts/gate.sh local` 与 `bench/programs` 的 `--emit-only` 产物对比保持行为不变。
+  （允许版本：`v0.1.1-alpha.16`）
 - `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引
   在运行时擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做
   `defRegionSig.drsArity` 范围校验与 `IrRegionCaller` 形态统一（摘要的 region 参数 / 结果 home

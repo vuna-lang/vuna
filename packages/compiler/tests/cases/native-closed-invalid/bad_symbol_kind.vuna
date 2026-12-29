@@ -1,0 +1,6 @@
+import Base
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Symbol as Symbol
+
+bad : Instr
+bad = ICall (Symbol.exactDataSym "not_code")

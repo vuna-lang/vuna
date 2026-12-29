@@ -47,6 +47,7 @@ import Compiler.Ir.Alloc as Alloc
 import Compiler.Ir.Validate as Validate
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Audit
+import qualified Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Devirt as Devirt
 import Compiler.Target.Native.DirectEffect as DirectEffect
 import Compiler.Target.Native.Frame
@@ -67,6 +68,7 @@ import Compiler.Target.Native.StRegion as StRegion
 import Compiler.Target.Native.Inline
 import Compiler.Target.Native.Affine
 import Compiler.Target.Native.UnitCache
+import Compiler.Target.Native.Symbol as Sym
 import Compiler.Target.Native.Verify
 import Compiler.Target.Native.Render as NativeRender
 
@@ -86,7 +88,7 @@ data AliasTarget : Type where
 --   `KClosure` 只知道闭包 arity，调用点仍从槽里取闭包，但可以跳过运行时 arity 检查
 --   与 `rt_apply` 回退。
 export data KnownCallee(..) : Type where
-  KDirect : String -> Int -> KnownCallee
+  KDirect : Sym.CodeSym -> Int -> KnownCallee
   KClosure : Int -> KnownCallee
 
 export calleeArity : KnownCallee -> Int
@@ -150,7 +152,7 @@ record HeapCtx where
 
 -- | 一个非尾组内调用点的占位：代码生成后补成保存当前帧 + 跳目标循环的展开序列。
 record HeapCall where
-  hcallMarker : String
+  hcallMarker : Sym.CodeSym
   hcallArgs : List Slot
   hcallResume : LocalLabel
   hcallTarget : String
@@ -263,7 +265,7 @@ freshSlotCls cls st =
 freshLabel : FGen -> (LocalLabel, FGen)
 freshLabel st =
   let
-    p = newLabel st.fgNextLabel
+    p = Sym.newLabel st.fgNextLabel
   in (firstOf p, { st | fgNextLabel = secondOf p })
 
 storeSlot : Slot -> List Instr
@@ -282,13 +284,13 @@ validLoc file line = file /= "" && line > 0
 setCurLocInstrs : String -> List Instr
 setCurLocInstrs label =
   [
-    (IOp (ILea R10 label)),
+    (IOp (ILeaData R10 (nativeExactDataSym label))),
     (IOp (ILeaMem R10 R10 8)),
-    (IOp (IMovMem (OpRip rtCurLocLabel) (RegImmReg R10)))
+    (IOp (IMovMem (OpRip (nativeExactDataSym rtCurLocLabel)) (RegImmReg R10)))
   ]
 
 clearCurLocInstr : Instr
-clearCurLocInstr = IOp (IMovMem (OpRip rtCurLocLabel) (RegImmImm 0))
+clearCurLocInstr = IOp (IMovMem (OpRip (nativeExactDataSym rtCurLocLabel)) (RegImmImm 0))
 
 -- | 槽句柄作为内存基址（擦除点）。
 slotMem : Slot -> MemRef
@@ -700,12 +702,12 @@ poolLabelOf s (p :: rest) = if firstOf p == s then Just (secondOf p) else poolLa
 
 poolItems : List (String, String) -> List NativeStrLit
 poolItems [] = []
-poolItems ((text, label) :: rest) = NativeStrLit label text :: poolItems rest
+poolItems ((text, label) :: rest) = NativeStrLit (nativeExactDataSym label) text :: poolItems rest
 
 floatPoolItems : List (Int, String) -> List NativeFloatLit
 floatPoolItems [] = []
 floatPoolItems ((bits, label) :: rest) =
-  NativeFloatLit label bits :: floatPoolItems rest
+  NativeFloatLit (nativeExactDataSym label) bits :: floatPoolItems rest
 
 -- ---------------------------------------------------------------
 -- 参数
@@ -761,7 +763,7 @@ directArgOperand st (IrVar b) =
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
   case lookupDef st name of
-    Just d => if isCafDef d then Just $ MkAnyOperand $ OpRip $ nativeCafCellLabel name else Nothing
+    Just d => if isCafDef d then Just $ MkAnyOperand $ OpRip $ nativeCafCellSym name else Nothing
     Nothing => Nothing
 directArgOperand _ _ = Nothing
 
@@ -780,7 +782,7 @@ directArgLoads st (r :: regs) (a :: args) =
 -- | 饱和调用：实参左→右求值到槽；前 6 个装参数寄存器，其余逆序压栈（SysV AMD64）。
 --   调用前 `rsp` 必须 16 字节对齐：栈参数个数为奇数时先 `sub rsp, 8` 补空洞
 --   （空洞在参数**上方**，被调用方忽略）；返回后一次性 `add rsp, 8*k + pad`。
-genSaturatedCall : Int -> FGen -> String -> List Ir -> NRes (List Instr, FGen)
+genSaturatedCall : Int -> FGen -> Sym.CodeSym -> List Ir -> NRes (List Instr, FGen)
 genSaturatedCall fuel st label args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
@@ -796,13 +798,13 @@ genSaturatedCall fuel st label args =
           )
 
 -- | 尾位置的饱和直调：实参求值到槽后写回来参区、拆帧并 `jmp`（不返回）。
-genTailCall : Int -> FGen -> String -> List Ir -> NRes (List Instr, FGen)
+genTailCall : Int -> FGen -> Sym.CodeSym -> List Ir -> NRes (List Instr, FGen)
 genTailCall fuel st label args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case directArgLoads st nativeArgRegs args of
-      Just loads => NOk (append loads [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp (rawLabel label)))], st)
+      Just loads => NOk (append loads [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmpFn label))], st)
       Nothing =>
         nbind (genArgs (fuel - 1) st args) (
             \p =>
@@ -814,7 +816,7 @@ genTailCall fuel st label args =
 -- | 以**已求值到槽**的实参调用：前 6 个装参数寄存器，其余逆序压栈（SysV AMD64）。
 --   调用前 `rsp` 必须 16 字节对齐：栈参数个数为奇数时先 `sub rsp, 8` 补空洞
 --   （空洞在参数**上方**，被调用方忽略）；返回后一次性 `add rsp, 8*k + pad`。
-callSlotsInstrs : String -> List Slot -> List Instr
+callSlotsInstrs : Sym.CodeSym -> List Slot -> List Instr
 callSlotsInstrs label slots =
   let
     regSlots = take nativeMaxArgs slots
@@ -830,10 +832,10 @@ allocFlagSet : Int -> List Instr
 allocFlagSet v =
   [
     (IOp (IMov (OpReg R10) (OpImm v))),
-    (IOp (IMovMem (OpRip allocRegionFlagLabel) (RegImmReg R10)))
+    (IOp (IMovMem (OpRip (nativeExactDataSym allocRegionFlagLabel)) (RegImmReg R10)))
   ]
 
-callSlotsInstrsWithFlag : String -> Int -> List Slot -> List Instr
+callSlotsInstrsWithFlag : Sym.CodeSym -> Int -> List Slot -> List Instr
 callSlotsInstrsWithFlag label flagVal slots =
   let
     regSlots = take nativeMaxArgs slots
@@ -878,14 +880,14 @@ tailStackArgMoves regs i (slot :: rest) =
 -- | 尾调用：栈实参搬进来参区 → 装参数寄存器 → 拆本帧 → `jmp`。
 --   `pop rbp` 之后 `rsp` 正好落在返回地址槽，与 `call` 刚进入时同构（`rsp ≡ 8 mod 16`），
 --   所以尾调用自己不需要补对齐洞；返回地址仍是本函数自己的那一个。
-tailCallSlotsInstrs : String -> List Slot -> List Instr
+tailCallSlotsInstrs : Sym.CodeSym -> List Slot -> List Instr
 tailCallSlotsInstrs label slots =
   let
     regSlots = take nativeMaxArgs slots
     stackSlots = drop nativeMaxArgs slots
   in append
     (tailStackArgMoves nativeMaxArgs nativeMaxArgs stackSlots)
-    (append (loadArgRegs nativeArgRegs regSlots) [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp (rawLabel label)))])
+    (append (loadArgRegs nativeArgRegs regSlots) [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmpFn label))])
 
 -- ---------------------------------------------------------------
 -- 函数值（顶层函数 / 运行时符号）
@@ -919,10 +921,10 @@ stackCheckInstrs label f mayCall =
     -- 常见小帧：热路径只比较 rsp 与阈值（帧本身 < 余量里的安全垫），慢路径再算
     -- 请求下界交给增长运行时。
     [
-      (IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))),
+      (IOp (ICmp (OpReg Rsp) (OpRip (nativeExactDataSym nativeStackLimitLabel)))),
       (IOp (IJcc CondAe (stackCheckOkLabel label))),
       (IOp (ILeaMem R10 Rsp (0 - stackCheckRequired f))),
-      ICall nativeStackGrowTarget,
+      ICall (nativeExactCodeSym nativeStackGrowTarget),
       (IOp (ILabel (stackCheckOkLabel label)))
     ]
   else
@@ -930,9 +932,9 @@ stackCheckInstrs label f mayCall =
     -- 跨过阈值 / 护栏。
     [
       (IOp (ILeaMem R10 Rsp (0 - stackCheckRequired f))),
-      (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))),
+      (IOp (ICmp (OpReg R10) (OpRip (nativeExactDataSym nativeStackLimitLabel)))),
       (IOp (IJcc CondAe (stackCheckOkLabel label))),
-      ICall nativeStackGrowTarget,
+      ICall (nativeExactCodeSym nativeStackGrowTarget),
       (IOp (ILabel (stackCheckOkLabel label)))
     ]
 
@@ -940,7 +942,7 @@ stackCheckRequired : Frame -> Int
 stackCheckRequired f = frameBytes f + 8
 
 stackCheckOkLabel : String -> LocalLabel
-stackCheckOkLabel label = rawLabel (".Lchk_ok_" ++ nativeName label)
+stackCheckOkLabel label = Sym.escapeLabel Sym.EscapeModuleBridge (".Lchk_ok_" ++ Sym.nativeName label)
 
 -- | 去掉一个函数里的栈低水位检查序列（程序静态无递归 / 无间接调用时，入口不发
 --   自带栈初始化；检查只会读到 0 阈值，整段移除让普通非递归路径零开销）。
@@ -948,16 +950,16 @@ stripStackChecks : List Instr -> List Instr
 stripStackChecks instrs = stripStackGo instrs []
 stripStackGo : List Instr -> List Instr -> List Instr
 stripStackGo [] acc = reverse acc
-stripStackGo ((IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))) :: (IOp (IJcc cc ok)) :: (IOp (ILeaMem R10 Rsp off)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
-  if g == nativeStackGrowTarget && sameLabel ok ok2 then
+stripStackGo ((IOp (ICmp (OpReg Rsp) (OpRip lim))) :: (IOp (IJcc cc ok)) :: (IOp (ILeaMem R10 Rsp off)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
+  if Sym.sameCodeSym g (nativeExactCodeSym nativeStackGrowTarget) && Sym.sameLabel ok ok2 && Sym.sameDataSym lim (nativeExactDataSym nativeStackLimitLabel) then
     stripStackGo rest acc
   else
-    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (ILeaMem R10 Rsp off)) :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))) :: acc)
-stripStackGo ((IOp (ILeaMem R10 Rsp off)) :: (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))) :: (IOp (IJcc cc ok)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
-  if g == nativeStackGrowTarget && sameLabel ok ok2 then
+    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (ILeaMem R10 Rsp off)) :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg Rsp) (OpRip lim))) :: acc)
+stripStackGo ((IOp (ILeaMem R10 Rsp off)) :: (IOp (ICmp (OpReg R10) (OpRip lim))) :: (IOp (IJcc cc ok)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
+  if Sym.sameCodeSym g (nativeExactCodeSym nativeStackGrowTarget) && Sym.sameLabel ok ok2 && Sym.sameDataSym lim (nativeExactDataSym nativeStackLimitLabel) then
     stripStackGo rest acc
   else
-    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))) :: (IOp (ILeaMem R10 Rsp off)) :: acc)
+    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg R10) (OpRip lim))) :: (IOp (ILeaMem R10 Rsp off)) :: acc)
 stripStackGo (i :: rest) acc = stripStackGo rest (i :: acc)
 
 stripFuncChecks : NativeFunc -> NativeFunc
@@ -969,7 +971,7 @@ frameBodyOf label f holes body =
   append (Regs.prologueOf f.frSaved) (append (stackCheckInstrs label f (bodyMayCall body)) (append (nativePrologueOf (frameBytes f) holes) body))
 
 nativeFuncLabelOf : NativeFunc -> String
-nativeFuncLabelOf f = f.nfLabel
+nativeFuncLabelOf f = Sym.codeSymText f.nfLabel
 
 hasFuncLabel : String -> List NativeFunc -> Bool
 hasFuncLabel label fs =
@@ -984,10 +986,10 @@ closureArgLoad i =
 
 -- | 函数值 wrapper：把闭包实参搬进本帧槽，再按标准 ABI 调目标函数。
 --   每个（函数 / 运行时符号）只生成一次，标签由 `Native.Abi` 的命名派生。
-valueWrapperFunc : List String -> String -> Int -> String -> NativeFunc
+valueWrapperFunc : List String -> String -> Int -> Sym.CodeSym -> NativeFunc
 valueWrapperFunc modPath label arity target =
   if arity <= length closureArgRegs then
-    NativeFunc label frameSizeZero (append (wrapperShifts arity) [(IOp (IJmp (rawLabel target)))]) modPath
+    NativeFunc (nativeExactCodeSym label) frameSizeZero (append (wrapperShifts arity) [(IOp (IJmpFn target))]) modPath
   else
     let
       -- 无栈帧 wrapper：闭包 ABI 的实参寄存器（`rsi..r9`）整体下移一格就是标准 ABI
@@ -998,7 +1000,7 @@ valueWrapperFunc modPath label arity target =
       frame = secondOf p
       loads = concatMap (\x => x) (mapIdx (\i, sl => append (closureArgLoad i) [(IOp (IMovMem (OpMem $ slotMem sl) (RegImmReg Rax)))]) slots)
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc label (frameSizeOfBytes (frameBytes frame)) (frameBodyOf label frame (holesOf frame body) body) modPath
+    in NativeFunc (nativeExactCodeSym label) (frameSizeOfBytes (frameBytes frame)) (frameBodyOf label frame (holesOf frame body) body) modPath
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -1011,23 +1013,23 @@ wrapperShifts arity =
     ) (range 0 arity)
 
 nativeStaticClosureLabel : String -> Int -> String
-nativeStaticClosureLabel label arity = "vuna_static_${nativeName label}_${strFromInt arity}"
+nativeStaticClosureLabel label arity = "vuna_static_${Sym.nativeName label}_${strFromInt arity}"
 
 hasNativeClosure : String -> List NativeClosure -> Bool
 hasNativeClosure _ [] = False
 hasNativeClosure label (c :: rest) =
-  if c.ncLabel == label then True else hasNativeClosure label rest
+  if Sym.dataSymText c.ncLabel == label then True else hasNativeClosure label rest
 
 -- | 零参顶层定义的 CAF 槽：每个 `IrDef` arity 0 一格，`_start` 求值一次后写入；
 --   GC 按 `[rt_caf_begin, rt_caf_end)` 扫根（见 `Gc.gcCollectFn`）。
 cafBssOf : List IrDef -> List NativeBss
 cafBssOf defs =
   append
-    [NativeBss nativeCafBeginLabel 0 8]
-    (append (concatMap cafCellOf defs) [NativeBss nativeCafEndLabel 0 8])
+    [NativeBss (nativeBssSym nativeCafBeginLabel) 0 8]
+    (append (concatMap cafCellOf defs) [NativeBss (nativeBssSym nativeCafEndLabel) 0 8])
 
 cafCellOf : IrDef -> List NativeBss
-cafCellOf d = if isCafDef d then [NativeBss (nativeCafCellLabel (irDefName d)) 8 8] else []
+cafCellOf d = if isCafDef d then [NativeBss (nativeCafCellSym (irDefName d)) 8 8] else []
 
 -- | 有体的零参定义。
 isCafDef : IrDef -> Bool
@@ -1123,7 +1125,7 @@ depsPlaced placedSet (d :: rest) = NameSet.member d placedSet && depsPlaced plac
 --
 --   包装函数一律落在 `runtime.s`：同一个全局值可能被多个模块引用，包装定义只能有一份；
 --   运行时文件的函数块按标签去重（fresh / 缓存片段合并后），不会因模块重排产生重复符号。
-genValueClosure : FGen -> List String -> String -> Int -> String -> NRes (List Instr, FGen)
+genValueClosure : FGen -> List String -> String -> Int -> Sym.CodeSym -> NRes (List Instr, FGen)
 genValueClosure st modPath label arity target =
   let
     staticLabel = nativeStaticClosureLabel label arity
@@ -1136,8 +1138,8 @@ genValueClosure st modPath label arity target =
       if hasNativeClosure staticLabel st1.fgStatics then
         st1
       else
-        { st1 | fgStatics = append st1.fgStatics [NativeClosure staticLabel label arity] }
-    body = ([(IOp (ILea Rax staticLabel))] : List Instr)
+        { st1 | fgStatics = append st1.fgStatics [NativeClosure (nativeExactDataSym staticLabel) (nativeExactCodeSym label) arity] }
+    body = ([(IOp (ILeaData Rax (nativeExactDataSym staticLabel)))] : List Instr)
   in NOk (body, st2)
 
 -- | 运行时符号作为值时的 arity：`nativeRtValueArity` 优先，其次内建饱和应用 arity。
@@ -1156,7 +1158,7 @@ closureCallSlotsInstrs clo slots =
     popped = 8 * k + pad
   in append
     (pushStackArgs stackSlots)
-    (append (loadArgRegs closureArgRegs regSlots) $ append [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi 0))))] $ append [ICallReg R11] (if popped == 0 then [] else [(IOp (IBinReg AluAdd Rsp (OpImm popped)))]))
+    (append (loadArgRegs closureArgRegs regSlots) $ append [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi NativeLayout.closureCodeField))))] $ append [ICallReg R11] (if popped == 0 then [] else [(IOp (IBinReg AluAdd Rsp (OpImm popped)))]))
 
 -- | 饱和闭包尾调用：栈实参写回来参区 → 装闭包 ABI 寄存器 → 拆帧 → `jmp [clo]`。
 closureTailCallSlotsInstrs : Slot -> List Slot -> List Instr
@@ -1166,7 +1168,7 @@ closureTailCallSlotsInstrs clo slots =
     stackSlots = drop (length closureArgRegs) slots
   in append
     (tailStackArgMoves (length closureArgRegs) (length closureArgRegs) stackSlots)
-    (append (loadArgRegs closureArgRegs regSlots) [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmpReg R11))])
+    (append (loadArgRegs closureArgRegs regSlots) [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi NativeLayout.closureCodeField)))), (IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmpReg R11))])
 
 -- | 统一应用：运行时先按闭包 arity 走**饱和直调**快路径（栈开销与闭包 ABI 引入前一致），
 --   arity 不匹配才把实参按逆序压栈成升序数组交给 `rt_apply`（部分 / 过度应用）。
@@ -1181,9 +1183,9 @@ genApplyCall st isTail clo args =
   let
     k = length args
     idx = st.fgNextLabel
-    lp = newLabel idx
+    lp = Sym.newLabel idx
     lSlow = firstOf lp
-    lp2 = newLabel (secondOf lp)
+    lp2 = Sym.newLabel (secondOf lp)
     lEnd = firstOf lp2
     st1 = { st | fgNextLabel = secondOf lp2 }
     pad = nativeStackPadBytes k
@@ -1192,11 +1194,11 @@ genApplyCall st isTail clo args =
     slowPart =
       append
         head
-        (append pushes (append [(IOp (IMov (OpReg Rdx) (OpReg Rsp))), (IOp (IMov (OpReg Rsi) (OpImm k))), (IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo)))] [ICall (nativeRtLabel "apply"), (IOp (IBinReg AluAdd Rsp (OpImm (8 * k + pad))))]))
+        (append pushes (append [(IOp (IMov (OpReg Rdx) (OpReg Rsp))), (IOp (IMov (OpReg Rsi) (OpImm k))), (IOp (IMov (OpReg Rdi) (OpMem $ slotMem clo)))] [ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm (8 * k + pad))))]))
     tailFits = isTail && not (heapActive st) && tailCallFits st (nativeStackArgCount k (length closureArgRegs))
     fastPart =
       append
-        [(IOp (IMov (OpReg Rax) (OpMem $ slotMem clo))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8)))), (IOp (ICmp (OpReg Rax) (OpImm k))), (IOp (IJcc CondNe lSlow))]
+        [(IOp (IMov (OpReg Rax) (OpMem $ slotMem clo))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.closureArityField)))), (IOp (ICmp (OpReg Rax) (OpImm k))), (IOp (IJcc CondNe lSlow))]
         (if tailFits then closureTailCallSlotsInstrs clo args else append (closureCallSlotsInstrs clo args) [(IOp (IJmp lEnd))])
   in NOk (append fastPart (append [(IOp (ILabel lSlow))] (append slowPart [(IOp (ILabel lEnd))])), st1)
 
@@ -1393,7 +1395,7 @@ rtLeafCallee sym =
     Just label =>
       let
         a = rtValueArityOf sym
-      in if a > 0 then Just (KDirect label a) else Nothing
+      in if a > 0 then Just (KDirect (nativeExactCodeSym label) a) else Nothing
 
 globalCallee : Int -> NameIndex.NameIndex IrDef -> String -> Maybe KnownCallee
 globalCallee fuel defs name =
@@ -1406,7 +1408,7 @@ globalCallee fuel defs name =
         let
           arity = irDefArity d
         in if arity > 0 then
-          Just (KDirect (nativeFuncLabel name) arity)
+          Just (KDirect (nativeFuncSym name) arity)
         else
           case irDefBody d of
             Nothing => Nothing
@@ -1510,10 +1512,10 @@ genGlobalCallNormal fuel st isTail name args =
       Just d =>
         let
           arity = irDefArity d
-        in if isTail && labelString st.fgSelfLoop /= "" && st.fgSelfLabel == nativeFuncLabel name && arity == length args then
+        in if isTail && Sym.labelString st.fgSelfLoop /= "" && st.fgSelfLabel == nativeFuncLabel name && arity == length args then
           genSelfTailCall (fuel - 1) st args
         else if arity == length args then
-          if isTail && tailCallFits st (nativeStackArgCount arity nativeMaxArgs) then genTailCall (fuel - 1) st (nativeFuncLabel name) args else genSaturatedCall (fuel - 1) st (nativeFuncLabel name) args
+          if isTail && tailCallFits st (nativeStackArgCount arity nativeMaxArgs) then genTailCall (fuel - 1) st (nativeFuncSym name) args else genSaturatedCall (fuel - 1) st (nativeFuncSym name) args
         else if arity == 0 then
           case aliasTargetOf (length st.fgDefs) st.fgDefTbl name of
             Just (AliasRt sym) => genRtValueCall (fuel - 1) st isTail sym args
@@ -1523,7 +1525,7 @@ genGlobalCallNormal fuel st isTail name args =
                 Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail (IrGlobal name) args kc else genApplyHead (fuel - 1) st isTail (IrGlobal name) args
                 Nothing => genApplyHead (fuel - 1) st isTail (IrGlobal name) args
         else
-          case staticPartialApply st name (nativeFuncLabel name) arity args of
+          case staticPartialApply st name (nativeFuncSym name) arity args of
             Just p => NOk p
             Nothing => genApplyHead (fuel - 1) st isTail (IrGlobal name) args
 
@@ -1533,19 +1535,19 @@ genGlobalCallNormal fuel st isTail name args =
 --
 --   只收 arity ≤ 6（实参全在寄存器里）且捕获值是 Int / Bool 字面量的形状；捕获值
 --   不是编译期常量的部分应用仍走 `rt_apply` 的通用路径（闭包 + `apply_shim`）。
-staticPartialApply : FGen -> String -> String -> Int -> List Ir -> Maybe (List Instr, FGen)
+staticPartialApply : FGen -> String -> Sym.CodeSym -> Int -> List Ir -> Maybe (List Instr, FGen)
 staticPartialApply st keyBase target arity args =
   if length args > 0 && length args < arity && arity <= nativeMaxArgs then
     case staticImmArgs args of
       Just imms =>
         let
-          key = nativeName (keyBase ++ "_" ++ strFromInt arity ++ "_" ++ strFromInt (length args) ++ "_" ++ immKey imms)
+          key = Sym.nativeName (keyBase ++ "_" ++ strFromInt arity ++ "_" ++ strFromInt (length args) ++ "_" ++ immKey imms)
           codeLabel = "vuna_partial_shim_" ++ key
           cloLabel = "vuna_static_partial_" ++ key
-          body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [(IOp (IJmp (rawLabel target)))])
-          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel frameSizeZero body st.fgModule] }
-          st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure cloLabel codeLabel (arity - length args)] }
-        in Just ([(IOp (ILea Rax cloLabel))], st2)
+          body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [(IOp (IJmpFn target))])
+          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc (nativeExactCodeSym codeLabel) frameSizeZero body st.fgModule] }
+          st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure (nativeExactDataSym cloLabel) (nativeExactCodeSym codeLabel) (arity - length args)] }
+        in Just ([(IOp (ILeaData Rax (nativeExactDataSym cloLabel)))], st2)
       Nothing => Nothing
   else
     Nothing
@@ -1601,11 +1603,11 @@ genNatSuccCall fuel st isTail arg =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else if isTail && not (heapActive st) then
-    genTailCall (fuel - 1) st (nativeRtLabel "nat_succ") [arg]
+    genTailCall (fuel - 1) st (nativeRtSym "nat_succ") [arg]
   else
     nbind
       (genExpr (fuel - 1) st arg)
-      (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "nat_succ")], secondOf p))
+      (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "nat_succ")], secondOf p))
 
 -- ---------------------------------------------------------------
 -- 标量运行时叶子的调用点展开
@@ -1666,7 +1668,7 @@ atomToReg st r (IrVar b) =
 atomToReg _ r (IrInt n) = Just [(IOp (IMov (OpReg r) (OpImm n)))]
 atomToReg st r (IrStr s) =
   case poolLabelOf s st.fgPool of
-    Just label => Just [(IOp (ILea r label))]
+    Just label => Just [(IOp (ILeaData r (nativeExactDataSym label)))]
     Nothing => Nothing
 atomToReg _ _ _ = Nothing
 
@@ -1680,7 +1682,7 @@ strInline st sym args =
     case args of
       [a] =>
         case atomToReg st Rax a of
-          Just load => Just (append load [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], st)
+          Just load => Just (append load [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.strLengthField))))], st)
           Nothing => Nothing
       _ => Nothing
   else if sym == "strAt" then
@@ -1693,7 +1695,7 @@ strInline st sym args =
               slow = firstOf slowP
               doneP = freshLabel (secondOf slowP)
               done = firstOf doneP
-              body = append loadS (append loadI [(IOp (IMov (OpReg R10) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg R11) (OpImm 0))), (IOp (IJcc CondL slow)), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc CondGe slow)), (IOp (IMovzx Rax (OpMemX Rax R11 8))), (IOp (IJmp done)), (IOp (ILabel slow)), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (ILabel done))])
+              body = append loadS (append loadI [(IOp (IMov (OpReg R10) (OpMem (PtrRef PRax NativeLayout.strLengthField)))), (IOp (ICmp (OpReg R11) (OpImm 0))), (IOp (IJcc CondL slow)), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc CondGe slow)), (IOp (IMovzx Rax (OpMemX Rax R11 8))), (IOp (IJmp done)), (IOp (ILabel slow)), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (ILabel done))])
             in Just (body, secondOf doneP)
           _ => Nothing
       _ => Nothing
@@ -1742,11 +1744,11 @@ floatTree st (x :: rest) ir =
             Just (x, floatSlotRead st x slot, rest)
           else
             Just
-              (x, [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax 0))))], rest)
+              (x, [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax NativeLayout.floatPayloadField))))], rest)
         Nothing => Nothing
     IrFloatLit raw =>
       case floatPoolLabelOf raw st.fgFloats of
-        Just label => Just (x, [(IOp (IXmmLoad x (OpRip label)))], rest)
+        Just label => Just (x, [(IOp (IXmmLoad x (OpRip (nativeExactDataSym label))))], rest)
         Nothing => Nothing
     IrRtApp sym args =>
       if isFloatBin (irRtSymText sym) then
@@ -1778,7 +1780,7 @@ floatTreeBin st pool sym [a, b] =
         (da, ia, restA) = pa
       in case floatLitLabel st b of
         -- 右操作数是字面量：直接当内存操作数，省掉一次 `movsd` 装填。
-        Just label => Just (da, append ia [(IOp (IXmmBinMem (floatBinOf sym) da (OpRip label)))], restA)
+        Just label => Just (da, append ia [(IOp (IXmmBinMem (floatBinOf sym) da (OpRip (nativeExactDataSym label))))], restA)
         Nothing =>
           case floatTree st restA b of
             Just pb =>
@@ -1861,7 +1863,7 @@ floatTreeUn st pool mode a =
 
 allocLeafToR11 : List Instr
 allocLeafToR11 =
-  [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMov (OpReg R11) (OpReg Rax)))]
+  [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtSym "alloc_leaf"), (IOp (IMov (OpReg R11) (OpReg Rax)))]
 
 -- | 拆箱形参的**浮点读点**：常驻 xmm 时直接 `movapd`（不再每轮回读帧槽），
 --   否则从槽里 `movsd`。
@@ -1877,11 +1879,11 @@ boxFloatSlot : FGen -> Slot -> List Instr
 boxFloatSlot st slot =
   case floatSlotRegOf st slot of
     Just reg =>
-      append allocLeafToR11 [(IOp (IXmmStore (OpMem (PtrRef PR11 0)) reg)), (IOp (IMov (OpReg Rax) (OpReg R11)))]
+      append allocLeafToR11 [(IOp (IXmmStore (OpMem (PtrRef PR11 NativeLayout.floatPayloadField)) reg)), (IOp (IMov (OpReg Rax) (OpReg R11)))]
     Nothing =>
       append
         allocLeafToR11
-        [(IOp (IXmmLoad Xmm0 (OpMem $ slotMem slot))), (IOp (IXmmStore (OpMem (PtrRef PR11 0)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R11)))]
+        [(IOp (IXmmLoad Xmm0 (OpMem $ slotMem slot))), (IOp (IXmmStore (OpMem (PtrRef PR11 NativeLayout.floatPayloadField)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R11)))]
 
 -- | 拆箱形参的**写点**：把 xmm0 里的值写成槽里的 raw 位（不分配），常驻寄存器同步。
 storeFloatSlot : FGen -> Slot -> List Instr
@@ -1894,8 +1896,8 @@ storeFloatSlot st slot =
 storeFloatSlotFromRax : FGen -> Slot -> List Instr
 storeFloatSlotFromRax st slot =
   case floatSlotRegOf st slot of
-    Just reg => [(IOp (IXmmLoad reg (OpMem (PtrRef PRax 0)))), (IOp (IXmmStore (OpMem $ slotMem slot) reg))]
-    Nothing => [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRax 0)))), (IOp (IXmmStore (OpMem $ slotMem slot) Xmm0))]
+    Just reg => [(IOp (IXmmLoad reg (OpMem (PtrRef PRax NativeLayout.floatPayloadField)))), (IOp (IXmmStore (OpMem $ slotMem slot) reg))]
+    Nothing => [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRax NativeLayout.floatPayloadField)))), (IOp (IXmmStore (OpMem $ slotMem slot) Xmm0))]
 
 -- | 常驻 xmm 的浮点形参在**调用前后**溢出 / 重载：SysV 里 xmm 全是 caller-saved，
 --   被调方（含运行时与另一个带浮点形参的函数）可以随手清掉它们；帧槽是权威副本。
@@ -1929,7 +1931,7 @@ floatTreeInline st ir =
   case floatTree st [Xmm0, Xmm1, Xmm2, Xmm3] ir of
     Just (d, ins, _) =>
       Just
-        (catInstrs [allocLeafToR11, ins, [(IOp (IXmmStore (OpMem (PtrRef PR11 0)) d)), (IOp (IMov (OpReg Rax) (OpReg R11)))]])
+        (catInstrs [allocLeafToR11, ins, [(IOp (IXmmStore (OpMem (PtrRef PR11 NativeLayout.floatPayloadField)) d)), (IOp (IMov (OpReg Rax) (OpReg R11)))]])
     Nothing => Nothing
 
 isFloatBin : String -> Bool
@@ -1944,21 +1946,21 @@ floatInline st sym args =
     case args of
       [a] =>
         case floatAtomToXmm st Xmm0 a of
-          Just la => Just (catInstrs [allocLeafToR10, la, [(IOp (IXmmUnop FloatSqrt Xmm0)), (IOp (IXmmStore (OpMem (PtrRef PR10 0)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
+          Just la => Just (catInstrs [allocLeafToR10, la, [(IOp (IXmmUnop FloatSqrt Xmm0)), (IOp (IXmmStore (OpMem (PtrRef PR10 NativeLayout.floatPayloadField)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
           Nothing => Nothing
       _ => Nothing
   else if sym == "floatAbs" then
     case args of
       [a] =>
         case floatAtomToXmm st Xmm0 a of
-          Just la => Just (catInstrs [allocLeafToR10, la, [(IOp (IXmmToReg Rax Xmm0)), (IOp (IBinReg AluShl Rax (OpImm 1))), (IOp (IBinReg AluShr Rax (OpImm 1))), (IOp (IXmmFromReg Xmm0 Rax)), (IOp (IXmmStore (OpMem (PtrRef PR10 0)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
+          Just la => Just (catInstrs [allocLeafToR10, la, [(IOp (IXmmToReg Rax Xmm0)), (IOp (IBinReg AluShl Rax (OpImm 1))), (IOp (IBinReg AluShr Rax (OpImm 1))), (IOp (IXmmFromReg Xmm0 Rax)), (IOp (IXmmStore (OpMem (PtrRef PR10 NativeLayout.floatPayloadField)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
           Nothing => Nothing
       _ => Nothing
   else if sym == "floatFromInt" then
     case args of
       [a] =>
         case atomToReg st Rax a of
-          Just la => Just (catInstrs [allocLeafToR10, la, append (xmmFromInt Xmm0 Rax) [(IOp (IXmmStore (OpMem (PtrRef PR10 0)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
+          Just la => Just (catInstrs [allocLeafToR10, la, append (xmmFromInt Xmm0 Rax) [(IOp (IXmmStore (OpMem (PtrRef PR10 NativeLayout.floatPayloadField)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
           Nothing => Nothing
       _ => Nothing
   else if sym == "intFromFloat" then
@@ -1976,7 +1978,7 @@ floatBinInline st sym [a, b] =
   case (floatAtomToXmm st Xmm0 a, floatAtomToXmm st Xmm1 b) of
     (Just la, Just lb) =>
       Just
-        (catInstrs [allocLeafToR10, la, lb, [(IOp (IXmmBin (floatBinOf sym) Xmm0 Xmm1)), (IOp (IXmmStore (OpMem (PtrRef PR10 0)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
+        (catInstrs [allocLeafToR10, la, lb, [(IOp (IXmmBin (floatBinOf sym) Xmm0 Xmm1)), (IOp (IXmmStore (OpMem (PtrRef PR10 NativeLayout.floatPayloadField)) Xmm0)), (IOp (IMov (OpReg Rax) (OpReg R10)))]])
     _ => Nothing
 floatBinInline _ _ _ = Nothing
 
@@ -1985,7 +1987,7 @@ catInstrs xs = concatMap (\x => x) xs
 
 allocLeafToR10 : List Instr
 allocLeafToR10 =
-  [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMov (OpReg R10) (OpReg Rax)))]
+  [(IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtSym "alloc_leaf"), (IOp (IMov (OpReg R10) (OpReg Rax)))]
 
 -- | `Int -> double`：先清零目标 xmm 再 `cvtsi2sd`。SSE2 `cvtsi2sd` 只写低 64 位、
 --   保留高 64 位，目标寄存器上一轮若被别处写过会形成假依赖（紧循环里把整条浮点链串行化）。
@@ -2107,7 +2109,7 @@ genScalarIntoCore _ st pool (IrGlobal name) =
     Just d =>
       if isCafDef d then
         case pool of
-          r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpRip (nativeCafCellLabel name))))], rest)
+          r :: rest => Just (r, [(IOp (IMov (OpReg r) (OpRip (nativeCafCellSym name))))], rest)
           [] => Nothing
       else
         Nothing
@@ -2402,7 +2404,7 @@ natAddBranch st [a, b] =
             hot =
               ([
                 (IOp (IBinReg AluAdd rA (OpReg rB))),
-                (IOp (IMov (OpReg rB) (OpRip ".Lnat_max"))),
+                (IOp (IMov (OpReg rB) (OpRip (nativeExactDataSym ".Lnat_max")))),
                 (IOp (ITest rA rA)),
                 (IOp (IJcc CondNs l)),
                 (IOp (IMov (OpReg rA) (OpReg rB))),
@@ -2441,7 +2443,7 @@ stLeafInline : Int -> FGen -> IrRtSym -> List Ir -> Maybe (NRes (List Instr, FGe
 stLeafInline fuel st (RtC RtPrimMrefReadSt) [cell] =
   case scalarSlotOf st cell of
     Just slot => Just (NOk (loadSlot slot, st))
-    Nothing => Just (nbind (genExpr fuel st cell) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], secondOf p)))
+    Nothing => Just (nbind (genExpr fuel st cell) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.cellValueField))))], secondOf p)))
 stLeafInline fuel st (RtC RtPrimMrefWriteSt) [cell, val] =
   case scalarSlotOf st cell of
     Just slot =>
@@ -2459,22 +2461,22 @@ stLeafInline fuel st (RtC RtPrimMrefWriteSt) [cell, val] =
                 bodyInstrs : List Instr
                 bodyInstrs =
                   append (loadReg Rdi sc) (append (loadReg Rsi sv) [
-                    (IOp (IMovMem (OpMem (PtrRef PRdi 0)) (RegImmReg Rsi))),
-                    (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi (0 - 8))))),
+                    (IOp (IMovMem (OpMem (PtrRef PRdi NativeLayout.cellValueField)) (RegImmReg Rsi))),
+                    (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi NativeLayout.blockHeaderField)))),
                     (IOp (IMov (OpReg R11) (OpReg R10))),
                     (IOp (IBinReg AluAnd R11 (OpImm nativeOldFlag))),
                     (IOp (ITest R11 R11)),
                     (IOp (IJcc CondZ lDone)),
-                    ICall (nativeRtLabel "write_barrier"),
+                    ICall (nativeRtSym "write_barrier"),
                     (IOp (ILabel lDone)),
                     (IOp (IMov (OpReg Rax) (OpImm 0)))
                   ])
               in NOk (append pInstrs bodyInstrs, secondOf lP)
             _ => internal "runtime symbol arity mismatch: @vuna@prim_mrefWriteSt"))
 stLeafInline fuel st (RtC RtPrimDynLenSt) [m] =
-  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8))))], secondOf p)))
+  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.stackDynHandleLenField))))], secondOf p)))
 stLeafInline fuel st (RtC RtPrimDynClearSt) [m] =
-  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmImm 0))), (IOp (IMov (OpReg Rax) (OpImm 0)))], secondOf p)))
+  Just (nbind (genExpr fuel st m) (\p => NOk (append (firstOf p) [(IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.stackDynHandleLenField)) (RegImmImm 0))), (IOp (IMov (OpReg Rax) (OpImm 0)))], secondOf p)))
 stLeafInline _ _ _ _ = Nothing
 
 genRtApp : Int -> FGen -> Bool -> IrRtSym -> List Ir -> NRes (List Instr, FGen)
@@ -2515,7 +2517,7 @@ genGenericRtApp fuel st isTail sym args =
                             Nothing =>
                               case nativeRtTarget sym of
                                 Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
-                                Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
+                                Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st (nativeExactCodeSym label) args else genSaturatedCall (fuel - 1) st (nativeExactCodeSym label) args
 
 -- | `strLength e` 对任意表达式内联：先求 `e`（结果在 rax 的字符串指针），再读 `[rax]`。
 --   不调用运行时，也不再要求 `e` 是原子值（覆盖 `strLength (a ++ b)` 这类形状）。
@@ -2525,7 +2527,7 @@ strLengthAny fuel st sym args =
     RtC RtStrLength =>
       case args of
         [a] =>
-          Just (nbind (genExpr fuel st a) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 0))))], secondOf p)))
+          Just (nbind (genExpr fuel st a) (\p => NOk (append (firstOf p) [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.strLengthField))))], secondOf p)))
         _ => Nothing
     _ => Nothing
 
@@ -2645,7 +2647,7 @@ genRtValueCallFallback fuel st isTail sym args =
           else if length args == arity then
             case nativeRtTarget sym of
               Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
-              Just label => if isTail && not (heapActive st) then genTailCall fuel st label args else genSaturatedCall fuel st label args
+              Just label => if isTail && not (heapActive st) then genTailCall fuel st (nativeExactCodeSym label) args else genSaturatedCall fuel st (nativeExactCodeSym label) args
           else
             genApplyHead fuel st isTail (IrRt sym) args
 
@@ -2692,7 +2694,7 @@ genConcatManyGo fuel st parts flagAlloc =
                       lenHead = ([
                           (IOp (IMov (OpReg R10) (OpMem (slotMem outSlot)))),
                           (IOp (IMov (OpReg Rax) (OpMem (slotMem totalSlot)))),
-                          (IOp (IMovMem (OpMem (PtrRef PR10 0)) (RegImmReg Rax))),
+                          (IOp (IMovMem (OpMem (PtrRef PR10 NativeLayout.strLengthField)) (RegImmReg Rax))),
                           (IOp (IMov (OpReg Rdi) (OpMem (slotMem outSlot)))),
                           (IOp (IBinReg AluAdd Rdi (OpImm 8))),
                           (IOp (IMovMem (OpMem (slotMem totalSlot)) (RegImmReg Rdi)))
@@ -2701,7 +2703,7 @@ genConcatManyGo fuel st parts flagAlloc =
                         append (concatCopyInstrs totalSlot slots) [(IOp (IMov (OpReg Rax) (OpMem (slotMem outSlot))))]
                       afterAlloc = append (storeSlot outSlot) (append lenHead copyTail)
                       afterCall = append flagClear afterAlloc
-                      allocCore = append [(ICall (nativeRtLabel "str_alloc"))] afterCall
+                      allocCore = append [(ICall (nativeRtSym "str_alloc"))] afterCall
                       allocWithFlag = append flagSet allocCore
                       allocAndCopy = append (loadReg Rdi totalSlot) allocWithFlag
                     in NOk (append collectIns (append sumIns allocAndCopy), st4)
@@ -2730,7 +2732,7 @@ concatSumInstrs (s :: rest) totalSlot =
   append
     [
       (IOp (IMov (OpReg R10) (OpMem (slotMem s)))),
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 0)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 NativeLayout.strLengthField)))),
       (IOp (IBinReg AluAdd Rax (OpMem (slotMem totalSlot)))),
       (IOp (IMovMem (OpMem (slotMem totalSlot)) (RegImmReg Rax)))
     ]
@@ -2745,7 +2747,7 @@ concatCopyInstrs cursorSlot (s :: rest) =
     [
       (IOp (IMov (OpReg Rsi) (OpMem (slotMem s)))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotMem cursorSlot)))),
-      ICall (nativeRtLabel "str_copy_data"),
+      ICall (nativeRtSym "str_copy_data"),
       (IOp (IMovMem (OpMem (slotMem cursorSlot)) (RegImmReg Rax)))
     ]
     (concatCopyInstrs cursorSlot rest)
@@ -2771,7 +2773,7 @@ floatRenderName ln = backendItemName ln LiFloatRenderName
 genFloatLit : FGen -> Int -> NRes (List Instr, FGen)
 genFloatLit st bits =
   case floatPoolLabelOf bits st.fgFloats of
-    Just label => NOk ([(IOp (ILea Rax label))], st)
+    Just label => NOk ([(IOp (ILeaData Rax (nativeExactDataSym label)))], st)
     Nothing => internal "float literal missing from native pool: ${strFromInt bits}"
 
 -- ---------------------------------------------------------------
@@ -2865,11 +2867,11 @@ floatAtomToXmm st x (IrVar b) =
       if isFloatBindBinder st b then
         Just (floatSlotRead st x slot)
       else
-        Just [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax 0))))]
+        Just [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax NativeLayout.floatPayloadField))))]
     Nothing => Nothing
 floatAtomToXmm st x (IrFloatLit bits) =
   case floatPoolLabelOf bits st.fgFloats of
-    Just label => Just [(IOp (IXmmLoad x (OpRip label)))]
+    Just label => Just [(IOp (IXmmLoad x (OpRip (nativeExactDataSym label))))]
     Nothing => Nothing
 floatAtomToXmm _ _ _ = Nothing
 
@@ -2901,7 +2903,7 @@ floatAtomToPtr st r (IrVar b) =
       Nothing => Nothing
 floatAtomToPtr st r (IrFloatLit bits) =
   case floatPoolLabelOf bits st.fgFloats of
-    Just label => Just [(IOp (ILea r label))]
+    Just label => Just [(IOp (ILeaData r (nativeExactDataSym label)))]
     Nothing => Nothing
 floatAtomToPtr _ _ _ = Nothing
 
@@ -2928,7 +2930,7 @@ floatTreeCond st (x :: rest) c t e =
                       case (floatAtomToPtr st Rcx t, floatAtomToPtr st Rdx e) of
                         (Just lt, Just le) =>
                           Just
-                            (x, cat [la, lb, tail, [(IOp (ITest Rax Rax))], lt, le, [(IOp (ICmov CondZ Rcx (RmReg Rdx))), (IOp (IXmmLoad x (OpMem (PtrRef PRcx 0))))]], rest)
+                            (x, cat [la, lb, tail, [(IOp (ITest Rax Rax))], lt, le, [(IOp (ICmov CondZ Rcx (RmReg Rdx))), (IOp (IXmmLoad x (OpMem (PtrRef PRcx NativeLayout.floatPayloadField))))]], rest)
                         _ => Nothing
                     _ => Nothing
                 _ => Nothing
@@ -2945,7 +2947,7 @@ floatCondMasked st x sym [a, b] t e =
   case (floatLitLabel st t, floatLitLabel st e) of
     (Just lt, Just le) =>
       if floatLitIsPlusZero t && floatLitIsPlusZero e then
-        Just [(IOp (IXmmLoad x (OpRip lt)))]
+        Just [(IOp (IXmmLoad x (OpRip (nativeExactDataSym lt))))]
       else if floatLitIsPlusZero e then
         case floatMaskOpOfName sym of
           Nothing => Nothing
@@ -2960,7 +2962,7 @@ floatCondMasked st x sym [a, b] t e =
           Just op =>
             case maskInstrs st x op a b of
               Nothing => Nothing
-              Just mask => Just (append mask [(IOp (IXmmMov Xmm6 x)), (IOp (IXmmLoad Xmm7 (OpRip lt))), (IOp (IXmmMaskBin MaskAndPd x Xmm7)), (IOp (IXmmLoad Xmm7 (OpRip le))), (IOp (IXmmMaskBin MaskAndNPd Xmm6 Xmm7)), (IOp (IXmmMaskBin MaskOrPd x Xmm6))])
+              Just mask => Just (append mask [(IOp (IXmmMov Xmm6 x)), (IOp (IXmmLoad Xmm7 (OpRip (nativeExactDataSym lt)))), (IOp (IXmmMaskBin MaskAndPd x Xmm7)), (IOp (IXmmLoad Xmm7 (OpRip (nativeExactDataSym le)))), (IOp (IXmmMaskBin MaskAndNPd Xmm6 Xmm7)), (IOp (IXmmMaskBin MaskOrPd x Xmm6))])
     _ => Nothing
 floatCondMasked st x sym _ t e = Nothing
 
@@ -2969,7 +2971,7 @@ maskAnd : FGen -> Xmm -> CmpMaskOp -> Ir -> Ir -> String -> Maybe (List Instr)
 maskAnd st x op a b lit =
   case maskInstrs st x op a b of
     Nothing => Nothing
-    Just mask => Just (append mask [(IOp (IXmmLoad Xmm6 (OpRip lit))), (IOp (IXmmMaskBin MaskAndPd x Xmm6))])
+    Just mask => Just (append mask [(IOp (IXmmLoad Xmm6 (OpRip (nativeExactDataSym lit)))), (IOp (IXmmMaskBin MaskAndPd x Xmm6))])
 
 -- | 有序浮点比较的掩码指令在 `Native.Select` 的共享比较表里（与 `floatCompareInstrsAt`
 --   同一来源）；`!=` 在 NaN 时为真（IEEE-754：NaN 与任何值都不相等），没有单条
@@ -2982,7 +2984,7 @@ maskInstrs st x op a b =
     Nothing => Nothing
     Just loadA =>
       case floatLitLabel st b of
-        Just lb => Just (append loadA [(IOp (IXmmCmpMaskMem op x (OpRip lb)))])
+        Just lb => Just (append loadA [(IOp (IXmmCmpMaskMem op x (OpRip (nativeExactDataSym lb))))])
         Nothing =>
           case floatAtomToXmm st Xmm5 b of
             Just loadB => Just $ append loadA $ append loadB [(IOp (IXmmCmpMask op x Xmm5))]
@@ -3069,7 +3071,7 @@ tmcLinkInstrs st ctx obj lastFieldOff =
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
         (IOp (IMovMem (OpMemX Rcx R8 0) (RegImmReg Rax))),
         (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
-        ICall (nativeRtLabel "write_barrier"),
+        ICall (nativeRtSym "write_barrier"),
         (IOp (ILabel lDone)),
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
         (IOp (IMovMem (OpMem $ slotMem ctx.tmcDest) (RegImmReg Rax))),
@@ -3094,7 +3096,7 @@ tmcFinalizeInstrs st ctx =
         (IOp (IMov (OpReg R8) (OpMem $ slotMem ctx.tmcOff))),
         (IOp (IMovMem (OpMemX Rcx R8 0) (RegImmReg Rax))),
         (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
-        ICall (nativeRtLabel "write_barrier"),
+        ICall (nativeRtSym "write_barrier"),
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem ctx.tmcRoot))),
         (IOp (ILabel lDone))
       ] : List Instr)
@@ -3110,7 +3112,7 @@ tmcFinalizeInstrs st ctx =
 -- 组内尾调用只做安全并行拷贝后直接跳转，不分配。嵌套 lambda / thunk 拒绝。
 
 heapLoopLabel : String -> LocalLabel
-heapLoopLabel name = rawLabel ("vuna_heap_loop_" ++ nativeName name)
+heapLoopLabel name = Sym.escapeLabel Sym.EscapeModuleBridge ("vuna_heap_loop_" ++ Sym.nativeName name)
 
 -- | 堆模式函数的隐藏槽个数；形参槽从 `heapParamBase` 起。
 heapParamBase : Int
@@ -3354,7 +3356,7 @@ heapCallSlotsFor ownSlots liveM call =
       case liveM of
         Nothing => range heapParamBase ownSlots
         Just liveness =>
-          case lookupCallLive call.hcallMarker liveness of
+          case lookupCallLive (Sym.codeSymText call.hcallMarker) liveness of
             Nothing => range heapParamBase ownSlots
             Just offs => map heapSlotIndexOfOff offs
     valid = filter (\i => i >= heapParamBase && i < ownSlots) liveIdx
@@ -3372,8 +3374,8 @@ heapStoreLiveSlots _ [] = []
 heapStoreLiveSlots off (i :: rest) =
   append
     [
-      (IOp (IMov (OpReg Rax) (OpMem (rawSlot (natFromInt i))))),
-      (IOp (IMovMem (OpMem (PtrRef PR10 off)) (RegImmReg Rax)))
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt i))))),
+      (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeModuleBridge off))) (RegImmReg Rax)))
     ]
     (heapStoreLiveSlots (off + 8) rest)
 
@@ -3382,18 +3384,18 @@ heapLoadLiveSlots _ [] = []
 heapLoadLiveSlots off (i :: rest) =
   append
     [
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 off)))),
-      (IOp (IMovMem (OpMem (rawSlot (natFromInt i))) (RegImmReg Rax)))
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeModuleBridge off))))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt i))) (RegImmReg Rax)))
     ]
     (heapLoadLiveSlots (off + 8) rest)
 
 heapHeaderInstrs : HiddenSlots -> LocalLabel -> List Instr
 heapHeaderInstrs h resume =
   [
-    (IOp (ILea Rax (labelString resume))),
-    (IOp (IMovMem (OpMem (PtrRef PR10 0)) (RegImmReg Rax))),
+    (IOp (ILeaLocal Rax resume)),
+    (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) (RegImmReg Rax))),
     (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsSp))),
-    (IOp (IMovMem (OpMem (PtrRef PR10 8)) (RegImmReg Rax)))
+    (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeModuleBridge 8))) (RegImmReg Rax)))
   ]
 
 heapResumeInstrs : HiddenSlots -> HeapCall -> List Instr
@@ -3408,31 +3410,31 @@ heapSaveInstrs ctx call =
     h = ctx.hcHidden
     slots = call.hcallSlots
     payload = heapHeaderBytes + 8 * listLengthI slots
-    lFits = rawLabel (labelString call.hcallResume ++ "_hf")
-    lHave = rawLabel (labelString call.hcallResume ++ "_hs")
+    lFits = Sym.escapeLabel Sym.EscapeModuleBridge (Sym.labelString call.hcallResume ++ "_hf")
+    lHave = Sym.escapeLabel Sym.EscapeModuleBridge (Sym.labelString call.hcallResume ++ "_hs")
     targetLoop = heapLoopLabel call.hcallTarget
     pre =
       ([
-        (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
-        (IOp (ICmpMem (OpMem (PtrRef PRdx fiberShadowBaseOff)) (RegImmImm 0))),
+        (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym fiberCurLabel)))),
+        (IOp (ICmpMem (OpMem (PtrRef PRdx NativeLayout.fiberShadowBaseField)) (RegImmImm 0))),
         (IOp (IJcc CondNe lHave)),
         (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
-        ICall (nativeRtLabel "shadow_stack_init"),
-        (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
+        ICall (nativeRtSym "shadow_stack_init"),
+        (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym fiberCurLabel)))),
         (IOp (ILabel lHave)),
-        (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdx fiberShadowTopOff)))),
+        (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdx NativeLayout.fiberShadowTopField)))),
         (IOp (IMov (OpReg R11) (OpReg R10))),
         (IOp (IBinReg AluAdd R11 (OpImm payload))),
-        (IOp (ICmp (OpReg R11) (OpMem (PtrRef PRdx fiberShadowEndOff)))),
+        (IOp (ICmp (OpReg R11) (OpMem (PtrRef PRdx NativeLayout.fiberShadowEndField)))),
         (IOp (IJcc CondBe lFits)),
-        ICall (nativeRtLabel "shadow_overflow"),
+        ICall (nativeRtSym "shadow_overflow"),
         (IOp (ILabel lFits))
       ] : List Instr)
     header =
       append
         (heapHeaderInstrs h call.hcallResume)
         [
-          (IOp (IMovMem (OpMem (PtrRef PRdx fiberShadowTopOff)) (RegImmReg R11))),
+          (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberShadowTopField)) (RegImmReg R11))),
           (IOp (IMovMem (OpMem $ slotMem h.hsSp) (RegImmReg R10)))
         ]
   in NOk
@@ -3453,20 +3455,20 @@ heapReturnInstrs ctx =
        (IOp (IJcc CondE ctx.hcDone)),
        (IOp (IMovMem (OpMem $ slotMem h.hsRes) (RegImmReg Rax))),
        (IOp (IMov (OpReg Rdx) (OpMem $ slotMem h.hsSp))),
-       (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdx 0)))),
+       (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))))),
        (IOp (IMov (OpReg R10) (OpReg Rdx))),
-       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))),
+       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeModuleBridge 8))))),
        (IOp (IMovMem (OpMem $ slotMem h.hsSp) (RegImmReg Rax))),
-       (IOp (IMov (OpReg Rax) (OpRip fiberCurLabel))),
-       (IOp (IMovMem (OpMem (PtrRef PRax fiberShadowTopOff)) (RegImmReg R10))),
+       (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberCurLabel)))),
+       (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberShadowTopField)) (RegImmReg R10))),
        (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsRes))),
        (IOp (IJmpReg R11)),
        (IOp (ILabel ctx.hcDone))
      ]
 
-findHeapCall : String -> List HeapCall -> Maybe HeapCall
+findHeapCall : Sym.CodeSym -> List HeapCall -> Maybe HeapCall
 findHeapCall _ [] = Nothing
-findHeapCall marker (h :: rest) = if h.hcallMarker == marker then Just h else findHeapCall marker rest
+findHeapCall marker (h :: rest) = if Sym.sameCodeSym h.hcallMarker marker then Just h else findHeapCall marker rest
 
 heapExpandInstrs : HeapCtx -> List HeapCall -> List Instr -> NRes (List Instr)
 heapExpandInstrs ctx calls instrs =
@@ -3521,12 +3523,12 @@ heapMoveEmit m =
   if m.hmFromReg then
     [
       (IOp (IMov (OpReg Rax) (OpReg R10))),
-      (IOp (IMovMem (OpMem (rawSlot (natFromInt m.hmDst))) (RegImmReg Rax)))
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt m.hmDst))) (RegImmReg Rax)))
     ]
   else
     [
-      (IOp (IMov (OpReg Rax) (OpMem (rawSlot (natFromInt m.hmSrc))))),
-      (IOp (IMovMem (OpMem (rawSlot (natFromInt m.hmDst))) (RegImmReg Rax)))
+      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt m.hmSrc))))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt m.hmDst))) (RegImmReg Rax)))
     ]
 
 heapMoveGo : Int -> List HeapMove -> List Instr
@@ -3545,7 +3547,7 @@ heapMoveGo fuel moves =
                case moves of
                  m :: rest =>
                    append
-                     [(IOp (IMov (OpReg R10) (OpMem (rawSlot (natFromInt m.hmSrc)))))]
+                     [(IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeModuleBridge (natFromInt m.hmSrc)))))]
                      (heapMoveGo (fuel - 1) (HeapMove m.hmSrc m.hmDst True :: rest))
                  [] => []
 
@@ -3574,7 +3576,7 @@ genHeapCall fuel st ctx isTail target arity args =
               lp = freshLabel st1
               resume = firstOf lp
               st2 = secondOf lp
-              marker = "__vuna_hs@" ++ labelString resume
+              marker = nativeExactCodeSym ("__vuna_hs@" ++ Sym.labelString resume)
               callRec = HeapCall marker argSlots resume target arity []
               st3 = { st2 | fgHeapCalls = callRec :: st2.fgHeapCalls }
             in NOk (append qInstrs [(ICall marker)], st3)
@@ -3611,7 +3613,7 @@ genTmcCtor fuel st ctx family ctor args =
                                  link = tmcLinkInstrs st2 ctx obj lastFieldOff
                                in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                                    \q =>
-                                     NOk (cat [pInstrs, allocIns, setObjImm obj ElemLayout.irBoxedVariantTagOffset tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, setObjImm obj lastFieldOff 0, firstOf link, firstOf q], secondOf q)
+                                     NOk (cat [pInstrs, allocIns, setObjImm obj NativeLayout.variantTagField tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, setObjImm obj (fieldAtWord lastFieldOff) 0, firstOf link, firstOf q], secondOf q)
                                  )
                    Just (IrRecordDecl@{ arity = n, .. }) =>
                      if listLengthI args /= n then
@@ -3623,7 +3625,7 @@ genTmcCtor fuel st ctx family ctor args =
                          link = tmcLinkInstrs st2 ctx obj lastFieldOff
                        in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                            \q =>
-                             NOk (cat [pInstrs, allocIns, storeSlotFields obj ElemLayout.irBoxedRecordFieldsStart pSlots, setObjImm obj lastFieldOff 0, firstOf link, firstOf q], secondOf q)
+                             NOk (cat [pInstrs, allocIns, storeSlotFields obj ElemLayout.irBoxedRecordFieldsStart pSlots, setObjImm obj (fieldAtWord lastFieldOff) 0, firstOf link, firstOf q], secondOf q)
                          )
                    _ => internal "constructor `${ctor}` has no runtime family: ${family}"
           )
@@ -3740,9 +3742,9 @@ genStackDynNew fuel st requestedCap =
             ins =
               [
                 (IOp (IMov (OpReg Rdi) (OpImm payload))),
-                ICall (nativeRtLabel "st_region_alloc"),
+                ICall (nativeRtSym "st_region_alloc"),
                 (IOp (IMov (OpReg Rcx) (OpReg Rax))),
-                (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm requestedCap))),
+                (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmImm requestedCap))),
                 (IOp (IMovMem (OpMem (slotMem hData)) (RegImmReg Rcx))),
                 (IOp (IMovMem (OpMem (slotMem hLen)) (RegImmImm 0))),
                 (IOp (IMovMem (OpMem (slotMem hCap)) (RegImmImm requestedCap))),
@@ -3818,7 +3820,7 @@ genRegionScope fuel st withRegion body =
           enterRegion : List Instr
           enterRegion =
             if withRegion then
-              append [ICall (nativeRtLabel "st_region_enter")] (storeSlot ck)
+              append [ICall (nativeRtSym "st_region_enter")] (storeSlot ck)
             else
               []
           enterPart : List Instr
@@ -3826,7 +3828,7 @@ genRegionScope fuel st withRegion body =
             append
               [(IOp (IMovMem (OpMem (slotMem res)) (RegImmImm 0)))]
               (append
-                [ICall (nativeRtLabel "owned_scope_enter")]
+                [ICall (nativeRtSym "owned_scope_enter")]
                 (append (storeSlot ock) enterRegion)
               )
           leaveRegion : List Instr
@@ -3834,11 +3836,11 @@ genRegionScope fuel st withRegion body =
             if withRegion then
               [
                 (IOp (IMov (OpReg Rdi) (OpMem (slotMem ck)))),
-                (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
-                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx fiberRegionTopOff)))),
+                (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
+                (IOp (IMov (OpReg R10) (OpMem (PtrRef PRcx NativeLayout.fiberRegionTopField)))),
                 (IOp (ICmp (OpReg Rdi) (OpReg R10))),
                 (IOp (IJcc CondE lDone)),
-                ICall (nativeRtLabel "st_region_leave"),
+                ICall (nativeRtSym "st_region_leave"),
                 (IOp (ILabel lDone))
               ]
             else
@@ -3848,7 +3850,7 @@ genRegionScope fuel st withRegion body =
             append
               [
                 (IOp (IMov (OpReg Rdi) (OpMem (slotMem ock)))),
-                ICall (nativeRtLabel "owned_scope_leave")
+                ICall (nativeRtSym "owned_scope_leave")
               ]
               leaveRegion
           tailPart = append (storeSlot res) (append leavePart (loadSlot res))
@@ -3885,12 +3887,12 @@ genExprCore fuel st isTail ir =
       IrGlobal name =>
         case lookupDef st name of
           Nothing => internal "undefined global in native codegen: ${name}"
-          Just d => if isCafDef d then NOk ([(IOp (IMov (OpReg Rax) (OpRip (nativeCafCellLabel name))))], st) else if irDefArity d == 0 then if isTail && not (heapActive st) then NOk (tailCallSlotsInstrs (nativeFuncLabel name) [], st) else NOk ([ICall (nativeFuncLabel name)], st) else genValueClosure st nativeRuntimeModule (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncLabel name)
+          Just d => if isCafDef d then NOk ([(IOp (IMov (OpReg Rax) (OpRip (nativeCafCellSym name))))], st) else if irDefArity d == 0 then if isTail && not (heapActive st) then NOk (tailCallSlotsInstrs (nativeFuncSym name) [], st) else NOk ([ICall (nativeFuncSym name)], st) else genValueClosure st nativeRuntimeModule (nativeGlobalValueLabel name) (irDefArity d) (nativeFuncSym name)
       IrInt n => NOk ([(IOp (IMov (OpReg Rax) (OpImm n)))], st)
       IrStr s =>
         case poolLabelOf s st.fgPool of
           Nothing => internal "string literal missing from native pool"
-          Just label => NOk ([(IOp (ILea Rax label))], st)
+          Just label => NOk ([(IOp (ILeaData Rax (nativeExactDataSym label)))], st)
       IrBool b => NOk ([(IOp (IMov (OpReg Rax) (OpImm (if b then 1 else 0))))], st)
       IrCast _cFrom _cTo inner => genExprAt (fuel - 1) st isTail inner
       IrLet bs scrut body =>
@@ -4021,12 +4023,12 @@ genExprCore fuel st isTail ir =
         )
       IrRtApp (RtM RtIrStMrefNew) [init] =>
         if heapActive st then
-          genSaturatedCall (fuel - 1) st (nativeRtLabel "mref_new") [init]
+          genSaturatedCall (fuel - 1) st (nativeRtSym "mref_new") [init]
         else
           genStackMrefNew (fuel - 1) st init
       IrRtApp (RtM RtIrStDynNew) [IrInt cap] =>
         if heapActive st then
-          genSaturatedCall (fuel - 1) st (nativeRtLabel "dyn_new") [IrInt cap]
+          genSaturatedCall (fuel - 1) st (nativeRtSym "dyn_new") [IrInt cap]
         else
           genStackDynNew (fuel - 1) st cap
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
@@ -4043,9 +4045,9 @@ genExprCore fuel st isTail ir =
             if arity <= 0 then
               case scalarConstOf sym of
                 Just n => NOk ([(IOp (IMov (OpReg Rax) (OpImm n)))], st)
-                Nothing => if isTail && not (heapActive st) then NOk (tailCallSlotsInstrs label [], st) else NOk ([ICall label], st)
+                Nothing => if isTail && not (heapActive st) then NOk (tailCallSlotsInstrs (nativeExactCodeSym label) [], st) else NOk ([ICall (nativeExactCodeSym label)], st)
             else
-              genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
+              genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity (nativeExactCodeSym label)
       IrFloatLit bits => genFloatLit st bits
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
@@ -4309,7 +4311,7 @@ genSwitch fuel st isTail plan =
         \sp =>
           let
             scrutInstrs = firstOf sp
-            dispatch = append scrutInstrs [(IOp (ICmp (OpReg Rax) (OpImm span))), (IOp (IJcc CondA fbL)), (IOp (ILea R11 (labelString tableL))), (IOp (IJmpMem (OpMemS R11 Rax Scale8))), (IOp (IAlign 3)), (IOp (ILabel tableL))]
+            dispatch = append scrutInstrs [(IOp (ICmp (OpReg Rax) (OpImm span))), (IOp (IJcc CondA fbL)), (IOp (ILeaLocal R11 tableL)), (IOp (IJmpMem (OpMemS R11 Rax Scale8))), (IOp (IAlign 3)), (IOp (ILabel tableL))]
             table = tableEntries span tagLabels fbL tableL
           in nbind (genSwitchArms (fuel - 1) (secondOf sp) isTail endL plan.swAlts tagLabels) (
               \ap =>
@@ -4369,7 +4371,7 @@ allocLabelsGo n st acc =
     in allocLabelsGo (n - 1) (secondOf p) (firstOf p :: acc)
 
 nth : Int -> List LocalLabel -> LocalLabel
-nth _ [] = rawLabel ""
+nth _ [] = Sym.escapeLabel Sym.EscapeModuleBridge ""
 nth n (x :: rest) = if n == 0 then x else nth (n - 1) rest
 
 minInt2 : Int -> Int -> Int
@@ -4438,23 +4440,23 @@ bindCaptures st parentFrame ((b, src) :: rest) i =
     slot = firstOf slotP
     st1 = pushBinderCls b slot (slotClsOf parentFrame src) (secondOf slotP)
     ins =
-      ([(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (16 + 8 * i))))), (IOp (IMovMem (OpMem $ slotMem slot) (RegImmReg Rax)))] : List Instr)
+      ([(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (NativeLayout.closureCaptureFieldNat (natFromInt i)))))), (IOp (IMovMem (OpMem $ slotMem slot) (RegImmReg Rax)))] : List Instr)
   in nbind
     (bindCaptures st1 parentFrame rest (i + 1))
     (\q => NOk (append ins (firstOf q), secondOf q))
 
-storeCloCode : Slot -> String -> List Instr
+storeCloCode : Slot -> Sym.CodeSym -> List Instr
 storeCloCode obj label =
-  [(IOp (ILea Rax label)), (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMovMem (OpMem (PtrRef PRdx 0)) (RegImmReg Rax)))]
+  [(IOp (ILeaCode Rax label)), (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.closureCodeField)) (RegImmReg Rax)))]
 
 storeCloArity : Slot -> Int -> List Instr
 storeCloArity obj n =
-  [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMovMem (OpMem (PtrRef PRdx 8)) (RegImmImm n)))]
+  [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.closureArityField)) (RegImmImm n)))]
 
 storeCapsAt : Slot -> Int -> List (IrBinder, Slot) -> List Instr
 storeCapsAt obj i [] = []
 storeCapsAt obj i (p :: rest) =
-  append (setObjFromSlotFresh obj (16 + 8 * i) (secondOf p)) (storeCapsAt obj (i + 1) rest)
+  append (setObjFromSlotFresh obj (NativeLayout.closureCaptureFieldNat (natFromInt i)) (secondOf p)) (storeCapsAt obj (i + 1) rest)
 
 -- | `IrLam` 作为值：生成闭包函数体并构造闭包对象。body 处在自己的函数结果位置。
 --   只捕获 body 真正引用的 binder：无捕获时闭包是只读常量（`vuna_static_*`），不分配；
@@ -4473,11 +4475,11 @@ genLamValue fuel st isTail place bs body =
       ncap = length caps
       arity = length rbs
       idx = st.fgNextLabel
-      lamName = "vuna_${nativeName st.fgOwner}${st.fgNameSuffix}_lam${strFromInt idx}"
+      lamName = "vuna_${Sym.nativeName st.fgOwner}${st.fgNameSuffix}_lam${strFromInt idx}"
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet Nothing
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (Sym.escapeLabel Sym.EscapeModuleBridge "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet Nothing
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4490,14 +4492,14 @@ genLamValue fuel st isTail place bs body =
                         lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
                         frame = firstOf lamRegs
                         lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
-                        lamFunc = NativeFunc lamName (frameSizeOfBytes (frameBytes frame)) (frameBodyOf lamName frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
+                        lamFunc = NativeFunc (nativeExactCodeSym lamName) (frameSizeOfBytes (frameBytes frame)) (frameBodyOf lamName frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
                           staticLabel = nativeStaticClosureLabel lamName arity
-                          st2 = { st1 | fgLams = lams, fgStatics = append st1.fgStatics (append stF.fgStatics [NativeClosure staticLabel lamName arity]) }
+                          st2 = { st1 | fgLams = lams, fgStatics = append st1.fgStatics (append stF.fgStatics [NativeClosure (nativeExactDataSym staticLabel) (nativeExactCodeSym lamName) arity]) }
                           st3 = { st2 | fgNextLabel = if st2.fgNextLabel > stF.fgNextLabel then st2.fgNextLabel else stF.fgNextLabel }
-                        in NOk (([(IOp (ILea Rax staticLabel))] : List Instr), st3)
+                        in NOk (([(IOp (ILeaData Rax (nativeExactDataSym staticLabel)))] : List Instr), st3)
                       else
                         case place of
                           Nothing => internal "unclassified closure environment allocation in native codegen"
@@ -4507,7 +4509,7 @@ genLamValue fuel st isTail place bs body =
                               -- 分配快路径要排在闭包体用掉的标签之后。
                               stAlloc = { st1 | fgNextLabel = if st1.fgNextLabel > stF.fgNextLabel then st1.fgNextLabel else stF.fgNextLabel }
                               (allocIns, obj, st2) = genAllocWithPlace stAlloc (2 + ncap) allocPlace
-                              bodyIns = append allocIns $ append (storeCloCode obj lamName) $ append (storeCloArity obj arity) $ append (storeCapsAt obj 0 caps) $ getLocal obj
+                              bodyIns = append allocIns $ append (storeCloCode obj (nativeExactCodeSym lamName)) $ append (storeCloArity obj arity) $ append (storeCapsAt obj 0 caps) $ getLocal obj
                               st3 = { st2 | fgLams = lams, fgStatics = append st2.fgStatics stF.fgStatics }
                               -- 闭包函数体里用掉的内部 label 必须回写：否则父函数继续编号会撞名。
                               st4 = { st3 | fgNextLabel = if st3.fgNextLabel > stF.fgNextLabel then st3.fgNextLabel else stF.fgNextLabel }
@@ -4535,6 +4537,7 @@ lastIsTerminal : List Instr -> Bool
 lastIsTerminal [] = False
 lastIsTerminal ((IOp IRet) :: rest) = listLengthI rest == 0
 lastIsTerminal (((IOp (IJmp _))) :: rest) = listLengthI rest == 0
+lastIsTerminal (((IOp (IJmpFn _))) :: rest) = listLengthI rest == 0
 lastIsTerminal (((IOp (IJmpReg _))) :: rest) = listLengthI rest == 0
 lastIsTerminal (_ :: rest) = lastIsTerminal rest
 
@@ -4555,21 +4558,25 @@ setLocal slot = [(IOp (IMovMem (OpMem $ slotMem slot) (RegImmReg Rax)))]
 getLocal : Slot -> List Instr
 getLocal slot = [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot)))]
 
+-- | 按 8 字节字下标取盒化对象字段引用（record 字段 / variant 字段共用）。
+fieldAtWord : Int -> NativeLayout.FieldRef
+fieldAtWord off = NativeLayout.boxedRecordFieldNat (natFromInt (off / ElemLayout.irWordBytes))
+
 -- | 写对象字段（目标可能是老代）：rax ← 槽 `fromSlot`，rdx ← 对象基址，
 --   `[rdx+off]` ← rax，然后记一次写屏障。
-setObjFromSlot : Slot -> Int -> Slot -> List Instr
+setObjFromSlot : Slot -> NativeLayout.FieldRef -> Slot -> List Instr
 setObjFromSlot obj off fromSlot =
   [
     (IOp (IMov (OpReg Rax) (OpMem $ slotMem fromSlot))),
     (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))),
     (IOp (IMovMem (OpMem (PtrRef PRdx off)) (RegImmReg Rax))),
     (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
-    ICall (nativeRtLabel "write_barrier")
+    ICall (nativeRtSym "write_barrier")
   ]
 
 -- | 写**刚分配对象**的字段：分配之后到写字段之间没有分配点，对象必为年轻代，
 --   卡片记脏由 minor GC 的年轻代扫描覆盖，不需要写屏障。
-setObjFromSlotFresh : Slot -> Int -> Slot -> List Instr
+setObjFromSlotFresh : Slot -> NativeLayout.FieldRef -> Slot -> List Instr
 setObjFromSlotFresh obj off fromSlot =
   [
     (IOp (IMov (OpReg Rax) (OpMem $ slotMem fromSlot))),
@@ -4577,11 +4584,11 @@ setObjFromSlotFresh obj off fromSlot =
     (IOp (IMovMem (OpMem (PtrRef PRdx off)) (RegImmReg Rax)))
   ]
 
-setObjImm : Slot -> Int -> Int -> List Instr
+setObjImm : Slot -> NativeLayout.FieldRef -> Int -> List Instr
 setObjImm obj off imm =
   [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMovMem (OpMem (PtrRef PRdx off)) (RegImmImm imm)))]
 
-getObjField : Slot -> Int -> List Instr
+getObjField : Slot -> NativeLayout.FieldRef -> List Instr
 getObjField obj off =
   [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx off))))]
 
@@ -4604,7 +4611,7 @@ classAtLeast need cls n = if n <= 1 || cls >= need then cls else classAtLeast ne
 tailZero : Int -> Int -> List Instr
 tailZero slots payload =
   map
-    (\i => (IOp (IMovMem (OpMem (PtrRef PRax (ElemLayout.irWordBytes * i))) (RegImmImm 0))))
+    (\i => (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.boxedRecordFieldNat (natFromInt i)))) (RegImmImm 0))))
     (range slots (classOfPayload payload / ElemLayout.irWordBytes - 1))
 
 -- | 提升复制负载字节数（按对象布局槽数）；只接受规划器认可的构造子。
@@ -4643,7 +4650,7 @@ genPromoteAlloc fuel st inner =
                         (IOp (IMov (OpReg Rdi) (OpReg Rax))),
                         (IOp (IMov (OpReg Rsi) (OpImm payloadBytes))),
                         (IOp (ILeaMem Rdx Rbp (slotOff ck))),
-                        ICall (nativeRtLabel "st_region_promote")
+                        ICall (nativeRtSym "st_region_promote")
                       ]
                   in NOk (append (firstOf q) copyInstrs, secondOf q)
               )
@@ -4729,7 +4736,7 @@ genPlacedRtAlloc fuel st place sym args =
              \p =>
                let
                  (pInstrs, slots, st1) = p
-               in NOk (append pInstrs (callSlotsInstrsWithFlag label flagVal slots), st1)
+               in NOk (append pInstrs (callSlotsInstrsWithFlag (nativeExactCodeSym label) flagVal slots), st1)
            )
 
 genRegionAllocWithPlace : FGen -> Int -> (List Instr, Slot, FGen)
@@ -4743,7 +4750,7 @@ genRegionAllocWithPlace st slots =
     instrs =
       [
         (IOp (IMov (OpReg Rdi) (OpImm payload))),
-        ICall (nativeRtLabel "st_region_alloc"),
+        ICall (nativeRtSym "st_region_alloc"),
         (IOp (IMovMem (OpMem $ slotMem obj) (RegImmReg Rax)))
       ]
   in (instrs, obj, st1)
@@ -4790,21 +4797,21 @@ genAlloc st slots =
       let
         instrs =
           append
-            [(IOp (IMov (OpReg Rdi) (OpImm payload))), ICall (nativeRtLabel "alloc_fast")]
+            [(IOp (IMov (OpReg Rdi) (OpImm payload))), ICall (nativeRtSym "alloc_fast")]
             (append (tailZero slots payload) [(IOp (IMovMem (OpMem $ slotMem obj) (RegImmReg Rax)))])
       in (instrs, obj, st1)
     Just (cls, _) =>
       let
         instrs =
           append
-            [ICall (nativeAllocClassLabel cls)]
+            [ICall (nativeAllocClassSym cls)]
             (append (tailZero slots payload) [(IOp (IMovMem (OpMem $ slotMem obj) (RegImmReg Rax)))])
       in (instrs, obj, st1)
 
 storeSlotFields : Slot -> Int -> List Slot -> List Instr
 storeSlotFields obj off [] = []
 storeSlotFields obj off (s :: rest) =
-  append (setObjFromSlotFresh obj off s) (storeSlotFields obj (off + ElemLayout.irWordBytes) rest)
+  append (setObjFromSlotFresh obj (fieldAtWord off) s) (storeSlotFields obj (off + ElemLayout.irWordBytes) rest)
 
 -- | 是否是 tag 0 且无字段的构造子（可共用静态零对象）。
 zeroFieldTagZero : FGen -> String -> String -> Bool
@@ -4838,7 +4845,7 @@ genCtor fuel st place family ctor args =
               else
                 internal "constructor `${ctor}` applied to the wrong number of arguments"
         else if zeroFieldTagZero st family ctor then
-          NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
+          NOk ([(IOp (ILeaData Rax (nativeExactDataSym zeroCtorLabel)))], st)
         else
           genCtorGo fuel st place ctors ctor args
       Just (IrRecordDecl@{ fields = flds, .. }) => genRecord fuel st place family flds args
@@ -4865,7 +4872,7 @@ genCtorFinish place n tag p =
   let
     (pInstrs, pSlots, st) = p
     (allocIns, obj, st2) = genAllocWithPlace st (ElemLayout.irBoxedVariantWords n) place
-    body = cat [pInstrs, allocIns, setObjImm obj ElemLayout.irBoxedVariantTagOffset tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, getLocal obj]
+    body = cat [pInstrs, allocIns, setObjImm obj NativeLayout.variantTagField tag, storeSlotFields obj ElemLayout.irBoxedVariantFieldsStart pSlots, getLocal obj]
   in NOk (body, st2)
 
 -- | record 构造：按运行时字段顺序求值后写入新对象。
@@ -4904,7 +4911,7 @@ genProjFinish p idx =
   let
     slotP = freshSlot (secondOf p)
     slot = firstOf slotP
-    body = cat [firstOf p, setLocal slot, getObjField slot (ElemLayout.irBoxedRecordFieldOffset idx)]
+    body = cat [firstOf p, setLocal slot, getObjField slot (NativeLayout.boxedRecordFieldNat (natFromInt idx))]
   in NOk (body, secondOf slotP)
 
 -- | record 更新：分配新对象；逐字段写（被改字段求新值，其余从旧对象复制）。
@@ -4948,13 +4955,13 @@ genUpdFields fuel st baseSlot obj idx flds fields =
                   let
                     valP = freshSlot (secondOf p)
                     val = firstOf valP
-                  in nbind (genUpdFields (fuel - 1) (secondOf valP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [firstOf p, setLocal val, setObjFromSlot obj (ElemLayout.irBoxedRecordFieldOffset idx) val, firstOf q], secondOf q))
+                  in nbind (genUpdFields (fuel - 1) (secondOf valP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [firstOf p, setLocal val, setObjFromSlot obj (NativeLayout.boxedRecordFieldNat (natFromInt idx)) val, firstOf q], secondOf q))
               )
           Nothing =>
             let
               srcP = freshSlot st
               src = firstOf srcP
-            in nbind (genUpdFields (fuel - 1) (secondOf srcP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [getObjField baseSlot (ElemLayout.irBoxedRecordFieldOffset idx), setLocal src, setObjFromSlot obj (ElemLayout.irBoxedRecordFieldOffset idx) src, firstOf q], secondOf q))
+            in nbind (genUpdFields (fuel - 1) (secondOf srcP) baseSlot obj (idx + 1) rest fields) (\q => NOk (cat [getObjField baseSlot (NativeLayout.boxedRecordFieldNat (natFromInt idx)), setLocal src, setObjFromSlot obj (NativeLayout.boxedRecordFieldNat (natFromInt idx)) src, firstOf q], secondOf q))
 
 lookupFieldIr : String -> List (String, Ir) -> Maybe Ir
 lookupFieldIr _ [] = Nothing
@@ -5011,7 +5018,7 @@ findCatchAll (alt :: rest) =
     Just _ => findCatchAll rest
 
 trapImpossible : List Instr
-trapImpossible = [ICall (nativeRtLabel "trap_impossible")]
+trapImpossible = [ICall (nativeRtSym "trap_impossible")]
 
 -- | case 兜底：把定义名、变体 tag、scrutinee 指针交给运行时报告。
 --   定义名取自模块字面量池（`nativeStringsOfDef` 保证有）；`ILea` 拿到的是带长度头的
@@ -5021,12 +5028,12 @@ trapCaseAt st sc tagSlot =
   case poolLabelOf (st.fgOwner ++ strPack [0]) st.fgPool of
     Nothing => trapImpossible
     Just label =>
-      append [(IOp (ILea Rdi label)), (IOp (IBinReg AluAdd Rdi (OpImm nativeStrHeaderBytes)))] (
+      append [(IOp (ILeaData Rdi (nativeExactDataSym label))), (IOp (IBinReg AluAdd Rdi (OpImm nativeStrHeaderBytes)))] (
           append (
               case tagSlot of
                 Just ts => [(IOp (IMov (OpReg Rsi) (OpMem $ slotMem ts)))]
                 Nothing => [(IOp (IMov (OpReg Rsi) (OpImm (0 - 1))))]
-            ) [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem sc))), ICall (nativeRtLabel "trap_case")]
+            ) [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem sc))), ICall (nativeRtSym "trap_case")]
         )
 
 genDefault : Int -> FGen -> Bool -> Slot -> Maybe Slot -> List IrAlt -> NRes (List Instr, FGen)
@@ -5067,7 +5074,7 @@ genVariantAlts fuel st isTail sc ctors alts =
       else
         append
           (getLocal sc)
-          (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx ElemLayout.irBoxedVariantTagOffset))))] (storeSlot tagSlot))
+          (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField))))] (storeSlot tagSlot))
   in case variantDenseArms ctors alts of
     Just arms =>
       nbind
@@ -5129,7 +5136,7 @@ genVariantSwitch fuel st isTail sc tagSlot arms all =
             (IOp (IMov (OpReg Rax) (OpMem $ slotMem tagSlot))),
             (IOp (ICmp (OpReg Rax) (OpImm span))),
             (IOp (IJcc CondA fbL)),
-            (IOp (ILea R11 (labelString tableL))),
+            (IOp (ILeaLocal R11 tableL)),
             (IOp (IJmpMem (OpMemS R11 Rax Scale8))),
             (IOp (IAlign 3)),
             (IOp (ILabel tableL))
@@ -5205,7 +5212,7 @@ bindFields body st sc off (b :: rest) =
     fallback = if scalarUseOf st (binderIdOf b) body then Just NClsScalar else Nothing
   in nbind
     (bindFields body (pushBinderCls b slot (binderCls st fallback b) (secondOf slotP)) sc (off + ElemLayout.irWordBytes) rest)
-    (\q => NOk (cat [getObjField sc off, setLocal slot, firstOf q], secondOf q))
+    (\q => NOk (cat [getObjField sc (fieldAtWord off), setLocal slot, firstOf q], secondOf q))
 
 -- | record 分支只有一个（按字段序绑定）；catch-all 兜底。
 genRecordAlts : Int -> FGen -> Bool -> Slot -> List IrAlt -> NRes (List Instr, FGen)
@@ -5371,11 +5378,11 @@ bindArgsGo body (b :: rest) i st =
     (store, st2) =
       case floatRegOf st b of
         Just reg =>
-          (append src [(IOp (IXmmLoad reg (OpMem (PtrRef PRax 0)))), (IOp (IXmmStore (OpMem $ slotMem slot) reg))],
+          (append src [(IOp (IXmmLoad reg (OpMem (PtrRef PRax NativeLayout.floatPayloadField)))), (IOp (IXmmStore (OpMem $ slotMem slot) reg))],
             { st1 | fgFrame = noteFloatSlotReg slot reg st1.fgFrame })
         Nothing =>
           if isFloatBindBinder st b then
-            (append src [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRax 0)))), (IOp (IXmmStore (OpMem $ slotMem slot) Xmm0))],
+            (append src [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRax NativeLayout.floatPayloadField)))), (IOp (IXmmStore (OpMem $ slotMem slot) Xmm0))],
               st1)
           else
             (append src [(IOp (IMovMem (OpMem $ slotMem slot) (RegImmReg Rax)))], st1)
@@ -5511,7 +5518,7 @@ dropLastSelfJump label (i :: rest) =
   case rest of
     [] =>
       case i of
-        (IOp (IJmp l)) => if sameLabel l label then Just [] else Nothing
+        (IOp (IJmp l)) => if Sym.sameLabel l label then Just [] else Nothing
         _ => Nothing
     _ =>
       case dropLastSelfJump label rest of
@@ -5612,7 +5619,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         modPath
         name
         ""
-        (rawLabel "")
+        (Sym.escapeLabel Sym.EscapeModuleBridge "")
         []
         []
         pfacts
@@ -5655,7 +5662,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
                   holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
                 in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
-            mainF = NativeFunc outLabel frameSizeV mainBody modPath
+            mainF = NativeFunc (nativeExactCodeSym outLabel) frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
       )
   else
@@ -5742,7 +5749,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                                  holesBase = holesOf frame instrs
                                  padHoles = ((if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []) : List Nat)
                                  holes = nubNats (append holesBase padHoles)
-                                 mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                                 mainF = NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                                in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics ownSlots)
                            )
                        Nothing =>
@@ -5762,7 +5769,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
                            holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
-                           mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                           mainF = NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
               )
@@ -5813,20 +5820,20 @@ genDualDef defs defTbl defIdx recSet pools floats allocSet fams destSet nextLabe
            NOk nativeDg =>
              if nativeFuncsInsnCount nativeDg.dgFuncs > heapDualNativeInsnLimit then
                let
-                 disp = NativeFunc (nativeFuncLabel name) frameSizeZero [(IOp (IJmp (rawLabel heapLabel)))] modPath
+                 disp = NativeFunc (nativeFuncSym name) frameSizeZero [(IOp (IJmpFn (nativeExactCodeSym heapLabel)))] modPath
                in NOk (DefGen (append [disp] heapDg.dgFuncs) heapDg.dgNext heapDg.dgStatics heapDg.dgSlots)
              else
                let
                  dispBody =
                    ([
-                     (IOp (IMov (OpReg R10) (OpRip fiberCurLabel))),
-                     (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 fiberHiOff)))),
+                     (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym fiberCurLabel)))),
+                     (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 NativeLayout.fiberHiField)))),
                      (IOp (IBinReg AluSub R10 (OpReg Rsp))),
                      (IOp (ICmp (OpReg R10) (OpImm heapNativeStackBytes))),
-                     (IOp (IJcc CondAe (rawLabel heapLabel))),
-                     (IOp (IJmp (rawLabel nativeLabel)))
+                     (IOp (IJccFn CondAe (nativeExactCodeSym heapLabel))),
+                     (IOp (IJmpFn (nativeExactCodeSym nativeLabel)))
                    ] : List Instr)
-                 disp = NativeFunc (nativeFuncLabel name) frameSizeZero dispBody modPath
+                 disp = NativeFunc (nativeFuncSym name) frameSizeZero dispBody modPath
                in NOk
                     (DefGen
                       (append [disp] (append heapDg.dgFuncs nativeDg.dgFuncs))
@@ -6102,7 +6109,7 @@ reverseGroups ((k, ds, pfs) :: rest) = (k, reverse ds, reverse pfs) :: reverseGr
 
 -- | 静态闭包的代码标签（可达性分析按它取根）。
 closureCodeOf : NativeClosure -> String
-closureCodeOf c = c.ncCode
+closureCodeOf c = Sym.codeSymText c.ncCode
 
 -- | 按模块 key 查缓存条目。
 findCachedUnit : String -> List (String, NativeUnitCache) -> Maybe NativeUnitCache
@@ -6354,10 +6361,12 @@ dedupeClosures cs = reverse $ dedupeClosuresGo NameSet.empty $ reverse cs
 dedupeClosuresGo : NameSet.NameSet -> List NativeClosure -> List NativeClosure
 dedupeClosuresGo _ [] = []
 dedupeClosuresGo seen (c :: rest) =
-  if NameSet.member c.ncLabel seen then
+  let
+    label = Sym.dataSymText c.ncLabel
+  in if NameSet.member label seen then
     dedupeClosuresGo seen rest
   else
-    c :: dedupeClosuresGo (NameSet.insert c.ncLabel seen) rest
+    c :: dedupeClosuresGo (NameSet.insert label seen) rest
 
 -- ---------------------------------------------------------------
 -- 入口初始化裁剪
@@ -6385,7 +6394,7 @@ export record InitNeeds(..) where
 
 -- | 操作数里的标签引用（`[rip + label]`）。
 operandLabelRefs : {k : OpKind} -> Operand k -> List String
-operandLabelRefs (OpRip l) = [l]
+operandLabelRefs (OpRip l) = [Sym.dataSymText l]
 operandLabelRefs (OpReg _) = []
 operandLabelRefs (OpImm _) = []
 operandLabelRefs (OpMem _) = []
@@ -6399,7 +6408,7 @@ rmLabelRefs (RmMem m) = operandLabelRefs m
 -- | 指令里的标签引用。`ILabel` 是定义不是引用；间接调用 / 跳转没有标签。
 instrLabelRefs : Instr -> List String
 instrLabelRefs (IOp op) = opLabelRefs op
-instrLabelRefs (ICall l) = [l]
+instrLabelRefs (ICall l) = [Sym.codeSymText l]
 instrLabelRefs (ICallReg _) = []
 
 opLabelRefs : Op -> List String
@@ -6412,7 +6421,9 @@ opLabelRefs (IMov32Mem op _) = operandLabelRefs op
 opLabelRefs (ICmp32 op _) = operandLabelRefs op
 opLabelRefs (IMovzx _ src) = operandLabelRefs src
 opLabelRefs IMovzxAl = []
-opLabelRefs (ILea _ l) = [l]
+opLabelRefs (ILeaData _ l) = [Sym.dataSymText l]
+opLabelRefs (ILeaCode _ l) = [Sym.codeSymText l]
+opLabelRefs (ILeaLocal _ l) = [Sym.labelString l]
 opLabelRefs (ILeaMem _ _ _) = []
 opLabelRefs (ILeaScale@{ .. }) = []
 opLabelRefs (ITrunc32 _) = []
@@ -6435,9 +6446,11 @@ opLabelRefs (IBtsMem op _) = operandLabelRefs op
 opLabelRefs IRepMovsb = []
 opLabelRefs IRepeCmpsb = []
 opLabelRefs (ILabel _) = []
-opLabelRefs (IJmp l) = [labelString l]
+opLabelRefs (IJmp l) = [Sym.labelString l]
+opLabelRefs (IJmpFn l) = [Sym.codeSymText l]
 opLabelRefs (IJmpReg _) = []
-opLabelRefs (IJcc _ l) = [labelString l]
+opLabelRefs (IJcc _ l) = [Sym.labelString l]
+opLabelRefs (IJccFn _ l) = [Sym.codeSymText l]
 opLabelRefs (IXmmLoad _ op) = operandLabelRefs op
 opLabelRefs (IXmmBinMem _ _ op) = operandLabelRefs op
 opLabelRefs (IXmmStore op _) = operandLabelRefs op
@@ -6456,7 +6469,7 @@ opLabelRefs IRet = []
 opLabelRefs ISyscall = []
 opLabelRefs (IPush _) = []
 opLabelRefs (IPop _) = []
-opLabelRefs (IQuadLabel l) = [labelString l]
+opLabelRefs (IQuadLabel l) = [Sym.labelString l]
 opLabelRefs (IJmpMem op) = operandLabelRefs op
 opLabelRefs (IAlign _) = []
 opLabelRefs (ILoc _ _ _) = []
@@ -6464,7 +6477,7 @@ opLabelRefs INop = []
 
 -- | 指令里的 `call` 边（尾调用是 `jmp`，不涨栈，不算）。
 instrCallRefs : Instr -> List String
-instrCallRefs (ICall l) = [l]
+instrCallRefs (ICall l) = [Sym.codeSymText l]
 instrCallRefs _ = []
 
 -- | 间接调用 / 跳转（闭包调用、续延恢复）：帧深度无法静态界定。
@@ -6658,38 +6671,38 @@ startFunc ln show mainName mainUnit cafs needs =
     -- 必须在 `and rsp,-16` 之前取。
     captureArgs =
       ([
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsp 0)))),
-        (IOp (IMovMem (OpRip argcLabel) (RegImmReg Rax))),
+        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeModuleBridge 0))))),
+        (IOp (IMovMem (OpRip (nativeExactDataSym argcLabel)) (RegImmReg Rax))),
         (IOp (IBinReg AluAdd Rax (OpImm 1))),
         (IOp (IBinReg AluShl Rax (OpImm 3))),
         (IOp (ILeaMem Rcx Rsp 8)),
-        (IOp (IMovMem (OpRip argvLabel) (RegImmReg Rcx))),
+        (IOp (IMovMem (OpRip (nativeExactDataSym argvLabel)) (RegImmReg Rcx))),
         (IOp (IBinReg AluAdd Rcx (OpReg Rax))),
-        (IOp (IMovMem (OpRip envpLabel) (RegImmReg Rcx)))
+        (IOp (IMovMem (OpRip (nativeExactDataSym envpLabel)) (RegImmReg Rcx)))
       ] : List Instr)
     initHeap =
       ((if not needs.inHeap then
         []
       else
         [
-          (IOp (ILea Rax nativeHeapSegLabel)),
-          (IOp (ILea Rdx nativeHeapLabel)),
+          (IOp (ILeaData Rax (nativeExactDataSym nativeHeapSegLabel))),
+          (IOp (ILeaData Rdx (nativeExactDataSym nativeHeapLabel))),
           (IOp (IMov (OpReg Rcx) (OpImm 0))),
-          (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx))),
-          (IOp (IMovMem (OpMem (PtrRef PRax 24)) (RegImmReg Rcx))),
-          (IOp (ILea Rcx nativeHeapCardsLabel)),
-          (IOp (IMovMem (OpMem (PtrRef PRax 32)) (RegImmReg Rcx))),
-          (IOp (ILea Rcx nativeHeapBlockBitsLabel)),
-          (IOp (IMovMem (OpMem (PtrRef PRax 40)) (RegImmReg Rcx))),
-          (IOp (IMovMem (OpRip nativeSegsLabel) (RegImmReg Rax))),
-          (IOp (IMovMem (OpRip nativeCurSegLabel) (RegImmReg Rax))),
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segNextField)) (RegImmReg Rcx))),
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segKindField)) (RegImmReg Rcx))),
+          (IOp (ILeaData Rcx (nativeExactDataSym nativeHeapCardsLabel))),
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segCardsField)) (RegImmReg Rcx))),
+          (IOp (ILeaData Rcx (nativeExactDataSym nativeHeapBlockBitsLabel))),
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segBlockBitsField)) (RegImmReg Rcx))),
+          (IOp (IMovMem (OpRip (nativeExactDataSym nativeSegsLabel)) (RegImmReg Rax))),
+          (IOp (IMovMem (OpRip (nativeExactDataSym nativeCurSegLabel)) (RegImmReg Rax))),
           (IOp (IMov (OpReg Rcx) (OpReg Rdx))),
           (IOp (IBinReg AluAdd Rcx (OpImm nativeHeapBytes))),
-          (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx))),
-          (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rdx))),
-          (IOp (IMovMem (OpRip nativeArenaEndLabel) (RegImmReg Rcx))),
-          (IOp (IMovMem (OpRip nativeHeapPtrLabel) (RegImmReg Rdx))),
-          ICall (nativeRtLabel "seg_index_init")
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segEndField)) (RegImmReg Rcx))),
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.segBumpField)) (RegImmReg Rdx))),
+          (IOp (IMovMem (OpRip (nativeExactDataSym nativeArenaEndLabel)) (RegImmReg Rcx))),
+          (IOp (IMovMem (OpRip (nativeExactDataSym nativeHeapPtrLabel)) (RegImmReg Rdx))),
+          ICall (nativeRtSym "seg_index_init")
         ]) : List Instr)
     -- 运行时初始化：自带栈（默认 512 MiB 虚拟，独立于 `ulimit -s`）、内存预算 /
     -- 超时（其余全部来自 env，不进 codegen）。只发程序用得到的部分；
@@ -6700,29 +6713,29 @@ startFunc ln show mainName mainUnit cafs needs =
       else
         [
           (IOp (IBinReg AluAnd Rsp (OpImm (0 - 16)))),
-          ICall (nativeRtLabel "init_stack"),
+          ICall (nativeRtSym "init_stack"),
           (IOp (ITest Rax Rax)),
-          (IOp (IJcc CondZ (rawLabel ".Lstart_keep_stack"))),
+          (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeModuleBridge ".Lstart_keep_stack"))),
           (IOp (IMov (OpReg Rsp) (OpReg Rax))),
-          (IOp (ILabel (rawLabel ".Lstart_keep_stack")))
+          (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lstart_keep_stack")))
         ]) : List Instr)
     initMemGc =
       ((if not (needs.inHeap || needs.inRegion) then
         []
       else
-        [ICall (nativeRtLabel "init_mem"), ICall (nativeRtLabel "init_gc")]) : List Instr)
-    initVdsoInstrs = ((if needs.inClock then [ICall (nativeRtLabel "init_vdso")] else []) : List Instr)
+        [ICall (nativeRtSym "init_mem"), ICall (nativeRtSym "init_gc")]) : List Instr)
+    initVdsoInstrs = ((if needs.inClock then [ICall (nativeRtSym "init_vdso")] else []) : List Instr)
     initLimits =
       append
         initVdsoInstrs
-        (append initStackInstrs $ append initMemGc [ICall (nativeRtLabel "init_timeout")])
+        (append initStackInstrs $ append initMemGc [ICall (nativeRtSym "init_timeout")])
     -- 入口目标始终是零参定义：动作入口的 handler 包裹和 Unit 应用已经在 lowering
     -- 合成的零参入口壳中变成普通 IR 调用，这里不再有入口专用应用层。
     -- 零参顶层定义在入口求值一次：值写回各自的 `.bss` 槽（`IrGlobal` 引用只读槽）。
     -- 依赖顺序由 `cafOrderOf` 的拓扑序保证（体里可达的其它 CAF 在前）。
     cafInit =
       concatMap
-        (\n => ([ICall (nativeFuncLabel n), (IOp (IMovMem (OpRip (nativeCafCellLabel n)) (RegImmReg Rax)))] : List Instr))
+        (\n => ([ICall (nativeFuncSym n), (IOp (IMovMem (OpRip (nativeCafCellSym n)) (RegImmReg Rax)))] : List Instr))
         cafs
     shadowInitInstrs =
       ((if not needs.inShadow then
@@ -6730,51 +6743,51 @@ startFunc ln show mainName mainUnit cafs needs =
       else if needs.inHeap then
         []
       else
-        [(IOp (ILea Rdi fiberMainLabel)), ICall (nativeRtLabel "shadow_stack_init")]) : List Instr)
+        [(IOp (ILeaData Rdi (nativeExactDataSym fiberMainLabel))), ICall (nativeRtSym "shadow_stack_init")]) : List Instr)
     runtimeInitInstrs =
       append
-        [ICall (nativeRtLabel "init_runtime_state")]
-        (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_io_scratch")] else []))
+        [ICall (nativeRtSym "init_runtime_state")]
+        (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtSym "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtSym "init_io_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
-    gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtLabel "gc_probe_start")] else []) : List Instr)
-    gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtLabel "gc_probe_end")] else []) : List Instr)
+    gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtSym "gc_probe_start")] else []) : List Instr)
+    gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion then [ICall (nativeRtSym "gc_probe_end")] else []) : List Instr)
     allocFastSetup = ((if needs.inHeap then allocFastSetupInstrs else []) : List Instr)
     callMain =
       append
-        (append [(IOp (IBinReg AluAnd Rsp (OpImm (0 - 16)))), (IOp (IMovMem (OpRip nativeStackTopLabel) (RegImmReg Rsp)))] runtimeInitInstrs)
-        (append cafInit $ append gcProbeStartInstrs [ICall (nativeFuncLabel mainName)])
+        (append [(IOp (IBinReg AluAnd Rsp (OpImm (0 - 16)))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeStackTopLabel)) (RegImmReg Rsp)))] runtimeInitInstrs)
+        (append cafInit $ append gcProbeStartInstrs [ICall (nativeFuncSym mainName)])
     printer =
       ((case show of
         EntryShowNone => []
-        EntryShowBool => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_bool")]
+        EntryShowBool => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "print_bool")]
         EntryShowStr =>
           [
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeRtLabel "show_str"),
+            ICall (nativeRtSym "show_str"),
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeRtLabel "print_str")
+            ICall (nativeRtSym "print_str")
           ]
         EntryShowFloat =>
           [
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeFuncLabel (floatRenderName ln)),
+            ICall (nativeFuncSym (floatRenderName ln)),
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeRtLabel "print_str")
+            ICall (nativeRtSym "print_str")
           ]
         -- `@vuna@main_show` 的返回值已经是最终文本（不加引号），直接按 String 打印。
         EntryShowMain =>
           [
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeFuncLabel mainShowDefName),
+            ICall (nativeFuncSym mainShowDefName),
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeRtLabel "print_str")
+            ICall (nativeRtSym "print_str")
           ]
-        EntryShowInt => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_int")]
-        EntryShowNat => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_int")]) : List Instr)
+        EntryShowInt => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "print_int")]
+        EntryShowNat => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "print_int")]) : List Instr)
     -- 退出用 `exit_group`（231）：与 `selfExit` 同口径，正常返回前也先 flush 采样。
     exitInstrs = ([(IOp (IMov (OpReg Rax) (OpImm 231))), (IOp (IMov (OpReg Rdi) (OpImm 0))), (IOp ISyscall)] : List Instr)
   in NativeFunc
-    nativeEntryLabel
+    nativeEntrySym
     frameSizeZero
     (append [(IOp (IBinReg AluXor Rbp (OpReg Rbp)))] $ append captureArgs $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
     (modulePathOfUnit mainUnit)
@@ -6811,7 +6824,7 @@ nlistMaxArityOf (Just lf) fams =
 bridgeFnExits : String -> Nat -> List Instr -> NativeFunc
 bridgeFnExits name slots body =
   let
-    endLabel = rawLabel "${nativeRtLabel name}_end"
+    endLabel = Sym.escapeLabel Sym.EscapeModuleBridge "${nativeRtLabel name}_end"
   in bridgeFn name slots (append (mapRetToLocal endLabel body) [(IOp (ILabel endLabel))])
 
 mapRetToLocal : LocalLabel -> List Instr -> List Instr
@@ -6825,7 +6838,7 @@ bridgeFn name slots body =
     frame = frameWithSlots slots 0
     instrs = append body nativeEpilogue
   in NativeFunc
-    (nativeRtLabel name)
+    (nativeRtSym name)
     (frameSizeOfBytes (frameBytes frame))
     (frameBodyOf (nativeRtLabel name) frame (holesOf frame instrs) instrs)
     nativeRuntimeModule
@@ -6844,7 +6857,7 @@ getArgsFn d =
   in bridgeFnExits
     "getArgs"
     3
-    [(IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMov (OpReg Rax) (OpRip argcLabel))), (IOp (IBinReg AluSub Rax (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmReg Rax))), (IOp (ILabel (rawLabel ".Lrt_getargs_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc CondL (rawLabel ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rdx) (OpRip argvLabel))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (IBinReg AluShl Rax (OpImm 3))), (IOp (IBinReg AluAdd Rax (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMovMem (OpMem (rawSlot s)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot s)))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot acc)))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_getargs_loop"))), (IOp (ILabel (rawLabel ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot acc))))]
+    [(IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym argcLabel)))), (IOp (IBinReg AluSub Rax (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_getargs_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym argvLabel)))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (IBinReg AluShl Rax (OpImm 3))), (IOp (IBinReg AluAdd Rax (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax (NativeLayout.wordArrayFieldNat 0))))), ICall (nativeRtSym "str_from_c"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge s)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge s)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge acc)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_getargs_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge acc))))]
 
 -- | 插入排序的一个节点：`rdi` = 已排序表头（nil 是 nil 单元）、`rsi` = 待插入单元
 --   （tail 已指向 nil 单元）-> rax = 新表头。改接的是已有单元，写屏障登记被改的容器
@@ -6854,7 +6867,7 @@ insertSortedFn d =
   bridgeFnExits
     "insert_sorted"
     3
-    [(IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondLe (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_is_walk"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_is_append"))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRdx 8)))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondLe (rawLabel ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 16)))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_is_walk"))), (IOp (ILabel (rawLabel ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx 16)))), (IOp (IMovMem (OpMem (PtrRef PRdx 16)) (RegImmReg R8))), (IOp (IMovMem (OpMem (PtrRef PRcx 16)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_append"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 1))), (IOp (IMovMem (OpMem (PtrRef PRcx 16)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovMem (OpMem (PtrRef PRdx 16)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpReg Rdx)))]
+    [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_before"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtSym "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_before"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rcx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_walk"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.listTailField)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_append"))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdi NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))), ICall (nativeRtSym "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_walk"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.listTailField)) (RegImmReg R8))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.listTailField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtSym "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_append"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.listTailField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtSym "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_is_before"))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.listTailField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpReg Rdx)))]
 
 -- | 对一条 List 做插入排序（`Sys.readdir` 的 `List.sort compare` 语义）；单元原地改接。
 sortListFn : NListDesc -> NativeFunc
@@ -6864,7 +6877,7 @@ sortListFn d =
   in bridgeFnExits
     "sort_list"
     4
-    [(IOp (IMovMem (OpMem $ rawSlot 3) (RegImmReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rax))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rax))), (IOp (ILabel (rawLabel ".Lrt_sl_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 3))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_sl_done"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 16)))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 0))), (IOp (IMov (OpReg Rsi) (OpMem $ rawSlot 3))), ICall (nativeRtLabel "insert_sorted"), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMovMem (OpMem $ rawSlot 3) (RegImmReg Rax))), (IOp (IJmp (rawLabel ".Lrt_sl_loop"))), (IOp (ILabel (rawLabel ".Lrt_sl_done"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 0)))]
+    [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 3) (RegImmReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rax))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_sl_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_sl_done"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.listTailField)))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "write_barrier"), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMov (OpReg Rsi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), ICall (nativeRtSym "insert_sorted"), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 3) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_sl_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_sl_done"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0)))]
 
 -- | 把 `List String` 拼成 shell 命令行（每个实参单引号包裹，内部 `'` 写成 `'\''`），
 --   写进 `rt_cmd_buf`；返回命令串起点（C 字符串）。
@@ -6876,7 +6889,7 @@ buildCmdFn d =
   bridgeFnExits
     "build_cmd"
     3
-    [(IOp (IMov (OpReg Rax) (OpRip nativeIoScratchLabel))), (IOp (IBinReg AluAdd Rax (OpImm scratchCmdOff))), (IOp (IMovByteOp (OpMem (PtrRef PRax 0)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 1)) 120)), (IOp (IMovByteOp (OpMem (PtrRef PRax 2)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 3)) 99)), (IOp (IMovByteOp (OpMem (PtrRef PRax 4)) 32)), (IOp (IBinReg AluAdd Rax (OpImm 5))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rax))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmImm 1))), (IOp (ILabel (rawLabel ".Lrt_bc_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 2))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc CondE (rawLabel ".Lrt_bc_nosep"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 32)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bc_nosep"))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmImm 0))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 0)))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (ILeaMem R11 R8 8)), (IOp (ILabel (rawLabel ".Lrt_bc_chars"))), (IOp (ICmp (OpReg R10) (OpReg R9))), (IOp (IJcc CondGe (rawLabel ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovzx Rax (OpMemX R11 R10 0))), (IOp (ICmp (OpReg Rax) (OpImm 39))), (IOp (IJcc CondE (rawLabel ".Lrt_bc_quote"))), (IOp (IMovByteRegOp (OpMem (PtrRef PRcx 0)) Rax)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bc_next"))), (IOp (ILabel (rawLabel ".Lrt_bc_quote"))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 1)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 2)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 3)) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 4))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bc_next"))), (IOp (IBinReg AluAdd R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_bc_chars"))), (IOp (ILabel (rawLabel ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bc_loop"))), (IOp (ILabel (rawLabel ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 0)), (IOp (IMov (OpReg Rax) (OpRip nativeIoScratchLabel))), (IOp (IBinReg AluAdd Rax (OpImm scratchCmdOff)))]
+    [(IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeIoScratchLabel)))), (IOp (IBinReg AluAdd Rax (OpImm scratchCmdOff))), (IOp (IMovByteOp (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeModuleBridge 1))) 120)), (IOp (IMovByteOp (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeModuleBridge 2))) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeModuleBridge 3))) 99)), (IOp (IMovByteOp (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeModuleBridge 4))) 32)), (IOp (IBinReg AluAdd Rax (OpImm 5))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rax))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmImm 1))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_nosep"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 32)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_nosep"))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmImm 0))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax NativeLayout.listHeadField)))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 NativeLayout.strLengthField)))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (ILeaMem R11 R8 8)), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_chars"))), (IOp (ICmp (OpReg R10) (OpReg R9))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovzx Rax (OpMemX R11 R10 0))), (IOp (ICmp (OpReg Rax) (OpImm 39))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_quote"))), (IOp (IMovByteRegOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) Rax)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_next"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_quote"))), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 1))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 2))) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 3))) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 4))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_next"))), (IOp (IBinReg AluAdd R10 (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_chars"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 39)), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.listTailField)))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) 0)), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeIoScratchLabel)))), (IOp (IBinReg AluAdd Rax (OpImm scratchCmdOff)))]
 
 -- | `tryRunIn` / `runIn`：`rdi` = dir、`rsi` = `List String` → rax = 退出码（-1 = 失败）。
 runInRawFn : NListDesc -> NativeFunc
@@ -6884,7 +6897,7 @@ runInRawFn _d =
   bridgeFnExits
     "run_in_raw"
     4
-    [(IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 1))), ICall (nativeRtLabel "build_cmd"), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 0))), ICall (nativeRtLabel "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpRip nativeIoScratchLabel))), (IOp (IBinReg AluAdd Rsi (OpImm scratchCmdOff))), ICall (nativeRtLabel "cmd_run_sh")]
+    [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), ICall (nativeRtSym "build_cmd"), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), ICall (nativeRtSym "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpRip (nativeExactDataSym nativeIoScratchLabel)))), (IOp (IBinReg AluAdd Rsi (OpImm scratchCmdOff))), ICall (nativeRtSym "cmd_run_sh")]
 
 -- | 内部：spawn 的 argv arena——按列表实际长度与字符串总字节数分配一块 leaf 块，
 --   把指针数组（末尾 NULL）和各自 NUL 结尾的字符串写进去。`argc0` 是已占项数
@@ -6893,8 +6906,8 @@ runInRawFn _d =
 argvArenaBody : NListDesc -> String -> Int -> List Instr -> List Instr
 argvArenaBody d prefix argc0 prefill =
   append
-    [(IOp (IMovMem (OpMem $ rawSlot 4) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmImm argc0))), (IOp (IMovMem (OpMem $ rawSlot 5) (RegImmImm 0))), (IOp (ILabel (rawLabel "${prefix}_size"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel "${prefix}_alloc"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 5))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMovMem (OpMem $ rawSlot 5) (RegImmReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rax))), (IOp (IJmp (rawLabel "${prefix}_size"))), (IOp (ILabel (rawLabel "${prefix}_alloc"))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 0))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 5))), (IOp (IBinReg AluAdd Rdi (OpReg Rax))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMovMem (OpMem $ rawSlot 3) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rcx)))]
-    (append prefill [(IOp (IMovMem (OpMem $ rawSlot 0) (RegImmImm argc0))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 4))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rax))), (IOp (ILabel (rawLabel "${prefix}_fill"))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel "${prefix}_done"))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rsi) (OpMem $ rawSlot 2))), (IOp (IMovMem (OpMem $ rawSlot 6) (RegImmReg Rsi))), ICall (nativeRtLabel "str_copy_into"), (IOp (IBinReg AluAdd Rax (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 6))), (IOp (IMovMem (OpMem (PtrRef PRdx 0)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rax))), (IOp (IJmp (rawLabel "${prefix}_fill"))), (IOp (ILabel (rawLabel "${prefix}_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRdx 0)) (RegImmImm 0)))])
+    [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 4) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmImm argc0))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 5) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_size"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_alloc"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.strLengthField)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 5))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 5) (RegImmReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.listTailField)))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_size"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_alloc"))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 5))), (IOp (IBinReg AluAdd Rdi (OpReg Rax))), ICall (nativeRtSym "alloc_leaf"), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 3) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rcx)))]
+    (append prefill [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmImm argc0))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 4))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_fill"))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_done"))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rsi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 6) (RegImmReg Rsi))), ICall (nativeRtSym "str_copy_into"), (IOp (IBinReg AluAdd Rax (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 6))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat 0))) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 0) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.listTailField)))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_fill"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge "${prefix}_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat 0))) (RegImmImm 0)))])
 
 -- | `spawn`：`rdi` = `List String` -> rax = 子进程 pid（argv[0] = 本进程路径；
 --   其余实参复制进按需分配的 argv arena）。
@@ -6903,7 +6916,7 @@ spawnSelfFn d =
   bridgeFnExits
     "spawn_self"
     8
-    (append (argvArenaBody d ".Lrt_spw" 1 [(IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 3))), (IOp (ILea Rcx (nativeDataLabel "proc_self_exe"))), (IOp (IMovMem (OpMem (PtrRef PRdx 0)) (RegImmReg Rcx)))]) [(IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 3))), (IOp (IMov (OpReg Rsi) (OpMem $ rawSlot 0))), ICall (nativeRtLabel "spawn_exec")])
+    (append (argvArenaBody d ".Lrt_spw" 1 [(IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (ILeaData Rcx (nativeDataSym "proc_self_exe"))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat 0))) (RegImmReg Rcx)))]) [(IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IMov (OpReg Rsi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), ICall (nativeRtSym "spawn_exec")])
 
 -- | `spawnPiped`：`rdi` = `List String` → rax = 会话 pid。argv[0] 就是列表首项
 --   （与 `spawn` 不同，不自动换成当前可执行文件）。
@@ -6912,7 +6925,7 @@ spawnPipedFn d =
   bridgeFnExits
     "spawn_piped"
     8
-    (append (argvArenaBody d ".Lrt_spp" 0 []) [(IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 3))), (IOp (IMov (OpReg Rsi) (OpMem $ rawSlot 0))), ICall (nativeRtLabel "spawn_piped_exec")])
+    (append (argvArenaBody d ".Lrt_spp" 0 []) [(IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IMov (OpReg Rsi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), ICall (nativeRtSym "spawn_piped_exec")])
 
 -- | `spawnPty`：`rdi` = cols、`rsi` = rows、`rdx` = `List String` → rax = 会话 pid。
 spawnPtyFn : NListDesc -> NativeFunc
@@ -6920,7 +6933,7 @@ spawnPtyFn d =
   bridgeFnExits
     "spawn_pty"
     10
-    (append [(IOp (IMovMem (OpMem $ rawSlot 8) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ rawSlot 9) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpReg Rdx)))] (append (argvArenaBody d ".Lrt_spt" 0 []) [(IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 8))), (IOp (IMov (OpReg Rsi) (OpMem $ rawSlot 9))), (IOp (IMov (OpReg Rdx) (OpMem $ rawSlot 3))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 0))), ICall (nativeRtLabel "spawn_pty_exec")]))
+    (append [(IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 8) (RegImmReg Rdi))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 9) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpReg Rdx)))] (append (argvArenaBody d ".Lrt_spt" 0 []) [(IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 8))), (IOp (IMov (OpReg Rsi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 9))), (IOp (IMov (OpReg Rdx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 0))), ICall (nativeRtSym "spawn_pty_exec")]))
 
 -- | `read_dir_raw`：打开目录 → 逐个建 String → 逆序 cons → 插入排序；失败返回空表。
 readDirRawFn : NListDesc -> NativeFunc
@@ -6930,7 +6943,7 @@ readDirRawFn d =
   in bridgeFnExits
     "read_dir_raw"
     6
-    [ICall (nativeRtLabel "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "dir_open"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondL (rawLabel ".Lrt_rd_fail"))), (IOp (IMovMem (OpMem $ rawSlot 1) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 1))), ICall (nativeRtLabel "dir_names"), (IOp (IMovMem (OpMem $ rawSlot 2) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 1))), ICall (nativeRtLabel "dir_close"), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 2))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondL (rawLabel ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem $ rawSlot 4) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ rawSlot 2))), (IOp (IBinReg AluSub Rax (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 3) (RegImmReg Rax))), (IOp (ILabel (rawLabel ".Lrt_rd_loop"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 3))), (IOp (ICmp (OpReg Rcx) (OpImm 0))), (IOp (IJcc CondL (rawLabel ".Lrt_rd_built"))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 3))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpRip nativeIoScratchLabel))), (IOp (IBinReg AluAdd Rdx (OpImm scratchDirNamesOff))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdx 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMovMem (OpMem $ rawSlot 5) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 5))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 4))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ rawSlot 4) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ rawSlot 3))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ rawSlot 3) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_rd_loop"))), (IOp (ILabel (rawLabel ".Lrt_rd_built"))), (IOp (IMov (OpReg Rdi) (OpMem $ rawSlot 4))), ICall (nativeRtLabel "sort_list"), (IOp (IMov (OpReg Rdx) (OpImm 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "fs_fail"), (IOp (IMovMem (OpMem (rawSlot 5)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5))))]
+    [ICall (nativeRtSym "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "dir_open"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_fail"))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 1) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), ICall (nativeRtSym "dir_names"), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 2) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 1))), ICall (nativeRtSym "dir_close"), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 4) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ escapeSlot Sym.EscapeModuleBridge 2))), (IOp (IBinReg AluSub Rax (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 3) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_loop"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (ICmp (OpReg Rcx) (OpImm 0))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_built"))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym nativeIoScratchLabel)))), (IOp (IBinReg AluAdd Rdx (OpImm scratchDirNamesOff))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat 0))))), ICall (nativeRtSym "str_from_c"), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 5) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 5))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 4))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 4) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ escapeSlot Sym.EscapeModuleBridge 3))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem $ escapeSlot Sym.EscapeModuleBridge 3) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_built"))), (IOp (IMov (OpReg Rdi) (OpMem $ escapeSlot Sym.EscapeModuleBridge 4))), ICall (nativeRtSym "sort_list"), (IOp (IMov (OpReg Rdx) (OpImm 0))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "fs_fail"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge 5)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge 5))))]
 
 -- | `strUnpack`：rdi = String -> rax = List Int（从末字节向前构造 cons）。
 strUnpackFn : NListDesc -> NativeFunc
@@ -6944,7 +6957,7 @@ strUnpackFn d =
   in bridgeFn
     "strUnpack"
     4
-    [(IOp (IMovMem (OpMem (rawSlot s)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmImm 0))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot s)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 0)))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bridge_unpack_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (rawLabel ".Lrt_bridge_unpack_done"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot s)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMovzx Rdx (OpMemX Rsi Rcx 0))), (IOp (IMovMem (OpMem (rawSlot b)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot b)))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot acc)))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_unpack_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_unpack_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot acc))))]
+    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge s)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmImm 0))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge s)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx NativeLayout.strLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_unpack_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_unpack_done"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeModuleBridge s)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMovzx Rdx (OpMemX Rsi Rcx 0))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge b)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge b)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge acc)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_unpack_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_unpack_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge acc))))]
 
 -- | `strPack`：rdi = List Int -> rax = String。两遍：数长度 → 分配 → 填字节。
 strPackFn : NListDesc -> NativeFunc
@@ -6958,7 +6971,7 @@ strPackFn d =
   in bridgeFn
     "strPack"
     5
-    [(IOp (IMovMem (OpMem (rawSlot lst)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot n)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMovMem (OpMem (rawSlot out)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))]
+    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge lst)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_count"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), ICall (nativeRtSym "str_alloc"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge out)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.strLengthField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_fill"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge out))))]
 
 -- | `strConcatMany`：rdi = List String -> rax = String。两遍：求和 → 分配 → 逐段拷贝。
 --   两遍循环都在寄存器里推进游标与目标指针，只在分配调用前后读写帧槽。
@@ -6973,41 +6986,41 @@ strConcatManyFn d =
     7
     (append
       [
-        (IOp (IMovMem (OpMem (rawSlot lst)) (RegImmReg Rdi))),
+        (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge lst)) (RegImmReg Rdi))),
         (IOp (IMov (OpReg R9) (OpReg Rdi))),
         (IOp (IBinReg AluXor R10 (OpReg R10))),
-        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_count"))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 0)))),
+        (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_count"))),
+        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 NativeLayout.variantTagField)))),
         (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
-        (IOp (IJcc CondE (rawLabel ".Lrt_bridge_cm_counted"))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 8)))),
-        (IOp (IBinReg AluAdd R10 (OpMem (PtrRef PRdx 0)))),
-        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 16)))),
-        (IOp (IJmp (rawLabel ".Lrt_bridge_cm_count"))),
-        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_counted"))),
-        (IOp (IMovMem (OpMem (rawSlot total)) (RegImmReg R10))),
+        (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_counted"))),
+        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 NativeLayout.listHeadField)))),
+        (IOp (IBinReg AluAdd R10 (OpMem (PtrRef PRdx NativeLayout.strLengthField)))),
+        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 NativeLayout.listTailField)))),
+        (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_count"))),
+        (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_counted"))),
+        (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge total)) (RegImmReg R10))),
         (IOp (IMov (OpReg Rdi) (OpReg R10))),
-        ICall (nativeRtLabel "str_alloc"),
-        (IOp (IMovMem (OpMem (rawSlot out)) (RegImmReg Rax))),
-        (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))),
-        (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx))),
-        (IOp (IMov (OpReg R9) (OpMem (rawSlot lst)))),
+        ICall (nativeRtSym "str_alloc"),
+        (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge out)) (RegImmReg Rax))),
+        (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))),
+        (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.strLengthField)) (RegImmReg Rcx))),
+        (IOp (IMov (OpReg R9) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))),
         (IOp (ILeaMem R10 Rax 8)),
-        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_fill"))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 0)))),
+        (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_fill"))),
+        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 NativeLayout.variantTagField)))),
         (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
-        (IOp (IJcc CondE (rawLabel ".Lrt_bridge_cm_done"))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 8)))),
-        (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx 0)))),
+        (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_done"))),
+        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 NativeLayout.listHeadField)))),
+        (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.strLengthField)))),
         (IOp (ILeaMem Rsi Rdx 8)),
         (IOp (IMov (OpReg Rdi) (OpReg R10)))
       ]
       (append (copyBytesInstrs "cm") [
         (IOp (IMov (OpReg R10) (OpReg Rdi))),
-        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 16)))),
-        (IOp (IJmp (rawLabel ".Lrt_bridge_cm_fill"))),
-        (IOp (ILabel (rawLabel ".Lrt_bridge_cm_done"))),
-        (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))
+        (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 NativeLayout.listTailField)))),
+        (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_fill"))),
+        (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_cm_done"))),
+        (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge out))))
       ]))
 
 -- | `arrayFromList`：rdi = List -> rax = 新数组 `[len][elem...]`。
@@ -7023,7 +7036,7 @@ arrayFromListFn d =
   in bridgeFn
     "arrayFromList"
     5
-    [(IOp (IMovMem (OpMem (rawSlot lst)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot n)))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMovMem (OpMem (rawSlot arr)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot lst)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMovMem (OpMemX Rdx Rcx 0) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot idx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot idx)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMovMem (OpMem (rawSlot cur)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot arr))))]
+    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge lst)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpImm 3))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.arrayLengthField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMovMem (OpMemX Rdx Rcx 0) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_fill"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge arr))))]
 
 -- | `arrayToList`：rdi = 数组 -> rax = List（从末元素向前构造 cons）。
 arrayToListFn : NListDesc -> NativeFunc
@@ -7038,7 +7051,7 @@ arrayToListFn d =
   in bridgeFn
     "arrayToList"
     5
-    [(IOp (IMovMem (OpMem (rawSlot arr)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmImm 0))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMovMem (OpMem (rawSlot elem)) (RegImmReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc_scoped"), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (rawSlot elem)))), (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot acc)))), (IOp (IMovMem (OpMem (PtrRef PRax 16)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (rawSlot acc)) (RegImmReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot acc))))]
+    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arr)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.arrayLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlNilTag))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmImm 0))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge elem)) (RegImmReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtSym "alloc_scoped"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge elem)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listHeadField)) (RegImmReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge acc)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.listTailField)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge acc)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge acc))))]
 
 -- | 内部 helper：rdi = List、rsi = k -> rax = 第 k 个元素（调用方保证 k < 长度）。
 strArgAtFn : NativeFunc
@@ -7046,7 +7059,7 @@ strArgAtFn =
   bridgeFn
     "strArgAt"
     0
-    [(IOp (ILabel (rawLabel ".Lrt_bridge_argat_loop"))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc CondLe (rawLabel ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 16)))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), (IOp (IBinReg AluSub Rsi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_bridge_argat_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 8))))]
+    [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_argat_loop"))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi NativeLayout.listTailField)))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), (IOp (IBinReg AluSub Rsi (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_argat_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.listHeadField))))]
 
 -- | `strSubstTemplate`：rdi = 模板、rsi = List String -> rax = 展开后的 String。
 --   语义与 `dtp_substTemplate` 一致：`<digits>` 且下标存在则替换，否则原样保留。
@@ -7072,7 +7085,7 @@ strSubstTemplateFn d =
   in bridgeFn
     "strSubstTemplate"
     12
-    (cat [[(IOp (IMovMem (OpMem (rawSlot tmpl)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (rawSlot args)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 0)))), (IOp (IMovMem (OpMem (rawSlot n)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IMovMem (OpMem (rawSlot na)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot total)) (RegImmImm 0))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_c_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc CondNe (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot j)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (rawSlot k)) (RegImmImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc CondL (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc CondG (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (IBinReg AluImul Rcx (OpImm 10))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IBinReg AluSub Rcx (OpImm 48))), (IOp (IMovMem (OpMem (rawSlot k)) (RegImmReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot j)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc CondNe (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc CondLe (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot na)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IMovMem (OpMem (rawSlot total)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg AluSub Rdx (OpMem (rawSlot i)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IMovMem (OpMem (rawSlot total)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot total)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_done")))], [(IOp (IMov (OpReg Rdi) (OpMem (rawSlot total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMovMem (OpMem (rawSlot out)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (rawSlot oidx)) (RegImmImm 0))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc CondNe (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot j)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (rawSlot k)) (RegImmImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc CondL (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc CondG (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (IBinReg AluImul Rcx (OpImm 10))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IBinReg AluSub Rcx (OpImm 48))), (IOp (IMovMem (OpMem (rawSlot k)) (RegImmReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot j)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc CondNe (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc CondLe (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot na)))), (IOp (IJcc CondGe (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMovMem (OpMem (rawSlot arg)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMovMem (OpMem (rawSlot len)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg AluAdd Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot arg)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg AluAdd Rcx (OpMem (rawSlot len)))), (IOp (IMovMem (OpMem (rawSlot oidx)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot i)))), (IOp (IMov (OpReg R8) (OpMem (rawSlot j)))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ICmp (OpReg Rdx) (OpReg R8))), (IOp (IJcc CondG (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rcx Rcx 8)), (IOp (IMovzx Rax (OpMemX Rcx Rdx 0))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot oidx)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot oidx)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (rawSlot i)) (RegImmReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))]])
+    (cat [[(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge args)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge n)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_na_loop"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_na_done"))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_na_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_na_done"))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge na)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge total)) (RegImmImm 0))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmImm 0)))], [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (ICmp (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_done"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge j)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge k)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (ICmp (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge k)))), (IOp (IBinReg AluImul Rcx (OpImm 10))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IBinReg AluSub Rcx (OpImm 48))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge k)) (RegImmReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge j)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (ICmp (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge k)))), (IOp (ICmp (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge na)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtSym "strArgAt"), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.strLengthField)))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge total)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (IBinReg AluSub Rdx (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge total)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge total)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_c_done")))], [(IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))), ICall (nativeRtSym "str_alloc"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge out)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge total)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.strLengthField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)) (RegImmImm 0))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmImm 0)))], [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (ICmp (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge j)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge k)) (RegImmImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (ICmp (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge k)))), (IOp (IBinReg AluImul Rcx (OpImm 10))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IBinReg AluSub Rcx (OpImm 48))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge k)) (RegImmReg Rcx))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge j)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (ICmp (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge n)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge k)))), (IOp (ICmp (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge na)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtSym "strArgAt"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge arg)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.strLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge len)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IBinReg AluAdd Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeModuleBridge arg)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IBinReg AluAdd Rcx (OpMem (escapeSlot Sym.EscapeModuleBridge len)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_advance"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_lit_loop"))), (IOp (ICmp (OpReg Rdx) (OpReg R8))), (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem Rcx Rcx 8)), (IOp (IMovzx Rax (OpMemX Rcx Rdx 0))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_lit_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeModuleBridge out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge oidx)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge i)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge j)))), (IOp (IBinReg AluAdd Rdx (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge i)) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge out))))]])
 
 -- ---------------------------------------------------------------
 -- io 结构化结果原语：调用 raw 叶子（`rax` = 负载、`rdx` = 状态码）→ IoResult / IoRead
@@ -7152,20 +7165,20 @@ data NIoOutcomeShape : Type where
   NHShapeResultRead : NIoOutcomeShape
 
 nhStore : Nat -> RegImm -> Instr
-nhStore slot op = IOp (IMovMem (OpMem (rawSlot slot)) op)
+nhStore slot op = IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge slot)) op)
 
 nhLoadTo : Reg -> Nat -> Instr
-nhLoadTo reg slot = IOp (IMov (OpReg reg) (OpMem (rawSlot slot)))
+nhLoadTo reg slot = IOp (IMov (OpReg reg) (OpMem (escapeSlot Sym.EscapeModuleBridge slot)))
 
 nhZeroCtorInstrs : Int -> Nat -> List Instr
 nhZeroCtorInstrs tag destSlot =
   if tag == 0 then
-    [(IOp (ILea Rax zeroCtorLabel)), nhStore destSlot (RegImmReg Rax)]
+    [(IOp (ILeaData Rax (nativeExactDataSym zeroCtorLabel))), nhStore destSlot (RegImmReg Rax)]
   else
     [
       (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 0)))),
-      ICall (nativeRtLabel "alloc"),
-      (IOp (IMovMem (OpMem (PtrRef PRax ElemLayout.irBoxedVariantTagOffset)) (RegImmImm tag))),
+      ICall (nativeRtSym "alloc"),
+      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm tag))),
       nhStore destSlot (RegImmReg Rax)
     ]
 
@@ -7173,24 +7186,24 @@ nhDataCtorInstrs : Int -> Nat -> Nat -> Nat -> List Instr
 nhDataCtorInstrs tag paySlot destSlot payloadRegSlot =
   [
     (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 1)))),
-    ICall (nativeRtLabel "alloc"),
-    (IOp (IMovMem (OpMem (PtrRef PRax ElemLayout.irBoxedVariantTagOffset)) (RegImmImm tag))),
+    ICall (nativeRtSym "alloc"),
+    (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm tag))),
     nhLoadTo Rcx payloadRegSlot,
-    (IOp (IMovMem (OpMem (PtrRef PRax (ElemLayout.irBoxedVariantFieldOffset 0))) (RegImmReg Rcx))),
+    (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.boxedVariantFieldNat (natFromInt 0)))) (RegImmReg Rcx))),
     nhStore destSlot (RegImmReg Rax)
   ]
 
 nhErrTagTagInstrs : String -> List (Int, Int) -> Int -> List Instr
 nhErrTagTagInstrs _ [] defaultTag =
-  [(IOp (IMovMem (OpMem (rawSlot 5)) (RegImmImm defaultTag)))]
+  [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge 5)) (RegImmImm defaultTag)))]
 nhErrTagTagInstrs prefix ((code, tag) :: rest) defaultTag =
   append
     [
       (IOp (ICmp (OpReg Rcx) (OpImm code))),
-      (IOp (IJcc CondNe (rawLabel (prefix ++ "_e" ++ strFromInt code)))),
-      (IOp (IMovMem (OpMem (rawSlot 5)) (RegImmImm tag))),
-      (IOp (IJmp (rawLabel (prefix ++ "_emake")))),
-      (IOp (ILabel (rawLabel (prefix ++ "_e" ++ strFromInt code))))
+      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_e" ++ strFromInt code)))),
+      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge 5)) (RegImmImm tag))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_emake")))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_e" ++ strFromInt code))))
     ]
     (nhErrTagTagInstrs prefix rest defaultTag)
 
@@ -7199,13 +7212,13 @@ niMakeIoErrInstrs prefix d =
   append
     (nhErrTagTagInstrs prefix d.nhErrTags d.nhErrDefault)
     (append
-      [(IOp (ILabel (rawLabel (prefix ++ "_emake"))))]
+      [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_emake"))))]
       (append
         [
           (IOp (IMov (OpReg Rdi) (OpImm 8))),
-          ICall (nativeRtLabel "alloc"),
+          ICall (nativeRtSym "alloc"),
           nhLoadTo Rcx 5,
-          (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx)))
+          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmReg Rcx)))
         ]
         [(IOp IRet)]))
 
@@ -7213,10 +7226,10 @@ niMakeIoOkFromSlotInstrs : NIoOutcomeDesc -> Nat -> List Instr
 niMakeIoOkFromSlotInstrs d paySlot =
   [
     (IOp (IMov (OpReg Rdi) (OpImm 16))),
-    ICall (nativeRtLabel "alloc"),
-    (IOp (IMovMem (OpMem (PtrRef PRax 0)) (RegImmImm d.nhOkTag))),
+    ICall (nativeRtSym "alloc"),
+    (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nhOkTag))),
     nhLoadTo Rcx paySlot,
-    (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx))),
+    (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.boxedVariantFieldNat 0))) (RegImmReg Rcx))),
     (IOp IRet)
   ]
 
@@ -7230,7 +7243,7 @@ ioOutcomeStubFn name oldLabel shape d =
     prefix = nhPrefixOf name
     base =
       ([
-        (ICall (nativeRtLabel oldLabel)),
+        (ICall (nativeRtSym oldLabel)),
         nhStore 4 (RegImmReg Rax),
         (IOp (IMov (OpReg Rcx) (OpReg Rdx)))
       ] : List Instr)
@@ -7241,65 +7254,65 @@ ioOutcomeStubFn name oldLabel shape d =
             (append
               [
                 (IOp (ICmp (OpReg Rcx) (OpImm 0))),
-                (IOp (IJcc CondNe (rawLabel (prefix ++ "_err"))))
+                (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_err"))))
               ]
               (append
                 (niMakeIoOkFromSlotInstrs d 4)
                 (append
-                  [(IOp (ILabel (rawLabel (prefix ++ "_err"))))]
+                  [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_err"))))]
                   (niMakeIoErrInstrs prefix d))))
         NHShapeRead =>
           append base
             (append
               [
                 (IOp (ICmp (OpReg Rcx) (OpImm 1))),
-                (IOp (IJcc CondE (rawLabel (prefix ++ "_eof")))),
+                (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_eof")))),
                 (IOp (ICmp (OpReg Rcx) (OpImm 2))),
-                (IOp (IJcc CondE (rawLabel (prefix ++ "_timeout"))))
+                (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_timeout"))))
               ]
               (append
                 (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
                 (append
-                  [(IOp IRet), (IOp (ILabel (rawLabel (prefix ++ "_eof"))))]
+                  [(IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_eof"))))]
                   (append
-                    (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp IRet)])
+                    (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge 6)))), (IOp IRet)])
                     (append
-                      [(IOp (ILabel (rawLabel (prefix ++ "_timeout"))))]
-                      (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp IRet)]))))))
+                      [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_timeout"))))]
+                      (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge 6)))), (IOp IRet)]))))))
         NHShapeResultRead =>
           append base
             (append
               [
                 (IOp (ICmp (OpReg Rcx) (OpImm 0))),
-                (IOp (IJcc CondE (rawLabel (prefix ++ "_rdata")))),
+                (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rdata")))),
                 (IOp (ICmp (OpReg Rcx) (OpImm 1))),
-                (IOp (IJcc CondE (rawLabel (prefix ++ "_reof")))),
+                (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_reof")))),
                 (IOp (ICmp (OpReg Rcx) (OpImm 2))),
-                (IOp (IJcc CondE (rawLabel (prefix ++ "_rtimeout")))),
-                (IOp (IJmp (rawLabel (prefix ++ "_err"))))
+                (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rtimeout")))),
+                (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_err"))))
               ]
               (append
                 [
-                  (IOp (ILabel (rawLabel (prefix ++ "_rdata"))))
+                  (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rdata"))))
                 ]
                 (append
                   (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
                   (append
-                    [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))]
+                    [(IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rokwrap"))))]
                     (append
-                      [(IOp (ILabel (rawLabel (prefix ++ "_reof"))))]
+                      [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_reof"))))]
                       (append
-                        (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))])
+                        (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rokwrap"))))])
                         (append
-                          [(IOp (ILabel (rawLabel (prefix ++ "_rtimeout"))))]
+                          [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rtimeout"))))]
                           (append
-                            (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))])
+                            (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rokwrap"))))])
                             (append
-                              [(IOp (ILabel (rawLabel (prefix ++ "_rokwrap"))))]
+                              [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_rokwrap"))))]
                               (append
                                 (niMakeIoOkFromSlotInstrs d 6)
                                 (append
-                                  [(IOp (ILabel (rawLabel (prefix ++ "_err"))))]
+                                  [(IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge (prefix ++ "_err"))))]
                                   (niMakeIoErrInstrs prefix d))))))))))))
   in bridgeFnExits name 7 resultBody
 

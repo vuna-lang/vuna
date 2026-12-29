@@ -32,6 +32,7 @@ import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Repr
+import qualified Compiler.Target.Native.Symbol as Sym
 
 -- ---------------------------------------------------------------
 -- 槽偏移
@@ -131,9 +132,11 @@ blkInstrs (Block xs) = xs
 
 isTerminator : Instr -> Bool
 isTerminator ((IOp (IJmp _))) = True
+isTerminator ((IOp (IJmpFn _))) = True
 isTerminator ((IOp (IJmpReg _))) = True
 isTerminator ((IOp (IJmpMem _))) = True
 isTerminator ((IOp (IJcc _ _))) = True
+isTerminator ((IOp (IJccFn _ _))) = True
 isTerminator (IOp IRet) = True
 isTerminator _ = False
 
@@ -206,10 +209,12 @@ succIndices : NameIndex.NameIndex Int -> List Int -> Int -> Block -> List Int
 succIndices labels tableSuccs i b =
   case blockLast b of
     Just ((IOp (IJmp l))) => maybeToList (NameIndex.lookup (labelString l) labels)
+    Just ((IOp (IJmpFn _))) => []
     Just ((IOp (IJmpReg _))) => []
     Just ((IOp (IJmpMem _))) => tableSuccs
     Just (IOp IRet) => []
     Just ((IOp (IJcc _ l))) => append (maybeToList (NameIndex.lookup (labelString l) labels)) [i + 1]
+    Just ((IOp (IJccFn _ _))) => [i + 1]
     _ => [i + 1]
 
 -- | 有没有回边（尾递归循环 / 普通循环）：同一帧会被再次使用。
@@ -298,7 +303,7 @@ scanLiveOuts (i :: rest) after =
   let
     here =
       ((case i of
-        ICall l => [(l, sortedSlots after)]
+        ICall l => [(codeSymText l, sortedSlots after)]
         _ => []) : List (String, List Int))
     before = IntSet.union (instrSlotReads i) (IntSet.difference after (instrSlotWrites i))
   in append here (scanLiveOuts rest before)
@@ -365,7 +370,7 @@ isPtrCls NClsStatic = False
 isPtrCls _ = True
 
 clearSlot : Int -> Instr
-clearSlot off = (IOp (IMovMem (OpMem (rawSlot (nativeSlotFromOff off))) (RegImmImm 0)))
+clearSlot off = (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeLive (nativeSlotFromOff off))) (RegImmImm 0)))
 
 teardownOrRet : Instr -> Bool
 teardownOrRet (IOp IRet) = True
@@ -378,7 +383,7 @@ teardownOrRet _ = False
 --   基本块整块不清零（保守：只可能少清）。
 isApplyCall : Instr -> Bool
 isApplyCall (ICall l) =
-  l == nativeRtLabel "apply" || l == nativeRtLabel "apply_exact" || l == nativeRtLabel "apply_shim"
+  codeSymText l == nativeRtLabel "apply" || codeSymText l == nativeRtLabel "apply_exact" || codeSymText l == nativeRtLabel "apply_shim"
 isApplyCall _ = False
 
 blockHasApply : Block -> Bool

@@ -1,0 +1,167 @@
+-- native 后端的符号与标签分类。
+--
+-- `LocalLabel` 只表示函数内控制流标签（由 `newLabel` 或显式逃逸口发出），
+-- `CodeSym` 表示函数 / 运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、
+-- 字符串 / 浮点字面量、`.bss`、闭包对象与跳转表等数据符号。构造子不导出：
+-- 命名工厂按类别发出，逃逸口集中在 `escapeLabel` / `escapeField` 并按
+-- `EscapeSite` 标注审计面。
+--
+-- 边界：只 import Base。
+
+import Base
+import Base.Data.List as List
+
+-- | 逃逸口审计站点：每个显式绕过命名 / 布局工厂的位置必须归入一个闭合站点，
+--   `Native.Verify` 与测试按它核对覆盖范围。
+export data EscapeSite(..) : Type where
+  -- | ABI 大帧探测的页触点偏移。
+  EscapeAbiProbe : EscapeSite
+  -- | ABI 运行时函数的内部结束标签。
+  EscapeAbiLabel : EscapeSite
+  -- | prologue 清洞的裸帧槽。
+  EscapePrologueHole : EscapeSite
+  -- | 手写运行时模板的固定局部标签 / 固定帧槽 / 固定结构字段。
+  EscapeRuntimeTemplate : EscapeSite
+  -- | GC 根扫描 / 段表模板的固定槽。
+  EscapeGcRoot : EscapeSite
+  -- | 日志运行时模板。
+  EscapeLog : EscapeSite
+  -- | 观测运行时模板。
+  EscapeObs : EscapeSite
+  -- | Module 生成器桥接（派生局部标签、显式布局桥接）。
+  EscapeModuleBridge : EscapeSite
+  -- | 指令选择展开的局部标签。
+  EscapeSelect : EscapeSite
+  -- | 寄存器提升改写的局部标签。
+  EscapeRegs : EscapeSite
+  -- | 死槽清零改写的局部帧槽。
+  EscapeLive : EscapeSite
+  -- | 单元测试的探针标签 / 槽。
+  EscapeTest : EscapeSite
+
+-- ---------------------------------------------------------------
+-- 局部控制流标签
+-- ---------------------------------------------------------------
+-- | 函数内控制流标签：构造子不导出。由 `newLabel` 或集中逃逸口发出。
+export data LocalLabel : Type where
+  MkLocalLabel : String -> LocalLabel
+
+export labelString : LocalLabel -> String
+labelString (MkLocalLabel s) = s
+
+-- | 从当前计数发出一个文件局部标签 `.L<n>` 与新的计数。
+export newLabel : Int -> (LocalLabel, Int)
+newLabel n = (MkLocalLabel (".L" ++ strFromInt n), n + 1)
+
+-- | 两个标签是否同名。
+export sameLabel : LocalLabel -> LocalLabel -> Bool
+sameLabel a b = labelString a == labelString b
+
+-- | 显式逃逸口：手写固定布局 / 运行时模板 / 桥接层发出的局部标签。调用点必须给出
+--   `EscapeSite`，不提供无站点版本。
+export escapeLabel : EscapeSite -> String -> LocalLabel
+escapeLabel _ s = MkLocalLabel s
+
+-- ---------------------------------------------------------------
+-- 代码符号与数据符号
+-- ---------------------------------------------------------------
+-- | 函数 / 运行时 / wrapper / 外部代码符号：构造子不导出，由命名工厂发出。
+export data CodeSym : Type where
+  MkCodeSym : String -> CodeSym
+
+export codeSymText : CodeSym -> String
+codeSymText (MkCodeSym s) = s
+
+export sameCodeSym : CodeSym -> CodeSym -> Bool
+sameCodeSym a b = codeSymText a == codeSymText b
+
+-- | 只读常量 / 字面量 / `.bss` / 闭包对象 / 跳转表等数据符号：构造子不导出。
+export data DataSym : Type where
+  MkDataSym : String -> DataSym
+
+export dataSymText : DataSym -> String
+dataSymText (MkDataSym s) = s
+
+export sameDataSym : DataSym -> DataSym -> Bool
+sameDataSym a b = dataSymText a == dataSymText b
+
+-- ---------------------------------------------------------------
+-- 稳定命名（ABI 命名工厂的单一实现）
+-- ---------------------------------------------------------------
+isNativeNameChar : Int -> Bool
+isNativeNameChar c = c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95
+
+nativeNameChar : Int -> String
+nativeNameChar c = if isNativeNameChar c then strPack [c] else "_x${strFromInt c}_"
+
+-- | Vuna 全限定名 -> 汇编标识符片段（只含 `[A-Za-z0-9_]`）。
+export nativeName : String -> String
+nativeName name = strPack $ concatMap (\c => strUnpack (nativeNameChar c)) $ strUnpack name
+
+export funcLabelText : String -> String
+funcLabelText name = "vuna_${nativeName name}"
+
+export rtLabelText : String -> String
+rtLabelText name = "rt_${nativeName name}"
+
+export globalValueLabelText : String -> String
+globalValueLabelText name = "vuna_gv_${nativeName name}"
+
+export rtValueLabelText : String -> String
+rtValueLabelText sym = "rt_gv_${nativeName sym}"
+
+export allocClassLabelText : Int -> String
+allocClassLabelText cls = rtLabelText ("alloc" ++ strFromInt cls)
+
+export entryLabelText : String
+entryLabelText = "_start"
+
+export dataLabelText : String -> String
+dataLabelText name = "rt_data_${nativeName name}"
+
+export strLitLabelText : Int -> String
+strLitLabelText n = ".Llit_${strFromInt n}"
+
+export floatLitLabelText : Int -> String
+floatLitLabelText n = ".Lflt_${strFromInt n}"
+
+export cafCellLabelText : String -> String
+cafCellLabelText name = "rt_caf_${nativeName name}"
+
+export funcCodeSym : String -> CodeSym
+funcCodeSym name = MkCodeSym (funcLabelText name)
+
+export rtCodeSym : String -> CodeSym
+rtCodeSym name = MkCodeSym (rtLabelText name)
+
+export globalValueCodeSym : String -> CodeSym
+globalValueCodeSym name = MkCodeSym (globalValueLabelText name)
+
+export rtValueCodeSym : String -> CodeSym
+rtValueCodeSym sym = MkCodeSym (rtValueLabelText sym)
+
+export allocClassCodeSym : Int -> CodeSym
+allocClassCodeSym cls = MkCodeSym (allocClassLabelText cls)
+
+export entryCodeSym : CodeSym
+entryCodeSym = MkCodeSym entryLabelText
+
+-- | 已编码好的代码标签 -> `CodeSym`（Module 派生标签、测试探针等桥接点）。
+export exactCodeSym : String -> CodeSym
+exactCodeSym label = MkCodeSym label
+
+-- | 已编码好的数据标签 -> `DataSym`（运行时 `.bss` / 段 / 状态标签）。
+export exactDataSym : String -> DataSym
+exactDataSym label = MkDataSym label
+
+export dataCodeSym : String -> DataSym
+dataCodeSym name = MkDataSym (dataLabelText name)
+
+export strLitDataSym : Int -> DataSym
+strLitDataSym n = MkDataSym (strLitLabelText n)
+
+export floatLitDataSym : Int -> DataSym
+floatLitDataSym n = MkDataSym (floatLitLabelText n)
+
+export cafCellDataSym : String -> DataSym
+cafCellDataSym name = MkDataSym (cafCellLabelText name)
