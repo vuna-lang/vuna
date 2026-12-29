@@ -273,7 +273,7 @@ case_native_builder_migration () =
   in MkUnit
 
 -- | @name native-builder-control-flow
-export case_native_builder_control_flow : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_builder_control_flow : () ->{TEnv.testenv} Unit
 case_native_builder_control_flow () =
   let
     ifSeq : List Model.Instr
