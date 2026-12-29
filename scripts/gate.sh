@@ -56,12 +56,17 @@ build_chain() { # outdir
   printf 'stage1=%s\nstage2=%s\n' "$s1" "$s2"
 }
 
+test_jobs() {
+  printf '%s
+' "${VUNA_TEST_JOBS:-4}"
+}
+
 stage0_test() {
-  nix develop -c stage0-vuna test --all
+  nix develop -c stage0-vuna test --all --jobs "$(test_jobs)"
 }
 
 stage2_test() { # dir
-  nix develop -c "$1/bin/vuna" test --all
+  nix develop -c "$1/bin/vuna" test --all --jobs "$(test_jobs)"
 }
 
 if [ -n "${VUNA_NATIVE_MEM_LIMIT_BYTES:-}" ]; then
