@@ -89,10 +89,10 @@ export record ElabUnit(..) where
   -- | 本模块的函数级 region / 分配摘要（编译期元数据，不进用户类型 / 定义性相等）。
   --   空函数表表示摘要缺失，跨包目的地规划必须保守回退。
   euAllocSummary : IrAllocModuleSummary
-  -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
-  -- `euIfaceHash`**，也不落精化载荷：权威来源是 `LocationTable` sidecar。
-  -- 读侧把 sidecar 贴回本字段；增量路径复用干净模块 / codegen 仍经它补回定义行。
-  euDefLocs : List (String, String, Int)
+  -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine, spanStartCol)），
+  -- **不进 `euIfaceHash`**，也不落精化载荷：权威来源是 `LocationTable` sidecar。
+  -- 读侧把 sidecar 贴回本字段；增量路径复用干净模块 / codegen 仍经它补回定义位置。
+  euDefLocs : List (String, String, Int, Int)
   -- 名字 → docstring。**不进 `euIfaceHash`**，与 `euDefLocs` 一起落 `LocationTable` sidecar。
   euDocs : List (String, String)
   -- | 源码声明的位置锚点（瞬态字段，不编码进载荷）：精化时从模块加载阶段提取，
@@ -154,7 +154,7 @@ euPreparedOf m = m.euPrepared
 
 -- | 本模块定义的位置表（vuna 全名 → (spanFile, spanStartLine)）；不进接口哈希，
 -- 只用于 codegen 的位置表补行（见字段注释）。
-export euDefLocsOf : ElabUnit -> List (String, String, Int)
+export euDefLocsOf : ElabUnit -> List (String, String, Int, Int)
 euDefLocsOf m = m.euDefLocs
 
 -- | 名字 → docstring（键约定见 record 字段注释）；常规 `check` 写出的状态为空表。
@@ -165,9 +165,9 @@ export euAnchorsOf : ElabUnit -> List SourceAnchor
 euAnchorsOf m = m.euAnchors
 
 
--- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。运行时的位置表
--- 由 Lowering 从 `DtDef` 的 span 生成，所以从接口恢复定义前要把这一列贴回去。其余位置
--- 字段用 1/1/0/0 占位（位置表只用文件与起始行）。
+-- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行, 起始列)。
+-- 运行时的位置表由 Lowering 从 `DtDef` 的 span 生成，所以从接口恢复定义前要把这一列贴回去；
+-- 其余位置字段用 line/col 占位（位置表只用文件、起始行与起始列）。
 export restoreDefLocsSpans : List ElabUnit -> List ElabUnit
 restoreDefLocsSpans ifaces = map restoreDefLocsSpansUnit ifaces
 
@@ -202,41 +202,41 @@ restoreDefLocsSpansUnit mi =
     mi.euDocs
     mi.euAnchors
 
-restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
+restoreDefLocsSpansDef : List (String, String, Int, Int) -> DtDef -> DtDef
 restoreDefLocsSpansDef locs d =
   case dtDefSpan d of
     Just _ => d
     Nothing =>
       case lookupDefLoc (dtDefName d) locs of
         Nothing => d
-        Just (file, line) =>
+        Just (file, line, col) =>
           let
-            sp = Just (Span file line 1 line 1 0 0)
+            sp = Just (Span file line col line col 0 0)
           in case d of
             DtDef@{ name = n, ty, body, .. } => DtDef@{ name = n, ty, body, span = sp }
             DtAxiom n ty _ => DtAxiom n ty sp
 
-lookupDefLoc : String -> List (String, String, Int) -> Maybe (String, Int)
+lookupDefLoc : String -> List (String, String, Int, Int) -> Maybe (String, Int, Int)
 lookupDefLoc _ [] = Nothing
-lookupDefLoc n ((n2, file, line) :: rest) =
-  if n == n2 then Just (file, line) else lookupDefLoc n rest
+lookupDefLoc n ((n2, file, line, col) :: rest) =
+  if n == n2 then Just (file, line, col) else lookupDefLoc n rest
 
-defLocOf : (String -> String) -> DtDef -> Maybe (String, String, Int)
+defLocOf : (String -> String) -> DtDef -> Maybe (String, String, Int, Int)
 defLocOf norm d =
   case dtDefSpan d of
     Nothing => Nothing
-    Just sp => Just (dtDefName d, norm sp.spanFile, sp.spanStartLine)
+    Just sp => Just (dtDefName d, norm sp.spanFile, sp.spanStartLine, sp.spanStartCol)
 
 -- 位置表按 vuna 名排序：写侧（整包接口）与读侧（增量 codegen 补行）各取一次，顺序
 -- 必须与全量路径生成的位置表逐字节一致（产物是输入摘要的纯函数）。无 span 的定义跳过。
 -- 文件路径在**写侧**就归一成与 CWD 无关的形式（`locationPathUnder`），否则同一份接口在
 -- 别的包里读出来会得到不同的位置表行。
-defLocsOfDefs : (String -> String) -> List DtDef -> List (String, String, Int)
+defLocsOfDefs : (String -> String) -> List DtDef -> List (String, String, Int, Int)
 defLocsOfDefs norm ds = sortBy defLocLE (mapMaybe (defLocOf norm) ds)
 
 -- | 位置表按 vuna 名排序。
-defLocLE : (String, String, Int) -> (String, String, Int) -> Bool
-defLocLE (a, _, _) (b, _, _) = a <= b
+defLocLE : (String, String, Int, Int) -> (String, String, Int, Int) -> Bool
+defLocLE (a, _, _, _) (b, _, _, _) = a <= b
 
 -- | 定义视图的名字（排序键）。
 defViewName : (String, a, b) -> String
@@ -275,7 +275,7 @@ setPrepared prepared mi =
     mi.euAnchors
 
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
-export setDefLocs : List (String, String, Int) -> ElabUnit -> ElabUnit
+export setDefLocs : List (String, String, Int, Int) -> ElabUnit -> ElabUnit
 setDefLocs locs mi =
   ElabUnit
     mi.euName
@@ -358,8 +358,8 @@ setDepHashes deps mi =
     mi.euDocs
     mi.euAnchors
 
-hasLocName : NameSet.NameSet -> (String, String, Int) -> Bool
-hasLocName names (name, _, _) = NameSet.member name names
+hasLocName : NameSet.NameSet -> (String, String, Int, Int) -> Bool
+hasLocName names (name, _, _, _) = NameSet.member name names
 
 -- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `euDefLocs`
 -- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢

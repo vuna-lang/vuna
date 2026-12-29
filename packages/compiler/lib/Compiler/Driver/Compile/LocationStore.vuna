@@ -1,7 +1,7 @@
 -- | 位置 / 文档 sidecar（`LocationTable`）的路径、framing 与编解码。
 --
 -- 文件按**原始源摘要**分槽：`<状态>/artifacts/location-table/<pkgKey>/<模块路径>/<rawHash>.loc`。
--- 帧 codec 带语义源摘要（`location-table 2@<semantic>`），扫描阶段只读 512 字节帧头
+-- 帧 codec 带语义源摘要（`location-table 3@<semantic>`），扫描阶段只读 512 字节帧头
 -- 就能跳过整文件解析 / token 摘要；载荷保存带语义锚点的 `euDefLocs` 与 docs，行号变化时只重写
 -- 这份轻量 sidecar，不触发精化。读侧仍校验帧内容地址与完整解码。
 
@@ -25,6 +25,7 @@ export record DefLocEntry(..) where
   dleName : String
   dleFile : String
   dleLine : Int
+  dleCol : Int
   dleAnchor : String
 
 export record LocationTable(..) where
@@ -37,7 +38,7 @@ export record LocationTable(..) where
   ltDocs : List (String, String)
 
 export locationTableObjectCodec : String
-locationTableObjectCodec = "location-table 2"
+locationTableObjectCodec = "location-table 3"
 
 export locationTableCodecOf : String -> String
 locationTableCodecOf semantic = "${locationTableObjectCodec}@${semantic}"
@@ -88,7 +89,7 @@ locationTablePathEff ctx m rawHash =
 -- ---------------------------------------------------------------
 encDefLocEntry : DefLocEntry -> List String -> List String
 encDefLocEntry e acc =
-  encStr e.dleName (encStr e.dleFile (encInt e.dleLine (encStr e.dleAnchor acc)))
+  encStr e.dleName (encStr e.dleFile (encInt e.dleLine (encInt e.dleCol (encStr e.dleAnchor acc))))
 
 encSourceAnchor : SourceAnchor -> List String -> List String
 encSourceAnchor a acc =
@@ -115,8 +116,9 @@ decDefLocEntry fuel c =
     n1 <- decStr (fuel - 1) c
     n2 <- decStr (fuel - 1) (secondOf n1)
     n3 <- decInt (fuel - 1) (secondOf n2)
-    n4 <- decStr (fuel - 1) (secondOf n3)
-    pure (DefLocEntry (firstOf n1) (firstOf n2) (firstOf n3) (firstOf n4), secondOf n4)
+    n4 <- decInt (fuel - 1) (secondOf n3)
+    n5 <- decStr (fuel - 1) (secondOf n4)
+    pure (DefLocEntry (firstOf n1) (firstOf n2) (firstOf n3) (firstOf n4) (firstOf n5), secondOf n5)
 
 decSourceAnchor : Int -> Cur -> Maybe (SourceAnchor, Cur)
 decSourceAnchor fuel c =
@@ -202,29 +204,29 @@ readLocationTableEff ctx m rawHash =
 -- ---------------------------------------------------------------
 -- 纯映射：euDefLocs ↔ 带锚点的 sidecar 表
 -- ---------------------------------------------------------------
-defLocEntryOfAnchors : List SourceAnchor -> (String, String, Int) -> DefLocEntry
-defLocEntryOfAnchors anchors (name, file, line) =
+defLocEntryOfAnchors : List SourceAnchor -> (String, String, Int, Int) -> DefLocEntry
+defLocEntryOfAnchors anchors (name, file, line, col) =
   let
     anchor =
       case anchorAtLine anchors line of
         Just id => id
         Nothing => ""
-  in DefLocEntry name file line anchor
+  in DefLocEntry name file line col anchor
 
-export defLocEntriesOfAnchors : List SourceAnchor -> List (String, String, Int) -> List DefLocEntry
+export defLocEntriesOfAnchors : List SourceAnchor -> List (String, String, Int, Int) -> List DefLocEntry
 defLocEntriesOfAnchors anchors locs = map (defLocEntryOfAnchors anchors) locs
 
-locOfEntry : DefLocEntry -> (String, String, Int)
-locOfEntry e = (e.dleName, e.dleFile, e.dleLine)
+locOfEntry : DefLocEntry -> (String, String, Int, Int)
+locOfEntry e = (e.dleName, e.dleFile, e.dleLine, e.dleCol)
 
-export defLocsOfLocationTable : LocationTable -> List (String, String, Int)
+export defLocsOfLocationTable : LocationTable -> List (String, String, Int, Int)
 defLocsOfLocationTable lt = map locOfEntry lt.ltDefLocs
 
 updateDefLocEntryAnchors : List SourceAnchor -> DefLocEntry -> DefLocEntry
 updateDefLocEntryAnchors anchors e =
   if e.dleAnchor == "" then e
   else case anchorLineOf anchors e.dleAnchor of
-    Just line => DefLocEntry e.dleName e.dleFile line e.dleAnchor
+    Just line => DefLocEntry e.dleName e.dleFile line e.dleCol e.dleAnchor
     Nothing => e
 
 export remapLocationTable : List SourceAnchor -> String -> String -> LocationTable -> LocationTable
