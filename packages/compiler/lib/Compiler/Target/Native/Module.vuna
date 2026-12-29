@@ -179,9 +179,11 @@ record DefGen where
 record FamEnv where
   feDecls : List IrTyDecl
   feIdx : Layout.IrDeclIndex
+  -- | 平坦 Vec 的 canonical 族名；用于识别其数组表示与元素类型。
+  feVecTypeName : String
 
-famEnvOf : List IrTyDecl -> FamEnv
-famEnvOf fams = FamEnv fams (Layout.irDeclIndexOf fams)
+famEnvOf : String -> List IrTyDecl -> FamEnv
+famEnvOf vecType fams = FamEnv fams (Layout.irDeclIndexOf fams) vecType
 
 record FGen where
   fgDefs : List IrDef
@@ -194,6 +196,8 @@ record FGen where
   fgFrame : Frame
   fgFams : List IrTyDecl
   fgFamIdx : Layout.IrDeclIndex
+  -- | 平坦 Vec canonical 族名（见 `FamEnv.feVecTypeName`）。
+  fgVecTypeName : String
   fgNextLabel : Int
   -- | 本次生成中遇到的闭包函数（每个 `IrLam` 值一个），最后并入 `npFuncs`。
   fgLams : List NativeFunc
@@ -973,6 +977,17 @@ frameBodyOf : String -> Frame -> List Nat -> List Instr -> List Instr
 frameBodyOf label f holes body =
   append (Regs.prologueOf f.frSaved) (append (stackCheckInstrs label f (bodyMayCall body)) (append (nativePrologueOf (frameBytes f) holes) body))
 
+-- | 收紧帧槽后封帧：先把实际引用槽压缩成连续槽（保守 GC 无需再清洞），再生成
+--   prologue / 栈检查 / 保存寄存器。返回帧大小与完整函数体。互递归堆降级组共享
+--   同一物理帧，各成员必须保留统一填充槽布局，不走压缩（调用点按 group 分流）。
+sealFrameBody : String -> Frame -> List Instr -> (FrameSize, List Instr)
+sealFrameBody label f body =
+  let
+    p = compactSlots f body
+    f2 = firstOf p
+    body2 = secondOf p
+  in (frameSizeOfBytes (frameBytes f2), frameBodyOf label f2 [] body2)
+
 nativeFuncLabelOf : NativeFunc -> String
 nativeFuncLabelOf f = Sym.codeSymText f.nfLabel
 
@@ -1003,7 +1018,8 @@ valueWrapperFunc modPath label arity target =
       frame = secondOf p
       loads = concatMap (\x => x) (mapIdx (\i, sl => append (closureArgLoad i) [(IOp (IMovMem (OpMem $ slotMem sl) (RegImmReg Rax)))]) slots)
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc (nativeExactCodeSym label) (frameSizeOfBytes (frameBytes frame)) (frameBodyOf label frame (holesOf frame body) body) modPath
+      sealed = sealFrameBody label frame body
+    in NativeFunc (nativeExactCodeSym label) (firstOf sealed) (secondOf sealed) modPath
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -2074,17 +2090,33 @@ genDivInto bud st pool a (DivIdiv c) =
 ipow2 : Int -> Int
 ipow2 k = if k <= 0 then 1 else 2 * ipow2 (k - 1)
 
--- | 数组下标读取只有在元素布局是静态可证的 word 根（scalar / ptr / 纯枚举）时才能直接
---   内联成 stride 8 的单字装载；packed product / sum 与未知 / 多态 fallback 走运行时
+-- | 数组下标读取只有在元素布局对任意实例化都保证是 stride-8 word 根（静态 scalar / ptr /
+--   纯枚举，或描述符恒缺失而落默认 word 的递归 / 透明回退）时才能直接内联单字装载；
+--   其余 packed product / sum 与可能被具体实参替换的未知 / 多态 fallback 走运行时
 --   `array_get` 按 header 描述符物化（同一数组值可能经泛型函数流入 packed 表示）。
+lastIrTyArg : List IrTy -> Maybe IrTy
+lastIrTyArg [] = Nothing
+lastIrTyArg [x] = Just x
+lastIrTyArg (_ :: rest) = lastIrTyArg rest
+
+-- | 静态数组/平坦 Vec 的元素类型：`Array a` 直接取 `a`，平坦 `Vec n a` 取其运行时
+--   类型实参表最后一个（`a`；Nat 下标在类型参数槽里也被擦除/省略）。
+arrayGetElemTy : FGen -> Ir -> Maybe IrTy
+arrayGetElemTy st arr =
+  case irStaticTyOf (stripIrCasts arr) of
+    Just (IrTyArray elem) => Just elem
+    Just (IrTyData fam args) =>
+      if st.fgVecTypeName /= "" && fam == st.fgVecTypeName then lastIrTyArg args else Nothing
+    _ => Nothing
+
 arrayGetWordLayoutOk : FGen -> List Ir -> Bool
 arrayGetWordLayoutOk st args =
   case args of
     [arr, _idx] =>
-      case irStaticTyOf (stripIrCasts arr) of
-        Just (IrTyArray elem) =>
-          ElemLayout.irElemStaticWordRepr (ElemLayout.irFlatLayoutOfTyIn st.fgFamIdx (Just elem))
-        _ => False
+      case arrayGetElemTy st arr of
+        Just elem =>
+          ElemLayout.irElemAlwaysWordRepr (ElemLayout.irFlatLayoutOfTyIn st.fgFamIdx (Just elem))
+        Nothing => False
     _ => False
 
 scalarPlanFor : FGen -> IrRtSym -> List Ir -> Maybe (ScalarOp, String)
@@ -4541,7 +4573,7 @@ genLamValue fuel st isTail place bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (Sym.escapeLabel Sym.EscapeModuleBridge "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet Nothing
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgVecTypeName st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (Sym.escapeLabel Sym.EscapeModuleBridge "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet Nothing
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4554,7 +4586,8 @@ genLamValue fuel st isTail place bs body =
                         lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
                         frame = firstOf lamRegs
                         lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
-                        lamFunc = NativeFunc (nativeExactCodeSym lamName) (frameSizeOfBytes (frameBytes frame)) (frameBodyOf lamName frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
+                        sealed = sealFrameBody lamName frame lamInstrs
+                        lamFunc = NativeFunc (nativeExactCodeSym lamName) (firstOf sealed) (secondOf sealed) st.fgModule
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
@@ -5676,6 +5709,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         (noteReenter (NameSet.member name recSet) (emptyFrame room))
         fams.feDecls
         fams.feIdx
+        fams.feVecTypeName
         nextLabel
         []
         modPath
@@ -5713,18 +5747,17 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
             frameless = frame.frSlots == 0 && listLengthI frame.frSaved == 0 && not (hasCallInstr core)
-            frameSizeV = if frameless then frameSizeZero else frameSizeOfBytes (frameBytes frame)
-            mainBody =
+            mainF =
               if frameless then
                 let
                   cleanBody = Passes.dispatch $ Passes.cleanup raw
-                in append defLocInstrs (if lastIsTerminal cleanBody then cleanBody else append cleanBody [(IOp IRet)])
+                  mainBody = append defLocInstrs (if lastIsTerminal cleanBody then cleanBody else append cleanBody [(IOp IRet)])
+                in NativeFunc (nativeExactCodeSym outLabel) frameSizeZero mainBody modPath
               else
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
-                  holes = ((if NameSet.member name allocSet then holesOf frame instrs else []) : List Nat)
-                in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
-            mainF = NativeFunc (nativeExactCodeSym outLabel) frameSizeV mainBody modPath
+                  sealed = sealFrameBody outLabel frame instrs
+                in NativeFunc (nativeExactCodeSym outLabel) (firstOf sealed) (append defLocInstrs (secondOf sealed)) modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
       )
   else
@@ -5808,10 +5841,18 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                                  frame0 = st1.fgFrame
                                  frame = if totalSlots > ownSlots then { frame0 | frSlots = natFromInt totalSlots } else frame0
                                  instrs = Passes.epilogue frame bodyAll
-                                 holesBase = holesOf frame instrs
-                                 padHoles = ((if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []) : List Nat)
-                                 holes = nubNats (append holesBase padHoles)
-                                 mainF = NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                                 mainF =
+                                   case heapGroupM of
+                                     Just _ =>
+                                       let
+                                         holesBase = holesOf frame instrs
+                                         padHoles = ((if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []) : List Nat)
+                                         holes = nubNats (append holesBase padHoles)
+                                       in NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                                     Nothing =>
+                                       let
+                                         sealed = sealFrameBody outLabel frame instrs
+                                       in NativeFunc (nativeExactCodeSym outLabel) (firstOf sealed) (append defLocInstrs (secondOf sealed)) modPath
                                in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics ownSlots)
                            )
                        Nothing =>
@@ -5830,8 +5871,16 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                            frame = firstOf promoted
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
-                           holes = ((if NameSet.member name allocSet then holesOf frame instrs else []) : List Nat)
-                           mainF = NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                           mainF =
+                             case heapGroupM of
+                               Just _ =>
+                                 let
+                                   holes = ((if NameSet.member name allocSet then holesOf frame instrs else []) : List Nat)
+                                 in NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
+                               Nothing =>
+                                 let
+                                   sealed = sealFrameBody outLabel frame instrs
+                                 in NativeFunc (nativeExactCodeSym outLabel) (firstOf sealed) (append defLocInstrs (secondOf sealed)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
               )
@@ -6266,8 +6315,8 @@ isRuntimeFunc : NativeFunc -> Bool
 isRuntimeFunc f = f.nfModule == nativeRuntimeModule
 
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
---   名单之外的符号一律按「可能分配」处理：`Native.Live.unwrittenSlots` 的清零只在
---   **传递闭包里可能分配**的函数上发，判错方向是多清零（只多花几条 store），不会漏。
+--   名单之外的符号一律按「可能分配」处理，用于闭包分配标记与模组缓存键；判错方向是
+--   多标可能分配，不会漏。
 pureRtLabels : List String
 pureRtLabels =
   [
@@ -6657,9 +6706,16 @@ callCycleInFacts : List FuncFacts -> NameIndex.NameIndex Int -> NameSet.NameSet 
 callCycleInFacts facts grpTbl liveSet =
   foldl (\acc, x => acc || liveCallCycle x grpTbl liveSet) False facts
 
+-- | 运行时布局物化辅助函数按静态元素描述符树递归，深度只由类型布局嵌套决定（有界），
+--   不是输入规模递归；不计入「需要托管栈/栈检查」的调用环判定。
+boundedRuntimeRecursion : String -> Bool
+boundedRuntimeRecursion label =
+  label == nativeRtLabel "mut_inline_to_boxed" || label == nativeRtLabel "mut_box_to_inline"
+
 liveCallCycle : FuncFacts -> NameIndex.NameIndex Int -> NameSet.NameSet -> Bool
 liveCallCycle x grpTbl liveSet =
-  NameSet.member (ffLabelOf x) liveSet && callEdgeInGroup (ffLabelOf x) grpTbl (ffCallsOf x)
+  let label = ffLabelOf x
+  in NameSet.member label liveSet && not (boundedRuntimeRecursion label) && callEdgeInGroup label grpTbl (ffCallsOf x)
 
 callEdgeInGroup : String -> NameIndex.NameIndex Int -> List String -> Bool
 callEdgeInGroup from grpTbl targets =
@@ -7142,7 +7198,26 @@ arrayFromListLayoutFn d =
       (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge lst)))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge cur)) (RegImmReg Rdx))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmImm 0))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge desc)))),
+      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdx NativeLayout.mutDescRootOffsetField)))),
+      (IOp (IBinReg AluAdd R8 (OpImm 8))),
+      (IOp (IBinReg AluAdd R8 (OpReg Rdx))),
+      (IOp (ICmpMem (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) (RegImmImm 0))),
+      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill_general"))),
+      -- word 布局：stride 恒为 8，直接逐字写入，不逐元素调 array_elem_store。
+      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))),
+      (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeModuleBridge arr)))),
+      (IOp (IBinReg AluAdd R8 (OpImm NativeLayout.arrayHeaderBytes))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill_fast"))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))),
+      (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
+      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_done"))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.listHeadField)))),
+      (IOp (IMovMem (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeModuleBridge 0))) (RegImmReg Rcx))),
+      (IOp (IBinReg AluAdd R8 (OpImm 8))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx NativeLayout.listTailField)))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill_fast"))),
+      (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill_general"))),
       (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeModuleBridge cur)))),
       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.variantTagField)))),
       (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))),
@@ -7161,7 +7236,7 @@ arrayFromListLayoutFn d =
       (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeModuleBridge idx)))),
       (IOp (IBinReg AluAdd Rcx (OpImm 1))),
       (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeModuleBridge idx)) (RegImmReg Rcx))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill"))),
+      (IOp (IJmp (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_fill_general"))),
       (IOp (ILabel (Sym.escapeLabel Sym.EscapeModuleBridge ".Lrt_bridge_afll_done"))),
       (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeModuleBridge arr))))
     ]
@@ -8037,7 +8112,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
         defDigestTbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, defDigestOf d)) finalDefs)
         famDigest = famsDigestOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-        famEnv = famEnvOf tyDecls
+        famEnv = famEnvOf (vecTypeName ln) tyDecls
         unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls famEnv debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)

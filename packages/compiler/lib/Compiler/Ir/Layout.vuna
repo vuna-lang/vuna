@@ -779,6 +779,40 @@ irElemStaticWordRepr IrElemPtr = True
 irElemStaticWordRepr (IrElemSum s) = irDescCtorsAllNullary s.irSumCtors
 irElemStaticWordRepr _ = False
 
+-- | 回退原因是否与类型实参替换无关：具体实例化后仍会回退到 boxed/word 路径。
+--   类型变量或布局深度预算可能随具体实参改变，不算稳定。
+irFallbackStableAbsent : IrLayoutFallback -> Bool
+irFallbackStableAbsent r =
+  case r of
+    IrFallbackTypeVar => False
+    IrFallbackDepth => False
+    IrFallbackField _ inner => irFallbackStableAbsent inner
+    IrFallbackCtorField _ _ inner => irFallbackStableAbsent inner
+    _ => True
+
+-- | 元素描述符对所有实例化都必定缺失（调用点落 `desc = 0` → 默认 word 描述符）。
+irElemDescAbsent : IrElemLayout -> Bool
+irElemDescAbsent (IrElemFallback r) = irFallbackStableAbsent r
+irElemDescAbsent (IrElemInline p) = anyFieldDescAbsent p.irProductFields
+irElemDescAbsent (IrElemSum s) =
+  if irDescCtorsAllNullary s.irSumCtors then False else anyCtorDescAbsent s.irSumCtors
+irElemDescAbsent IrElemScalar = False
+irElemDescAbsent IrElemPtr = False
+
+anyFieldDescAbsent : List IrFieldLayout -> Bool
+anyFieldDescAbsent [] = False
+anyFieldDescAbsent (f :: rest) = irElemDescAbsent f.irFieldElem || anyFieldDescAbsent rest
+
+anyCtorDescAbsent : List IrCtorLayout -> Bool
+anyCtorDescAbsent [] = False
+anyCtorDescAbsent (c :: rest) =
+  anyFieldDescAbsent c.irCtorPayload.irProductFields || anyCtorDescAbsent rest
+
+-- | 对所有实例化都保证为 stride-8 word 根的数组元素：静态 word 根，或描述符恒缺失
+--   （递归/透明回退）而走默认 word 描述符。
+export irElemAlwaysWordRepr : IrElemLayout -> Bool
+irElemAlwaysWordRepr layout = irElemStaticWordRepr layout || irElemDescAbsent layout
+
 irDescCtorsAllNullary : List IrCtorLayout -> Bool
 irDescCtorsAllNullary [] = True
 irDescCtorsAllNullary (c :: rest) =

@@ -523,6 +523,115 @@ insertEntryClears offs b =
            ((IOp (ILabel l))) :: rest => Block ((IOp (ILabel l)) :: append clears rest)
            _ => Block (append clears instrs)
 
+-- ---------------------------------------------------------------
+-- 帧槽压缩
+-- ---------------------------------------------------------------
+-- | 指令引用到的帧槽序号（含 `ILeaMem`/`ILeaScale` 的帧地址基址；这两类不经过
+--   `Operand OpMem`，要单独收集）。
+instrUsedSlotIndices : Instr -> List Int
+instrUsedSlotIndices i =
+  append (concatMap memRefSlotIndices (instrMemRefs i)) (frameAddrSlotIndices i)
+
+memRefSlotIndices : MemRef -> List Int
+memRefSlotIndices (SlotRef sid) = [slotIdOf sid]
+memRefSlotIndices (RawSlotRef _ sid) = [slotIdOf sid]
+memRefSlotIndices _ = []
+
+frameAddrSlotIndices : Instr -> List Int
+frameAddrSlotIndices (IOp (ILeaMem _ base off)) = frameAddrSlotIndex base off
+frameAddrSlotIndices (IOp (ILeaScale@{ base, off, .. })) = frameAddrSlotIndex base off
+frameAddrSlotIndices _ = []
+
+frameAddrSlotIndex : Reg -> Int -> List Int
+frameAddrSlotIndex base off =
+  if sameReg base Rbp && off <= 0 - 16 then [natToInt (nativeSlotFromOff off)] else []
+
+-- | 旧槽序号 -> 新槽序号；保序映射保留相邻 pinned 槽（栈上数组 / 句柄块）的相对位移。
+slotIndexMap : List Int -> IntIndex.IntIndex Int
+slotIndexMap = slotIndexMapGo 0 IntIndex.empty
+
+slotIndexMapGo : Int -> IntIndex.IntIndex Int -> List Int -> IntIndex.IntIndex Int
+slotIndexMapGo _ m [] = m
+slotIndexMapGo i m (x :: rest) = slotIndexMapGo (i + 1) (IntIndex.insert x i m) rest
+
+-- | 把指令里的槽引用改成紧凑槽。所有内存操作数经 `instrOperands` 的同一枚举面，
+--   这里按 Op 构造子重写；`ILeaMem`/`ILeaScale` 的帧内地址单独重映射。
+mapInstrSlots : IntIndex.IntIndex Int -> Instr -> Instr
+mapInstrSlots m (IOp op) = IOp (mapOpSlots m op)
+mapInstrSlots _ i = i
+
+mapOpSlots : IntIndex.IntIndex Int -> Op -> Op
+mapOpSlots m op =
+  case op of
+    IMov dst src => IMov dst (mapOperandSlots m src)
+    IMovMem dst src => IMovMem (mapOperandSlots m dst) src
+    IMov32 dst src => IMov32 dst (mapOperandSlots m src)
+    IMov32Mem dst src => IMov32Mem (mapOperandSlots m dst) src
+    ICmp32 dst imm => ICmp32 (mapOperandSlots m dst) imm
+    IMovByteOp dst imm => IMovByteOp (mapOperandSlots m dst) imm
+    IMovByteRegOp dst src => IMovByteRegOp (mapOperandSlots m dst) src
+    IMovzx dst src => IMovzx dst (mapOperandSlots m src)
+    ILeaMem dst base off => ILeaMem dst base (mapFrameAddrOff m base off)
+    ILeaScale@{ dst, base, scale, off } => ILeaScale@{ dst, base, scale, off = mapFrameAddrOff m base off }
+    IBin alu src => IBin alu (mapOperandSlots m src)
+    IBinReg alu dst src => IBinReg alu dst (mapOperandSlots m src)
+    IBinReg32 alu dst src => IBinReg32 alu dst (mapOperandSlots m src)
+    ICmp dst src => ICmp dst (mapOperandSlots m src)
+    ICmpMem dst src => ICmpMem (mapOperandSlots m dst) src
+    ICmov cond dst src => ICmov cond dst (mapRmSlots m src)
+    IBtsMem dst idx => IBtsMem (mapOperandSlots m dst) idx
+    IXmmLoad xmm src => IXmmLoad xmm (mapOperandSlots m src)
+    IXmmStore dst xmm => IXmmStore (mapOperandSlots m dst) xmm
+    IXmmCmpMaskMem op xmm src => IXmmCmpMaskMem op xmm (mapOperandSlots m src)
+    IXmmBinMem op xmm src => IXmmBinMem op xmm (mapOperandSlots m src)
+    IJmpMem src => IJmpMem (mapOperandSlots m src)
+    _ => op
+
+mapRmSlots : IntIndex.IntIndex Int -> RmOperand -> RmOperand
+mapRmSlots _ (RmReg r) = RmReg r
+mapRmSlots m (RmMem op) = RmMem (mapOperandSlots m op)
+
+mapOperandSlots : IntIndex.IntIndex Int -> {k : OpKind} -> Operand k -> Operand k
+mapOperandSlots m (OpMem ref) = OpMem (mapMemRefSlots m ref)
+mapOperandSlots _ (OpReg r) = OpReg r
+mapOperandSlots _ (OpImm n) = OpImm n
+mapOperandSlots _ (OpMemX base idx off) = OpMemX base idx off
+mapOperandSlots _ (OpMemS base idx scale) = OpMemS base idx scale
+mapOperandSlots _ (OpRip l) = OpRip l
+
+mapMemRefSlots : IntIndex.IntIndex Int -> MemRef -> MemRef
+mapMemRefSlots m (SlotRef sid) = SlotRef (mapSlotId m sid)
+mapMemRefSlots m (RawSlotRef site sid) = RawSlotRef site (mapSlotId m sid)
+mapMemRefSlots _ ref = ref
+
+mapSlotId : IntIndex.IntIndex Int -> SlotId -> SlotId
+mapSlotId m sid =
+  case IntIndex.lookup (slotIdOf sid) m of
+    Nothing => sid
+    Just ni => firstOf (freshSlotId (natFromInt ni))
+
+mapFrameAddrOff : IntIndex.IntIndex Int -> Reg -> Int -> Int
+mapFrameAddrOff m base off =
+  if sameReg base Rbp && off <= 0 - 16 then
+    case IntIndex.lookup (natToInt (nativeSlotFromOff off)) m of
+      Nothing => off
+      Just ni => nativeSlotOff ni
+  else
+    off
+
+-- | 把函数帧压缩为只含实际引用槽的连续槽：寄存器提升与死存储删除会留下从不写的洞，
+--   prologue 为保守 GC 必须逐个清 0；保序压缩使这些洞消失，同时保持 pinned 槽块
+--   内部的相邻关系（`ILeaMem` 帧地址 + 偏移仍指向同一组槽）。
+export compactSlots : Frame -> List Instr -> (Frame, List Instr)
+compactSlots f body =
+  let
+    used = sortedSlots (IntSet.fromFoldable (append (concatMap instrUsedSlotIndices body) (map slotOf f.frPinned)))
+    m = slotIndexMap used
+    n = length used
+    body2 = map (mapInstrSlots m) body
+    f2 = { f | frSlots = natFromInt n, frNext = natFromInt n }
+  in (f2, body2)
+
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
 readsPtrSlot : IntIndex.IntIndex Bool -> Instr -> Bool
 readsPtrSlot ptr i =
