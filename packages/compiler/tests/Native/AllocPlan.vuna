@@ -1,0 +1,512 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.RuntimeSym as Rs
+import Compiler.Ir.Sym as Sym
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Gc as Gc
+import Compiler.Target.Native.Layout as NativeLayout
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+allOk : List a -> (a -> Bool) -> Bool
+allOk [] _ = True
+allOk (x :: rest) p = p x && allOk rest p
+
+hasAt : (Instr -> Bool) -> List Instr -> Bool
+hasAt _ [] = False
+hasAt p (i :: rest) = p i || hasAt p rest
+
+findFunc : String -> List NativeFunc -> Maybe NativeFunc
+findFunc label [] = Nothing
+findFunc label (f :: rest) = if Model.codeSymText f.nfLabel == label then Just f else findFunc label rest
+
+findFuncSym : Symbol.CodeSym -> List NativeFunc -> Maybe NativeFunc
+findFuncSym sym [] = Nothing
+findFuncSym sym (f :: rest) = if Model.sameCodeSym f.nfLabel sym then Just f else findFuncSym sym rest
+
+countFunc : String -> List NativeFunc -> Int
+countFunc label [] = 0
+countFunc label (f :: rest) = (if Model.codeSymText f.nfLabel == label then 1 else 0) + countFunc label rest
+
+funcBody : String -> Maybe (List Instr)
+funcBody label =
+  case findFunc label Runtime.nativeRtFuncs of
+    Just f => Just f.nfBody
+    Nothing => Nothing
+
+funcFrameBytes : String -> Maybe Int
+funcFrameBytes label =
+  case findFunc label Runtime.nativeRtFuncs of
+    Just f => Just (Model.frameSizeBytes f.nfFrame)
+    Nothing => Nothing
+
+hasLabel : String -> List Instr -> Bool
+hasLabel s = hasAt (\i => case i of
+  IOp (ILabel l) => Symbol.labelString l == s
+  _ => False)
+
+hasJccTo : Cond -> String -> List Instr -> Bool
+hasJccTo cond s = hasAt (\i => case i of
+  IOp (IJcc c l) => sameCond c cond && Symbol.labelString l == s
+  _ => False)
+
+hasJmpTo : String -> List Instr -> Bool
+hasJmpTo s = hasAt (\i => case i of
+  IOp (IJmp l) => Symbol.labelString l == s
+  _ => False)
+
+hasCall : Symbol.CodeSym -> List Instr -> Bool
+hasCall sym = hasAt (\i => case i of
+  ICall s => Model.sameCodeSym s sym
+  _ => False)
+
+isPaddedCall : Symbol.CodeSym -> Instr -> Instr -> Instr -> Bool
+isPaddedCall sym a b c =
+  case a of
+    IOp (IBinReg AluSub Rsp (OpImm 8)) =>
+      case b of
+        ICall s =>
+          case c of
+            IOp (IBinReg AluAdd Rsp (OpImm 8)) => Model.sameCodeSym s sym
+            _ => False
+        _ => False
+    _ => False
+
+hasCallPadded : Symbol.CodeSym -> List Instr -> Bool
+hasCallPadded sym instrs =
+  case instrs of
+    a :: rest =>
+      (case rest of
+         b :: c :: _ => isPaddedCall sym a b c
+         _ => False)
+        || hasCallPadded sym rest
+    [] => False
+
+hasRipStore : String -> Reg -> List Instr -> Bool
+hasRipStore label reg = hasAt (\i => case i of
+  IOp (IMovMem (OpRip dsym) (RegImmReg r)) => Model.dataSymText dsym == label && Abi.sameReg r reg
+  _ => False)
+
+hasDataRef : String -> List Instr -> Bool
+hasDataRef label = hasAt (\i => case i of
+  IOp (IMov (OpReg _) (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (IMovMem (OpRip dsym) _) => Model.dataSymText dsym == label
+  IOp (ICmp _ (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (IBinReg _ _ (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (ILeaData _ dsym) => Model.dataSymText dsym == label
+  _ => False)
+
+sameBase : PtrBase -> PtrBase -> Bool
+sameBase a b = Abi.sameReg (ptrBaseReg a) (ptrBaseReg b)
+
+hasPtrLoadOff : PtrBase -> Int -> List Instr -> Bool
+hasPtrLoadOff base off = hasAt (\i => case i of
+  IOp (IMov (OpReg _) (OpMem (PtrRef b field))) =>
+    sameBase b base && NativeLayout.fieldOffsetOf field == off
+  _ => False)
+
+hasPtrStoreOff : PtrBase -> Int -> List Instr -> Bool
+hasPtrStoreOff base off = hasAt (\i => case i of
+  IOp (IMovMem (OpMem (PtrRef b field)) _) =>
+    sameBase b base && NativeLayout.fieldOffsetOf field == off
+  _ => False)
+
+hasPtrStoreImmOff : PtrBase -> Int -> Int -> List Instr -> Bool
+hasPtrStoreImmOff base off imm = hasAt (\i => case i of
+  IOp (IMovMem (OpMem (PtrRef b field)) (RegImmImm n)) =>
+    sameBase b base && NativeLayout.fieldOffsetOf field == off && n == imm
+  _ => False)
+
+hasCmpRegImm : Reg -> Int -> List Instr -> Bool
+hasCmpRegImm reg n = hasAt (\i => case i of
+  IOp (ICmp (OpReg r) (OpImm v)) => Abi.sameReg r reg && v == n
+  _ => False)
+
+hasAluRegImm : AluOp -> Reg -> Int -> List Instr -> Bool
+hasAluRegImm op reg n = hasAt (\i => case i of
+  IOp (IBinReg o r (OpImm v)) => o == op && Abi.sameReg r reg && v == n
+  _ => False)
+
+hasImmMove : Reg -> Int -> List Instr -> Bool
+hasImmMove reg n = hasAt (\i => case i of
+  IOp (IMov (OpReg r) (OpImm v)) => Abi.sameReg r reg && v == n
+  _ => False)
+
+hasXorRegSelf : Reg -> List Instr -> Bool
+hasXorRegSelf reg = hasAt (\i => case i of
+  IOp (IBinReg AluXor r (OpReg x)) => Abi.sameReg r reg && Abi.sameReg x reg
+  _ => False)
+
+hasSyscall : List Instr -> Bool
+hasSyscall = hasAt (\i => case i of
+  IOp ISyscall => True
+  _ => False)
+
+hasTriple : (Instr -> Instr -> Instr -> Bool) -> List Instr -> Bool
+hasTriple p [] = False
+hasTriple p (a :: rest) =
+  (case rest of
+     b :: c :: _ => p a b c || hasTriple p rest
+     _ => False)
+
+leafTripleOk : Instr -> Instr -> Instr -> Bool
+leafTripleOk a b c =
+  case a of
+    IOp (IMov (OpReg R11) (OpMem (PtrRef PRax f1))) =>
+      case b of
+        IOp (IBinReg AluOr R11 (OpImm flag)) =>
+          case c of
+            IOp (IMovMem (OpMem (PtrRef PRax f2)) (RegImmReg r)) =>
+              NativeLayout.fieldOffsetOf f1 == (0 - 8)
+                && NativeLayout.fieldOffsetOf f2 == (0 - 8)
+                && flag == Abi.nativeLeafFlag
+                && Abi.sameReg r R11
+            _ => False
+        _ => False
+    _ => False
+
+hasLeafHeaderSequence : List Instr -> Bool
+hasLeafHeaderSequence body = hasTriple leafTripleOk body
+
+hasSlowTailAlloc : Int -> String -> List Instr -> Bool
+hasSlowTailAlloc cls slowLabel body =
+  case bodyTailAfter body slowLabel of
+    Just rest =>
+      case rest of
+        (IOp (IMov (OpReg Rdi) (OpImm payload))) :: (IOp (IJmpFn sym)) :: [] =>
+          payload == cls - Abi.nativeBlockHeaderBytes
+            && Model.sameCodeSym sym (Abi.nativeRtSym "alloc")
+        _ => False
+    Nothing => False
+
+bodyTailAfter : List Instr -> String -> Maybe (List Instr)
+bodyTailAfter [] _ = Nothing
+bodyTailAfter ((IOp (ILabel l)) :: rest) s =
+  if Symbol.labelString l == s then Just rest else bodyTailAfter rest s
+bodyTailAfter (_ :: rest) s = bodyTailAfter rest s
+
+hasLabelJmpFn : String -> Symbol.CodeSym -> List Instr -> Bool
+hasLabelJmpFn l sym body =
+  case bodyTailAfter body l of
+    Just ((IOp (IJmpFn s)) :: _) => Model.sameCodeSym s sym
+    _ => False
+
+retAddTripleOk : Instr -> Instr -> Instr -> Bool
+retAddTripleOk a b c =
+  case a of
+    IOp (ILabel l) =>
+      Symbol.labelString l == ".Lrt_alloc_ret"
+        && case b of
+             IOp (IBinReg AluAdd Rax (OpImm 8)) =>
+               case c of
+                 IOp IRet => Abi.nativeBlockHeaderBytes == 8
+                 _ => False
+             _ => False
+    _ => False
+
+hasRetAdd8 : List Instr -> Bool
+hasRetAdd8 body = hasTriple retAddTripleOk body
+
+allocAnyOk : Bool
+allocAnyOk =
+  case funcBody (Abi.nativeRtLabel "alloc_any") of
+    Just body =>
+      funcFrameBytes (Abi.nativeRtLabel "alloc_any") == Just 0
+        && case body of
+             (IOp (IJmpFn s)) :: [] => Model.sameCodeSym s (Abi.nativeRtSym "alloc")
+             _ => False
+    Nothing => False
+
+allocScopedOk : Bool
+allocScopedOk =
+  case funcBody (Abi.nativeRtLabel "alloc_scoped") of
+    Just body =>
+      funcFrameBytes (Abi.nativeRtLabel "alloc_scoped") == Just 0
+        && case body of
+             (IOp (IMov (OpReg Rax) (OpRip dsym))) ::
+             (IOp (ITest Rax Rax)) ::
+             (IOp (IJcc c1 l1)) ::
+             (IOp (IJmpFn s1)) ::
+             (IOp (ILabel l2)) ::
+             (IOp (IJmpFn s2)) :: [] =>
+               Model.dataSymText dsym == Runtime.allocRegionFlagLabel
+                 && sameCond c1 CondZ
+                 && Symbol.labelString l1 == ".Lrt_alloc_scoped_gc"
+                 && Model.sameCodeSym s1 (Abi.nativeRtSym "st_region_alloc")
+                 && Symbol.labelString l2 == ".Lrt_alloc_scoped_gc"
+                 && Model.sameCodeSym s2 (Abi.nativeRtSym "alloc")
+             _ => False
+    Nothing => False
+
+allocLeafOk : Bool
+allocLeafOk =
+  case funcBody (Abi.nativeRtLabel "alloc_leaf") of
+    Just body =>
+      funcFrameBytes (Abi.nativeRtLabel "alloc_leaf") == Just 0
+        && case body of
+             (ICall s1) ::
+             (IOp (IMov (OpReg R11) (OpMem (PtrRef PRax f1)))) ::
+             (IOp (IBinReg AluOr R11 (OpImm flag))) ::
+             (IOp (IMovMem (OpMem (PtrRef PRax f2)) (RegImmReg r))) ::
+             (IOp IRet) :: [] =>
+               Model.sameCodeSym s1 (Abi.nativeRtSym "alloc_any")
+                 && NativeLayout.fieldOffsetOf f1 == (0 - 8)
+                 && NativeLayout.fieldOffsetOf f2 == (0 - 8)
+                 && flag == Abi.nativeLeafFlag
+                 && Abi.sameReg r R11
+             _ => False
+    Nothing => False
+
+allocClassOk : Int -> Int -> Bool
+allocClassOk cls idx =
+  let
+    name = "alloc" ++ strFromInt cls
+    label = Abi.nativeRtLabel name
+    slowLabel = ".Lrt_" ++ name ++ "_slow"
+    budgetLabel = ".Lrt_" ++ name ++ "_budget"
+    bumpLabel = ".Lrt_" ++ name ++ "_bump"
+    countLabel = ".Lrt_" ++ name ++ "_count"
+  in case funcBody label of
+       Just body =>
+         funcFrameBytes label == Just 0
+           && hasJccTo CondA slowLabel body
+           && hasJccTo CondZ slowLabel body
+           && hasJccTo CondZ budgetLabel body
+           && hasLabel budgetLabel body
+           && hasLabel bumpLabel body
+           && hasLabel countLabel body
+           && hasLabel slowLabel body
+           && hasAluRegImm AluAdd R8 cls body
+           && hasDataRef Gc.gcSinceLabel body
+           && hasDataRef Gc.gcThresholdLabel body
+           && hasDataRef Gc.gcLiveLabel body
+           && hasDataRef Gc.gcTotalLabel body
+           && hasDataRef Abi.allocFastLabel body
+           && hasDataRef Abi.nativeMemLimitLabel body
+           && hasDataRef Abi.nativeFreeTableLabel body
+           && hasDataRef Abi.nativeHeapPtrLabel body
+           && hasDataRef Abi.nativeArenaEndLabel body
+           && hasPtrLoadOff PRdx (8 * idx) body
+           && hasPtrStoreOff PRdx (8 * idx) body
+           && hasPtrStoreImmOff PRax 0 cls body
+           && hasSlowTailAlloc cls slowLabel body
+       Nothing => False
+
+allocFastOk : Bool
+allocFastOk =
+  let
+    label = Abi.nativeRtLabel "alloc_fast"
+    slowLabel = ".Lrt_af_slow"
+  in case funcBody label of
+       Just body =>
+         funcFrameBytes label == Just 0
+           && hasAluRegImm AluAdd Rax (Abi.nativeBlockHeaderBytes + 15) body
+           && hasAluRegImm AluAnd Rax (0 - 16) body
+           && hasCmpRegImm Rax Abi.nativeMaxClassBytes body
+           && hasJccTo CondA slowLabel body
+           && hasImmMove Rcx Abi.nativeMinBlockBytes body
+           && hasXorRegSelf R8 body
+           && hasLabel ".Lrt_af_class" body
+           && hasLabel ".Lrt_af_class_done" body
+           && hasAluRegImm AluShl Rcx 1 body
+           && hasAluRegImm AluAdd R8 1 body
+           && hasDataRef Gc.gcSinceLabel body
+           && hasDataRef Gc.gcThresholdLabel body
+           && hasDataRef Gc.gcLiveLabel body
+           && hasDataRef Gc.gcTotalLabel body
+           && hasDataRef Abi.nativeFreeTableLabel body
+           && hasAluRegImm AluShl Rax 3 body
+           && hasDataRef Abi.nativeHeapPtrLabel body
+           && hasDataRef Abi.nativeArenaEndLabel body
+           && hasLabelJmpFn slowLabel (Abi.nativeRtSym "alloc") body
+       Nothing => False
+
+allocOk : Bool
+allocOk =
+  let
+    label = Abi.nativeRtLabel "alloc"
+  in case funcBody label of
+       Just body =>
+         funcFrameBytes label == Just 0
+           && case body of
+                (IOp (IMovMem (OpRip dsym) (RegImmReg Rdi))) :: _ =>
+                  Model.dataSymText dsym == Gc.allocReqLabel
+                _ => False
+           && hasLabel ".Lrt_alloc_class_init" body
+           && hasLabel ".Lrt_alloc_class_init_done" body
+           && hasLabel ".Lrt_alloc_class_after" body
+           && hasLabel ".Lrt_alloc_class_after_done" body
+           && hasLabel ".Lrt_alloc_class_grow" body
+           && hasLabel ".Lrt_alloc_class_grow_done" body
+           && hasLabel ".Lrt_alloc_bump" body
+           && hasLabel ".Lrt_alloc_bump_ok" body
+           && hasLabel ".Lrt_alloc_huge" body
+           && hasLabel ".Lrt_alloc_count" body
+           && hasLabel ".Lrt_alloc_ret" body
+           && hasLabel ".Lrt_alloc_memlimit" body
+           && hasAluRegImm AluAdd Rax (Abi.nativeBlockHeaderBytes + 15) body
+           && hasAluRegImm AluAnd Rax (0 - 16) body
+           && hasCmpRegImm Rcx Abi.nativeMaxClassBytes body
+           && hasImmMove Rcx Abi.nativeMinBlockBytes body
+           && hasDataRef Gc.gcSinceLabel body
+           && hasDataRef Gc.gcThresholdLabel body
+           && hasDataRef Gc.gcLiveLabel body
+           && hasDataRef Gc.gcTotalLabel body
+           && hasDataRef Gc.gcStressLabel body
+           && hasDataRef Gc.gcStressCountLabel body
+           && hasDataRef Gc.gcStressNextLabel body
+           && hasDataRef Gc.gcStressRandLabel body
+           && hasDataRef Gc.gcStressJitterLabel body
+           && hasDataRef Abi.nativeMemLimitLabel body
+           && hasDataRef Abi.nativeFreeTableLabel body
+           && hasAluRegImm AluShl Rax 3 body
+           && hasDataRef Abi.nativeHeapPtrLabel body
+           && hasDataRef Abi.nativeArenaEndLabel body
+           && hasDataRef Abi.nativeHugeFreeLabel body
+           && hasCall (Abi.nativeRtSym "pow2_ceil") body
+           && hasCall (Abi.nativeRtSym "gc_collect") body
+           && hasSyscall body
+           && hasRetAdd8 body
+       Nothing => False
+
+strAllocOk : Bool
+strAllocOk =
+  let
+    label = Abi.nativeRtLabel "str_alloc"
+  in case funcBody label of
+       Just body =>
+         funcFrameBytes label == Just 0
+           && case body of
+                (IOp (IBinReg AluAdd Rdi (OpImm n))) :: _ => n == Abi.nativeStrHeaderBytes
+                _ => False
+           && hasDataRef Runtime.allocRegionFlagLabel body
+           && hasJccTo CondNz ".Lrt_str_alloc_region" body
+           && hasCmpRegImm Rdi 24 body
+           && hasJccTo CondBe ".Lrt_str_alloc_32" body
+           && hasCmpRegImm Rdi 56 body
+           && hasJccTo CondBe ".Lrt_str_alloc_64" body
+           && hasLabel ".Lrt_str_alloc_32" body
+           && hasLabel ".Lrt_str_alloc_64" body
+           && hasLabel ".Lrt_str_alloc_mark" body
+           && hasLabel ".Lrt_str_alloc_region" body
+           && hasJmpTo ".Lrt_str_alloc_mark" body
+           && hasCallPadded (Abi.nativeRtSym "alloc_fast") body
+           && hasCallPadded (Abi.nativeRtSym "alloc32") body
+           && hasCallPadded (Abi.nativeRtSym "alloc64") body
+           && hasCallPadded (Abi.nativeRtSym "st_region_alloc") body
+           && hasLeafHeaderSequence body
+       Nothing => False
+
+allocFastSetupOk : Bool
+allocFastSetupOk =
+  let
+    instrs = Runtime.allocFastSetupInstrs
+  in hasDataRef Gc.gcStressLabel instrs
+       && hasRipStore Abi.allocFastLabel R9 instrs
+       && hasImmMove R9 1 instrs
+       && hasLabel ".Lrt_alloc_fast_done" instrs
+
+-- | 过渡：这些断言只覆盖 GC 仍存在期间的分配慢路径 / stress 钩子；#1716 / #1810 移除
+--   GC 时同步删除或改写成无 GC 的分配契约。
+allocGcTransitionOk : Bool
+allocGcTransitionOk =
+  allocFastSetupOk
+    && case funcBody (Abi.nativeRtLabel "alloc") of
+         Just body => hasCall (Abi.nativeRtSym "gc_collect") body
+         Nothing => False
+    && case funcBody (Abi.nativeRtLabel "alloc_fast") of
+         Just body => hasDataRef Gc.gcStressLabel body && hasJccTo CondNz ".Lrt_af_slow" body
+         Nothing => False
+    && allocClassOk 16 0
+    && allocClassOk 32 1
+    && allocClassOk 64 2
+
+allocLabelsOk : Bool
+allocLabelsOk =
+  Model.sameCodeSym (Abi.nativeAllocClassSym 16) (Abi.nativeRtSym "alloc16")
+    && Model.sameCodeSym (Abi.nativeAllocClassSym 32) (Abi.nativeRtSym "alloc32")
+    && Model.sameCodeSym (Abi.nativeAllocClassSym 64) (Abi.nativeRtSym "alloc64")
+    && Abi.nativeAllocClassLabel 16 == Abi.nativeRtLabel "alloc16"
+    && Abi.nativeAllocClassLabel 32 == Abi.nativeRtLabel "alloc32"
+    && Abi.nativeAllocClassLabel 64 == Abi.nativeRtLabel "alloc64"
+    && case findFuncSym (Abi.nativeAllocClassSym 16) Runtime.nativeRtFuncs of
+         Just f => Model.sameCodeSym f.nfLabel (Symbol.allocClassCodeSym 16)
+         Nothing => False
+
+internalNames : List String
+internalNames =
+  ["alloc", "alloc_fast", "alloc16", "alloc32", "alloc64", "alloc_leaf", "alloc_any", "alloc_scoped", "str_alloc", "st_region_alloc"]
+
+internalNameOk : String -> Bool
+internalNameOk name =
+  let
+    label = Abi.nativeRtLabel name
+  in countFunc label Runtime.nativeRtFuncs == 1
+       && case findFuncSym (Abi.nativeRtSym name) Runtime.nativeRtFuncs of
+            Just f => Model.codeSymText f.nfLabel == label
+            Nothing => False
+
+strTargetCases : List (Sym.IrRtSym, String)
+strTargetCases =
+  [
+    (Sym.RtC Rs.RtConcat, "str_concat"),
+    (Sym.RtC Rs.RtStrFromInt, "str_from_int"),
+    (Sym.RtC Rs.RtStrLength, "str_length"),
+    (Sym.RtC Rs.RtStrHash, "str_hash"),
+    (Sym.RtC Rs.RtStrAt, "str_at"),
+    (Sym.RtC Rs.RtStrSubstring, "str_substring"),
+    (Sym.RtC Rs.RtStrShow, "show_str"),
+    (Sym.RtC Rs.RtEqStr, "str_eq"),
+    (Sym.RtC Rs.RtNeqStr, "str_neq")
+  ]
+
+moduleBridgeStrCases : List (Sym.IrRtSym, String)
+moduleBridgeStrCases =
+  [
+    (Sym.RtC Rs.RtStrUnpack, "strUnpack"),
+    (Sym.RtC Rs.RtStrPack, "strPack"),
+    (Sym.RtC Rs.RtStrConcatMany, "strConcatMany"),
+    (Sym.RtC Rs.RtStrSubstTemplate, "strSubstTemplate")
+  ]
+
+strTargetOk : (Sym.IrRtSym, String) -> Bool
+strTargetOk (sym, name) =
+  let
+    label = Abi.nativeRtLabel name
+  in Runtime.nativeRtTarget sym == Just label
+       && Model.codeSymText (Abi.nativeRtSym name) == label
+       && case findFuncSym (Abi.nativeRtSym name) Runtime.nativeRtFuncs of
+            Just _ => True
+            Nothing => False
+
+moduleBridgeStrTargetOk : (Sym.IrRtSym, String) -> Bool
+moduleBridgeStrTargetOk (sym, name) =
+  let
+    label = Abi.nativeRtLabel name
+  in Runtime.nativeRtTarget sym == Just label
+       && Model.codeSymText (Abi.nativeRtSym name) == label
+
+-- | @name native-alloc-plan
+export case_native_alloc_plan : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_alloc_plan () =
+  let
+    _ = checkCase "labels" (allocLabelsOk && allOk internalNames internalNameOk) "分配运行时标签与 nativeRtFuncs / 符号工厂一致且唯一"
+    _ = checkCase "alloc-any" allocAnyOk "alloc_any 直接尾跳 alloc"
+    _ = checkCase "alloc-scoped" allocScopedOk "alloc_scoped 按 region 标志选择 st_region_alloc / alloc"
+    _ = checkCase "alloc-leaf" allocLeafOk "alloc_leaf 分配后给 [rax-8] 块头置 leaf 标志"
+    _ = checkCase "alloc-class-16" (allocClassOk 16 0) "alloc16 阈值/预算慢路径、空闲链 0 偏移与 slowPayload=8 尾跳"
+    _ = checkCase "alloc-class-32" (allocClassOk 32 1) "alloc32 阈值/预算慢路径、空闲链 8 偏移与 slowPayload=24 尾跳"
+    _ = checkCase "alloc-class-64" (allocClassOk 64 2) "alloc64 阈值/预算慢路径、空闲链 16 偏移与 slowPayload=56 尾跳"
+    _ = checkCase "alloc-fast" allocFastOk "alloc_fast 尺寸类回退、空闲链/空闲表偏移与慢路径尾跳 alloc"
+    _ = checkCase "alloc" allocOk "alloc 请求尺寸、类分档、空闲链、bump/新段/超大块与返回偏移"
+    _ = checkCase "str-alloc" strAllocOk "str_alloc 24/56 分档、带对齐空洞的调用与 leaf 标记"
+    _ = checkCase "str-targets" (allOk strTargetCases strTargetOk && allOk moduleBridgeStrCases moduleBridgeStrTargetOk) "字符串相关 IrRtSym 映射与 nativeRtFuncs 对齐（列表桥接由 Module 按列表描述派生）"
+    _ = checkCase "gc-transition-alloc-edges" allocGcTransitionOk "过渡：GC 仍存在期间分配慢路径与 stress 钩子保持接线"
+  in MkUnit

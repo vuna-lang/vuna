@@ -1,0 +1,664 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Gc as Gc
+import Compiler.Target.Native.Layout as NativeLayout
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Regs as Regs
+import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+allOk : List a -> (a -> Bool) -> Bool
+allOk [] _ = True
+allOk (x :: rest) p = p x && allOk rest p
+
+hasAt : (Instr -> Bool) -> List Instr -> Bool
+hasAt _ [] = False
+hasAt p (i :: rest) = p i || hasAt p rest
+
+aligned16 : Int -> Bool
+aligned16 n = (n / 16) * 16 == n
+
+aligned4096 : Int -> Bool
+aligned4096 n = (n / 4096) * 4096 == n
+
+isOdd : Int -> Bool
+isOdd n = n - n / 2 * 2 == 1
+
+rangeGo : Int -> Int -> List Int
+rangeGo i n = if i >= n then [] else i :: rangeGo (i + 1) n
+
+revList : List a -> List a
+revList xs = revGo xs []
+revGo : List a -> List a -> List a
+revGo [] acc = acc
+revGo (x :: rest) acc = revGo rest (x :: acc)
+
+findFunc : String -> List NativeFunc -> Maybe NativeFunc
+findFunc label [] = Nothing
+findFunc label (f :: rest) = if Model.codeSymText f.nfLabel == label then Just f else findFunc label rest
+
+hasLabel : String -> List Instr -> Bool
+hasLabel s = hasAt (\i => case i of
+  IOp (ILabel l) => Symbol.labelString l == s
+  _ => False)
+
+hasJccTo : Cond -> String -> List Instr -> Bool
+hasJccTo cond s = hasAt (\i => case i of
+  IOp (IJcc c l) => sameCond c cond && Symbol.labelString l == s
+  _ => False)
+
+hasJmpTo : String -> List Instr -> Bool
+hasJmpTo s = hasAt (\i => case i of
+  IOp (IJmp l) => Symbol.labelString l == s
+  _ => False)
+
+hasCall : Symbol.CodeSym -> List Instr -> Bool
+hasCall sym = hasAt (\i => case i of
+  ICall s => Model.sameCodeSym s sym
+  _ => False)
+
+hasSyscall : List Instr -> Bool
+hasSyscall = hasAt (\i => case i of
+  IOp ISyscall => True
+  _ => False)
+
+hasDataRef : String -> List Instr -> Bool
+hasDataRef label = hasAt (\i => case i of
+  IOp (IMov (OpReg _) (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (IMovMem (OpRip dsym) _) => Model.dataSymText dsym == label
+  IOp (ICmp _ (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (IBinReg _ _ (OpRip dsym)) => Model.dataSymText dsym == label
+  IOp (ILeaData _ dsym) => Model.dataSymText dsym == label
+  _ => False)
+
+dataText : String -> String
+dataText name = Model.dataSymText (Symbol.dataCodeSym name)
+
+hasRipStore : String -> Reg -> List Instr -> Bool
+hasRipStore label reg = hasAt (\i => case i of
+  IOp (IMovMem (OpRip dsym) (RegImmReg r)) => Model.dataSymText dsym == label && Abi.sameReg r reg
+  _ => False)
+
+hasCmpRegImm : Reg -> Int -> List Instr -> Bool
+hasCmpRegImm reg n = hasAt (\i => case i of
+  IOp (ICmp (OpReg r) (OpImm v)) => Abi.sameReg r reg && v == n
+  _ => False)
+
+hasAluRegImm : AluOp -> Reg -> Int -> List Instr -> Bool
+hasAluRegImm op reg n = hasAt (\i => case i of
+  IOp (IBinReg o r (OpImm v)) => o == op && Abi.sameReg r reg && v == n
+  _ => False)
+
+hasImmMove : Reg -> Int -> List Instr -> Bool
+hasImmMove reg n = hasAt (\i => case i of
+  IOp (IMov (OpReg r) (OpImm v)) => Abi.sameReg r reg && v == n
+  _ => False)
+
+hasXorSelf : Reg -> List Instr -> Bool
+hasXorSelf reg = hasAt (\i => case i of
+  IOp (IBinReg AluXor r (OpReg x)) => Abi.sameReg r reg && Abi.sameReg x reg
+  _ => False)
+
+sameBase : PtrBase -> PtrBase -> Bool
+sameBase a b = Abi.sameReg (ptrBaseReg a) (ptrBaseReg b)
+
+sameField : FieldRef -> FieldRef -> Bool
+sameField a b = NativeLayout.fieldOffsetOf a == NativeLayout.fieldOffsetOf b
+
+hasFieldLoad : Reg -> PtrBase -> FieldRef -> List Instr -> Bool
+hasFieldLoad reg base field = hasAt (\i => case i of
+  IOp (IMov (OpReg r) (OpMem (PtrRef b f))) =>
+    Abi.sameReg r reg && sameBase b base && sameField f field
+  _ => False)
+
+hasFieldStoreReg : PtrBase -> FieldRef -> Reg -> List Instr -> Bool
+hasFieldStoreReg base field reg = hasAt (\i => case i of
+  IOp (IMovMem (OpMem (PtrRef b f)) (RegImmReg r)) =>
+    sameBase b base && sameField f field && Abi.sameReg r reg
+  _ => False)
+
+hasFieldStoreImm : PtrBase -> FieldRef -> Int -> List Instr -> Bool
+hasFieldStoreImm base field imm = hasAt (\i => case i of
+  IOp (IMovMem (OpMem (PtrRef b f)) (RegImmImm n)) =>
+    sameBase b base && sameField f field && n == imm
+  _ => False)
+
+startsWithPushes : List Reg -> List Instr -> Bool
+startsWithPushes [] _ = True
+startsWithPushes (r :: rs) instrs =
+  case instrs of
+    (IOp (IPush x)) :: rest => Abi.sameReg r x && startsWithPushes rs rest
+    _ => False
+
+endsWithPopsRet : List Reg -> List Instr -> Bool
+endsWithPopsRet regs body =
+  case revList body of
+    (IOp IRet) :: rest => matchRevPops (revList regs) rest
+    _ => False
+
+matchRevPops : List Reg -> List Instr -> Bool
+matchRevPops [] _ = True
+matchRevPops (r :: rs) instrs =
+  case instrs of
+    (IOp (IPop x)) :: rest => Abi.sameReg r x && matchRevPops rs rest
+    _ => False
+
+endsWithJmpFn : Symbol.CodeSym -> List Instr -> Bool
+endsWithJmpFn sym body =
+  case revList body of
+    (IOp (IJmpFn s)) :: _ => Model.sameCodeSym s sym
+    _ => False
+
+-- ---------------------------------------------------------------
+-- 帧大小与栈实参对齐
+-- ---------------------------------------------------------------
+frameSlotCases : List (Int, Int)
+frameSlotCases =
+  [(0, 16), (1, 16), (2, 32), (3, 32), (4, 48), (5, 48), (6, 64), (7, 64)]
+
+frameSlotOk : (Int, Int) -> Bool
+frameSlotOk (slots, want) = Abi.nativeFrameBytes slots == want
+
+frameBoundOk : Int -> Bool
+frameBoundOk slots =
+  let
+    bytes = Abi.nativeFrameBytes slots
+    raw = 8 * (slots + 1)
+  in aligned16 bytes && bytes >= raw && bytes < raw + 16
+
+frameSizeCases : List (Int, Int)
+frameSizeCases =
+  [(0 - 8, 0), (0 - 1, 0), (0, 0), (1, 16), (15, 16), (16, 16), (17, 32), (31, 32), (32, 32), (33, 48), (4097, 4112)]
+
+frameSizeOk : (Int, Int) -> Bool
+frameSizeOk (bytes, want) = Model.frameSizeBytes (Model.frameSizeOfBytes bytes) == want
+
+padCases : List (Int, Int)
+padCases = [(0, 0), (1, 8), (2, 0), (3, 8), (4, 0), (5, 8), (6, 0), (7, 8)]
+
+padOk : (Int, Int) -> Bool
+padOk (k, want) = Abi.nativeStackPadBytes k == want
+
+argSlotCaseOk : Int -> Bool
+argSlotCaseOk slot = Abi.nativeStackArgSlotOff (natFromInt slot) == 16 + 8 * slot
+
+-- ---------------------------------------------------------------
+-- prologue / rtFunc
+-- ---------------------------------------------------------------
+isSubRsp : Int -> Instr -> Bool
+isSubRsp n instr =
+  case instr of
+    IOp (IBinReg AluSub Rsp (OpImm m)) => m == n
+    _ => False
+
+hasSubRsp : Int -> List Instr -> Bool
+hasSubRsp n = hasAt (isSubRsp n)
+
+prologue0Ok : Bool
+prologue0Ok =
+  case Abi.nativePrologueOf 0 [] of
+    (IOp (IPush Rbp)) :: (IOp (IMov (OpReg Rbp) (OpReg Rsp))) :: [] => True
+    _ => False
+
+memIsHdrZero : Instr -> Bool
+memIsHdrZero instr =
+  case instr of
+    IOp (IMovMem (OpMem HdrRef) (RegImmImm 0)) => True
+    _ => False
+
+hasHdrZero : List Instr -> Bool
+hasHdrZero = hasAt memIsHdrZero
+
+memIsHole : Int -> Instr -> Bool
+memIsHole slot instr =
+  case instr of
+    IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid)) (RegImmImm 0)) =>
+      slotIdOf sid == slot
+    _ => False
+
+hasHoleZero : Int -> List Instr -> Bool
+hasHoleZero slot = hasAt (memIsHole slot)
+
+probeOffsets : List Instr -> List Int
+probeOffsets [] = []
+probeOffsets ((IOp (IMovMem (OpMem (PtrRef PRsp field)) (RegImmImm 0))) :: rest) =
+  case NativeLayout.fieldRefEscapeSite field of
+    Just Symbol.EscapeAbiProbe => NativeLayout.fieldOffsetOf field :: probeOffsets rest
+    _ => probeOffsets rest
+probeOffsets (_ :: rest) = probeOffsets rest
+
+prologue16Ok : Bool
+prologue16Ok =
+  let
+    body = Abi.nativePrologueOf 16 [0, 2]
+  in case body of
+       (IOp (IPush Rbp)) ::
+       (IOp (IMov (OpReg Rbp) (OpReg Rsp))) ::
+       (IOp (IBinReg AluSub Rsp (OpImm 16))) ::
+       (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) ::
+       (IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid0)) (RegImmImm 0))) ::
+       (IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid2)) (RegImmImm 0))) :: [] =>
+         slotIdOf sid0 == 0 && slotIdOf sid2 == 2
+       _ => False
+
+probeCaseOk : Int -> List Int -> Bool
+probeCaseOk frame want =
+  let
+    body = Abi.nativePrologueOf frame []
+  in probeOffsets body == want
+       && hasSubRsp frame body
+       && hasHdrZero body
+
+rtFuncFrameCaseOk : Int -> Bool
+rtFuncFrameCaseOk frame =
+  let
+    f = Abi.rtFunc "probe" frame []
+    want = (frame + 8 + 15) / 16 * 16
+  in Model.sameCodeSym f.nfLabel (Abi.nativeRtSym "probe")
+       && Model.frameSizeBytes f.nfFrame == want
+       && aligned16 want
+
+rtFuncShapeOk : Bool
+rtFuncShapeOk =
+  let
+    f = Abi.rtFunc "probe" 0 [IOp IRet]
+    endText = Abi.nativeRtLabel "probe" ++ "_end"
+  in Model.sameCodeSym f.nfLabel (Abi.nativeRtSym "probe")
+       && Model.frameSizeBytes f.nfFrame == 16
+       && length f.nfBody == 9
+       && case f.nfBody of
+            (IOp (IPush Rbp)) ::
+            (IOp (IMov (OpReg Rbp) (OpReg Rsp))) ::
+            (IOp (IBinReg AluSub Rsp (OpImm 16))) ::
+            (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) ::
+            (IOp (IJmp l)) ::
+            (IOp (ILabel l2)) ::
+            (IOp (IMov (OpReg Rsp) (OpReg Rbp))) ::
+            (IOp (IPop Rbp)) ::
+            (IOp IRet) :: [] =>
+              Symbol.labelString l == endText && Symbol.labelString l2 == endText
+            _ => False
+
+rtFuncLargeProbeOk : Bool
+rtFuncLargeProbeOk =
+  let
+    f = Abi.rtFunc "probe" 5001 []
+  in Model.frameSizeBytes f.nfFrame == 5024
+       && probeOffsets f.nfBody == ([0, 4096] : List Int)
+
+-- ---------------------------------------------------------------
+-- Regs 保存恢复
+-- ---------------------------------------------------------------
+savedCases : List (List Reg)
+savedCases =
+  [[], [Rbx], [Rbx, R12], [Rbx, R12, R13], [Rbx, R12, R13, R14], [Rbx, R12, R13, R14, R15]]
+
+prologueShapeOk : List Reg -> Bool
+prologueShapeOk saved =
+  let
+    body = Regs.prologueOf saved
+    odd = isOdd (length saved)
+  in matchPrologue saved odd body
+       && aligned16 (8 * length saved + (if odd then 8 else 0))
+
+matchPrologue : List Reg -> Bool -> List Instr -> Bool
+matchPrologue [] odd [] = not odd
+matchPrologue [] odd instrs =
+  case instrs of
+    (IOp (IBinReg AluSub Rsp (OpImm 8))) :: [] => odd
+    _ => False
+matchPrologue (r :: rs) odd instrs =
+  case instrs of
+    (IOp (IPush x)) :: rest => Abi.sameReg r x && matchPrologue rs odd rest
+    _ => False
+
+teardownShapeOk : List Reg -> Bool
+teardownShapeOk saved =
+  let
+    body = Regs.teardownInstrs saved
+    odd = isOdd (length saved)
+  in matchTeardown (revList saved) odd body
+
+matchTeardown : List Reg -> Bool -> List Instr -> Bool
+matchTeardown revSaved odd instrs =
+  case instrs of
+    (IOp (IBinReg AluAdd Rsp (OpImm 8))) :: rest => odd && matchPops revSaved rest
+    _ => not odd && matchPops revSaved instrs
+
+matchPops : List Reg -> List Instr -> Bool
+matchPops [] [] = True
+matchPops [] _ = False
+matchPops (r :: rs) instrs =
+  case instrs of
+    (IOp (IPop x)) :: rest => Abi.sameReg r x && matchPops rs rest
+    _ => False
+
+epilogueShapeOk : List Reg -> Bool
+epilogueShapeOk saved =
+  let
+    body = Regs.epilogueOf saved
+    odd = isOdd (length saved)
+  in case body of
+       (IOp (IMov (OpReg Rsp) (OpReg Rbp))) :: (IOp (IPop Rbp)) :: rest =>
+         matchTeardownRet (revList saved) odd rest
+       _ => False
+
+matchTeardownRet : List Reg -> Bool -> List Instr -> Bool
+matchTeardownRet revSaved odd instrs =
+  case instrs of
+    (IOp (IBinReg AluAdd Rsp (OpImm 8))) :: rest => odd && matchPopsRet revSaved rest
+    _ => not odd && matchPopsRet revSaved instrs
+
+matchPopsRet : List Reg -> List Instr -> Bool
+matchPopsRet [] instrs =
+  case instrs of
+    (IOp IRet) :: [] => True
+    _ => False
+matchPopsRet (r :: rs) instrs =
+  case instrs of
+    (IOp (IPop x)) :: rest => Abi.sameReg r x && matchPopsRet rs rest
+    _ => False
+
+-- ---------------------------------------------------------------
+-- 抽象栈高度模拟：只用于检查生成序列在 call / ret 时 16 字节对齐
+-- ---------------------------------------------------------------
+record StackSim where
+  ssRsp : Int
+  ssRbp : Int
+  ssCallOk : Bool
+  ssRetOk : Bool
+  ssCalls : Int
+
+simInstr : Instr -> StackSim -> StackSim
+simInstr instr st =
+  case instr of
+    (IOp (IPush _)) => { st | ssRsp = st.ssRsp - 8 }
+    (IOp (IPop _)) => { st | ssRsp = st.ssRsp + 8 }
+    (IOp (IMov (OpReg Rbp) (OpReg Rsp))) => { st | ssRbp = st.ssRsp }
+    (IOp (IMov (OpReg Rsp) (OpReg Rbp))) => { st | ssRsp = st.ssRbp }
+    (IOp (IBinReg AluSub Rsp (OpImm n))) => { st | ssRsp = st.ssRsp - n }
+    (IOp (IBinReg AluAdd Rsp (OpImm n))) => { st | ssRsp = st.ssRsp + n }
+    (ICall _) => { st | ssCallOk = st.ssCallOk && aligned16 st.ssRsp, ssCalls = st.ssCalls + 1 }
+    (ICallReg _) => { st | ssCallOk = st.ssCallOk && aligned16 st.ssRsp, ssCalls = st.ssCalls + 1 }
+    (IOp IRet) =>
+      { st | ssRetOk = st.ssRetOk && aligned16 (st.ssRsp + 8), ssRsp = st.ssRsp + 8 }
+    _ => st
+
+simInstrs : List Instr -> StackSim -> StackSim
+simInstrs [] st = st
+simInstrs (i :: rest) st = simInstrs rest (simInstr i st)
+
+simStart : StackSim
+simStart = StackSim 8 8 True True 0
+
+frameSimOk : List Reg -> Int -> Bool
+frameSimOk saved frameBytes =
+  let
+    prologue = append (Regs.prologueOf saved) (Abi.nativePrologueOf frameBytes [])
+    body = ([ICall (Symbol.exactCodeSym "callee")] : List Instr)
+    epilogue = Regs.epilogueOf saved
+    st = simInstrs (append prologue (append body epilogue)) simStart
+  in st.ssCallOk && st.ssRetOk && st.ssCalls == 1 && aligned16 st.ssRsp
+
+frameSimAllSaved : Int -> Bool
+frameSimAllSaved frameBytes = allOk savedCases (\saved => frameSimOk saved frameBytes)
+
+callArgsSimOk : Int -> Bool
+callArgsSimOk k =
+  let
+    pad = Abi.nativeStackPadBytes k
+    spBefore = 0 - 8 * k - pad
+    spAfter = spBefore + 8 * k + pad
+  in aligned16 spBefore && spAfter == 0
+
+-- ---------------------------------------------------------------
+-- fiber_switch / 栈切换上下文
+-- ---------------------------------------------------------------
+stackSwitchContextOk : String -> PtrBase -> List Instr -> Bool
+stackSwitchContextOk suffix base body =
+  hasFieldLoad Rax base NativeLayout.fiberMapBaseField body
+    && hasJccTo CondZ (prefixDot ("Lrt_sctx_" ++ suffix ++ "_zero")) body
+    && hasFieldLoad R10 base NativeLayout.fiberLoField body
+    && hasAluRegImm AluAdd R10 Runtime.nativeStackMarginBytes body
+    && hasJmpTo (prefixDot ("Lrt_sctx_" ++ suffix ++ "_set")) body
+    && hasLabel (prefixDot ("Lrt_sctx_" ++ suffix ++ "_zero")) body
+    && hasLabel (prefixDot ("Lrt_sctx_" ++ suffix ++ "_set")) body
+    && hasRipStore Abi.nativeStackLimitLabel R10 body
+    && hasFieldLoad R11 base NativeLayout.fiberHiField body
+    && hasRipStore Abi.nativeStackTopLabel R11 body
+
+prefixDot : String -> String
+prefixDot s = "." ++ s
+
+fiberSwitchOk : Bool
+fiberSwitchOk =
+  let
+    label = Abi.nativeRtLabel "fiber_switch"
+  in case findFunc label Runtime.nativeRtFuncs of
+       Just f =>
+         Model.frameSizeBytes f.nfFrame == 0
+           && startsWithPushes [Rbp, Rbx, R12, R13, R14, R15] f.nfBody
+           && hasFieldStoreReg PRdi NativeLayout.fiberSpField Rsp f.nfBody
+           && hasFieldStoreImm PRdi NativeLayout.fiberStateField Gc.fiberStateSuspended f.nfBody
+           && hasFieldStoreImm PRsi NativeLayout.fiberStateField Gc.fiberStateRunning f.nfBody
+           && stackSwitchContextOk "sw" PRsi f.nfBody
+           && hasRipStore Gc.fiberCurLabel Rsi f.nfBody
+           && hasFieldLoad Rsp PRsi NativeLayout.fiberSpField f.nfBody
+           && endsWithPopsRet [R15, R14, R13, R12, Rbx, Rbp] f.nfBody
+       Nothing => False
+
+fiberSwitchTailOk : Bool
+fiberSwitchTailOk =
+  let
+    label = Abi.nativeRtLabel "fiber_switch_tail"
+  in case findFunc label Runtime.nativeRtFuncs of
+       Just f =>
+         Model.frameSizeBytes f.nfFrame == 0
+           && hasFieldStoreImm PRdi NativeLayout.fiberStateField Gc.fiberStateSuspended f.nfBody
+           && hasFieldStoreImm PRsi NativeLayout.fiberStateField Gc.fiberStateRunning f.nfBody
+           && stackSwitchContextOk "swt" PRsi f.nfBody
+           && hasRipStore Gc.fiberCurLabel Rsi f.nfBody
+           && hasFieldLoad Rsp PRsi NativeLayout.fiberSpField f.nfBody
+           && endsWithPopsRet [R15, R14, R13, R12, Rbx, Rbp] f.nfBody
+       Nothing => False
+
+switchToHandlerOk : Bool
+switchToHandlerOk =
+  let
+    label = Abi.nativeRtLabel "switch_to_handler"
+  in case findFunc label Runtime.nativeRtFuncs of
+       Just f =>
+         Model.frameSizeBytes f.nfFrame == 0
+           && case f.nfBody of
+                (IOp (IMov (OpReg Rax) (OpRip dsym))) :: rest =>
+                  Model.dataSymText dsym == Gc.fiberCurLabel
+                    && startsWithPushes [Rbp, Rbx, R12, R13, R14, R15] rest
+                    && hasFieldStoreReg PRax NativeLayout.fiberSpField Rsp f.nfBody
+                    && hasFieldStoreImm PRax NativeLayout.fiberStateField Gc.fiberStateSuspended f.nfBody
+                    && endsWithJmpFn (Abi.nativeRtSym "restore_handler_loop") f.nfBody
+                _ => False
+       Nothing => False
+
+restoreHandlerLoopOk : Bool
+restoreHandlerLoopOk =
+  let
+    label = Abi.nativeRtLabel "restore_handler_loop"
+  in case findFunc label Runtime.nativeRtFuncs of
+       Just f =>
+         Model.frameSizeBytes f.nfFrame == 0
+           && hasFieldLoad Rcx PRdi NativeLayout.handlerLoopSpField f.nfBody
+           && allOk (rangeGo 0 7) (\i => wordCopyOk i f.nfBody)
+           && hasFieldStoreReg PRdx NativeLayout.fiberSpField Rcx f.nfBody
+           && hasFieldStoreReg PRdx NativeLayout.fiberShadowTopField Rax f.nfBody
+           && hasFieldStoreReg PRdx NativeLayout.fiberRegionTopField R11 f.nfBody
+           && hasFieldStoreImm PRdx NativeLayout.fiberStateField Gc.fiberStateRunning f.nfBody
+           && hasRipStore Gc.fiberCurLabel Rdx f.nfBody
+           && stackSwitchContextOk "rhl" PRdx f.nfBody
+           && endsWithPopsRet [R15, R14, R13, R12, Rbx, Rbp] f.nfBody
+       Nothing => False
+
+wordCopyOk : Int -> List Instr -> Bool
+wordCopyOk i body =
+  hasFieldLoad Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt i)) body
+    && hasAt
+         (\ins => case ins of
+            IOp (IMovMem (OpMem (PtrRef PRcx field)) (RegImmReg Rdx)) =>
+              NativeLayout.fieldOffsetOf field == 8 * i
+            _ => False)
+         body
+
+-- ---------------------------------------------------------------
+-- stack_grow
+-- ---------------------------------------------------------------
+stackSaveCases : List (Int, Reg)
+stackSaveCases =
+  [
+    (0, Rax),
+    (8, Rbx),
+    (16, Rcx),
+    (24, Rdx),
+    (32, Rsi),
+    (40, Rdi),
+    (48, Rbp),
+    (56, R8),
+    (64, R9),
+    (72, R10),
+    (80, R12),
+    (88, R13),
+    (96, R14),
+    (104, R15),
+    (112, Rsp)
+  ]
+
+stackGrowSavesOk : List Instr -> Bool
+stackGrowSavesOk body =
+  case body of
+    (IOp (IMovMem (OpRip d1) (RegImmReg R11))) ::
+    (IOp (ILeaData R11 d2)) :: rest =>
+      Model.sameDataSym d1 (Abi.nativeExactDataSym "rt_stack_save_r11")
+        && Model.sameDataSym d2 (Abi.nativeExactDataSym "rt_stack_save")
+        && matchSaveSeq stackSaveCases rest
+    _ => False
+
+matchSaveSeq : List (Int, Reg) -> List Instr -> Bool
+matchSaveSeq [] _ = True
+matchSaveSeq ((off, r) :: rest) instrs =
+  case instrs of
+    (IOp (IMovMem (OpMem (PtrRef PR11 field)) (RegImmReg x))) :: more =>
+      NativeLayout.fieldOffsetOf field == off && Abi.sameReg x r && matchSaveSeq rest more
+    _ => False
+
+beforeLabel : String -> List Instr -> List Instr
+beforeLabel _ [] = []
+beforeLabel s (i :: rest) =
+  case i of
+    IOp (ILabel l) => if Symbol.labelString l == s then [] else i :: beforeLabel s rest
+    _ => i :: beforeLabel s rest
+
+stackGrowRestoreOk : List Instr -> Bool
+stackGrowRestoreOk body =
+  case revList (beforeLabel ".Lrt_sg_overflow" body) of
+    (IOp IRet) :: (IOp (IMov (OpReg R11) (OpRip dsym))) :: rest =>
+      Model.sameDataSym dsym (Abi.nativeExactDataSym "rt_stack_save_r11")
+        && matchRestoreSeq (revList stackSaveCases) rest
+    _ => False
+
+matchRestoreSeq : List (Int, Reg) -> List Instr -> Bool
+matchRestoreSeq [] _ = True
+matchRestoreSeq ((off, r) :: rest) instrs =
+  case instrs of
+    (IOp (IMov (OpReg x) (OpMem (PtrRef PR11 field)))) :: more =>
+      NativeLayout.fieldOffsetOf field == off && Abi.sameReg x r && matchRestoreSeq rest more
+    _ => False
+
+stackConstantsOk : Bool
+stackConstantsOk =
+  Runtime.nativeStackMaxBytes == 134217728
+    && aligned4096 Runtime.nativeStackMaxBytes
+    && Runtime.nativeStackMarginBytes == 65536
+    && Runtime.nativeStackDefaultMb == 1
+    && Abi.nativeStackGrowTarget == Abi.nativeRtLabel "stack_grow"
+    && Abi.nativeStackLimitLabel == "rt_stack_limit"
+    && Abi.nativeStackTopLabel == "rt_stack_top"
+
+stackGrowOk : Bool
+stackGrowOk =
+  let
+    label = Abi.nativeStackGrowTarget
+  in case findFunc label Runtime.nativeRtFuncs of
+       Just f =>
+         Model.frameSizeBytes f.nfFrame == 0
+           && stackGrowSavesOk f.nfBody
+           && stackGrowRestoreOk f.nfBody
+           && hasAluRegImm AluAdd Rax Runtime.nativeStackMarginBytes f.nfBody
+           && hasAluRegImm AluAdd R11 Runtime.nativeStackMarginBytes f.nfBody
+           && hasCmpRegImm R15 Runtime.nativeStackMaxBytes f.nfBody
+           && hasJccTo CondA ".Lrt_sg_overflow" f.nfBody
+           && hasLabel ".Lrt_sg_need_loop" f.nfBody
+           && hasLabel ".Lrt_sg_need_done" f.nfBody
+           && hasAluRegImm AluShl R15 1 f.nfBody
+           && hasAluRegImm AluAdd R15 4095 f.nfBody
+           && hasAluRegImm AluAnd R15 (0 - 4096) f.nfBody
+           && hasImmMove Rsi 4096 f.nfBody
+           && hasDataRef Gc.fiberCurLabel f.nfBody
+           && hasDataRef Gc.fiberMainLabel f.nfBody
+           && hasFieldLoad R14 PRcx NativeLayout.fiberHiField f.nfBody
+           && hasFieldLoad R13 PRcx NativeLayout.fiberLoField f.nfBody
+           && hasFieldLoad Rbx PRcx NativeLayout.fiberMapBaseField f.nfBody
+           && hasFieldLoad R12 PRcx NativeLayout.fiberMapBytesField f.nfBody
+           && hasFieldLoad Rdx PRcx NativeLayout.fiberSpField f.nfBody
+           && hasFieldStoreReg PRcx NativeLayout.fiberMapBaseField R8 f.nfBody
+           && hasFieldStoreReg PRcx NativeLayout.fiberLoField R9 f.nfBody
+           && hasFieldStoreReg PRcx NativeLayout.fiberHiField R10 f.nfBody
+           && hasFieldStoreReg PRcx NativeLayout.fiberMapBytesField R11 f.nfBody
+           && hasFieldStoreReg PRcx NativeLayout.fiberSpField Rdx f.nfBody
+           && hasRipStore "rt_stack_grow_delta" R11 f.nfBody
+           && hasRipStore "rt_stack_grow_new_base" Rax f.nfBody
+           && hasRipStore Abi.nativeStackLimitLabel R11 f.nfBody
+           && hasRipStore Abi.nativeStackTopLabel R10 f.nfBody
+           && hasLabel ".Lrt_sg_scan_loop" f.nfBody
+           && hasLabel ".Lrt_sg_cur_loop" f.nfBody
+           && hasLabel ".Lrt_sg_main_loop" f.nfBody
+           && hasLabel ".Lrt_sg_tab_loop" f.nfBody
+           && hasLabel ".Lrt_sg_fibers_loop" f.nfBody
+           && hasLabel ".Lrt_sg_overflow" f.nfBody
+           && hasLabel ".Lrt_sg_oom" f.nfBody
+           && hasDataRef (dataText "stack_overflow") f.nfBody
+           && hasDataRef (dataText "oom") f.nfBody
+           && hasSyscall f.nfBody
+       Nothing => False
+
+-- | @name native-stack-layout
+export case_native_stack_layout : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_stack_layout () =
+  let
+    _ = checkCase "frame-slots" (allOk frameSlotCases frameSlotOk) "nativeFrameBytes 对槽数上取整到 16 的倍数"
+    _ = checkCase "frame-bounds" (allOk (rangeGo 0 41) frameBoundOk) "0..40 槽帧字节数恒 16 对齐且不越界"
+    _ = checkCase "frame-size-bytes" (allOk frameSizeCases frameSizeOk) "frameSizeOfBytes / frameSizeBytes 规范非正数并按 16 字节块对齐"
+    _ = checkCase "stack-pad" (allOk padCases padOk) "nativeStackPadBytes 仅奇数栈实参补 8 字节对齐洞"
+    _ = checkCase "stack-arg-off" (allOk (rangeGo 0 6) argSlotCaseOk) "nativeStackArgSlotOff 从 [rbp+16] 起按 8 字节递增"
+    _ = checkCase "call-args-align" (allOk (rangeGo 0 9) callArgsSimOk) "抽象栈模拟：0..8 个栈实参压栈加对齐洞后 call 前 16 对齐"
+    _ = checkCase "prologue-zero" prologue0Ok "frame=0 的 nativePrologueOf 只有 push rbp / mov rbp,rsp"
+    _ = checkCase "prologue-holes" prologue16Ok "固定 prologue 写帧头 0 并按顺序清未写槽洞"
+    _ = checkCase "prologue-probe" (probeCaseOk 4096 [] && probeCaseOk 4097 [0, 4096] && probeCaseOk 8193 [0, 4096, 8192]) "大于 4 KiB 的帧按页探测，小帧零探测"
+    _ = checkCase "rtfunc-frame" (allOk [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 5001] rtFuncFrameCaseOk) "rtFunc 的帧字节数保持 16 对齐"
+    _ = checkCase "rtfunc-shape" rtFuncShapeOk "rtFunc 生成 prologue、单出口标签与 epilogue"
+    _ = checkCase "rtfunc-large-probe" rtFuncLargeProbeOk "大帧 rtFunc 在 prologue 中插入页探测"
+    _ = checkCase "regs-prologue" (allOk savedCases prologueShapeOk) "Regs.prologueOf 按顺序 push 保存寄存器，奇数补 8 字节对齐洞"
+    _ = checkCase "regs-teardown" (allOk savedCases teardownShapeOk) "Regs.teardownInstrs 先补回对齐洞再逆序 pop"
+    _ = checkCase "regs-epilogue" (allOk savedCases epilogueShapeOk) "Regs.epilogueOf 恢复 rsp / rbp、逆序恢复保存寄存器并 ret"
+    _ = checkCase "sim-frame-align" (frameSimAllSaved (Abi.nativeFrameBytes 0) && frameSimAllSaved (Abi.nativeFrameBytes 3) && frameSimAllSaved 8192) "抽象栈模拟：各保存寄存器组合在 ICall / ret 处保持 16 字节对齐"
+    _ = checkCase "fiber-switch" fiberSwitchOk "fiber_switch 保存顺序、fiber 字段偏移、上下文同步与恢复逆序"
+    _ = checkCase "fiber-switch-tail" fiberSwitchTailOk "fiber_switch_tail 只恢复目标上下文与上下文同步"
+    _ = checkCase "switch-to-handler" switchToHandlerOk "switch_to_handler 保存当前 fiber 后尾跳 restore_handler_loop"
+    _ = checkCase "restore-handler-loop" restoreHandlerLoopOk "restore_handler_loop 写回 7 个 loop 快照字并同步 fiber/栈上限"
+    _ = checkCase "stack-constants" stackConstantsOk "栈上限 / 余量 / 默认容量与栈标签常量一致"
+    _ = checkCase "stack-grow" stackGrowOk "stack_grow 保存恢复顺序、翻倍增长、页对齐、上限/溢出路径与 fiber 字段修复"
+  in MkUnit

@@ -422,7 +422,7 @@ prologueOf saved =
   append (map (\r => IOp (IPush r)) saved) (if odd (length saved) then [(IOp (IBinReg AluSub Rsp (OpImm 8)))] else [])
 
 -- | epilogue / 尾调用的恢复序列（`pop rbp` 之后执行）。
-teardownInstrs : List Reg -> List Instr
+export teardownInstrs : List Reg -> List Instr
 teardownInstrs saved =
   append
     (if odd (length saved) then [(IOp (IBinReg AluAdd Rsp (OpImm 8)))] else [])
