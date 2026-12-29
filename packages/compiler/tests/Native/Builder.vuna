@@ -1,0 +1,255 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Abi as Abi
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Layout as NativeLayout
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Render as Render
+import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
+import Compiler.Target.Native.Verify as Verify
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+renderWith : List Model.Instr -> String
+renderWith body =
+  let
+    lines = Render.renderFunc (Model.NativeFunc (Symbol.exactCodeSym "probe") Model.frameSizeZero body ["probe"])
+  in join "\n" lines
+
+renderFuncText : Model.NativeFunc -> String
+renderFuncText f = join "\n" (Render.renderFunc f)
+
+findFunc : String -> List Model.NativeFunc -> Maybe Model.NativeFunc
+findFunc _ [] = Nothing
+findFunc label (f :: rest) = if Model.codeSymText f.nfLabel == label then Just f else findFunc label rest
+
+runtimeFunc : String -> Maybe Model.NativeFunc
+runtimeFunc name = findFunc (Model.codeSymText (Abi.nativeRtSym name)) Runtime.nativeRtFuncs
+
+runtimeMatches : String -> Model.NativeFunc -> Bool
+runtimeMatches name old =
+  case runtimeFunc name of
+    Nothing => False
+    Just f => renderFuncText f == renderFuncText old
+
+runtimeVerifyOk : String -> Bool
+runtimeVerifyOk name =
+  case runtimeFunc name of
+    Nothing => False
+    Just f => length (Verify.verifyFunc f) == 0
+
+checkIsTrue : Builder.Check -> Bool
+checkIsTrue Builder.CheckTrue = True
+checkIsTrue Builder.CheckFalse = False
+
+sameRendered : List Model.Instr -> List Model.Instr -> Bool
+sameRendered got want = renderWith got == renderWith want
+
+-- 状态类型级断言：显式写出结束状态，锁定转移公式。
+stateMovImm : Builder.Plan Builder.initialEnv (Builder.setReg Model.Rax Builder.KInt Builder.initialEnv) Unit
+stateMovImm = Builder.movImm Builder.beginPlan Model.Rax 7
+
+stateAssumeStoreSlot :
+  Builder.Plan
+    Builder.initialEnv
+    (Builder.setSlotKind
+      (Model.escapeSlot Symbol.EscapeTest 0)
+      Builder.KInt
+      (Builder.setReg Model.Rax Builder.KInt
+        (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv)))
+    Unit
+stateAssumeStoreSlot =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+    p1 = Builder.movReg p0 Model.Rax Model.Rdi Builder.isOk
+  in Builder.storeSlot p1 (Model.escapeSlot Symbol.EscapeTest 0) (Model.RegImmReg Model.Rax) Builder.isOk
+
+stateCall :
+  Builder.Plan
+    Builder.initialEnv
+    (Builder.applyCall
+      (Builder.leafCalleeMeta (Just Builder.KInt))
+      (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))
+    Unit
+stateCall =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+  in Builder.call p0 (Symbol.exactCodeSym "rt_target") (Builder.leafCalleeMeta (Just Builder.KInt)) Builder.isOk
+
+probeEnv : Builder.Env
+probeEnv =
+  Builder.setReg Model.Rdx Builder.KInt
+    (Builder.setFlagsState Builder.FlagsValid
+      (Builder.setReg Model.Rcx Builder.KInt
+        (Builder.setSlotKind (Model.escapeSlot Symbol.EscapeTest 0) Builder.KInt
+          (Builder.setReg Model.Rax Builder.KInt
+            (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv)))))
+
+-- 可变槽 + 结果寄存器移动 + 本地分支的完整顺序序列（Verify 通过）。
+probePlan : Builder.Plan Builder.initialEnv probeEnv Unit
+probePlan =
+  Builder.seq Builder.beginPlan (\s =>
+    let
+      p0 = Builder.assumeReg s Model.Rdi Builder.KInt
+      p1 = Builder.movImm p0 Model.Rax 7
+      p2 = Builder.storeSlot p1 (Model.escapeSlot Symbol.EscapeTest 0) (Model.RegImmReg Model.Rax) Builder.isOk
+      p3 = Builder.loadSlot p2 Model.Rcx (Model.escapeSlot Symbol.EscapeTest 0) Builder.isOk
+      p4 = Builder.cmpRegs p3 Model.Rcx Model.Rax Builder.isOk
+      p5 = Builder.jcc p4 Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Ldone") Builder.isOk
+      p6 = Builder.movReg p5 Model.Rdx Model.Rcx Builder.isOk
+      p7 = Builder.labelAt p6 (Symbol.escapeLabel Symbol.EscapeTest ".Ldone")
+    in p7)
+
+-- | @name native-builder-sequences
+export case_native_builder_sequences : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_builder_sequences () =
+  let
+    movSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.movReg p0 Model.Rax Model.Rdi Builder.isOk
+        in p1)
+    movWant : List Model.Instr
+    movWant = [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))]
+    bitNotSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.movReg p0 Model.Rax Model.Rdi Builder.isOk
+          p2 = Builder.aluRaxImm p1 Model.AluXor (0 - 1) Builder.isOk
+        in p2)
+    bitNotWant : List Model.Instr
+    bitNotWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+        Model.IOp (Model.IBin Model.AluXor (Model.OpImm (0 - 1)))
+      ]
+    stackSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.pushReg p0 Model.Rdi Builder.isOk
+          p2 = Builder.popReg p1 Model.Rcx Builder.isOk
+        in p2)
+    stackWant : List Model.Instr
+    stackWant = [Model.IOp (Model.IPush Model.Rdi), Model.IOp (Model.IPop Model.Rcx)]
+    slotSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.movReg p0 Model.Rax Model.Rdi Builder.isOk
+          p2 = Builder.storeSlot p1 (Model.escapeSlot Symbol.EscapeTest 0) (Model.RegImmReg Model.Rax) Builder.isOk
+          p3 = Builder.loadSlot p2 Model.Rcx (Model.escapeSlot Symbol.EscapeTest 0) Builder.isOk
+        in p3)
+    slotWant : List Model.Instr
+    slotWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+        Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)) (Model.RegImmReg Model.Rax)),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)))
+      ]
+    ptrSeq =
+      Builder.erase
+        (Builder.loadPtrInt
+          (Builder.assumeReg Builder.beginPlan Model.Rdi (Builder.KPtr Builder.PtrLayoutString))
+          Model.Rax
+          Model.PRdi
+          NativeLayout.strLengthField
+          Builder.isOk)
+    ptrWant : List Model.Instr
+    ptrWant = [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))]
+    callSeq =
+      Builder.erase
+        (let
+          p0 = Builder.movImm Builder.beginPlan Model.Rax 1
+          p1 = Builder.call p0 (Symbol.exactCodeSym "rt_target") (Builder.leafCalleeMeta (Just Builder.KInt)) Builder.isOk
+          p2 = Builder.movReg p1 Model.Rcx Model.Rax Builder.isOk
+        in p2)
+    callWant : List Model.Instr
+    callWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1)),
+        Model.ICall (Symbol.exactCodeSym "rt_target"),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))
+      ]
+    uncheckedSeq =
+      Builder.erase (Builder.emitUnchecked Builder.beginPlan (Model.IOp Model.IRet))
+    uncheckedWant : List Model.Instr
+    uncheckedWant = [Model.IOp Model.IRet]
+    probeFn = Abi.rtFunc "builder_probe" 0 (Builder.erase probePlan)
+    verifyErrs = Verify.verifyFunc probeFn
+    _ = checkCase "mov-reg" (sameRendered movSeq movWant) "builder movReg erases to exact Instr"
+    _ = checkCase "bit-not" (sameRendered bitNotSeq bitNotWant) "builder movReg + aluRaxImm erases to exact Instr"
+    _ = checkCase "stack" (sameRendered stackSeq stackWant) "builder pushReg/popReg erases to exact Instr"
+    _ = checkCase "slots" (sameRendered slotSeq slotWant) "builder storeSlot/loadSlot erases to exact Instr"
+    _ = checkCase "ptr-load" (sameRendered ptrSeq ptrWant) "builder loadPtrInt erases to exact Instr"
+    _ = checkCase "call" (sameRendered callSeq callWant) "builder call erases to exact Instr"
+    _ = checkCase "unchecked" (sameRendered uncheckedSeq uncheckedWant) "emitUnchecked emits raw Instr"
+    _ = checkCase "verify" (length verifyErrs == 0) "builder-produced function passes Verify"
+  in MkUnit
+
+-- | @name native-builder-state
+export case_native_builder_state : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_builder_state () =
+  let
+    initEnv = Builder.initialEnv
+    movEnv = Builder.setReg Model.Rax Builder.KInt initEnv
+    flagEnv = Builder.setFlagsState Builder.FlagsValid initEnv
+    pushed = Builder.pushStack Builder.KInt (Builder.stackOf initEnv)
+    popped = Builder.popStack pushed
+    callBase =
+      Builder.setReg Model.Rdx Builder.KInt
+        (Builder.setReg Model.Rbx Builder.KInt
+          (Builder.setReg Model.Rdi Builder.KInt
+            (Builder.setReg Model.Rax Builder.KInt initEnv)))
+    callEnv = Builder.applyCall (Builder.leafCalleeMeta (Just Builder.KInt)) callBase
+    noResultEnv = Builder.applyCall (Builder.leafCalleeMeta Nothing) callBase
+    customEnv = Builder.applyCall (Builder.customCalleeMeta False False (Just Builder.KBool) [Model.Rax, Model.Rcx]) callBase
+    havoc = Builder.havocEnv callBase
+    metaAlloc = Builder.allocCalleeMeta (Just Builder.KInt)
+    metaLeaf = Builder.leafCalleeMeta Nothing
+  in
+    let
+      _ = checkCase "reg-kind" (Builder.regKindOf Model.Rax movEnv == Builder.KInt) "setReg updates register kind"
+      _ = checkCase "reg-uninit" (Builder.regKindOf Model.Rcx initEnv == Builder.KUninit) "untouched register is Uninit"
+      _ = checkCase "readable" (checkIsTrue (Builder.isReadable Builder.KInt) && not (checkIsTrue (Builder.isReadable Builder.KUninit)) && not (checkIsTrue (Builder.isReadable Builder.KClobbered))) "isReadable rejects Uninit/Clobbered"
+      _ = checkCase "flags" (checkIsTrue (Builder.flagsAreValid (Builder.flagsOf flagEnv)) && not (checkIsTrue (Builder.flagsAreValid (Builder.flagsOf initEnv)))) "flags valid bit transition"
+      _ = checkCase "push-align" (not (checkIsTrue (Builder.stackAligned16 pushed)) && checkIsTrue (Builder.stackHasDepth pushed) && checkIsTrue (Builder.stackAligned16 popped)) "push toggles alignment and depth; pop restores"
+      _ = checkCase "stack-kind" (Builder.stackTopKind pushed == Builder.KInt && Builder.stackTopKind popped == Builder.KUninit) "push saves value kind, pop consumes it"
+      _ = checkCase "call-clobber" (Builder.regKindOf Model.Rdx callEnv == Builder.KClobbered && Builder.regKindOf Model.Rdi callEnv == Builder.KClobbered) "call clobbers caller-saved registers"
+      _ = checkCase "call-result" (Builder.regKindOf Model.Rax callEnv == Builder.KInt) "call result kind overrides Rax"
+      _ = checkCase "call-no-result" (Builder.regKindOf Model.Rax noResultEnv == Builder.KClobbered) "call without result leaves Rax clobbered"
+      _ = checkCase "call-callee-saved" (Builder.regKindOf Model.Rbx callEnv == Builder.KInt && Builder.regKindOf Model.R12 callEnv == Builder.KUninit) "call preserves callee-saved kinds"
+      _ = checkCase "call-flags" (not (checkIsTrue (Builder.flagsAreValid (Builder.flagsOf callEnv)))) "call invalidates flags"
+      _ = checkCase "call-custom" (Builder.regKindOf Model.Rax customEnv == Builder.KBool && Builder.regKindOf Model.Rcx customEnv == Builder.KClobbered && Builder.regKindOf Model.Rdx customEnv == Builder.KInt) "custom clobber list only clobbers listed registers"
+      _ = checkCase "havoc" (Builder.regKindOf Model.Rax havoc == Builder.KClobbered && not (checkIsTrue (Builder.stackAligned16 (Builder.stackOf havoc))) && Builder.slotsOf havoc == ([] : List (Nat, Builder.ValKind))) "emitUnchecked havoc is conservative"
+      _ = checkCase "meta-alloc" (Builder.calleeMayAlloc metaAlloc && Builder.calleeMaySlow metaAlloc) "alloc callee metadata records mayAlloc/maySlow"
+      _ = checkCase "meta-leaf" (not (Builder.calleeMayAlloc metaLeaf) && not (Builder.calleeMaySlow metaLeaf)) "leaf callee metadata has no alloc/slow"
+      _ = checkCase "slot-set" (Builder.slotKindOf (Model.escapeSlot Symbol.EscapeTest 2) (Builder.setSlotKind (Model.escapeSlot Symbol.EscapeTest 2) Builder.KBool initEnv) == Builder.KBool) "slot kind update"
+      _ = checkCase "slot-default" (Builder.slotKindOf (Model.escapeSlot Symbol.EscapeTest 3) initEnv == Builder.KUninit) "untouched slot is Uninit"
+      _ = checkCase "typed-plans" (length (Builder.erase stateMovImm) == 1 && length (Builder.erase stateAssumeStoreSlot) == 2 && length (Builder.erase stateCall) == 1) "type-indexed plan signatures lock final Env"
+    in MkUnit
+
+-- | @name native-builder-migration
+export case_native_builder_migration : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_builder_migration () =
+  let
+    oldBitNot : Model.NativeFunc
+    oldBitNot = Abi.rtFunc "bit_not" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)), Model.IOp (Model.IBin Model.AluXor (Model.OpImm (0 - 1)))]
+    oldNatToInt : Model.NativeFunc
+    oldNatToInt = Abi.rtFunc "nat_to_int" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))]
+    oldStrLength : Model.NativeFunc
+    oldStrLength = Abi.rtFunc "str_length" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))]
+    _ = checkCase "bit-not-eq" (runtimeMatches "bit_not" oldBitNot) "migrated bit_not keeps identical rendered Instr"
+    _ = checkCase "nat-to-int-eq" (runtimeMatches "nat_to_int" oldNatToInt) "migrated nat_to_int keeps identical rendered Instr"
+    _ = checkCase "str-length-eq" (runtimeMatches "str_length" oldStrLength) "migrated str_length keeps identical rendered Instr"
+    _ = checkCase "bit-not-verify" (runtimeVerifyOk "bit_not") "migrated bit_not passes Verify"
+    _ = checkCase "nat-to-int-verify" (runtimeVerifyOk "nat_to_int") "migrated nat_to_int passes Verify"
+    _ = checkCase "str-length-verify" (runtimeVerifyOk "str_length") "migrated str_length passes Verify"
+  in MkUnit

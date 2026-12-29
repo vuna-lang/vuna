@@ -19,6 +19,7 @@ import Base
 import Compiler.Ir.Sym
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Builder as Builder
 import Compiler.Target.Native.Gc
 import qualified Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.LogRuntime
@@ -370,7 +371,12 @@ intCompareFor pred =
 
 -- | 位运算：64-bit 二进制补码；逐位指令，无需归一化。
 bitNotFn : NativeFunc
-bitNotFn = rtFunc "bit_not" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBin AluXor (OpImm (0 - 1))))]
+bitNotFn =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+    p1 = Builder.movReg p0 Rax Rdi Builder.isOk
+    p2 = Builder.aluRaxImm p1 AluXor (0 - 1) Builder.isOk
+  in rtFunc "bit_not" 0 (Builder.erase p2)
 
 -- | `bitShl`：计数 `n < 0 || n >= 64` → 0；否则 `a lsl n`。
 bitShlFn : NativeFunc
@@ -390,7 +396,11 @@ bitShrFn =
 
 -- | 把 rdi 当作 Nat 返回（恒等）。
 natToIntFn : NativeFunc
-natToIntFn = rtFunc "nat_to_int" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi)))]
+natToIntFn =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+    p1 = Builder.movReg p0 Rax Rdi Builder.isOk
+  in rtFunc "nat_to_int" 0 (Builder.erase p1)
 
 -- ---------------------------------------------------------------
 -- Int 运算
@@ -557,7 +567,11 @@ strAllocFn =
 
 -- | `rdi` = 字符串 -> rax = 字节数。
 strLengthFn : NativeFunc
-strLengthFn = rtFunc "str_length" 0 [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.strLengthField))))]
+strLengthFn =
+  let
+    p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+    p1 = Builder.loadPtrInt p0 Rax PRdi NativeLayout.strLengthField Builder.isOk
+  in rtFunc "str_length" 0 (Builder.erase p1)
 
 -- | `++`：rdi/rsi = 两个字符串 -> rax = 新字符串。
 strConcatFn : NativeFunc
