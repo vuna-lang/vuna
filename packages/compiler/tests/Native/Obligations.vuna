@@ -3,6 +3,7 @@ import Base.Data.List
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Obligation as Obligation
 import Compiler.Target.Native.Runtime as Runtime
@@ -334,6 +335,15 @@ allRuntimeGapsOk : List Obligation.FuncObligation -> Bool
 allRuntimeGapsOk [] = True
 allRuntimeGapsOk (fo :: rest) = runtimeGapOk fo && allRuntimeGapsOk rest
 
+scopeEscapeOk : Obligation.ScopeEscape -> Bool
+scopeEscapeOk e =
+  e.seMarker == Obligation.ScopeOwnedScope
+    && (e.seFunc == Abi.nativeRtLabel "fiber_free" || e.seFunc == Abi.nativeRtLabel "d_handle_inline")
+
+allScopeEscapesOk : List Obligation.ScopeEscape -> Bool
+allScopeEscapesOk [] = True
+allScopeEscapesOk (e :: rest) = scopeEscapeOk e && allScopeEscapesOk rest
+
 -- | @name native-obligations-runtime
 export case_native_obligations_runtime : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 case_native_obligations_runtime () =
@@ -341,7 +351,10 @@ case_native_obligations_runtime () =
     runtimeReport = Obligation.checkFuncs Runtime.nativeRtFuncs
     runtimeDiags = runtimeReport.orDiags
     runtimeEscapes = runtimeReport.orEscapes
+    scopeEscapes = runtimeReport.orScopeEscapes
     _ = checkCase "runtime-escapes-count" (length runtimeEscapes == countEscapes Runtime.nativeRtFuncs) "every FnLeaf/FnSyscall runtime function is listed as escape"
     _ = checkCase "runtime-escapes-kinds" (allEscapeKindsOk runtimeEscapes) "runtime escapes only use FnLeaf/FnSyscall"
+    _ = checkCase "runtime-scope-escapes-count" (length scopeEscapes == 2) "runtime whole-chain scope releases are listed as explicit scope escapes"
+    _ = checkCase "runtime-scope-escapes-shape" (allScopeEscapesOk scopeEscapes) "only registered runtime scope release calls are escaped"
     _ = checkCase "runtime-known-gaps" (length runtimeDiags == length knownRuntimeGaps && allRuntimeGapsOk runtimeDiags) "only registered runtime non-returning tail-transfer gaps remain"
   in MkUnit

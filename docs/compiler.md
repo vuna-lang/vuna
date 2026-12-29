@@ -67,7 +67,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   恢复后再写、无保存却恢复、提前 `ret`），并对 `st_region_enter/leave`、
   `owned_scope_enter/leave`、`cleanup_push/pop` 调用做作用域配对检查；诊断是闭合枚举
   `ObligationKind`。`FnLeaf` / `FnSyscall` 作为显式逃逸口在 `ObligationReport.orEscapes`
-  单独列出（不静默豁免），运行时模板当前 4 条非返回尾转移缺口按 `TODO.md` 登记。
+  单独列出（不静默豁免），运行时模板里整链释放调用方作用域的调用（当前为
+  `owned_scope_leave`）按函数与标记登记在 `ScopeEscape` / `orScopeEscapes`；运行时模板当前
+  4 条非返回尾转移缺口按 `TODO.md` 登记。
   `Native.ScopeToken` 以构造子不导出的 `linear record` + `Region` 作用域封装帧 / 保存恢复 /
   作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token 恰好消费一次，保存恢复顺序与
   作用域标记语义由同一 `Obligation` 检查器在产出指令上检查（不另造持久 IR 或第二套机制）。
@@ -105,6 +107,12 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler
   直接报编译期错误，不存在其他执行路径。效应续延是一次性的：二次 resume 是错误，
   当前不支持多射续延。
+- 运行时 drop / 释放协议把 handler abort / done、一次性续延消费 / 废弃、fiber 切换与释放
+  写成显式 hook：`fiber_free` 在清槽前排空 cleanup、释放 owned scope 链并复位 region；
+  inline handler 在 handler 帧保存 owned scope 边界，abort 分支回退 cleanup 到边界并释放该层
+  owned scope（done / answer 路径不重复释放）；后台 handler 的 comp fiber 由 `fiber_free`
+  回收。`Native.DropProtocol` 按 site 静态检查 hook 的存在、唯一与目标；运行时 `.bss` 计数
+  在 `gcstart` / `gcend` 行尾追加 `dropclean=` / `dropowned=` / `droprelease=` 供观测。
 
 ## 作用域、分配规划与运行时
 
@@ -189,7 +197,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   未覆盖逃逸仍为显式回退。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
   行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=` 单 fiber 高水位（跨
   fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数、`rcopy=` / `rcopyb=`
-  提升复制累计次数 / 负载字节），由 `bench/run.sh --obs` 汇总成 `native.region`；统计只在
+  提升复制累计次数 / 负载字节；同一行尾还有 drop 观测 `dropclean=` / `dropowned=` /
+  `droprelease=`），由 `bench/run.sh --obs` 汇总成 `native.region`；统计只在
   运行时 `.bss` 计数器上累加，不参与分配决策、不进 codegen，也不计入 GC `live` 或内存预算。
   零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸
   边界为 0、稳态 0 GC 分配 / 0 回收，以及 `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界、

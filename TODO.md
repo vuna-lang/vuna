@@ -41,6 +41,12 @@
   删除显式 `effect st (s : Region)` 声明并删除 `markBaseStDecls` 转换（保留编译器注入的
   Region 参数 label-only st）。（允许版本：`v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、
   `stage0-vuna test packages/compiler` 与自举固定点通过）。
+- `Native.Obligation.runtimeScopeReleaseEscapes` 把运行时模板里的整链释放调用（`fiber_free`
+  的 `owned_scope_leave`、`d_handle_inline` abort 的 `owned_scope_leave`）登记为显式 scope
+  逃逸口，由 `ObligationReport.orScopeEscapes` 单列；这些 helper 释放调用方拥有的链，不在
+  本地打开作用域，因此不参与本地 enter/leave 配对。移除条件：`#1816` 词法 scope 句柄或
+  运行时模板结构化释放工厂接管这些整链释放后删除逃逸口与登记（允许版本：
+  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
 - `Native.Obligation` / `Native.ScopeToken` 尚未接入 `Native.Verify` / `Native.Module`：
   `FnLeaf` / `FnSyscall` 作为显式逃逸口只由 `ObligationReport.orEscapes` 列出；当前
   `Runtime.nativeRtFuncs` 有 4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` /

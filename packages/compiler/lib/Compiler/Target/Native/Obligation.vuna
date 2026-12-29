@@ -13,6 +13,9 @@
 --
 -- `FnLeaf` / `FnSyscall` 不自带上述帧/寄存器约定，作为显式逃逸口由 `ObligationEscape`
 -- 单独列出（不静默豁免，也不在 `checkFunc` 里产生帧/保存恢复诊断）；作用域标记仍受检查。
+-- 运行时模板里整链释放调用方作用域的 `owned_scope_leave` 等调用不是本地 enter 的配对
+-- close，由 `ScopeEscape` 按「函数 + 作用域标记」闭集合登记并单列，未登记的关闭仍报
+-- `OblScopeCloseWithoutOpen`。
 --
 -- 边界：只 import Base、`Native.{Abi,Model}` 与 `Compiler.Common.{NameIndex,IntIndex}`；
 -- 不 import Runtime / Module / Verify，也不写 `List Instr`。
@@ -201,6 +204,23 @@ fnKindText FnSyscall = "FnSyscall"
 export obligationEscapeText : ObligationEscape -> String
 obligationEscapeText e = "${e.oeFunc}:${fnKindText e.oeKind}"
 
+-- | 运行时模板显式整链释放调用方作用域的逃逸口：helper 释放的是调用方拥有的链，
+--   不在本函数内打开作用域，因此不参与本地 enter/leave 配对，在报告里单独列出。
+export record ScopeEscape where
+  seFunc : String
+  seMarker : ScopeMarker
+
+export scopeEscapeText : ScopeEscape -> String
+scopeEscapeText e = "${e.seFunc}:${scopeMarkerTag e.seMarker}"
+
+-- | 允许的运行时整链释放调用（闭合登记；新增入口必须同时补这里与测试）。
+export runtimeScopeReleaseEscapes : List ScopeEscape
+runtimeScopeReleaseEscapes =
+  [
+    ScopeEscape (nativeRtLabel "fiber_free") ScopeOwnedScope,
+    ScopeEscape (nativeRtLabel "d_handle_inline") ScopeOwnedScope
+  ]
+
 -- | 一个函数的诊断集合；无违反的函数不进报告。
 export record FuncObligation where
   foFunc : String
@@ -210,6 +230,7 @@ export record FuncObligation where
 export record ObligationReport where
   orDiags : List FuncObligation
   orEscapes : List ObligationEscape
+  orScopeEscapes : List ScopeEscape
 
 export obligationReportOk : ObligationReport -> Bool
 obligationReportOk r = isEmptyList r.orDiags
@@ -374,20 +395,24 @@ unmatchedScopeClose marker st =
     kind = if elemScope marker st.osClosedScopes then OblScopeDuplicateClose else OblScopeCloseWithoutOpen
   in ({ st | osClosedScopes = marker :: st.osClosedScopes }, [mkDiagScope kind marker])
 
-stepCall : Sym.CodeSym -> OblState -> (OblState, List ObligationDiag)
-stepCall label st =
+stepCall : List ScopeMarker -> Sym.CodeSym -> OblState -> (OblState, List ObligationDiag)
+stepCall allowedReleases label st =
   case scopeCallOf label of
     Nothing => (st, [])
     Just pair =>
       case secondOf pair of
         ScopeOpen => stepScopeOpen (firstOf pair) st
-        ScopeClose => stepScopeClose (firstOf pair) st
+        ScopeClose =>
+          if elemScope (firstOf pair) allowedReleases then
+            (st, [])
+          else
+            stepScopeClose (firstOf pair) st
 
-stepInstr : Bool -> Instr -> OblState -> (OblState, List ObligationDiag)
-stepInstr checkFrame (IOp (IPush r)) st = stepPush checkFrame r st
-stepInstr checkFrame (IOp (IPop r)) st = stepPop checkFrame r st
-stepInstr checkFrame (ICall label) st = stepCall label st
-stepInstr checkFrame i st = if checkFrame then checkWrites i st else (st, [])
+stepInstr : List ScopeMarker -> Bool -> Instr -> OblState -> (OblState, List ObligationDiag)
+stepInstr allowedReleases checkFrame (IOp (IPush r)) st = stepPush checkFrame r st
+stepInstr allowedReleases checkFrame (IOp (IPop r)) st = stepPop checkFrame r st
+stepInstr allowedReleases checkFrame (ICall label) st = stepCall allowedReleases label st
+stepInstr allowedReleases checkFrame i st = if checkFrame then checkWrites i st else (st, [])
 
 -- ---------------------------------------------------------------
 -- 出口检查
@@ -504,23 +529,23 @@ hasRet [] = False
 hasRet ((IOp IRet) :: _) = True
 hasRet (_ :: rest) = hasRet rest
 
-runInstrs : Bool -> List Instr -> OblState -> (OblState, List ObligationDiag)
-runInstrs _ [] st = (st, [])
-runInstrs checkFrame (i :: rest) st =
+runInstrs : List ScopeMarker -> Bool -> List Instr -> OblState -> (OblState, List ObligationDiag)
+runInstrs _ _ [] st = (st, [])
+runInstrs allowedReleases checkFrame (i :: rest) st =
   let
-    p = stepInstr checkFrame i st
-    q = runInstrs checkFrame rest (firstOf p)
+    p = stepInstr allowedReleases checkFrame i st
+    q = runInstrs allowedReleases checkFrame rest (firstOf p)
   in (firstOf q, append (secondOf p) (secondOf q))
 
 record BlockResult where
   brDiags : List ObligationDiag
   brSuccs : List (Int, OblState)
 
-processBlock : Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
-processBlock i instrs labels tableTargets blockCount checkFrame st =
+processBlock : List ScopeMarker -> Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
+processBlock allowedReleases i instrs labels tableTargets blockCount checkFrame st =
   let
     initPart = initInstrs instrs
-    p = runInstrs checkFrame initPart st
+    p = runInstrs allowedReleases checkFrame initPart st
     st1 = firstOf p
     d0 = secondOf p
   in case lastOf instrs of
@@ -534,7 +559,7 @@ processBlock i instrs labels tableTargets blockCount checkFrame st =
            handleTerm i last labels tableTargets blockCount checkFrame st1 d0
          else
            let
-             q = stepInstr checkFrame last st1
+             q = stepInstr allowedReleases checkFrame last st1
              st2 = firstOf q
              d1 = append d0 (secondOf q)
              succs : List (Int, OblState)
@@ -574,17 +599,17 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
     _ =>
       BlockResult d0 []
 
-runBlocks : List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
-runBlocks blocks labels tableTargets blockCount checkFrame =
+runBlocks : List ScopeMarker -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
+runBlocks allowedReleases blocks labels tableTargets blockCount checkFrame =
   if blockCount == 0 then
     []
   else
     let
       stored0 = IntIndex.insert 0 (Just initialOblState) IntIndex.empty
-    in runBlocksGo (blockCount + 1) blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
+    in runBlocksGo (blockCount + 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
 
-runBlocksGo : Int -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
-runBlocksGo fuel blocks labels tableTargets blockCount checkFrame stored queue acc =
+runBlocksGo : Int -> List ScopeMarker -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
+runBlocksGo fuel allowedReleases blocks labels tableTargets blockCount checkFrame stored queue acc =
   if fuel <= 0 then
     reverse acc
   else
@@ -592,15 +617,15 @@ runBlocksGo fuel blocks labels tableTargets blockCount checkFrame stored queue a
       [] => reverse acc
       (i, st) :: rest =>
         case atIdx i blocks of
-          Nothing => runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored rest acc
+          Nothing => runBlocksGo (fuel - 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored rest acc
           Just b =>
             let
-              res = processBlock i (blkInstrs b) labels tableTargets blockCount checkFrame st
+              res = processBlock allowedReleases i (blkInstrs b) labels tableTargets blockCount checkFrame st
               enq = enqueueSuccs res.brSuccs stored rest
               stored1 = enq.erStored
               queue1 = enq.erQueue
               newDiags = append res.brDiags enq.erDiags
-            in runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
+            in runBlocksGo (fuel - 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
 
 record EnqueueResult where
   erStored : IntIndex.IntIndex (Maybe OblState)
@@ -628,8 +653,36 @@ enqueueSuccs ((j, st) :: rest) stored queue =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
+-- | 某个函数登记过的整链作用域释放逃逸口。
+scopeEscapeMatchesFunc : String -> ScopeEscape -> Bool
+scopeEscapeMatchesFunc label e = e.seFunc == label
+
+scopeEscapeMatchesMarker : ScopeMarker -> ScopeEscape -> Bool
+scopeEscapeMatchesMarker marker e = e.seMarker == marker
+
+scopeEscapesAllowedFor : NativeFunc -> List ScopeEscape
+scopeEscapesAllowedFor f =
+  let
+    label = Sym.codeSymText f.nfLabel
+  in filter (scopeEscapeMatchesFunc label) runtimeScopeReleaseEscapes
+
+scopeEscapeHit : List ScopeEscape -> Instr -> List ScopeEscape
+scopeEscapeHit allowed instr =
+  case instr of
+    ICall label =>
+      case scopeCallOf label of
+        Just (marker, ScopeClose) =>
+          filter (scopeEscapeMatchesMarker marker) allowed
+        _ => []
+    _ => []
+
+-- | 函数体实际出现且已登记的整链作用域释放调用（按出现顺序，保留重复以暴露多份登记）。
+export scopeEscapesOf : NativeFunc -> List ScopeEscape
+scopeEscapesOf f = concatMap (scopeEscapeHit (scopeEscapesAllowedFor f)) f.nfBody
+
 -- | 一个函数的义务诊断（空 = 通过）。`FnLeaf` / `FnSyscall` 只检查作用域标记口径，
---   不产生帧/保存恢复诊断；它们的显式逃逸口信息由 `checkFuncs` 的 `orEscapes` 给出。
+--   不产生帧/保存恢复诊断；它们的显式逃逸口信息由 `checkFuncs` 的 `orEscapes` 给出；
+--   已登记的运行时整链释放调用由 `orScopeEscapes` 给出。
 export checkFunc : NativeFunc -> List ObligationDiag
 checkFunc f =
   let
@@ -639,13 +692,14 @@ checkFunc f =
         FnFramed => True
         FnLeaf => False
         FnSyscall => False
+    allowedReleases = map seMarker (scopeEscapesAllowedFor f)
     blocks = blocksOf f.nfBody
     labels = labelMapOf blocks
     tableTargets = quadTargets labels blocks
     blockCount = length blocks
     early : List ObligationDiag
     early = if checkFrame && hasEarlyRet f.nfBody then [mkDiag OblEarlyRet] else []
-  in append (runBlocks blocks labels tableTargets blockCount checkFrame) early
+  in append (runBlocks allowedReleases blocks labels tableTargets blockCount checkFrame) early
 
 escapeOf : NativeFunc -> Maybe ObligationEscape
 escapeOf f =
@@ -665,7 +719,8 @@ checkFuncs fs =
           in if isEmptyList ds then ([] : List FuncObligation) else [FuncObligation (Sym.codeSymText f.nfLabel) ds])
         fs
     escapes = mapMaybe escapeOf fs
-  in ObligationReport diagEntries escapes
+    scopeEscapes = concatMap scopeEscapesOf fs
+  in ObligationReport diagEntries escapes scopeEscapes
 
 -- | 程序级入口：对 `NativeProgram.npFuncs` 复用同一检查（供 `Verify` 接入前的消费方读取）。
 export checkProgram : NativeProgram -> ObligationReport
