@@ -74,18 +74,31 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   （不造第二套义务机制）。运行时调用签名表是 `Native.Builder` 的闭合 `RtFn` 枚举 + `CallSig`
   （参数值种类、返回种类、clobber、mayAlloc / maySlow、noreturn），`rtFnSym` / `rtFnName` /
   `rtFnSig` 把符号与签名集中对齐；`callSigned` 构造期要求签名已登记、非 noreturn、栈 16 对齐且
-  参数寄存器种类匹配，再经同一 `applyCall` 转移状态；`callNoReturnJoin` / `retJoin` 把不返回调用 /
-  `ret` 后的冷路径与汇合标签显式建模并保持调用前状态。显式 `call`（手写 `CalleeMeta`）只保留给
-  未迁移路径 / 外部目标。运行时模板迁移按函数族分批进行：已迁移整数 / 位运算族（`add` / `sub` /
-  `mul` / `bit_and` / `bit_or` / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / `eq_int` /
-  `neq_int` / `lt_int` / `le_int` / `gt_int` / `ge_int` / `nat_to_int`）及 Nat / 除法族（`div` /
-  `nat_add` / `nat_sub` / `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero`
-  以 noreturn 签名登记并作为冷路径调用）及浮点 / Select 序列族（`float_from_int` / `int_from_float` /
-  `float_add` / `float_sub` / `float_mul` / `float_div` / 6 个浮点比较 / `float_abs` / `float_sqrt`，
-  浮点比较物化计划由 `Native.Select` 与运行时共用一个 Builder 组合子）改用 `Builder` 顺序 /
-  控制流组合子并从 `RtFn` 派生函数名；下一批顺序是字符串与字节拷贝、分配与慢路径、fiber / 续延、
-  GC 相关路径；未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在
-  `TODO.md` 登记移除条件。
+  参数寄存器种类匹配，再经同一 `applyCall` 转移状态；`callNoReturn` / `callNoReturnJoin` /
+  `retJoin` 与 `tailJump` / `jccFn` 把不返回调用、尾跳转与冷路径汇合显式建模并保持调用前状态。
+  显式 `call`（手写 `CalleeMeta`）只保留给未迁移路径 / 外部目标。运行时模板迁移按函数族分批
+  进行：已迁移整数 / 位运算族（`add` / `sub` / `mul` / `bit_and` / `bit_or` / `bit_xor` /
+  `bit_not` / `bit_shl` / `bit_shr` / `eq_int` / `neq_int` / `lt_int` / `le_int` / `gt_int` /
+  `ge_int` / `nat_to_int`）、Nat / 除法族（`div` / `nat_add` / `nat_sub` / `nat_mul` /
+  `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero` 以 noreturn 签名登记并作为冷路径调用）、
+  浮点 / Select 序列族（`float_from_int` / `int_from_float` / 4 个浮点算术 / 6 个浮点比较 /
+  `float_abs` / `float_sqrt`，浮点比较物化计划由 `Native.Select` 与运行时共用一个 Builder 组合子）
+  以及 GC / 段索引 / 写屏障 / 诊断 / trap 报告与 trap / assert 失败路径族（`init_gc` /
+  `gc_collect` / `gc_try` / `write_barrier` / `gc_scan_words` / `gc_scan_mut_blocks` /
+  `seg_find` / `seg_index_add` / `seg_index_init` / `gc_grow_mark` / `gc_now_us` /
+  `gc_now_real_us` / `gc_log` / `gc_probe_start` / `gc_probe_end` / `gc_sweep` /
+  `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` / `gc_quarantine_release` /
+  `gc_append` / `gc_trap_line` / `gc_hex` / `gc_trap_bad` / `gc_free_audit` /
+  `gc_trap_report` 及 `trap_*` / `assert` / `prim_fail` / `todo`）改用 `Builder` 顺序 /
+  控制流组合子并从 `RtFn` 派生函数名；Builder 同时补齐内存宽度（32 位 / 字节读 / 索引字节读 /
+  字节写）、通用 `memLoadGuard` / `memStoreGuard`、RIP / 数据 `leaData` / `leaMem`、内存算术与
+  比较、无符号除法 / `bsr` / `rep movsb` / `syscall`、本地 `jumpAt`、`jccFn` 与 `tailJump`
+  组合子。GC 模板片段以固定入口状态 `gcEnv` 约定组合（`gcKeep` 归一化寄存器 / 槽种类并保留
+  flags 与栈，`gcResetAll` 回规范状态）；这两个模板边界逃逸使用显式审计的
+  `Builder.assumeTemplateRegs` / `assumeTemplateState`（不发射指令），不用于生成码或结构化
+  控制流，移除条件见 `TODO.md`。剩余族按字符串与字节拷贝、分配与慢路径、fiber / 续延分批迁移；
+  未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md`
+  登记移除条件。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
   `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /
@@ -130,7 +143,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   手写运行时模板 / 桥接固定偏移只能经带 `EscapeSite` 的 `escapeField` 逃逸口进入，逃逸站点在
   `TODO.md` 登记；`escapeLabel` / `escapeSlot` 同样保留 `EscapeSite` 审计站点，`Verify`
   覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。
-- native 语义测试在 `packages/compiler/tests/Native/`：`RuntimeTable` / `CompareSemantics` 校验
+- native 语义测试在 `packages/compiler/tests/Native/`：`Builder` / `RuntimeSignatures` 校验构造期
+  状态谓词、签名 / noreturn / tailJump 守卫与 GC / trap 族旧模板渲染对拍；`RuntimeTable` /
+  `CompareSemantics` 校验
   共享比较表与整数 / 浮点比较序列的单源语义，`AllocPlan` 校验分配运行时标签、尺寸类空闲偏移、
   慢路径尾跳与 `str_alloc` 分档 / 叶标记，`StackLayout` 校验帧与栈实参对齐、prologue / epilogue
   保存恢复、`rt_stack_grow` 增长 / 上限与 `fiber_switch` 上下文切换结构。测试只作测试 oracle，

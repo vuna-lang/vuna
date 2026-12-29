@@ -1,0 +1,13 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 第 6 批 tailJump 守卫要求目标参数寄存器种类匹配。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (Builder.tailJump
+      (Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KBool)
+      Builder.RtTrapMsg
+      Builder.isOk)
