@@ -42,6 +42,13 @@ nativeBaseDirAction ctx m =
     Just root => pkgStateDirAction (rootPkgDir root)
     Nothing => pkgStateDirAction (contextDir ctx)
 
+-- | 写路径的状态根：解析规则与读路径一致，并确保目录存在。
+nativeWriteBaseDirAction : PackageContext -> ClosureMod ->{fs, env} String
+nativeWriteBaseDirAction ctx m =
+  case rootOfName m.cmPkg (contextAllRoots ctx) of
+    Just root => ensurePkgStateDirAction (rootPkgDir root)
+    Nothing => ensurePkgStateDirAction (contextDir ctx)
+
 -- | 模块 native 产物目录（读路径，不创建）。
 export nativeUnitDirAction : PackageContext -> ClosureMod ->{fs, env} String
 nativeUnitDirAction ctx m =
@@ -56,11 +63,11 @@ nativeUnitPathEff ctx m =
     dir = nativeUnitDirAction ctx m
   in "${dir}/${modulePathOf m.cmName}.s"
 
--- | 本包模块 native 产物文件（写路径：创建目录）。
+-- | 模块 native 产物文件（写路径：按模块所属包解析状态根并创建目录）。
 export ownNativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
 ownNativeUnitPathEff ctx m =
   let
-    state = ensurePkgStateDirAction (contextDir ctx)
+    state = nativeWriteBaseDirAction ctx m
   in let
       path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
     in let
