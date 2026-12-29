@@ -320,6 +320,22 @@ export data RtFn(..) : Type where
   RtNatFromInt : RtFn
   RtNatSucc : RtFn
   RtTrapDivZero : RtFn
+  RtAllocLeaf : RtFn
+  RtAllocAny : RtFn
+  RtFloatFromInt : RtFn
+  RtIntFromFloat : RtFn
+  RtFloatAdd : RtFn
+  RtFloatSub : RtFn
+  RtFloatMul : RtFn
+  RtFloatDiv : RtFn
+  RtFloatEq : RtFn
+  RtFloatNeq : RtFn
+  RtFloatLt : RtFn
+  RtFloatLe : RtFn
+  RtFloatGt : RtFn
+  RtFloatGe : RtFn
+  RtFloatAbs : RtFn
+  RtFloatSqrt : RtFn
   RtUnregistered : Sym.CodeSym -> RtFn
 
 -- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
@@ -348,6 +364,22 @@ rtFnName RtNatDiv = "nat_div"
 rtFnName RtNatFromInt = "nat_from_int"
 rtFnName RtNatSucc = "nat_succ"
 rtFnName RtTrapDivZero = "trap_divzero"
+rtFnName RtAllocLeaf = "alloc_leaf"
+rtFnName RtAllocAny = "alloc_any"
+rtFnName RtFloatFromInt = "float_from_int"
+rtFnName RtIntFromFloat = "int_from_float"
+rtFnName RtFloatAdd = "float_add"
+rtFnName RtFloatSub = "float_sub"
+rtFnName RtFloatMul = "float_mul"
+rtFnName RtFloatDiv = "float_div"
+rtFnName RtFloatEq = "float_eq"
+rtFnName RtFloatNeq = "float_neq"
+rtFnName RtFloatLt = "float_lt"
+rtFnName RtFloatLe = "float_le"
+rtFnName RtFloatGt = "float_gt"
+rtFnName RtFloatGe = "float_ge"
+rtFnName RtFloatAbs = "float_abs"
+rtFnName RtFloatSqrt = "float_sqrt"
 rtFnName (RtUnregistered sym) = Sym.codeSymText sym
 
 -- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
@@ -380,6 +412,30 @@ trapDivZeroSig : CallSig
 trapDivZeroSig =
   MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = True, result = Nothing, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
 
+allocIntSig : CallSig
+allocIntSig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KInt] }
+
+floatUnaryIntSig : CallSig
+floatUnaryIntSig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KInt] }
+
+floatToIntSig : CallSig
+floatToIntSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny] }
+
+floatBinarySig : CallSig
+floatBinarySig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny, KPtr PtrLayoutAny] }
+
+floatCompareSig : CallSig
+floatCompareSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny, KPtr PtrLayoutAny] }
+
+floatAllocUnarySig : CallSig
+floatAllocUnarySig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny] }
+
 -- | 运行时符号 -> 调用签名（按 `RtFn` 穷尽匹配；未登记签名显式落到空签名并拒绝）。
 export rtFnSig : RtFn -> CallSig
 rtFnSig RtAdd = intBinarySig
@@ -406,6 +462,22 @@ rtFnSig RtNatDiv = intBinarySig
 rtFnSig RtNatFromInt = intUnarySig
 rtFnSig RtNatSucc = intUnarySig
 rtFnSig RtTrapDivZero = trapDivZeroSig
+rtFnSig RtAllocLeaf = allocIntSig
+rtFnSig RtAllocAny = allocIntSig
+rtFnSig RtFloatFromInt = floatUnaryIntSig
+rtFnSig RtIntFromFloat = floatToIntSig
+rtFnSig RtFloatAdd = floatBinarySig
+rtFnSig RtFloatSub = floatBinarySig
+rtFnSig RtFloatMul = floatBinarySig
+rtFnSig RtFloatDiv = floatBinarySig
+rtFnSig RtFloatEq = floatCompareSig
+rtFnSig RtFloatNeq = floatCompareSig
+rtFnSig RtFloatLt = floatCompareSig
+rtFnSig RtFloatLe = floatCompareSig
+rtFnSig RtFloatGt = floatCompareSig
+rtFnSig RtFloatGe = floatCompareSig
+rtFnSig RtFloatAbs = floatAllocUnarySig
+rtFnSig RtFloatSqrt = floatAllocUnarySig
 rtFnSig (RtUnregistered _) = emptyCallSig
 
 export callSigNoreturn : CallSig -> Check
@@ -694,6 +766,66 @@ idiv p src _ = emitStep (IOp (IDiv src)) p
 -- | `mov dst, [ptrbase + field]`：基址必须是指针种类；结果写 `KInt`。
 export loadPtrInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
 loadPtrInt p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
+
+-- | `mov [base + field], src`：基址必须是指针种类；源可读；不改寄存器 / flags / 栈。
+export storePtrField : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : Reg) -> So (andCheck (isPtrKind (regKindOf (ptrBaseReg base) e1)) (isReadable (regKindOf src e1))) -> Plan e0 e1 a
+storePtrField p base field src _ = emitStep (IOp (IMovMem (OpMem (PtrRef base field)) (RegImmReg src))) p
+
+-- | 浮点 / 掩码指令不改通用寄存器 / flags / 栈；XMM 状态不在 `Env` 跟踪，由序列本身保持。
+export xmmMaskBin : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : MaskBinOp) -> (dst : Xmm) -> (src : Xmm) -> Plan e0 e1 a
+xmmMaskBin p op dst src = emitStep (IOp (IXmmMaskBin op dst src)) p
+
+export xmmFromInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Xmm) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 e1 a
+xmmFromInt p dst src _ = emitStep (IOp (IXmmFromInt dst src)) p
+
+export xmmLoad : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Xmm) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 e1 a
+xmmLoad p dst base field _ = emitStep (IOp (IXmmLoad dst (OpMem (PtrRef base field)))) p
+
+export xmmStore : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : Xmm) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 e1 a
+xmmStore p base field src _ = emitStep (IOp (IXmmStore (OpMem (PtrRef base field)) src)) p
+
+export xmmToInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Xmm) -> Plan e0 (setReg dst KInt e1) a
+xmmToInt p dst src = emitStep (IOp (IXmmToInt dst src)) p
+
+export xmmBin : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : FloatBinOp) -> (dst : Xmm) -> (src : Xmm) -> Plan e0 e1 a
+xmmBin p op dst src = emitStep (IOp (IXmmBin op dst src)) p
+
+export xmmUnop : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : FloatUnop) -> (dst : Xmm) -> Plan e0 e1 a
+xmmUnop p op dst = emitStep (IOp (IXmmUnop op dst)) p
+
+-- | `ucomisd dst, src`：建立 flags 有效。
+export xmmCmp : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Xmm) -> (src : Xmm) -> Plan e0 (setFlagsState FlagsValid e1) a
+xmmCmp p dst src = emitStep (IOp (IXmmCmp dst src)) p
+
+-- | 有序浮点比较的 0/1 物化序列（与 `Native.Select` / `Runtime` 共用同一来源）。
+export xmmOrderedCmp :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (dst : Xmm) -> (src : Xmm) -> (cc : Cond)
+  -> Plan e0 (setFlagsState FlagsValid (setReg Rax KInt (setReg Rdx KInt e1))) a
+xmmOrderedCmp p dst src cc =
+  let
+    p1 = emitStep (IOp (IXmmCmp dst src)) p
+    p2 = emitStep (IOp (ISetcc CondNp Rax)) p1
+    p3 = emitStep (IOp IMovzxAl) p2
+    p4 = emitStep (IOp (ISetcc cc Rdx)) p3
+    p5 = emitStep (IOp (IBinReg AluAnd Rdx (OpImm 1))) p4
+    p6 = emitStep (IOp (IBinReg AluAnd Rax (OpReg Rdx))) p5
+  in p6
+
+-- | 无序 `!=` 浮点比较的 0/1 物化序列。
+export xmmNeqCmp :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (dst : Xmm) -> (src : Xmm)
+  -> Plan e0 (setFlagsState FlagsValid (setReg Rax KInt (setReg Rdx KInt e1))) a
+xmmNeqCmp p dst src =
+  let
+    p1 = emitStep (IOp (IXmmCmp dst src)) p
+    p2 = emitStep (IOp (ISetcc CondNe Rax)) p1
+    p3 = emitStep (IOp IMovzxAl) p2
+    p4 = emitStep (IOp (ISetcc CondP Rdx)) p3
+    p5 = emitStep (IOp (IBinReg AluAnd Rdx (OpImm 1))) p4
+    p6 = emitStep (IOp (IBinReg AluOr Rax (OpReg Rdx))) p5
+  in p6
 
 -- | 槽可读守卫：必须是槽引用且槽已初始化为可读值。
 slotReadableGuard : MemRef -> Env -> Check

@@ -1105,51 +1105,109 @@ strShowFn =
 -- 浮点（IEEE-754 double）
 -- ---------------------------------------------------------------
 -- 表示：堆对象 `[f64]`。运算在 xmm 上做。
-floatBox : List Instr
-floatBox =
-  [
-    (IOp (IMov (OpReg Rdi) (OpImm 8))),
-    ICall (nativeRtSym "alloc_leaf"),
-    (IOp (IXmmStore (OpMem (PtrRef PRax NativeLayout.strLengthField)) Xmm0))
-  ]
-
 floatFromIntFn : NativeFunc
 floatFromIntFn =
   rtFunc
-    "float_from_int"
+    (Builder.rtFnName Builder.RtFloatFromInt)
     0
-    (append [(IOp (IXmmMaskBin MaskPxor Xmm0 Xmm0)), (IOp (IXmmFromInt Xmm0 Rdi))] floatBox)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+        p1 = Builder.xmmMaskBin p0 MaskPxor Xmm0 Xmm0
+        p2 = Builder.xmmFromInt p1 Xmm0 Rdi Builder.isOk
+        p3 = Builder.movImm p2 Rdi 8
+        p4 = Builder.callSigned p3 Builder.RtAllocLeaf Builder.isOk
+        p5 = Builder.xmmStore p4 PRax NativeLayout.strLengthField Xmm0 Builder.isOk
+      in p5))
 
 intFromFloatFn : NativeFunc
-intFromFloatFn = rtFunc "int_from_float" 0 [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRdi NativeLayout.floatPayloadField)))), (IOp (IXmmToInt Rax Xmm0))]
-
-floatBinFn : String -> FloatBinOp -> NativeFunc
-floatBinFn name op =
+intFromFloatFn =
   rtFunc
-    name
+    (Builder.rtFnName Builder.RtIntFromFloat)
     0
-    (append [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRdi NativeLayout.floatPayloadField)))), (IOp (IXmmLoad Xmm1 (OpMem (PtrRef PRsi NativeLayout.floatPayloadField)))), (IOp (IXmmBin op Xmm0 Xmm1))] floatBox)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.xmmLoad p0 Xmm0 PRdi NativeLayout.floatPayloadField Builder.isOk
+        p2 = Builder.xmmToInt p1 Rax Xmm0
+      in p2))
 
--- | 有序比较与 `!=` 的 0/1 物化序列在 `Native.Select`（与指令选择共用一份）。
-floatCmpFn : String -> List Instr -> NativeFunc
-floatCmpFn name tail =
-  rtFunc name 0 (append [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRdi NativeLayout.floatPayloadField)))), (IOp (IXmmLoad Xmm1 (OpMem (PtrRef PRsi NativeLayout.floatPayloadField))))] tail)
+floatBinFn : Builder.RtFn -> FloatBinOp -> NativeFunc
+floatBinFn fn op =
+  rtFunc
+    (Builder.rtFnName fn)
+    0
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+        p2 = Builder.xmmLoad p1 Xmm0 PRdi NativeLayout.floatPayloadField Builder.isOk
+        p3 = Builder.xmmLoad p2 Xmm1 PRsi NativeLayout.floatPayloadField Builder.isOk
+        p4 = Builder.xmmBin p3 op Xmm0 Xmm1
+        p5 = Builder.movImm p4 Rdi 8
+        p6 = Builder.callSigned p5 Builder.RtAllocLeaf Builder.isOk
+        p7 = Builder.xmmStore p6 PRax NativeLayout.strLengthField Xmm0 Builder.isOk
+      in p7))
+
+floatCmpRtFn : CmpPred -> Builder.RtFn
+floatCmpRtFn CmpEq = Builder.RtFloatEq
+floatCmpRtFn CmpNeq = Builder.RtFloatNeq
+floatCmpRtFn CmpLt = Builder.RtFloatLt
+floatCmpRtFn CmpLe = Builder.RtFloatLe
+floatCmpRtFn CmpGt = Builder.RtFloatGt
+floatCmpRtFn CmpGe = Builder.RtFloatGe
+
+-- | 有序比较与 `!=` 的 0/1 物化序列在 `Native.Select`（与指令选择共用同一份 Builder 序列）。
+floatCmpFn : Builder.RtFn -> CmpPred -> NativeFunc
+floatCmpFn fn pred =
+  rtFunc
+    (Builder.rtFnName fn)
+    0
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+        p2 = Builder.xmmLoad p1 Xmm0 PRdi NativeLayout.floatPayloadField Builder.isOk
+        p3 = Builder.xmmLoad p2 Xmm1 PRsi NativeLayout.floatPayloadField Builder.isOk
+      in floatCmpPlanAtPred p3 Xmm0 Xmm1 pred))
 
 -- | 按共享比较表生成浮点比较运行时函数行。
 floatCmpFor : CmpPred -> NativeFunc
-floatCmpFor pred = floatCmpFn (cmpDescOfPred pred).cdFloatRuntimeName (floatCmpInstrsOfPred pred)
+floatCmpFor pred = floatCmpFn (floatCmpRtFn pred) pred
 
 -- | `abs`：清掉符号位（按位操作，不碰 xmm）。
 floatAbsFn : NativeFunc
 floatAbsFn =
   rtFunc
-    "float_abs"
+    (Builder.rtFnName Builder.RtFloatAbs)
     8
-    [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.floatPayloadField)))), (IOp (IBinReg AluShl Rax (OpImm 1))), (IOp (IBinReg AluShr Rax (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm 8))), ICall (nativeRtSym "alloc_any"), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.floatPayloadField)) (RegImmReg Rdx)))]
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.loadPtrInt p0 Rax PRdi NativeLayout.floatPayloadField Builder.isOk
+        p2 = Builder.aluRegImm p1 AluShl Rax 1 Builder.isOk
+        p3 = Builder.aluRegImm p2 AluShr Rax 1 Builder.isOk
+        p4 = Builder.storeSlot p3 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rax) Builder.isOk
+        p5 = Builder.movImm p4 Rdi 8
+        p6 = Builder.callSigned p5 Builder.RtAllocAny Builder.isOk
+        p7 = Builder.loadSlot p6 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p8 = Builder.storePtrField p7 PRax NativeLayout.floatPayloadField Rdx Builder.isOk
+      in p8))
 
 floatSqrtFn : NativeFunc
 floatSqrtFn =
-  rtFunc "float_sqrt" 0 (append [(IOp (IXmmLoad Xmm0 (OpMem (PtrRef PRdi NativeLayout.floatPayloadField)))), (IOp (IXmmUnop FloatSqrt Xmm0))] floatBox)
+  rtFunc
+    (Builder.rtFnName Builder.RtFloatSqrt)
+    0
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.xmmLoad p0 Xmm0 PRdi NativeLayout.floatPayloadField Builder.isOk
+        p2 = Builder.xmmUnop p1 FloatSqrt Xmm0
+        p3 = Builder.movImm p2 Rdi 8
+        p4 = Builder.callSigned p3 Builder.RtAllocLeaf Builder.isOk
+        p5 = Builder.xmmStore p4 PRax NativeLayout.strLengthField Xmm0 Builder.isOk
+      in p5))
 
 -- | 当前 active 栈的栈顶（GC 用它确定保守扫描范围）。
 stackTopLabel : String
@@ -5813,7 +5871,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" CondL, strCompareFnOf "str_le" CondLe, strCompareFnOf "str_gt" CondG, strCompareFnOf "str_ge" CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" FloatAdd, floatBinFn "float_sub" FloatSub, floatBinFn "float_mul" FloatMul, floatBinFn "float_div" FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
+    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" CondL, strCompareFnOf "str_le" CondLe, strCompareFnOf "str_gt" CondG, strCompareFnOf "str_ge" CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。

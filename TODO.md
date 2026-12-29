@@ -44,9 +44,10 @@
   `List Instr` 构造入口；`#1844` 已迁移 Nat 算术与除法族（`div` / `nat_add` / `nat_sub` /
   `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`），`CallSig` 增加 `noreturn` 事实与
   `callNoReturnJoin` / `retJoin` 冷路径汇合组合子，`trap_divzero` 登记为 noreturn 签名并由
-  `callNoReturnJoin` 覆盖（模板本体仍是裸 trap 入口）。剩余族按字符串与字节拷贝、分配与慢路径、
-  浮点 / Select 序列、fiber / 续延、GC 相关路径分批迁移，未迁移模板继续用显式 `emitUnchecked` /
-  `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
+  `callNoReturnJoin` 覆盖（模板本体仍是裸 trap 入口）。`#1844` 同时迁移了浮点 / Select 序列族
+  （`float_from_int` / `int_from_float` / 4 个浮点算术 / 6 个浮点比较 / `float_abs` / `float_sqrt`，
+  XMM 组合子与共享比较物化计划）。剩余族按字符串与字节拷贝、分配与慢路径、fiber / 续延、GC
+  相关路径分批迁移，未迁移模板继续用显式 `emitUnchecked` / `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
   与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用，且全部运行时函数族完成签名表
   迁移；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs`
   的 `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）

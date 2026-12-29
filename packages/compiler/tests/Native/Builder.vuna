@@ -346,6 +346,83 @@ case_native_builder_migration () =
         "nat_succ"
         0
         [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 1))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.R11))), (Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_succ_sat"))), (Model.IOp (Model.IBin Model.AluAdd (Model.OpImm 1))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_succ_sat"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11)))]
+    oldFloatFromInt : Model.NativeFunc
+    oldFloatFromInt =
+      Abi.rtFunc
+        "float_from_int"
+        0
+        (append
+          [(Model.IOp (Model.IXmmMaskBin Model.MaskPxor Model.Xmm0 Model.Xmm0)), (Model.IOp (Model.IXmmFromInt Model.Xmm0 Model.Rdi))]
+          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+    oldIntFromFloat : Model.NativeFunc
+    oldIntFromFloat =
+      Abi.rtFunc "int_from_float" 0 [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmToInt Model.Rax Model.Xmm0))]
+    oldFloatAdd : Model.NativeFunc
+    oldFloatAdd =
+      Abi.rtFunc
+        "float_add"
+        0
+        (append
+          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmBin Model.FloatAdd Model.Xmm0 Model.Xmm1))]
+          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+    oldFloatEq : Model.NativeFunc
+    oldFloatEq =
+      Abi.rtFunc
+        "float_eq"
+        0
+        (append
+          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField))))]
+          [
+            (Model.IOp (Model.IXmmCmp Model.Xmm0 Model.Xmm1)),
+            (Model.IOp (Model.ISetcc Model.CondNp Model.Rax)),
+            (Model.IOp Model.IMovzxAl),
+            (Model.IOp (Model.ISetcc Model.CondE Model.Rdx)),
+            (Model.IOp (Model.IBinReg Model.AluAnd Model.Rdx (Model.OpImm 1))),
+            (Model.IOp (Model.IBinReg Model.AluAnd Model.Rax (Model.OpReg Model.Rdx)))
+          ])
+    oldFloatNeq : Model.NativeFunc
+    oldFloatNeq =
+      Abi.rtFunc
+        "float_neq"
+        0
+        (append
+          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField))))]
+          [
+            (Model.IOp (Model.IXmmCmp Model.Xmm0 Model.Xmm1)),
+            (Model.IOp (Model.ISetcc Model.CondNe Model.Rax)),
+            (Model.IOp Model.IMovzxAl),
+            (Model.IOp (Model.ISetcc Model.CondP Model.Rdx)),
+            (Model.IOp (Model.IBinReg Model.AluAnd Model.Rdx (Model.OpImm 1))),
+            (Model.IOp (Model.IBinReg Model.AluOr Model.Rax (Model.OpReg Model.Rdx)))
+          ])
+    oldFloatAbs : Model.NativeFunc
+    oldFloatAbs =
+      Abi.rtFunc
+        "float_abs"
+        8
+        [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_any"), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.floatPayloadField)) (Model.RegImmReg Model.Rdx)))]
+    oldFloatSqrt : Model.NativeFunc
+    oldFloatSqrt =
+      Abi.rtFunc
+        "float_sqrt"
+        0
+        (append
+          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmUnop Model.FloatSqrt Model.Xmm0))]
+          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+    _ = checkCase "float-from-int-eq" (runtimeMatches "float_from_int" oldFloatFromInt) "migrated float_from_int keeps identical rendered Instr"
+    _ = checkCase "int-from-float-eq" (runtimeMatches "int_from_float" oldIntFromFloat) "migrated int_from_float keeps identical rendered Instr"
+    _ = checkCase "float-add-eq" (runtimeMatches "float_add" oldFloatAdd) "migrated float_add keeps identical rendered Instr"
+    _ = checkCase "float-eq-eq" (runtimeMatches "float_eq" oldFloatEq) "migrated float_eq keeps identical rendered Instr"
+    _ = checkCase "float-neq-eq" (runtimeMatches "float_neq" oldFloatNeq) "migrated float_neq keeps identical rendered Instr"
+    _ = checkCase "float-abs-eq" (runtimeMatches "float_abs" oldFloatAbs) "migrated float_abs keeps identical rendered Instr"
+    _ = checkCase "float-sqrt-eq" (runtimeMatches "float_sqrt" oldFloatSqrt) "migrated float_sqrt keeps identical rendered Instr"
+    _ = checkCase "float-from-int-verify" (runtimeVerifyOk "float_from_int") "migrated float_from_int passes Verify"
+    _ = checkCase "int-from-float-verify" (runtimeVerifyOk "int_from_float") "migrated int_from_float passes Verify"
+    _ = checkCase "float-add-verify" (runtimeVerifyOk "float_add") "migrated float_add passes Verify"
+    _ = checkCase "float-eq-verify" (runtimeVerifyOk "float_eq") "migrated float_eq passes Verify"
+    _ = checkCase "float-neq-verify" (runtimeVerifyOk "float_neq") "migrated float_neq passes Verify"
+    _ = checkCase "float-abs-verify" (runtimeVerifyOk "float_abs") "migrated float_abs passes Verify"
+    _ = checkCase "float-sqrt-verify" (runtimeVerifyOk "float_sqrt") "migrated float_sqrt passes Verify"
     _ = checkCase "div-eq" (runtimeMatches "div" oldDiv) "migrated div keeps identical rendered Instr"
     _ = checkCase "nat-add-eq" (runtimeMatches "nat_add" oldNatAdd) "migrated nat_add keeps identical rendered Instr"
     _ = checkCase "nat-sub-eq" (runtimeMatches "nat_sub" oldNatSub) "migrated nat_sub keeps identical rendered Instr"

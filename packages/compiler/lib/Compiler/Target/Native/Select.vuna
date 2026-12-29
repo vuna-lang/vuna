@@ -12,6 +12,7 @@ import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Builder as Builder
 import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model
 import Compiler.Ir.Sym
@@ -506,43 +507,54 @@ branchInverse name =
 -- ---------------------------------------------------------------
 -- 浮点比较
 -- ---------------------------------------------------------------
--- | 有序比较的 0/1 物化：`ucomisd xmm<a>, xmm<b>` 之后先看 PF（NaN ⇒ 一律 false）。
---   与 `Native.Runtime` 的 `float_*` 模板共用同一份序列（Runtime 从这里取）。
+-- | 浮点比较物化结束状态：rax / rdx 为 0/1 `KInt`，flags 有效。
+export floatCmpEndEnv : Builder.Env -> Builder.Env
+floatCmpEndEnv e =
+  Builder.setFlagsState Builder.FlagsValid
+    (Builder.setReg Rax Builder.KInt (Builder.setReg Rdx Builder.KInt e))
+
+-- | 有序比较的 0/1 物化计划：`ucomisd xmm<a>, xmm<b>` 之后先看 PF（NaN ⇒ 一律 false）。
+floatOrderedCmpPlanAt :
+  {e0 : Builder.Env} -> {e1 : Builder.Env} -> {r : Type}
+  -> (p : Builder.Plan e0 e1 r) -> (a : Xmm) -> (b : Xmm) -> (cc : Cond)
+  -> Builder.Plan e0 (floatCmpEndEnv e1) r
+floatOrderedCmpPlanAt p a b cc = Builder.xmmOrderedCmp p a b cc
+
+-- | 有序比较的 0/1 物化：与 `Native.Runtime` 的 `float_*` 模板共用同一份 Builder 序列。
 export floatOrderedCmpAt : Xmm -> Xmm -> Cond -> List Instr
 floatOrderedCmpAt a b cc =
-  [
-    (IOp (IXmmCmp a b)),
-    (IOp (ISetcc CondNp Rax)),
-    (IOp IMovzxAl),
-    (IOp (ISetcc cc Rdx)),
-    (IOp (IBinReg AluAnd Rdx (OpImm 1))),
-    (IOp (IBinReg AluAnd Rax (OpReg Rdx)))
-  ]
+  Builder.erase (floatOrderedCmpPlanAt Builder.beginPlan a b cc)
 
 export floatOrderedCmp : Cond -> List Instr
 floatOrderedCmp cc = floatOrderedCmpAt Xmm0 Xmm1 cc
 
 -- | `!=`：NaN 参与时结果为 true（IEEE-754 无序比较）。
+floatNeqCmpPlanAt :
+  {e0 : Builder.Env} -> {e1 : Builder.Env} -> {r : Type}
+  -> (p : Builder.Plan e0 e1 r) -> (a : Xmm) -> (b : Xmm)
+  -> Builder.Plan e0 (floatCmpEndEnv e1) r
+floatNeqCmpPlanAt p a b = Builder.xmmNeqCmp p a b
+
 export floatNeqCmpAt : Xmm -> Xmm -> List Instr
-floatNeqCmpAt a b =
-  [
-    (IOp (IXmmCmp a b)),
-    (IOp (ISetcc CondNe Rax)),
-    (IOp IMovzxAl),
-    (IOp (ISetcc CondP Rdx)),
-    (IOp (IBinReg AluAnd Rdx (OpImm 1))),
-    (IOp (IBinReg AluOr Rax (OpReg Rdx)))
-  ]
+floatNeqCmpAt a b = Builder.erase (floatNeqCmpPlanAt Builder.beginPlan a b)
 
 export floatNeqCmp : List Instr
 floatNeqCmp = floatNeqCmpAt Xmm0 Xmm1
 
+-- | 谓词的浮点 0/1 物化计划（操作数已装在两个 xmm 寄存器）；Runtime 直接复用。
+export floatCmpPlanAtPred :
+  {e0 : Builder.Env} -> {e1 : Builder.Env} -> {r : Type}
+  -> (p : Builder.Plan e0 e1 r) -> (a : Xmm) -> (b : Xmm) -> (pred : CmpPred)
+  -> Builder.Plan e0 (floatCmpEndEnv e1) r
+floatCmpPlanAtPred p a b pred =
+  case (cmpDescOfPred pred).cdFloat of
+    FloatOrderedCmp cc _ _ => floatOrderedCmpPlanAt p a b cc
+    FloatUnorderedNeq => floatNeqCmpPlanAt p a b
+
 -- | 谓词的浮点 0/1 物化序列（操作数已装在两个 xmm 寄存器）。
 export floatCmpInstrsAtPred : Xmm -> Xmm -> CmpPred -> List Instr
 floatCmpInstrsAtPred a b pred =
-  case (cmpDescOfPred pred).cdFloat of
-    FloatOrderedCmp cc _ _ => floatOrderedCmpAt a b cc
-    FloatUnorderedNeq => floatNeqCmpAt a b
+  Builder.erase (floatCmpPlanAtPred Builder.beginPlan a b pred)
 
 -- | 谓词的浮点 0/1 物化序列（默认操作数在 `xmm0` / `xmm1`）。
 export floatCmpInstrsOfPred : CmpPred -> List Instr
