@@ -1,0 +1,61 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.LangItem
+import Compiler.Core.Term
+import Compiler.Frontend.Manifest
+import Compiler.Driver.Compile.Semantics as Semantics
+import Compiler.Elab.BuiltinEnv as BuiltinEnv
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+manifestText : String -> String
+manifestText body =
+  """
+[package]
+name = "demo"
+
+[export]
+modules = ["A"]
+
+[layers]
+A = ["B"]
+""" ++ body
+
+semanticOf : String -> String
+semanticOf text =
+  case parseManifest "vuna.toml" text of
+    ErrC _ => "<parse-error>"
+    OkC man => Semantics.manifestSemanticTextOf man
+
+noEmptyGlobal : List (String, Term) -> Bool
+noEmptyGlobal [] = True
+noEmptyGlobal (p :: rest) = firstOf p /= "" && noEmptyGlobal rest
+
+globalsNonEmpty : Bool
+globalsNonEmpty = noEmptyGlobal (BuiltinEnv.builtinGlobals neutralLangNames)
+
+-- | @name manifest-semantic-projection
+export case_manifest_semantic_projection : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_manifest_semantic_projection () =
+  let
+    base = semanticOf (manifestText "")
+    withDiagnostics = semanticOf (manifestText "\n[diagnostics]\nformat = \"short\"\n")
+    withRegistry = semanticOf (manifestText "\n[registry]\nindex = \"file:///tmp/index\"\n")
+    withLayers = semanticOf (manifestText "\n[layers]\nB = [\"A\"]\n")
+    _ = checkCase "manifest-semantic-parsed" (base /= "<parse-error>") "manifest parse ok"
+    _ = checkCase "manifest-diagnostics-excluded" (withDiagnostics == base) "diagnostics not semantic"
+    _ = checkCase "manifest-registry-excluded" (withRegistry == base) "registry not semantic"
+  in checkCase "manifest-layers-included" (withLayers /= base) "layers semantic"
+
+-- | @name builtin-globals-nonempty
+export case_builtin_globals_nonempty : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_builtin_globals_nonempty () =
+  checkCase
+    "builtin-globals-nonempty"
+    globalsNonEmpty
+    "unresolved contract names must not produce empty builtin globals"
