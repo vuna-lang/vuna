@@ -77,13 +77,6 @@
   region / outlives / 捕获 region 已从 Core 类型派生）；等运行时 region 身份穿参或调用点实例化
   规则落地后接上分配侧生产者（若决定放弃该方向则删除表示）。（允许版本：`v0.1.1-alpha.16`；
   验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
-- `Base.Effect.St` 保留显式 `export effect st (s : Region)` 与 `Loader.Effects.markBaseStDecls`
-  兼容壳：当前锚点（`v0.1.1-alpha.15`）的内建 `st` 注入仍是裸 `s : Type`（二进制已固定，
-  不随源码更新），需要源码显式声明供旧锚点跳过注入；新编译器把该声明归为 `EffectLabelOnly`。
-  移除条件：锚点钉住包含本改动的版本（`v0.1.1-alpha.16`）后，从 `Base.Effect.St`
-  删除显式 `effect st (s : Region)` 声明并删除 `markBaseStDecls` 转换（保留编译器注入的
-  Region 参数 label-only st）。（允许版本：`v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、
-  `stage0-vuna test packages/compiler` 与自举固定点通过）。
 - `Native.Obligation.runtimeScopeReleaseEscapes` 把运行时模板里的整链释放调用（`fiber_free`
   的 `owned_scope_leave`、`d_handle_inline` abort 的 `owned_scope_leave`）登记为显式 scope
   逃逸口，由 `ObligationReport.orScopeEscapes` 单列；这些 helper 释放调用方拥有的链，不在
