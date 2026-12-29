@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.FloatBits as FloatBits
@@ -24,7 +23,7 @@ sameRounding a b =
     Nothing => False
 
 -- | @name parse-rounding
-export case_parse_rounding : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_parse_rounding : () ->{TEnv.testenv} Unit
 case_parse_rounding () =
   let
     _ = checkCase "negative-zero" (parsesTo "-0.0" FloatBits.floatBitsNegativeZero) "preserve sign bit"

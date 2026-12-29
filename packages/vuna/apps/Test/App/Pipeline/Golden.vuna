@@ -105,7 +105,7 @@ goldenBody env sess timeout caseName source expected wantInterp wantCheck wantCo
       Judge.recordAll expectations
 
 -- | 独立构建执行 golden：同一夹具在新包里 build + 执行。
-export crossBody : VEnv.Env -> Int -> String -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export crossBody : VEnv.Env -> Int -> String -> String -> String ->{TEnv.testenv} Unit
 crossBody env timeout caseName source expected =
   let
     start = TEnv.hostClockNow ()
@@ -117,7 +117,7 @@ crossBody env timeout caseName source expected =
       (append [Judge.withinBudgetExpectation timeout start end "built golden case"] (TObserve.stagesExpectations stages))
 
 -- | 内部：build + run。
-runBuilt : VEnv.Env -> Int -> String -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TObserve.Stage)
+runBuilt : VEnv.Env -> Int -> String -> String -> String ->{TEnv.testenv} (List TObserve.Stage)
 runBuilt env timeout caseName dir expected =
   let
     out = "${dir}/native"
@@ -194,7 +194,7 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
     (append checkStages $ append compileStages $ append syncStages $ append buildStages $ append runStages compareStages)
 
 -- | 内部：跨后端 case 私有包目录。
-prepareCrossPackage : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} String
+prepareCrossPackage : VEnv.Env -> String -> String ->{TEnv.testenv} String
 prepareCrossPackage env caseName source =
   let
     dir = "${env.envTmp}/x-${Action.safeName caseName}"

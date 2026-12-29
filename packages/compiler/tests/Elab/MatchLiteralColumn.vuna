@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -37,7 +36,7 @@ matchesExpected (OkC (ELam _ (ELam _ body _) _)) = rootBranchChecks body
 matchesExpected _ = False
 
 -- | @name literal-column
-export case_literal_column : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_literal_column : () ->{TEnv.testenv} Unit
 case_literal_column () =
   let
     generated = Match.multiToExpr neutralLangNames [] clauses

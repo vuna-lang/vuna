@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.LangItem as LangItem
@@ -29,7 +28,7 @@ solvedMetaStaysMeta =
   in isMeta0 t && not (hasNegativeVar t)
 
 -- | @name quote-out-of-scope
-export case_quote_out_of_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_quote_out_of_scope : () ->{TEnv.testenv} Unit
 case_quote_out_of_scope () =
   let
     ln = LangItem.neutralLangNames

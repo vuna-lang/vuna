@@ -997,7 +997,7 @@ sidecarCase sctx cap sidecar =
   in TCase.Case sidecar.scName meta state (sidecarBody sctx cap sidecar)
 
 -- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
-sidecarBody : SideCtx -> Int -> CaseToml.Sidecar ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+sidecarBody : SideCtx -> Int -> CaseToml.Sidecar ->{TEnv.testenv} Unit
 sidecarBody sctx cap sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
@@ -1021,7 +1021,7 @@ sidecarBody sctx cap sidecar =
 -- 副本放在 `<caseTmp>/repo/<case 相对路径>/<fixture>`，并逐层把仓库同级条目软链进来，
 -- 这样夹具 manifest 里的相对依赖（如 `../../../../../../packages/base`）仍然指向真实仓库，
 -- 而写入与构建只落在副本内。
-prepareFixture : SideCtx -> CaseToml.Sidecar -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} CaseToml.Sidecar
+prepareFixture : SideCtx -> CaseToml.Sidecar -> String ->{TEnv.testenv} CaseToml.Sidecar
 prepareFixture sctx sidecar caseTmp =
   case sidecar.scFixture of
     Nothing => sidecar
@@ -1078,7 +1078,7 @@ sideObservation : SideObserved -> TObserve.Observation
 sideObservation o = o.soValue
 
 -- | 内部：逐条执行侧车观测。
-runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List SideObserved)
+runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve ->{TEnv.testenv} (List SideObserved)
 runSideObserves _ _ _ _ _ [] = []
 runSideObserves sctx cap env sidecar caseTmp (spec :: rest) =
   let
@@ -1090,7 +1090,7 @@ runSideObserves sctx cap env sidecar caseTmp (spec :: rest) =
 --
 -- 观测超时时额外记一条 `timeout` 失败：超时是执行侧的硬失败，不该只表现为
 -- 「exit 124 ≠ 期望 0」这种间接信息。
-obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve ->{TEnv.testenv} (List TExpect.Expectation)
 obsChecks _ _ _ _ _ [] _ = []
 obsChecks _ _ _ _ _ _ [] = []
 obsChecks sctx cap env sidecar caseTmp (observed :: rest) (spec :: specs) =
@@ -1114,14 +1114,14 @@ timeoutCheckOf cap spec observed =
     []
 
 -- | 内部：解析 `EFileText` 后判一组期望。
-resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect ->{TEnv.testenv} (List TExpect.Expectation)
 resolvedChecks sctx env sidecar caseTmp obs expects =
   let
     resolved = resolveExpects (substSideText sctx env sidecar caseTmp) expects
   in (checksFor obs resolved)
 
 -- | 内部：把 `EFileText` 读成 `EText`（其余原样）。
-resolveExpects : (String -> String) -> List TExpect.Expect ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expect)
+resolveExpects : (String -> String) -> List TExpect.Expect ->{TEnv.testenv} (List TExpect.Expect)
 resolveExpects _ [] = []
 resolveExpects subst (e :: rest) =
   let
@@ -1191,7 +1191,7 @@ brokenExecCase msg sidecar =
   TCase.Case sidecar.scName (execMeta sidecar) (TCase.Broken msg) (\_ => MkUnit)
 
 -- | 内部：执行器侧车的 case body。
-execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 execCaseBody sctx pkg cache ctx inputs sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
@@ -1208,7 +1208,7 @@ execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
 execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scName sidecar.scTimeoutSecs [] Nothing
 
 -- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
-runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 runExecCase env sctx pkg cache ctx inputs sidecar =
   let
     wrapperText = execWrapperSource sctx sidecar
@@ -1234,7 +1234,7 @@ execRunArgv env cache bin =
   caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } "" bin
 
 -- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
-execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} String
+execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String ->{TEnv.testenv} String
 execCacheKey cache inputs sidecar wrapper =
   let
     starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: caseWrapperImports
@@ -1344,7 +1344,7 @@ observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
 observeExpects spec = spec.soExpect
 
 -- | 内部：逐条执行观测并收集产物。
-runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} SideObserved
+runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve ->{TEnv.testenv} SideObserved
 runSideObserve sctx cap env sidecar caseTmp observe =
   let
     now = TEnv.hostClockNow ()
@@ -1458,7 +1458,7 @@ replaceAll needle repl text =
     in join repl parts
 
 -- | 内部：读取期望涉及的文件（存在才收进产物）。
-collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List TObserve.Artifact)
+collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{TEnv.testenv} (List TObserve.Artifact)
 collectArtifacts cwd subst expects =
   let
     paths = NameSet.toList (NameSet.fromFoldableLast (expectPathsAll expects))
@@ -1470,7 +1470,7 @@ expectPathsAll [] = []
 expectPathsAll (e :: rest) = append (TExpect.expectPathsOf e) (expectPathsAll rest)
 
 -- | 内部：逐个读产物。
-readArtifacts : String -> (String -> String) -> List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (List TObserve.Artifact)
+readArtifacts : String -> (String -> String) -> List String ->{TEnv.testenv} (List TObserve.Artifact)
 readArtifacts _ _ [] = []
 readArtifacts cwd subst (path :: rest) =
   let
@@ -1481,7 +1481,7 @@ readArtifacts cwd subst (path :: rest) =
       Just art => (art :: more)
 
 -- | 内部：读一个产物（读路径做变量展开，产物仍按原始路径记录）。
-readArtifact : String -> (String -> String) -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (Maybe TObserve.Artifact)
+readArtifact : String -> (String -> String) -> String ->{TEnv.testenv} (Maybe TObserve.Artifact)
 readArtifact cwd subst path =
   let
     expanded = subst path
@@ -1497,7 +1497,7 @@ readArtifact cwd subst path =
           Just text => Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
-caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 caseBody cache ctx inputs spec bundle =
   let
     env = TEnv.askEnv ()
@@ -1532,7 +1532,7 @@ cliAliasSource = "cli : Row\ncli = Base.Effect.cli\n"
 --
 -- wrapper 源码已去掉每次 run 变化的 `TMPDIR` / `VUNA_PKG_STATE` 字面量（改为运行时读
 -- env），因此可以直接哈希；闭包只取 模块 case + wrapper 固定 import 的传递 import。
-caseCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} String
+caseCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String ->{TEnv.testenv} String
 caseCacheKey cache inputs spec wrapper =
   let
     source = TEnv.hostReadFile (specPath spec)
@@ -1632,7 +1632,7 @@ cacheDirOf : PkgTestCache -> String -> String
 cacheDirOf cache key = "${cache.pcRoot}/pkg-test/${cache.pcOwner}/${key}"
 
 -- | 内部：缓存命中 = 二进制与完成标记都在。两者都只在成功链接后写入。
-cacheHit : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Bool
+cacheHit : String ->{TEnv.testenv} Bool
 cacheHit dir =
   let
     bin = TEnv.hostFileExists "${dir}/${testCaseBinPath}"
@@ -1660,7 +1660,7 @@ buildFailurePath : String -> String
 buildFailurePath cacheDir = "${cacheDir}/failed"
 
 -- | 内部：读失败戳（无 = `Nothing`）。
-buildFailureOf : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (Maybe String)
+buildFailureOf : String ->{TEnv.testenv} (Maybe String)
 buildFailureOf cacheDir =
   let
     exists = TEnv.hostFileExists (buildFailurePath cacheDir)
@@ -1676,7 +1676,7 @@ buildFailureOf cacheDir =
 -- 每个并行桶有自己的 `buildDir`，但共享的是 `cacheDir` 里的产物。只按 `buildDir`
 -- 抢锁会让 `--jobs auto` 的每个桶各编一遍同一个 bundle。这里按 `<cacheDir>/.lock`
 -- 单飞：等待期间一旦产物或失败戳出现就结束；燃料耗尽才清残留锁自己构建。
-waitForArtifact : String -> Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Bool
+waitForArtifact : String -> Int ->{fs, clock, EffProcess.process, TEnv.testenv} Bool
 waitForArtifact cacheDir fuel =
   if fuel <= 0 then
     let
@@ -1703,7 +1703,7 @@ waitForArtifact cacheDir fuel =
                   in waitForArtifact cacheDir (fuel - 1)
 
 -- | 内部：bundle 共享单元的构建（编译 + 链接 + 落缓存）；失败记断言并写失败戳。
-buildSharedUnit : PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+buildSharedUnit : PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> String -> String ->{TEnv.testenv} Unit
 buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key =
   let
     compiled = compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
@@ -1717,14 +1717,14 @@ buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key =
             Nothing => storeBinaryIn cacheDir buildDir caseDir key
 
 -- | 内部：构建失败：记一条断言，并给同键的后续 case 留结论。
-recordBuildFailure : String -> String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+recordBuildFailure : String -> String -> String ->{TEnv.testenv} Unit
 recordBuildFailure cacheDir name msg =
   let
     _ = TEnv.hostWriteFile (buildFailurePath cacheDir) msg
   in TEnv.check (TExpect.expectTrue name False msg)
 
 -- | 内部：原子建目录（缓存锁用）。
-makeDirExclusive : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Bool
+makeDirExclusive : String ->{fs} Bool
 makeDirExclusive path = Prelude.makeDirExclusive path
 
 -- | 内部：等待若干微秒的实际动作行。
@@ -1732,18 +1732,18 @@ sleepMicrosIn : Int ->{clock} Int
 sleepMicrosIn micros = Prelude.sleepMicros micros
 
 -- | 内部：等待若干微秒（缓存锁轮询用）。
-sleepMicros : Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+sleepMicros : Int ->{clock} Unit
 sleepMicros micros =
   let
     _ = sleepMicrosIn micros
   in MkUnit
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
-buildLockOps : Lock.LockOps [console, fs, env, clock, EffProcess.process, TEnv.testenv]
-buildLockOps = Lock.MkLockOps@{ mkDir = makeDirExclusive, sleep = sleepMicros, remove = TEnv.hostRemoveTree, ensure = TEnv.hostEnsureDir }
+buildLockOps : Lock.LockOps [fs, clock, EffProcess.process, TEnv.testenv]
+buildLockOps = Lock.MkLockOps@{ mkDir = (\p => makeDirExclusive p), sleep = (\n => sleepMicros n), remove = (\p => TEnv.hostRemoveTree p), ensure = (\p => TEnv.hostEnsureDir p) }
 
 -- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
-runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
   let
     buildDir = buildDirOf cache env
@@ -1772,7 +1772,7 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
   in MkUnit
 
 -- | 内部：缓存命中：直接跑缓存里的二进制（cwd 仍用本桶共享目录，保持相对路径语义）。
-runCachedCase : TEnv.Env -> PkgTestCache -> PkgTestSpec -> String -> (String -> List String) ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runCachedCase : TEnv.Env -> PkgTestCache -> PkgTestSpec -> String -> (String -> List String) ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 runCachedCase env cache spec cacheDir argvFor =
   let
     buildDir = buildDirOf cache env
@@ -1789,12 +1789,12 @@ runCachedCase env cache spec cacheDir argvFor =
   in MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
-storeBinary : PkgTestCache -> String -> String -> String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+storeBinary : PkgTestCache -> String -> String -> String -> String ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 storeBinary _cache cacheDir buildDir caseDir key =
   Lock.withBuildLock buildLockOps cacheDir (\_ => storeBinaryIn cacheDir buildDir caseDir key)
 
 -- | 内部：落缓存本体（调用方已持有 `cacheDir` 锁）。
-storeBinaryIn : String -> String -> String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+storeBinaryIn : String -> String -> String -> String ->{TEnv.testenv} Unit
 storeBinaryIn cacheDir buildDir caseDir key =
   let
     scratch = "${caseDir}/cache-store"
@@ -1811,7 +1811,7 @@ storeBinaryIn cacheDir buildDir caseDir key =
       in if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else MkUnit
 
 -- | 内部：模块 case：先看失败戳 / 缓存；未命中才构建（bundle 同键单飞），再跑。
-runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 runModuleCase env cache ctx inputs spec bundle =
   let
     wrapperText =
@@ -1851,7 +1851,7 @@ runModuleCase env cache ctx inputs spec bundle =
 --
 -- 构建失败只记一条断言：失败戳让同键的其余 module case 直接复用结论，不再各投一次
 -- 编译（旧路径下整包会重复几十次同样的编译尝试）。
-runBundleCase : TEnv.Env -> PkgTestCache -> PackageContext -> PkgTestSpec -> String -> String -> String -> String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runBundleCase : TEnv.Env -> PkgTestCache -> PackageContext -> PkgTestSpec -> String -> String -> String -> String -> String ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
 runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
   let
     buildDir = buildDirOf cache env
@@ -1900,7 +1900,7 @@ bundleBuildDirOf env ctx =
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
 -- 内存，宿主只保留调度 / 缓存状态。`budget` 是构建预算（见 `buildBudgetOf`），与
 -- case 自身的运行预算分开。
-compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (Maybe String)
+compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int ->{TEnv.testenv} (Maybe String)
 compilePreparedUnit cache ctx wrapper outDir budget =
   let
     argv = ([cache.pcVuna, "build", "--emit-only", "--no-print", "--out", outDir, wrapper] : List String)
@@ -1913,7 +1913,7 @@ compilePreparedUnit cache ctx wrapper outDir budget =
       Nothing
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
-buildShared : String -> String -> Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} (Maybe String)
+buildShared : String -> String -> Int ->{TEnv.testenv} (Maybe String)
 buildShared shared outDir timeout =
   let
     build = TEnv.hostRun (procReq ["sh", "build.sh", testCaseBinPath] shared timeout outDir)
@@ -1928,7 +1928,7 @@ buildShared shared outDir timeout =
 --
 -- 子进程用 `childSpawn` 异步启动：启动脚本把 wrapper 的 inner TSV 逐行写入，外层轮询
 -- 该文件并实时转发；退出后由启动脚本写 exit 标记，外层再 `childWait` 取退出码。
-runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String ->{clock, EffProcess.process, TEnv.testenv} Unit
 runTestProcess cache caseDir shared outDir timeout argv =
   let
     resultsPath = "${caseDir}/inner.tsv"
@@ -1993,19 +1993,19 @@ closeIn : Int ->{EffProcess.process} Int
 closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
-spawnAsync : List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+spawnAsync : List String ->{EffProcess.process} Int
 spawnAsync argv = spawnIn argv
 
 -- | 内部：等待退出码。
-waitAsync : Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+waitAsync : Int ->{EffProcess.process} Int
 waitAsync child = waitIn child
 
 -- | 内部：关闭会话。
-closeAsync : Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+closeAsync : Int ->{EffProcess.process} Int
 closeAsync child = closeIn child
 
 -- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
-pollDeadline : Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+pollDeadline : Int ->{TEnv.testenv} Int
 pollDeadline timeout =
   if timeout <= 0 then
     0
@@ -2017,7 +2017,7 @@ pollDeadline timeout =
 -- | 内部：轮询 inner TSV，转发新行；看到 exit 标记或到达墙钟上限时返回已处理行数。
 --
 -- `fuel` 只服务终止性检查（每次轮询减一），实际退出由 exit 标记 / 墙钟决定。
-pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int ->{clock, TEnv.testenv} Int
 pollInner cache resultsPath totalPath markerPath deadline fuel seen =
   if fuel <= 0 then
     seen
@@ -2036,7 +2036,7 @@ pollInner cache resultsPath totalPath markerPath deadline fuel seen =
         in pollInner cache resultsPath totalPath markerPath deadline (fuel - 1) seen2
 
 -- | 内部：inner 总数（wrapper 启动时写入）；缺失时按 0（行尚未出现）。
-readInnerTotal : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+readInnerTotal : String ->{TEnv.testenv} Int
 readInnerTotal path =
   let
     exists = TEnv.hostFileExists path
@@ -2048,7 +2048,7 @@ readInnerTotal path =
       in fromMaybe 0 $ parseInt $ trim $ fromMaybe "" text
 
 -- | 内部：按行号转发未处理过的 inner 行。
-forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Int
+forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String ->{TEnv.testenv} Int
 forwardInnerFrom _ _ seen _ [] = seen
 forwardInnerFrom cache total seen index (line :: rest) =
   if index <= seen then
@@ -2059,7 +2059,7 @@ forwardInnerFrom cache total seen index (line :: rest) =
     in forwardInnerFrom cache total index (index + 1) rest
 
 -- | 内部：一条 inner TSV 行 → 实时输出（quiet 只保留失败；json 输出 JSON 记录）。
-emitInnerLine : PkgTestCache -> Int -> Int -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+emitInnerLine : PkgTestCache -> Int -> Int -> String ->{TEnv.testenv} Unit
 emitInnerLine cache total done line =
   case (split "\t" line : List String) of
     id :: status :: rest =>
@@ -2077,7 +2077,7 @@ emitInnerLine cache total done line =
     _ => MkUnit
 
 -- | 内部：读宿主文件；不存在给空串。
-readHostText : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} String
+readHostText : String ->{TEnv.testenv} String
 readHostText path =
   let
     exists = TEnv.hostFileExists path
@@ -2089,7 +2089,7 @@ readHostText path =
       ""
 
 -- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
-buildFailed : String -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+buildFailed : String -> String ->{TEnv.testenv} Unit
 buildFailed caseDir msg =
   let
     _ = TEnv.hostRemoveTree caseDir
@@ -2104,7 +2104,7 @@ withResultsEnv path argv =
 
 -- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；
 -- 失败 case 另加一条带 inner id 的断言，让外层报告能归因到具体 case。
-reportInnerResults : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Bool
+reportInnerResults : String ->{TEnv.testenv} Bool
 reportInnerResults path =
   let
     exists = TEnv.hostFileExists path
@@ -2120,14 +2120,14 @@ reportInnerResults path =
     else
       False
 
-reportInnerLines : List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+reportInnerLines : List String ->{TEnv.testenv} Unit
 reportInnerLines [] = MkUnit
 reportInnerLines (line :: rest) =
   let
     _ = reportInnerLine line
   in reportInnerLines rest
 
-reportInnerLine : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+reportInnerLine : String ->{TEnv.testenv} Unit
 reportInnerLine line =
   case (split "\t" line : List String) of
     id :: status :: rest =>
@@ -2146,7 +2146,7 @@ reportInnerLine line =
     _ => MkUnit
 
 -- | 内部：把子进程输出写回 stdout/stderr。
-forward : TEnv.ProcResult ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv} Unit
+forward : TEnv.ProcResult ->{TEnv.testenv} Unit
 forward res =
   let
     _ = if res.procStdout == "" then MkUnit else TEnv.hostPrint res.procStdout

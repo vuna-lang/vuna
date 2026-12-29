@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Hash as Hash
@@ -15,7 +14,7 @@ repeated : Int -> String -> String
 repeated n s = if n <= 0 then "" else strConcatMany [s, repeated (n - 1) s]
 
 -- | @name sha256-vectors
-export case_sha256_vectors : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_sha256_vectors : () ->{TEnv.testenv} Unit
 case_sha256_vectors () =
   let
     _ = checkCase "empty" (hexOf "" == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") "SHA-256 empty string"

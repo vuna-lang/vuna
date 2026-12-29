@@ -6,7 +6,6 @@ import Base.Mut as Mut
 import Base.Container.MutArray as MutArray
 import Base.Container.MutDynArray as MutDynArray
 import Base.Container.Ref as Ref
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 
@@ -204,7 +203,7 @@ arenaBorrow =
     in v == 15 && p1.x == 3 && p1.y == 12)
 
 -- | @name mut-borrow-ref-e2e
-export case_mut_borrow_ref_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_borrow_ref_e2e : () ->{TEnv.testenv} Unit
 case_mut_borrow_ref_e2e () =
   let
     _ = checkCase "ref-basic" refBasic "Ref.new/get is shared immutable GC indirection"

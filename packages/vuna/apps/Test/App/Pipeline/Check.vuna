@@ -16,7 +16,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | check-ok：check 成功且没有 error 级诊断；check-error：诊断键匹配且 check 报错。
-export checkBody : VEnv.Env -> String -> Bool -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export checkBody : VEnv.Env -> String -> Bool -> String ->{fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 checkBody env source expectPass expectedErr =
   let
     start = TEnv.hostClockNow ()
@@ -45,7 +45,7 @@ errorObservation env diagPath r =
   { TObserve.emptyObservation | obsOut = join "\n" (Diag.errorKeysOf env diagPath r) }
 
 -- | check-session：诊断必须由进程内会话产出，会话不可用直接失败。
-export sessionCheckBody : {s : Region} -> VEnv.Env -> STRef s Session -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+export sessionCheckBody : {s : Region} -> VEnv.Env -> STRef s Session -> String -> String ->{fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit
 sessionCheckBody env sess source diagPath =
   let
     start = TEnv.hostClockNow ()
@@ -72,7 +72,7 @@ sessionCheckBody env sess source diagPath =
   in if env.envBlessDiag then blessIfAny env diagPath r else MkUnit
 
 -- | 有诊断时把 `.diag.json` 写成实际诊断。
-blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{TEnv.testenv} Unit
 blessIfAny env diagPath r =
   case Diag.diagsOfCheck r of
     [] => MkUnit

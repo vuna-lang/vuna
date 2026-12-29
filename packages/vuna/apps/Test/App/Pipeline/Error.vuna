@@ -83,7 +83,7 @@ compileDiags (OkC (_, ds)) =
     d :: _ => ErrC d
 
 -- | 内部：有诊断时写回 `.diag.json`。
-blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) ->{TEnv.testenv} Unit
 blessIfAny env diagPath r =
   case Diag.diagsOfCheck r of
     [] => MkUnit

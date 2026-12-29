@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Target.Native.Layout as NativeLayout
@@ -24,7 +23,7 @@ renderProbe : String -> String
 renderProbe body = ".globl probe\nprobe:\n  " ++ body
 
 -- | @name native-closed-render
-export case_native_closed_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_closed_render : () ->{TEnv.testenv} Unit
 case_native_closed_render () =
   let
     movRr = renderOne (IOp (IMov (OpReg Rax) (OpReg Rcx)))
@@ -62,7 +61,7 @@ case_native_closed_render () =
   in MkUnit
 
 -- | @name native-closed-sets
-export case_native_closed_sets : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_closed_sets : () ->{TEnv.testenv} Unit
 case_native_closed_sets () =
   let
     writtenAdd = regTexts (instrWrittenRegs (IOp (IBinReg AluSub Rcx (OpImm 1))))
@@ -92,7 +91,7 @@ case_native_closed_sets () =
   in MkUnit
 
 -- | @name native-closed-bounds
-export case_native_closed_bounds : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_closed_bounds : () ->{TEnv.testenv} Unit
 case_native_closed_bounds () =
   let
     xmmOk =

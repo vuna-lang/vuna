@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Ir.Layout as IrLayout
@@ -28,7 +27,7 @@ noSite Nothing = True
 noSite _ = False
 
 -- | @name native-layout-fields
-export case_native_layout_fields : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_layout_fields : () ->{TEnv.testenv} Unit
 case_native_layout_fields () =
   let
     prod = IrLayout.IrProductLayout "P" [IrLayout.IrFieldLayout "a" 0 0 IrModel.IrTyInt IrLayout.IrElemScalar] 8 8 8 [] True
@@ -90,7 +89,7 @@ case_native_layout_fields () =
   in MkUnit
 
 -- | @name native-escape-bounds
-export case_native_escape_bounds : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_escape_bounds : () ->{TEnv.testenv} Unit
 case_native_escape_bounds () =
   let
     validFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 0)))] ["M"]

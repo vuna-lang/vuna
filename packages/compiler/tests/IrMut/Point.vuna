@@ -1,7 +1,6 @@
 import Base
 import Base.Container.Array
 import Base.Mut as Mut
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 
@@ -164,7 +163,7 @@ sumTagSwitch =
       C n s => False)
 
 -- | @name mut-point-e2e
-export case_mut_point_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_point_e2e : () ->{TEnv.testenv} Unit
 case_mut_point_e2e () =
   let
     _ = checkCase "new-reads-initial" newReadsInitial "Mut.new clones initial Point"
@@ -179,7 +178,7 @@ case_mut_point_e2e () =
   in MkUnit
 
 -- | @name mut-choice-e2e
-export case_mut_choice_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_choice_e2e : () ->{TEnv.testenv} Unit
 case_mut_choice_e2e () =
   let
     _ = checkCase "sum-field-update" sumFieldUpdate "Mut.update refines sum constructor and rewrites field"

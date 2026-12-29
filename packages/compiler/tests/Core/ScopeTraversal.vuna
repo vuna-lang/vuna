@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Loc
@@ -130,7 +129,7 @@ metaPiTerm =
   TPi@{ name = "a", implicit = False, rig = RigOmega, row = TGlobal "R", dom = tMeta 0, cod = tMeta 0 }
 
 -- | @name scope-child-delta
-export case_scope_child_delta : () -> {console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_scope_child_delta : () -> {TEnv.testenv} Unit
 case_scope_child_delta () =
   let
     _ = checkCase "pi-count" (termScopedChildCount piTerm == 3) "Pi has row/dom/cod children"
@@ -165,7 +164,7 @@ case_scope_child_delta () =
   in MkUnit
 
 -- | @name scope-traversal-free
-export case_scope_traversal_free : () -> {console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_scope_traversal_free : () -> {TEnv.testenv} Unit
 case_scope_traversal_free () =
   let
     _ = checkCase "pi-scope-ok" (not (hasFreeTermVar 0 piTerm)) "Pi codomain variable is bound"
@@ -177,7 +176,7 @@ case_scope_traversal_free () =
   in MkUnit
 
 -- | @name scope-traversal-walk
-export case_scope_traversal_walk : () -> {console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_scope_traversal_walk : () -> {TEnv.testenv} Unit
 case_scope_traversal_walk () =
   let
     _ = checkCase "has-meta-slot" (hasMeta 0 0 metaLamTerm) "meta scan reaches Lam result type and body"
@@ -193,7 +192,7 @@ case_scope_traversal_walk () =
   in MkUnit
 
 -- | @name scope-traversal-subst
-export case_scope_traversal_subst : () -> {console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_scope_traversal_subst : () -> {TEnv.testenv} Unit
 case_scope_traversal_subst () =
   let
     _ = checkCase "subst-lam"
