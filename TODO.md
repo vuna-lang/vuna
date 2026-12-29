@@ -37,10 +37,11 @@
 - native 侧显式布局逃逸口仍保留：`Native.Symbol.EscapeSite` / `escapeLabel` 与
   `Native.Layout.escapeField` / `Native.Model.escapeSlot` 用于手写运行时模板、ABI 页探测、
   prologue 清洞、GC 根扫描、日志 / 观测模板、Module 桥接与 `Select` / `Regs` / `Live` 派生标签；
-  这些位置尚未全部改为结构化布局或命名工厂。移除条件：为运行时模板 / 桥接固定偏移与派生标签
-  补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用；验收：`stage0-vuna test packages/compiler`、
-  `scripts/gate.sh local` 与 `bench/programs` 的 `--emit-only` 产物对比保持行为不变。
-  （允许版本：`v0.1.1-alpha.16`）
+  这些位置尚未全部改为结构化布局或命名工厂。`LocalLabel` 保留逃逸站点，`RawSlotRef` 保留
+  站点；`Native.Verify` 覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。移除条件：为运行时模板 / 桥接
+  固定偏移与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用；验收：
+  `stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs` 的
+  `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）
 - `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引
   在运行时擦除，代码生成只分配到当前活跃 region，尚不能按参数 region 分配。当前只做
   `defRegionSig.drsArity` 范围校验与 `IrRegionCaller` 形态统一（摘要的 region 参数 / 结果 home
@@ -60,16 +61,19 @@
   本地打开作用域，因此不参与本地 enter/leave 配对。移除条件：`#1816` 词法 scope 句柄或
   运行时模板结构化释放工厂接管这些整链释放后删除逃逸口与登记（允许版本：
   `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
-- `Native.Obligation` / `Native.ScopeToken` 尚未接入 `Native.Verify` / `Native.Module`：
-  `FnLeaf` / `FnSyscall` 作为显式逃逸口只由 `ObligationReport.orEscapes` 列出；当前
-  `Runtime.nativeRtFuncs` 有 4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` /
-  `rt_d_perform` 在拆帧前直接 `jmp` 到 trap / `restore_handler_loop`）以
-  `OblMissingFrameClose` 登记为已知缺口，不静默放宽检查。`ScopeToken` 只用线性 token 保证
+- `Native.Obligation` / `Native.ScopeToken` 已接入 `Native.Verify.verifyFunc` /
+  `verifyProgram`（`Module.verifyOutcome` 每次 native 构建调用），义务违反以稳定
+  `ObligationKind` 标签映射为 `NativeInternal`；`FnLeaf` / `FnSyscall` 作为显式逃逸口由
+  `ObligationReport.orEscapes` 列出，运行时整链释放调用由 `ScopeEscape` 列出。运行时模板的
+  4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` / `rt_d_perform` 在拆帧前跳到
+  trap / `restore_handler_loop`）由 `TailEscape`（`TailEscapeTrap` /
+  `TailEscapeHandlerRestore`）按「函数 + 目标」登记在 `runtimeTailTransfers`，由
+  `orTailEscapes` 单列；未登记尾转移仍按出口义务拒绝。`ScopeToken` 只用线性 token 保证
   帧/保存恢复/作用域构造句柄恰好消费一次；保存恢复顺序与作用域标记语义配对由 `Obligation`
-  检查产出指令，尚无类型索引状态。移除条件：锚点钉住包含本改动的版本后，由 #1814 适配并把
-  `Obligation.checkFuncs` / `checkProgram` 接入 `Verify`（非返回尾转移显式登记逃逸口或恢复
-  帧），#1816 词法 scope 句柄取代最小 token 并删除旧语料。（允许版本：`v0.1.1-alpha.16`；
-  验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
+  检查产出指令，尚无类型索引状态。移除条件：锚点钉住包含本改动的版本后，运行时模板补齐上述
+  非返回尾转移的关闭路径或改为无帧叶子并删除 `runtimeTailTransfers` 登记与测试断言，
+  `#1816` 词法 scope 句柄取代最小 token 并删除旧语料。（允许版本：`v0.1.1-alpha.16`；
+  验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与自举固定点通过）。
 
 ## v0.1.1-alpha.13
 

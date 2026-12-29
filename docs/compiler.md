@@ -72,13 +72,19 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   （`IRet` / 尾跳转 / 单出口 epilogue）的帧与 callee-saved 恢复配对（漏恢复、重复恢复、错序、
   恢复后再写、无保存却恢复、提前 `ret`），并对 `st_region_enter/leave`、
   `owned_scope_enter/leave`、`cleanup_push/pop` 调用做作用域配对检查；诊断是闭合枚举
-  `ObligationKind`。`FnLeaf` / `FnSyscall` 作为显式逃逸口在 `ObligationReport.orEscapes`
-  单独列出（不静默豁免），运行时模板里整链释放调用方作用域的调用（当前为
-  `owned_scope_leave`）按函数与标记登记在 `ScopeEscape` / `orScopeEscapes`；运行时模板当前
-  4 条非返回尾转移缺口按 `TODO.md` 登记。
-  `Native.ScopeToken` 以构造子不导出的 `linear record` + `Region` 作用域封装帧 / 保存恢复 /
-  作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token 恰好消费一次，保存恢复顺序与
-  作用域标记语义由同一 `Obligation` 检查器在产出指令上检查（不另造持久 IR 或第二套机制）。
+  `ObligationKind`（稳定标签由 `obligationKindTag` 派生）。检查已接入
+  `Native.Verify.verifyFunc` / `verifyProgram`，每次 native 构建经 `Module.verifyOutcome`
+  执行，违反映射为 `NativeInternal`；生成码的 `st` 作用域按 region 外 / owned 内进入并
+  逆序无条件退出，保证作用域标记在每条路径上配对。`FnLeaf` / `FnSyscall` 作为显式逃逸口在
+  `ObligationReport.orEscapes` 单独列出（不静默豁免）；运行时模板里整链释放调用方作用域的
+  调用（当前为 `owned_scope_leave`）按函数与标记登记在 `ScopeEscape` / `orScopeEscapes`；
+  4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` / `rt_d_perform` 跳到 trap /
+  `restore_handler_loop`）按「函数 + 目标」登记在 `TailEscape` / `orTailEscapes`
+  （`TailEscapeTrap` / `TailEscapeHandlerRestore`），未登记尾转移仍按出口义务拒绝；登记与
+  移除条件见 `TODO.md`。`Native.ScopeToken` 以构造子不导出的 `linear record` + `Region`
+  作用域封装帧 / 保存恢复 / 作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token
+  恰好消费一次，保存恢复顺序与作用域标记语义由同一 `Obligation` 检查器在产出指令上检查
+  （不另造持久 IR 或第二套机制）。
 - native 符号按作用域与类别分开：`LocalLabel` 仅作函数内控制流标签，`CodeSym` 表示函数 /
   运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、字符串 / 浮点字面量、`.bss` 与闭包等
   数据符号；构造子不导出，只由 `Abi` / `Native.Symbol` 命名工厂或 `newLabel` 发出。`ICall`、
@@ -88,7 +94,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   浮点、fiber、handler、segment、GC 诊断、观测槽、scratch、mut / owned header 等）与 `Ir.Layout`
   的 boxed record / variant / elem 查询集中定义，未知字段返回 `Nothing`，不回退到手写偏移；
   手写运行时模板 / 桥接固定偏移只能经带 `EscapeSite` 的 `escapeField` 逃逸口进入，逃逸站点在
-  `TODO.md` 登记并由 `Verify` 覆盖帧界。
+  `TODO.md` 登记；`escapeLabel` / `escapeSlot` 同样保留 `EscapeSite` 审计站点，`Verify`
+  覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。
 - native 语义测试在 `packages/compiler/tests/Native/`：`RuntimeTable` / `CompareSemantics` 校验
   共享比较表与整数 / 浮点比较序列的单源语义，`AllocPlan` 校验分配运行时标签、尺寸类空闲偏移、
   慢路径尾跳与 `str_alloc` 分档 / 叶标记，`StackLayout` 校验帧与栈实参对齐、prologue / epilogue
