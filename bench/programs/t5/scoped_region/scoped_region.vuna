@@ -2,9 +2,9 @@ import Base
 import Base.Data.List as List
 import Base.Effect.St
 
--- 每轮进入新的作用域，经同模块 helper 构造 record 与 List Int，交互消费后丢弃；
--- 最终只把标量校验和带回循环。helper 的返回构造应走调用方目的地 region，
--- 稳态不产生 GC 分配。
+-- 每轮进入新的作用域，经同模块 helper 构造 List Int（flat record Pair 零分配），
+-- 交互消费后丢弃；最终只把标量校验和带回循环。List 的返回构造应走调用方目的地
+-- region，稳态不产生 GC 分配。
 
 record Pair where
   a : Int

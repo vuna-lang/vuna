@@ -1,20 +1,22 @@
 import Base
 
-export record Pair where
-  a : Int
-  b : Int
+-- 递归家族显式回退到单字箱化路径，构造仍分配对象；叶子构造子字段是标量。
+data Tree : Type where
+  Leaf : Int -> Tree
+  Node : Tree -> Tree -> Tree
 
--- 多分支返回新构 record：跨包调用方应经接口里的函数级分配摘要走目的地分配。
-export mkPair : Int -> Int -> Pair
-mkPair n m =
+-- 多分支返回新构 boxed 对象：跨包调用方应经接口里的函数级分配摘要走目的地分配。
+export mkTree : Int -> Int -> Tree
+mkTree n m =
   if m == 0 then
-    Pair { a = n, b = 0 }
+    Leaf n
   else if m == 1 then
-    Pair { a = n, b = 1 }
+    Leaf (n + 1)
   else if m == 2 then
-    Pair { a = n, b = 2 }
+    Leaf (n + 2)
   else
-    Pair { a = n, b = m }
+    Leaf (n + m)
 
-export consumePair : Pair -> Int
-consumePair p = p.a + p.b
+export consumeTree : Tree -> Int
+consumeTree (Leaf n) = n
+consumeTree (Node _ _) = 0

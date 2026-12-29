@@ -178,6 +178,7 @@ opValue (Model.OpReg r) st = regValue r st
 opValue (Model.OpImm n) _ = n
 opValue (Model.OpMem _) _ = 0
 opValue (Model.OpMemX _ _ _) _ = 0
+opValue (Model.OpMemOff _ _) _ = 0
 opValue (Model.OpMemS _ _ _) _ = 0
 opValue (Model.OpRip _) _ = 0
 

@@ -353,27 +353,23 @@ case_native_builder_migration () =
       Abi.rtFunc
         "float_from_int"
         0
-        (append
-          [(Model.IOp (Model.IXmmMaskBin Model.MaskPxor Model.Xmm0 Model.Xmm0)), (Model.IOp (Model.IXmmFromInt Model.Xmm0 Model.Rdi))]
-          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+        [(Model.IOp (Model.IXmmMaskBin Model.MaskPxor Model.Xmm0 Model.Xmm0)), (Model.IOp (Model.IXmmFromInt Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmToReg Model.Rax Model.Xmm0))]
     oldIntFromFloat : Model.NativeFunc
     oldIntFromFloat =
-      Abi.rtFunc "int_from_float" 0 [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmToInt Model.Rax Model.Xmm0))]
+      Abi.rtFunc "int_from_float" 0 [(Model.IOp (Model.IXmmFromReg Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmToInt Model.Rax Model.Xmm0))]
     oldFloatAdd : Model.NativeFunc
     oldFloatAdd =
       Abi.rtFunc
         "float_add"
         0
-        (append
-          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmBin Model.FloatAdd Model.Xmm0 Model.Xmm1))]
-          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+        [(Model.IOp (Model.IXmmFromReg Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmFromReg Model.Xmm1 Model.Rsi)), (Model.IOp (Model.IXmmBin Model.FloatAdd Model.Xmm0 Model.Xmm1)), (Model.IOp (Model.IXmmToReg Model.Rax Model.Xmm0))]
     oldFloatEq : Model.NativeFunc
     oldFloatEq =
       Abi.rtFunc
         "float_eq"
         0
         (append
-          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField))))]
+          [(Model.IOp (Model.IXmmFromReg Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmFromReg Model.Xmm1 Model.Rsi))]
           [
             (Model.IOp (Model.IXmmCmp Model.Xmm0 Model.Xmm1)),
             (Model.IOp (Model.ISetcc Model.CondNp Model.Rax)),
@@ -388,7 +384,7 @@ case_native_builder_migration () =
         "float_neq"
         0
         (append
-          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmLoad Model.Xmm1 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.floatPayloadField))))]
+          [(Model.IOp (Model.IXmmFromReg Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmFromReg Model.Xmm1 Model.Rsi))]
           [
             (Model.IOp (Model.IXmmCmp Model.Xmm0 Model.Xmm1)),
             (Model.IOp (Model.ISetcc Model.CondNe Model.Rax)),
@@ -401,16 +397,14 @@ case_native_builder_migration () =
     oldFloatAbs =
       Abi.rtFunc
         "float_abs"
-        8
-        [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.slotRefAt 0)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_any"), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpMem (Model.slotRefAt 0)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.floatPayloadField)) (Model.RegImmReg Model.Rdx)))]
+        0
+        [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1)))]
     oldFloatSqrt : Model.NativeFunc
     oldFloatSqrt =
       Abi.rtFunc
         "float_sqrt"
         0
-        (append
-          [(Model.IOp (Model.IXmmLoad Model.Xmm0 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.floatPayloadField)))), (Model.IOp (Model.IXmmUnop Model.FloatSqrt Model.Xmm0))]
-          [(Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 8))), Model.ICall (Abi.nativeRtSym "alloc_leaf"), (Model.IOp (Model.IXmmStore (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) Model.Xmm0))])
+        [(Model.IOp (Model.IXmmFromReg Model.Xmm0 Model.Rdi)), (Model.IOp (Model.IXmmUnop Model.FloatSqrt Model.Xmm0)), (Model.IOp (Model.IXmmToReg Model.Rax Model.Xmm0))]
     _ = checkCase "float-from-int-eq" (runtimeMatches "float_from_int" oldFloatFromInt) "migrated float_from_int keeps identical rendered Instr"
     _ = checkCase "int-from-float-eq" (runtimeMatches "int_from_float" oldIntFromFloat) "migrated int_from_float keeps identical rendered Instr"
     _ = checkCase "float-add-eq" (runtimeMatches "float_add" oldFloatAdd) "migrated float_add keeps identical rendered Instr"

@@ -2,8 +2,9 @@ import Base
 import Base.Effect.St
 import CrossPkg.Helper
 
--- 每轮进入新作用域，经另一包的接口调用返回新构 record 的 helper 并立即消费；
+-- 每轮进入新作用域，经另一包的接口调用返回新构对象的 helper 并立即消费；
 -- 应凭接口里的函数级分配摘要走调用方目的地 region，稳态不产生 GC 分配。
+-- helper 返回递归布局回退的 boxed `Tree`；普通闭合 record 已经走 flat 零分配 ABI。
 
 step : Int -> Int -> Int
 step n acc =
@@ -13,8 +14,8 @@ step n acc =
     let
       k = withSTPure (\_ =>
         let
-          p = mkPair n 1
-        in consumePair p)
+          t = mkTree n 1
+        in consumeTree t)
     in step (n - 1) (acc + k)
 
 main : Int

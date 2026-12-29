@@ -186,7 +186,7 @@ case_primitive_pointer () =
     ageL = Layout.irTyLayoutOf decls (Just ageTy)
     _ = checkCase "int-scalar" (isScalarElem intL.irTyElemLayout && Layout.irElemSize intL.irTyElemLayout == 8 && Layout.irElemLeaf intL.irTyElemLayout) "Int is an 8-byte scalar"
     _ = checkCase "bool-scalar" (isScalarElem boolL.irTyElemLayout && Layout.irElemLeaf boolL.irTyElemLayout) "Bool is scalar"
-    _ = checkCase "ptr-classes" (isPtrElem strL.irTyElemLayout && isPtrElem floatL.irTyElemLayout && isPtrElem arrL.irTyElemLayout && isPtrElem refL.irTyElemLayout && isPtrElem fnL.irTyElemLayout && isPtrElem boxedL.irTyElemLayout) "pointer classes are pointer words"
+    _ = checkCase "ptr-classes" (isPtrElem strL.irTyElemLayout && isScalarElem floatL.irTyElemLayout && floatL.irTyValueClass == Layout.IrVFloat && Layout.irElemLeaf floatL.irTyElemLayout && isPtrElem arrL.irTyElemLayout && isPtrElem refL.irTyElemLayout && isPtrElem fnL.irTyElemLayout && isPtrElem boxedL.irTyElemLayout) "pointer classes are pointer words; Float is a raw leaf scalar"
     _ = checkCase "ptr-not-leaf" (not (Layout.irElemLeaf strL.irTyElemLayout) && Layout.irElemPtrOffsets strL.irTyElemLayout == ([0] : List Int)) "pointer slots expose ptr map"
     _ = checkCase "newtype-scalar" (isScalarElem ageL.irTyElemLayout && ageL.irTyValueClass == Layout.IrVInt) "newtype scalar is transparent"
     _ = checkCase "unknown-reasons" (fallbackReasonsOk varL missingL opaqueL) "unknowns keep explicit fallback reasons"
@@ -332,7 +332,7 @@ case_fallbacks () =
       Just r => sameFallback r Layout.IrFallbackEmptyProduct
       Nothing => False) "empty product falls back"
     _ = checkCase "recursive-product" (hasNestedReason recL.irTyElemLayout 0 Layout.IrFallbackRecursive) "recursive product falls back explicitly"
-    _ = checkCase "variant-pointer" (isPtrElem variantL.irTyElemLayout && variantL.irTyValueClass == Layout.IrVVariant) "mixed variant stays pointer class"
+    _ = checkCase "variant-sum" (isSumElem variantL.irTyElemLayout && variantL.irTyValueClass == Layout.IrVVariant) "closed mixed variant uses inline sum layout"
     _ = checkCase "enum-scalar" (isScalarElem enumL.irTyElemLayout && enumL.irTyValueClass == Layout.IrVEnum && Layout.irElemLeaf enumL.irTyElemLayout && Layout.irElemPtrOffsets enumL.irTyElemLayout == ([] : List Int)) "pure nullary variant is immediate scalar"
     _ = checkCase "fallback-boundary" (isBoundaryFallback fnL.irTyElemLayout) "fallback has explicit boundary"
   in MkUnit
@@ -550,11 +550,60 @@ closureSumFallbackOk e =
     Just r => sameFallback r (Layout.IrFallbackCtorField 1 "CB" (Layout.IrFallbackField 0 Layout.IrFallbackClosureField))
     Nothing => False
 
+isSumElem : Layout.IrElemLayout -> Bool
+isSumElem (Layout.IrElemSum _) = True
+isSumElem _ = False
+
 isBoundaryInlineSum : Layout.IrElemLayout -> Bool
 isBoundaryInlineSum e =
   case Layout.irElemBoundary e of
     Layout.IrBoundaryInlineSum _ => True
     _ => False
+
+-- | @name layout-summary
+export case_layout_summary : () ->{TEnv.testenv} Unit
+case_layout_summary () =
+  let
+    decls = ([pointDecl, recDecl, variantDecl, closureVariantDecl] : List IrTyDecl)
+    p = Layout.irTyLayoutSummaryOf decls (Just pointTy)
+    f = Layout.irTyLayoutSummaryOf decls (Just IrTyFloat)
+    r = Layout.irTyLayoutSummaryOf decls (Just (IrTyData "Rec" []))
+    v = Layout.irTyLayoutSummaryOf decls (Just (IrTyData "Choice" []))
+    c = Layout.irTyLayoutSummaryOf decls (Just (IrTyData "ClosureChoice" []))
+    _ = checkCase "point-summary" (contains "ir-value-layout" p && contains "product" p && contains "I(" p) "closed product summary reports flat product layout"
+    _ = checkCase "float-summary" (contains "float" f && contains "|S" f) "Float summary reports raw scalar layout"
+    _ = checkCase "recursive-summary" (contains "recursive" r) "recursive product keeps explicit fallback reason"
+    _ = checkCase "sum-summary" (contains "variant" v && contains "U(" v) "closed mixed variant summary reports inline sum layout"
+    _ = checkCase "closure-summary" (contains "closure" c) "closure field fallback reason is preserved"
+  in MkUnit
+
+bigFieldsGo : Int -> List (Int, String)
+bigFieldsGo n =
+  if n <= 0 then [] else (n - 1, "f" ++ strFromInt (n - 1)) :: bigFieldsGo (n - 1)
+
+bigTysGo : Int -> List IrTy
+bigTysGo n =
+  if n <= 0 then [] else IrTyInt :: bigTysGo (n - 1)
+
+bigRecordDecl : IrTyDecl
+bigRecordDecl =
+  IrRecordDecl@{
+    name = "Big",
+    arity = 33,
+    fields = bigFieldsGo 33,
+    tys = bigTysGo 33
+  }
+
+-- | @name flat-budget
+export case_flat_budget : () ->{TEnv.testenv} Unit
+case_flat_budget () =
+  let
+    decls = ([bigRecordDecl] : List IrTyDecl)
+    l = Layout.irTyLayoutOf decls (Just (IrTyData "Big" []))
+    _ = checkCase "budget-fallback" (case fallbackOf l.irTyElemLayout of
+          Just r => sameFallback r Layout.IrFallbackDepth
+          Nothing => False) "oversized flat product falls back to boxed layout"
+  in MkUnit
 
 -- | @name always-word-repr
 export case_always_word : () ->{TEnv.testenv} Unit

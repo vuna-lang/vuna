@@ -572,7 +572,7 @@ case_native_runtime_signatures () =
     _ = checkCase "trap-guard-ok" (checkIsTrue (Builder.callNoReturnGuard Builder.RtTrapDivZero callEnv)) "callNoReturn guard accepts noreturn trap call"
     _ = checkCase "float-runtime" (allOk allRtFns rtFnAligned) "float/alloc RtFn map to defined runtime functions passing Verify"
     _ = checkCase "alloc-may-alloc" (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtAllocLeaf) && Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtAllocLeaf)) "alloc_leaf signature carries mayAlloc/maySlow"
-    _ = checkCase "float-bin-may-alloc" (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtFloatAdd) && Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtFloatAdd)) "float_add signature carries mayAlloc/maySlow"
+    _ = checkCase "float-bin-leaf" (not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtFloatAdd)) && not (Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtFloatAdd)) && justKind Builder.KF64Bits (Builder.calleeResult (Builder.rtFnMeta Builder.RtFloatAdd))) "float_add signature is raw f64 leaf (no alloc/slow)"
     _ = checkCase "float-cmp-leaf" (not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtFloatEq)) && not (Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtFloatEq))) "float_eq signature is leaf"
     _ = checkCase "gc-table-runtime" (allOk gcRtFns rtFnAligned) "each GC/trap RtFn maps to a defined runtime function that passes Verify"
     _ = checkCase "gc-table-noalloc" (allOk gcRtFns (\fn => not (Builder.rtFnMayAlloc fn))) "GC/trap signatures do not allocate managed heap"
