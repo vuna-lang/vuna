@@ -1,6 +1,6 @@
 -- | 会话级精化单元表：同一进程内同一条接口载荷只解码一次。
 --
--- 命中顺序是 **memo → 帧头 → 重算**：memo 的 key 是输入摘要 `cmAddr` 的 62-bit 派生键，
+-- 命中顺序是 **memo → 帧头 → 重算**：memo 的 key 是模块槽地址 `cmAddr` 的 62-bit 派生键，
 -- 编译器身份不进 key（进程内是常量，跨进程仍由帧 `tag` 负责）。memo 丢失只意味着多解码
 -- 一次，不影响正确性。
 --
@@ -96,7 +96,7 @@ disabledUnitMemo = emptyUnitMemo False 0
 emptyEvicts : MemoEvicts
 emptyEvicts = MemoEvicts 0 0 0
 
--- | 输入摘要 → memo key（62-bit）。
+-- | 槽地址 → memo key（62-bit）。
 export memoKeyOf : String -> Int
 memoKeyOf addr = digestIntOf addr
 

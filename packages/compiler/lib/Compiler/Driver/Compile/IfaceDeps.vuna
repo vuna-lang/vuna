@@ -1,0 +1,168 @@
+-- | CheckedModule 的直接依赖契约：接口摘要表、载荷依赖校验与写侧定型。
+--
+-- CheckedModule 的槽地址只由自身输入决定（包身份 / 模块名 / 源摘要 / 包环境），
+-- 直接依赖不参与路径；依赖边以**上游语义接口摘要**（`euIfaceHash`）写进载荷的
+-- `euDepHashes`，读侧再按当前接口摘要表逐条校验。这样：
+--   * 不需要固定路径索引，也不会出现按扫描上下文漂移的键；
+--   * 依赖模块的注释 / 位置变化不改变接口摘要，不失效依赖方；
+--   * 依赖接口变化时槽位仍可定位到旧产物，校验失败即按 miss 重算并原子覆盖。
+--
+-- 本模块只做纯数据和纯校验；读盘与重写动作由 `Compile` / `IfaceStore` 负责。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.DepHash
+import Compiler.Driver.Iface
+import Compiler.Loader.ClosureGraph
+
+export closureKnownNames : List ClosureMod -> NameSet.NameSet
+closureKnownNames mods = NameSet.fromFoldable (map closureModName mods)
+
+closureModName : ClosureMod -> String
+closureModName m = m.cmName
+
+pairModName : (ClosureMod, ElabUnit) -> String
+pairModName p = closureModName (firstOf p)
+
+-- | 接口摘要表（模块名 → `euIfaceHash`）。
+export ifaceIndexOfUnits : List ElabUnit -> NameIndex.NameIndex String
+ifaceIndexOfUnits [] = NameIndex.empty
+ifaceIndexOfUnits (u :: rest) =
+  NameIndex.insert (euNameOf u) (euIfaceHashOf u) (ifaceIndexOfUnits rest)
+
+export insertIfaceHash : String -> String -> NameIndex.NameIndex String -> NameIndex.NameIndex String
+insertIfaceHash name h idx = NameIndex.insert name h idx
+
+export extendIfaceIndex : List ElabUnit -> NameIndex.NameIndex String -> NameIndex.NameIndex String
+extendIfaceIndex [] idx = idx
+extendIfaceIndex (u :: rest) idx =
+  extendIfaceIndex rest (insertIfaceHash (euNameOf u) (euIfaceHashOf u) idx)
+
+export ifacePairsOfIndex : NameIndex.NameIndex String -> List (String, String)
+ifacePairsOfIndex idx = NameIndex.foldl (\acc, name, h => (name, h) :: acc) [] idx
+
+-- | 一个模块载荷应覆盖的 import 名字：载荷已有依赖表 + 模块 header 的实际 import 边。
+-- 保留首次出现顺序，避免编码顺序受补写影响。
+depNamesFor : ClosureMod -> ElabUnit -> List String
+depNamesFor m u =
+  let
+    recorded = map firstOf (euDepHashesOf u)
+  in appendMissing recorded m.cmImports (NameSet.fromFoldable recorded)
+
+appendMissing : List String -> List String -> NameSet.NameSet -> List String
+appendMissing acc [] _ = acc
+appendMissing acc (n :: rest) seen =
+  if NameSet.member n seen then
+    appendMissing acc rest (NameSet.insert n seen)
+  else
+    appendMissing (append acc [n]) rest (NameSet.insert n seen)
+
+-- | 写侧定型：用最终接口表重写 `euDepHashes`（覆盖精化时的 knownDeps 口径差异）。
+export finalizeUnitDeps : NameSet.NameSet -> NameIndex.NameIndex String -> ClosureMod -> ElabUnit -> ElabUnit
+finalizeUnitDeps known tbl m u =
+  let
+    pairs = map (\n => (n, depHashOf known tbl n)) (depNamesFor m u)
+  in (setDepHashes pairs u)
+
+-- | 载荷里的 import 边是否完整覆盖模块 header 的实际 import。
+importsRecorded : NameSet.NameSet -> NameIndex.NameIndex String -> List (String, String) -> List String -> Bool
+importsRecorded known tbl recorded [] = True
+importsRecorded known tbl recorded (name :: rest) =
+  let
+    expected = depHashOf known tbl name
+  in if expected == depMissingHash then
+      False
+    else
+      case lookupPair name recorded of
+        Just h => h == expected && importsRecorded known tbl recorded rest
+        Nothing => False
+
+lookupPair : String -> List (String, String) -> Maybe String
+lookupPair _ [] = Nothing
+lookupPair name ((n, h) :: rest) =
+  if n == name then Just h else lookupPair name rest
+
+-- | 单个候选产物是否满足当前直接依赖契约。
+export unitDepsOk : NameSet.NameSet -> NameIndex.NameIndex String -> ClosureMod -> ElabUnit -> Bool
+unitDepsOk known tbl m u =
+  let
+    recorded = euDepHashesOf u
+  in depHashesOk known tbl recorded && importsRecorded known tbl recorded m.cmImports
+
+-- | 产物载荷自身与槽模块身份是否一致（源 / 包 / 模块名）。
+export unitMatchesMod : ClosureMod -> ElabUnit -> Bool
+unitMatchesMod m u =
+  euNameOf u == m.cmName && euPackageOf u == m.cmPkg && siHashOf (euSourceOf u) == m.cmSrc
+
+-- | 候选 `(模块, 产物)` 的依赖链定点接受：每接受一个模块，就把它的接口摘要加入表，
+-- 供同批/后续依赖方校验。返回保留原始顺序的已接受项。
+export acceptCheckedPairs : NameSet.NameSet -> NameIndex.NameIndex String -> List (ClosureMod, ElabUnit) -> List (ClosureMod, ElabUnit)
+acceptCheckedPairs known baseTbl pairs =
+  if length pairs == 0 then
+    []
+  else
+    let
+      accepted = acceptFix (length pairs + 1) known baseTbl pairs
+      names = NameSet.fromFoldable (map pairModName accepted)
+    in filter (\p => NameSet.member (pairModName p) names) pairs
+
+acceptFix : Int -> NameSet.NameSet -> NameIndex.NameIndex String -> List (ClosureMod, ElabUnit) -> List (ClosureMod, ElabUnit)
+acceptFix fuel known tbl pending =
+  if fuel <= 0 then
+    []
+  else
+    case acceptPass known tbl pending [] [] of
+      (accepted, restTbl) =>
+        if length accepted == 0 then
+          []
+        else
+          case restTbl of
+            (rest, tbl2) => append accepted (acceptFix (fuel - 1) known tbl2 rest)
+
+-- 返回 `(accepted, (rest, tbl))`；用嵌套对保持纯函数里的结构清晰。
+acceptPass : NameSet.NameSet -> NameIndex.NameIndex String -> List (ClosureMod, ElabUnit) -> List (ClosureMod, ElabUnit) -> List (ClosureMod, ElabUnit) -> (List (ClosureMod, ElabUnit), (List (ClosureMod, ElabUnit), NameIndex.NameIndex String))
+acceptPass known tbl [] acc rej = (reverse acc, (reverse rej, tbl))
+acceptPass known tbl (p :: rest) acc rej =
+  if unitDepsOk known tbl (firstOf p) (secondOf p) then
+    let
+      tbl2 = insertIfaceHash (euNameOf (secondOf p)) (euIfaceHashOf (secondOf p)) tbl
+    in acceptPass known tbl2 rest (p :: acc) rej
+  else
+    acceptPass known tbl rest acc (p :: rej)
+
+-- | 只有 `ElabUnit`（没有 `ClosureMod` header 边）的定点接受；用于工具会话已有的
+-- `tcDepHashes` / clean 模块校验。
+export acceptUnits : NameSet.NameSet -> NameIndex.NameIndex String -> List ElabUnit -> List ElabUnit
+acceptUnits known baseTbl units =
+  if length units == 0 then
+    []
+  else
+    let
+      accepted = acceptUnitsFix (length units + 1) known baseTbl units
+      names = NameSet.fromFoldable (map euNameOf accepted)
+    in filter (\u => NameSet.member (euNameOf u) names) units
+
+acceptUnitsFix : Int -> NameSet.NameSet -> NameIndex.NameIndex String -> List ElabUnit -> List ElabUnit
+acceptUnitsFix fuel known tbl pending =
+  if fuel <= 0 then
+    []
+  else
+    case acceptUnitsPass known tbl pending [] [] of
+      (accepted, restTbl) =>
+        if length accepted == 0 then
+          []
+        else
+          case restTbl of
+            (rest, tbl2) => append accepted (acceptUnitsFix (fuel - 1) known tbl2 rest)
+
+acceptUnitsPass : NameSet.NameSet -> NameIndex.NameIndex String -> List ElabUnit -> List ElabUnit -> List ElabUnit -> (List ElabUnit, (List ElabUnit, NameIndex.NameIndex String))
+acceptUnitsPass known tbl [] acc rej = (reverse acc, (reverse rej, tbl))
+acceptUnitsPass known tbl (u :: rest) acc rej =
+  if depHashesOk known tbl (euDepHashesOf u) then
+    let
+      tbl2 = insertIfaceHash (euNameOf u) (euIfaceHashOf u) tbl
+    in acceptUnitsPass known tbl2 rest (u :: acc) rej
+  else
+    acceptUnitsPass known tbl rest acc (u :: rej)

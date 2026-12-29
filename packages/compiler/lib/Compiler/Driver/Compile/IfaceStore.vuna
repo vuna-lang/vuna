@@ -3,16 +3,18 @@
 -- 物理路径由**包身份 + 模块名 + 输入摘要**决定：
 -- `<包状态>/<namespace>/artifacts/checked-module/<pkgKey>/<模块名路径>/<输入摘要>.elab`。
 -- 命名空间把内建 `Prelude` 不同的编译器代际分开（见 `Compiler.Driver.StoreNs`）。
--- 输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
--- 不同编译变体 / 输入版本各自落独立文件，不再互相覆盖。旧版本/已删模块的文件成为孤儿，
+-- 槽地址就是 `ClosureMod.cmAddr`（格式版本 / 包身份 / 模块名 / 自身源摘要 / 包环境）。
+-- 直接依赖的语义接口摘要不参与路径，而是写进载荷 `euDepHashes` 并在读侧按当前接口表
+-- 校验（见 `Compile.IfaceDeps`）：依赖变化时槽位可定位到旧产物，校验失败即重算并覆盖。
+-- 不同编译变体 / 自身输入版本各自落独立槽位；旧版本/已删模块的文件成为孤儿，
 -- 只影响占用，不影响命中与正确性（后续由 artifact 清理处理）。
 --
--- 文件仍是标准 `Store` framing，codec 写成 `elab-unit <版本>@<输入摘要>`；读侧只读
--- 有界前缀拿帧头比对 codec，再完整解码校验内容地址。
+-- 文件仍是标准 `Store` framing，codec 写成 `elab-unit <版本>@<槽地址>`；读侧只读
+-- 有界前缀拿帧头比对 codec，再完整解码校验内容地址与模块身份。
 --
 -- 编译器身份在帧 **tag**（`vuna-object 1/elab-unit/<身份摘要>`）：同一源码换二进制
--- （`cache-tag` 变）时输入摘要可以不变，但产物是那个二进制产出的，必须换代。身份只进
--- 命中键、不进载荷：`cmAddr` 不掺身份，`euDepHashes` 因此仍只含源码级输入。
+-- （`cache-tag` 变）时槽地址可以不变，但产物是那个二进制产出的，必须换代。身份只进
+-- 命中键、不进载荷：`cmAddr` 不掺身份；依赖边 `euDepHashes` 存上游语义接口摘要。
 --
 -- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
@@ -27,6 +29,7 @@ import Compiler.Common.Store
 import Compiler.Common.Walk
 import Compiler.Driver.Cache
 import Compiler.Driver.Iface
+import Compiler.Driver.Compile.IfaceDeps
 import Compiler.Driver.Compile.Scan
 import Compiler.Driver.Compile.UnitMemo
 import Compiler.Driver.StoreNs
@@ -43,9 +46,9 @@ import Base.Effect.St
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 17"
+elabUnitObjectCodec = "elab-unit 18"
 
--- | 帧 codec：`elab-unit <版本>@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
+-- | 帧 codec：`elab-unit <版本>@<槽地址>`。槽地址 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
 export elabUnitCodecOf : String -> String
 elabUnitCodecOf key = "${elabUnitObjectCodec}@${key}"
@@ -61,8 +64,8 @@ elabUnitIdentityOf identity = hashHex identity
 
 -- | 当前编译器身份的帧 tag：`vuna-object 1/elab-unit/<身份摘要>`。
 --
--- 身份进 tag 而不是 codec（输入摘要）：输入摘要仍只由**源码级**输入决定（`cmAddr` 与
--- `euDepHashes` 不掺二进制身份，见 docs/compiler.md）；但读侧比对 tag + codec，
+-- 身份进 tag 而不是 codec（槽地址）：槽地址仍只由本模块源码级输入决定（`cmAddr`
+-- 不掺二进制身份，见 docs/compiler.md）；但读侧比对 tag + codec，
 -- 换编译器（`cache-tag` 变）时 tag 不符 ⇒ miss，`--explain` 也能据此报
 -- `stale:compiler-identity`。
 export elabUnitTagOf : String -> String
@@ -150,8 +153,8 @@ currentElabUnitTagEff =
   in (elabUnitTagOf identity)
 
 
--- | 从整段字节解析精化单元：帧头 tag（编译器身份）与 codec（输入摘要）必须匹配，
--- 载荷必须通过 `storeDecode`。
+-- | 从整段字节解析精化单元：帧头 tag（编译器身份）与 codec（槽地址）必须匹配，
+-- 载荷必须通过 `storeDecode` 且与模块自身身份一致。
 --
 -- 载荷解码（`decElabUnitComplete`，规范编码 → `ElabUnit`）单独成段：热 check 里
 -- 它按模块数 × 载荷大小付出，混在 `vuna.cache.lookup` 里看不见。
@@ -163,7 +166,12 @@ decodeElabUnitOfMod tag m raw =
       if hdr.hTag == tag && hdr.hCodec == elabUnitCodecOf m.cmAddr then
         case storeDecode tag (elabUnitCodecOf m.cmAddr) raw of
           Nothing => Nothing
-          Just payload => obsSpan "vuna.cache.decode" "vuna.cache" (\_ => decElabUnitComplete payload)
+          Just payload =>
+            obsSpan "vuna.cache.decode" "vuna.cache" (\_ =>
+              case decElabUnitComplete payload of
+                Nothing => Nothing
+                Just unit => if unitMatchesMod m unit then Just unit else Nothing
+            )
       else
         Nothing
 

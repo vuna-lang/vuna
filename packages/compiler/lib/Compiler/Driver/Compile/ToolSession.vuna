@@ -13,6 +13,7 @@ import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.NameIndex as NameIndex
 import Base.Data.List as List
 import Compiler.Common.Check
+import Compiler.Common.DepHash
 import Compiler.Loader.ClosureGraph
 import Compiler.Common.Store
 import Compiler.Common.Walk
@@ -21,6 +22,7 @@ import Compiler.Driver.Compile
 import Compiler.Driver.Dt.Check
 import Compiler.Driver.Cache
 import Compiler.Driver.Compile.Scan
+import Compiler.Driver.Compile.IfaceDeps
 import Compiler.Driver.Compile.IfaceStore
 import Compiler.Driver.Iface
 import Compiler.Frontend.Ast
@@ -101,7 +103,15 @@ depIfacesForToolSource ctx label source =
       needed = importClosureOf mods starts
       depMods = toolDepModsOf ctx mods needed
       _ = log! "debug" "tool-closure modules=${length depMods}"
-    in readElabUnitListInEff ctx depMods
+    in validatedDepIfaces mods (readElabUnitListInEff ctx depMods)
+
+-- | 依赖接口按当前接口摘要表校验；缺失 / 过期就返回 `Nothing`，让工具退回全量。
+validatedDepIfaces : List ClosureMod -> Maybe (List ElabUnit) -> Maybe (List ElabUnit)
+validatedDepIfaces _ Nothing = Nothing
+validatedDepIfaces mods (Just xs) =
+  let
+    accepted = acceptUnits (closureKnownNames mods) NameIndex.empty xs
+  in if length accepted == length xs then Just accepted else Nothing
 
 -- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
 export depIfacesForToolProgram : PackageContext -> String ->{fs, clock, env, EffProcess.process} (Maybe (List ElabUnit))
@@ -179,7 +189,7 @@ closureWeightsForSources ctx mods (path :: rest) =
 -- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
 -- ---------------------------------------------------------------
 -- `tcDepIfaces`：import 闭包里需要的依赖包模块接口（惰性读取的子集）；
--- `tcDepHashes`：依赖闭包**全部**模块的接口哈希（来自 manifest，不读模块文件；写本包接口
+-- `tcDepHashes`：依赖闭包**全部**读到的依赖模块接口哈希（`euIfaceHash`；写本包接口
 -- 时填 `euDepHashes` 用）；
 -- `tcNeeded`：本次 buffer 的 import 闭包（含本包模块名）——buffer 引入新依赖时据此失效；
 -- `tcStats`：校验面（依赖模块源文件的 (路径, 内容哈希, mtime, size)）。
@@ -263,11 +273,10 @@ depIfacesForToolSourceDetailed ctx label source =
   in let
       needed = importClosureOf mods starts
       depMods = toolDepModsOf ctx mods needed
-      depHashes = map modHashPair depMods
       ownNames = map modNameOf (selfModsOf ctx mods)
       _ = log! "debug" "tool-closure modules=${length depMods}"
     in let
-      ifaces = readElabUnitListInEff ctx depMods
+      ifaces = validatedDepIfaces mods (readElabUnitListInEff ctx depMods)
     in case ifaces of
         Nothing =>
           let
@@ -276,6 +285,7 @@ depIfacesForToolSourceDetailed ctx label source =
         Just ifs =>
           let
             _ = obsMarkEff "vuna.tool.ifaces.ready"
+            depHashes = map (\u => (euNameOf u, euIfaceHashOf u)) ifs
             stats = mapEff statOfClosureMod depMods
           in Just $ ToolContext ifs depHashes needed ownNames stats
 
