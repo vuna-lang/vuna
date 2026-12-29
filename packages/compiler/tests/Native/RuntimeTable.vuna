@@ -137,6 +137,28 @@ floatRuntimeRowOk (sym, pred) =
                            hasSetcc Model.CondNe Model.Rax f.nfBody
                              && hasSetcc Model.CondP Model.Rdx f.nfBody
 
+legacyArrayLabelAbsent : String -> Bool
+legacyArrayLabelAbsent name =
+  case findFunc (Model.codeSymText (Abi.nativeRtSym name)) Runtime.nativeRtFuncs of
+    Nothing => True
+    Just _ => False
+
+legacyArrayTargetsRemoved : Bool
+legacyArrayTargetsRemoved =
+  Runtime.nativeRtTarget (Sym.RtC Rs.RtArrayEmpty) == Nothing
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtArrayMake) == Nothing
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtArraySet) == Nothing
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtArrayInsertAt) == Nothing
+    && Runtime.nativeRtValueArity (Sym.RtC Rs.RtArrayEmpty) == 0
+    && Runtime.nativeRtValueArity (Sym.RtC Rs.RtArrayMake) == 0
+    && Runtime.nativeRtValueArity (Sym.RtC Rs.RtArraySet) == 0
+    && Runtime.nativeRtValueArity (Sym.RtC Rs.RtArrayInsertAt) == 0
+    && allOk ["array_empty", "array_make", "array_set", "array_insert_at"] legacyArrayLabelAbsent
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtPrimArrayEmptyLayout) == Just (Abi.nativeRtLabel "array_empty_layout")
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtPrimArrayMakeLayout) == Just (Abi.nativeRtLabel "array_make_layout")
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtPrimArraySetLayout) == Just (Abi.nativeRtLabel "array_set_layout")
+    && Runtime.nativeRtTarget (Sym.RtC Rs.RtPrimArrayInsertAtLayout) == Just (Abi.nativeRtLabel "array_insert_at_layout")
+
 -- | @name native-runtime-table
 export case_native_runtime_table : () ->{TEnv.testenv} Unit
 case_native_runtime_table () =
@@ -148,4 +170,5 @@ case_native_runtime_table () =
     _ = checkCase "float-plan" (allOk floatSymCases floatPlanOk) "six float compare symbols map to runtime labels and select sequences"
     _ = checkCase "float-mask" (allOk floatSymCases floatMaskOk) "float mask ops derive from the same comparison descriptors"
     _ = checkCase "float-runtime-row" (allOk floatSymCases floatRuntimeRowOk) "runtime float compare rows use the shared ordered/unordered sequences"
+    _ = checkCase "legacy-array-removed" legacyArrayTargetsRemoved "old array wrappers are removed while layout-aware targets remain"
   in MkUnit

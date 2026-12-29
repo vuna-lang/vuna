@@ -1101,10 +1101,10 @@ aBinder = IrBinder 30 (IrBUser "a") False (Just (IrTyArray IrTyInt))
 
 arrayMakeExpr : Ir
 arrayMakeExpr =
-  IrApp Nothing (IrApp Nothing (IrRt (RtC RtArrayMake)) (IrInt 4)) (IrInt 1)
+  IrRtApp (RtC RtPrimArrayMakeLayout) [IrInt 4, IrInt 1, IrInt 0]
 
 arrayEmptyExpr : Ir
-arrayEmptyExpr = IrRt (RtC RtArrayEmpty)
+arrayEmptyExpr = IrRtApp (RtC RtPrimArrayEmptyLayout) [IrInt 0]
 
 arrayLengthOf : Ir -> Ir
 arrayLengthOf a = IrRtApp (RtC RtArrayLength) [a]
@@ -1136,8 +1136,8 @@ opaqueRtApp3 sym a b c = opaqueApp (opaqueRtApp2 sym a b) c
 arrayReadChainBody : Ir
 arrayReadChainBody =
   let
-    make = opaqueRtApp2 (RtC RtArrayMake) (IrInt 4) (IrInt 1)
-    set = opaqueRtApp3 (RtC RtArraySet) (IrVar aChain) (IrInt 1) (IrInt 2)
+    make = IrRtApp (RtC RtPrimArrayMakeLayout) [IrInt 4, IrInt 1, IrInt 0]
+    set = IrRtApp (RtC RtPrimArraySetLayout) [IrVar aChain, IrInt 1, IrInt 2, IrInt 0]
     get0 = opaqueRtApp2 (RtC RtArrayGet) (IrVar eChain) (IrInt 0)
     get1 = opaqueRtApp2 (RtC RtArrayGet) (IrVar eChain) (IrInt 1)
     sum = IrRtApp (RtC RtAdd) [get0, get1]
