@@ -6,8 +6,9 @@
 --
 -- 检查分两类：
 --   * 帧与 callee-saved（`FnFramed`）：按基本块做前向状态分析，在入口 / 分支 / 出口检查
---     帧打开/关闭、保存/恢复的“恰好一次”与恢复顺序；所有 `IRet`、尾跳转（`IJmp`/`IJmpReg`
---     离开本函数）和结尾 epilogue 都是受检出口。
+--     帧打开/关闭、保存/恢复的“恰好一次”与恢复顺序；所有 `IRet`、尾跳转（`IJmp`/`IJmpFn`
+--     离开本函数）和结尾 epilogue 都是受检出口。`IJmpReg` 的目标动态（堆降级续延会跳回
+--     本函数内的续点），不作为静态出口；静态出口义务仍由其余出口检查。
 --   * 作用域标记（所有函数）：对 `st_region_enter/leave`、`owned_scope_enter/leave`、
 --     `cleanup_push/pop` 做按函数/基本块的配对检查（进入/离开顺序、缺失、重复关闭）。
 --
@@ -16,8 +17,11 @@
 -- 运行时模板里整链释放调用方作用域的 `owned_scope_leave` 等调用不是本地 enter 的配对
 -- close，由 `ScopeEscape` 按「函数 + 作用域标记」闭集合登记并单列，未登记的关闭仍报
 -- `OblScopeCloseWithoutOpen`。
+-- 运行时模板里不返回的尾转移（trap / handler loop 恢复）由 `TailEscape` 按「函数 + 目标」
+-- 闭集合登记并单列；只有登记的尾转移才按 noreturn 逃逸口跳过出口帧/作用域检查，未登记的
+-- 尾转移仍报 `OblMissingFrameClose` 等出口义务。
 --
--- 边界：只 import Base、`Native.{Abi,Model}` 与 `Compiler.Common.{NameIndex,IntIndex}`；
+-- 边界：只 import Base、`Native.{Abi,Model,Symbol}` 与 `Compiler.Common.{NameIndex,IntIndex}`；
 -- 不 import Runtime / Module / Verify，也不写 `List Instr`。
 
 import Base
@@ -221,6 +225,41 @@ runtimeScopeReleaseEscapes =
     ScopeEscape (nativeRtLabel "d_handle_inline") ScopeOwnedScope
   ]
 
+-- ---------------------------------------------------------------
+-- 非返回尾转移的显式逃逸口
+-- ---------------------------------------------------------------
+-- | 非返回尾转移的闭合类别：控制流离开当前帧后不会返回调用者。
+export data TailEscapeKind(..) : Type where
+  -- | 跳到 trap 报告 / 终止入口。
+  TailEscapeTrap : TailEscapeKind
+  -- | 跳到 handler loop 恢复入口（丢弃当前栈帧并切回 handler）。
+  TailEscapeHandlerRestore : TailEscapeKind
+deriving (Eq, Enumerate)
+
+export tailEscapeKindTag : TailEscapeKind -> String
+tailEscapeKindTag TailEscapeTrap = "trap"
+tailEscapeKindTag TailEscapeHandlerRestore = "handler-restore"
+
+-- | 一条登记的非返回尾转移逃逸口：函数 + 目标运行时代码符号 + 闭合类别。
+export record TailEscape where
+  teFunc : String
+  teTarget : String
+  teKind : TailEscapeKind
+
+export tailEscapeText : TailEscape -> String
+tailEscapeText e = "${e.teFunc} -> ${e.teTarget}:${tailEscapeKindTag e.teKind}"
+
+-- | 允许的非返回尾转移（闭合登记；新增入口必须同时补这里与测试）。
+--   未登记的尾转移仍按出口义务报告缺少帧 / 作用域关闭。
+export runtimeTailTransfers : List TailEscape
+runtimeTailTransfers =
+  [
+    TailEscape (nativeRtLabel "assert") (nativeRtLabel "trap_assert") TailEscapeTrap,
+    TailEscape (nativeRtLabel "prim_fail") (nativeRtLabel "trap_msg") TailEscapeTrap,
+    TailEscape (nativeRtLabel "todo") (nativeRtLabel "trap_todo") TailEscapeTrap,
+    TailEscape (nativeRtLabel "d_perform") (nativeRtLabel "restore_handler_loop") TailEscapeHandlerRestore
+  ]
+
 -- | 一个函数的诊断集合；无违反的函数不进报告。
 export record FuncObligation where
   foFunc : String
@@ -231,6 +270,7 @@ export record ObligationReport where
   orDiags : List FuncObligation
   orEscapes : List ObligationEscape
   orScopeEscapes : List ScopeEscape
+  orTailEscapes : List TailEscape
 
 export obligationReportOk : ObligationReport -> Bool
 obligationReportOk r = isEmptyList r.orDiags
@@ -273,6 +313,10 @@ isEmptyList : List a -> Bool
 isEmptyList [] = True
 isEmptyList (_ :: _) = False
 
+elemString : String -> List String -> Bool
+elemString _ [] = False
+elemString s (x :: rest) = s == x || elemString s rest
+
 -- ---------------------------------------------------------------
 -- 前向义务状态
 -- ---------------------------------------------------------------
@@ -294,13 +338,14 @@ record OblState where
 initialOblState : OblState
 initialOblState = OblState FrameIdle [] [] [] []
 
+-- | 线性义务状态相等：只比较仍然活跃的事实（帧阶段、未恢复保存栈、未关闭作用域栈）。
+--   已恢复 / 已关闭历史只用于同一路径内的重复与写后恢复诊断，不参与控制流汇合比较，
+--   否则循环体内的成对作用域 / 保存恢复会在回边处误报 `OblBranchStateMismatch`。
 stateEq : OblState -> OblState -> Bool
 stateEq a b =
   a.osFrame == b.osFrame
     && listEqReg a.osSaved b.osSaved
-    && listEqReg a.osRestored b.osRestored
     && listEqScope a.osScopes b.osScopes
-    && listEqScope a.osClosedScopes b.osClosedScopes
 
 -- ---------------------------------------------------------------
 -- 状态转移：帧 / 保存恢复 / 作用域
@@ -541,8 +586,8 @@ record BlockResult where
   brDiags : List ObligationDiag
   brSuccs : List (Int, OblState)
 
-processBlock : List ScopeMarker -> Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
-processBlock allowedReleases i instrs labels tableTargets blockCount checkFrame st =
+processBlock : List ScopeMarker -> List String -> Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
+processBlock allowedReleases allowedTails i instrs labels tableTargets blockCount checkFrame st =
   let
     initPart = initInstrs instrs
     p = runInstrs allowedReleases checkFrame initPart st
@@ -556,7 +601,7 @@ processBlock allowedReleases i instrs labels tableTargets blockCount checkFrame 
          in BlockResult d0 succs
        Just last =>
          if isTerminator last then
-           handleTerm i last labels tableTargets blockCount checkFrame st1 d0
+           handleTerm allowedTails i last labels tableTargets blockCount checkFrame st1 d0
          else
            let
              q = stepInstr allowedReleases checkFrame last st1
@@ -566,8 +611,8 @@ processBlock allowedReleases i instrs labels tableTargets blockCount checkFrame 
              succs = if i + 1 < blockCount then [(i + 1, st2)] else []
            in BlockResult d1 succs
 
-handleTerm : Int -> Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> List ObligationDiag -> BlockResult
-handleTerm i term labels tableTargets blockCount checkFrame st d0 =
+handleTerm : List String -> Int -> Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> List ObligationDiag -> BlockResult
+handleTerm allowedTails i term labels tableTargets blockCount checkFrame st d0 =
   case term of
     IOp IRet =>
       BlockResult (append d0 (exitDiags checkFrame st)) []
@@ -575,10 +620,13 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
       case NameIndex.lookup (labelString l) labels of
         Just j => BlockResult d0 [(j, st)]
         Nothing => BlockResult (append d0 (exitDiags checkFrame st)) []
-    (IOp (IJmpFn _)) =>
-      BlockResult (append d0 (exitDiags checkFrame st)) []
+    (IOp (IJmpFn target)) =>
+      if elemString (Sym.codeSymText target) allowedTails then
+        BlockResult d0 []
+      else
+        BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmpReg _)) =>
-      BlockResult (append d0 (exitDiags checkFrame st)) []
+      BlockResult d0 []
     (IOp (IJmpMem _)) =>
       BlockResult d0 (map (\j => (j, st)) tableTargets)
     (IOp (IJcc _ l)) =>
@@ -599,17 +647,17 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
     _ =>
       BlockResult d0 []
 
-runBlocks : List ScopeMarker -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
-runBlocks allowedReleases blocks labels tableTargets blockCount checkFrame =
+runBlocks : List ScopeMarker -> List String -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
+runBlocks allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame =
   if blockCount == 0 then
     []
   else
     let
       stored0 = IntIndex.insert 0 (Just initialOblState) IntIndex.empty
-    in runBlocksGo (blockCount + 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
+    in runBlocksGo (blockCount + 1) allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
 
-runBlocksGo : Int -> List ScopeMarker -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
-runBlocksGo fuel allowedReleases blocks labels tableTargets blockCount checkFrame stored queue acc =
+runBlocksGo : Int -> List ScopeMarker -> List String -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
+runBlocksGo fuel allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame stored queue acc =
   if fuel <= 0 then
     reverse acc
   else
@@ -617,15 +665,15 @@ runBlocksGo fuel allowedReleases blocks labels tableTargets blockCount checkFram
       [] => reverse acc
       (i, st) :: rest =>
         case atIdx i blocks of
-          Nothing => runBlocksGo (fuel - 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored rest acc
+          Nothing => runBlocksGo (fuel - 1) allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame stored rest acc
           Just b =>
             let
-              res = processBlock allowedReleases i (blkInstrs b) labels tableTargets blockCount checkFrame st
+              res = processBlock allowedReleases allowedTails i (blkInstrs b) labels tableTargets blockCount checkFrame st
               enq = enqueueSuccs res.brSuccs stored rest
               stored1 = enq.erStored
               queue1 = enq.erQueue
               newDiags = append res.brDiags enq.erDiags
-            in runBlocksGo (fuel - 1) allowedReleases blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
+            in runBlocksGo (fuel - 1) allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
 
 record EnqueueResult where
   erStored : IntIndex.IntIndex (Maybe OblState)
@@ -680,9 +728,42 @@ scopeEscapeHit allowed instr =
 export scopeEscapesOf : NativeFunc -> List ScopeEscape
 scopeEscapesOf f = concatMap (scopeEscapeHit (scopeEscapesAllowedFor f)) f.nfBody
 
+tailEscapeMatchesFunc : String -> TailEscape -> Bool
+tailEscapeMatchesFunc label e = e.teFunc == label
+
+tailEscapeTarget : TailEscape -> String
+tailEscapeTarget e = e.teTarget
+
+tailEscapeMatchesTarget : String -> TailEscape -> Bool
+tailEscapeMatchesTarget target e = e.teTarget == target
+
+-- | 某个函数登记过的非返回尾转移逃逸口。
+tailEscapesAllowedFor : NativeFunc -> List TailEscape
+tailEscapesAllowedFor f =
+  let
+    label = Sym.codeSymText f.nfLabel
+  in filter (tailEscapeMatchesFunc label) runtimeTailTransfers
+
+allowedTailTargets : List TailEscape -> List String
+allowedTailTargets es = map tailEscapeTarget es
+
+tailEscapeHit : List TailEscape -> Instr -> List TailEscape
+tailEscapeHit allowed instr =
+  case instr of
+    (IOp (IJmpFn target)) =>
+      let
+        targetText = Sym.codeSymText target
+      in filter (tailEscapeMatchesTarget targetText) allowed
+    _ => []
+
+-- | 函数体实际出现且已登记的非返回尾转移（按出现顺序）。
+export tailEscapesOf : NativeFunc -> List TailEscape
+tailEscapesOf f = concatMap (tailEscapeHit (tailEscapesAllowedFor f)) f.nfBody
+
 -- | 一个函数的义务诊断（空 = 通过）。`FnLeaf` / `FnSyscall` 只检查作用域标记口径，
 --   不产生帧/保存恢复诊断；它们的显式逃逸口信息由 `checkFuncs` 的 `orEscapes` 给出；
---   已登记的运行时整链释放调用由 `orScopeEscapes` 给出。
+--   已登记的运行时整链释放调用由 `orScopeEscapes` 给出，已登记的 noreturn 尾转移由
+--   `orTailEscapes` 给出。
 export checkFunc : NativeFunc -> List ObligationDiag
 checkFunc f =
   let
@@ -693,13 +774,14 @@ checkFunc f =
         FnLeaf => False
         FnSyscall => False
     allowedReleases = map seMarker (scopeEscapesAllowedFor f)
+    allowedTails = allowedTailTargets (tailEscapesAllowedFor f)
     blocks = blocksOf f.nfBody
     labels = labelMapOf blocks
     tableTargets = quadTargets labels blocks
     blockCount = length blocks
     early : List ObligationDiag
     early = if checkFrame && hasEarlyRet f.nfBody then [mkDiag OblEarlyRet] else []
-  in append (runBlocks allowedReleases blocks labels tableTargets blockCount checkFrame) early
+  in append (runBlocks allowedReleases allowedTails blocks labels tableTargets blockCount checkFrame) early
 
 escapeOf : NativeFunc -> Maybe ObligationEscape
 escapeOf f =
@@ -720,8 +802,9 @@ checkFuncs fs =
         fs
     escapes = mapMaybe escapeOf fs
     scopeEscapes = concatMap scopeEscapesOf fs
-  in ObligationReport diagEntries escapes scopeEscapes
+    tailEscapes = concatMap tailEscapesOf fs
+  in ObligationReport diagEntries escapes scopeEscapes tailEscapes
 
--- | 程序级入口：对 `NativeProgram.npFuncs` 复用同一检查（供 `Verify` 接入前的消费方读取）。
+-- | 程序级入口：对 `NativeProgram.npFuncs` 复用同一检查（`Verify.verifyProgram` 逐函数接入）。
 export checkProgram : NativeProgram -> ObligationReport
 checkProgram p = checkFuncs p.npFuncs

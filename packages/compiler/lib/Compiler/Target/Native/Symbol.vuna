@@ -38,20 +38,26 @@ export data EscapeSite(..) : Type where
   EscapeLive : EscapeSite
   -- | 单元测试的探针标签 / 槽。
   EscapeTest : EscapeSite
+deriving (Eq, Enumerate)
 
 -- ---------------------------------------------------------------
 -- 局部控制流标签
 -- ---------------------------------------------------------------
--- | 函数内控制流标签：构造子不导出。由 `newLabel` 或集中逃逸口发出。
+-- | 函数内控制流标签：构造子不导出。由 `newLabel` 或集中逃逸口发出；逃逸口发出的
+--   标签保留审计站点，供 `Verify` / 测试核对。
 export data LocalLabel : Type where
-  MkLocalLabel : String -> LocalLabel
+  MkLocalLabel : Maybe EscapeSite -> String -> LocalLabel
 
 export labelString : LocalLabel -> String
-labelString (MkLocalLabel s) = s
+labelString (MkLocalLabel _ s) = s
+
+-- | 标签的逃逸审计站点；`newLabel` 发出的普通标签返回 `Nothing`。
+export labelEscapeSite : LocalLabel -> Maybe EscapeSite
+labelEscapeSite (MkLocalLabel site _) = site
 
 -- | 从当前计数发出一个文件局部标签 `.L<n>` 与新的计数。
 export newLabel : Int -> (LocalLabel, Int)
-newLabel n = (MkLocalLabel (".L" ++ strFromInt n), n + 1)
+newLabel n = (MkLocalLabel Nothing (".L" ++ strFromInt n), n + 1)
 
 -- | 两个标签是否同名。
 export sameLabel : LocalLabel -> LocalLabel -> Bool
@@ -60,7 +66,7 @@ sameLabel a b = labelString a == labelString b
 -- | 显式逃逸口：手写固定布局 / 运行时模板 / 桥接层发出的局部标签。调用点必须给出
 --   `EscapeSite`，不提供无站点版本。
 export escapeLabel : EscapeSite -> String -> LocalLabel
-escapeLabel _ s = MkLocalLabel s
+escapeLabel site s = MkLocalLabel (Just site) s
 
 -- ---------------------------------------------------------------
 -- 代码符号与数据符号
