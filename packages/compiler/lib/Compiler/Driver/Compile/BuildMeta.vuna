@@ -24,6 +24,7 @@ import Compiler.Driver.Compile.Scan
 import Base.Data.List as List
 import Base.Effect.Process as EffProcess
 import Compiler.Frontend.Packages.Pkg
+import Compiler.Frontend.Manifest
 
 -- ---------------------------------------------------------------
 -- 构建 meta（确定性、无绝对路径/时间戳）
@@ -144,7 +145,11 @@ manifestIdentityOf root h =
     in let
       exists = fileExists tomlPath
       toml = if exists then readFile tomlPath else ""
-    in (rootName root, "manifest:${textHash (manifestIdentityText toml)}:${strFromInt h}")
+      semantic =
+        case parseManifest tomlPath toml of
+          OkC man => manifestSemanticTextOf man
+          ErrC _ => manifestIdentityText toml
+    in (rootName root, "manifest:${textHash semantic}:${strFromInt h}")
 
 -- | manifest 的身份文本：**依赖路径归一**（位置不是身份，同源跨目录一致）。
 -- 只把带 `../` 的引号值换成 `<dep>`；其余字节（导出表、层规则、诊断配置）原样进指纹。

@@ -22,18 +22,42 @@ export depSemanticText : Dependency -> String
 depSemanticText d =
   "${d.depAlias}|${depSourceIdentityText d.depSource}|${maybeSemanticText d.depHash}|${maybeSemanticText d.depIdentity}"
 
-export manifestSemanticText : Maybe Package -> String
-manifestSemanticText Nothing = ""
-manifestSemanticText (Just pkg) =
+depListText : List Dependency -> String
+depListText ds = join ";" (map depSemanticText ds)
+
+layerSemanticText : Layer -> String
+layerSemanticText l = "${l.layerName}=${join "," l.layerUses}"
+
+appSemanticText : AppSpec -> String
+appSemanticText a = "${a.appSpecName}=${maybeSemanticText a.appSpecEntry}"
+
+ruleSemanticText : (String, String) -> String
+ruleSemanticText p = "${firstOf p}=${secondOf p}"
+
+export manifestSemanticTextOf : Manifest -> String
+manifestSemanticTextOf man =
   let
-    man = pkg.packageManifest
     exportsText =
       case man.manifestExports of
         Nothing => ""
         Just xs => join "," xs
-  in join
-    "\n"
-    ((::) "name:${maybeSemanticText man.manifestName}" ((::) "exports:${exportsText}" (map depSemanticText man.manifestDependencies)))
+    lines =
+      ((::) "name:${maybeSemanticText man.manifestName}"
+        ((::) "workspace:${if man.manifestIsWorkspace then "1" else "0"}"
+          ((::) "members:${join "," man.manifestMembers}"
+            ((::) "exports:${exportsText}"
+              ((::) "apps:${join ";" (map appSemanticText man.manifestApps)}"
+                ((::) "deps:${depListText man.manifestDependencies}"
+                  ((::) "app-deps:${depListText man.manifestAppDependencies}"
+                    ((::) "test-deps:${depListText man.manifestTestDependencies}"
+                      ((::) "layers:${join ";" (map layerSemanticText man.manifestLayers)}"
+                        ((::) "check-rules:${join ";" (map ruleSemanticText man.manifestCheckRules)}"
+                          ((::) "override-deps:${depListText man.manifestOverrideDependencies}" ([] : List String))))))))))))
+  in join "\n" lines
+
+export manifestSemanticText : Maybe Package -> String
+manifestSemanticText Nothing = ""
+manifestSemanticText (Just pkg) = manifestSemanticTextOf pkg.packageManifest
 
 -- | 依赖优先的 DFS 后序 + 按包名去重（与 `Packages.Pkg.dependencyRoots` 同规则）。
 --
