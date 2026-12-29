@@ -700,6 +700,7 @@ cleanRun _prog dir o =
         OkC ws =>
           let
             _ = cleanPackageStates (workspaceAllPackages ws)
+            _ = cleanPathIfExists "${dir}/.local/test-cache"
             _ = print "cleaned local artifacts under ${dir}\n"
           in (0, o)
 
