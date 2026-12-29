@@ -353,8 +353,9 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 sidecar 为 `<状态>/prelude/artifacts/location-table/<pkgKey>/<模块路径>/<原始源摘要>.loc`。
 槽地址只由格式版本、包身份、模块名、语义源摘要与包环境（manifest 语义投影 + 依赖 manifest
 语义投影 + 编译器源码身份 + release/debug）决定。语义源摘要只编码 token 语义流，不含
-注释 / 空白 / span / docs / 路径；位置 sidecar 帧头记录语义摘要与语义锚点，精化载荷不再
-携带 `euDefLocs` / `euDocs`（语义锚点只在精化时瞬态携带，不落载荷）。注释或行移动只更新
+注释 / 空白 / span / docs / 路径；位置 sidecar 帧头记录语义摘要与语义锚点，载荷保留定义的
+文件 / 行 / 列，精化载荷不再携带 `euDefLocs` / `euDocs`（语义锚点只在精化时瞬态携带，不落
+载荷）。注释或行移动只更新
 sidecar 并重定位运行时位置行，槽位命中不触发精化重算。直接依赖不再进路径或包环境，而是把上游 `euIfaceHash` 写进载荷
 `euDepHashes`，读侧按当前接口摘要表逐条校验、上游先接受下游再引用（定点）。因此依赖模块
 的注释 / 位置变化不改接口摘要、不失效依赖方；依赖接口变化时按 miss 重算并覆盖槽位。`build`
