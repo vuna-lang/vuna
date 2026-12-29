@@ -385,7 +385,7 @@ tailTrapBody =
   append openFrameBody [Model.IOp (Model.IJmpFn (Symbol.exactCodeSym "rt_trap_assert"))]
 
 -- | @name native-obligations-tail-escapes
-export case_native_obligations_tail_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_tail_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_tail_escapes () =
   let
     registeredFn = mkFramed (Abi.nativeRtLabel "assert") tailTrapBody
@@ -404,7 +404,7 @@ programWith : List Model.NativeFunc -> Model.NativeProgram
 programWith funcs = Model.NativeProgram [] [] [] funcs [] [] [] [] [] []
 
 -- | @name native-obligations-verify
-export case_native_obligations_verify : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_verify : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_verify () =
   let
     goodFn = mkFramed "good_probe" goodFramedBody
