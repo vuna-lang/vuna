@@ -167,15 +167,19 @@ rw fuel defs ir st =
 rwGo : Int -> List IrDef -> Ir -> Inl -> (Ir, Inl)
 rwGo fuel defs ir st =
   case ir of
-    IrApp _ _ _ =>
+    IrApp appTy _ _ =>
       let
         p = Analysis.flattenApp ir
         head = firstOf p
         args = secondOf p
+        callResTy =
+          case appTy of
+            Just pairTy => Just (secondOf pairTy)
+            Nothing => Nothing
       in case head of
         -- `(if c then f else g) x` 先分到两支，避免把条件结果当动态 head 走 rt_apply。
         IrIf c t e =>
-          rw (fuel - 1) defs (IrIf c (Synthetic.applyAllIr t args) (Synthetic.applyAllIr e args)) st
+          rw (fuel - 1) defs (IrIf c (Synthetic.applyAllIrOuter appTy t args) (Synthetic.applyAllIrOuter appTy e args)) st
         -- 立即 lambda 应用：先递归化简体，体只剩标量树时直接 β 归约。
         IrLam bs rt inner =>
           let
@@ -186,13 +190,14 @@ rwGo fuel defs ir st =
               (subs, lets, next2) =>
                 let
                   st2 = { (secondOf pb) | inlNext = next2 }
+                  betaRaw = wrapInlineLets lets $ inlineBody subs inner1
                 in rw
                   (fuel - 1)
                   defs
-                  (wrapInlineLets lets $ inlineBody subs inner1)
+                  (castInlineResult callResTy betaRaw)
                   st2
           else
-            rwApp (fuel - 1) defs (IrLam bs rt inner1) args (secondOf pb)
+            rwApp (fuel - 1) defs appTy (IrLam bs rt inner1) args (secondOf pb)
         IrGlobal name =>
           case defRuntimeArity st.inlArity name of
             -- 过度应用：按运行时 arity 拆成「先饱和、再应用剩余实参」，
@@ -203,34 +208,34 @@ rwGo fuel defs ir st =
                   sp = splitAt ar args
                   firstApp = Synthetic.applyAllIr (IrGlobal name) (firstOf sp)
                   p1 = rw (fuel - 1) defs firstApp st
-                in rwApplied (fuel - 1) defs (firstOf p1) (secondOf sp) (secondOf p1)
+                in rwApplied (fuel - 1) defs appTy (firstOf p1) (secondOf sp) (secondOf p1)
               else
-                case tryInline defs name args st of
+                case tryInline defs callResTy name args st of
                   -- 内联结果里可能还有刚暴露出来的调用（`apply1$s0` → `mk k acc`），
                   -- 继续在同一预算下改写，否则链式内联只走一层。
                   Just hit => rw (fuel - 1) defs (firstOf hit) (secondOf hit)
-                  Nothing => rwApp (fuel - 1) defs head args st
+                  Nothing => rwApp (fuel - 1) defs appTy head args st
             Nothing =>
-              case tryInline defs name args st of
+              case tryInline defs callResTy name args st of
                 Just hit => rw (fuel - 1) defs (firstOf hit) (secondOf hit)
-                Nothing => rwApp (fuel - 1) defs head args st
-        IrVar _ => rwApp (fuel - 1) defs head args st
-        IrCtor@{ .. } => rwApp (fuel - 1) defs head args st
-        IrProj@{ .. } => rwApp (fuel - 1) defs head args st
-        IrRecUpd@{ .. } => rwApp (fuel - 1) defs head args st
-        IrRt _ => rwApp (fuel - 1) defs head args st
-        IrRtApp _ _ => rwApp (fuel - 1) defs head args st
-        IrCast _ _ _ => rwApp (fuel - 1) defs head args st
-        IrInt _ => rwApp (fuel - 1) defs head args st
-        IrStr _ => rwApp (fuel - 1) defs head args st
-        IrBool _ => rwApp (fuel - 1) defs head args st
-        IrFloatLit _ => rwApp (fuel - 1) defs head args st
-        IrLet _ _ _ => rwApp (fuel - 1) defs head args st
-        IrApp _ _ _ => rwApp (fuel - 1) defs head args st
-        IrCase@{ .. } => rwApp (fuel - 1) defs head args st
-        IrNatCase@{ .. } => rwApp (fuel - 1) defs head args st
-        IrConcatMany _ => rwApp (fuel - 1) defs head args st
-        IrAllocPlaced _ _ => rwApp (fuel - 1) defs head args st
+                Nothing => rwApp (fuel - 1) defs appTy head args st
+        IrVar _ => rwApp (fuel - 1) defs appTy head args st
+        IrCtor@{ .. } => rwApp (fuel - 1) defs appTy head args st
+        IrProj@{ .. } => rwApp (fuel - 1) defs appTy head args st
+        IrRecUpd@{ .. } => rwApp (fuel - 1) defs appTy head args st
+        IrRt _ => rwApp (fuel - 1) defs appTy head args st
+        IrRtApp _ _ => rwApp (fuel - 1) defs appTy head args st
+        IrCast _ _ _ => rwApp (fuel - 1) defs appTy head args st
+        IrInt _ => rwApp (fuel - 1) defs appTy head args st
+        IrStr _ => rwApp (fuel - 1) defs appTy head args st
+        IrBool _ => rwApp (fuel - 1) defs appTy head args st
+        IrFloatLit _ => rwApp (fuel - 1) defs appTy head args st
+        IrLet _ _ _ => rwApp (fuel - 1) defs appTy head args st
+        IrApp _ _ _ => rwApp (fuel - 1) defs appTy head args st
+        IrCase@{ .. } => rwApp (fuel - 1) defs appTy head args st
+        IrNatCase@{ .. } => rwApp (fuel - 1) defs appTy head args st
+        IrConcatMany _ => rwApp (fuel - 1) defs appTy head args st
+        IrAllocPlaced _ _ => rwApp (fuel - 1) defs appTy head args st
     IrCtor@{ family = fam, ctor, tys = ty, args } => mapList (fuel - 1) (\args2 => IrCtor@{ family = fam, ctor, tys = ty, args = args2 }) defs args st
     IrProj@{ base, family = fam, field, resTy = ty } =>
       let
@@ -325,13 +330,13 @@ irSizeList [] = 0
 irSizeList (x :: rest) = irSize x + irSizeList rest
 
 -- | 把剩余实参接到已经改写过的 head 上；head 是 `if` 时先分到两支。
-rwApplied : Int -> List IrDef -> Ir -> List Ir -> Inl -> (Ir, Inl)
-rwApplied fuel defs head rest st =
+rwApplied : Int -> List IrDef -> Maybe (IrTy, IrTy) -> Ir -> List Ir -> Inl -> (Ir, Inl)
+rwApplied fuel defs appTy head rest st =
   let
     applied =
       case head of
-        IrIf c t e => IrIf c (Synthetic.applyAllIr t rest) (Synthetic.applyAllIr e rest)
-        _ => Synthetic.applyAllIr head rest
+        IrIf c t e => IrIf c (Synthetic.applyAllIrOuter appTy t rest) (Synthetic.applyAllIrOuter appTy e rest)
+        _ => Synthetic.applyAllIrOuter appTy head rest
   in rw (fuel - 1) defs applied st
 
 splitAt : Int -> List a -> (List a, List a)
@@ -346,12 +351,12 @@ splitAt n xs =
           p = splitAt (n - 1) rest
         in (x :: firstOf p, secondOf p)
 
-rwApp : Int -> List IrDef -> Ir -> List Ir -> Inl -> (Ir, Inl)
-rwApp fuel defs head args st =
+rwApp : Int -> List IrDef -> Maybe (IrTy, IrTy) -> Ir -> List Ir -> Inl -> (Ir, Inl)
+rwApp fuel defs appTy head args st =
   let
     h = rw (fuel - 1) defs head st
     a = mapIrs (fuel - 1) defs args (secondOf h)
-  in (Synthetic.applyAllIr (firstOf h) (firstOf a), secondOf a)
+  in (Synthetic.applyAllIrOuter appTy (firstOf h) (firstOf a), secondOf a)
 
 mapList : Int -> (List Ir -> Ir) -> List IrDef -> List Ir -> Inl -> (Ir, Inl)
 mapList fuel build defs xs st =
@@ -408,8 +413,8 @@ mapAlts fuel defs (a :: rest) st =
 -- ---------------------------------------------------------------
 -- 内联判定
 -- ---------------------------------------------------------------
-tryInline : List IrDef -> String -> List Ir -> Inl -> Maybe (Ir, Inl)
-tryInline _defs name args st =
+tryInline : List IrDef -> Maybe IrTy -> String -> List Ir -> Inl -> Maybe (Ir, Inl)
+tryInline _defs callResTy name args st =
   if NameSet.member name st.inlRec then
     Nothing
   else if st.inlUsed >= inlineBudget then
@@ -434,7 +439,8 @@ tryInline _defs name args st =
                  in case inlineReps nextF rbs args innerF of
                       (subs, lets, next2) =>
                         let
-                          body2 = wrapInlineLets lets $ inlineBody subs innerF
+                          bodyRaw = wrapInlineLets lets $ inlineBody subs innerF
+                          body2 = castInlineResult callResTy bodyRaw
                           st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
                         in Just (body2, st2)
           _ => Nothing
@@ -668,6 +674,94 @@ trivialArg (IrBool _) = True
 trivialArg (IrFloatLit _) = True
 trivialArg _ = False
 
+-- | 类型表示相同（忽略效应行）则无需插入转换。
+irTySame : IrTy -> IrTy -> Bool
+irTySame a b =
+  case a of
+    IrTyVar i => case b of
+      IrTyVar j => i == j
+      _ => False
+    IrTyInt =>
+      case b of
+        IrTyInt => True
+        _ => False
+    IrTyStr =>
+      case b of
+        IrTyStr => True
+        _ => False
+    IrTyBool =>
+      case b of
+        IrTyBool => True
+        _ => False
+    IrTyFloat =>
+      case b of
+        IrTyFloat => True
+        _ => False
+    IrTyOpaque =>
+      case b of
+        IrTyOpaque => True
+        _ => False
+    IrTyBoxed =>
+      case b of
+        IrTyBoxed => True
+        _ => False
+    IrTyArray x =>
+      case b of
+        IrTyArray y => irTySame x y
+        _ => False
+    IrTyRef x =>
+      case b of
+        IrTyRef y => irTySame x y
+        _ => False
+    IrTyMut x =>
+      case b of
+        IrTyMut y => irTySame x y
+        _ => False
+    IrTyBorrowView x =>
+      case b of
+        IrTyBorrowView y => irTySame x y
+        _ => False
+    IrTyData f xs => case b of
+      IrTyData g ys => f == g && irTyListSame xs ys
+      _ => False
+    IrTyArrow _ d1 c1 => case b of
+      IrTyArrow _ d2 c2 => irTySame d1 d2 && irTySame c1 c2
+      _ => False
+
+irTyListSame : List IrTy -> List IrTy -> Bool
+irTyListSame [] [] = True
+irTyListSame [] (_ :: _) = False
+irTyListSame (_ :: _) [] = False
+irTyListSame (x :: xs) (y :: ys) = irTySame x y && irTyListSame xs ys
+
+castRep : IrTy -> IrTy -> Ir -> Ir
+castRep from to inner =
+  if irTySame from to then inner else IrCast (Just from) (Just to) inner
+
+-- | 内联代入的实参要先经过与普通调用点实参相同的表示转换，才能交给被调体的 binder。
+castArgToBinder : IrBinder -> Ir -> Ir
+castArgToBinder b a =
+  let
+    fromTy = case irStaticTyOf a of
+      Just ty => ty
+      Nothing => IrTyOpaque
+    toTy = case b.irBinderTy of
+      Just ty => ty
+      Nothing => IrTyOpaque
+  in castRep fromTy toTy a
+
+-- | 内联体的结果表示要回到调用点表达式的静态类型。
+castInlineResult : Maybe IrTy -> Ir -> Ir
+castInlineResult callResTy body =
+  let
+    fromTy = case irStaticTyOf body of
+      Just ty => ty
+      Nothing => IrTyOpaque
+    toTy = case callResTy of
+      Just ty => ty
+      Nothing => IrTyOpaque
+  in castRep fromTy toTy body
+
 -- | 平凡或只出现一次的实参直接替换；会复制多次的非平凡实参改成一条 `let`，
 --   保证内联不重复求值（也让寄存器压力不随使用次数翻倍）。
 --
@@ -686,16 +780,22 @@ inlineReps next (b :: brest) (a :: arest) inner =
   let
     (subs, lets, next2) = inlineReps next brest arest inner
     uses = countBinderUses b.irBinderId inner
+    aC = castArgToBinder b a
     freshTy =
       case b.irBinderTy of
         Just ty => Just ty
         Nothing => Just IrTyOpaque
+<<<<<<< HEAD
     fresh = IrBinder next2 (IrBUser "inline") False freshTy
     bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
+=======
+    fresh = IrBinder next2 (IrBUser ("inline" ++ strFromInt next2)) False freshTy
+    bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, aC) :: lets, next2 + 1)
+>>>>>>> 07fcedaf6 (fix(native): 保留应用类型注记并转换内联表示边界)
   in if uses == 0 then
-    if pureCond a then ((b.irBinderId, a) :: subs, lets, next2) else bindFresh
-  else if trivialArg a || uses <= 1 || duplicateLambda a uses then
-    ((b.irBinderId, a) :: subs, lets, next2)
+    if pureCond a then ((b.irBinderId, aC) :: subs, lets, next2) else bindFresh
+  else if trivialArg aC || uses <= 1 || duplicateLambda aC uses then
+    ((b.irBinderId, aC) :: subs, lets, next2)
   else
     bindFresh
 
@@ -707,11 +807,6 @@ duplicateLambda _ _ = False
 wrapInlineLets : List (IrBinder, Ir) -> Ir -> Ir
 wrapInlineLets [] body = body
 wrapInlineLets (p :: rest) body = IrLet [firstOf p] (secondOf p) (wrapInlineLets rest body)
-
-pairBinders : List IrBinder -> List Ir -> List (Int, Ir)
-pairBinders [] _ = []
-pairBinders _ [] = []
-pairBinders (b :: brest) (a :: arest) = (b.irBinderId, a) :: pairBinders brest arest
 
 -- ---------------------------------------------------------------
 -- 代入（按 binder 身份）
@@ -917,6 +1012,7 @@ record TInl where
   tiOut : List IrDef
   -- | 定义名 -> 定义（尾内联的调用点查表）。
   tiTbl : NameIndex.NameIndex IrDef
+  tiNext : Int
 
 export inlineTailDefs : List String -> List IrDef -> (List IrDef, Bool)
 inlineTailDefs recNames defs =
@@ -927,7 +1023,7 @@ inlineTailDefs recNames defs =
     st =
       foldl
         (\s, d => tailInlineOne recNameSet order arities defs s d)
-        (TInl 0 False [] (defTblOf defs))
+        (TInl 0 False [] (defTblOf defs) (defsMaxBinderId defs + 1))
         defs
   in (reverse st.tiOut, st.tiChanged)
 
@@ -975,9 +1071,12 @@ tailRw fuel recNames order arities defs current meIdx ir st =
           ps = tailRwAltM (fuel - 1) recNames order arities defs current meIdx s (secondOf pz)
           pc = tailRwAltM (fuel - 1) recNames order arities defs current meIdx c (secondOf ps)
         in (IrNatCase@{ scrut, fresh = f, zero = (firstOf pz), succ = (firstOf ps), catch = (firstOf pc) }, secondOf pc)
-      IrApp _ _ _ =>
+      IrApp appTy _ _ =>
         let
           flat = Analysis.flattenApp ir
+          callResTy = case appTy of
+            Just pairTy => Just (secondOf pairTy)
+            Nothing => Nothing
         in case firstOf flat of
           IrGlobal g =>
             if not (NameSet.member g recNames) then
@@ -987,7 +1086,7 @@ tailRw fuel recNames order arities defs current meIdx ir st =
             else if indexOfName g order <= meIdx then
               (ir, st)
             else
-              case tryTailInline arities current g (secondOf flat) st of
+              case tryTailInline arities current g callResTy (secondOf flat) st of
                 Just hit => (firstOf hit, secondOf hit)
                 Nothing => (ir, st)
           _ => (ir, st)
@@ -1022,8 +1121,8 @@ tailRwAlts fuel recNames order arities defs current meIdx (a :: rest) st =
     pr = tailRwAlts fuel recNames order arities defs current meIdx rest (secondOf pa)
   in (IrAlt a.irAltCtor a.irAltBinders (firstOf pa) :: firstOf pr, secondOf pr)
 
-tryTailInline : NameIndex.NameIndex Int -> String -> String -> List Ir -> TInl -> Maybe (Ir, TInl)
-tryTailInline arities _current name args st =
+tryTailInline : NameIndex.NameIndex Int -> String -> String -> Maybe IrTy -> List Ir -> TInl -> Maybe (Ir, TInl)
+tryTailInline arities _current name callResTy args st =
   if st.tiUsed >= tailInlineBudget then
     Nothing
   else
@@ -1045,10 +1144,13 @@ tryTailInline arities _current name args st =
              else if hasLam inner then
                Nothing
              else
-               let
-                 body2 = inlineBody (pairBinders rbs args) inner
-                 st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True }
-               in Just (body2, st2)
+               case inlineReps st.tiNext rbs args inner of
+                 (subs, lets, next2) =>
+                   let
+                     bodyRaw = wrapInlineLets lets $ inlineBody subs inner
+                     body2 = castInlineResult callResTy bodyRaw
+                     st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True, tiNext = next2 }
+                   in Just (body2, st2)
 
 nameOrder : List IrDef -> Int -> List (String, Int) -> List (String, Int)
 nameOrder [] _ acc = acc
