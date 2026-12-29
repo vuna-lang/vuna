@@ -12,6 +12,7 @@ import Base
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model
 import Compiler.Ir.Sym
 
@@ -339,7 +340,7 @@ scalarPlanOf (RtM RtIrStDynNew) = Nothing
 ptrRefZero : Reg -> MemRef
 ptrRefZero r =
   case ptrBaseOfReg r of
-    Just b => PtrRef b 0
+    Just b => PtrRef b NativeLayout.arrayLengthField
     Nothing => SavedRbpRef
 
 export scalarInstrs : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
@@ -354,7 +355,7 @@ scalarInstrs ScalarNatAdd a b =
   (a,
     [
       (IOp (IBinReg AluAdd a (OpReg b))),
-      (IOp (IMov (OpReg b) (OpRip ".Lnat_max"))),
+      (IOp (IMov (OpReg b) (OpRip (nativeExactDataSym ".Lnat_max")))),
       (IOp (ITest a a)),
       (IOp (ICmov CondS a (RmReg b)))
     ])
@@ -364,7 +365,7 @@ scalarInstrs ScalarNatMul a b =
     [
       (IOp (IBinReg AluImul a (OpReg b))),
       (IOp (ICmov CondNo b (RmReg a))),
-      (IOp (IMov (OpReg a) (OpRip ".Lnat_max"))),
+      (IOp (IMov (OpReg a) (OpRip (nativeExactDataSym ".Lnat_max")))),
       (IOp (ICmov CondNo a (RmReg b)))
     ])
 scalarInstrs ScalarNatSub a b =
@@ -379,9 +380,9 @@ scalarInstrs ScalarArrayGet a b =
   (a,
     [
       (IOp (ICmp (OpReg b) (OpImm 0))),
-      (IOp (IJcc CondL (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
+      (IOp (IJccFn CondL (nativeRtSym "trap_array_oob_codegen"))),
       (IOp (ICmp (OpReg b) (OpMem (ptrRefZero a)))),
-      (IOp (IJcc CondGe (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
+      (IOp (IJccFn CondGe (nativeRtSym "trap_array_oob_codegen"))),
       (IOp (ILeaMem a a 8)),
       (IOp (IMov (OpReg a) (OpMemS a b Scale8)))
     ])
@@ -666,6 +667,7 @@ regDeadAfter d (i :: rest) =
 scratchKilled : Instr -> Bool
 scratchKilled ((IOp (ILabel _))) = True
 scratchKilled ((IOp (IJmp _))) = True
+scratchKilled ((IOp (IJmpFn _))) = True
 scratchKilled ((IOp (IJmpReg _))) = True
 scratchKilled ((IOp (IJmpMem _))) = True
 scratchKilled (IOp IRet) = True
@@ -725,7 +727,7 @@ substReadPtrBase d s base =
 substOpRead : {k : OpKind} -> Reg -> Reg -> Operand k -> Operand k
 substOpRead d s (OpReg x) = OpReg (substReadReg d s x)
 substOpRead d s (OpImm n) = OpImm n
-substOpRead d s (OpMem (PtrRef base off)) = OpMem (PtrRef (substReadPtrBase d s base) off)
+substOpRead d s (OpMem (PtrRef base field)) = OpMem (PtrRef (substReadPtrBase d s base) field)
 substOpRead d s (OpMem m) = OpMem m
 substOpRead d s (OpMemX base idx off) = OpMemX (substReadReg d s base) (substReadReg d s idx) off
 substOpRead d s (OpMemS base idx scale) =
@@ -886,11 +888,11 @@ cleanupOnceGo (i :: rest) acc =
             cleanupOnceGo more ((IOp (IMov (OpReg r) (OpImm k))) :: acc)
           else
             cleanupOnceGo rest (i :: acc)
-        ((IOp (IMov (OpReg Rax) (OpMem (PtrRef base off)))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
+        ((IOp (IMov (OpReg Rax) (OpMem (PtrRef base field)))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
           if sameReg r Rax then
             cleanupOnceGo rest (i :: acc)
           else if raxSafeAfter more then
-            cleanupOnceGo more ((IOp (IMov (OpReg r) (OpMem (PtrRef base off)))) :: acc)
+            cleanupOnceGo more ((IOp (IMov (OpReg r) (OpMem (PtrRef base field)))) :: acc)
           else
             cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg Rax) (OpReg r))), (IOp (ICmp (OpReg Rax) (OpImm k)))) =>
@@ -916,6 +918,10 @@ raxSafeAfter : List Instr -> Bool
 raxSafeAfter [] = True
 raxSafeAfter ((IOp IRet) :: _) = False
 raxSafeAfter (((IOp (IJcc _ _))) :: rest) =
+  case rest of
+    n :: _ => (instrWritesReg Rax n && not (instrReadsReg Rax n)) || isSelfXor n
+    [] => False
+raxSafeAfter (((IOp (IJccFn _ _))) :: rest) =
   case rest of
     n :: _ => (instrWritesReg Rax n && not (instrReadsReg Rax n)) || isSelfXor n
     [] => False
@@ -967,6 +973,7 @@ dropUnreachableGo dead targets (i :: rest) =
       else
         case i of
           (IOp (IJmp _)) => i :: dropUnreachableGo True targets rest
+          (IOp (IJmpFn _)) => i :: dropUnreachableGo True targets rest
           (IOp (IJmpReg _)) => i :: dropUnreachableGo True targets rest
           (IOp IRet) => i :: dropUnreachableGo True targets rest
           -- 不可达删除内层：只有 `IJmp` / `IJmpReg` / `IRet` 是终止点，其余指令继续直线执行。
@@ -981,7 +988,7 @@ jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) NameSet.empty instrs
 addJumpTarget : Instr -> NameSet.NameSet -> NameSet.NameSet
 addJumpTarget ((IOp (IJmp l))) acc = NameSet.insert (labelString l) acc
 addJumpTarget ((IOp (IJcc _ l))) acc = NameSet.insert (labelString l) acc
-addJumpTarget ((IOp (ILea _ l))) acc = NameSet.insert l acc
+addJumpTarget ((IOp (ILeaLocal _ l))) acc = NameSet.insert (labelString l) acc
 addJumpTarget ((IOp (IQuadLabel l))) acc = NameSet.insert (labelString l) acc
 addJumpTarget _ acc = acc
 
@@ -1013,9 +1020,11 @@ regFreeAhead r (i :: rest) =
 isBlockBoundary : Instr -> Bool
 isBlockBoundary ((IOp (ILabel _))) = True
 isBlockBoundary ((IOp (IJmp _))) = True
+isBlockBoundary ((IOp (IJmpFn _))) = True
 isBlockBoundary ((IOp (IJmpReg _))) = True
 isBlockBoundary ((IOp (IJmpMem _))) = True
 isBlockBoundary ((IOp (IJcc _ _))) = True
+isBlockBoundary ((IOp (IJccFn _ _))) = True
 isBlockBoundary (IOp IRet) = True
 isBlockBoundary _ = False
 
@@ -1090,7 +1099,9 @@ instrWritesReg r ((IOp (IMov (OpReg dst) _))) = sameReg r dst
 instrWritesReg _ ((IOp (IMovMem _ _))) = False
 instrWritesReg _ ((IOp (ICmpMem _ _))) = False
 instrWritesReg r ((IOp (IMov32 dst _))) = sameReg r dst
-instrWritesReg r ((IOp (ILea dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaData dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaCode dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaLocal dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ILeaMem dst _ _))) = sameReg r dst
 instrWritesReg r ((IOp (ILeaScale@{ dst, .. }))) = sameReg r dst
 instrWritesReg r ((IOp (ITrunc32 x))) = sameReg r x

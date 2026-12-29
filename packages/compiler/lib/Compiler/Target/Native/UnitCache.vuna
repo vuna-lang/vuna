@@ -7,6 +7,7 @@ import Base.Data.List
 import Base
 import Compiler.Common.Encoding
 import Compiler.Target.Native.Model
+import qualified Compiler.Target.Native.Symbol as Sym
 
 -- | native 模块产物：键、`.s` 原文、闭包、运行时引用、runtime 片段。
 export record NativeUnitCache(..) where
@@ -25,14 +26,14 @@ nativeFileOfKey key =
 
 -- | 静态闭包编码。
 encClosure : NativeClosure -> List String -> List String
-encClosure c acc = encStr c.ncLabel $ encStr c.ncCode $ encInt c.ncArity acc
+encClosure c acc = encStr (Sym.dataSymText c.ncLabel) $ encStr (Sym.codeSymText c.ncCode) $ encInt c.ncArity acc
 
 -- | 静态闭包解码。
 decClosure : Int -> Cur -> Maybe (NativeClosure, Cur)
 decClosure fuel c =
   thenPair
     (decStr (fuel - 1) c)
-    (\label, c1 => thenPair (decStr (fuel - 1) c1) (\code, c2 => thenPair (decInt (fuel - 1) c2) (\arity, c3 => Just (NativeClosure label code arity, c3))))
+    (\label, c1 => thenPair (decStr (fuel - 1) c1) (\code, c2 => thenPair (decInt (fuel - 1) c2) (\arity, c3 => Just (NativeClosure (Sym.exactDataSym label) (Sym.exactCodeSym code) arity, c3))))
 
 -- | 模块产物编码。
 export encUnitCache : NativeUnitCache -> List String -> List String

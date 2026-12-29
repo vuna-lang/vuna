@@ -1,0 +1,69 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Render as Render
+import Compiler.Target.Native.Symbol as Symbol
+import Compiler.Target.Native.Verify as Verify
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+renderWith : List Instr -> String
+renderWith body =
+  let
+    lines = Render.renderFunc (NativeFunc (Symbol.funcCodeSym "probe") frameSizeZero body ["probe"])
+  in join "\n" lines
+
+renderProbe : String -> String
+renderProbe body = ".globl vuna_probe\nvuna_probe:\n" ++ body
+
+-- | @name native-symbol-render
+export case_native_symbol_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_symbol_render () =
+  let
+    leaData = renderWith [IOp (ILeaData Rax (Symbol.dataCodeSym "pool"))]
+    leaCode = renderWith [IOp (ILeaCode Rcx (Symbol.funcCodeSym "target"))]
+    leaLocal = renderWith [IOp (ILeaLocal Rdx (Symbol.escapeLabel Symbol.EscapeTest ".Llocal"))]
+    callRt = renderWith [ICall (Symbol.rtCodeSym "add")]
+    jmpFn = renderWith [IOp (IJmpFn (Symbol.globalValueCodeSym "main"))]
+    jccFn = renderWith [IOp (IJccFn CondE (Symbol.funcCodeSym "fallback"))]
+    ripData = renderWith [IOp (IMovMem (OpRip (Symbol.dataCodeSym "flag")) (RegImmReg Rax))]
+    _ = checkCase "lea-data" (leaData == renderProbe "  lea rax, [rip + rt_data_pool]") "数据符号渲染到 rip 相对地址"
+    _ = checkCase "lea-code" (leaCode == renderProbe "  lea rcx, [rip + vuna_target]") "代码符号渲染到函数地址"
+    _ = checkCase "lea-local" (leaLocal == renderProbe "  lea rdx, [rip + .Llocal]") "局部标签渲染到控制流标签"
+    _ = checkCase "call-rt" (callRt == renderProbe "  call rt_add") "运行时调用使用代码符号"
+    _ = checkCase "jmp-fn" (jmpFn == renderProbe "  jmp vuna_gv_main") "跨函数尾跳使用代码符号"
+    _ = checkCase "jcc-fn" (jccFn == renderProbe "  je vuna_fallback") "跨函数条件跳转使用代码符号"
+    _ = checkCase "op-rip-data" (ripData == renderProbe "  mov [rip + rt_data_flag], rax") "rip 操作数使用数据符号"
+  in MkUnit
+
+programWith : List NativeFunc -> NativeProgram
+programWith funcs = NativeProgram [] [] [] funcs [] [] [] [] [] []
+
+-- | @name native-symbol-verify
+export case_native_symbol_verify : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_symbol_verify () =
+  let
+    okFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [ICall (Symbol.funcCodeSym "f")] ["M"]
+    okRefs = Verify.verifyProgram (programWith [okFn])
+    crossCodeFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [ICall (Symbol.exactCodeSym "rt_data_table")] ["M"]
+    crossCodeProg = NativeProgram [] [NativeBss (Symbol.dataCodeSym "table") 8 8] [] [crossCodeFn] [] [] [] [] [] []
+    crossCodeErrs = Verify.verifyProgram crossCodeProg
+    crossDataFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (ILeaData Rax (Symbol.exactDataSym "vuna_f"))] ["M"]
+    crossDataErrs = Verify.verifyProgram (programWith [crossDataFn])
+    missingCodeFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [ICall (Symbol.rtCodeSym "missing")] ["M"]
+    missingCodeErrs = Verify.verifyProgram (programWith [missingCodeFn])
+    missingDataFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (ILeaData Rax (Symbol.dataCodeSym "missing"))] ["M"]
+    missingDataErrs = Verify.verifyProgram (programWith [missingDataFn])
+    missingLocalFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lmissing"))] ["M"]
+    missingLocalErrs = Verify.verifyFunc missingLocalFn
+    _ = checkCase "valid-refs" (length okRefs == 0) "同函数代码符号引用通过 Verify"
+    _ = checkCase "cross-code-to-data" (length crossCodeErrs > 0) "Verify 拒绝代码符号引用数据定义"
+    _ = checkCase "cross-data-to-code" (length crossDataErrs > 0) "Verify 拒绝数据符号引用代码定义"
+    _ = checkCase "missing-code" (length missingCodeErrs > 0) "Verify 拒绝未定义运行时代码符号"
+    _ = checkCase "missing-data" (length missingDataErrs > 0) "Verify 拒绝未定义运行时数据符号"
+    _ = checkCase "missing-local" (length missingLocalErrs > 0) "Verify 拒绝未定义局部标签"
+  in MkUnit

@@ -1,5 +1,7 @@
 import Base
+import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model
+import Compiler.Target.Native.Symbol as Symbol
 
 bad : Op
-bad = IMovMem (OpMem (PtrRef PRax 0)) (OpMem (PtrRef PRcx 0))
+bad = IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Symbol.EscapeTest 0))) (OpMem (PtrRef PRcx (NativeLayout.escapeField Symbol.EscapeTest 0)))

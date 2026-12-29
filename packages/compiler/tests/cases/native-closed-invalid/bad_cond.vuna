@@ -1,5 +1,6 @@
 import Base
 import Compiler.Target.Native.Model
+import Compiler.Target.Native.Symbol as Symbol
 
 bad : Op
-bad = IJcc "jzz" (rawLabel ".Lx")
+bad = IJcc "jzz" (Symbol.escapeLabel Symbol.EscapeTest ".Lx")

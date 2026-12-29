@@ -87,7 +87,7 @@ floatMaskOk (sym, pred) =
 
 findFunc : String -> List Model.NativeFunc -> Maybe Model.NativeFunc
 findFunc _ [] = Nothing
-findFunc label (f :: rest) = if f.nfLabel == label then Just f else findFunc label rest
+findFunc label (f :: rest) = if Model.codeSymText f.nfLabel == label then Just f else findFunc label rest
 
 hasSetcc : Model.Cond -> Model.Reg -> List Model.Instr -> Bool
 hasSetcc _ _ [] = False

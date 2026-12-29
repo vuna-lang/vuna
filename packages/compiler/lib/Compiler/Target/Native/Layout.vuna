@@ -1,0 +1,784 @@
+-- native 侧的薄布局字段引用。
+--
+-- 不重做布局系统：`Ir.Layout` 仍是 record / variant / 内联元素的布局真源，
+-- 这里只把 native 指令消费的字段引用（`FieldRef`）与内置运行时布局常量集中到
+-- 一处，`PtrRef` 只携带 `PtrBase -> FieldRef`，偏移从本模块的单一事实来源派生。
+-- 未知字段返回 `Nothing`；显式逃逸口集中在 `escapeField` 并按 `EscapeSite` 标注。
+--
+-- 边界：只 import Base、`Ir.Layout`、`Native.Pal` 与 `Native.Symbol`；不依赖
+-- `Native.{Model,Abi,Module,Runtime}`。
+
+import Base
+import Base.Data.List as List
+import Compiler.Ir.Layout as IrLayout
+import Compiler.Target.Native.Pal as Pal
+import Compiler.Target.Native.Symbol as Symbol
+
+-- ---------------------------------------------------------------
+-- 内置布局常量（单一来源；Abi / Gc / Runtime 的旧名转发到这些值）
+-- ---------------------------------------------------------------
+export strHeaderBytes : Int
+strHeaderBytes = 8
+
+export blockHeaderBytes : Int
+blockHeaderBytes = 8
+
+export segHeaderBytes : Int
+segHeaderBytes = 48
+
+export fiberSlotBytes : Int
+fiberSlotBytes = 128
+
+export fiberSpOff : Int
+fiberSpOff = 0
+
+export fiberLoOff : Int
+fiberLoOff = 8
+
+export fiberHiOff : Int
+fiberHiOff = 16
+
+export fiberStateOff : Int
+fiberStateOff = 24
+
+export fiberMapBaseOff : Int
+fiberMapBaseOff = 32
+
+export fiberMapBytesOff : Int
+fiberMapBytesOff = 40
+
+export fiberHandlersOff : Int
+fiberHandlersOff = 48
+
+export fiberCleanupsOff : Int
+fiberCleanupsOff = 56
+
+export fiberShadowBaseOff : Int
+fiberShadowBaseOff = 64
+
+export fiberShadowTopOff : Int
+fiberShadowTopOff = 72
+
+export fiberShadowEndOff : Int
+fiberShadowEndOff = 80
+
+export fiberRegionBaseOff : Int
+fiberRegionBaseOff = 96
+
+export fiberRegionTopOff : Int
+fiberRegionTopOff = 104
+
+export fiberRegionEndOff : Int
+fiberRegionEndOff = 112
+
+export fiberOwnedScopeHeadOff : Int
+fiberOwnedScopeHeadOff = 120
+
+-- | fiber 槽复用时保留的最近槽号提示（gap 字段）。
+export fiberIndexOff : Int
+fiberIndexOff = 88
+
+-- | Handler 帧（208 B）：`[key][ret][opH][prev][comp][handlerFiber][opVal][resumeVal]`
+--   `[result][status][used][compClosure][loopSp][loopWords × 7][perfFiber]`
+--   `[resumeDepth][kind][cleanupBase][loopShadow][loopRegion]`。
+export handlerFrameBytes : Int
+handlerFrameBytes = 208
+
+export handlerKeyOff : Int
+handlerKeyOff = 0
+
+export handlerRetOff : Int
+handlerRetOff = 8
+
+export handlerOpHOff : Int
+handlerOpHOff = 16
+
+export handlerPrevOff : Int
+handlerPrevOff = 24
+
+export handlerCompOff : Int
+handlerCompOff = 32
+
+export handlerHandlerFiberOff : Int
+handlerHandlerFiberOff = 40
+
+export handlerOpValOff : Int
+handlerOpValOff = 48
+
+export handlerResumeValOff : Int
+handlerResumeValOff = 56
+
+export handlerResultOff : Int
+handlerResultOff = 64
+
+export handlerStatusOff : Int
+handlerStatusOff = 72
+
+export handlerUsedOff : Int
+handlerUsedOff = 80
+
+export handlerCompClosureOff : Int
+handlerCompClosureOff = 88
+
+export handlerLoopSpOff : Int
+handlerLoopSpOff = 96
+
+export handlerLoopWordOff : Int -> Int
+handlerLoopWordOff i = 104 + 8 * i
+
+export handlerLoopWordCount : Int
+handlerLoopWordCount = 7
+
+export handlerPerfFiberOff : Int
+handlerPerfFiberOff = 160
+
+export handlerResumeDepthOff : Int
+handlerResumeDepthOff = 168
+
+export handlerKindOff : Int
+handlerKindOff = 176
+
+export handlerCleanupBaseOff : Int
+handlerCleanupBaseOff = 184
+
+export handlerLoopShadowOff : Int
+handlerLoopShadowOff = 192
+
+export handlerLoopRegionOff : Int
+handlerLoopRegionOff = 200
+
+-- | owned `Mut` block 头（32 B，位于 payload 前）：`[next][prev][magic][descriptor]`。
+export mutOwnedHeaderBytes : Int
+mutOwnedHeaderBytes = 32
+
+export mutOwnedNextOff : Int
+mutOwnedNextOff = 0 - 32
+
+export mutOwnedPrevOff : Int
+mutOwnedPrevOff = 0 - 24
+
+export mutOwnedMagicOff : Int
+mutOwnedMagicOff = 0 - 16
+
+export mutOwnedDescriptorOff : Int
+mutOwnedDescriptorOff = 0 - 8
+
+-- | 块头地址（= payload - 32）处的字段。
+export mutOwnedHeaderNextOff : Int
+mutOwnedHeaderNextOff = 0
+
+export mutOwnedHeaderPrevOff : Int
+mutOwnedHeaderPrevOff = 8
+
+export mutOwnedHeaderMagicOff : Int
+mutOwnedHeaderMagicOff = 16
+
+export mutOwnedHeaderDescriptorOff : Int
+mutOwnedHeaderDescriptorOff = 24
+
+-- | 句柄 payload（owned block，48 B）：`[data][len][cap][elemDesc][scopeNext][stride]`。
+export mutHandleBytes : Int
+mutHandleBytes = 48
+
+export mutHandleDataOff : Int
+mutHandleDataOff = 0
+
+export mutHandleLenOff : Int
+mutHandleLenOff = 8
+
+export mutHandleCapOff : Int
+mutHandleCapOff = 16
+
+export mutHandleElemDescOff : Int
+mutHandleElemDescOff = 24
+
+export mutHandleScopeNextOff : Int
+mutHandleScopeNextOff = 32
+
+export mutHandleStrideOff : Int
+mutHandleStrideOff = 40
+
+-- | GC 坏块诊断头：`[count][kind][wid][header][blk][seg][class]`。
+export gcBadHeadBytes : Int
+gcBadHeadBytes = 56
+
+-- | 观测 span 槽（32 B）：`{ t0, name, cat, extra }`。
+export obsSpanSlotBytes : Int
+obsSpanSlotBytes = 32
+
+-- | io scratch 各段偏移（与 Abi 旧名同值，集中到此派生 `FieldRef`）。
+export scratchPathOff : Int
+scratchPathOff = 0
+
+export scratchPath2Off : Int
+scratchPath2Off = scratchPathOff + Pal.pathMaxBytes
+
+export scratchStatOff : Int
+scratchStatOff = scratchPath2Off + Pal.pathMaxBytes
+
+export scratchDirBufOff : Int
+scratchDirBufOff = scratchStatOff + Pal.statBufBytes
+
+export dirNamesPointersCap : Int
+dirNamesPointersCap = 32768
+
+export dirNamesPointersBytes : Int
+dirNamesPointersBytes = 262144
+
+export dirNamesArenaBytes : Int
+dirNamesArenaBytes = 2097152
+
+export dirNamesRegionBytes : Int
+dirNamesRegionBytes = 2359296
+
+export scratchDirNamesOff : Int
+scratchDirNamesOff = scratchDirBufOff + 32768
+
+export scratchCmdOff : Int
+scratchCmdOff = scratchDirNamesOff + dirNamesRegionBytes
+
+export scratchPipeOff : Int
+scratchPipeOff = scratchCmdOff + 65536
+
+export scratchPipe2Off : Int
+scratchPipe2Off = scratchPipeOff + 8
+
+export scratchShArgvOff : Int
+scratchShArgvOff = scratchPipeOff + Pal.pathMaxBytes
+
+export scratchReadOff : Int
+scratchReadOff = scratchShArgvOff + 32
+
+export scratchTsOff : Int
+scratchTsOff = scratchReadOff + 8388608
+
+export scratchTermiosOff : Int
+scratchTermiosOff = scratchTsOff + Pal.timespecBytes
+
+export scratchWinsizeOff : Int
+scratchWinsizeOff = scratchTermiosOff + Pal.termiosBytes
+
+export scratchPollOff : Int
+scratchPollOff = scratchWinsizeOff + Pal.winsizeBytes
+
+export scratchPtyOff : Int
+scratchPtyOff = scratchPollOff + Pal.pollfdBytes
+
+export scratchEnvChildOff : Int
+scratchEnvChildOff = scratchPtyOff + 8
+
+export scratchBytes : Int
+scratchBytes = scratchEnvChildOff + 8192
+
+-- ---------------------------------------------------------------
+-- 字段引用
+-- ---------------------------------------------------------------
+-- | 布局字段引用：构造子不导出。名字只作诊断 / 展示，偏移来自布局声明或查询。
+export data FieldRef : Type where
+  MkFieldRef : String -> Int -> Maybe Symbol.EscapeSite -> FieldRef
+
+mkField : String -> Int -> FieldRef
+mkField name off = MkFieldRef name off Nothing
+
+export fieldRefName : FieldRef -> String
+fieldRefName (MkFieldRef name _ _) = name
+
+export fieldOffsetOf : FieldRef -> Int
+fieldOffsetOf (MkFieldRef _ off _) = off
+
+export fieldRefEscapeSite : FieldRef -> Maybe Symbol.EscapeSite
+fieldRefEscapeSite (MkFieldRef _ _ site) = site
+
+-- | 显式布局字段逃逸口（运行时 C 结构 / 桥接固定偏移）：必须给出审计站点。
+export escapeField : Symbol.EscapeSite -> Int -> FieldRef
+escapeField site off = MkFieldRef "escape" off (Just site)
+
+-- ---------------------------------------------------------------
+-- 字符串 / 块头 / 闭包 / 列表 / 数组 / 浮点
+-- ---------------------------------------------------------------
+export strLengthField : FieldRef
+strLengthField = mkField "str.length" 0
+
+export strDataField : FieldRef
+strDataField = mkField "str.data" strHeaderBytes
+
+-- | 已推进到字符串数据起点的基址处的数据首字段。
+export strDataStartField : FieldRef
+strDataStartField = mkField "str.data-start" 0
+
+-- | 当基址已经指向字符串数据（`+8`）时，长度头在其前 `strHeaderBytes`。
+export strLengthFromDataField : FieldRef
+strLengthFromDataField = mkField "str.length-from-data" (0 - strHeaderBytes)
+
+export strByteField : Int -> Maybe FieldRef
+strByteField n = if n >= 0 then Just (mkField "str.byte" (strHeaderBytes + n)) else Nothing
+
+export blockHeaderField : FieldRef
+blockHeaderField = mkField "block.header" (0 - blockHeaderBytes)
+
+-- | 块头自身地址（GC 内部持有块头指针）处的 size/flags 字。
+export blockHeaderSelfField : FieldRef
+blockHeaderSelfField = mkField "block.header-self" 0
+
+-- | 块头第二字：空闲链 next / 隔离环代数复用槽。
+export blockHeaderNextField : FieldRef
+blockHeaderNextField = mkField "block.header-next" 8
+
+export freeTableCellField : FieldRef
+freeTableCellField = mkField "free-table.cell" 0
+
+export quarantineSlotField : FieldRef
+quarantineSlotField = mkField "quarantine.slot" 0
+
+export closureCodeField : FieldRef
+closureCodeField = mkField "closure.code" 0
+
+export closureArityField : FieldRef
+closureArityField = mkField "closure.arity" 8
+
+export closureCaptureField : Int -> Maybe FieldRef
+closureCaptureField i =
+  if i >= 0 then Just (mkField "closure.capture" (16 + 8 * i)) else Nothing
+
+export closureCaptureFieldNat : Nat -> FieldRef
+closureCaptureFieldNat i = mkField "closure.capture" (16 + 8 * natToInt i)
+
+export cellValueField : FieldRef
+cellValueField = mkField "cell.value" 0
+
+-- | 连续机器字数组的第 i 个槽（实参数组 / 栈快照 / 运行时临时缓冲）。
+export wordArrayField : Int -> Maybe FieldRef
+wordArrayField i =
+  if i >= 0 then Just (mkField "word-array" (i * IrLayout.irWordBytes)) else Nothing
+
+export wordArrayFieldNat : Nat -> FieldRef
+wordArrayFieldNat i = mkField "word-array" (natToInt i * IrLayout.irWordBytes)
+
+export variantTagField : FieldRef
+variantTagField = mkField "variant.tag" IrLayout.irBoxedVariantTagOffset
+
+export boxedRecordField : Int -> Maybe FieldRef
+boxedRecordField i =
+  if i >= 0 then Just (mkField "boxed.record.field" (IrLayout.irBoxedRecordFieldOffset i)) else Nothing
+
+export boxedRecordFieldNat : Nat -> FieldRef
+boxedRecordFieldNat i = mkField "boxed.record.field" (IrLayout.irBoxedRecordFieldOffset (natToInt i))
+
+export boxedVariantField : Int -> Maybe FieldRef
+boxedVariantField i =
+  if i >= 0 then Just (mkField "boxed.variant.field" (IrLayout.irBoxedVariantFieldOffset i)) else Nothing
+
+export boxedVariantFieldNat : Nat -> FieldRef
+boxedVariantFieldNat i = mkField "boxed.variant.field" (IrLayout.irBoxedVariantFieldOffset (natToInt i))
+
+export listHeadField : FieldRef
+listHeadField = mkField "list.head" (IrLayout.irBoxedVariantFieldOffset 0)
+
+export listTailField : FieldRef
+listTailField = mkField "list.tail" (IrLayout.irBoxedVariantFieldOffset 1)
+
+-- | 栈上 `MutDynArray` 句柄（以 hData 槽地址为基址）的已用长度字段。
+export stackDynHandleLenField : FieldRef
+stackDynHandleLenField = mkField "stack-dyn-handle.len" 8
+
+export arrayLengthField : FieldRef
+arrayLengthField = mkField "array.length" 0
+
+export arrayDataField : FieldRef
+arrayDataField = mkField "array.data" 8
+
+export floatPayloadField : FieldRef
+floatPayloadField = mkField "float.payload" 0
+
+-- ---------------------------------------------------------------
+-- fiber / handler
+-- ---------------------------------------------------------------
+export fiberSpField : FieldRef
+fiberSpField = mkField "fiber.sp" fiberSpOff
+
+export fiberLoField : FieldRef
+fiberLoField = mkField "fiber.lo" fiberLoOff
+
+export fiberHiField : FieldRef
+fiberHiField = mkField "fiber.hi" fiberHiOff
+
+export fiberStateField : FieldRef
+fiberStateField = mkField "fiber.state" fiberStateOff
+
+export fiberMapBaseField : FieldRef
+fiberMapBaseField = mkField "fiber.map-base" fiberMapBaseOff
+
+export fiberMapBytesField : FieldRef
+fiberMapBytesField = mkField "fiber.map-bytes" fiberMapBytesOff
+
+export fiberHandlersField : FieldRef
+fiberHandlersField = mkField "fiber.handlers" fiberHandlersOff
+
+export fiberCleanupsField : FieldRef
+fiberCleanupsField = mkField "fiber.cleanups" fiberCleanupsOff
+
+export fiberShadowBaseField : FieldRef
+fiberShadowBaseField = mkField "fiber.shadow-base" fiberShadowBaseOff
+
+export fiberShadowTopField : FieldRef
+fiberShadowTopField = mkField "fiber.shadow-top" fiberShadowTopOff
+
+export fiberShadowEndField : FieldRef
+fiberShadowEndField = mkField "fiber.shadow-end" fiberShadowEndOff
+
+export fiberRegionBaseField : FieldRef
+fiberRegionBaseField = mkField "fiber.region-base" fiberRegionBaseOff
+
+export fiberRegionTopField : FieldRef
+fiberRegionTopField = mkField "fiber.region-top" fiberRegionTopOff
+
+export fiberRegionEndField : FieldRef
+fiberRegionEndField = mkField "fiber.region-end" fiberRegionEndOff
+
+export fiberOwnedScopeHeadField : FieldRef
+fiberOwnedScopeHeadField = mkField "fiber.owned-scope-head" fiberOwnedScopeHeadOff
+
+export fiberIndexField : FieldRef
+fiberIndexField = mkField "fiber.index" fiberIndexOff
+
+export handlerKeyField : FieldRef
+handlerKeyField = mkField "handler.key" handlerKeyOff
+
+export handlerRetField : FieldRef
+handlerRetField = mkField "handler.ret" handlerRetOff
+
+export handlerOpHField : FieldRef
+handlerOpHField = mkField "handler.op-h" handlerOpHOff
+
+export handlerPrevField : FieldRef
+handlerPrevField = mkField "handler.prev" handlerPrevOff
+
+export handlerCompField : FieldRef
+handlerCompField = mkField "handler.comp" handlerCompOff
+
+export handlerHandlerFiberField : FieldRef
+handlerHandlerFiberField = mkField "handler.fiber" handlerHandlerFiberOff
+
+export handlerOpValField : FieldRef
+handlerOpValField = mkField "handler.op-val" handlerOpValOff
+
+export handlerResumeValField : FieldRef
+handlerResumeValField = mkField "handler.resume-val" handlerResumeValOff
+
+export handlerResultField : FieldRef
+handlerResultField = mkField "handler.result" handlerResultOff
+
+export handlerStatusField : FieldRef
+handlerStatusField = mkField "handler.status" handlerStatusOff
+
+export handlerUsedField : FieldRef
+handlerUsedField = mkField "handler.used" handlerUsedOff
+
+export handlerCompClosureField : FieldRef
+handlerCompClosureField = mkField "handler.comp-closure" handlerCompClosureOff
+
+export handlerLoopSpField : FieldRef
+handlerLoopSpField = mkField "handler.loop-sp" handlerLoopSpOff
+
+export handlerLoopWordField : Int -> Maybe FieldRef
+handlerLoopWordField i =
+  if i >= 0 && i < handlerLoopWordCount then
+    Just (mkField "handler.loop-word" (handlerLoopWordOff i))
+  else
+    Nothing
+
+export handlerLoopWordFieldAt : Nat -> FieldRef
+handlerLoopWordFieldAt i = mkField "handler.loop-word" (handlerLoopWordOff (natToInt i))
+
+export handlerPerfFiberField : FieldRef
+handlerPerfFiberField = mkField "handler.perf-fiber" handlerPerfFiberOff
+
+export handlerResumeDepthField : FieldRef
+handlerResumeDepthField = mkField "handler.resume-depth" handlerResumeDepthOff
+
+export handlerKindField : FieldRef
+handlerKindField = mkField "handler.kind" handlerKindOff
+
+export handlerCleanupBaseField : FieldRef
+handlerCleanupBaseField = mkField "handler.cleanup-base" handlerCleanupBaseOff
+
+export handlerLoopShadowField : FieldRef
+handlerLoopShadowField = mkField "handler.loop-shadow" handlerLoopShadowOff
+
+export handlerLoopRegionField : FieldRef
+handlerLoopRegionField = mkField "handler.loop-region" handlerLoopRegionOff
+
+-- ---------------------------------------------------------------
+-- segment / GC 诊断 / 观测槽
+-- ---------------------------------------------------------------
+export segNextField : FieldRef
+segNextField = mkField "seg.next" 0
+
+export segEndField : FieldRef
+segEndField = mkField "seg.end" 8
+
+export segBumpField : FieldRef
+segBumpField = mkField "seg.bump" 16
+
+export segKindField : FieldRef
+segKindField = mkField "seg.kind" 24
+
+export segCardsField : FieldRef
+segCardsField = mkField "seg.cards" 32
+
+export segBlockBitsField : FieldRef
+segBlockBitsField = mkField "seg.block-bits" 40
+
+export segIndexStartField : FieldRef
+segIndexStartField = mkField "seg-index.start" 0
+
+export segIndexSegField : FieldRef
+segIndexSegField = mkField "seg-index.seg" 8
+
+export segIndexPrevStartField : FieldRef
+segIndexPrevStartField = mkField "seg-index.prev-start" (0 - 16)
+
+export segIndexPrevSegField : FieldRef
+segIndexPrevSegField = mkField "seg-index.prev-seg" (0 - 8)
+
+export gcBadCountField : FieldRef
+gcBadCountField = mkField "gc-bad.count" 0
+
+export gcBadKindField : FieldRef
+gcBadKindField = mkField "gc-bad.kind" 8
+
+export gcBadWidField : FieldRef
+gcBadWidField = mkField "gc-bad.wid" 16
+
+export gcBadHeaderField : FieldRef
+gcBadHeaderField = mkField "gc-bad.header" 24
+
+export gcBadBlkField : FieldRef
+gcBadBlkField = mkField "gc-bad.blk" 32
+
+export gcBadSegField : FieldRef
+gcBadSegField = mkField "gc-bad.seg" 40
+
+export gcBadClassField : FieldRef
+gcBadClassField = mkField "gc-bad.class" 48
+
+export obsSpanT0Field : FieldRef
+obsSpanT0Field = mkField "obs-span.t0" 0
+
+export obsSpanNameField : FieldRef
+obsSpanNameField = mkField "obs-span.name" 8
+
+export obsSpanCatField : FieldRef
+obsSpanCatField = mkField "obs-span.cat" 16
+
+export obsSpanExtraField : FieldRef
+obsSpanExtraField = mkField "obs-span.extra" 24
+
+-- ---------------------------------------------------------------
+-- mut / owned 句柄与数据块
+-- ---------------------------------------------------------------
+export mutOwnedNextField : FieldRef
+mutOwnedNextField = mkField "mut-owned.next" mutOwnedNextOff
+
+export mutOwnedPrevField : FieldRef
+mutOwnedPrevField = mkField "mut-owned.prev" mutOwnedPrevOff
+
+export mutOwnedMagicField : FieldRef
+mutOwnedMagicField = mkField "mut-owned.magic" mutOwnedMagicOff
+
+export mutOwnedDescriptorField : FieldRef
+mutOwnedDescriptorField = mkField "mut-owned.descriptor" mutOwnedDescriptorOff
+
+export mutOwnedHeaderNextField : FieldRef
+mutOwnedHeaderNextField = mkField "mut-owned.header-next" mutOwnedHeaderNextOff
+
+export mutOwnedHeaderPrevField : FieldRef
+mutOwnedHeaderPrevField = mkField "mut-owned.header-prev" mutOwnedHeaderPrevOff
+
+export mutOwnedHeaderMagicField : FieldRef
+mutOwnedHeaderMagicField = mkField "mut-owned.header-magic" mutOwnedHeaderMagicOff
+
+export mutOwnedHeaderDescriptorField : FieldRef
+mutOwnedHeaderDescriptorField = mkField "mut-owned.header-descriptor" mutOwnedHeaderDescriptorOff
+
+export mutDescFlatSizeField : FieldRef
+mutDescFlatSizeField = mkField "mut-desc.flat-size" 8
+
+export mutDescRootOffsetField : FieldRef
+mutDescRootOffsetField = mkField "mut-desc.root-offset" 16
+
+export mutDescBlockKindField : FieldRef
+mutDescBlockKindField = mkField "mut-desc.block-kind" 24
+
+export mutDescPtrCountField : FieldRef
+mutDescPtrCountField = mkField "mut-desc.ptr-count" 32
+
+export mutDescFirstOffsetField : FieldRef
+mutDescFirstOffsetField = mkField "mut-desc.first-offset" 40
+
+export mutHandleDataField : FieldRef
+mutHandleDataField = mkField "mut-handle.data" mutHandleDataOff
+
+export mutHandleLenField : FieldRef
+mutHandleLenField = mkField "mut-handle.len" mutHandleLenOff
+
+export mutHandleCapField : FieldRef
+mutHandleCapField = mkField "mut-handle.cap" mutHandleCapOff
+
+export mutHandleElemDescField : FieldRef
+mutHandleElemDescField = mkField "mut-handle.elem-desc" mutHandleElemDescOff
+
+export mutHandleScopeNextField : FieldRef
+mutHandleScopeNextField = mkField "mut-handle.scope-next" mutHandleScopeNextOff
+
+export mutHandleStrideField : FieldRef
+mutHandleStrideField = mkField "mut-handle.stride" mutHandleStrideOff
+
+export mutDataCountField : FieldRef
+mutDataCountField = mkField "mut-data.count" 0
+
+export mutDataFirstField : FieldRef
+mutDataFirstField = mkField "mut-data.first" 8
+
+-- ---------------------------------------------------------------
+-- scratch / 内核结构字段
+-- ---------------------------------------------------------------
+export scratchPathField : FieldRef
+scratchPathField = mkField "scratch.path" scratchPathOff
+
+export scratchPath2Field : FieldRef
+scratchPath2Field = mkField "scratch.path2" scratchPath2Off
+
+export scratchStatField : FieldRef
+scratchStatField = mkField "scratch.stat" scratchStatOff
+
+export scratchDirBufField : FieldRef
+scratchDirBufField = mkField "scratch.dir-buf" scratchDirBufOff
+
+export scratchDirNamesField : FieldRef
+scratchDirNamesField = mkField "scratch.dir-names" scratchDirNamesOff
+
+export scratchCmdField : FieldRef
+scratchCmdField = mkField "scratch.cmd" scratchCmdOff
+
+export scratchPipeField : FieldRef
+scratchPipeField = mkField "scratch.pipe" scratchPipeOff
+
+export scratchPipe2Field : FieldRef
+scratchPipe2Field = mkField "scratch.pipe2" scratchPipe2Off
+
+export scratchShArgvField : FieldRef
+scratchShArgvField = mkField "scratch.sh-argv" scratchShArgvOff
+
+export scratchReadField : FieldRef
+scratchReadField = mkField "scratch.read" scratchReadOff
+
+export scratchTsField : FieldRef
+scratchTsField = mkField "scratch.ts" scratchTsOff
+
+export scratchTermiosField : FieldRef
+scratchTermiosField = mkField "scratch.termios" scratchTermiosOff
+
+export scratchWinsizeField : FieldRef
+scratchWinsizeField = mkField "scratch.winsize" scratchWinsizeOff
+
+export scratchPollField : FieldRef
+scratchPollField = mkField "scratch.poll" scratchPollOff
+
+export scratchPtyField : FieldRef
+scratchPtyField = mkField "scratch.pty" scratchPtyOff
+
+export scratchEnvChildField : FieldRef
+scratchEnvChildField = mkField "scratch.env-child" scratchEnvChildOff
+
+export statModeField : FieldRef
+statModeField = mkField "stat.mode" Pal.statOffMode
+
+export statSizeField : FieldRef
+statSizeField = mkField "stat.size" Pal.statOffSize
+
+export statMtimeField : FieldRef
+statMtimeField = mkField "stat.mtime" Pal.statOffMtime
+
+export timespecSecField : FieldRef
+timespecSecField = mkField "timespec.sec" 0
+
+export timespecNsecField : FieldRef
+timespecNsecField = mkField "timespec.nsec" 8
+
+export pollFdField : FieldRef
+pollFdField = mkField "pollfd.fd" 0
+
+export pollEventsField : FieldRef
+pollEventsField = mkField "pollfd.events" 4
+
+export winsizeField : FieldRef
+winsizeField = mkField "winsize" 0
+
+export stackTSpField : FieldRef
+stackTSpField = mkField "stack-t.sp" 0
+
+export stackTFlagsField : FieldRef
+stackTFlagsField = mkField "stack-t.flags" 8
+
+export stackTSizeField : FieldRef
+stackTSizeField = mkField "stack-t.size" 16
+
+export sigactionHandlerField : FieldRef
+sigactionHandlerField = mkField "sigaction.handler" 0
+
+export sigactionFlagsField : FieldRef
+sigactionFlagsField = mkField "sigaction.flags" 8
+
+export sigactionRestorerField : FieldRef
+sigactionRestorerField = mkField "sigaction.restorer" 16
+
+export sigactionMaskField : FieldRef
+sigactionMaskField = mkField "sigaction.mask" 24
+
+export itimervalIntervalSecField : FieldRef
+itimervalIntervalSecField = mkField "itimerval.interval-sec" 0
+
+export itimervalIntervalUsecField : FieldRef
+itimervalIntervalUsecField = mkField "itimerval.interval-usec" 8
+
+export itimervalValueSecField : FieldRef
+itimervalValueSecField = mkField "itimerval.value-sec" 16
+
+export itimervalValueUsecField : FieldRef
+itimervalValueUsecField = mkField "itimerval.value-usec" 24
+
+export pipeFd0Field : FieldRef
+pipeFd0Field = mkField "pipe.fd0" 0
+
+export pipeFd1Field : FieldRef
+pipeFd1Field = mkField "pipe.fd1" 4
+
+-- ---------------------------------------------------------------
+-- Ir.Layout 查询桥接
+-- ---------------------------------------------------------------
+-- | 按字段名查 `Ir.Layout` 内联元素字段；未知返回 `Nothing`。
+export elemField : IrLayout.IrElemLayout -> String -> Maybe FieldRef
+elemField layout name =
+  case IrLayout.irElemFieldOffset layout name of
+    Nothing => Nothing
+    Just off => Just (mkField ("elem." ++ name) off)
+
+-- | 嵌套字段路径查询。
+export elemFieldPath : IrLayout.IrElemLayout -> List String -> Maybe FieldRef
+elemFieldPath layout names =
+  case IrLayout.irElemFieldPathOffset layout names of
+    Nothing => Nothing
+    Just off => Just (mkField "elem.path" off)
+
+export sumCtorField : IrLayout.IrSumLayout -> IrLayout.IrCtorLayout -> String -> Maybe FieldRef
+sumCtorField sum ctor name =
+  case IrLayout.irSumCtorFieldOffset sum ctor name of
+    Nothing => Nothing
+    Just off => Just (mkField ("sum." ++ name) off)
+
+export sumCtorFieldAt : IrLayout.IrSumLayout -> IrLayout.IrCtorLayout -> Int -> Maybe FieldRef
+sumCtorFieldAt sum ctor i =
+  case IrLayout.irSumCtorFieldAtOffset sum ctor i of
+    Nothing => Nothing
+    Just off => Just (mkField "sum.field" off)

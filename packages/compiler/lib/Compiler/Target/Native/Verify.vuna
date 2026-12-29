@@ -24,10 +24,6 @@ elemReg : Reg -> List Reg -> Bool
 elemReg _ [] = False
 elemReg r (x :: rest) = sameReg r x || elemReg r rest
 
--- | 文件局部标签（`gcc` 的 `.L` 前缀，跨文件可重号）。
-isLocalLabel : String -> Bool
-isLocalLabel l = startsWith "." l
-
 -- ---------------------------------------------------------------
 -- 函数层（`NativeFunc`）：完整的残差语法检查
 -- ---------------------------------------------------------------
@@ -40,7 +36,7 @@ verifyFunc f =
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
-funcErr f msg = "${f.nfLabel}: ${msg}"
+funcErr f msg = "${codeSymText f.nfLabel}: ${msg}"
 
 -- | `[rbp+off]` 在本帧内：帧头 `-8` 到最深的槽。
 -- | 本帧（`-8` 到 `-frameSizeBytes nfFrame`）或调用者一侧（`[rbp]` 旧 rbp、`[rbp+8]` 返回地址、
@@ -60,7 +56,7 @@ checkSlotInFrame f sid =
 -- | 一个内存基址的帧内 / 实参序号约束。
 checkMemRef : NativeFunc -> MemRef -> List String
 checkMemRef f (SlotRef sid) = checkSlotInFrame f sid
-checkMemRef f (RawSlotRef sid) = checkSlotInFrame f sid
+checkMemRef f (RawSlotRef _ sid) = checkSlotInFrame f sid
 checkMemRef _ (ArgRef _) = []
 checkMemRef _ HdrRef = []
 checkMemRef _ SavedRbpRef = []
@@ -165,9 +161,10 @@ verifyLocalLabels f =
 
 -- | 指令里引用的局部标签（`jmp` / `jcc` / 跳转表条目）。
 localRefs : Instr -> List String
-localRefs ((IOp (IJmp l))) = if isLocalLabel (labelString l) then [labelString l] else []
-localRefs ((IOp (IJcc _ l))) = if isLocalLabel (labelString l) then [labelString l] else []
-localRefs ((IOp (IQuadLabel l))) = if isLocalLabel (labelString l) then [labelString l] else []
+localRefs ((IOp (IJmp l))) = [labelString l]
+localRefs ((IOp (IJcc _ l))) = [labelString l]
+localRefs ((IOp (IQuadLabel l))) = [labelString l]
+localRefs ((IOp (ILeaLocal _ l))) = [labelString l]
 localRefs _ = []
 
 -- | 重复出现的元素（保留首次重复）。
@@ -247,11 +244,11 @@ funcInModule (f :: rest) key = join "." f.nfModule == key || funcInModule rest k
 
 -- | 函数的标签名。
 funcLabelOf : NativeFunc -> String
-funcLabelOf f = f.nfLabel
+funcLabelOf f = codeSymText f.nfLabel
 
 -- | `.bss` 条目的标签。
 bssLabelOf : NativeBss -> String
-bssLabelOf b = b.nbLabel
+bssLabelOf b = dataSymText b.nbLabel
 
 -- | `.bss` 尺寸为负。
 bssNegative : NativeBss -> Bool
@@ -259,49 +256,71 @@ bssNegative b = b.nbSize < 0
 
 -- | `.bss` 尺寸为负的诊断文本。
 bssNegErr : NativeBss -> String
-bssNegErr b = "bss `${b.nbLabel}`: 负尺寸"
+bssNegErr b = "bss `${dataSymText b.nbLabel}`: 负尺寸"
 
 -- | 一组标签里的重号报告。
 uniqueErrs : String -> List String -> List String
 uniqueErrs kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicates labels)
 
--- | 每个跨函数 / 数据引用都要有定义（模块内 `.L` 标签由 `verifyFunc` 单独判）。
+-- | 每个跨函数 / 数据引用都要有定义，且符号类别不能混用（模块内 `.L` 局部标签由
+--   `verifyFunc` 单独判）。代码与数据定义分集合核对：引用落在另一类定义上就是跨类引用。
 verifyRefs : NativeProgram -> List String
 verifyRefs p =
   let
-    defined = NameSet.fromFoldable (definedLabels p)
-    missing = dedupe (concatMap (funcMissing defined) p.npFuncs)
-  in map (\l => "引用了未定义的标签 `${l}`") missing
+    codeDefs = NameSet.fromFoldable (definedCodeLabels p)
+    dataDefs = NameSet.fromFoldable (definedDataLabels p)
+    codeErrs = dedupe (concatMap (funcCodeMissing codeDefs dataDefs) p.npFuncs)
+    dataErrs = dedupe (concatMap (funcDataMissing codeDefs dataDefs) p.npFuncs)
+  in append
+    (map (\l => "引用了未定义的代码符号 `${l}`") codeErrs)
+    (map (\l => "引用了未定义的数据符号 `${l}`") dataErrs)
 
--- | 跨函数引用：同函数体内定义的标签（例如单出口的 `<label>_end`）不算缺失。
---   只查 `rt_*` 运行时符号：用户定义可能来自包状态里复用的模块产物（不在本次 `npFuncs`
---   里），把它们当缺失会误报。
-funcMissing : NameSet.NameSet -> NativeFunc -> List String
-funcMissing defined f =
+-- | 跨函数代码引用：同函数体内定义的局部标签不算缺失；`rt_*` 运行时符号必须有定义，
+--   其余用户代码符号可能来自已缓存的模块产物，只在落到数据定义上时报跨类引用。
+funcCodeMissing : NameSet.NameSet -> NameSet.NameSet -> NativeFunc -> List String
+funcCodeMissing codeDefs dataDefs f =
   let
     local = NameSet.fromFoldable (mapMaybe labelOf f.nfBody)
+    refs = concatMap codeRefsOfInstr f.nfBody
   in filter
-    (\l => isRuntimeLabel l && not (NameSet.member l local) && not (NameSet.member l defined))
-    (funcRefsOf f)
+    (\l => not (NameSet.member l local) && not (NameSet.member l codeDefs) && (NameSet.member l dataDefs || isRuntimeLabel l))
+    refs
+
+-- | 数据引用：`rt_*` 运行时数据符号必须有定义；其余用户数据符号可能来自缓存模块，
+--   但落到代码定义上时必须报跨类引用。
+funcDataMissing : NameSet.NameSet -> NameSet.NameSet -> NativeFunc -> List String
+funcDataMissing codeDefs dataDefs f =
+  let
+    refs = concatMap dataRefsOfInstr f.nfBody
+  in filter
+    (\l => not (NameSet.member l dataDefs) && (NameSet.member l codeDefs || isRuntimeLabel l))
+    refs
 
 -- | 运行时符号（`rt_*`）：本次产物里一定有定义。
 isRuntimeLabel : String -> Bool
 isRuntimeLabel l = startsWith "rt_" l
 
--- | 本次产物里定义的标签集合（含缓存模块片段）。
-definedLabels : NativeProgram -> List String
-definedLabels p =
-  concatMap
-    (\x => x)
-    [map funcLabelOf p.npFuncs, map bssLabelOf p.npBss, map rodataLabelOf p.npRodata, map closureLabelOf p.npClosures, concatMap strLitLabelsOf p.npModuleLits, concatMap floatLitLabelsOf p.npModuleFloats, p.npCachedRefs]
+-- | 本次产物里定义的代码符号集合（含缓存模块片段）。
+definedCodeLabels : NativeProgram -> List String
+definedCodeLabels p =
+  append (map funcLabelOf p.npFuncs) p.npCachedRefs
+
+-- | 本次产物里定义的数据符号集合（含缓存模块片段）。
+definedDataLabels : NativeProgram -> List String
+definedDataLabels p =
+  append
+    (concatMap
+      (\x => x)
+      [map bssLabelOf p.npBss, map rodataLabelOf p.npRodata, map closureLabelOf p.npClosures, concatMap strLitLabelsOf p.npModuleLits, concatMap floatLitLabelsOf p.npModuleFloats])
+    p.npCachedRefs
 
 -- | 运行时常量标签。
 rodataLabelOf : NativeRodata -> String
-rodataLabelOf d = d.nrLabel
+rodataLabelOf d = dataSymText d.nrLabel
 
 -- | 静态闭包标签。
 closureLabelOf : NativeClosure -> String
-closureLabelOf c = c.ncLabel
+closureLabelOf c = dataSymText c.ncLabel
 
 -- | 一个模块的字符串字面量标签。
 strLitLabelsOf : (List String, List NativeStrLit) -> List String
@@ -309,7 +328,7 @@ strLitLabelsOf q = map strLitLabelOf (secondOf q)
 
 -- | 字符串字面量标签。
 strLitLabelOf : NativeStrLit -> String
-strLitLabelOf l = l.nsLabel
+strLitLabelOf l = dataSymText l.nsLabel
 
 -- | 一个模块的浮点字面量标签。
 floatLitLabelsOf : (List String, List NativeFloatLit) -> List String
@@ -317,30 +336,28 @@ floatLitLabelsOf q = map floatLitLabelOf (secondOf q)
 
 -- | 浮点字面量标签。
 floatLitLabelOf : NativeFloatLit -> String
-floatLitLabelOf l = l.nflLabel
+floatLitLabelOf l = dataSymText l.nflLabel
 
--- | 函数体里引用到的非局部标签。
-funcRefsOf : NativeFunc -> List String
-funcRefsOf f = concatMap funcRefs f.nfBody
+-- | 一条指令引用到的跨函数代码符号。
+codeRefsOfInstr : Instr -> List String
+codeRefsOfInstr (ICall sym) = [codeSymText sym]
+codeRefsOfInstr ((IOp (IJmpFn sym))) = [codeSymText sym]
+codeRefsOfInstr ((IOp (IJccFn _ sym))) = [codeSymText sym]
+codeRefsOfInstr ((IOp (ILeaCode _ sym))) = [codeSymText sym]
+codeRefsOfInstr _ = []
 
--- | 一条指令引用到的非局部标签。
-funcRefs : Instr -> List String
-funcRefs i =
-  filter
-    (\l => not (isLocalLabel l))
-    (concatMap (\x => x) [nonzeroRefs i, concatMap operandRip (instrOperands i)])
+-- | 一条指令引用到的非局部数据符号。
+dataRefsOfInstr : Instr -> List String
+dataRefsOfInstr i =
+  append (dataRefsOfOpInstr i) (concatMap operandRip (instrOperands i))
 
--- | 调用 / 跳转 / `lea` 的目标标签。
-nonzeroRefs : Instr -> List String
-nonzeroRefs (ICall l) = [l]
-nonzeroRefs ((IOp (IJmp l))) = [labelString l]
-nonzeroRefs ((IOp (IJcc _ l))) = [labelString l]
-nonzeroRefs ((IOp (ILea _ l))) = [l]
-nonzeroRefs _ = []
+dataRefsOfOpInstr : Instr -> List String
+dataRefsOfOpInstr ((IOp (ILeaData _ sym))) = [dataSymText sym]
+dataRefsOfOpInstr _ = []
 
--- | `rip` 相对操作数指向的标签。
+-- | `rip` 相对操作数指向的数据符号。
 operandRip : AnyOperand -> List String
-operandRip (MkAnyOperand (OpRip l)) = [l]
+operandRip (MkAnyOperand (OpRip l)) = [dataSymText l]
 operandRip (MkAnyOperand _) = []
 
 -- | 按首次出现去重。

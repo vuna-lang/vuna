@@ -9,7 +9,7 @@
 -- 槽号可以在不重叠的生命周期内复用：`frSlots` 是整帧的高水位上界，`frNext` 是
 -- 当前分配游标；`trimFrame` 在词法作用域结束时把游标回退到作用域起点，后续分配
 -- 复用这些槽号而帧大小不缩。`noteSlotCls` 对复用槽的 kind 做保守合并。
--- 手写 `rawSlot` 的帧界仍由 `Verify` 兜底。
+-- 手写 `escapeSlot` 的帧界仍由 `Verify` 兜底。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
