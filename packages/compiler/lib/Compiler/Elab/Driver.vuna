@@ -86,11 +86,16 @@ unsolvedFromRelevantGo remaining stop sols relevant goals =
 -- ---------------------------------------------------------------
 -- 按源顺序精化签名：每个签名只对「内建名字 + 之前的签名」可见。
 export elabSigs : List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
-elabSigs sigs globals ec =
+elabSigs = elabSigsWith []
+
+-- 内部：在 globals 表上预置行缩写签名的占位项，使同行/跨模块的箭头行可以在
+-- 对应签名尚未按源顺序精化前识别 `Row` 别名（行展开只查 globals 表）。
+elabSigsWith : List (String, Term) -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
+elabSigsWith pre sigs globals ec =
   elabSigsGo
     sigs
     globals
-    (ecSetGlobalsComplete (ecPutGlobalsTbl ec (globalsTableOf globals)) True)
+    (ecSetGlobalsComplete (ecPutGlobalsTbl ec (termEnvInsertAll pre (globalsTableOf globals))) True)
     []
 
 -- 新签名先前插到 acc（末尾一次 reverse 还原源顺序）；签名检查要看得到**已收集**的
@@ -131,6 +136,20 @@ isEarlyTypeSig (_, ctx, ty, _) =
 
 sigNameOf : (String, List Expr, Expr, Span) -> String
 sigNameOf (name, _, _, _) = name
+
+-- | 行缩写签名（`name : Row`）的占位全局类型：`Row` 家族本身。
+-- 只用于签名阶段让行展开识别行别名；实际签名仍按源顺序精化并覆盖表项。
+rowAliasEntries : LangNames -> List (String, List Expr, Expr, Span) -> List (String, Term)
+rowAliasEntries _ [] = []
+rowAliasEntries ln (s :: rest) =
+  let tail = rowAliasEntries ln rest
+  in if isRowAliasSig ln s then (sigNameOf s, TGlobal (effRowFamilyName ln)) :: tail else tail
+
+isRowAliasSig : LangNames -> (String, List Expr, Expr, Span) -> Bool
+isRowAliasSig ln (_, ctx, ty, _) =
+  case (ctx, ty) of
+    ([], EVar name _) => name == effRowFamilyName ln
+    _ => False
 
 partitionEarlyTypeSigs : List (String, List Expr, Expr, Span) -> (List (String, List Expr, Expr, Span), List (String, List Expr, Expr, Span))
 partitionEarlyTypeSigs [] = ([], [])
@@ -178,7 +197,8 @@ elabDatasWithSigSplitGo allDecls sigs startGlobals startEc =
     early = firstOf split
     earlyNames = NameSet.fromFoldable (map sigNameOf early)
     late = secondOf split
-  in case elabSigs early startGlobals startEc of
+    rowPre = rowAliasEntries (ecLangOf startEc) sigs
+  in case elabSigsWith rowPre early startGlobals startEc of
        OkC pre =>
          let
            globalsPre = firstOf pre
@@ -204,7 +224,7 @@ elabDatasWithSigSplitGo allDecls sigs startGlobals startEc =
              \ph =>
                case ph of
                  (heads, globalsH, ecH) =>
-                   Compiler.Common.Check.bind (elabSigs early globalsH ecH) (
+                   Compiler.Common.Check.bind (elabSigsWith rowPre early globalsH ecH) (
                        \pe =>
                          case pe of
                            (globalsE, ecE) =>
@@ -978,7 +998,8 @@ elabProgramCoreWithAux recover startEc startGlobals decls =
                                             let
                                               globals2 = append globals1 instHeads
                                               _ = log! "info" "instheads-done"
-                                            in Compiler.Common.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs lateSigs globals2 ec1b)) (
+                                              rowPreLate = rowAliasEntries (ecLangOf ec1b) lateSigs
+                                            in Compiler.Common.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigsWith rowPreLate lateSigs globals2 ec1b)) (
                                                 \p =>
                                                   case p of
                                                     (globals, ec2) =>

@@ -1,7 +1,14 @@
--- | 效应门面：只导出在 Base 定义的标准效应（作用域本地状态与进程/输入/终端）。
+-- | 效应门面：导出在 Base 定义的标准效应与常用效应行缩写。
 -- console / clock / env / fs 由隐式 Prelude 直接提供，不再经 Base 转发。
+
+import Base.Effect.Process as EffProcess
 
 export module Base.Effect.St as St
 export module Base.Effect.Stdin as Stdin
 export module Base.Effect.Tty as Tty
 export module Base.Effect.Process as Process
+
+-- | 常用入口效应集合：终端、文件、环境、时钟与子进程。
+-- 包含 console / fs / env / clock / process；需要 stdin / tty 时显式追加。
+export cli : Row
+cli = [console, fs, env, clock, EffProcess.process]

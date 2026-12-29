@@ -17,6 +17,8 @@
   入口自动安装编译器内部默认实现把剩余标准效应转成 `{io}`；用户 handler 可先拦截，纯子句
   处理后的结果类型是 `() ->{} a`。入口执行是 lowering 的隐藏边界，源码没有通用行擦除或
   `runMain`；普通用户面只有标准效应声明与 handler，io 原语与默认实现不可见。
+  常用标准效应组合由 `Base.Effect.cli` 提供（`console` / `fs` / `env` / `clock` / `process`），
+  无特殊要求时入口写 `main : () ->{cli} a`；`stdin` / `tty` 等能力按需追加。
 - **effect 与 handler**：effect 声明名必须全小写（不得含大写字母，如 `effect testenv`）；
   `effect name s`（显式 kind 写 `effect name (s : Type)`）声明 effect
   与操作（`fun` / `ctl` / `final ctl`）及 sender；效应行可直接写 effect 名（`{console}`、

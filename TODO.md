@@ -14,6 +14,12 @@
   删除旧符号包装及其 `nativeRtTarget` / arity / 运行时表条目，并同步 `ifaceHashVersion` /
   `native-unit-codegen` 与运行时表测试。（允许版本：`v0.1.1-alpha.16`；验收：
   `stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
+- 行缩写 `Base.Effect.cli` 的跨模块解析需要编译器在签名阶段预登记行缩写占位；旧锚点
+  （`v0.1.1-alpha.15`）在同一项目源编译时按依赖者在前顺序看不到尚未精化的跨模块行缩写。
+  入口 `apps/Main.vuna` 与生成的测试 wrapper 暂用本地转发别名（`cli : Row` + `cli = Base.Effect.cli`）
+  兼容旧锚点。移除条件：锚点钉住包含 `Elab.Driver.rowAliasEntries` 预登记的版本后，删除本地转发别名，
+  直接使用 `{cli}`（并把 `Test.Case` / `Test.Engine` 等统一回调行也切到 `cli`）。（允许版本：
+  `v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举固定点通过）。
 - `#1780` owned 最后使用规划首版覆盖直接 `Mut` 句柄（`IrTyMut` / 去装箱 newtype）、`Borrowed`
   立即匹配的 owner 字段与分支逐路径释放；捕获 owned 的 lambda 由 IR 校验显式拒绝。经普通
   record / data 聚合构造器跨函数传递 owned 句柄、以及其他非直接聚合所有权流动尚未规划（内联
