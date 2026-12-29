@@ -5,11 +5,9 @@ import Base.Data.List
 import qualified Apps.Tool.Cli.Args
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
-import qualified Compiler.Common.Diagnostic.Render
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
-import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Expect
 
@@ -25,7 +23,7 @@ caseRelOf env diagPath =
 export expectKeysOf : VEnv.Env -> String ->{TEnv.testenv} (Check (List String))
 expectKeysOf env diagPath =
   let
-    text = Action.readText diagPath
+    text = fromMaybe "" (TEnv.hostReadFile diagPath)
   in (expectKeys env.envRoot env.envTestRoot env.envBase (caseRelOf env diagPath) text)
 
 -- | 把 check 结果投影成与期望同口径的键序列。
@@ -70,59 +68,6 @@ keyExpectation expected actual =
 export diagsOfCheck : Check (List Diagnostic) -> List Diagnostic
 diagsOfCheck (OkC ds) = ds
 diagsOfCheck (ErrC e) = flattenErr e
-
--- | `--bless-diag` 写盘文本：结构化诊断 → JSON；路径按夹具约定归一。
-export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
-blessDiagText env diagPath ds =
-  let
-    raw = Compiler.Common.Diagnostic.Render.renderJsonList "en" ds
-    dir = Apps.Tool.Cli.Args.parentOf diagPath
-    t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
-    t2 = replaceAllText "${env.envTestRoot}/" "" t1
-    t3 = replaceAllText env.envBase "<BASE>" t2
-  in replaceAllText env.envRoot "<ROOT>" t3
-
--- | 内部：把 `haystack` 里所有 `needle` 换成 `replacement`。
-replaceAllText : String -> String -> String -> String
-replaceAllText needle replacement haystack =
-  let
-    chars = strUnpack haystack
-  in strPack $ reverse $ replaceAllGo needle replacement chars [] chars
-
--- | 内部：`replaceAllText` 的递归体（`acc` 逆序累积输出）。
-replaceAllGo : String -> String -> List Int -> List Int -> List Int -> List Int
-replaceAllGo needle replacement rest acc [] = acc
-replaceAllGo needle replacement rest acc (_ :: fs) = replaceStep needle replacement rest acc fs
-
--- | 内部：在当前位置尝试匹配 `needle` 并替换，不匹配时前进一个字节继续。
-replaceStep : String -> String -> List Int -> List Int -> List Int -> List Int
-replaceStep needle replacement [] acc fs = acc
-replaceStep needle replacement (c :: cs) acc fs =
-  if prefixOfInts (strUnpack needle) (c :: cs) then
-    replaceAllGo
-      needle
-      replacement
-      (dropNInts (length (strUnpack needle)) (c :: cs))
-      (append (reverse (strUnpack replacement)) acc)
-      fs
-  else
-    replaceAllGo needle replacement cs (c :: acc) fs
-
--- | 内部：第一个字节列表是否为第二个的前缀。
-prefixOfInts : List Int -> List Int -> Bool
-prefixOfInts [] _ = True
-prefixOfInts _ [] = False
-prefixOfInts (a :: xs) (b :: ys) = if a == b then prefixOfInts xs ys else False
-
--- | 内部：丢弃前 `n` 个字节。
-dropNInts : Int -> List Int -> List Int
-dropNInts n xs =
-  if n <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      _ :: rest => dropNInts (n - 1) rest
 
 -- | 内部：把 test 根前缀换成相对路径。
 relativeTo : String -> String -> String

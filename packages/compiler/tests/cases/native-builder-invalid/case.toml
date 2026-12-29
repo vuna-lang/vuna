@@ -2,61 +2,8 @@
 # CORPUS-TRANSITIONAL purpose=锁定 #1815 读未初始化寄存器/槽、未对齐 call、flags 失效后再用、call 后复用 clobbered 寄存器在构造期被类型拒绝 destination=Native.Builder 的索引状态类型谓词（负向用例长期保留，删除对应状态更新/检查时这些用例必须重新编译失败） remove-when=Native.Builder 被 #1816 结构化控制流/作用域句柄取代或状态谓词改写时按新 API 同步改写/删除
 [case]
 name = "native-builder-invalid"
-tags = ["area:native", "typecheck"]
-matrix = "tool"
 
-[input]
-fixture = "."
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "good.vuna"]
-merge = true
-exit = 0
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_uninit_reg.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_uninit_slot.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_unaligned_call.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_flags.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_call_clobber.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_pop_empty.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_flags_setcc.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_flags_cmov.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
+[family]
+executor = "elab"
+entry = "${case_name}.vuna"
+expected = "${case_name}.includes"

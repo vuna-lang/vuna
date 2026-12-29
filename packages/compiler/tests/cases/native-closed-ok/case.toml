@@ -1,0 +1,8 @@
+# 正向编译用例：#1813 闭合指令/操作数类型允许合法值。
+# CORPUS-TRANSITIONAL purpose=锁定 #1813 合法助记符/XMM/scale/操作数组合在构造期通过 destination=Native 闭合类型（正向用例长期保留，删除对应类型面时这些用例必须重新编译失败） remove-when=Native 闭合指令/操作数类型被 #1816 后续模型取代时按新 API 同步改写/删除
+[case]
+name = "native-closed-ok"
+
+[family]
+executor = "elab"
+entry = "${case_name}.vuna"

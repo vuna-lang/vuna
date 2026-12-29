@@ -2,73 +2,8 @@
 # CORPUS-TRANSITIONAL purpose=锁定 #1813 非法助记符/越界 XMM/非法 scale/mem->mem/非法条件码/非穷尽匹配，以及 #1814 符号跨类引用/裸偏移字段引用的编译期拒绝 destination=类型系统与编译期穷尽检查（负向用例长期保留） remove-when=永不（作为类型回退的负向守卫）
 [case]
 name = "native-closed-invalid"
-tags = ["area:native", "typecheck"]
-matrix = "tool"
 
-[input]
-fixture = "."
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "good.vuna"]
-merge = true
-exit = 0
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_mnemonic.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_xmm.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_scale.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_mem2mem.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_CtorError"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_cond.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_cmov_imm.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_CtorError"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_xmm_mem.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_CtorError"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_match.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_NotExhaustive"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_symbol_kind.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["$VUNA_COMPILER", "elab", "bad_field_ref.vuna"]
-merge = true
-exit = "nonzero"
-out-contains = ["TC_TypeMismatch"]
+[family]
+executor = "elab"
+entry = "${case_name}.vuna"
+expected = "${case_name}.includes"

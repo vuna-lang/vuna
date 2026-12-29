@@ -1,19 +1,12 @@
 -- | `vuna test`（suite 模式）的原生执行器：发现用例、并行调度、单 case 执行与结果汇总。
 --
--- 数据流：`tests/cases` family manifest → [Apps.Test.App.Suite.discoverCases] → 本模块执行每个 case →
--- 结果 / 汇总 / JSON。golden / error / runtime / bootstrap 有 case 私有目录；lint /
--- check / fix 全进程内、不建 case 目录。用例模型在 [Apps.Test.App.Suite]，进程内执行在
--- [Apps.Test.App.InProc]，期望值比对在 [Apps.Test.App.Expect]。
+-- 数据流：`tests/cases` family manifest → [Apps.Test.App.Suite.discoverCases] → 本模块执行每个
+-- case → 结果 / 汇总 / JSON。用例执行走 [Apps.Test.App.ElabExecutor] / [Apps.Test.App.InProc]。
 --
 -- 并行模型：进程级 `--jobs N` 由 CLI 起 N 个子进程 worker，各跑 `--shard i/N --jobs 1`；
 -- 单进程内 `Test.Engine` 顺序执行。`--shard` 在 discovery 之后按耗时切成 N 份（CI 并行）。
 --
--- 单 case 的执行路径：golden / error / check / lint / fix / runtime 走进程内探针
--- （不起 CLI 子进程）；只有自举锚点与产物执行走子进程——锚点用真实编译器编译，
--- 产物执行在跑真实二进制，进程内无法替代。子进程输出捕获不新增编译器原语：把一段固定
--- 的 shell helper 写入临时目录，由 helper 做 `timeout ... >out 2>err`，Vuna 侧只读文件与退出码。
---
--- 结果缓存：没有。golden / error 每次都真正执行，结果不落对象库。
+-- 结果缓存：没有。case 每次都真正执行，结果不落对象库。
 
 import Base
 import Compiler.Common.EffectCompat
@@ -28,7 +21,6 @@ import qualified Compiler.Common.Diagnostic.Render
 import Compiler.Loader.CompilerId
 import Compiler.Tool.Build
 import qualified Apps.Tool.Cli.Args
-import Apps.Test.App.Expect
 import qualified Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Session
 import qualified Test.Bundle as TBundle
@@ -655,7 +647,7 @@ isCostRow r = not (isSkipped r) && TReport.resultMsOf r > 0
 -- | 内部：把本次实测耗时**合并**写回耗时表（同 id 覆盖、其余保留）；没有可写的行时不动文件，
 -- 返回写入字节数。`vuna test --all` 逐包跑 suite，每次都读改写同一份表，所以不能按本次
 -- discovery 裁剪——那会让后面的 suite 丢掉前面各包的读数（已删除 case 的旧行留着无害，
--- 下一次重录基线时由 `--audit-ledger` 的 stale 检查兜住）。
+-- 过期行只影响占用，不参与选择。
 recordCosts : VEnv.Env -> List TReport.CaseResult ->{fs, EffProcess.process} Int
 recordCosts env results =
   let
@@ -1259,7 +1251,7 @@ runRepeated sess env c fuel i acc =
   else
     let
       start = TEnv.hostClockNow ()
-      _ = caseBody sess { env | envTestSeed = env.envTestSeed + i * 7919 } c
+      _ = caseBody sess env c
       end = TEnv.hostClockNow ()
     in runRepeated sess env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
@@ -1334,7 +1326,7 @@ inventoryLine env c =
     (TStage.stageNames c.caseStages)
     (map (stripRoot env) c.caseInputs)
 
--- | 内部：case 名的第二段是 family（只对 family sidecar 用）。
+-- | 内部：case 名的第二段是 family。
 familyOfName : String -> String
 familyOfName name =
   case (split "/" name : List String) of
@@ -1374,68 +1366,9 @@ dirClaimed : {s : Region} -> List (Case s) -> String -> Bool
 dirClaimed cases path =
   any (\c => any (\root => root == path || startsWith root path) (caseRootsAbs c)) cases
 
--- | 内部：sidecar 的 `case.toml` 文本（`--audit` 的文本认领）。
-sidecarTextPairs : String ->{fs} (List (String, String))
-sidecarTextPairs testRoot =
-  let
-    casesDir = "${testRoot}/cases"
-  in let
-    exists = pathExistsDir casesDir
-  in if not exists then
-      []
-    else
-      let
-        names = effectEntriesToList (readDir casesDir)
-      in collectSidecarTexts casesDir names
-
-collectSidecarTexts : String -> List String ->{fs} (List (String, String))
-collectSidecarTexts _ [] = []
-collectSidecarTexts casesDir (name :: rest) =
-  let
-    file = "${casesDir}/${name}/case.toml"
-    exists = pathExistsFile file
-    here =
-      ((if exists then
-        let
-          text = readFile file
-        in [(file, text)]
-      else
-        []) : List (String, String))
-    more = collectSidecarTexts casesDir rest
-  in (append here more)
-
--- | 内部：文本里是否提到该夹具的完整路径或所在 family 目录。
-anyText : List (String, String) -> String -> Bool
-anyText texts rel =
-  let
-    family = dropTrailingSlash (familyDirPrefix rel)
-  in any (\pair => contains rel (secondOf pair) || contains family (secondOf pair)) texts
-
--- | 内部：去掉结尾 `/`。
-dropTrailingSlash : String -> String
-dropTrailingSlash s = if endsWith "/" s then substring 0 (byteLength s - 1) s else s
-
--- | 内部：路径取 `cases/<族>/` 前缀（`tests/cases/...` 与 `packages/*/*/tests/cases/...` 同口径）。
-familyDirPrefix : String -> String
-familyDirPrefix rel = if contains "cases/" rel then familyPrefix rel else rel
-
--- | 内部：`<前缀>cases/<族>/`；缺族目录时原样返回。
-familyPrefix : String -> String
-familyPrefix rel =
-  case (split "cases/" rel : List String) of
-    before :: rest =>
-      case rest of
-        after :: _ =>
-          case (split "/" after : List String) of
-            seg :: _ => "${before}cases/${seg}/"
-            [] => rel
-        [] => rel
-    [] => rel
-
--- | 内部：目录根（绝对路径）或 sidecar 文本（test 根相对）认领了该夹具。
-auditClaimed : {s : Region} -> List (Case s) -> List (String, String) -> String -> String -> Bool
-auditClaimed cases texts testRoot path =
-  dirClaimed cases path || anyText texts (relativeTo testRoot path)
+-- | 内部：目录根（绝对路径）认领了该夹具。
+auditClaimed : {s : Region} -> List (Case s) -> String -> Bool
+auditClaimed cases path = dirClaimed cases path
 
 -- | 内部：逐行打印 `orphan <rel>`。
 printOrphans : List String ->{console} Int
@@ -1458,8 +1391,7 @@ auditOrphans suite =
   let
     allFixtures = concatMapEff (collectFamilyFixtures suite.suiteTestRoot) suite.suiteFamilies
     cases = discoverCases suite
-    texts = sidecarTextPairs suite.suiteTestRoot
-  in (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+  in (filter (\path => not (auditClaimed cases path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：一个 family 声明目录下的全部 `.vuna`。
 collectFamilyFixtures : String -> Family ->{fs} (List String)
@@ -1514,9 +1446,7 @@ familyFixtures root family =
     else
       let
         names = effectEntriesToList (readDir dir)
-      in case family.familyEntry of
-          Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
-          Nothing => concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
+      in concatMapEff (fixtureEntryOf dir family.familyDir family.familyEntry) names
 
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
 familyOrphan : {s : Region} -> List (Case s) -> String -> Bool
@@ -1664,7 +1594,7 @@ runSuiteOnce sess opts suite =
     inheritedEnv = cliInheritedEnv ()
   in let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = VEnv.Env root root testRoot tmp vuna compiler vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (NameSet.fromFoldable (suiteInterpCompile suite))
+      env = VEnv.Env root root testRoot tmp vuna compiler vunaBootstrap baseDir buildJobs helper cacheDir baseHash buildDir inheritedEnv opts.suiteRepeat
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
       -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`），缺省是 suite 专用根
