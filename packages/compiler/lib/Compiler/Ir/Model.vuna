@@ -570,7 +570,9 @@ irResultTyFuel fuel ir =
       IrConcatMany _ => Just IrTyStr
       IrGlobal _ => Nothing
       IrAllocPlaced _ inner => irResultTyFuel (fuel - 1) inner
-      -- 构造子 / 运行时符号作值 / thunk 的运行时结果都是堆对象；类型不可命名但表示确定。
+      -- 构造子带类型实参时保留具体族类型（flat 构造子不是箱化对象）；类型实参
+      -- 缺失时无法确定表示，仍按箱化对象记。运行时符号作值 / thunk 同理。
+      IrCtor@{ family, tys = Just ts, .. } => Just (IrTyData family ts)
       IrCtor@{ .. } => Just IrTyBoxed
       IrRt _ => Just IrTyBoxed
       IrRtApp _ _ => Nothing
