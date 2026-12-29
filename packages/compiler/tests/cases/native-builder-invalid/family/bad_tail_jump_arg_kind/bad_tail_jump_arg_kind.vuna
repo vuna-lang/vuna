@@ -3,11 +3,11 @@ import Base.Data.List
 import Compiler.Target.Native.Builder as Builder
 import Compiler.Target.Native.Model as Model
 
--- #1844 第 6 批 tailJump 守卫要求目标参数寄存器种类匹配。
+-- #1844 尾转 `jmpFn`：参数种类必须匹配目标签名（alloc 要 KInt，给 KBool 构造期拒绝）。
 bad : List Model.Instr
 bad =
   Builder.erase
-    (Builder.tailJump
-      (Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KBool)
-      Builder.RtTrapMsg
-      Builder.isOk)
+    (let
+      p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KBool
+      p1 = Builder.jmpFn p0 Builder.RtAlloc Builder.isOk
+    in p1)

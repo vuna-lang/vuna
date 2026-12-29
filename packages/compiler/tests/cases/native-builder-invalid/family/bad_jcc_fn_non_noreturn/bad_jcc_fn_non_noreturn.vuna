@@ -1,0 +1,15 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 条件尾转 `jccFn`：目标必须是 noreturn 签名；普通返回函数在构造期拒绝。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.testRegs p1 Model.Rdi Model.Rdi Builder.isOk
+      p3 = Builder.jccFn p2 Model.CondE Builder.RtAdd Builder.isOk
+    in p3)

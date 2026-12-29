@@ -217,6 +217,38 @@ migratedAllocRtFns =
 
 migratedRtFns : List Builder.RtFn
 migratedRtFns = append migratedLeafRtFns migratedAllocRtFns
+allocRtFns : List Builder.RtFn
+allocRtFns =
+  [
+    Builder.RtPow2Ceil,
+    Builder.RtGcCollect,
+    Builder.RtSegIndexAdd,
+    Builder.RtGcTrapReport,
+    Builder.RtTrapOom,
+    Builder.RtAlloc,
+    Builder.RtAllocAny,
+    Builder.RtAllocFast,
+    Builder.RtAllocLeaf,
+    Builder.RtAllocScoped,
+    Builder.RtAllocClass 16,
+    Builder.RtAllocClass 32,
+    Builder.RtAllocClass 64,
+    Builder.RtStRegionAlloc
+  ]
+
+allocEntryRtFns : List Builder.RtFn
+allocEntryRtFns =
+  [
+    Builder.RtAlloc,
+    Builder.RtAllocAny,
+    Builder.RtAllocFast,
+    Builder.RtAllocLeaf,
+    Builder.RtAllocScoped,
+    Builder.RtAllocClass 16,
+    Builder.RtAllocClass 32,
+    Builder.RtAllocClass 64,
+    Builder.RtStRegionAlloc
+  ]
 
 rtFnAligned : Builder.RtFn -> Bool
 rtFnAligned fn =
@@ -260,6 +292,22 @@ strWrongArgEnv : Builder.Env
 strWrongArgEnv =
   Builder.setReg Model.Rsi Builder.KInt
     (Builder.setReg Model.Rdi (Builder.KPtr Builder.PtrLayoutString) Builder.initialEnv)
+rawCallEnv : Builder.Env
+rawCallEnv = Builder.setReg Model.Rdi Builder.KInt Builder.rawEntryEnv
+
+rawCalledEnv : Builder.Env
+rawCalledEnv = Builder.applyCall (Builder.rtFnMeta Builder.RtPow2Ceil) rawCallEnv
+
+trapReportEnv : Builder.Env
+trapReportEnv =
+  Builder.setReg Model.R8 Builder.KInt
+    (Builder.setReg Model.Rcx Builder.KInt
+      (Builder.setReg Model.Rdx Builder.KInt
+        (Builder.setReg Model.Rsi Builder.KInt
+          (Builder.setReg Model.Rdi Builder.KInt Builder.rawEntryEnv))))
+
+rawTailEnv : Builder.Env
+rawTailEnv = Builder.setStackState (Builder.pushStack Builder.KInt (Builder.stackOf rawCallEnv)) rawCallEnv
 
 signedCallSeq : List Model.Instr
 signedCallSeq =
@@ -365,7 +413,23 @@ case_native_runtime_signatures () =
     _ = checkCase "gc-tail-arg-kind" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtGcTrapReport reportWrongArgEnv))) "tailJump guard rejects wrong arg kind"
     _ = checkCase "gc-tail-noreturn" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtGcCollect Builder.initialEnv))) "tailJump guard rejects non-noreturn target"
     _ = checkCase "gc-call-noreturn-base" (checkIsTrue (Builder.callNoReturnGuard Builder.RtGcTrapBad Builder.initialEnv) && checkIsTrue (Builder.callNoReturnGuard Builder.RtTrapMsg callEnv)) "callNoReturn guard accepts registered noreturn signatures"
-    _ = checkCase "gc-jccfn-guard" (checkIsTrue (Builder.jccFnGuard Builder.RtGcSweepSlow (Builder.setFlagsState Builder.FlagsValid Builder.initialEnv)) && not (checkIsTrue (Builder.jccFnGuard Builder.RtGcSweepSlow Builder.initialEnv))) "jccFn guard requires valid flags and registered target"
+    _ = checkCase "gc-jccfn-guard" (checkIsTrue (Builder.jccFnAnyGuard Builder.RtGcSweepSlow (Builder.setFlagsState Builder.FlagsValid Builder.initialEnv)) && not (checkIsTrue (Builder.jccFnAnyGuard Builder.RtGcSweepSlow Builder.initialEnv))) "jccFn guard requires valid flags and registered target"
     _ = checkCase "gc-funcs-verify" (allOk Gc.nativeGcFuncs (\f => length (Verify.verifyFunc f) == 0)) "all migrated GC runtime functions pass Verify"
     _ = checkCase "trap-funcs-verify" (rtFnVerifyOk Builder.RtTrapAssert && rtFnVerifyOk Builder.RtTrapOom && rtFnVerifyOk Builder.RtTrapImpossibleAt && rtFnVerifyOk Builder.RtTrapMemLimit && rtFnVerifyOk Builder.RtAssert && rtFnVerifyOk Builder.RtPrimFail && rtFnVerifyOk Builder.RtTodo && rtFnVerifyOk Builder.RtGcTrapReport) "migrated trap/assert failure paths pass Verify"
+    _ = checkCase "alloc-runtime" (allOk allocRtFns rtFnAligned) "allocation/slow-path RtFn symbols exist in runtime and pass Verify"
+    _ = checkCase "sig-pow2" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtPow2Ceil)) == 1 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtPow2Ceil)) && not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtPow2Ceil)) && not (Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtPow2Ceil))) "pow2_ceil signature is leaf int -> int"
+    _ = checkCase "sig-gc-collect" (Builder.signatureParams (Builder.rtFnSig Builder.RtGcCollect) == ([] : List Builder.ValKind) && Builder.calleeResult (Builder.rtFnMeta Builder.RtGcCollect) == Nothing && not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtGcCollect)) && Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtGcCollect)) "gc_collect signature records no params/result, slow path"
+    _ = checkCase "sig-seg-index" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtSegIndexAdd)) == 1 && Builder.calleeResult (Builder.rtFnMeta Builder.RtSegIndexAdd) == Nothing && not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtSegIndexAdd)) && not (Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtSegIndexAdd))) "seg_index_add signature records one int param, leaf"
+    _ = checkCase "sig-alloc" (allOk allocEntryRtFns (\fn => Builder.calleeMayAlloc (Builder.rtFnMeta fn) && Builder.calleeMaySlow (Builder.rtFnMeta fn) && justKind (Builder.KPtr Builder.PtrLayoutAny) (Builder.calleeResult (Builder.rtFnMeta fn)) && length (Builder.signatureParams (Builder.rtFnSig fn)) == 1)) "alloc* signatures record mayAlloc/maySlow, int param, pointer result"
+    _ = checkCase "sig-trap-oom" (checkIsTrue (Builder.rtFnNoreturn Builder.RtTrapOom) && Builder.signatureParams (Builder.rtFnSig Builder.RtTrapOom) == ([] : List Builder.ValKind)) "trap_oom signature is noreturn with no params"
+    _ = checkCase "sig-gc-trap" (checkIsTrue (Builder.rtFnNoreturn Builder.RtGcTrapReport) && length (Builder.signatureParams (Builder.rtFnSig Builder.RtGcTrapReport)) == 5) "gc_trap_report signature is noreturn with five params"
+    _ = checkCase "raw-guard-ok" (checkIsTrue (Builder.callSignedRawGuard Builder.RtPow2Ceil rawCallEnv)) "callSignedRaw accepts raw entry stack and matching arg"
+    _ = checkCase "raw-guard-aligned" (not (checkIsTrue (Builder.callSignedRawGuard Builder.RtPow2Ceil (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv)))) "callSignedRaw rejects 16-aligned framed-call stack"
+    _ = checkCase "raw-guard-noreturn" (not (checkIsTrue (Builder.callSignedRawGuard Builder.RtTrapOom Builder.rawEntryEnv))) "callSignedRaw rejects noreturn runtime symbol"
+    _ = checkCase "raw-call-state" (Builder.regKindOf Model.Rax rawCalledEnv == Builder.KInt && Builder.regKindOf Model.Rsi rawCalledEnv == Builder.KClobbered) "callSignedRaw applies signature clobber and result"
+    _ = checkCase "raw-noreturn-guard" (checkIsTrue (Builder.callNoReturnRawGuard Builder.RtGcTrapReport trapReportEnv) && checkIsTrue (Builder.callNoReturnRawGuard Builder.RtTrapOom Builder.rawEntryEnv)) "callNoReturnRaw guard accepts matching noreturn raw calls"
+    _ = checkCase "raw-noreturn-reject" (not (checkIsTrue (Builder.callNoReturnRawGuard Builder.RtPow2Ceil rawCallEnv))) "callNoReturnRaw rejects returning runtime symbol"
+    _ = checkCase "tail-guard-ok" (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc rawCallEnv) && checkIsTrue (Builder.tailJumpGuard (Builder.RtAllocClass 16) rawCallEnv)) "tailJump guard accepts raw entry stack and matching param"
+    _ = checkCase "tail-guard-bad" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc rawTailEnv)) && not (checkIsTrue (Builder.tailJumpGuard Builder.RtAlloc (Builder.setReg Model.Rdi Builder.KBool Builder.rawEntryEnv)))) "tailJump guard rejects non-entry alignment and wrong arg kind"
+    _ = checkCase "jcc-fn-guard" (checkIsTrue (Builder.jccFnGuard Builder.RtTrapOom (Builder.setFlagsState Builder.FlagsValid Builder.rawEntryEnv)) && not (checkIsTrue (Builder.jccFnGuard Builder.RtAdd (Builder.setFlagsState Builder.FlagsValid Builder.rawEntryEnv))) && not (checkIsTrue (Builder.jccFnGuard Builder.RtTrapOom Builder.rawEntryEnv))) "jccFn guard requires valid flags and noreturn registered target"
   in MkUnit
