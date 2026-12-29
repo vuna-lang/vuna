@@ -63,7 +63,7 @@ irKindIsMissing _ = False
 
 -- | 值的独立表示类别 → 运行时 kind。类型形状判定在 `Ir.Layout`；这里只做
 --   类别到 `IrKind` 的投影，保留标量/指针类别与四种未知的区分。
-irKindOfValueClass : Layout.IrValueClass -> IrKind
+export irKindOfValueClass : Layout.IrValueClass -> IrKind
 irKindOfValueClass Layout.IrVInt = KInt
 irKindOfValueClass Layout.IrVBool = KBool
 irKindOfValueClass Layout.IrVStr = KStr
@@ -342,7 +342,7 @@ export irKindOfValueIn : Family.IrDeclIndex -> List IrDef -> List (Int, IrKind) 
 irKindOfValueIn declIdx defs env ir =
   irKindOfValueUsing (\mty => irKindOfTyIn declIdx mty) defs env ir
 
-irKindOfValueUsing : (Maybe IrTy -> IrKind) -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
+export irKindOfValueUsing : (Maybe IrTy -> IrKind) -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
 irKindOfValueUsing kindOfTy defs env (IrVar b) =
   case kindOfTy b.irBinderTy of
     KMissing =>

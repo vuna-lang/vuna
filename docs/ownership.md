@@ -92,7 +92,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   GC，但必须提供显式 root map/扫描与写屏障；不能依赖保守 GC 偶然覆盖。owned block 的描述符、
   根扫描与非逃逸读写融合等 native 实现见 [compiler.md](compiler.md)。
 - 指针字段只能替换，不能透过 `Ref` 深改目标；覆盖 `Ref` 字段按写屏障处理旧引用。
-- freeze 首版允许在边界做一次布局物化以保持当前单字值 ABI；每次 `update`/字段修改零分配。
+- freeze 首版允许在边界做一次布局物化以遵循当前 `Ir.Layout` 值 ABI（flat 聚合按布局字节复制 /
+  装箱）；每次 `update` / 字段修改零分配。
 
 ## 非目标
 

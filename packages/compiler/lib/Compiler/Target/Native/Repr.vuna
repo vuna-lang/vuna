@@ -2,9 +2,9 @@
 --
 -- 判据（类型 → kind、值位置 → kind）在 `Ir.Kinds`，遍历在 `Ir.Repr`；两者都在
 -- `vuna-ir`，dump 与后端共用。本模块只做 **native 独有的一层**：
---   * 把 `IrKind` 映到本后端的槽分类 `NCls`（native 把 Float 装箱在堆上，所以
---     `KFloat` 记 `Ptr`；`IrRt sym` 作为值是 `.rodata` 静态闭包，记 `Static`——
---     这是 native 独有的表示，不写进共享判据）；
+--   * 把 `IrKind` 映到本后端的槽分类 `NCls`（`KFloat` 是 raw binary64 机器字，
+--     记 `Float`，不扫描也不提升；`IrRt sym` 作为值是 `.rodata` 静态闭包，记
+--     `Static`——这是 native 独有的表示，不写进共享判据）；
 --   * 报告文本把共享计数换成 native 的槽分类口径。
 --
 -- 边界：只 import Base 与 `Ir.Model` / `Ir.Kinds` / `Ir.Repr`；不 import 编译器阶段，
@@ -22,12 +22,14 @@ import Compiler.Ir.Repr as IrRepr
 -- ---------------------------------------------------------------
 -- | 一个槽/值的运行时槽分类。
 export data NCls(..) : Type where
-  -- | 堆指针（String / Float / Array / 可变单元 / data / record / 闭包）。
+  -- | 堆指针（String / Array / 可变单元 / data / record / 闭包）。
   NClsPtr : NCls
   -- | 只读指针（`.rodata` 静态闭包），GC 不需要扫描或清零。
   NClsStatic : NCls
   -- | 未装箱标量（Int / Nat / Bool）。
   NClsScalar : NCls
+  -- | 未装箱 Float：槽里是 raw IEEE-754 binary64 位模式，非 GC 根、不参与整数提升。
+  NClsFloat : NCls
   -- | 类型相关：类型参数槽，或结果类型随实参/元素而定的运行时符号。
   NClsVar : NCls
   -- | `IrTyOpaque`（擦除后无法命名的值）。
@@ -40,13 +42,13 @@ export data NCls(..) : Type where
 
 -- | `IrKind` → 本后端的槽分类。
 --
---   * Float 在 native 是堆上的 leaf 对象 → `Ptr`；
+--   * Float 在 native 是 raw binary64 机器字 → `Float`；
 --   * 四个未知类各自保留来源，不能合并（合并会把「缺类型」误记成「不可命名」）。
 export nClsOfKind : Kinds.IrKind -> NCls
 nClsOfKind Kinds.KInt = NClsScalar
 nClsOfKind Kinds.KBool = NClsScalar
 nClsOfKind Kinds.KEnum = NClsScalar
-nClsOfKind Kinds.KFloat = NClsPtr
+nClsOfKind Kinds.KFloat = NClsFloat
 nClsOfKind Kinds.KStr = NClsPtr
 nClsOfKind Kinds.KRef = NClsPtr
 nClsOfKind Kinds.KOpaque = NClsOpaque

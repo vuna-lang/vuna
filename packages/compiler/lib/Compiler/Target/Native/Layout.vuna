@@ -389,6 +389,10 @@ closureCaptureField i =
 export closureCaptureFieldNat : Nat -> FieldRef
 closureCaptureFieldNat i = mkField "closure.capture" (16 + 8 * natToInt i)
 
+-- | 闭包 payload 中第 `wordIndex` 个捕获字的字节偏移（header 是 code+arity 16 B）。
+export closureCaptureByteOffset : Int -> Int
+closureCaptureByteOffset wordIndex = 16 + 8 * wordIndex
+
 export cellValueField : FieldRef
 cellValueField = mkField "cell.value" 0
 

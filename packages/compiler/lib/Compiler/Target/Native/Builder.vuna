@@ -760,23 +760,23 @@ allocIntSig =
 
 floatUnaryIntSig : CallSig
 floatUnaryIntSig =
-  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KInt] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KF64Bits, clobber = CallClobbersCallerSaved, params = [KInt] }
 
 floatToIntSig : CallSig
 floatToIntSig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KF64Bits] }
 
 floatBinarySig : CallSig
 floatBinarySig =
-  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny, KPtr PtrLayoutAny] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KF64Bits, clobber = CallClobbersCallerSaved, params = [KF64Bits, KF64Bits] }
 
 floatCompareSig : CallSig
 floatCompareSig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny, KPtr PtrLayoutAny] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KF64Bits, KF64Bits] }
 
 floatAllocUnarySig : CallSig
 floatAllocUnarySig =
-  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutAny), clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KF64Bits, clobber = CallClobbersCallerSaved, params = [KF64Bits] }
 -- | 签名构造 helper（闭合字段组合；调用点不手写 `MkCallSig`）。
 mkSig : Bool -> Bool -> Bool -> Maybe ValKind -> CallClobber -> List ValKind -> CallSig
 mkSig mayAlloc maySlow noreturn result clobber params =

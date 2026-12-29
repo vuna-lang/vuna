@@ -238,6 +238,7 @@ operandUsesReg : {k : OpKind} -> Reg -> Operand k -> Bool
 operandUsesReg r (OpReg x) = sameReg r x
 operandUsesReg r (OpMem (PtrRef base _)) = sameReg r (ptrBaseReg base)
 operandUsesReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
+operandUsesReg r (OpMemOff base _) = sameReg r base
 operandUsesReg r (OpMemS base idx _) = sameReg r base || sameReg r idx
 operandUsesReg _ (OpImm _) = False
 operandUsesReg _ (OpRip _) = False
@@ -272,6 +273,8 @@ replaceOperandReg s src (OpMemX base idx off) =
     OpMemX base src off
   else
     OpMemX base idx off
+replaceOperandReg s src (OpMemOff base off) =
+  if sameReg s base then OpMemOff src off else OpMemOff base off
 replaceOperandReg s src (OpMemS base idx scale) =
   if sameReg s base then
     OpMemS src idx scale
@@ -1028,6 +1031,7 @@ shiftOperandOff bytes (OpMem m) = OpMem m
 shiftOperandOff _ (OpReg r) = OpReg r
 shiftOperandOff _ (OpImm n) = OpImm n
 shiftOperandOff _ (OpMemX base idx off) = OpMemX base idx off
+shiftOperandOff _ (OpMemOff base off) = OpMemOff base off
 shiftOperandOff _ (OpMemS base idx scale) = OpMemS base idx scale
 shiftOperandOff _ (OpRip l) = OpRip l
 
@@ -1510,6 +1514,7 @@ selectOk whole a m =
         MkAnyOperand (OpImm _) => True
         -- 32 位 / rip 相对寻址 / 索引缩放形态不参与该选择。
         MkAnyOperand (OpMemX _ _ _) => False
+        MkAnyOperand (OpMemOff _ _) => False
         MkAnyOperand (OpMemS _ _ _) => False
         MkAnyOperand (OpRip _) => False
     )
@@ -1538,6 +1543,12 @@ selectEmit a m =
         MkAnyOperand (OpMemX base idx off) =>
           let
             slow = (OpMemX base idx off : Operand OpKindMem)
+          in append
+            init
+            (append middle (append cmp [(IOp (IJcc m.smCc (Sym.regsLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) slow)), (IOp (ILabel (Sym.regsLabel m.smLabel)))]))
+        MkAnyOperand (OpMemOff base off) =>
+          let
+            slow = (OpMemOff base off : Operand OpKindMem)
           in append
             init
             (append middle (append cmp [(IOp (IJcc m.smCc (Sym.regsLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) slow)), (IOp (ILabel (Sym.regsLabel m.smLabel)))]))
@@ -2028,6 +2039,7 @@ operandReads s (OpMem (PtrRef b off)) = sameReg s (ptrBaseReg b)
 operandReads _ (OpImm _) = False
 operandReads _ (OpMem _) = False
 operandReads _ (OpMemX _ _ _) = False
+operandReads _ (OpMemOff _ _) = False
 operandReads _ (OpMemS _ _ _) = False
 operandReads _ (OpRip _) = False
 

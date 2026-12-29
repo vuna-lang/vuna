@@ -378,6 +378,7 @@ ptrMapOf slotCls =
 
 isPtrCls : NCls -> Bool
 isPtrCls NClsScalar = False
+isPtrCls NClsFloat = False
 isPtrCls NClsStatic = False
 isPtrCls _ = True
 
@@ -595,6 +596,7 @@ mapOperandSlots m (OpMem ref) = OpMem (mapMemRefSlots m ref)
 mapOperandSlots _ (OpReg r) = OpReg r
 mapOperandSlots _ (OpImm n) = OpImm n
 mapOperandSlots _ (OpMemX base idx off) = OpMemX base idx off
+mapOperandSlots m (OpMemOff base off) = OpMemOff base (mapFrameAddrOff m base off)
 mapOperandSlots _ (OpMemS base idx scale) = OpMemS base idx scale
 mapOperandSlots _ (OpRip l) = OpRip l
 

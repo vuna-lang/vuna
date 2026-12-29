@@ -884,7 +884,15 @@ structEntryTermFields ln entry =
 -- 其余形状（数据族 / 构造子 / 全局头）里的类型实参仍走原始上下文的 `annotTyOf`。
 export annotRunTyOf : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotRunTyOf env binders (TVar _ i _) = binderTyAtRuntime i binders
+annotRunTyOf env binders t@(TGlobal g) =
+  case annotTyOf env binders t of
+    Just ty => Just ty
+    Nothing => annotGlobalTy env binders g
 annotRunTyOf env binders (TIf _ a _) = annotRunTyOf env binders a
+annotRunTyOf env binders t@(TApp@{ .. }) =
+  case annotTyOf env binders t of
+    Just ty => Just ty
+    Nothing => annotCalleeTy env binders t
 annotRunTyOf env binders t = annotTyOf env binders t
 
 -- 运行时下标 → binder 类型（跳过擦除占位）。

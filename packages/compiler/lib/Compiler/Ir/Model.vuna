@@ -416,6 +416,8 @@ export record IrAllocFunctionSummary(..) where
   iafsCaptureRegions : List IrRegionRef
   -- | 函数体内出现的分配类别（按声明序去重；覆盖构造子、闭包环境与运行时字符串 / 数组）。
   iafsAllocClasses : List IrAllocClass
+  -- | 参数与返回值的规范布局 / 表示摘要（`Ir.Layout` 派生；独立编译判定 ABI 与缓存失效）。
+  iafsValueLayout : String
 
 export record IrAllocModuleSummary(..) where
   iamsVersion : Int

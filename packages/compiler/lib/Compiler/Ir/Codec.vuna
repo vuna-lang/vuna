@@ -796,7 +796,8 @@ encAllocFunctionSummary fuel s acc =
                   (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) s.iafsParamRegions
                     (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) s.iafsOutlives
                       (B.encList (encRegionRef (fuel - 1)) s.iafsCaptureRegions
-                        (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses acc))))))))))
+                        (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses
+                          (B.encStr s.iafsValueLayout acc)))))))))))
 
 decAllocFunctionSummary : Int -> B.Cur -> Maybe (IrAllocFunctionSummary, B.Cur)
 decAllocFunctionSummary fuel c =
@@ -814,7 +815,8 @@ decAllocFunctionSummary fuel c =
                     B.thenPair (B.decList (B.decPair decRegionRef decRegionRef) (fuel - 1) c8) (\outlives, c9 =>
                       B.thenPair (B.decList decRegionRef (fuel - 1) c9) (\captures, c10 =>
                         B.thenPair (B.decList decAllocClass (fuel - 1) c10) (\classes, c11 =>
-                          Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures classes, c11))))))))))))
+                          B.thenPair (B.decStr (fuel - 1) c11) (\layout, c12 =>
+                            Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures classes layout, c12)))))))))))))
 
 encAllocModuleSummary : Int -> IrAllocModuleSummary -> List String -> List String
 encAllocModuleSummary fuel s acc =

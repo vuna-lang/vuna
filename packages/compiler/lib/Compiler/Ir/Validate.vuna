@@ -703,26 +703,26 @@ sameBinder = sameBinderId
 export validateAllocationPlan : List IrTyDecl -> List IrDef -> Check Int
 validateAllocationPlan decls defs =
   let
-    declIdx = Family.irDeclIndexOf decls
+    tc = Alloc.irTypeCacheOfDefs decls defs
     sizedDefs = map (\d => (d, 64 + 8 * irSize (irDefBodyParts d).defExpr)) defs
-  in Compiler.Common.Check.bind (checkAllocDefs declIdx sizedDefs) (
+  in Compiler.Common.Check.bind (checkAllocDefs tc sizedDefs) (
        \_ => Compiler.Common.Check.bind (checkDestCallSiteDefs sizedDefs) (
          \_ => Owned.validateOwnedPlan decls defs
        )
      )
 
-checkAllocDefs : Family.IrDeclIndex -> List (IrDef, Int) -> Check Int
+checkAllocDefs : Alloc.IrTypeCache -> List (IrDef, Int) -> Check Int
 checkAllocDefs _ [] = OkC 0
-checkAllocDefs declIdx ((d, fuel) :: rest) =
+checkAllocDefs tc ((d, fuel) :: rest) =
   let
     parts = irDefBodyParts d
     body = parts.defExpr
   in Compiler.Common.Check.bind
-    (checkAllocExpr declIdx parts.defRegionSig.drsArity [] fuel body)
-    (\_ => checkAllocDefs declIdx rest)
+    (checkAllocExpr tc parts.defRegionSig.drsArity [] fuel body)
+    (\_ => checkAllocDefs tc rest)
 
-checkAllocExpr : Family.IrDeclIndex -> Int -> List Int -> Int -> Ir -> Check Int
-checkAllocExpr decls regArity scopes fuel ir =
+checkAllocExpr : Alloc.IrTypeCache -> Int -> List Int -> Int -> Ir -> Check Int
+checkAllocExpr tc regArity scopes fuel ir =
   if fuel <= 0 then
     icInternal "allocation plan validation fuel exhausted"
   else
@@ -732,61 +732,69 @@ checkAllocExpr decls regArity scopes fuel ir =
           IrAllocPromoteCopy _ =>
             case inner of
               IrCtor@{ family, ctor, tys, args } =>
-                if not (Alloc.irCtorPromoteEligibleIn decls family ctor tys args) then
+                if not (Alloc.tcCtorPromoteEligible tc family ctor tys args) then
                   icInternal "promotion copy allocation must wrap a leaf pointer-free immutable constructor"
                 else
-                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) args)
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList tc regArity scopes (fuel - 1) args)
               _ => icInternal "promotion copy allocation must wrap a constructor"
           _ =>
             case inner of
-              IrCtor@{ family, ctor, args, .. } =>
-                if not (Alloc.irCtorAllocatesIn decls family ctor) then
+              IrCtor@{ family, ctor, tys, args } =>
+                if not (Alloc.tcCtorAllocates tc family ctor tys) then
                   icInternal "allocation fact wraps a non-allocating constructor `${ctor}`"
                 else
-                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) args)
-              IrRecUpd@{ family = fam, base = base, fields = fields, .. } =>
-                case Family.irDeclOfIndex fam decls of
-                  Just (IrRecordDecl@{ .. }) =>
-                    let
-                      children = base :: map secondOf fields
-                    in Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) children)
-                  _ => icInternal "allocation fact wraps a record update for a non-record family `${fam}`"
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList tc regArity scopes (fuel - 1) args)
+              IrRecUpd@{ family = fam, base = base, fields = fields, resTy = resTy } =>
+                if Alloc.tcRecUpdUnboxed tc resTy then
+                  icInternal "allocation fact wraps a flat record update"
+                else
+                  case Family.irDeclOfIndex fam (Alloc.irTypeCacheDeclIdx tc) of
+                    Just (IrRecordDecl@{ .. }) =>
+                      let
+                        children = base :: map secondOf fields
+                      in Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList tc regArity scopes (fuel - 1) children)
+                    _ => icInternal "allocation fact wraps a record update for a non-record family `${fam}`"
               IrLam bs _ body =>
                 if not (Alloc.irLamAllocatesEnv bs body) then
                   icInternal "allocation fact wraps a non-allocating lambda"
                 else
-                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocExpr decls regArity [] (fuel - 1) body)
+                  Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocExpr tc regArity [] (fuel - 1) body)
               _ =>
                 if Alloc.irRuntimePrimitiveAllocOp inner then
                   case place of
                     IrAllocGcFallback IrGcRuntimePrimitive =>
-                      checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner)
+                      checkAllocList tc regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner)
                     _ => icInternal "runtime primitive allocation must use explicit runtime-primitive GC fallback"
                 else if Alloc.irScopedRuntimeAllocOp inner then
                   case place of
                     IrAllocStack => icInternal "runtime allocation cannot use stack placement"
-                    _ => Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList decls regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
+                    _ => Compiler.Common.Check.bind (checkPlace regArity scopes place) (\_ => checkAllocList tc regArity scopes (fuel - 1) (Alloc.irRuntimeAllocArgs inner))
                 else
                   icInternal "allocation fact does not wrap an allocating operation"
-      IrCtor@{ family, ctor, args, .. } =>
-        if Alloc.irCtorAllocatesIn decls family ctor then
+      IrCtor@{ family, ctor, tys, args } =>
+        if Alloc.tcCtorAllocates tc family ctor tys then
           icInternal "unclassified constructor allocation `${family}.${ctor}` in planned IR"
         else
-          checkAllocList decls regArity scopes (fuel - 1) args
-      IrRecUpd@{ base = base, fields = fields, .. } =>
-        icInternal "unclassified record update allocation in planned IR"
+          checkAllocList tc regArity scopes (fuel - 1) args
+      IrRecUpd@{ base = base, fields = fields, resTy = resTy, .. } =>
+        if Alloc.tcRecUpdUnboxed tc resTy then
+          Compiler.Common.Check.bind
+            (checkAllocList tc regArity scopes (fuel - 1) (base :: map secondOf fields))
+            (\_ => OkC 0)
+        else
+          icInternal "unclassified record update allocation in planned IR"
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
-        checkAllocExpr decls regArity (sid :: scopes) (fuel - 1) body
+        checkAllocExpr tc regArity (sid :: scopes) (fuel - 1) body
       IrRtApp sym args =>
         if Alloc.irRuntimeAllocSym sym then
           icInternal "unclassified runtime allocation `${irRtSymText sym}` in planned IR"
         else
-          checkAllocList decls regArity scopes (fuel - 1) args
+          checkAllocList tc regArity scopes (fuel - 1) args
       IrRt sym =>
         if Alloc.irRuntimeAllocOp ir then
           icInternal "unclassified runtime allocation `${irRtSymText sym}` in planned IR"
         else
-          checkAllocList decls regArity scopes (fuel - 1) (irChildren ir)
+          checkAllocList tc regArity scopes (fuel - 1) (irChildren ir)
       IrApp _ _ _ =>
         if Alloc.irRuntimeAllocOp ir then
           icInternal "unclassified runtime allocation in planned IR"
@@ -795,29 +803,29 @@ checkAllocExpr decls regArity scopes fuel ir =
           case firstOf p of
             IrLam bs _ body =>
               if length (secondOf p) > 0 && length (secondOf p) == length (runtimeBindersOfAlloc bs) then
-                Compiler.Common.Check.bind (checkAllocExpr decls regArity [] (fuel - 1) body) (\_ => checkAllocList decls regArity scopes (fuel - 1) (secondOf p))
+                Compiler.Common.Check.bind (checkAllocExpr tc regArity [] (fuel - 1) body) (\_ => checkAllocList tc regArity scopes (fuel - 1) (secondOf p))
               else
-                checkAllocList decls regArity scopes (fuel - 1) (irChildren ir)
-            _ => checkAllocList decls regArity scopes (fuel - 1) (irChildren ir)
+                checkAllocList tc regArity scopes (fuel - 1) (irChildren ir)
+            _ => checkAllocList tc regArity scopes (fuel - 1) (irChildren ir)
       IrConcatMany _ =>
         icInternal "unclassified string concatenation allocation in planned IR"
       IrLam bs _ body =>
         if Alloc.irLamAllocatesEnv bs body then
           icInternal "unclassified closure environment allocation in planned IR"
         else
-          checkAllocExpr decls regArity [] (fuel - 1) body
+          checkAllocExpr tc regArity [] (fuel - 1) body
       _ =>
-        checkAllocList decls regArity scopes (fuel - 1) (irChildren ir)
+        checkAllocList tc regArity scopes (fuel - 1) (irChildren ir)
 
-checkAllocList : Family.IrDeclIndex -> Int -> List Int -> Int -> List Ir -> Check Int
+checkAllocList : Alloc.IrTypeCache -> Int -> List Int -> Int -> List Ir -> Check Int
 checkAllocList _ _ _ _ [] = OkC 0
-checkAllocList decls regArity scopes fuel (x :: rest) =
+checkAllocList tc regArity scopes fuel (x :: rest) =
   if fuel <= 0 then
     icInternal "allocation plan validation fuel exhausted"
   else
     Compiler.Common.Check.bind
-      (checkAllocExpr decls regArity scopes (fuel - 1) x)
-      (\_ => checkAllocList decls regArity scopes (fuel - 1) rest)
+      (checkAllocExpr tc regArity scopes (fuel - 1) x)
+      (\_ => checkAllocList tc regArity scopes (fuel - 1) rest)
 
 checkPlace : Int -> List Int -> IrAllocPlace -> Check Int
 checkPlace regArity scopes place =

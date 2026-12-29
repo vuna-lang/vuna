@@ -115,6 +115,7 @@ joinNCls a b =
     NClsPtr => if isPtr b then NClsPtr else NClsMissing
     NClsStatic => if isStatic b then NClsStatic else NClsMissing
     NClsScalar => if isScalar b then NClsScalar else NClsMissing
+    NClsFloat => if isFloat b then NClsFloat else NClsMissing
     NClsVar => if isVar b then NClsVar else NClsMissing
     NClsOpaque => if isOpaque b then NClsOpaque else NClsMissing
     NClsMissing => NClsMissing
@@ -131,6 +132,10 @@ isStatic _ = False
 isScalar : NCls -> Bool
 isScalar NClsScalar = True
 isScalar _ = False
+
+isFloat : NCls -> Bool
+isFloat NClsFloat = True
+isFloat _ = False
 
 isVar : NCls -> Bool
 isVar NClsVar = True
