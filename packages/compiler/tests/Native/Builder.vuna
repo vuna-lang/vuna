@@ -4,6 +4,8 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Pal as Pal
+import Compiler.Target.Native.Gc as Gc
 import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Render as Render
@@ -716,7 +718,7 @@ case_native_builder_gc_combinators () =
         (let
           p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KBool
           p1 = Builder.testRegs p0 Model.Rdi Model.Rdi Builder.isOk
-          p2 = Builder.jccFn p1 Model.CondZ Builder.RtGcSweepSlow Builder.isOk
+          p2 = Builder.jccFnAny p1 Model.CondZ Builder.RtGcSweepSlow Builder.isOk
         in p2)
     jccFnWant : List Model.Instr
     jccFnWant =
@@ -1294,4 +1296,254 @@ case_native_builder_string_migration () =
     _ = checkCase "str-from-c-verify" (runtimeVerifyOk "str_from_c") "migrated str_from_c passes Verify"
     _ = checkCase "str-one-char-verify" (runtimeVerifyOk "str_one_char") "migrated str_one_char passes Verify"
     _ = checkCase "str-empty-verify" (runtimeVerifyOk "str_empty") "migrated str_empty passes Verify"
+  in MkUnit
+
+oldAllocScopedFn : Model.NativeFunc
+oldAllocScopedFn =
+  Abi.rtRawFunc
+    "alloc_scoped"
+    [
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Runtime.allocRegionFlagLabel)))),
+      (Model.IOp (Model.ITest Model.Rax Model.Rax)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_scoped_gc"))),
+      (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "st_region_alloc"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_scoped_gc"))),
+      (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "alloc")))
+    ]
+
+
+oldAllocFastSetupInstrs : List Model.Instr
+oldAllocFastSetupInstrs =
+  [
+    (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressLabel)))),
+    (Model.IOp (Model.ITest Model.R9 Model.R9)),
+    (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_fast_done"))),
+    (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm 1))),
+    (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.allocFastLabel)) (Model.RegImmReg Model.R9))),
+    (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_fast_done")))
+  ]
+
+oldAllocClassInstrs : String -> List Model.Instr
+oldAllocClassInstrs tag =
+  [
+    (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Gc.allocReqLabel)))),
+    (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm (Abi.nativeBlockHeaderBytes + 15)))),
+    (Model.IOp (Model.IBinReg Model.AluAnd Model.Rax (Model.OpImm (0 - 16)))),
+    (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm Abi.nativeMinBlockBytes))),
+    (Model.IOp (Model.IBinReg Model.AluXor Model.R8 (Model.OpReg Model.R8))),
+    (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}"))),
+    (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))),
+    (Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}_done"))),
+    (Model.IOp (Model.IBinReg Model.AluShl Model.Rcx (Model.OpImm 1))),
+    (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))),
+    (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}"))),
+    (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}_done")))
+  ]
+
+oldAllocAnyFn : Model.NativeFunc
+oldAllocAnyFn =
+  Abi.rtRawFunc
+    "alloc_any"
+    [(Model.IOp (Model.IJmpFn (Abi.nativeRtSym "alloc")))]
+
+oldAllocFn : Model.NativeFunc
+oldAllocFn =
+  Abi.rtRawFunc
+    "alloc"
+    (append [(Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.allocReqLabel)) (Model.RegImmReg Model.Rdi)))] $ append (oldAllocClassInstrs "init") $ append [(Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcLiveLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeMemLimitLabel)))), (Model.IOp (Model.ITest Model.R10 Model.R10)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))), (Model.IOp (Model.IJcc Model.CondBe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm 1))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeGcForceMajorLabel)) (Model.RegImmReg Model.R11))), Model.ICall (Abi.nativeRtSym "gc_collect"), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_after_gc"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressLabel)))), (Model.IOp (Model.ITest Model.R9 Model.R9)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_threshold"))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressCountLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpImm 1))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressCountLabel)) (Model.RegImmReg Model.R10))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressNextLabel)))), (Model.IOp (Model.ICmp (Model.OpReg Model.R10) (Model.OpReg Model.R11))), (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (Model.IOp (Model.IBinReg Model.AluXor Model.R10 (Model.OpReg Model.R10))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressCountLabel)) (Model.RegImmReg Model.R10))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressRandLabel)))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm 1664525))), (Model.IOp (Model.IMulSigned Model.R11)), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm 1013904223))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressRandLabel)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressJitterLabel)))), (Model.IOp (Model.IBinReg Model.AluAnd Model.Rax (Model.OpReg Model.R10))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressLabel)))), (Model.IOp (Model.IBinReg Model.AluSub Model.R10 (Model.OpReg Model.Rax))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressNextLabel)) (Model.RegImmReg Model.R10))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_do_gc"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_threshold"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcThresholdLabel)))), (Model.IOp (Model.IJcc Model.CondBe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_do_gc"))), Model.ICall (Abi.nativeRtSym "gc_collect"), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_after_gc"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_after_gc")))] $ append (oldAllocClassInstrs "after") $ append [(Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeMemLimitLabel)))), (Model.IOp (Model.ITest Model.R10 Model.R10)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcLiveLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_memlimit"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm Abi.nativeMaxClassBytes))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge"))), (Model.IOp (Model.ILeaData Model.Rdx (Abi.nativeExactDataSym Abi.nativeFreeTableLabel))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 3))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))), (Model.IOp (Model.ITest Model.Rax Model.Rax)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_bump"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rsi))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_bump"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rcx))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rdx) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeArenaEndLabel)))), (Model.IOp (Model.IJcc Model.CondBe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rcx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm (Abi.nativeSegHeaderBytes + 15)))), Model.ICall (Abi.nativeRtSym "pow2_ceil"), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm Abi.nativeHeapBytes))), (Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_seg_size"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm Abi.nativeHeapBytes))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_seg_size"))), (Model.IOp (Model.IPush Model.Rax)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 7))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpReg Model.R11))), (Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpImm 3))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpImm 34))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluXor Model.R9 (Model.OpReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (Pal.sysNr "mmap")))), (Model.IOp Model.ISyscall), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))), (Model.IOp (Model.IJccFn Model.CondL (Abi.nativeRtSym "trap_oom"))), (Model.IOp (Model.IPop Model.R8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IPush Model.Rdx)), (Model.IOp (Model.IPush Model.R8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm (Abi.nativeCardBytes - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rsi (Model.OpImm Abi.nativeCardShift))), (Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpImm 3))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpImm 34))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluXor Model.R9 (Model.OpReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (Pal.sysNr "mmap")))), (Model.IOp Model.ISyscall), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))), (Model.IOp (Model.IJccFn Model.CondL (Abi.nativeRtSym "trap_oom"))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IPop Model.R8)), (Model.IOp (Model.IPop Model.Rdx)), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 32))) (Model.RegImmReg Model.R11))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeSegsLabel)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeSegsLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.R8))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 40))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpImm Abi.nativeSegHeaderBytes))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 16))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 0))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 24))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeCurSegLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.R8))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeArenaEndLabel)) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rdx))), Model.ICall (Abi.nativeRtSym "seg_index_add")] $ append (oldAllocClassInstrs "grow") [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeCurSegLabel)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 16))) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 40))))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpReg Model.R9))), (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpImm Abi.nativeSegHeaderBytes))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 4))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.R11))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rsi (Model.OpImm 6))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rsi (Model.OpImm 3))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))), (Model.IOp (Model.IBinReg Model.AluAnd Model.R11 (Model.OpImm 63))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R11))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rdi (Model.OpReg Model.Rcx))), (Model.IOp (Model.IBinReg Model.AluOr Model.Rsi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R8))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluXor Model.R11 (Model.OpReg Model.R11))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHugeFreeLabel)))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_loop"))), (Model.IOp (Model.ITest Model.Rax Model.Rax)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_fresh"))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))), (Model.IOp (Model.IBinReg Model.AluAnd Model.R10 (Model.OpImm (0 - 16)))), (Model.IOp (Model.ICmp (Model.OpReg Model.R10) (Model.OpReg Model.Rsi))), (Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_found"))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_found"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))))), (Model.IOp (Model.ITest Model.R11 Model.R11)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_head"))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR11 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_got"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_head"))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHugeFreeLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_got"))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R10))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R10))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_huge_fresh"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rsi))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm (Abi.nativeSegHeaderBytes + 15)))), Model.ICall (Abi.nativeRtSym "pow2_ceil"), (Model.IOp (Model.IPush Model.Rax)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpImm 3))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpImm 34))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluXor Model.R9 (Model.OpReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (Pal.sysNr "mmap")))), (Model.IOp Model.ISyscall), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))), (Model.IOp (Model.IJccFn Model.CondL (Abi.nativeRtSym "trap_oom"))), (Model.IOp (Model.IPop Model.R8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IPush Model.Rdx)), (Model.IOp (Model.IPush Model.R8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm (Abi.nativeCardBytes - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rsi (Model.OpImm Abi.nativeCardShift))), (Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpImm 3))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpImm 34))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluXor Model.R9 (Model.OpReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (Pal.sysNr "mmap")))), (Model.IOp Model.ISyscall), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))), (Model.IOp (Model.IJccFn Model.CondL (Abi.nativeRtSym "trap_oom"))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IPop Model.R8)), (Model.IOp (Model.IPop Model.Rdx)), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 32))) (Model.RegImmReg Model.R11))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeSegsLabel)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeSegsLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.R8))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 16))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 2))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 24))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 40))) (Model.RegImmImm 0))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm Abi.nativeSegHeaderBytes))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm Abi.nativeSegHeaderBytes))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rdx))), Model.ICall (Abi.nativeRtSym "seg_index_add"), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)) (Model.RegImmReg Model.R10))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_ret"))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm Abi.nativeBlockHeaderBytes))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_alloc_memlimit"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.R9))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rdx (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R10))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm (Model.trapKindCode Model.TrapMemLimit)))), (Model.IOp (Model.ILeaData Model.Rsi (Abi.nativeDataSym "trap_site_alloc"))), Model.ICall (Abi.nativeRtSym "gc_trap_report")])
+
+oldAllocFastFn : Model.NativeFunc
+oldAllocFastFn =
+  Abi.rtRawFunc
+    "alloc_fast"
+    [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm (Abi.nativeBlockHeaderBytes + 15)))), (Model.IOp (Model.IBinReg Model.AluAnd Model.Rax (Model.OpImm (0 - 16)))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm Abi.nativeMaxClassBytes))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm Abi.nativeMinBlockBytes))), (Model.IOp (Model.IBinReg Model.AluXor Model.R8 (Model.OpReg Model.R8))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_class"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_class_done"))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rcx (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_class"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_class_done"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressLabel)))), (Model.IOp (Model.ITest Model.R9 Model.R9)), (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcThresholdLabel)))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeMemLimitLabel)))), (Model.IOp (Model.ITest Model.R10 Model.R10)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_budget_ok"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcLiveLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_budget_ok"))), (Model.IOp (Model.ILeaData Model.Rdx (Abi.nativeExactDataSym Abi.nativeFreeTableLabel))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 3))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))), (Model.IOp (Model.ITest Model.Rax Model.Rax)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_bump"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_count"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_bump"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rcx))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rdx) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeArenaEndLabel)))), (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeCurSegLabel)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 16))) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 40))))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpReg Model.R9))), (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpImm Abi.nativeSegHeaderBytes))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 4))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.R11))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rsi (Model.OpImm 6))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rsi (Model.OpImm 3))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))), (Model.IOp (Model.IBinReg Model.AluAnd Model.R11 (Model.OpImm 63))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R11))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShl Model.Rdi (Model.OpReg Model.Rcx))), (Model.IOp (Model.IBinReg Model.AluOr Model.Rsi (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R8))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_count"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)) (Model.RegImmReg Model.R9))), (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)) (Model.RegImmReg Model.R10))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm Abi.nativeBlockHeaderBytes))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_af_slow"))), (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "alloc")))]
+
+oldAllocClassFn : Int -> Int -> Model.NativeFunc
+oldAllocClassFn cls idx =
+  let
+    tag = "alloc" ++ strFromInt cls
+    lSlow = ".Lrt_${tag}_slow"
+    lBudget = ".Lrt_${tag}_budget"
+    lBump = ".Lrt_${tag}_bump"
+    lCount = ".Lrt_${tag}_count"
+    freeOff = 8 * idx
+    slowPayload = cls - Abi.nativeBlockHeaderBytes
+    body =
+      ([
+        (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm cls))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpRip (Abi.nativeExactDataSym Gc.gcThresholdLabel)))),
+        (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lSlow))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.allocFastLabel)))),
+        (Model.IOp (Model.ITest Model.R9 Model.R9)),
+        (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lSlow))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeMemLimitLabel)))),
+        (Model.IOp (Model.ITest Model.R10 Model.R10)),
+        (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lBudget))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcLiveLabel)))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.R8))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))),
+        (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lSlow))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lBudget))),
+        (Model.IOp (Model.ILeaData Model.Rdx (Abi.nativeExactDataSym Abi.nativeFreeTableLabel))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.wordArrayFieldNat (natFromInt idx)))))),
+        (Model.IOp (Model.ITest Model.Rax Model.Rax)),
+        (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lBump))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.wordArrayFieldNat (natFromInt idx)))) (Model.RegImmReg Model.R9))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmImm cls))),
+        (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lCount))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lBump))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpImm cls))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.Rdx) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeArenaEndLabel)))),
+        (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lSlow))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmImm cls))),
+        (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Abi.nativeHeapPtrLabel)) (Model.RegImmReg Model.Rdx))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeCurSegLabel)))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 16))) (Model.RegImmReg Model.Rdx))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PR9 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 40))))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpReg Model.R9))),
+        (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpImm Abi.nativeSegHeaderBytes))),
+        (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 4))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.R11))),
+        (Model.IOp (Model.IBinReg Model.AluShr Model.Rsi (Model.OpImm 6))),
+        (Model.IOp (Model.IBinReg Model.AluShl Model.Rsi (Model.OpImm 3))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpReg Model.Rsi))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+        (Model.IOp (Model.IBinReg Model.AluAnd Model.R11 (Model.OpImm 63))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R11))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 1))),
+        (Model.IOp (Model.IBinReg Model.AluShl Model.Rdi (Model.OpReg Model.Rcx))),
+        (Model.IOp (Model.IBinReg Model.AluOr Model.Rsi (Model.OpReg Model.Rdi))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR10 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.Rsi))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lCount))),
+        (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcSinceLabel)) (Model.RegImmReg Model.R8))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.R10 (Model.OpImm cls))),
+        (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.gcTotalLabel)) (Model.RegImmReg Model.R10))),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm Abi.nativeBlockHeaderBytes))),
+        (Model.IOp Model.IRet),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate lSlow))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm slowPayload))),
+        (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "alloc")))
+      ] : List Model.Instr)
+  in Abi.rtRawFunc tag body
+
+oldAllocLeafFn : Model.NativeFunc
+oldAllocLeafFn =
+  Abi.rtRawFunc
+    "alloc_leaf"
+    [Model.ICall (Abi.nativeRtSym "alloc_any"), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate (0 - 8)))))), (Model.IOp (Model.IBinReg Model.AluOr Model.R11 (Model.OpImm Abi.nativeLeafFlag))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate (0 - 8)))) (Model.RegImmReg Model.R11))), (Model.IOp Model.IRet)]
+
+
+-- | @name native-builder-alloc
+export case_native_builder_alloc : () ->{TEnv.testenv} Unit
+case_native_builder_alloc () =
+  let
+    rawCallSeq : List Model.Instr
+    rawCallSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KInt
+          p1 = Builder.callSignedRaw p0 Builder.RtPow2Ceil Builder.isOk
+          p2 = Builder.movReg p1 Model.Rcx Model.Rax Builder.isOk
+        in p2)
+    rawCallWant : List Model.Instr
+    rawCallWant =
+      [
+        Model.ICall (Builder.rtFnSym Builder.RtPow2Ceil),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))
+      ]
+    rawTailSeq : List Model.Instr
+    rawTailSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KInt
+          p1 = Builder.jmpFn p0 Builder.RtAlloc Builder.isOk
+        in p1)
+    rawTailWant : List Model.Instr
+    rawTailWant = [Model.IOp (Model.IJmpFn (Builder.rtFnSym Builder.RtAlloc))]
+    jccFnSeq : List Model.Instr
+    jccFnSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KInt
+          p1 = Builder.testRegs p0 Model.Rdi Model.Rdi Builder.isOk
+          p2 = Builder.jccFn p1 Model.CondL Builder.RtTrapOom Builder.isOk
+        in p2)
+    jccFnWant : List Model.Instr
+    jccFnWant =
+      [
+        Model.IOp (Model.ITest Model.Rdi Model.Rdi),
+        Model.IOp (Model.IJccFn Model.CondL (Builder.rtFnSym Builder.RtTrapOom))
+      ]
+    syscallSeq : List Model.Instr
+    syscallSeq =
+      Builder.erase
+        (let
+          p0 = Builder.syscall Builder.rawBeginPlan
+          p1 = Builder.movReg p0 Model.Rcx Model.Rax Builder.isOk
+        in p1)
+    syscallWant : List Model.Instr
+    syscallWant =
+      [
+        Model.IOp Model.ISyscall,
+        Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))
+      ]
+    memSeq : List Model.Instr
+    memSeq =
+      Builder.erase
+        (let
+          p0 = Builder.loadRipInt Builder.rawBeginPlan Model.R9 (Abi.nativeExactDataSym Gc.gcStressLabel)
+          p1 = Builder.leaData p0 Model.Rdx (Abi.nativeExactDataSym Abi.nativeFreeTableLabel)
+          p2 = Builder.loadPtrFieldInt p1 Model.Rax Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0) Builder.isOk
+          p3 = Builder.storePtrField p2 Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8) (Model.RegImmReg Model.R9) Builder.isOk
+          p4 = Builder.xorSelf p3 Model.R8
+          p4a = Builder.movImm p4 Model.Rax 1
+          p4b = Builder.assumeReg p4a Model.R11 Builder.KInt
+          p5 = Builder.mulSigned p4b Model.R11 Builder.isOk
+        in p5)
+    memWant : List Model.Instr
+    memWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpRip (Abi.nativeExactDataSym Gc.gcStressLabel))),
+        Model.IOp (Model.ILeaData Model.Rdx (Abi.nativeExactDataSym Abi.nativeFreeTableLabel)),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0)))),
+        Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 8))) (Model.RegImmReg Model.R9)),
+        Model.IOp (Model.IBinReg Model.AluXor Model.R8 (Model.OpReg Model.R8)),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1)),
+        Model.IOp (Model.IMulSigned Model.R11)
+      ]
+    oldTrapOom : Model.NativeFunc
+    oldTrapOom =
+      Abi.rtRawFunc
+        "trap_oom"
+        [
+          (Model.IOp (Model.IBinReg Model.AluXor Model.Rdx (Model.OpReg Model.Rdx))),
+          (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpRip (Abi.nativeExactDataSym Gc.gcLiveLabel)))),
+          (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpRip (Abi.nativeExactDataSym Abi.nativeMemLimitLabel)))),
+          (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm (Model.trapKindCode Model.TrapOom)))),
+          (Model.IOp (Model.ILeaData Model.Rsi (Abi.nativeDataSym "trap_site_alloc"))),
+          (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "gc_trap_report")))
+        ]
+    _ = checkCase "raw-call" (sameRendered rawCallSeq rawCallWant) "callSignedRaw emits ICall with signature symbol"
+    _ = checkCase "raw-tail" (sameRendered rawTailSeq rawTailWant) "jmpFn emits IJmpFn with signature symbol"
+    _ = checkCase "jcc-fn" (sameRendered jccFnSeq jccFnWant) "jccFn emits IJccFn to noreturn trap symbol"
+    _ = checkCase "syscall" (sameRendered syscallSeq syscallWant) "syscall erases and leaves rax result readable"
+    _ = checkCase "mem-combo" (sameRendered memSeq memWant) "RIP/lea/ptr mem/xorSelf/mulSigned erase to exact Instr"
+    _ = checkCase "alloc-fast-setup-eq" (renderWith Runtime.allocFastSetupInstrs == renderWith oldAllocFastSetupInstrs) "migrated allocFastSetupInstrs keeps identical rendered Instr"
+    _ = checkCase "alloc-scoped-eq" (runtimeMatches "alloc_scoped" oldAllocScopedFn) "migrated alloc_scoped keeps identical rendered Instr"
+    _ = checkCase "alloc-any-eq" (runtimeMatches "alloc_any" oldAllocAnyFn) "migrated alloc_any keeps identical rendered Instr"
+    _ = checkCase "alloc-eq" (runtimeMatches "alloc" oldAllocFn) "migrated alloc keeps identical rendered Instr"
+    _ = checkCase "alloc-fast-eq" (runtimeMatches "alloc_fast" oldAllocFastFn) "migrated alloc_fast keeps identical rendered Instr"
+    _ = checkCase "alloc-class16-eq" (runtimeMatches "alloc16" (oldAllocClassFn 16 0)) "migrated alloc16 keeps identical rendered Instr"
+    _ = checkCase "alloc-class32-eq" (runtimeMatches "alloc32" (oldAllocClassFn 32 1)) "migrated alloc32 keeps identical rendered Instr"
+    _ = checkCase "alloc-class64-eq" (runtimeMatches "alloc64" (oldAllocClassFn 64 2)) "migrated alloc64 keeps identical rendered Instr"
+    _ = checkCase "alloc-leaf-eq" (runtimeMatches "alloc_leaf" oldAllocLeafFn) "migrated alloc_leaf keeps identical rendered Instr"
+    _ = checkCase "trap-oom-eq" (runtimeMatches "trap_oom" oldTrapOom) "migrated trap_oom keeps identical rendered Instr"
+    _ = checkCase "alloc-verify" (runtimeVerifyOk "alloc" && runtimeVerifyOk "alloc_any" && runtimeVerifyOk "alloc_fast" && runtimeVerifyOk "alloc16" && runtimeVerifyOk "alloc32" && runtimeVerifyOk "alloc64") "migrated allocation templates pass Verify"
+    _ = checkCase "alloc-slow-verify" (runtimeVerifyOk "alloc_scoped" && runtimeVerifyOk "alloc_leaf" && runtimeVerifyOk "trap_oom") "migrated slow-path/trap allocation templates pass Verify"
   in MkUnit

@@ -1,0 +1,14 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 尾转 `jmpFn`：目标按入口约定进入，临时 push 后栈不是入口深度，构造期拒绝。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.rawBeginPlan Model.Rdi Builder.KInt
+      p1 = Builder.pushReg p0 Model.Rdi Builder.isOk
+      p2 = Builder.jmpFn p1 Builder.RtAlloc Builder.isOk
+    in p2)

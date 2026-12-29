@@ -1796,7 +1796,7 @@ floatAbsFn =
         p5 = Builder.movImm p4 Rdi 8
         p6 = Builder.callSigned p5 Builder.RtAllocAny Builder.isOk
         p7 = Builder.loadSlot p6 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
-        p8 = Builder.storePtrField p7 PRax NativeLayout.floatPayloadField Rdx Builder.isOk
+        p8 = Builder.storePtrField p7 PRax NativeLayout.floatPayloadField (RegImmReg Rdx) Builder.isOk
       in p8))
 
 floatSqrtFn : NativeFunc
@@ -1833,15 +1833,20 @@ allocRegionFlagLabel = "rt_alloc_region"
 allocScopedFn : NativeFunc
 allocScopedFn =
   rtRawFunc
-    "alloc_scoped"
-    [
-      (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym allocRegionFlagLabel)))),
-      (IOp (ITest Rax Rax)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_scoped_gc"))),
-      (IOp (IJmpFn (nativeRtSym "st_region_alloc"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_scoped_gc"))),
-      (IOp (IJmpFn (nativeRtSym "alloc")))
-    ]
+    (Builder.rtFnName Builder.RtAllocScoped)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          gcL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_scoped_gc")
+          p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
+          p1 = Builder.loadRipInt p0 Rax (nativeExactDataSym allocRegionFlagLabel)
+          p2 = Builder.testRegs p1 Rax Rax Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondZ gcL Builder.isOk
+          p4 = Builder.jmpFn p3 Builder.RtStRegionAlloc Builder.isOk
+          p5 = Builder.joinRawLabelScoped scope0 p4 gcL
+          p6 = Builder.assumeReg p5 Rdi Builder.KInt
+          p7 = Builder.jmpFn p6 Builder.RtAlloc Builder.isOk
+        in p7)))
 
 -- | 懒分配影子栈前，`fiberShadowTop` 指向的只读零区（d_handle 快照会读 7 个字）。
 export fiberZeroShadowLabel : String
@@ -1890,7 +1895,7 @@ trapRmtreeDeepFn =
 pow2CeilFn : NativeFunc
 pow2CeilFn =
   rtRawFunc
-    "pow2_ceil"
+    (Builder.rtFnName Builder.RtPow2Ceil)
     (Builder.erase
       (Builder.withBlockScope (\scope0 =>
         let
@@ -1905,7 +1910,7 @@ pow2CeilFn =
               Builder.isOk
               Builder.isOk
               Builder.isOk
-          p3 = Builder.emitUnchecked p2 (IOp IRet)
+          p3 = Builder.ret p2
         in p3)))
 
 -- ---------------------------------------------------------------
@@ -4141,41 +4146,55 @@ printStrFn =
 --   跳过检查。
 export allocFastSetupInstrs : List Instr
 allocFastSetupInstrs =
-  [
-    (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcStressLabel)))),
-    (IOp (ITest R9 R9)),
-    (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_fast_done"))),
-    (IOp (IMov (OpReg R9) (OpImm 1))),
-    (IOp (IMovMem (OpRip (nativeExactDataSym allocFastLabel)) (RegImmReg R9))),
-    (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_fast_done")))
-  ]
+  Builder.erase
+    (Builder.withBlockScope (\scope0 =>
+      let
+        doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_fast_done")
+        p0 = Builder.loadRipInt Builder.beginPlan R9 (nativeExactDataSym gcStressLabel)
+        p1 = Builder.testRegs p0 R9 R9 Builder.isOk
+        p2 = Builder.jccScoped scope0 p1 CondNz doneL Builder.isOk
+        p3 = Builder.movImm p2 R9 1
+        p4 = Builder.storeRipReg p3 (nativeExactDataSym allocFastLabel) R9 Builder.isOk
+        p5 = Builder.joinRawLabelScoped scope0 p4 doneL
+      in p5))
 
 -- | 一次分配需要的块尺寸（`rax` = payload + 块头向上取整；`rcx` = 尺寸类；`r8` = 类序号）。
---   payload 字节数在 `rt_alloc_req`（`alloc` 在任何分配/G C 之前存下）。
+--   payload 字节数在 `rt_alloc_req`（`alloc` 在任何分配 / GC 之前存下）。
 allocClassInstrs : String -> List Instr
 allocClassInstrs tag =
-  [
-    (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym allocReqLabel)))),
-    (IOp (IBinReg AluAdd Rax (OpImm (nativeBlockHeaderBytes + 15)))),
-    (IOp (IBinReg AluAnd Rax (OpImm (0 - 16)))),
-    (IOp (IMov (OpReg Rcx) (OpImm nativeMinBlockBytes))),
-    (IOp (IBinReg AluXor R8 (OpReg R8))),
-    (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}"))),
-    (IOp (ICmp (OpReg Rcx) (OpReg Rax))),
-    (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}_done"))),
-    (IOp (IBinReg AluShl Rcx (OpImm 1))),
-    (IOp (IBinReg AluAdd R8 (OpImm 1))),
-    (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}"))),
-    (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}_done")))
-  ]
+  Builder.erase
+    (Builder.withBlockScope (\scope0 =>
+      let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_${tag}_done")
+          p0 = Builder.loadRipInt Builder.beginPlan Rax (nativeExactDataSym allocReqLabel)
+          p1 = Builder.aluRegImm p0 AluAdd Rax (nativeBlockHeaderBytes + 15) Builder.isOk
+          p2 = Builder.aluRegImm p1 AluAnd Rax (0 - 16) Builder.isOk
+          p3 = Builder.movImm p2 Rcx nativeMinBlockBytes
+          p4 = Builder.xorSelf p3 R8
+          p5 = Builder.joinRawLabelScoped scope0 p4 loopL
+          p6 = Builder.assumeReg p5 Rcx Builder.KInt
+          p7 = Builder.assumeReg p6 Rax Builder.KInt
+          p8 = Builder.assumeReg p7 R8 Builder.KInt
+          p9 = Builder.cmpRegs p8 Rcx Rax Builder.isOk
+          p10 = Builder.jccScoped scope0 p9 CondAe doneL Builder.isOk
+          p11 = Builder.aluRegImm p10 AluShl Rcx 1 Builder.isOk
+          p12 = Builder.aluRegImm p11 AluAdd R8 1 Builder.isOk
+          p13 = Builder.jumpScoped scope0 p12 loopL
+          p14 = Builder.joinRawLabelScoped scope0 p13 doneL
+      in p14))
 
 -- | 运行时内部分配点（字符串 / 容器 / 闭包 / handler 等）的入口：
 --   `rdi` = payload 字节数 -> `rax` = 对象地址（块头之后），语义与 `alloc` 相同。
 allocAnyFn : NativeFunc
 allocAnyFn =
   rtRawFunc
-    "alloc_any"
-    [(IOp (IJmpFn (nativeRtSym "alloc")))]
+    (Builder.rtFnName Builder.RtAllocAny)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
+        p1 = Builder.jmpFn p0 Builder.RtAlloc Builder.isOk
+      in p1))
 
 -- | 对象分配：`rdi` = payload 字节数 -> `rax` = 对象地址（块头之后）。
 --   预算按 `live + 已分配 + 本次` 检查（超限先强制整堆回收，仍超才 trap）；阈值/压力开关触发 GC；
@@ -4189,16 +4208,516 @@ allocAnyFn =
 allocFn : NativeFunc
 allocFn =
   rtRawFunc
-    "alloc"
-    (append [(IOp (IMovMem (OpRip (nativeExactDataSym allocReqLabel)) (RegImmReg Rdi)))] $ append (allocClassInstrs "init") $ append [(IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcLiveLabel)))), (IOp (IBinReg AluAdd R9 (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym memLimitLabel)))), (IOp (ITest R10 R10)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (IOp (IMov (OpReg R11) (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeGcForceMajorLabel)) (RegImmReg R11))), ICall (Builder.rtFnSym Builder.RtGcCollect), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_after_gc"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcStressLabel)))), (IOp (ITest R9 R9)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_threshold"))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcStressCountLabel)))), (IOp (IBinReg AluAdd R10 (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym gcStressCountLabel)) (RegImmReg R10))), (IOp (IMov (OpReg R11) (OpRip (nativeExactDataSym gcStressNextLabel)))), (IOp (ICmp (OpReg R10) (OpReg R11))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (IMovMem (OpRip (nativeExactDataSym gcStressCountLabel)) (RegImmReg R10))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym gcStressRandLabel)))), (IOp (IMov (OpReg R11) (OpImm 1664525))), (IOp (IMulSigned R11)), (IOp (IBinReg AluAdd Rax (OpImm 1013904223))), (IOp (IMovMem (OpRip (nativeExactDataSym gcStressRandLabel)) (RegImmReg Rax))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcStressJitterLabel)))), (IOp (IBinReg AluAnd Rax (OpReg R10))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcStressLabel)))), (IOp (IBinReg AluSub R10 (OpReg Rax))), (IOp (IMovMem (OpRip (nativeExactDataSym gcStressNextLabel)) (RegImmReg R10))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_do_gc"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_threshold"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (ICmp (OpReg R9) (OpRip (nativeExactDataSym gcThresholdLabel)))), (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_do_gc"))), ICall (Builder.rtFnSym Builder.RtGcCollect), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_after_gc"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_after_gc")))] $ append (allocClassInstrs "after") $ append [(IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym memLimitLabel)))), (IOp (ITest R10 R10)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcLiveLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_memlimit"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_go"))), (IOp (ICmp (OpReg Rcx) (OpImm nativeMaxClassBytes))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge"))), (IOp (ILeaData Rdx (nativeExactDataSym nativeFreeTableLabel))), (IOp (IMov (OpReg Rax) (OpReg R8))), (IOp (IBinReg AluShl Rax (OpImm 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump"))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump"))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (ICmp (OpReg Rdx) (OpRip (nativeExactDataSym nativeArenaEndLabel)))), (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IBinReg AluAdd Rdi (OpImm (nativeSegHeaderBytes + 15)))), ICall (nativeRtSym "pow2_ceil"), (IOp (ICmp (OpReg Rax) (OpImm nativeHeapBytes))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_seg_size"))), (IOp (IMov (OpReg Rax) (OpImm nativeHeapBytes))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_seg_size"))), (IOp (IPush Rax)), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IBinReg AluShr R11 (OpImm 7))), (IOp (IBinReg AluAdd Rsi (OpReg R11))), (IOp (IBinReg AluXor Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rdx) (OpImm 3))), (IOp (IMov (OpReg R10) (OpImm 34))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg AluXor R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJccFn CondL (Builder.rtFnSym Builder.RtTrapOom))), (IOp (IPop R8)), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IPush Rdx)), (IOp (IPush R8)), (IOp (IMov (OpReg Rsi) (OpReg R8))), (IOp (IBinReg AluAdd Rsi (OpImm (nativeCardBytes - 1)))), (IOp (IBinReg AluShr Rsi (OpImm nativeCardShift))), (IOp (IBinReg AluXor Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rdx) (OpImm 3))), (IOp (IMov (OpReg R10) (OpImm 34))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg AluXor R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJccFn CondL (Builder.rtFnSym Builder.RtTrapOom))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IPop R8)), (IOp (IPop Rdx)), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 32))) (RegImmReg R11))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym nativeSegsLabel)))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R9))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeSegsLabel)) (RegImmReg Rdx))), (IOp (IMov (OpReg R9) (OpReg Rdx))), (IOp (IBinReg AluAdd R9 (OpReg R8))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg R9))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))) (RegImmReg R9))), (IOp (IMov (OpReg R9) (OpReg Rdx))), (IOp (IBinReg AluAdd R9 (OpImm nativeSegHeaderBytes))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg R9))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 24))) (RegImmReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeCurSegLabel)) (RegImmReg Rdx))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeHeapPtrLabel)) (RegImmReg R9))), (IOp (IMov (OpReg R9) (OpReg Rdx))), (IOp (IBinReg AluAdd R9 (OpReg R8))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeArenaEndLabel)) (RegImmReg R9))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), ICall (Builder.rtFnSym Builder.RtSegIndexAdd)] $ append (allocClassInstrs "grow") [(IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok"))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeHeapPtrLabel)) (RegImmReg Rdx))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym nativeCurSegLabel)))), (IOp (IMovMem (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg Rdx))), (IOp (IMov (OpReg R8) (OpReg Rcx))), (IOp (IMov (OpReg R10) (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IBinReg AluSub R11 (OpReg R9))), (IOp (IBinReg AluSub R11 (OpImm nativeSegHeaderBytes))), (IOp (IBinReg AluShr R11 (OpImm 4))), (IOp (IMov (OpReg Rsi) (OpReg R11))), (IOp (IBinReg AluShr Rsi (OpImm 6))), (IOp (IBinReg AluShl Rsi (OpImm 3))), (IOp (IBinReg AluAdd R10 (OpReg Rsi))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (IBinReg AluAnd R11 (OpImm 63))), (IOp (IMov (OpReg Rcx) (OpReg R11))), (IOp (IMov (OpReg Rdi) (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpReg Rcx))), (IOp (IBinReg AluOr Rsi (OpReg Rdi))), (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rsi))), (IOp (IMov (OpReg Rcx) (OpReg R8))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge"))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (IBinReg AluXor R11 (OpReg R11))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHugeFreeLabel)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_loop"))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_fresh"))), (IOp (IMov (OpReg R10) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (IBinReg AluAnd R10 (OpImm (0 - 16)))), (IOp (ICmp (OpReg R10) (OpReg Rsi))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_found"))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_found"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))), (IOp (ITest R11 R11)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_head"))), (IOp (IMovMem (OpMem (PtrRef PR11 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg Rdx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_got"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_head"))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeHugeFreeLabel)) (RegImmReg Rdx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_got"))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R10))), (IOp (IMov (OpReg Rcx) (OpReg R10))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_fresh"))), (IOp (IMov (OpReg Rdi) (OpReg Rsi))), (IOp (IBinReg AluAdd Rdi (OpImm (nativeSegHeaderBytes + 15)))), ICall (nativeRtSym "pow2_ceil"), (IOp (IPush Rax)), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (IBinReg AluXor Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rdx) (OpImm 3))), (IOp (IMov (OpReg R10) (OpImm 34))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg AluXor R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJccFn CondL (Builder.rtFnSym Builder.RtTrapOom))), (IOp (IPop R8)), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IPush Rdx)), (IOp (IPush R8)), (IOp (IMov (OpReg Rsi) (OpReg R8))), (IOp (IBinReg AluAdd Rsi (OpImm (nativeCardBytes - 1)))), (IOp (IBinReg AluShr Rsi (OpImm nativeCardShift))), (IOp (IBinReg AluXor Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rdx) (OpImm 3))), (IOp (IMov (OpReg R10) (OpImm 34))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg AluXor R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJccFn CondL (Builder.rtFnSym Builder.RtTrapOom))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IPop R8)), (IOp (IPop Rdx)), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 32))) (RegImmReg R11))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym nativeSegsLabel)))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R9))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeSegsLabel)) (RegImmReg Rdx))), (IOp (IMov (OpReg R9) (OpReg Rdx))), (IOp (IBinReg AluAdd R9 (OpReg R8))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg R9))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg R9))), (IOp (IMov (OpReg Rcx) (OpImm 2))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 24))) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))) (RegImmImm 0))), (IOp (IMov (OpReg Rax) (OpReg Rdx))), (IOp (IBinReg AluAdd Rax (OpImm nativeSegHeaderBytes))), (IOp (IMov (OpReg Rcx) (OpReg R8))), (IOp (IBinReg AluSub Rcx (OpImm nativeSegHeaderBytes))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), ICall (Builder.rtFnSym Builder.RtSegIndexAdd), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym gcSinceLabel)) (RegImmReg R9))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcTotalLabel)))), (IOp (IBinReg AluAdd R10 (OpReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym gcTotalLabel)) (RegImmReg R10))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_ret"))), (IOp (IBinReg AluAdd Rax (OpImm nativeBlockHeaderBytes))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_memlimit"))), (IOp (IMov (OpReg Rdx) (OpReg R9))), (IOp (IBinReg AluSub Rdx (OpReg Rcx))), (IOp (IMov (OpReg R8) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpReg R10))), (IOp (IMov (OpReg Rdi) (OpImm (trapKindCode TrapMemLimit)))), (IOp (ILeaData Rsi (nativeDataSym "trap_site_alloc"))), ICall (Builder.rtFnSym Builder.RtGcTrapReport)])
+    (Builder.rtFnName Builder.RtAlloc)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          budgetOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_budget_ok")
+          thresholdL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_threshold")
+          doGcL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_do_gc")
+          afterGcL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_after_gc")
+          goL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_go")
+          memlimitL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_memlimit")
+          hugeL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge")
+          bumpL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump")
+          bumpOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_bump_ok")
+          segSizeL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_seg_size")
+          hugeLoopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_loop")
+          hugeFreshL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_fresh")
+          hugeFoundL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_found")
+          hugeHeadL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_head")
+          hugeGotL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_huge_got")
+          countL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_count")
+          retL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_ret")
+          initLoopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_init")
+          initDoneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_init_done")
+          afterLoopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_after")
+          afterDoneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_after_done")
+          growLoopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_grow")
+          growDoneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_alloc_class_grow_done")
+          f0 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0
+          f8 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8
+          f16 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16
+          f24 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 24
+          f32 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 32
+          f40 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40
+          p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
+          p1 = Builder.storeRipReg p0 (nativeExactDataSym allocReqLabel) Rdi Builder.isOk
+          p2 = Builder.loadRipInt p1 Rax (nativeExactDataSym allocReqLabel)
+          p3 = Builder.aluRegImm p2 AluAdd Rax (nativeBlockHeaderBytes + 15) Builder.isOk
+          p4 = Builder.aluRegImm p3 AluAnd Rax (0 - 16) Builder.isOk
+          p5 = Builder.movImm p4 Rcx nativeMinBlockBytes
+          p6 = Builder.xorSelf p5 R8
+          p7 = Builder.joinRawLabelScoped scope0 p6 initLoopL
+          p8 = Builder.assumeReg p7 Rcx Builder.KInt
+          p9 = Builder.assumeReg p8 Rax Builder.KInt
+          p10 = Builder.assumeReg p9 R8 Builder.KInt
+          p11 = Builder.cmpRegs p10 Rcx Rax Builder.isOk
+          p12 = Builder.jccScoped scope0 p11 CondAe initDoneL Builder.isOk
+          p13 = Builder.aluRegImm p12 AluShl Rcx 1 Builder.isOk
+          p14 = Builder.aluRegImm p13 AluAdd R8 1 Builder.isOk
+          p15 = Builder.jumpScoped scope0 p14 initLoopL
+          p16 = Builder.joinRawLabelScoped scope0 p15 initDoneL
+          p17 = Builder.assumeReg p16 Rcx Builder.KInt
+          p18 = Builder.assumeReg p17 R8 Builder.KInt
+          p19 = Builder.loadRipInt p18 R9 (nativeExactDataSym gcLiveLabel)
+          p20 = Builder.aluRegRip p19 AluAdd R9 (nativeExactDataSym gcSinceLabel) Builder.isOk
+          p21 = Builder.aluRegReg p20 AluAdd R9 Rcx Builder.isOk
+          p22 = Builder.loadRipInt p21 R10 (nativeExactDataSym memLimitLabel)
+          p23 = Builder.testRegs p22 R10 R10 Builder.isOk
+          p24 = Builder.jccScoped scope0 p23 CondZ budgetOkL Builder.isOk
+          p25 = Builder.cmpRegs p24 R9 R10 Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondBe budgetOkL Builder.isOk
+          p27 = Builder.movImm p26 R11 1
+          p28 = Builder.storeRipReg p27 (nativeExactDataSym nativeGcForceMajorLabel) R11 Builder.isOk
+          p29 = Builder.callSignedRaw p28 Builder.RtGcCollect Builder.isOk
+          p30 = Builder.jumpScoped scope0 p29 afterGcL
+          p31 = Builder.joinRawLabelScoped scope0 p30 budgetOkL
+          p32 = Builder.assumeReg p31 Rcx Builder.KInt
+          p33 = Builder.assumeReg p32 R8 Builder.KInt
+          p34 = Builder.assumeReg p33 Rcx Builder.KInt
+          p35 = Builder.assumeReg p34 R8 Builder.KInt
+          p36 = Builder.loadRipInt p35 R9 (nativeExactDataSym gcStressLabel)
+          p37 = Builder.testRegs p36 R9 R9 Builder.isOk
+          p38 = Builder.jccScoped scope0 p37 CondZ thresholdL Builder.isOk
+          p39 = Builder.loadRipInt p38 R10 (nativeExactDataSym gcStressCountLabel)
+          p40 = Builder.aluRegImm p39 AluAdd R10 1 Builder.isOk
+          p41 = Builder.storeRipReg p40 (nativeExactDataSym gcStressCountLabel) R10 Builder.isOk
+          p42 = Builder.loadRipInt p41 R11 (nativeExactDataSym gcStressNextLabel)
+          p43 = Builder.cmpRegs p42 R10 R11 Builder.isOk
+          p44 = Builder.jccScoped scope0 p43 CondB goL Builder.isOk
+          p45 = Builder.xorSelf p44 R10
+          p46 = Builder.storeRipReg p45 (nativeExactDataSym gcStressCountLabel) R10 Builder.isOk
+          p47 = Builder.loadRipInt p46 Rax (nativeExactDataSym gcStressRandLabel)
+          p48 = Builder.movImm p47 R11 1664525
+          p49 = Builder.mulSigned p48 R11 Builder.isOk
+          p50 = Builder.aluRaxImm p49 AluAdd 1013904223 Builder.isOk
+          p51 = Builder.storeRipReg p50 (nativeExactDataSym gcStressRandLabel) Rax Builder.isOk
+          p52 = Builder.loadRipInt p51 R10 (nativeExactDataSym gcStressJitterLabel)
+          p53 = Builder.aluRegReg p52 AluAnd Rax R10 Builder.isOk
+          p54 = Builder.loadRipInt p53 R10 (nativeExactDataSym gcStressLabel)
+          p55 = Builder.aluRegReg p54 AluSub R10 Rax Builder.isOk
+          p56 = Builder.storeRipReg p55 (nativeExactDataSym gcStressNextLabel) R10 Builder.isOk
+          p57 = Builder.jumpScoped scope0 p56 doGcL
+          p58 = Builder.joinRawLabelScoped scope0 p57 thresholdL
+          p59 = Builder.loadRipInt p58 R9 (nativeExactDataSym gcSinceLabel)
+          p60 = Builder.cmpRegRip p59 R9 (nativeExactDataSym gcThresholdLabel) Builder.isOk
+          p61 = Builder.jccScoped scope0 p60 CondBe goL Builder.isOk
+          p62 = Builder.joinRawLabelScoped scope0 p61 doGcL
+          p63 = Builder.callSignedRaw p62 Builder.RtGcCollect Builder.isOk
+          p64 = Builder.jumpScoped scope0 p63 afterGcL
+          p65 = Builder.joinRawLabelScoped scope0 p64 afterGcL
+          p66 = Builder.loadRipInt p65 Rax (nativeExactDataSym allocReqLabel)
+          p67 = Builder.aluRegImm p66 AluAdd Rax (nativeBlockHeaderBytes + 15) Builder.isOk
+          p68 = Builder.aluRegImm p67 AluAnd Rax (0 - 16) Builder.isOk
+          p69 = Builder.movImm p68 Rcx nativeMinBlockBytes
+          p70 = Builder.xorSelf p69 R8
+          p71 = Builder.joinRawLabelScoped scope0 p70 afterLoopL
+          p72 = Builder.assumeReg p71 Rcx Builder.KInt
+          p73 = Builder.assumeReg p72 Rax Builder.KInt
+          p74 = Builder.assumeReg p73 R8 Builder.KInt
+          p75 = Builder.cmpRegs p74 Rcx Rax Builder.isOk
+          p76 = Builder.jccScoped scope0 p75 CondAe afterDoneL Builder.isOk
+          p77 = Builder.aluRegImm p76 AluShl Rcx 1 Builder.isOk
+          p78 = Builder.aluRegImm p77 AluAdd R8 1 Builder.isOk
+          p79 = Builder.jumpScoped scope0 p78 afterLoopL
+          p80 = Builder.joinRawLabelScoped scope0 p79 afterDoneL
+          p81 = Builder.assumeReg p80 Rcx Builder.KInt
+          p82 = Builder.assumeReg p81 R8 Builder.KInt
+          p83 = Builder.loadRipInt p82 R10 (nativeExactDataSym memLimitLabel)
+          p84 = Builder.testRegs p83 R10 R10 Builder.isOk
+          p85 = Builder.jccScoped scope0 p84 CondZ goL Builder.isOk
+          p86 = Builder.loadRipInt p85 R9 (nativeExactDataSym gcLiveLabel)
+          p87 = Builder.aluRegReg p86 AluAdd R9 Rcx Builder.isOk
+          p88 = Builder.cmpRegs p87 R9 R10 Builder.isOk
+          p89 = Builder.jccScoped scope0 p88 CondA memlimitL Builder.isOk
+          p90 = Builder.joinRawLabelScoped scope0 p89 goL
+          p91 = Builder.assumeReg p90 Rcx Builder.KInt
+          p92 = Builder.assumeReg p91 R8 Builder.KInt
+          p93 = Builder.cmpRegImm p92 Rcx nativeMaxClassBytes Builder.isOk
+          p94 = Builder.jccScoped scope0 p93 CondA hugeL Builder.isOk
+          p95 = Builder.leaData p94 Rdx (nativeExactDataSym nativeFreeTableLabel)
+          p96 = Builder.movReg p95 Rax R8 Builder.isOk
+          p97 = Builder.aluRegImm p96 AluShl Rax 3 Builder.isOk
+          p98 = Builder.aluRegReg p97 AluAdd Rdx Rax Builder.isOk
+          p99 = Builder.loadPtrFieldInt p98 Rax PRdx f0 Builder.isOk
+          p100 = Builder.testRegs p99 Rax Rax Builder.isOk
+          p101 = Builder.jccScoped scope0 p100 CondZ bumpL Builder.isOk
+          p102 = Builder.loadPtrFieldInt p101 Rsi PRax f8 Builder.isOk
+          p103 = Builder.storePtrField p102 PRdx f0 (RegImmReg Rsi) Builder.isOk
+          p104 = Builder.storePtrField p103 PRax f0 (RegImmReg Rcx) Builder.isOk
+          p105 = Builder.jumpScoped scope0 p104 countL
+          p106 = Builder.joinRawLabelScoped scope0 p105 bumpL
+          p107 = Builder.assumeReg p106 Rcx Builder.KInt
+          p108 = Builder.loadRipInt p107 Rax (nativeExactDataSym nativeHeapPtrLabel)
+          p109 = Builder.movReg p108 Rdx Rax Builder.isOk
+          p110 = Builder.aluRegReg p109 AluAdd Rdx Rcx Builder.isOk
+          p111 = Builder.cmpRegRip p110 Rdx (nativeExactDataSym nativeArenaEndLabel) Builder.isOk
+          p112 = Builder.jccScoped scope0 p111 CondBe bumpOkL Builder.isOk
+          p113 = Builder.movReg p112 Rdi Rcx Builder.isOk
+          p114 = Builder.aluRegImm p113 AluAdd Rdi (nativeSegHeaderBytes + 15) Builder.isOk
+          p115 = Builder.callSignedRaw p114 Builder.RtPow2Ceil Builder.isOk
+          p116 = Builder.forgetRawEnv p115
+          p117 = Builder.assumeReg p116 Rax Builder.KInt
+          p118 = Builder.cmpRegImm p117 Rax nativeHeapBytes Builder.isOk
+          p119 = Builder.jccScoped scope0 p118 CondAe segSizeL Builder.isOk
+          p120 = Builder.movImm p119 Rax nativeHeapBytes
+          p121 = Builder.joinRawLabelScoped scope0 p120 segSizeL
+          p122 = Builder.assumeReg p121 Rax Builder.KInt
+          p123 = Builder.pushReg p122 Rax Builder.isOk
+          p124 = Builder.movReg p123 Rsi Rax Builder.isOk
+          p125 = Builder.movReg p124 R11 Rax Builder.isOk
+          p126 = Builder.aluRegImm p125 AluShr R11 7 Builder.isOk
+          p127 = Builder.aluRegReg p126 AluAdd Rsi R11 Builder.isOk
+          p128 = Builder.xorSelf p127 Rdi
+          p129 = Builder.movImm p128 Rdx 3
+          p130 = Builder.movImm p129 R10 34
+          p131 = Builder.movImm p130 R8 (0 - 1)
+          p132 = Builder.xorSelf p131 R9
+          p133 = Builder.movImm p132 Rax (sysNr "mmap")
+          p134 = Builder.syscall p133
+          p135 = Builder.forgetRawEnv p134
+          p136 = Builder.assumeStack p135 Builder.rawStackPush1
+          p137 = Builder.assumeReg p136 Rax Builder.KInt
+          p138 = Builder.cmpRegImm p137 Rax 0 Builder.isOk
+          p139 = Builder.jccFn p138 CondL Builder.RtTrapOom Builder.isOk
+          p140 = Builder.popReg p139 R8 Builder.isOk
+          p141 = Builder.movReg p140 Rdx Rax Builder.isOk
+          p142 = Builder.pushReg p141 Rdx Builder.isOk
+          p143 = Builder.pushReg p142 R8 Builder.isOk
+          p144 = Builder.movReg p143 Rsi R8 Builder.isOk
+          p145 = Builder.aluRegImm p144 AluAdd Rsi (nativeCardBytes - 1) Builder.isOk
+          p146 = Builder.aluRegImm p145 AluShr Rsi nativeCardShift Builder.isOk
+          p147 = Builder.xorSelf p146 Rdi
+          p148 = Builder.movImm p147 Rdx 3
+          p149 = Builder.movImm p148 R10 34
+          p150 = Builder.movImm p149 R8 (0 - 1)
+          p151 = Builder.xorSelf p150 R9
+          p152 = Builder.movImm p151 Rax (sysNr "mmap")
+          p153 = Builder.syscall p152
+          p154 = Builder.forgetRawEnv p153
+          p155 = Builder.assumeStack p154 Builder.rawStackPush2
+          p156 = Builder.assumeReg p155 Rax Builder.KInt
+          p157 = Builder.cmpRegImm p156 Rax 0 Builder.isOk
+          p158 = Builder.jccFn p157 CondL Builder.RtTrapOom Builder.isOk
+          p159 = Builder.movReg p158 R11 Rax Builder.isOk
+          p160 = Builder.popReg p159 R8 Builder.isOk
+          p161 = Builder.popReg p160 Rdx Builder.isOk
+          p162 = Builder.forgetRawEnv p161
+          p163 = Builder.assumeReg p162 Rdx Builder.KInt
+          p164 = Builder.assumeReg p163 R11 Builder.KInt
+          p165 = Builder.assumeReg p164 R8 Builder.KInt
+          p166 = Builder.storePtrField p165 PRdx f32 (RegImmReg R11) Builder.isOk
+          p167 = Builder.loadRipInt p166 R9 (nativeExactDataSym nativeSegsLabel)
+          p168 = Builder.storePtrField p167 PRdx f0 (RegImmReg R9) Builder.isOk
+          p169 = Builder.storeRipReg p168 (nativeExactDataSym nativeSegsLabel) Rdx Builder.isOk
+          p170 = Builder.movReg p169 R9 Rdx Builder.isOk
+          p171 = Builder.aluRegReg p170 AluAdd R9 R8 Builder.isOk
+          p172 = Builder.storePtrField p171 PRdx f8 (RegImmReg R9) Builder.isOk
+          p173 = Builder.storePtrField p172 PRdx f40 (RegImmReg R9) Builder.isOk
+          p174 = Builder.movReg p173 R9 Rdx Builder.isOk
+          p175 = Builder.aluRegImm p174 AluAdd R9 nativeSegHeaderBytes Builder.isOk
+          p176 = Builder.storePtrField p175 PRdx f16 (RegImmReg R9) Builder.isOk
+          p177 = Builder.movImm p176 Rcx 0
+          p178 = Builder.storePtrField p177 PRdx f24 (RegImmReg Rcx) Builder.isOk
+          p179 = Builder.storeRipReg p178 (nativeExactDataSym nativeCurSegLabel) Rdx Builder.isOk
+          p180 = Builder.storeRipReg p179 (nativeExactDataSym nativeHeapPtrLabel) R9 Builder.isOk
+          p181 = Builder.movReg p180 R9 Rdx Builder.isOk
+          p182 = Builder.aluRegReg p181 AluAdd R9 R8 Builder.isOk
+          p183 = Builder.storeRipReg p182 (nativeExactDataSym nativeArenaEndLabel) R9 Builder.isOk
+          p184 = Builder.movReg p183 Rdi Rdx Builder.isOk
+          p185 = Builder.callSignedRaw p184 Builder.RtSegIndexAdd Builder.isOk
+          p186 = Builder.forgetRawEnv p185
+          p187 = Builder.loadRipInt p186 Rax (nativeExactDataSym allocReqLabel)
+          p188 = Builder.aluRegImm p187 AluAdd Rax (nativeBlockHeaderBytes + 15) Builder.isOk
+          p189 = Builder.aluRegImm p188 AluAnd Rax (0 - 16) Builder.isOk
+          p190 = Builder.movImm p189 Rcx nativeMinBlockBytes
+          p191 = Builder.xorSelf p190 R8
+          p192 = Builder.joinRawLabelScoped scope0 p191 growLoopL
+          p193 = Builder.assumeReg p192 Rcx Builder.KInt
+          p194 = Builder.assumeReg p193 Rax Builder.KInt
+          p195 = Builder.assumeReg p194 R8 Builder.KInt
+          p196 = Builder.cmpRegs p195 Rcx Rax Builder.isOk
+          p197 = Builder.jccScoped scope0 p196 CondAe growDoneL Builder.isOk
+          p198 = Builder.aluRegImm p197 AluShl Rcx 1 Builder.isOk
+          p199 = Builder.aluRegImm p198 AluAdd R8 1 Builder.isOk
+          p200 = Builder.jumpScoped scope0 p199 growLoopL
+          p201 = Builder.joinRawLabelScoped scope0 p200 growDoneL
+          p202 = Builder.loadRipInt p201 Rax (nativeExactDataSym nativeHeapPtrLabel)
+          p203 = Builder.jumpScoped scope0 p202 bumpOkL
+          p204 = Builder.joinRawLabelScoped scope0 p203 bumpOkL
+          p205 = Builder.assumeReg p204 Rax Builder.KInt
+          p206 = Builder.assumeReg p205 Rcx Builder.KInt
+          p207 = Builder.storePtrField p206 PRax f0 (RegImmReg Rcx) Builder.isOk
+          p208 = Builder.movReg p207 Rdx Rax Builder.isOk
+          p209 = Builder.aluRegReg p208 AluAdd Rdx Rcx Builder.isOk
+          p210 = Builder.storeRipReg p209 (nativeExactDataSym nativeHeapPtrLabel) Rdx Builder.isOk
+          p211 = Builder.loadRipInt p210 R9 (nativeExactDataSym nativeCurSegLabel)
+          p212 = Builder.storePtrField p211 PR9 f16 (RegImmReg Rdx) Builder.isOk
+          p213 = Builder.movReg p212 R8 Rcx Builder.isOk
+          p214 = Builder.loadPtrFieldInt p213 R10 PR9 f40 Builder.isOk
+          p215 = Builder.movReg p214 R11 Rax Builder.isOk
+          p216 = Builder.aluRegReg p215 AluSub R11 R9 Builder.isOk
+          p217 = Builder.aluRegImm p216 AluSub R11 nativeSegHeaderBytes Builder.isOk
+          p218 = Builder.aluRegImm p217 AluShr R11 4 Builder.isOk
+          p219 = Builder.movReg p218 Rsi R11 Builder.isOk
+          p220 = Builder.aluRegImm p219 AluShr Rsi 6 Builder.isOk
+          p221 = Builder.aluRegImm p220 AluShl Rsi 3 Builder.isOk
+          p222 = Builder.aluRegReg p221 AluAdd R10 Rsi Builder.isOk
+          p223 = Builder.loadPtrFieldInt p222 Rsi PR10 f0 Builder.isOk
+          p224 = Builder.aluRegImm p223 AluAnd R11 63 Builder.isOk
+          p225 = Builder.movReg p224 Rcx R11 Builder.isOk
+          p226 = Builder.movImm p225 Rdi 1
+          p227 = Builder.aluRegReg p226 AluShl Rdi Rcx Builder.isOk
+          p228 = Builder.aluRegReg p227 AluOr Rsi Rdi Builder.isOk
+          p229 = Builder.storePtrField p228 PR10 f0 (RegImmReg Rsi) Builder.isOk
+          p230 = Builder.movReg p229 Rcx R8 Builder.isOk
+          p231 = Builder.jumpScoped scope0 p230 countL
+          p232 = Builder.joinRawLabelScoped scope0 p231 hugeL
+          p233 = Builder.assumeReg p232 Rax Builder.KInt
+          p234 = Builder.movReg p233 Rsi Rax Builder.isOk
+          p235 = Builder.xorSelf p234 R11
+          p236 = Builder.loadRipInt p235 Rax (nativeExactDataSym nativeHugeFreeLabel)
+          p237 = Builder.joinRawLabelScoped scope0 p236 hugeLoopL
+          p238 = Builder.assumeReg p237 Rax Builder.KInt
+          p239 = Builder.assumeReg p238 Rsi Builder.KInt
+          p240 = Builder.assumeReg p239 R11 Builder.KInt
+          p241 = Builder.testRegs p240 Rax Rax Builder.isOk
+          p242 = Builder.jccScoped scope0 p241 CondZ hugeFreshL Builder.isOk
+          p243 = Builder.loadPtrFieldInt p242 R10 PRax f0 Builder.isOk
+          p244 = Builder.aluRegImm p243 AluAnd R10 (0 - 16) Builder.isOk
+          p245 = Builder.cmpRegs p244 R10 Rsi Builder.isOk
+          p246 = Builder.jccScoped scope0 p245 CondAe hugeFoundL Builder.isOk
+          p247 = Builder.movReg p246 R11 Rax Builder.isOk
+          p248 = Builder.loadPtrFieldInt p247 Rax PRax f8 Builder.isOk
+          p249 = Builder.jumpScoped scope0 p248 hugeLoopL
+          p250 = Builder.joinRawLabelScoped scope0 p249 hugeFoundL
+          p251 = Builder.assumeReg p250 Rax Builder.KInt
+          p252 = Builder.assumeReg p251 R11 Builder.KInt
+          p253 = Builder.loadPtrFieldInt p252 Rdx PRax f8 Builder.isOk
+          p254 = Builder.testRegs p253 R11 R11 Builder.isOk
+          p255 = Builder.jccScoped scope0 p254 CondZ hugeHeadL Builder.isOk
+          p256 = Builder.storePtrField p255 PR11 f8 (RegImmReg Rdx) Builder.isOk
+          p257 = Builder.jumpScoped scope0 p256 hugeGotL
+          p258 = Builder.joinRawLabelScoped scope0 p257 hugeHeadL
+          p259 = Builder.assumeReg p258 Rdx Builder.KInt
+          p260 = Builder.storeRipReg p259 (nativeExactDataSym nativeHugeFreeLabel) Rdx Builder.isOk
+          p261 = Builder.joinRawLabelScoped scope0 p260 hugeGotL
+          p262 = Builder.assumeReg p261 Rax Builder.KInt
+          p263 = Builder.assumeReg p262 R10 Builder.KInt
+          p264 = Builder.storePtrField p263 PRax f0 (RegImmReg R10) Builder.isOk
+          p265 = Builder.movReg p264 Rcx R10 Builder.isOk
+          p266 = Builder.jumpScoped scope0 p265 countL
+          p267 = Builder.joinRawLabelScoped scope0 p266 hugeFreshL
+          p268 = Builder.assumeReg p267 Rsi Builder.KInt
+          p269 = Builder.movReg p268 Rdi Rsi Builder.isOk
+          p270 = Builder.aluRegImm p269 AluAdd Rdi (nativeSegHeaderBytes + 15) Builder.isOk
+          p271 = Builder.callSignedRaw p270 Builder.RtPow2Ceil Builder.isOk
+          p272 = Builder.pushReg p271 Rax Builder.isOk
+          p273 = Builder.movReg p272 Rsi Rax Builder.isOk
+          p274 = Builder.xorSelf p273 Rdi
+          p275 = Builder.movImm p274 Rdx 3
+          p276 = Builder.movImm p275 R10 34
+          p277 = Builder.movImm p276 R8 (0 - 1)
+          p278 = Builder.xorSelf p277 R9
+          p279 = Builder.movImm p278 Rax (sysNr "mmap")
+          p280 = Builder.syscall p279
+          p281 = Builder.forgetRawEnv p280
+          p282 = Builder.assumeStack p281 Builder.rawStackPush1
+          p283 = Builder.assumeReg p282 Rax Builder.KInt
+          p284 = Builder.cmpRegImm p283 Rax 0 Builder.isOk
+          p285 = Builder.jccFn p284 CondL Builder.RtTrapOom Builder.isOk
+          p286 = Builder.popReg p285 R8 Builder.isOk
+          p287 = Builder.movReg p286 Rdx Rax Builder.isOk
+          p288 = Builder.pushReg p287 Rdx Builder.isOk
+          p289 = Builder.pushReg p288 R8 Builder.isOk
+          p290 = Builder.movReg p289 Rsi R8 Builder.isOk
+          p291 = Builder.aluRegImm p290 AluAdd Rsi (nativeCardBytes - 1) Builder.isOk
+          p292 = Builder.aluRegImm p291 AluShr Rsi nativeCardShift Builder.isOk
+          p293 = Builder.xorSelf p292 Rdi
+          p294 = Builder.movImm p293 Rdx 3
+          p295 = Builder.movImm p294 R10 34
+          p296 = Builder.movImm p295 R8 (0 - 1)
+          p297 = Builder.xorSelf p296 R9
+          p298 = Builder.movImm p297 Rax (sysNr "mmap")
+          p299 = Builder.syscall p298
+          p300 = Builder.forgetRawEnv p299
+          p301 = Builder.assumeStack p300 Builder.rawStackPush2
+          p302 = Builder.assumeReg p301 Rax Builder.KInt
+          p303 = Builder.cmpRegImm p302 Rax 0 Builder.isOk
+          p304 = Builder.jccFn p303 CondL Builder.RtTrapOom Builder.isOk
+          p305 = Builder.movReg p304 R11 Rax Builder.isOk
+          p306 = Builder.popReg p305 R8 Builder.isOk
+          p307 = Builder.popReg p306 Rdx Builder.isOk
+          p308 = Builder.forgetRawEnv p307
+          p309 = Builder.assumeReg p308 Rdx Builder.KInt
+          p310 = Builder.assumeReg p309 R11 Builder.KInt
+          p311 = Builder.assumeReg p310 R8 Builder.KInt
+          p312 = Builder.storePtrField p311 PRdx f32 (RegImmReg R11) Builder.isOk
+          p313 = Builder.loadRipInt p312 R9 (nativeExactDataSym nativeSegsLabel)
+          p314 = Builder.storePtrField p313 PRdx f0 (RegImmReg R9) Builder.isOk
+          p315 = Builder.storeRipReg p314 (nativeExactDataSym nativeSegsLabel) Rdx Builder.isOk
+          p316 = Builder.movReg p315 R9 Rdx Builder.isOk
+          p317 = Builder.aluRegReg p316 AluAdd R9 R8 Builder.isOk
+          p318 = Builder.storePtrField p317 PRdx f8 (RegImmReg R9) Builder.isOk
+          p319 = Builder.storePtrField p318 PRdx f16 (RegImmReg R9) Builder.isOk
+          p320 = Builder.movImm p319 Rcx 2
+          p321 = Builder.storePtrField p320 PRdx f24 (RegImmReg Rcx) Builder.isOk
+          p322 = Builder.storePtrField p321 PRdx f40 (RegImmImm 0) Builder.isOk
+          p323 = Builder.movReg p322 Rax Rdx Builder.isOk
+          p324 = Builder.aluRegImm p323 AluAdd Rax nativeSegHeaderBytes Builder.isOk
+          p325 = Builder.movReg p324 Rcx R8 Builder.isOk
+          p326 = Builder.aluRegImm p325 AluSub Rcx nativeSegHeaderBytes Builder.isOk
+          p327 = Builder.storePtrField p326 PRax f0 (RegImmReg Rcx) Builder.isOk
+          p328 = Builder.movReg p327 Rdi Rdx Builder.isOk
+          p329 = Builder.callSignedRaw p328 Builder.RtSegIndexAdd Builder.isOk
+          p330 = Builder.jumpScoped scope0 p329 countL
+          p331 = Builder.joinRawLabelScoped scope0 p330 countL
+          p332 = Builder.assumeReg p331 Rcx Builder.KInt
+          p333 = Builder.assumeReg p332 Rax Builder.KInt
+          p334 = Builder.loadRipInt p333 R9 (nativeExactDataSym gcSinceLabel)
+          p335 = Builder.aluRegReg p334 AluAdd R9 Rcx Builder.isOk
+          p336 = Builder.storeRipReg p335 (nativeExactDataSym gcSinceLabel) R9 Builder.isOk
+          p337 = Builder.loadRipInt p336 R10 (nativeExactDataSym gcTotalLabel)
+          p338 = Builder.aluRegReg p337 AluAdd R10 Rcx Builder.isOk
+          p339 = Builder.storeRipReg p338 (nativeExactDataSym gcTotalLabel) R10 Builder.isOk
+          p340 = Builder.joinRawLabelScoped scope0 p339 retL
+          p341 = Builder.assumeReg p340 Rax Builder.KInt
+          p342 = Builder.aluRegImm p341 AluAdd Rax nativeBlockHeaderBytes Builder.isOk
+          p343 = Builder.ret p342
+          p344 = Builder.joinRawLabelScoped scope0 p343 memlimitL
+          p345 = Builder.assumeReg p344 R9 Builder.KInt
+          p346 = Builder.assumeReg p345 R10 Builder.KInt
+          p347 = Builder.assumeReg p346 Rcx Builder.KInt
+          p348 = Builder.assumeReg p347 R9 Builder.KInt
+          p349 = Builder.assumeReg p348 R10 Builder.KInt
+          p350 = Builder.assumeReg p349 Rcx Builder.KInt
+          p351 = Builder.movReg p350 Rdx R9 Builder.isOk
+          p352 = Builder.aluRegReg p351 AluSub Rdx Rcx Builder.isOk
+          p353 = Builder.movReg p352 R8 Rcx Builder.isOk
+          p354 = Builder.movReg p353 Rcx R10 Builder.isOk
+          p355 = Builder.movImm p354 Rdi (trapKindCode TrapMemLimit)
+          p356 = Builder.leaData p355 Rsi (nativeDataSym "trap_site_alloc")
+          p356b = Builder.assumeReg p356 Rsi Builder.KInt
+          p357 = Builder.callNoReturnRaw p356b Builder.RtGcTrapReport Builder.isOk
+        in p357)))
 
 -- | 对象分配的快速入口（通用尺寸）：阈值 / 内存限额 / 空闲链 / bump；
 --   任一前提不成立时 `jmp alloc`。调用方传 `rdi` = payload 字节数。
+
 allocFastFn : NativeFunc
 allocFastFn =
   rtRawFunc
-    "alloc_fast"
-    [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBinReg AluAdd Rax (OpImm (nativeBlockHeaderBytes + 15)))), (IOp (IBinReg AluAnd Rax (OpImm (0 - 16)))), (IOp (ICmp (OpReg Rax) (OpImm nativeMaxClassBytes))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (IMov (OpReg Rcx) (OpImm nativeMinBlockBytes))), (IOp (IBinReg AluXor R8 (OpReg R8))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class"))), (IOp (ICmp (OpReg Rcx) (OpReg Rax))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class_done"))), (IOp (IBinReg AluShl Rcx (OpImm 1))), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class_done"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcStressLabel)))), (IOp (ITest R9 R9)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (ICmp (OpReg R9) (OpRip (nativeExactDataSym gcThresholdLabel)))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym memLimitLabel)))), (IOp (ITest R10 R10)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_budget_ok"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcLiveLabel)))), (IOp (IBinReg AluAdd R9 (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_budget_ok"))), (IOp (ILeaData Rdx (nativeExactDataSym nativeFreeTableLabel))), (IOp (IMov (OpReg Rax) (OpReg R8))), (IOp (IBinReg AluShl Rax (OpImm 3))), (IOp (IBinReg AluAdd Rdx (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_bump"))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R9))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_count"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_bump"))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg AluAdd Rdx (OpReg Rcx))), (IOp (ICmp (OpReg Rdx) (OpRip (nativeExactDataSym nativeArenaEndLabel)))), (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeHeapPtrLabel)) (RegImmReg Rdx))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym nativeCurSegLabel)))), (IOp (IMovMem (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg Rdx))), (IOp (IMov (OpReg R8) (OpReg Rcx))), (IOp (IMov (OpReg R10) (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))))), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IBinReg AluSub R11 (OpReg R9))), (IOp (IBinReg AluSub R11 (OpImm nativeSegHeaderBytes))), (IOp (IBinReg AluShr R11 (OpImm 4))), (IOp (IMov (OpReg Rsi) (OpReg R11))), (IOp (IBinReg AluShr Rsi (OpImm 6))), (IOp (IBinReg AluShl Rsi (OpImm 3))), (IOp (IBinReg AluAdd R10 (OpReg Rsi))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (IBinReg AluAnd R11 (OpImm 63))), (IOp (IMov (OpReg Rcx) (OpReg R11))), (IOp (IMov (OpReg Rdi) (OpImm 1))), (IOp (IBinReg AluShl Rdi (OpReg Rcx))), (IOp (IBinReg AluOr Rsi (OpReg Rdi))), (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rsi))), (IOp (IMov (OpReg Rcx) (OpReg R8))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_count"))), (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcSinceLabel)))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym gcSinceLabel)) (RegImmReg R9))), (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcTotalLabel)))), (IOp (IBinReg AluAdd R10 (OpReg Rcx))), (IOp (IMovMem (OpRip (nativeExactDataSym gcTotalLabel)) (RegImmReg R10))), (IOp (IBinReg AluAdd Rax (OpImm nativeBlockHeaderBytes))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow"))), (IOp (IJmpFn (nativeRtSym "alloc")))]
+    (Builder.rtFnName Builder.RtAllocFast)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          slowL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_slow")
+          classL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class")
+          classDoneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_class_done")
+          budgetOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_budget_ok")
+          bumpL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_bump")
+          countL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_af_count")
+          f0 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0
+          f8 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8
+          f16 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16
+          f40 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40
+          p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
+          p1 = Builder.movReg p0 Rax Rdi Builder.isOk
+          p2 = Builder.aluRegImm p1 AluAdd Rax (nativeBlockHeaderBytes + 15) Builder.isOk
+          p3 = Builder.aluRegImm p2 AluAnd Rax (0 - 16) Builder.isOk
+          p4 = Builder.cmpRegImm p3 Rax nativeMaxClassBytes Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondA slowL Builder.isOk
+          p6 = Builder.movImm p5 Rcx nativeMinBlockBytes
+          p7 = Builder.xorSelf p6 R8
+          p8 = Builder.joinRawLabelScoped scope0 p7 classL
+          p9 = Builder.assumeReg p8 Rcx Builder.KInt
+          p10 = Builder.assumeReg p9 Rax Builder.KInt
+          p11 = Builder.assumeReg p10 R8 Builder.KInt
+          p12 = Builder.cmpRegs p11 Rcx Rax Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondAe classDoneL Builder.isOk
+          p14 = Builder.aluRegImm p13 AluShl Rcx 1 Builder.isOk
+          p15 = Builder.aluRegImm p14 AluAdd R8 1 Builder.isOk
+          p16 = Builder.jumpScoped scope0 p15 classL
+          p17 = Builder.joinRawLabelScoped scope0 p16 classDoneL
+          p18 = Builder.assumeReg p17 Rcx Builder.KInt
+          p19 = Builder.loadRipInt p18 R9 (nativeExactDataSym gcStressLabel)
+          p20 = Builder.testRegs p19 R9 R9 Builder.isOk
+          p21 = Builder.jccScoped scope0 p20 CondNz slowL Builder.isOk
+          p22 = Builder.loadRipInt p21 R9 (nativeExactDataSym gcSinceLabel)
+          p23 = Builder.aluRegReg p22 AluAdd R9 Rcx Builder.isOk
+          p24 = Builder.cmpRegRip p23 R9 (nativeExactDataSym gcThresholdLabel) Builder.isOk
+          p25 = Builder.jccScoped scope0 p24 CondA slowL Builder.isOk
+          p26 = Builder.loadRipInt p25 R10 (nativeExactDataSym memLimitLabel)
+          p27 = Builder.testRegs p26 R10 R10 Builder.isOk
+          p28 = Builder.jccScoped scope0 p27 CondZ budgetOkL Builder.isOk
+          p29 = Builder.loadRipInt p28 R9 (nativeExactDataSym gcLiveLabel)
+          p30 = Builder.aluRegRip p29 AluAdd R9 (nativeExactDataSym gcSinceLabel) Builder.isOk
+          p31 = Builder.aluRegReg p30 AluAdd R9 Rcx Builder.isOk
+          p32 = Builder.cmpRegs p31 R9 R10 Builder.isOk
+          p33 = Builder.jccScoped scope0 p32 CondA slowL Builder.isOk
+          p34 = Builder.joinRawLabelScoped scope0 p33 budgetOkL
+          p35 = Builder.assumeReg p34 R8 Builder.KInt
+          p36 = Builder.assumeReg p35 Rcx Builder.KInt
+          p37 = Builder.leaData p36 Rdx (nativeExactDataSym nativeFreeTableLabel)
+          p38 = Builder.movReg p37 Rax R8 Builder.isOk
+          p39 = Builder.aluRegImm p38 AluShl Rax 3 Builder.isOk
+          p40 = Builder.aluRegReg p39 AluAdd Rdx Rax Builder.isOk
+          p41 = Builder.loadPtrFieldInt p40 Rax PRdx f0 Builder.isOk
+          p42 = Builder.testRegs p41 Rax Rax Builder.isOk
+          p43 = Builder.jccScoped scope0 p42 CondZ bumpL Builder.isOk
+          p44 = Builder.loadPtrFieldInt p43 R9 PRax f8 Builder.isOk
+          p45 = Builder.storePtrField p44 PRdx f0 (RegImmReg R9) Builder.isOk
+          p46 = Builder.storePtrField p45 PRax f0 (RegImmReg Rcx) Builder.isOk
+          p47 = Builder.jumpScoped scope0 p46 countL
+          p48 = Builder.joinRawLabelScoped scope0 p47 bumpL
+          p49 = Builder.assumeReg p48 Rcx Builder.KInt
+          p50 = Builder.loadRipInt p49 Rax (nativeExactDataSym nativeHeapPtrLabel)
+          p51 = Builder.movReg p50 Rdx Rax Builder.isOk
+          p52 = Builder.aluRegReg p51 AluAdd Rdx Rcx Builder.isOk
+          p53 = Builder.cmpRegRip p52 Rdx (nativeExactDataSym nativeArenaEndLabel) Builder.isOk
+          p54 = Builder.jccScoped scope0 p53 CondA slowL Builder.isOk
+          p55 = Builder.storePtrField p54 PRax f0 (RegImmReg Rcx) Builder.isOk
+          p56 = Builder.storeRipReg p55 (nativeExactDataSym nativeHeapPtrLabel) Rdx Builder.isOk
+          p57 = Builder.loadRipInt p56 R9 (nativeExactDataSym nativeCurSegLabel)
+          p58 = Builder.storePtrField p57 PR9 f16 (RegImmReg Rdx) Builder.isOk
+          p59 = Builder.forgetRawEnv p58
+          p60 = Builder.assumeReg p59 Rcx Builder.KInt
+          p61 = Builder.assumeReg p60 R9 Builder.KInt
+          p62 = Builder.assumeReg p61 Rax Builder.KInt
+          p63 = Builder.movReg p62 R8 Rcx Builder.isOk
+          p64 = Builder.loadPtrFieldInt p63 R10 PR9 f40 Builder.isOk
+          p65 = Builder.movReg p64 R11 Rax Builder.isOk
+          p66 = Builder.aluRegReg p65 AluSub R11 R9 Builder.isOk
+          p67 = Builder.aluRegImm p66 AluSub R11 nativeSegHeaderBytes Builder.isOk
+          p68 = Builder.aluRegImm p67 AluShr R11 4 Builder.isOk
+          p69 = Builder.movReg p68 Rsi R11 Builder.isOk
+          p70 = Builder.aluRegImm p69 AluShr Rsi 6 Builder.isOk
+          p71 = Builder.aluRegImm p70 AluShl Rsi 3 Builder.isOk
+          p72 = Builder.aluRegReg p71 AluAdd R10 Rsi Builder.isOk
+          p73 = Builder.loadPtrFieldInt p72 Rsi PR10 f0 Builder.isOk
+          p74 = Builder.aluRegImm p73 AluAnd R11 63 Builder.isOk
+          p75 = Builder.movReg p74 Rcx R11 Builder.isOk
+          p76 = Builder.movImm p75 Rdi 1
+          p77 = Builder.aluRegReg p76 AluShl Rdi Rcx Builder.isOk
+          p78 = Builder.aluRegReg p77 AluOr Rsi Rdi Builder.isOk
+          p79 = Builder.storePtrField p78 PR10 f0 (RegImmReg Rsi) Builder.isOk
+          p80 = Builder.movReg p79 Rcx R8 Builder.isOk
+          p82 = Builder.joinRawLabelScoped scope0 p80 countL
+          p83 = Builder.assumeReg p82 Rcx Builder.KInt
+          p84 = Builder.assumeReg p83 Rax Builder.KInt
+          p85 = Builder.loadRipInt p84 R9 (nativeExactDataSym gcSinceLabel)
+          p86 = Builder.aluRegReg p85 AluAdd R9 Rcx Builder.isOk
+          p87 = Builder.storeRipReg p86 (nativeExactDataSym gcSinceLabel) R9 Builder.isOk
+          p88 = Builder.loadRipInt p87 R10 (nativeExactDataSym gcTotalLabel)
+          p89 = Builder.aluRegReg p88 AluAdd R10 Rcx Builder.isOk
+          p90 = Builder.storeRipReg p89 (nativeExactDataSym gcTotalLabel) R10 Builder.isOk
+          p91 = Builder.aluRegImm p90 AluAdd Rax nativeBlockHeaderBytes Builder.isOk
+          p92 = Builder.ret p91
+          p93 = Builder.joinRawLabelScoped scope0 p92 slowL
+          p94 = Builder.assumeReg p93 Rdi Builder.KInt
+          p95 = Builder.jmpFn p94 Builder.RtAlloc Builder.isOk
+        in p95)))
 
 -- | 固定尺寸类的专用分配叶子（`alloc16` / `alloc32` / `alloc64`）：调用点只发一条 `call`；
 --   快路径直接走空闲链 / bump，GC stress / 预算 / 段满时 `jmp alloc`。
@@ -4206,86 +4725,105 @@ allocFastFn =
 allocClassFn : Int -> Int -> NativeFunc
 allocClassFn cls idx =
   let
-    tag = "alloc" ++ strFromInt cls
-    lSlow = ".Lrt_${tag}_slow"
-    lBudget = ".Lrt_${tag}_budget"
-    lBump = ".Lrt_${tag}_bump"
-    lCount = ".Lrt_${tag}_count"
-    freeOff = 8 * idx
+    tag = Builder.rtFnName (Builder.RtAllocClass cls)
     slowPayload = cls - nativeBlockHeaderBytes
-    body =
-      ([
-        -- 阈值 / 压力模式：stress 打开时 allocFastLabel=0，直接走慢路径。
-        (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym gcSinceLabel)))),
-        (IOp (IBinReg AluAdd R8 (OpImm cls))),
-        (IOp (ICmp (OpReg R8) (OpRip (nativeExactDataSym gcThresholdLabel)))),
-        (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate lSlow))),
-        (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym allocFastLabel)))),
-        (IOp (ITest R9 R9)),
-        (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate lSlow))),
-        -- 逻辑内存预算（默认 1 GiB；未设上限时跳过）。
-        (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym memLimitLabel)))),
-        (IOp (ITest R10 R10)),
-        (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate lBudget))),
-        (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym gcLiveLabel)))),
-        (IOp (IBinReg AluAdd R9 (OpReg R8))),
-        (IOp (ICmp (OpReg R9) (OpReg R10))),
-        (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate lSlow))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate lBudget))),
-        -- 先走空闲链：复用块不需要读 heap_ptr / 段尾，也不需要设置段占用位图。
-        (IOp (ILeaData Rdx (nativeExactDataSym nativeFreeTableLabel))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt idx)))))),
-        (IOp (ITest Rax Rax)),
-        (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate lBump))),
-        (IOp (IMov (OpReg R9) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))))),
-        (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt idx)))) (RegImmReg R9))),
-        (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm cls))),
-        (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate lCount))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate lBump))),
-        (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))),
-        (IOp (IMov (OpReg Rdx) (OpReg Rax))),
-        (IOp (IBinReg AluAdd Rdx (OpImm cls))),
-        (IOp (ICmp (OpReg Rdx) (OpRip (nativeExactDataSym nativeArenaEndLabel)))),
-        (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate lSlow))),
-        (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm cls))),
-        (IOp (IMovMem (OpRip (nativeExactDataSym nativeHeapPtrLabel)) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym nativeCurSegLabel)))),
-        (IOp (IMovMem (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg R10) (OpMem (PtrRef PR9 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))))),
-        (IOp (IMov (OpReg R11) (OpReg Rax))),
-        (IOp (IBinReg AluSub R11 (OpReg R9))),
-        (IOp (IBinReg AluSub R11 (OpImm nativeSegHeaderBytes))),
-        (IOp (IBinReg AluShr R11 (OpImm 4))),
-        (IOp (IMov (OpReg Rsi) (OpReg R11))),
-        (IOp (IBinReg AluShr Rsi (OpImm 6))),
-        (IOp (IBinReg AluShl Rsi (OpImm 3))),
-        (IOp (IBinReg AluAdd R10 (OpReg Rsi))),
-        (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-        (IOp (IBinReg AluAnd R11 (OpImm 63))),
-        (IOp (IMov (OpReg Rcx) (OpReg R11))),
-        (IOp (IMov (OpReg Rdi) (OpImm 1))),
-        (IOp (IBinReg AluShl Rdi (OpReg Rcx))),
-        (IOp (IBinReg AluOr Rsi (OpReg Rdi))),
-        (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rsi))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate lCount))),
-        (IOp (IMovMem (OpRip (nativeExactDataSym gcSinceLabel)) (RegImmReg R8))),
-        (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym gcTotalLabel)))),
-        (IOp (IBinReg AluAdd R10 (OpImm cls))),
-        (IOp (IMovMem (OpRip (nativeExactDataSym gcTotalLabel)) (RegImmReg R10))),
-        (IOp (IBinReg AluAdd Rax (OpImm nativeBlockHeaderBytes))),
-        (IOp IRet),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate lSlow))),
-        (IOp (IMov (OpReg Rdi) (OpImm slowPayload))),
-        (IOp (IJmpFn (nativeRtSym "alloc")))
-      ] : List Instr)
-  in rtRawFunc tag body
+  in rtRawFunc
+    tag
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          slowL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_${tag}_slow")
+          budgetL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_${tag}_budget")
+          bumpL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_${tag}_bump")
+          countL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_${tag}_count")
+          freeField = NativeLayout.wordArrayFieldNat (natFromInt idx)
+          f0 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0
+          f8 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8
+          f16 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16
+          f40 = NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40
+          p0 = Builder.loadRipInt Builder.rawBeginPlan R8 (nativeExactDataSym gcSinceLabel)
+          p1 = Builder.aluRegImm p0 AluAdd R8 cls Builder.isOk
+          p2 = Builder.cmpRegRip p1 R8 (nativeExactDataSym gcThresholdLabel) Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondA slowL Builder.isOk
+          p4 = Builder.loadRipInt p3 R9 (nativeExactDataSym allocFastLabel)
+          p5 = Builder.testRegs p4 R9 R9 Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondZ slowL Builder.isOk
+          p7 = Builder.loadRipInt p6 R10 (nativeExactDataSym memLimitLabel)
+          p8 = Builder.testRegs p7 R10 R10 Builder.isOk
+          p9 = Builder.jccScoped scope0 p8 CondZ budgetL Builder.isOk
+          p10 = Builder.loadRipInt p9 R9 (nativeExactDataSym gcLiveLabel)
+          p11 = Builder.aluRegReg p10 AluAdd R9 R8 Builder.isOk
+          p12 = Builder.cmpRegs p11 R9 R10 Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondA slowL Builder.isOk
+          p14 = Builder.joinRawLabelScoped scope0 p13 budgetL
+          p15 = Builder.assumeReg p14 R8 Builder.KInt
+          p16 = Builder.leaData p15 Rdx (nativeExactDataSym nativeFreeTableLabel)
+          p17 = Builder.loadPtrFieldInt p16 Rax PRdx freeField Builder.isOk
+          p18 = Builder.testRegs p17 Rax Rax Builder.isOk
+          p19 = Builder.jccScoped scope0 p18 CondZ bumpL Builder.isOk
+          p20 = Builder.loadPtrFieldInt p19 R9 PRax f8 Builder.isOk
+          p21 = Builder.storePtrField p20 PRdx freeField (RegImmReg R9) Builder.isOk
+          p22 = Builder.storePtrField p21 PRax f0 (RegImmImm cls) Builder.isOk
+          p23 = Builder.jumpScoped scope0 p22 countL
+          p24 = Builder.joinRawLabelScoped scope0 p23 bumpL
+          p25 = Builder.assumeReg p24 R8 Builder.KInt
+          p26 = Builder.loadRipInt p25 Rax (nativeExactDataSym nativeHeapPtrLabel)
+          p27 = Builder.movReg p26 Rdx Rax Builder.isOk
+          p28 = Builder.aluRegImm p27 AluAdd Rdx cls Builder.isOk
+          p29 = Builder.cmpRegRip p28 Rdx (nativeExactDataSym nativeArenaEndLabel) Builder.isOk
+          p30 = Builder.jccScoped scope0 p29 CondA slowL Builder.isOk
+          p31 = Builder.storePtrField p30 PRax f0 (RegImmImm cls) Builder.isOk
+          p32 = Builder.storeRipReg p31 (nativeExactDataSym nativeHeapPtrLabel) Rdx Builder.isOk
+          p33 = Builder.forgetRawEnv p32
+          p34 = Builder.assumeReg p33 Rdx Builder.KInt
+          p35 = Builder.assumeReg p34 Rax Builder.KInt
+          p36 = Builder.assumeReg p35 R8 Builder.KInt
+          p37 = Builder.loadRipInt p36 R9 (nativeExactDataSym nativeCurSegLabel)
+          p38 = Builder.storePtrField p37 PR9 f16 (RegImmReg Rdx) Builder.isOk
+          p39 = Builder.loadPtrFieldInt p38 R10 PR9 f40 Builder.isOk
+          p40 = Builder.movReg p39 R11 Rax Builder.isOk
+          p41 = Builder.aluRegReg p40 AluSub R11 R9 Builder.isOk
+          p42 = Builder.aluRegImm p41 AluSub R11 nativeSegHeaderBytes Builder.isOk
+          p43 = Builder.aluRegImm p42 AluShr R11 4 Builder.isOk
+          p44 = Builder.movReg p43 Rsi R11 Builder.isOk
+          p45 = Builder.aluRegImm p44 AluShr Rsi 6 Builder.isOk
+          p46 = Builder.aluRegImm p45 AluShl Rsi 3 Builder.isOk
+          p47 = Builder.aluRegReg p46 AluAdd R10 Rsi Builder.isOk
+          p48 = Builder.loadPtrFieldInt p47 Rsi PR10 f0 Builder.isOk
+          p49 = Builder.aluRegImm p48 AluAnd R11 63 Builder.isOk
+          p50 = Builder.movReg p49 Rcx R11 Builder.isOk
+          p51 = Builder.movImm p50 Rdi 1
+          p52 = Builder.aluRegReg p51 AluShl Rdi Rcx Builder.isOk
+          p53 = Builder.aluRegReg p52 AluOr Rsi Rdi Builder.isOk
+          p54 = Builder.storePtrField p53 PR10 f0 (RegImmReg Rsi) Builder.isOk
+          p55 = Builder.joinRawLabelScoped scope0 p54 countL
+          p56 = Builder.assumeReg p55 R8 Builder.KInt
+          p57 = Builder.assumeReg p56 Rax Builder.KInt
+          p58 = Builder.storeRipReg p57 (nativeExactDataSym gcSinceLabel) R8 Builder.isOk
+          p59 = Builder.loadRipInt p58 R10 (nativeExactDataSym gcTotalLabel)
+          p60 = Builder.aluRegImm p59 AluAdd R10 cls Builder.isOk
+          p61 = Builder.storeRipReg p60 (nativeExactDataSym gcTotalLabel) R10 Builder.isOk
+          p62 = Builder.aluRegImm p61 AluAdd Rax nativeBlockHeaderBytes Builder.isOk
+          p63 = Builder.ret p62
+          p64 = Builder.joinRawLabelScoped scope0 p63 slowL
+          p65 = Builder.movImm p64 Rdi slowPayload
+          p66 = Builder.jmpFn p65 Builder.RtAlloc Builder.isOk
+        in p66)))
 
 -- | 字符串 / Float：payload 全是字节或位型，标记时不扫。
 allocLeafFn : NativeFunc
 allocLeafFn =
   rtRawFunc
-    "alloc_leaf"
-    [ICall (nativeRtSym "alloc_any"), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)))))), (IOp (IBinReg AluOr R11 (OpImm nativeLeafFlag))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)))) (RegImmReg R11))), (IOp IRet)]
+    (Builder.rtFnName Builder.RtAllocLeaf)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
+        p1 = Builder.callSignedRaw p0 Builder.RtAllocAny Builder.isOk
+        p2 = Builder.loadPtrFieldInt p1 R11 PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)) Builder.isOk
+        p3 = Builder.aluRegImm p2 AluOr R11 nativeLeafFlag Builder.isOk
+        p4 = Builder.storePtrField p3 PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)) (RegImmReg R11) Builder.isOk
+        p5 = Builder.ret p4
+      in p5))
 
 trapImpossibleFn : NativeFunc
 trapImpossibleFn =
@@ -4443,19 +4981,14 @@ trapOomFn =
     (Builder.rtFnName Builder.RtTrapOom)
     (Builder.erase
       (let
-        p0 = rtTrapArgs Builder.beginPlan
-        p1 = Builder.aluRegReg p0 AluXor Rdx Rdx Builder.isOk
-        p2 = Builder.loadRipWord p1 Rcx (nativeExactDataSym gcLiveLabel)
-        p3 = Builder.loadRipWord p2 R8 (nativeExactDataSym memLimitLabel)
-        p4 = Builder.movImm p3 Rdi (trapKindCode TrapOom)
-        p5 = Builder.leaData p4 Rsi (nativeDataSym "trap_site_alloc")
-        p6_a = Builder.assumeReg p5 Rdi Builder.KInt
-        p6_b = Builder.assumeReg p6_a Rsi Builder.KInt
-        p6_c = Builder.assumeReg p6_b Rdx Builder.KInt
-        p6_d = Builder.assumeReg p6_c Rcx Builder.KInt
-        p6_e = Builder.assumeReg p6_d R8 Builder.KInt
-        p6 = Builder.tailJump p6_e Builder.RtGcTrapReport Builder.isOk
-      in p6))
+        p0 = Builder.xorSelf Builder.rawBeginPlan Rdx
+        p1 = Builder.loadRipInt p0 Rcx (nativeExactDataSym gcLiveLabel)
+        p2 = Builder.loadRipInt p1 R8 (nativeExactDataSym memLimitLabel)
+        p3 = Builder.movImm p2 Rdi (trapKindCode TrapOom)
+        p4 = Builder.leaData p3 Rsi (nativeDataSym "trap_site_alloc")
+        p4b = Builder.assumeReg p4 Rsi Builder.KInt
+        p5 = Builder.jmpFn p4b Builder.RtGcTrapReport Builder.isOk
+      in p5))
 
 trapPathLongFn : NativeFunc
 trapPathLongFn =
@@ -4569,7 +5102,8 @@ assertFn =
         p7 = Builder.labelAt p6 failL
         p8 = Builder.assumeReg p7 Rsi Builder.KInt
         p9 = Builder.movReg p8 Rdi Rsi Builder.isOk
-        p10 = Builder.tailJump p9 Builder.RtTrapAssert Builder.isOk
+        p9b = Builder.assumeStack p9 Builder.stackZero16
+        p10 = Builder.tailJump p9b Builder.RtTrapAssert Builder.isOk
       in p10))
 
 -- | `prim_fail msg`：直接把 msg 交给 `trap_msg`。

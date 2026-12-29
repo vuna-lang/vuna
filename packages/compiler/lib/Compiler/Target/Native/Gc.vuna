@@ -1122,16 +1122,16 @@ gcSweepFrag p =
   let
     p1 = gcKeep (Builder.loadRipWord p R10 (nativeExactDataSym gcNoFreeLabel))
     p2 = gcKeep (Builder.testRegs p1 R10 R10 Builder.isOk)
-    p3 = gcKeep (Builder.jccFn p2 CondNz Builder.RtGcSweepSlow Builder.isOk)
+    p3 = gcKeep (Builder.jccFnAny p2 CondNz Builder.RtGcSweepSlow Builder.isOk)
     p4 = gcKeep (Builder.loadRipWord p3 R10 (nativeExactDataSym gcNoPromoteLabel))
     p5 = gcKeep (Builder.testRegs p4 R10 R10 Builder.isOk)
-    p6 = gcKeep (Builder.jccFn p5 CondNz Builder.RtGcSweepSlow Builder.isOk)
+    p6 = gcKeep (Builder.jccFnAny p5 CondNz Builder.RtGcSweepSlow Builder.isOk)
     p7 = gcKeep (Builder.loadRipWord p6 R10 (nativeExactDataSym gcQuarantineLabel))
     p8 = gcKeep (Builder.testRegs p7 R10 R10 Builder.isOk)
-    p9 = gcKeep (Builder.jccFn p8 CondNz Builder.RtGcSweepSlow Builder.isOk)
+    p9 = gcKeep (Builder.jccFnAny p8 CondNz Builder.RtGcSweepSlow Builder.isOk)
     p10 = gcKeep (Builder.loadRipWord p9 R10 (nativeExactDataSym gcCheckLabel))
     p11 = gcKeep (Builder.testRegs p10 R10 R10 Builder.isOk)
-    p12 = gcKeep (Builder.jccFn p11 CondNz Builder.RtGcSweepSlow Builder.isOk)
+    p12 = gcKeep (Builder.jccFnAny p11 CondNz Builder.RtGcSweepSlow Builder.isOk)
     p13 = gcKeep (Builder.aluRegReg p12 AluXor Rsi Rsi Builder.isOk)
     p14 = gcKeep (Builder.aluRegReg p13 AluXor Rdi Rdi Builder.isOk)
     p15 = gcKeep (Builder.aluRegReg p14 AluXor Rax Rax Builder.isOk)
@@ -1647,7 +1647,8 @@ gcTrapBadFrag p =
     p11 = gcKeep (Builder.aluRegReg p10 AluXor Rdx Rdx Builder.isOk)
     p12 = gcKeep (Builder.aluRegReg p11 AluXor Rcx Rcx Builder.isOk)
     p13 = gcKeep (Builder.aluRegReg p12 AluXor R8 R8 Builder.isOk)
-    p14 = gcResetAll (Builder.tailJump p13 Builder.RtGcTrapReport Builder.isOk)
+    p13b = Builder.assumeReg p13 Rsi Builder.KInt
+    p14 = gcResetAll (Builder.tailJump p13b Builder.RtGcTrapReport Builder.isOk)
   in gcResetAll p14
 
 gcTrapBadFn : NativeFunc

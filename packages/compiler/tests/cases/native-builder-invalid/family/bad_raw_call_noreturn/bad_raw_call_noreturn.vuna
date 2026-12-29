@@ -1,0 +1,12 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 原始入口普通调用不得走 noreturn 符号（应由 jccFn / callNoReturnRaw 表示）。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.callSignedRaw Builder.rawBeginPlan Builder.RtTrapOom Builder.isOk
+    in p0)

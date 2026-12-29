@@ -143,6 +143,16 @@ export stackAligned16 : StackState -> Check
 stackAligned16 (MkStackState Align16 _ _) = CheckTrue
 stackAligned16 _ = CheckFalse
 
+-- | 原始入口（无 prologue 的 `rtRawFunc` 模板）：入口 `rsp ≡ 8 (mod 16)`；
+--   模板内自有运行时调用沿用该入口深度（不改 rsp），专用 `callSignedRaw` 守卫按此检查。
+export stackAligned8 : StackState -> Check
+stackAligned8 (MkStackState Align8 _ _) = CheckTrue
+stackAligned8 _ = CheckFalse
+
+-- | 原始入口的栈状态（入口深度、无保存字）。
+export rawEntryStack : StackState
+rawEntryStack = MkStackState Align8 Zero []
+
 export stackHasDepth : StackState -> Check
 stackHasDepth (MkStackState _ (Succ _) _) = CheckTrue
 stackHasDepth _ = CheckFalse
@@ -166,6 +176,18 @@ stackTopKind _ = KUninit
 export isStackKnown : StackState -> Check
 isStackKnown (MkStackState _ _ _) = CheckTrue
 isStackKnown StackUnknown = CheckFalse
+
+-- | 栈处于入口深度（深度 0，对齐 16 / 8 均可）：尾转 / 原始模板守卫用。
+export stackEntryZero : StackState -> Check
+stackEntryZero (MkStackState _ Zero _) = CheckTrue
+stackEntryZero _ = CheckFalse
+-- | 原始入口深度上连续压入 1 / 2 个 `KInt` 保存字后的已知栈形态（跨 syscall / 冷路径
+--   重新声明栈事实用；与 `pushStack KInt` 同源）。
+export rawStackPush1 : StackState
+rawStackPush1 = pushStack KInt rawEntryStack
+
+export rawStackPush2 : StackState
+rawStackPush2 = pushStack KInt rawStackPush1
 
 -- ---------------------------------------------------------------
 -- 索引状态 Env
@@ -426,6 +448,9 @@ export data RtFn(..) : Type where
   RtStrFromC : RtFn
   RtStrOneChar : RtFn
   RtStrEmpty : RtFn
+  RtPow2Ceil : RtFn
+  RtAllocScoped : RtFn
+  RtAllocClass : Int -> RtFn
   RtUnregistered : Sym.CodeSym -> RtFn
 
 -- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
@@ -543,6 +568,9 @@ rtFnName RtStrFromBytes = "str_from_bytes"
 rtFnName RtStrFromC = "str_from_c"
 rtFnName RtStrOneChar = "str_one_char"
 rtFnName RtStrEmpty = "str_empty"
+rtFnName RtPow2Ceil = "pow2_ceil"
+rtFnName RtAllocScoped = "alloc_scoped"
+rtFnName (RtAllocClass cls) = "alloc" ++ strFromInt cls
 rtFnName (RtUnregistered sym) = Sym.codeSymText sym
 
 -- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
@@ -553,6 +581,7 @@ rtFnSym fn = Sym.rtCodeSym (rtFnName fn)
 -- | 是否已登记签名（构造期守卫用；`RtUnregistered` 得到 `CheckFalse`）。
 export rtFnRegistered : RtFn -> Check
 rtFnRegistered (RtUnregistered _) = CheckFalse
+rtFnRegistered (RtAllocClass _) = CheckTrue
 rtFnRegistered _ = CheckTrue
 
 emptyCallSig : CallSig
@@ -716,6 +745,35 @@ strOneCharSig =
 strEmptySig : CallSig
 strEmptySig =
   MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutString), clobber = CallClobbersCallerSaved, params = [] }
+pow2CeilSig : CallSig
+pow2CeilSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
+
+-- | GC 回收入口：不进 GC 堆分配但属慢路径，无显式参数 / 返回值，可能破坏 caller-saved。
+gcCollectSig : CallSig
+gcCollectSig =
+  MkCallSig@{ mayAlloc = False, maySlow = True, noreturn = False, result = Nothing, clobber = CallClobbersCallerSaved, params = [] }
+
+-- | 段索引插入：显式保留全部 caller-saved（见 `Gc.segIndexAddFn` 的 push/pop），只设 flags 失效。
+segIndexAddSig : CallSig
+segIndexAddSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Nothing, clobber = CallClobbersRegs [], params = [KInt] }
+
+-- | 失败报告入口：`rdi=kind`、`rsi=site`、`rdx/rcx/r8` 三个字段，进入后不返回。
+gcTrapReportSig : CallSig
+gcTrapReportSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = True, result = Nothing, clobber = CallClobbersCallerSaved, params = [KInt, KInt, KInt, KInt, KInt] }
+
+trapOomSig : CallSig
+trapOomSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = True, result = Nothing, clobber = CallClobbersCallerSaved, params = [] }
+
+-- | 分配入口签名（`alloc` / `alloc_any` / `alloc_fast` / `alloc_leaf` / `alloc_scoped` /
+--   `alloc<N>` / `st_region_alloc`）：`rdi` = payload 字节数，返回 `rax` = 对象地址；
+--   可分配且可能进入 GC / 开段 / region 慢路径。
+allocSig : CallSig
+allocSig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
 
 -- | 运行时符号 -> 调用签名（按 `RtFn` 穷尽匹配；未登记签名显式落到空签名并拒绝）。
 export rtFnSig : RtFn -> CallSig
@@ -766,7 +824,7 @@ rtFnSig RtWriteBarrier = gcVoidUnarySig
 rtFnSig RtGcScanWords = gcVoidBinarySig
 rtFnSig RtGcScanMutBlocks = gcVoidSlowSig
 rtFnSig RtSegFind = segFindSig
-rtFnSig RtSegIndexAdd = gcVoidUnarySig
+rtFnSig RtSegIndexAdd = segIndexAddSig
 rtFnSig RtSegIndexInit = gcVoidLeafSig
 rtFnSig RtGcGrowMark = gcVoidSlowSig
 rtFnSig RtGcNowUs = gcWordSlowSig
@@ -784,7 +842,7 @@ rtFnSig RtGcTrapLine = gcVoidBinarySig
 rtFnSig RtGcHex = gcWordBinarySig
 rtFnSig RtGcTrapBad = trapVoidSig []
 rtFnSig RtGcFreeAudit = gcVoidSlowSig
-rtFnSig RtGcTrapReport = trapVoidSig [KInt, KInt, KInt, KInt, KInt]
+rtFnSig RtGcTrapReport = gcTrapReportSig
 rtFnSig RtTrapImpossible = trapVoidSig []
 rtFnSig RtTrapImpossibleAt = trapVoidSig [KInt]
 rtFnSig RtTrapCase = trapVoidSig [KInt, KInt, KInt]
@@ -832,6 +890,9 @@ rtFnSig RtStrFromBytes = strFromBytesSig
 rtFnSig RtStrFromC = strFromCSig
 rtFnSig RtStrOneChar = strOneCharSig
 rtFnSig RtStrEmpty = strEmptySig
+rtFnSig RtPow2Ceil = pow2CeilSig
+rtFnSig RtAllocScoped = allocIntToPtrSig
+rtFnSig (RtAllocClass _) = allocIntToPtrSig
 rtFnSig (RtUnregistered _) = emptyCallSig
 
 export callSigNoreturn : CallSig -> Check
@@ -895,20 +956,55 @@ callNoReturnGuard fn e =
         (stackAligned16 (stackOf e))
         (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
 
--- | 尾跳转守卫：目标已登记且为 noreturn，参数寄存器种类匹配。尾跳转不压返回地址，
---   不要求栈 16 对齐（手写 frameless 模板按自身入口约定保留原栈）。
+-- | 原始入口模板（`rtRawFunc`）内的签名调用守卫：`rsp` 处于入口深度（`≡ 8 mod 16`），
+--   其余与 `callSigned` 相同。用于无 prologue 的慢路径模板调用自有运行时。
+export callSignedRawGuard : RtFn -> Env -> Check
+callSignedRawGuard fn e =
+  andCheck
+    (rtFnRegistered fn)
+    (andCheck
+      (notCheck (rtFnNoreturn fn))
+      (andCheck
+        (stackAligned8 (stackOf e))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
+
+-- | 原始入口模板内的 noreturn 调用守卫（`callNoReturnRaw` / 冷路径终结调用）。
+export callNoReturnRawGuard : RtFn -> Env -> Check
+callNoReturnRawGuard fn e =
+  andCheck
+    (rtFnRegistered fn)
+    (andCheck
+      (rtFnNoreturn fn)
+      (andCheck
+        (stackAligned8 (stackOf e))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
+
+-- | 尾转守卫：目标已登记、栈处于入口深度（深度 0）、参数种类匹配；noreturn 目标允许
+--   任意入口栈，非 noreturn 目标要求原始入口深度（`≡ 8 mod 16`，尾 `jmp` 保留返回地址布局）。
 export tailJumpGuard : RtFn -> Env -> Check
 tailJumpGuard fn e =
   andCheck
     (rtFnRegistered fn)
     (andCheck
-      (rtFnNoreturn fn)
-      (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e))
+      (stackEntryZero (stackOf e))
+      (andCheck
+        (orCheck (rtFnNoreturn fn) (stackAligned8 (stackOf e)))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
 
--- | 条件跳转到运行时代码符号（例如快路径回退慢路径）的守卫：目标已登记、flags 有效、
---   参数寄存器种类匹配。
+-- | 条件尾转守卫：目标已登记且为 noreturn、flags 有效、参数种类匹配。
 export jccFnGuard : RtFn -> Env -> Check
 jccFnGuard fn e =
+  andCheck
+    (rtFnRegistered fn)
+    (andCheck
+      (rtFnNoreturn fn)
+      (andCheck
+        (flagsAreValid (flagsOf e))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
+
+-- | 非 noreturn 目标的条件跳转守卫：目标已登记、flags 有效、参数种类匹配。
+export jccFnAnyGuard : RtFn -> Env -> Check
+jccFnAnyGuard fn e =
   andCheck
     (rtFnRegistered fn)
     (andCheck
@@ -1085,6 +1181,11 @@ initialEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align16 Zero []
 -- | 无 prologue 的 `rtRawFunc` 入口状态：SysV 下 `call` 刚压入返回地址，rsp 模 16 为 8。
 export initialRawEnv : Env
 initialRawEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align8 Zero []) [])
+-- | 无 prologue 的原始运行时模板入口状态：`rsp ≡ 8 (mod 16)`，其余与 `initialEnv` 一致。
+export rawEntryEnv : Env
+rawEntryEnv = MkEnv initialRegs (MkKernel FlagsDead rawEntryStack [])
+
+
 
 export pushEnv : Reg -> Env -> Env
 pushEnv r (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags (pushStack (regKindIn r regs) stack) slots)
@@ -1102,6 +1203,12 @@ applyCall (MkCalleeMeta@{ result = res, clobber = clobber, .. }) (MkEnv regs (Mk
 -- | 显式逃逸后的保守状态：所有寄存器与槽不可信、flags 失效、栈未知。
 export havocEnv : Env -> Env
 havocEnv _ = MkEnv allClobberedRegs (MkKernel FlagsDead StackUnknown [])
+
+-- | syscall 的状态转移：所有权重 caller-saved 视为被破坏（与 `Model.opWrittenRegs ISyscall`
+--   同源），返回值在 `rax` 记 `KInt`，flags 失效，栈保持。
+export syscallEnv : Env -> Env
+syscallEnv (MkEnv regs (MkKernel _ stack slots)) =
+  MkEnv (setRegIn Rax KInt (clobberIn CallClobbersCallerSaved regs)) (MkKernel FlagsDead stack slots)
 
 flagIfBool : Bool -> FlagState
 flagIfBool True = FlagsValid
@@ -1151,6 +1258,10 @@ runPlan (MkPlan run v) = (run [], v)
 export startAt : {e : Env} -> {a : Type} -> a -> Plan e e a
 startAt v = MkPlan (\tail => tail) v
 
+-- | 原始入口模板（`rtRawFunc`，`rsp ≡ 8 mod 16`）的起始计划。
+export rawBeginPlan : Plan rawEntryEnv rawEntryEnv Unit
+rawBeginPlan = startAt MkUnit
+
 -- | 追加一条指令并切换到新索引状态（状态是擦除索引；转移由组合子签名负责）。
 emitStep : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Instr -> Plan e0 e1 a -> Plan e0 e2 a
 emitStep i (MkPlan run v) = MkPlan (\tail => run (i :: tail)) v
@@ -1169,6 +1280,21 @@ export refreshState :
   -> So (refreshGuard e1 regs slots flags stack)
   -> Plan e0 (envFromParts regs slots flags stack) a
 refreshState p _ _ _ _ _ = retagPlan p
+-- | 原始入口栈假设：`ret` / 冷路径在顺序构造上把状态推入 havoc 后，汇合标签处显式声明
+--   物理栈仍处于模板入口深度（无临时 push 残留）。不改寄存器与槽事实。
+export assumeRawEntryStack : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (setStackState rawEntryStack e1) a
+assumeRawEntryStack p = retagPlan p
+
+-- | 显式栈状态假设（原始模板在临时 push 跨冷路径后重新声明已知栈形态）；调用方负责
+--   保证与真实指令一致，产物仍由 `Verify` 兜底。
+export assumeStack : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (st : StackState) -> Plan e0 (setStackState st e1) a
+assumeStack p _ = retagPlan p
+
+-- | 保守丢弃原始模板的构造期事实到模板入口状态（不发射指令）：用于非结构化长顺序段
+--   收口依赖类型规模；之后必须显式 `assumeReg` / `assumeStack` 重新声明存活事实。
+--   只在物理栈处于入口深度（无临时 push 残留）时使用，否则改用 `assumeStack`。
+export forgetRawEnv : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 rawEntryEnv a
+forgetRawEnv p = retagPlan p
 
 -- | 顺序组合：先执行 `p`，再在 `p` 的结束状态上执行 `build` 构造的后续计划。
 export seq : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> {b : Type} -> (p : Plan e0 e1 a) -> (Plan e1 e1 a -> Plan e1 e2 b) -> Plan e0 e2 b
@@ -1360,10 +1486,6 @@ idiv p src _ = emitStep (IOp (IDiv src)) p
 export loadPtrInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
 loadPtrInt p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
 
--- | `mov [base + field], src`：基址必须是指针种类；源可读；不改寄存器 / flags / 栈。
-export storePtrField : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : Reg) -> So (andCheck (isPtrKind (regKindOf (ptrBaseReg base) e1)) (isReadable (regKindOf src e1))) -> Plan e0 e1 a
-storePtrField p base field src _ = emitStep (IOp (IMovMem (OpMem (PtrRef base field)) (RegImmReg src))) p
-
 -- | 浮点 / 掩码指令不改通用寄存器 / flags / 栈；XMM 状态不在 `Env` 跟踪，由序列本身保持。
 export xmmMaskBin : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : MaskBinOp) -> (dst : Xmm) -> (src : Xmm) -> Plan e0 e1 a
 xmmMaskBin p op dst src = emitStep (IOp (IXmmMaskBin op dst src)) p
@@ -1438,10 +1560,6 @@ storeRipWord p sym src _ = emitStep (IOp (IMovMem (OpRip sym) src)) p
 -- | `lea dst, [rip + sym]`：取数据符号地址，写 `KPtr PtrLayoutAny`。
 export leaData : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (sym : Sym.DataSym) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
 leaData p dst sym = emitStep (IOp (ILeaData dst sym)) p
-
--- | `lea dst, [base + off]`：基址可读，结果写 `KPtr PtrLayoutAny`。
-export leaMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (off : Int) -> So (regReadable base e1) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
-leaMem p dst base off _ = emitStep (IOp (ILeaMem dst base off)) p
 
 -- | 32 位内存读：`mov r32, dword ptr [mem]`，写 `KInt`。
 export load32 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (m : MemRef) -> So (memLoadGuard m e1) -> Plan e0 (setReg dst KInt e1) a
@@ -1539,6 +1657,34 @@ loadRipInt p dst sym = emitStep (IOp (IMov (OpReg dst) (OpRip sym))) p
 export leaPtr : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (off : Int) -> So (isPtrKind (regKindOf base e1)) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
 leaPtr p dst base off _ = emitStep (IOp (ILeaMem dst base off)) p
 
+-- | `mov [rip + sym], reg`：写全局槽；源必须可读；flags 保持不变。
+export storeRipReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.DataSym) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 e1 a
+storeRipReg p sym src _ = emitStep (IOp (IMovMem (OpRip sym) (RegImmReg src))) p
+
+-- | `mov [rip + sym], imm`：写全局槽立即数；flags 保持不变。
+export storeRipImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.DataSym) -> (n : Int) -> Plan e0 e1 a
+storeRipImm p sym n = emitStep (IOp (IMovMem (OpRip sym) (RegImmImm n))) p
+
+-- | `lea dst, [base + off]`：基址可读，写 `KPtr PtrLayoutAny`（地址计算）。
+export leaMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (off : Int) -> So (isReadable (regKindOf base e1)) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
+leaMem p dst base off _ = emitStep (IOp (ILeaMem dst base off)) p
+
+-- | `mov dst, [base + field]`：基址按可读机器字（指针 / 地址统一模型），结果写 `KInt`。
+export loadPtrFieldInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isReadable (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
+loadPtrFieldInt p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
+
+-- | `mov [base + field], reg/imm`：基址与源可读；flags 保持不变。
+export storePtrField : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : RegImm) -> So (andCheck (isReadable (regKindOf (ptrBaseReg base) e1)) (isReadable (regImmKind src e1))) -> Plan e0 e1 a
+storePtrField p base field src _ = emitStep (IOp (IMovMem (OpMem (PtrRef base field)) src)) p
+
+-- | `xor reg, reg`：同寄存器清零（结果不依赖旧值），写 `KInt`，flags 有效。
+export xorSelf : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> Plan e0 (setFlagsState (flagAfterAlu AluXor) (setReg r KInt e1)) a
+xorSelf p r = emitStep (IOp (IBinReg AluXor r (OpReg r))) p
+
+-- | `imul src`（单操作数）：读 rax / src，写 rdx:rax，flags 置失效（SF/ZF 未定义）。
+export mulSigned : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
+mulSigned p src _ = emitStep (IOp (IMulSigned src)) p
+
 -- | 槽可读守卫：必须是槽引用且槽已初始化为可读值。
 slotReadableGuard : MemRef -> Env -> Check
 slotReadableGuard m e = andCheck (isSlotMem m) (isReadable (slotKindOf m e))
@@ -1634,12 +1780,48 @@ export callNoReturn :
 callNoReturn p fn _ = emitStep (ICall (rtFnSym fn)) p
 
 -- | 条件跳转到运行时符号（快路径回退慢路径 / 失败入口）；flags 必须有效且目标签名已登记。
+-- | 原始入口模板（`rtRawFunc`，无 prologue、入口 `rsp ≡ 8 mod 16`）内的签名调用：
+--   符号 / 参数 / 返回值 / clobber 仍来自 `RtFn` 表；守卫按原始入口栈深度检查。
+export callSignedRaw :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn)
+  -> So (callSignedRawGuard fn e1)
+  -> Plan e0 (applyCall (rtFnMeta fn) e1) a
+callSignedRaw p fn _ = emitStep (ICall (rtFnSym fn)) p
+
+-- | 原始入口模板内的 noreturn 终结调用：发射 `call` 后进入保守 havoc（无后继流）。
+export callNoReturnRaw :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn)
+  -> So (callNoReturnRawGuard fn e1)
+  -> Plan e0 (havocEnv e1) a
+callNoReturnRaw p fn _ = emitStep (ICall (rtFnSym fn)) p
+
+-- | 运行时符号尾转（`jmp sym`）：目标签名已登记、栈处于入口约定且参数匹配；
+--   不返回当前模板，进入保守 havoc。
+export jmpFn :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn)
+  -> So (tailJumpGuard fn e1)
+  -> Plan e0 (havocEnv e1) a
+jmpFn p fn _ = emitStep (IOp (IJmpFn (rtFnSym fn))) p
+
+-- | 条件跳转到 noreturn 运行时符号（如 `jcc trap_oom`）：flags 有效且目标签名为
+--   noreturn；只保留 fallthrough 状态，flags 沿用（目标分支不返回）。
 export jccFn :
   {e0 : Env} -> {e1 : Env} -> {a : Type}
   -> (p : Plan e0 e1 a) -> (cc : Cond) -> (fn : RtFn)
   -> So (jccFnGuard fn e1)
   -> Plan e0 e1 a
 jccFn p cc fn _ = emitStep (IOp (IJccFn cc (rtFnSym fn))) p
+
+-- | 条件跳转到任意已登记运行时符号（含返回目标）；flags 有效且参数匹配。
+export jccFnAny :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (cc : Cond) -> (fn : RtFn)
+  -> So (jccFnAnyGuard fn e1)
+  -> Plan e0 e1 a
+jccFnAny p cc fn _ = emitStep (IOp (IJccFn cc (rtFnSym fn))) p
 
 -- | 非返回尾跳转：发射 `jmp sym` 并进入保守 havoc 状态；目标必须是已登记 noreturn 签名。
 export tailJump :
@@ -1710,6 +1892,24 @@ export labelHereScoped :
   -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
   -> Plan e0 e1 a
 labelHereScoped _ p l = emitStep (IOp (ILabel (labelOfHandle l))) p
+
+-- | 多前驱汇合标签：控制流汇合点不保留 flags 活性（各前驱需在分支前自行建立 flags），
+--   因此汇合后 flags 索引显式收敛为 `FlagsDead`；寄存器 / 槽 / 栈事实保持不变，
+--   非结构化模板在汇合处按需用 `assumeReg` / `assumeRawEntryStack` 声明存活事实。
+export joinLabelScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> Plan e0 (setFlagsState FlagsDead e1) a
+joinLabelScoped _ p l = emitStep (IOp (ILabel (labelOfHandle l))) p
+
+-- | 原始模板（`rtRawFunc`）多前驱汇合标签：发射标签并把构造期状态保守收口到
+--   `rawEntryEnv`（全部寄存器未定义、flags 失效、入口栈深度、无槽）；之后按实际存活
+--   寄存器显式 `assumeReg`。用于无 prologue 模板的非结构化多标签汇合 / 循环头。
+export joinRawLabelScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> Plan e0 rawEntryEnv a
+joinRawLabelScoped _ p l = emitStep (IOp (ILabel (labelOfHandle l))) p
 
 -- | noreturn 调用后立即定义汇合标签：调用路径不返回，标签由其它同状态前驱到达，
 --   因此标签后的索引状态保持调用前 `e1`（不施加 call clobber）。
