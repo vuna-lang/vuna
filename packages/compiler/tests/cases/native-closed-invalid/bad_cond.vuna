@@ -1,0 +1,5 @@
+import Base
+import Compiler.Target.Native.Model
+
+bad : Op
+bad = IJcc "jzz" (rawLabel ".Lx")

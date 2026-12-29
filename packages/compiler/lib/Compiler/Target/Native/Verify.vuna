@@ -339,9 +339,9 @@ nonzeroRefs ((IOp (ILea _ l))) = [l]
 nonzeroRefs _ = []
 
 -- | `rip` 相对操作数指向的标签。
-operandRip : Operand -> List String
-operandRip (OpRip l) = [l]
-operandRip _ = []
+operandRip : AnyOperand -> List String
+operandRip (MkAnyOperand (OpRip l)) = [l]
+operandRip (MkAnyOperand _) = []
 
 -- | 按首次出现去重。
 dedupe : List String -> List String

@@ -39,7 +39,7 @@ import Compiler.Target.Native.Repr
 -- | 一个操作数读到的帧槽偏移（`[rbp - off]`，`off < 0`）；不是帧槽就返回 `Nothing`。
 --   `[rbp + off]` 是调用者压的来参区（尾调用把它当作新的实参区复用），不属于本帧槽：
 --   把它算进来会让死存储删除把写回栈实参的 `mov` 当成「没人读」删掉。
-operandSlotOff : Operand -> Maybe Int
+operandSlotOff : {k : OpKind} -> Operand k -> Maybe Int
 operandSlotOff op =
   case frameSlotOffOf op of
     Just off => if off < 0 then Just off else Nothing
@@ -53,6 +53,10 @@ withDefault : Maybe a -> a -> a
 withDefault Nothing d = d
 withDefault (Just x) _ = x
 
+rmOperandSlotOff : RmOperand -> Maybe Int
+rmOperandSlotOff (RmReg _) = Nothing
+rmOperandSlotOff (RmMem m) = operandSlotOff m
+
 -- | 指令读到的帧槽偏移（升序）。
 instrSlotReads : Instr -> IntSet.IntSet
 instrSlotReads ((IOp (IMov _ src))) = oneSorted (operandSlotOff src)
@@ -61,15 +65,16 @@ instrSlotReads ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IMovzx _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IBin _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IBinReg _ _ src))) = oneSorted (operandSlotOff src)
-instrSlotReads ((IOp (ICmp a b))) = twoSorted (operandSlotOff a) (operandSlotOff b)
-instrSlotReads ((IOp (ICmov _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (ICmp _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (ICmpMem dst _))) = oneSorted (operandSlotOff dst)
+instrSlotReads ((IOp (ICmov _ _ src))) = oneSorted (rmOperandSlotOff src)
 instrSlotReads ((IOp (IXmmLoad _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
 instrSlotReads _ = IntSet.empty
 
 -- | 指令写到的帧槽偏移（升序）。
 instrSlotWrites : Instr -> IntSet.IntSet
-instrSlotWrites ((IOp (IMov dst _))) = oneSorted (operandSlotOff dst)
+instrSlotWrites ((IOp (IMovMem dst _))) = oneSorted (operandSlotOff dst)
 instrSlotWrites ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
@@ -360,7 +365,7 @@ isPtrCls NClsStatic = False
 isPtrCls _ = True
 
 clearSlot : Int -> Instr
-clearSlot off = (IOp (IMov (OpMem (rawSlot (nativeSlotFromOff off))) (OpImm 0)))
+clearSlot off = (IOp (IMovMem (OpMem (rawSlot (nativeSlotFromOff off))) (RegImmImm 0)))
 
 teardownOrRet : Instr -> Bool
 teardownOrRet (IOp IRet) = True
@@ -452,7 +457,7 @@ neverReadOffs instrs =
   in IntSet.difference writes reads
 
 isDeadStore : IntSet.IntSet -> Instr -> Bool
-isDeadStore dead ((IOp (IMov dst _))) =
+isDeadStore dead ((IOp (IMovMem dst _))) =
   case operandSlotOff dst of
     Just off => IntSet.member off dead
     Nothing => False

@@ -1,0 +1,5 @@
+import Base
+import Compiler.Target.Native.Model
+
+bad : Op
+bad = IMovMem (OpMem (PtrRef PRax 0)) (OpMem (PtrRef PRcx 0))

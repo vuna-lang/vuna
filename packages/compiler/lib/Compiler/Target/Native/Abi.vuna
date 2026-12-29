@@ -86,10 +86,15 @@ nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 
 
 -- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
-export frameSlotOffOf : Operand -> Maybe Int
+export frameSlotOffOf : {k : OpKind} -> Operand k -> Maybe Int
 frameSlotOffOf (OpMem (SlotRef sid)) = Just (slotFrameOff sid)
 frameSlotOffOf (OpMem (RawSlotRef sid)) = Just (slotFrameOff sid)
-frameSlotOffOf _ = Nothing
+frameSlotOffOf (OpMem _) = Nothing
+frameSlotOffOf (OpReg _) = Nothing
+frameSlotOffOf (OpImm _) = Nothing
+frameSlotOffOf (OpMemX _ _ _) = Nothing
+frameSlotOffOf (OpMemS _ _ _) = Nothing
+frameSlotOffOf (OpRip _) = Nothing
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
 export nativeMaxInt : Int
@@ -374,7 +379,7 @@ probeFrameInstrs frame =
   if frame <= 4096 then
     []
   else
-    map (\i => (IOp (IMov (OpMem (PtrRef PRsp (i * 4096))) (OpImm 0)))) (List.range 0 ((frame + 4095) / 4096))
+    map (\i => (IOp (IMovMem (OpMem (PtrRef PRsp (i * 4096))) (RegImmImm 0)))) (List.range 0 ((frame + 4095) / 4096))
 
 -- | prologue + 大帧探测 + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
 --   逐帧保守扫根会把它当指针。`holes` 是槽序号（见 `Native.Live.unwrittenSlots`）。
@@ -382,7 +387,7 @@ export nativePrologueOf : Int -> List Nat -> List Instr
 nativePrologueOf frame holes =
   append
     [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
-    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (rawSlot slot)) (OpImm 0)))) holes)))
+    (append (if frame == 0 then [] else [(IOp (IBinReg AluSub Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) :: map (\slot => (IOp (IMovMem (OpMem (rawSlot slot)) (RegImmImm 0)))) holes)))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr

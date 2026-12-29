@@ -1,0 +1,5 @@
+import Base
+import Compiler.Target.Native.Model
+
+bad : Op
+bad = ICmov CondE Rax (OpImm 1)

@@ -295,36 +295,436 @@ export data MemRef(..) : Type where
 export rawSlot : Nat -> MemRef
 rawSlot n = RawSlotRef (MkSlotId (Succ n) (finLast n))
 
+-- ---------------------------------------------------------------
+-- 条件码、算术/浮点操作、比例与 XMM 编号（闭合集合）
+-- ---------------------------------------------------------------
+-- | 条件码后缀（`jcc` / `cmovcc` / `setcc` 共用；同名后缀文本只作展示映射）。
+export data Cond(..) : Type where
+  CondA : Cond
+  CondAe : Cond
+  CondB : Cond
+  CondBe : Cond
+  CondE : Cond
+  CondG : Cond
+  CondGe : Cond
+  CondL : Cond
+  CondLe : Cond
+  CondNe : Cond
+  CondNo : Cond
+  CondNp : Cond
+  CondNs : Cond
+  CondNz : Cond
+  CondP : Cond
+  CondS : Cond
+  CondZ : Cond
+deriving (Eq, Enumerate)
+
+export condText : Cond -> String
+condText CondA = "a"
+condText CondAe = "ae"
+condText CondB = "b"
+condText CondBe = "be"
+condText CondE = "e"
+condText CondG = "g"
+condText CondGe = "ge"
+condText CondL = "l"
+condText CondLe = "le"
+condText CondNe = "ne"
+condText CondNo = "no"
+condText CondNp = "np"
+condText CondNs = "ns"
+condText CondNz = "nz"
+condText CondP = "p"
+condText CondS = "s"
+condText CondZ = "z"
+
+export sameCond : Cond -> Cond -> Bool
+sameCond a b = condText a == condText b
+
+-- | 条件码取反（用于条件跳转翻转与守卫回边）。
+export condInvert : Cond -> Maybe Cond
+condInvert CondA = Just CondBe
+condInvert CondAe = Just CondB
+condInvert CondB = Just CondAe
+condInvert CondBe = Just CondA
+condInvert CondE = Just CondNe
+condInvert CondG = Just CondLe
+condInvert CondGe = Just CondL
+condInvert CondL = Just CondGe
+condInvert CondLe = Just CondG
+condInvert CondNe = Just CondE
+condInvert CondNo = Nothing
+condInvert CondNp = Nothing
+condInvert CondNs = Just CondS
+condInvert CondNz = Just CondZ
+condInvert CondP = Nothing
+condInvert CondS = Just CondNs
+condInvert CondZ = Just CondNz
+
+-- | 只依赖 ZF / SF 的条件码（`test` 复用时用）。
+export condUsesZfSf : Cond -> Bool
+condUsesZfSf CondE = True
+condUsesZfSf CondNe = True
+condUsesZfSf CondZ = True
+condUsesZfSf CondNz = True
+condUsesZfSf CondS = True
+condUsesZfSf CondNs = True
+condUsesZfSf CondA = False
+condUsesZfSf CondAe = False
+condUsesZfSf CondB = False
+condUsesZfSf CondBe = False
+condUsesZfSf CondG = False
+condUsesZfSf CondGe = False
+condUsesZfSf CondL = False
+condUsesZfSf CondLe = False
+condUsesZfSf CondNo = False
+condUsesZfSf CondNp = False
+condUsesZfSf CondP = False
+
+-- | 依赖有符号比较（SF ^ OF）或 ZF/SF 的条件码。
+export condUsesSignedFlags : Cond -> Bool
+condUsesSignedFlags CondE = True
+condUsesSignedFlags CondNe = True
+condUsesSignedFlags CondZ = True
+condUsesSignedFlags CondNz = True
+condUsesSignedFlags CondG = True
+condUsesSignedFlags CondGe = True
+condUsesSignedFlags CondL = True
+condUsesSignedFlags CondLe = True
+condUsesSignedFlags CondS = True
+condUsesSignedFlags CondNs = True
+condUsesSignedFlags CondA = False
+condUsesSignedFlags CondAe = False
+condUsesSignedFlags CondB = False
+condUsesSignedFlags CondBe = False
+condUsesSignedFlags CondNo = False
+condUsesSignedFlags CondNp = False
+condUsesSignedFlags CondP = False
+
+-- | 整数二元算术 / 位运算 / 移位助记符。
+export data AluOp(..) : Type where
+  AluAdd : AluOp
+  AluSub : AluOp
+  AluImul : AluOp
+  AluAnd : AluOp
+  AluOr : AluOp
+  AluXor : AluOp
+  AluShl : AluOp
+  AluShr : AluOp
+  AluSar : AluOp
+deriving (Eq, Enumerate)
+
+export aluOpText : AluOp -> String
+aluOpText AluAdd = "add"
+aluOpText AluSub = "sub"
+aluOpText AluImul = "imul"
+aluOpText AluAnd = "and"
+aluOpText AluOr = "or"
+aluOpText AluXor = "xor"
+aluOpText AluShl = "shl"
+aluOpText AluShr = "shr"
+aluOpText AluSar = "sar"
+
+export aluOpIsShift : AluOp -> Bool
+aluOpIsShift AluShl = True
+aluOpIsShift AluShr = True
+aluOpIsShift AluSar = True
+aluOpIsShift AluAdd = False
+aluOpIsShift AluSub = False
+aluOpIsShift AluImul = False
+aluOpIsShift AluAnd = False
+aluOpIsShift AluOr = False
+aluOpIsShift AluXor = False
+
+export aluOpIsLogic : AluOp -> Bool
+aluOpIsLogic AluAnd = True
+aluOpIsLogic AluOr = True
+aluOpIsLogic AluXor = True
+aluOpIsLogic AluAdd = False
+aluOpIsLogic AluSub = False
+aluOpIsLogic AluImul = False
+aluOpIsLogic AluShl = False
+aluOpIsLogic AluShr = False
+aluOpIsLogic AluSar = False
+
+-- | 标准标志位（ZF/SF/OF）可复用的运算（`imul` 的多操作数语义见 x86）。
+export aluOpSetsFlags : AluOp -> Bool
+aluOpSetsFlags AluAdd = True
+aluOpSetsFlags AluSub = True
+aluOpSetsFlags AluAnd = True
+aluOpSetsFlags AluOr = True
+aluOpSetsFlags AluXor = True
+aluOpSetsFlags AluImul = True
+aluOpSetsFlags AluShl = True
+aluOpSetsFlags AluShr = True
+aluOpSetsFlags AluSar = True
+
+-- | `test` 之后的 ZF/SF 复用范围（不含 `imul`）。
+export aluOpSetsZfSf : AluOp -> Bool
+aluOpSetsZfSf AluAdd = True
+aluOpSetsZfSf AluSub = True
+aluOpSetsZfSf AluAnd = True
+aluOpSetsZfSf AluOr = True
+aluOpSetsZfSf AluXor = True
+aluOpSetsZfSf AluImul = False
+aluOpSetsZfSf AluShl = False
+aluOpSetsZfSf AluShr = False
+aluOpSetsZfSf AluSar = False
+
+-- | 低 32 位结果只依赖两个操作数低 32 位的运算。
+export aluOpLow32 : AluOp -> Bool
+aluOpLow32 AluAdd = True
+aluOpLow32 AluSub = True
+aluOpLow32 AluImul = True
+aluOpLow32 AluAnd = True
+aluOpLow32 AluOr = True
+aluOpLow32 AluXor = True
+aluOpLow32 AluShl = False
+aluOpLow32 AluShr = False
+aluOpLow32 AluSar = False
+
+-- | 双精度浮点二元运算。
+export data FloatBinOp(..) : Type where
+  FloatAdd : FloatBinOp
+  FloatSub : FloatBinOp
+  FloatMul : FloatBinOp
+  FloatDiv : FloatBinOp
+deriving (Eq, Enumerate)
+
+export floatBinText : FloatBinOp -> String
+floatBinText FloatAdd = "add"
+floatBinText FloatSub = "sub"
+floatBinText FloatMul = "mul"
+floatBinText FloatDiv = "div"
+
+-- | 双精度浮点一元运算。
+export data FloatUnop(..) : Type where
+  FloatSqrt : FloatUnop
+deriving (Eq, Enumerate)
+
+export floatUnopText : FloatUnop -> String
+floatUnopText FloatSqrt = "sqrt"
+
+-- | 浮点比较掩码谓词（`cmp*sd`）。
+export data CmpMaskOp(..) : Type where
+  CmpMaskLt : CmpMaskOp
+  CmpMaskLe : CmpMaskOp
+  CmpMaskGt : CmpMaskOp
+  CmpMaskGe : CmpMaskOp
+  CmpMaskEq : CmpMaskOp
+  CmpMaskNlt : CmpMaskOp
+  CmpMaskNle : CmpMaskOp
+  CmpMaskNgt : CmpMaskOp
+  CmpMaskNge : CmpMaskOp
+  CmpMaskNeq : CmpMaskOp
+deriving (Eq, Enumerate)
+
+export cmpMaskText : CmpMaskOp -> String
+cmpMaskText CmpMaskLt = "cmpltsd"
+cmpMaskText CmpMaskLe = "cmplesd"
+cmpMaskText CmpMaskGt = "cmpgtsd"
+cmpMaskText CmpMaskGe = "cmpgesd"
+cmpMaskText CmpMaskEq = "cmpeqsd"
+cmpMaskText CmpMaskNlt = "cmpnltsd"
+cmpMaskText CmpMaskNle = "cmpnlesd"
+cmpMaskText CmpMaskNgt = "cmpngtsd"
+cmpMaskText CmpMaskNge = "cmpngesd"
+cmpMaskText CmpMaskNeq = "cmpneqsd"
+
+-- | 128 位按位掩码二元运算。
+export data MaskBinOp(..) : Type where
+  MaskAndPd : MaskBinOp
+  MaskAndNPd : MaskBinOp
+  MaskOrPd : MaskBinOp
+  MaskPxor : MaskBinOp
+deriving (Eq, Enumerate)
+
+export maskBinText : MaskBinOp -> String
+maskBinText MaskAndPd = "andpd"
+maskBinText MaskAndNPd = "andnpd"
+maskBinText MaskOrPd = "orpd"
+maskBinText MaskPxor = "pxor"
+
+-- | 寻址比例因子（x86 只允许 1/2/4/8）。
+export data Scale(..) : Type where
+  Scale1 : Scale
+  Scale2 : Scale
+  Scale4 : Scale
+  Scale8 : Scale
+deriving (Eq, Enumerate)
+
+export scaleValue : Scale -> Int
+scaleValue Scale1 = 1
+scaleValue Scale2 = 2
+scaleValue Scale4 = 4
+scaleValue Scale8 = 8
+
+-- | XMM 编号（0..15，越界值不可构造）。
+export data Xmm(..) : Type where
+  Xmm0 : Xmm
+  Xmm1 : Xmm
+  Xmm2 : Xmm
+  Xmm3 : Xmm
+  Xmm4 : Xmm
+  Xmm5 : Xmm
+  Xmm6 : Xmm
+  Xmm7 : Xmm
+  Xmm8 : Xmm
+  Xmm9 : Xmm
+  Xmm10 : Xmm
+  Xmm11 : Xmm
+  Xmm12 : Xmm
+  Xmm13 : Xmm
+  Xmm14 : Xmm
+  Xmm15 : Xmm
+deriving (Eq, Enumerate)
+
+export xmmText : Xmm -> String
+xmmText Xmm0 = "xmm0"
+xmmText Xmm1 = "xmm1"
+xmmText Xmm2 = "xmm2"
+xmmText Xmm3 = "xmm3"
+xmmText Xmm4 = "xmm4"
+xmmText Xmm5 = "xmm5"
+xmmText Xmm6 = "xmm6"
+xmmText Xmm7 = "xmm7"
+xmmText Xmm8 = "xmm8"
+xmmText Xmm9 = "xmm9"
+xmmText Xmm10 = "xmm10"
+xmmText Xmm11 = "xmm11"
+xmmText Xmm12 = "xmm12"
+xmmText Xmm13 = "xmm13"
+xmmText Xmm14 = "xmm14"
+xmmText Xmm15 = "xmm15"
+
+export xmmToInt : Xmm -> Int
+xmmToInt Xmm0 = 0
+xmmToInt Xmm1 = 1
+xmmToInt Xmm2 = 2
+xmmToInt Xmm3 = 3
+xmmToInt Xmm4 = 4
+xmmToInt Xmm5 = 5
+xmmToInt Xmm6 = 6
+xmmToInt Xmm7 = 7
+xmmToInt Xmm8 = 8
+xmmToInt Xmm9 = 9
+xmmToInt Xmm10 = 10
+xmmToInt Xmm11 = 11
+xmmToInt Xmm12 = 12
+xmmToInt Xmm13 = 13
+xmmToInt Xmm14 = 14
+xmmToInt Xmm15 = 15
+
+export xmmOfInt : Int -> Maybe Xmm
+xmmOfInt 0 = Just Xmm0
+xmmOfInt 1 = Just Xmm1
+xmmOfInt 2 = Just Xmm2
+xmmOfInt 3 = Just Xmm3
+xmmOfInt 4 = Just Xmm4
+xmmOfInt 5 = Just Xmm5
+xmmOfInt 6 = Just Xmm6
+xmmOfInt 7 = Just Xmm7
+xmmOfInt 8 = Just Xmm8
+xmmOfInt 9 = Just Xmm9
+xmmOfInt 10 = Just Xmm10
+xmmOfInt 11 = Just Xmm11
+xmmOfInt 12 = Just Xmm12
+xmmOfInt 13 = Just Xmm13
+xmmOfInt 14 = Just Xmm14
+xmmOfInt 15 = Just Xmm15
+xmmOfInt _ = Nothing
+
+-- | 8 位立即数：构造子不导出；有界构造只接受 0..255，字面量按低 8 位规范化。
+export data Imm8 : Type where
+  MkImm8 : Int -> Imm8
+
+export imm8 : Int -> Maybe Imm8
+imm8 n = if n >= 0 && n <= 255 then Just (MkImm8 n) else Nothing
+
+export imm8Of : Imm8 -> Int
+imm8Of (MkImm8 n) = n
+
+instance FromInt Imm8 where
+  fromInt n = MkImm8 (mask8 n)
+
+-- | 32 位立即数：构造子不导出；有界构造接受有符号/无符号 32 位范围，按低 32 位存储。
+export data Imm32 : Type where
+  MkImm32 : Int -> Imm32
+
+export imm32 : Int -> Maybe Imm32
+imm32 n = if n >= -2147483648 && n <= 4294967295 then Just (MkImm32 (mask32 n)) else Nothing
+
+export imm32Of : Imm32 -> Int
+imm32Of (MkImm32 n) = n
+
+instance FromInt Imm32 where
+  fromInt n = MkImm32 (mask32 n)
+
+-- ---------------------------------------------------------------
+-- 操作数
+-- ---------------------------------------------------------------
+-- | 操作数类别（索引）：构造函数自带的类别决定它可以落入哪类指令。
+export data OpKind(..) : Type where
+  OpKindReg : OpKind
+  OpKindImm : OpKind
+  OpKindMem : OpKind
+
 -- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。
-export data Operand(..) : Type where
-  OpReg : Reg -> Operand
-  OpImm : Int -> Operand
-  OpMem : MemRef -> Operand
-  OpMemX : Reg -> Reg -> Int -> Operand
-  -- | `[base + index*scale]`（跳转表用；scale 固定为 8）。
-  OpMemS : Reg -> Reg -> Int -> Operand
-  OpRip : String -> Operand
+--   内存形态共用 `OpKindMem` 索引，指令签名直接写 `Operand OpKindMem` 即可只收内存。
+export data Operand(..) : OpKind -> Type where
+  OpReg : Reg -> Operand OpKindReg
+  OpImm : Int -> Operand OpKindImm
+  OpMem : MemRef -> Operand OpKindMem
+  OpMemX : Reg -> Reg -> Int -> Operand OpKindMem
+  -- | `[base + index*scale]`（跳转表等；scale 为闭合枚举）。
+  OpMemS : Reg -> Reg -> Scale -> Operand OpKindMem
+  OpRip : String -> Operand OpKindMem
+
+-- | 混合类别的操作数（分析 / 渲染 / 变换时的擦除容器；保留原类别以便重建）。
+export data AnyOperand(..) : Type where
+  MkAnyOperand : {k : OpKind} -> Operand k -> AnyOperand
+
+-- | 内存目标写入的源：寄存器或立即数（不含内存，mem->mem 不可构造）。
+export data RegImm(..) : Type where
+  RegImmReg : Reg -> RegImm
+  RegImmImm : Int -> RegImm
+
+-- | 条件移动的源：寄存器或内存（不允许立即数）。
+export data RmOperand(..) : Type where
+  RmReg : Reg -> RmOperand
+  RmMem : Operand OpKindMem -> RmOperand
+
+export regImmAny : RegImm -> AnyOperand
+regImmAny (RegImmReg r) = MkAnyOperand (OpReg r)
+regImmAny (RegImmImm n) = MkAnyOperand (OpImm n)
+
+export rmAny : RmOperand -> AnyOperand
+rmAny (RmReg r) = MkAnyOperand (OpReg r)
+rmAny (RmMem m) = MkAnyOperand m
 
 -- ---------------------------------------------------------------
 -- 指令
 -- ---------------------------------------------------------------
 -- | 当前指令面。所有二元运算的「左/目标」由构造子决定；`IBin` 固定以 rax 为目标，
--- `IBinReg` 显式给目标寄存器。字节读写用 `rep movsb` / `repe cmpsb`。
+-- `IBinReg` 显式给目标寄存器。内存目标 `mov` / `cmp` 用 `IMovMem` / `ICmpMem`，
+-- 源只接受寄存器或立即数（mem->mem 在类型上不可构造）。字节读写用 `rep movsb` / `repe cmpsb`。
 export data Op(..) : Type where
-  -- | `mov dst, src`（dst 是内存时渲染 `qword ptr`）。
-  IMov : Operand -> Operand -> Op
-  -- | `mov <reg32>, dword ptr <op>`（读 32 位状态字）。
-  IMov32 : Reg -> Operand -> Op
-  -- | `mov dword ptr <op>, <reg32>`。
-  IMov32Mem : Operand -> Reg -> Op
-  -- | `cmp dword ptr <op>, imm32`。
-  ICmp32 : Operand -> Int -> Op
-  -- | `mov byte ptr <op>, imm8`（字符串缓冲写入）。
-  IMovByteOp : Operand -> Int -> Op
-  -- | `mov byte ptr <op>, r8`（字符串缓冲写入）。
-  IMovByteRegOp : Operand -> Reg -> Op
-  -- | `movzx dst, byte ptr <op>`（读字符串字节）。
-  IMovzx : Reg -> Operand -> Op
+  -- | `mov reg, src`（源可以是寄存器 / 立即数 / 内存）。
+  IMov : {k : OpKind} -> Operand OpKindReg -> Operand k -> Op
+  -- | `mov mem, reg/imm`（内存目标由 `Operand OpKindMem` 限制，源只允许寄存器 / 立即数）。
+  IMovMem : Operand OpKindMem -> RegImm -> Op
+  -- | `mov <reg32>, dword ptr <mem>`（读 32 位状态字）。
+  IMov32 : Reg -> Operand OpKindMem -> Op
+  -- | `mov dword ptr <mem>, <reg32>`。
+  IMov32Mem : Operand OpKindMem -> Reg -> Op
+  -- | `cmp dword ptr <mem>, imm32`。
+  ICmp32 : Operand OpKindMem -> Imm32 -> Op
+  -- | `mov byte ptr <mem>, imm8`（字符串缓冲写入）。
+  IMovByteOp : Operand OpKindMem -> Imm8 -> Op
+  -- | `mov byte ptr <mem>, r8`（字符串缓冲写入）。
+  IMovByteRegOp : Operand OpKindMem -> Reg -> Op
+  -- | `movzx dst, byte ptr <mem>`（读字符串字节）。
+  IMovzx : Reg -> Operand OpKindMem -> Op
   -- | `movzx rax, al`（`setcc` 之后把 Bool 变成 0/1）。
   IMovzxAl : Op
   -- | `lea reg, [rip + label]`（只读数据）。
@@ -332,21 +732,23 @@ export data Op(..) : Type where
   -- | `lea reg, [base + off]`。
   ILeaMem : Reg -> Reg -> Int -> Op
   -- | `lea dst, [base + base*scale + off]`（乘加强度削减用；scale ∈ 1/2/4/8）。
-  ILeaScale : @{ dst : Reg, base : Reg, scale : Int, off : Int } -> Op
+  ILeaScale : @{ dst : Reg, base : Reg, scale : Scale, off : Int } -> Op
   -- | `op rax, operand`。
-  IBin : String -> Operand -> Op
+  IBin : {k : OpKind} -> AluOp -> Operand k -> Op
   -- | `op reg, operand`。
-  IBinReg : String -> Reg -> Operand -> Op
+  IBinReg : {k : OpKind} -> AluOp -> Reg -> Operand k -> Op
   -- | 32 位算术/位运算：`op reg32, operand32`（写低 32 位并零扩展高 32 位）。
-  IBinReg32 : String -> Reg -> Operand -> Op
-  -- | `cmp dst, src`。
-  ICmp : Operand -> Operand -> Op
+  IBinReg32 : {k : OpKind} -> AluOp -> Reg -> Operand k -> Op
+  -- | `cmp reg, src`。
+  ICmp : {k : OpKind} -> Operand OpKindReg -> Operand k -> Op
+  -- | `cmp mem, reg/imm`。
+  ICmpMem : Operand OpKindMem -> RegImm -> Op
   -- | `cmovcc dst, src`（`dst` 必须是寄存器；`src` 是寄存器/内存）。
-  ICmov : String -> Reg -> Operand -> Op
+  ICmov : Cond -> Reg -> RmOperand -> Op
   -- | `test r1, r2`。
   ITest : Reg -> Reg -> Op
   -- | `setcc reg8`（结果只有 0/1，需配合 `IMovzxAl`）。
-  ISetcc : String -> Reg -> Op
+  ISetcc : Cond -> Reg -> Op
   -- | `neg reg`。
   INeg : Reg -> Op
   -- | `cqo`（idiv 前置）。
@@ -361,8 +763,8 @@ export data Op(..) : Type where
   IMulUnsigned : Reg -> Op
   -- | `bsr dst, src`：src 最高置位位下标（调用点保证 src 非零）。
   IBsr : Reg -> Reg -> Op
-  -- | `bts qword ptr [op], idx`：内存位图置位；位偏移按 64 位字跨字寻址。
-  IBtsMem : Operand -> Reg -> Op
+  -- | `bts qword ptr [mem], idx`：内存位图置位；位偏移按 64 位字跨字寻址。
+  IBtsMem : Operand OpKindMem -> Reg -> Op
   -- | `rep movsb`（rdi=目的、rsi=源、rcx=字节数）。
   IRepMovsb : Op
   -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
@@ -374,39 +776,37 @@ export data Op(..) : Type where
   -- | `jmp reg`（续延恢复时的非局部跳转）。
   IJmpReg : Reg -> Op
   -- | `jcc label`。
-  IJcc : String -> LocalLabel -> Op
-  -- | `movsd xmm<n>, qword ptr <op>`。
-  IXmmLoad : Int -> Operand -> Op
-  -- | `movsd qword ptr <op>, xmm<n>`。
-  IXmmStore : Operand -> Int -> Op
+  IJcc : Cond -> LocalLabel -> Op
+  -- | `movsd xmm<n>, qword ptr <mem>`。
+  IXmmLoad : Xmm -> Operand OpKindMem -> Op
+  -- | `movsd qword ptr <mem>, xmm<n>`。
+  IXmmStore : Operand OpKindMem -> Xmm -> Op
   -- | `cvtsi2sd xmm<n>, <reg>`（Int -> double）。
-  IXmmFromInt : Int -> Reg -> Op
+  IXmmFromInt : Xmm -> Reg -> Op
   -- | `cvttsd2si <reg>, xmm<n>`（double -> Int，向零截断）。
-  IXmmToInt : Reg -> Int -> Op
+  IXmmToInt : Reg -> Xmm -> Op
   -- | 双精度二元指令：`<op>sd xmm<dst>, xmm<src>`。
-  IXmmBin : String -> Int -> Int -> Op
+  IXmmBin : FloatBinOp -> Xmm -> Xmm -> Op
   -- | 双精度一元指令：`<op>sd xmm<n>, xmm<n>`。
-  IXmmUnop : String -> Int -> Op
+  IXmmUnop : FloatUnop -> Xmm -> Op
   -- | `ucomisd xmm<a>, xmm<b>`。
-  IXmmCmp : Int -> Int -> Op
+  IXmmCmp : Xmm -> Xmm -> Op
   -- | 浮点比较的**掩码**形式：`<op> xmm<dst>, xmm<src>`，低 64 位写成全 1 / 全 0。
-  --   正向谓词（`cmpltsd` / `cmplesd` / `cmpgtsd` / `cmpgesd` / `cmpeqsd`）表示
-  --   「条件成立」，反向谓词（`cmpnlt…` 等）表示「条件不成立」。
-  IXmmCmpMask : String -> Int -> Int -> Op
-  -- | 同上，右操作数直接取自 `.rodata`（`<op> xmm<dst>, qword ptr <op>`）。
-  IXmmCmpMaskMem : String -> Int -> Operand -> Op
-  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd` / `pxor`（掩码选择与清零用）。
-  IXmmMaskBin : String -> Int -> Int -> Op
-  -- | `movapd xmm<dst>, xmm<src>`（寄存器间搬 128 位；只关心低 64 位时也够用）。
-  IXmmMov : Int -> Int -> Op
-  -- | `<op>sd xmm<dst>, qword ptr <op>`：右操作数直接取自 `.rodata` 常量，省掉一次装填。
-  IXmmBinMem : String -> Int -> Operand -> Op
+  IXmmCmpMask : CmpMaskOp -> Xmm -> Xmm -> Op
+  -- | 同上，右操作数直接取自 `.rodata`。
+  IXmmCmpMaskMem : CmpMaskOp -> Xmm -> Operand OpKindMem -> Op
+  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd` / `pxor`。
+  IXmmMaskBin : MaskBinOp -> Xmm -> Xmm -> Op
+  -- | `movapd xmm<dst>, xmm<src>`。
+  IXmmMov : Xmm -> Xmm -> Op
+  -- | `<op>sd xmm<dst>, qword ptr <mem>`。
+  IXmmBinMem : FloatBinOp -> Xmm -> Operand OpKindMem -> Op
   -- | `mov r32, r32`：写低 32 位并零扩展，等价于 `and r, 0xFFFF_FFFF`。
   ITrunc32 : Reg -> Op
   -- | `movq <reg>, xmm<n>`（按位搬 64 位）。
-  IXmmToReg : Reg -> Int -> Op
+  IXmmToReg : Reg -> Xmm -> Op
   -- | `movq xmm<n>, <reg>`（按位搬 64 位）。
-  IXmmFromReg : Int -> Reg -> Op
+  IXmmFromReg : Xmm -> Reg -> Op
   -- | `ret`。
   IRet : Op
   -- | `syscall`。
@@ -416,10 +816,10 @@ export data Op(..) : Type where
   IPop : Reg -> Op
   -- | 空指令（保留给生成器的占位/调试）。
   INop : Op
-  -- | 跳转表条目：`.quad label`（native 固定 no-pie 链接，绝对地址可直接用）。
+  -- | 跳转表条目：`.quad label`。
   IQuadLabel : LocalLabel -> Op
-  -- | `jmp qword ptr [operand]`（跳转表）。
-  IJmpMem : Operand -> Op
+  -- | `jmp qword ptr [mem]`（跳转表）。
+  IJmpMem : Operand OpKindMem -> Op
   -- | `.p2align n`。
   IAlign : Int -> Op
   -- | 源码位置标记（调试行表用）：`ILoc 文件 行 列`。不产机器码，只由渲染器翻译成
@@ -447,75 +847,153 @@ nativeCalleeSavedRegs = [Rbx, R12, R13, R14, R15]
 
 -- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep`）。
 export instrWrittenRegs : Instr -> List Reg
+instrWrittenRegs (IOp op) = opWrittenRegs op
 instrWrittenRegs (ICall _) = nativeCallerSavedRegs
 instrWrittenRegs (ICallReg _) = nativeCallerSavedRegs
-instrWrittenRegs (IOp op) = opWrittenRegs op
 
--- | 普通指令写到的通用寄存器。
-opWrittenRegs : Op -> List Reg
+-- | 普通指令写到的通用寄存器（穷尽匹配 `Op`：新增构造子必须显式归类）。
+export opWrittenRegs : Op -> List Reg
 opWrittenRegs (IMov (OpReg d) _) = [d]
+opWrittenRegs (IMovMem _ _) = []
 opWrittenRegs (IMov32 d _) = [d]
+opWrittenRegs (IMov32Mem _ _) = []
+opWrittenRegs (ICmp32 _ _) = []
+opWrittenRegs (IMovByteOp _ _) = []
+opWrittenRegs (IMovByteRegOp _ _) = []
 opWrittenRegs (IMovzx d _) = [d]
 opWrittenRegs IMovzxAl = [Rax]
-opWrittenRegs (ILeaMem d _ _) = [d]
 opWrittenRegs (ILea d _) = [d]
+opWrittenRegs (ILeaMem d _ _) = [d]
 opWrittenRegs (ILeaScale@{ dst = d, .. }) = [d]
 opWrittenRegs (IBin _ _) = [Rax]
 opWrittenRegs (IBinReg _ d _) = [d]
 opWrittenRegs (IBinReg32 _ d _) = [d]
+opWrittenRegs (ICmp _ _) = []
+opWrittenRegs (ICmpMem _ _) = []
 opWrittenRegs (ICmov _ d _) = [d]
+opWrittenRegs (ITest _ _) = []
 opWrittenRegs (ISetcc _ d) = [d]
 opWrittenRegs (INeg d) = [d]
-opWrittenRegs (IPop d) = [d]
-opWrittenRegs (ITrunc32 d) = [d]
-opWrittenRegs (IXmmToReg d _) = [d]
-opWrittenRegs (IXmmToInt d _) = [d]
-opWrittenRegs ISyscall = nativeCallerSavedRegs
+opWrittenRegs ICqo = [Rdx]
+opWrittenRegs (IDiv _) = [Rax, Rdx]
+opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
 opWrittenRegs (IMulSigned _) = [Rax, Rdx]
 opWrittenRegs (IMulUnsigned _) = [Rax, Rdx]
 opWrittenRegs (IBsr d _) = [d]
-opWrittenRegs (IDiv _) = [Rax, Rdx]
-opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
-opWrittenRegs ICqo = [Rdx]
+opWrittenRegs (IBtsMem _ _) = []
 opWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
 opWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
-opWrittenRegs _ = []
+opWrittenRegs (ILabel _) = []
+opWrittenRegs (IJmp _) = []
+opWrittenRegs (IJmpReg _) = []
+opWrittenRegs (IJcc _ _) = []
+opWrittenRegs (IXmmLoad _ _) = []
+opWrittenRegs (IXmmStore _ _) = []
+opWrittenRegs (IXmmFromInt _ _) = []
+opWrittenRegs (IXmmToInt d _) = [d]
+opWrittenRegs (IXmmBin _ _ _) = []
+opWrittenRegs (IXmmUnop _ _) = []
+opWrittenRegs (IXmmCmp _ _) = []
+opWrittenRegs (IXmmCmpMask _ _ _) = []
+opWrittenRegs (IXmmCmpMaskMem _ _ _) = []
+opWrittenRegs (IXmmMaskBin _ _ _) = []
+opWrittenRegs (IXmmMov _ _) = []
+opWrittenRegs (IXmmBinMem _ _ _) = []
+opWrittenRegs (ITrunc32 d) = [d]
+opWrittenRegs (IXmmToReg d _) = [d]
+opWrittenRegs (IXmmFromReg _ _) = []
+opWrittenRegs IRet = []
+opWrittenRegs ISyscall = nativeCallerSavedRegs
+opWrittenRegs (IPush _) = []
+opWrittenRegs (IPop d) = [d]
+opWrittenRegs INop = []
+opWrittenRegs (IQuadLabel _) = []
+opWrittenRegs (IJmpMem _) = []
+opWrittenRegs (IAlign _) = []
+opWrittenRegs (ILoc _ _ _) = []
 
 -- | 指令里的操作数（内存基址、`rip` 目标都从这里取；含隐式操作数）。
-export instrOperands : Instr -> List Operand
+export instrOperands : Instr -> List AnyOperand
 instrOperands (IOp op) = opOperands op
-instrOperands _ = []
+instrOperands (ICall _) = []
+instrOperands (ICallReg _) = []
 
-opOperands : Op -> List Operand
-opOperands (IMov a b) = [a, b]
-opOperands (IMov32 _ op) = [op]
-opOperands (IMov32Mem op _) = [op]
-opOperands (ICmp32 op _) = [op]
-opOperands (IMovByteOp op _) = [op]
-opOperands (IMovByteRegOp op _) = [op]
-opOperands (IMovzx _ src) = [src]
-opOperands (IBin _ op) = [op]
-opOperands (IBinReg _ _ op) = [op]
-opOperands (IBinReg32 _ _ op) = [op]
-opOperands (ICmp a b) = [a, b]
-opOperands (ICmov _ _ src) = [src]
-opOperands (IJmpMem op) = [op]
-opOperands (IXmmLoad _ op) = [op]
-opOperands (IXmmStore op _) = [op]
-opOperands (IXmmBinMem _ _ src) = [src]
-opOperands (IXmmCmpMaskMem _ _ src) = [src]
-opOperands (IBsr _ src) = [OpReg src]
-opOperands (IBtsMem op idx) = [op, OpReg idx]
-opOperands _ = []
+-- | 普通指令里的操作数（穷尽匹配 `Op`：新增构造子必须显式归类）。
+export opOperands : Op -> List AnyOperand
+opOperands (IMov dst src) = [MkAnyOperand dst, MkAnyOperand src]
+opOperands (IMovMem dst src) = [MkAnyOperand dst, regImmAny src]
+opOperands (IMov32 _ op) = [MkAnyOperand op]
+opOperands (IMov32Mem op _) = [MkAnyOperand op]
+opOperands (ICmp32 op _) = [MkAnyOperand op]
+opOperands (IMovByteOp op _) = [MkAnyOperand op]
+opOperands (IMovByteRegOp op _) = [MkAnyOperand op]
+opOperands (IMovzx _ src) = [MkAnyOperand src]
+opOperands IMovzxAl = []
+opOperands (ILea _ _) = []
+opOperands (ILeaMem _ _ _) = []
+opOperands (ILeaScale@{ .. }) = []
+opOperands (IBin _ op) = [MkAnyOperand op]
+opOperands (IBinReg _ _ op) = [MkAnyOperand op]
+opOperands (IBinReg32 _ _ op) = [MkAnyOperand op]
+opOperands (ICmp dst src) = [MkAnyOperand dst, MkAnyOperand src]
+opOperands (ICmpMem dst src) = [MkAnyOperand dst, regImmAny src]
+opOperands (ICmov _ _ src) = [rmAny src]
+opOperands (ITest _ _) = []
+opOperands (ISetcc _ _) = []
+opOperands (INeg _) = []
+opOperands ICqo = []
+opOperands (IDiv _) = []
+opOperands (IDivUnsigned _) = []
+opOperands (IMulSigned _) = []
+opOperands (IMulUnsigned _) = []
+opOperands (IBsr _ src) = [MkAnyOperand (OpReg src)]
+opOperands (IBtsMem op idx) = [MkAnyOperand op, MkAnyOperand (OpReg idx)]
+opOperands IRepMovsb = []
+opOperands IRepeCmpsb = []
+opOperands (ILabel _) = []
+opOperands (IJmp _) = []
+opOperands (IJmpReg _) = []
+opOperands (IJcc _ _) = []
+opOperands (IXmmLoad _ op) = [MkAnyOperand op]
+opOperands (IXmmStore op _) = [MkAnyOperand op]
+opOperands (IXmmFromInt _ _) = []
+opOperands (IXmmToInt _ _) = []
+opOperands (IXmmBin _ _ _) = []
+opOperands (IXmmUnop _ _) = []
+opOperands (IXmmCmp _ _) = []
+opOperands (IXmmCmpMask _ _ _) = []
+opOperands (IXmmCmpMaskMem _ _ op) = [MkAnyOperand op]
+opOperands (IXmmMaskBin _ _ _) = []
+opOperands (IXmmMov _ _) = []
+opOperands (IXmmBinMem _ _ src) = [MkAnyOperand src]
+opOperands (ITrunc32 _) = []
+opOperands (IXmmToReg _ _) = []
+opOperands (IXmmFromReg _ _) = []
+opOperands IRet = []
+opOperands ISyscall = []
+opOperands (IPush _) = []
+opOperands (IPop _) = []
+opOperands INop = []
+opOperands (IQuadLabel _) = []
+opOperands (IJmpMem op) = [MkAnyOperand op]
+opOperands (IAlign _) = []
+opOperands (ILoc _ _ _) = []
 
 -- | 指令的操作数里出现的内存基址。
 export instrMemRefs : Instr -> List MemRef
-instrMemRefs i = concatMap operandMemRef (instrOperands i)
+instrMemRefs i = concatMap anyOperandMemRef (instrOperands i)
+
+export anyOperandMemRef : AnyOperand -> List MemRef
+anyOperandMemRef (MkAnyOperand op) = operandMemRef op
 
 -- | 操作数里的内存基址（没有则空）。
-operandMemRef : Operand -> List MemRef
+export operandMemRef : {k : OpKind} -> Operand k -> List MemRef
 operandMemRef (OpMem m) = [m]
-operandMemRef _ = []
+operandMemRef (OpReg _) = []
+operandMemRef (OpImm _) = []
+operandMemRef (OpMemX _ _ _) = []
+operandMemRef (OpMemS _ _ _) = []
+operandMemRef (OpRip _) = []
 
 -- ---------------------------------------------------------------
 -- 程序

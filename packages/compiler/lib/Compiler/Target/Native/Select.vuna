@@ -32,7 +32,7 @@ deriving (Enumerate)
 --   单独走 `floatNeqCmpAt`（NaN 参与时为 true）。
 export data FloatCmpKind(..) : Type where
   -- | 有序谓词：参数依次是 `ucomisd` 后的 `setcc`、成立掩码、取反掩码。
-  FloatOrderedCmp : String -> String -> String -> FloatCmpKind
+  FloatOrderedCmp : Cond -> CmpMaskOp -> CmpMaskOp -> FloatCmpKind
   -- | 无序 `!=`。
   FloatUnorderedNeq : FloatCmpKind
 
@@ -41,11 +41,11 @@ export record CmpDesc where
   -- | 谓词本身。
   cdPred : CmpPred
   -- | Int / Bool 的 `setcc`（同时用于运行时 `intCompare`）。
-  cdSetcc : String
+  cdSetcc : Cond
   -- | Int / Bool 运行时函数名后缀（`eq_int` 等）。
   cdRuntimeName : String
   -- | 条件取反后的 `jcc`（`branchInverse`）。
-  cdInverseJcc : String
+  cdInverseJcc : Cond
   -- | 浮点谓词语义。
   cdFloat : FloatCmpKind
   -- | 浮点运行时函数名后缀（`float_eq` 等）。
@@ -54,17 +54,17 @@ export record CmpDesc where
 -- | 单一来源的比较表：谓词 → 条件码 / 运行时名 / 反向跳转 / 浮点语义。
 export cmpDescOfPred : CmpPred -> CmpDesc
 cmpDescOfPred CmpEq =
-  CmpDesc CmpEq "sete" "eq_int" "jne" (FloatOrderedCmp "sete" "cmpeqsd" "cmpneqsd") "float_eq"
+  CmpDesc CmpEq CondE "eq_int" CondNe (FloatOrderedCmp CondE CmpMaskEq CmpMaskNeq) "float_eq"
 cmpDescOfPred CmpNeq =
-  CmpDesc CmpNeq "setne" "neq_int" "je" FloatUnorderedNeq "float_neq"
+  CmpDesc CmpNeq CondNe "neq_int" CondE FloatUnorderedNeq "float_neq"
 cmpDescOfPred CmpLt =
-  CmpDesc CmpLt "setl" "lt_int" "jge" (FloatOrderedCmp "setb" "cmpltsd" "cmpnltsd") "float_lt"
+  CmpDesc CmpLt CondL "lt_int" CondGe (FloatOrderedCmp CondB CmpMaskLt CmpMaskNlt) "float_lt"
 cmpDescOfPred CmpLe =
-  CmpDesc CmpLe "setle" "le_int" "jg" (FloatOrderedCmp "setbe" "cmplesd" "cmpnlesd") "float_le"
+  CmpDesc CmpLe CondLe "le_int" CondG (FloatOrderedCmp CondBe CmpMaskLe CmpMaskNle) "float_le"
 cmpDescOfPred CmpGt =
-  CmpDesc CmpGt "setg" "gt_int" "jle" (FloatOrderedCmp "seta" "cmpgtsd" "cmpngtsd") "float_gt"
+  CmpDesc CmpGt CondG "gt_int" CondLe (FloatOrderedCmp CondA CmpMaskGt CmpMaskNgt) "float_gt"
 cmpDescOfPred CmpGe =
-  CmpDesc CmpGe "setge" "ge_int" "jl" (FloatOrderedCmp "setae" "cmpgesd" "cmpngesd") "float_ge"
+  CmpDesc CmpGe CondGe "ge_int" CondL (FloatOrderedCmp CondAe CmpMaskGe CmpMaskNge) "float_ge"
 
 -- | 完整比较表（6 项，按 [CmpPred] 声明序）。
 export cmpDescs : List CmpDesc
@@ -112,7 +112,7 @@ builtinFloatCmpPred "bi_ge_float" = Just CmpGe
 builtinFloatCmpPred _ = Nothing
 
 -- | 浮点掩码的「条件成立」`cmp…sd`。
-export floatMaskOpOfName : String -> Maybe String
+export floatMaskOpOfName : String -> Maybe CmpMaskOp
 floatMaskOpOfName name =
   case builtinFloatCmpPred name of
     Nothing => Nothing
@@ -122,7 +122,7 @@ floatMaskOpOfName name =
         FloatUnorderedNeq => Nothing
 
 -- | 浮点掩码的「条件不成立」`cmpn…sd`。
-export floatFalseMaskOpOfName : String -> Maybe String
+export floatFalseMaskOpOfName : String -> Maybe CmpMaskOp
 floatFalseMaskOpOfName name =
   case builtinFloatCmpPred name of
     Nothing => Nothing
@@ -134,11 +134,11 @@ floatFalseMaskOpOfName name =
 -- | 一个可内联的标量叶子。
 export data ScalarOp(..) : Type where
   -- | 整数算术二元指令（`add` / `sub` / `imul`）。
-  ScalarWrap : String -> ScalarOp
+  ScalarWrap : AluOp -> ScalarOp
   -- | 位运算二元指令（`and` / `or` / `xor`）。
-  ScalarBitOp : String -> ScalarOp
+  ScalarBitOp : AluOp -> ScalarOp
   -- | 比较：`cmp` + `setcc` + `movzx`，结果 0/1。
-  ScalarCmp : String -> ScalarOp
+  ScalarCmp : Cond -> ScalarOp
   -- | `xor -1`（`bitNot`）。
   ScalarBitNot : ScalarOp
   -- | Nat 饱和加法。
@@ -158,17 +158,16 @@ export data ScalarOp(..) : Type where
   -- | 结构记录动态字段读：`a` = 记录对象、`b` = 运行时字段偏移（按 8 字节槽装载）。
   ScalarStructGetAt : ScalarOp
 
--- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）。
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）：按 `IrRtSym` 穷尽匹配，
 --   没有标量计划的符号显式 `Nothing`（回退到运行时调用）。
 export scalarPlanOf : IrRtSym -> Maybe (ScalarOp, String)
-scalarPlanOf (RtC RtAdd) = Just (ScalarWrap "add", nativeRtLabel "add")
-scalarPlanOf (RtC RtSub) = Just (ScalarWrap "sub", nativeRtLabel "sub")
-scalarPlanOf (RtC RtMul) = Just (ScalarWrap "imul", nativeRtLabel "mul")
+scalarPlanOf (RtC RtAdd) = Just (ScalarWrap AluAdd, nativeRtLabel "add")
+scalarPlanOf (RtC RtSub) = Just (ScalarWrap AluSub, nativeRtLabel "sub")
+scalarPlanOf (RtC RtMul) = Just (ScalarWrap AluImul, nativeRtLabel "mul")
 scalarPlanOf (RtC RtDiv) = Nothing
-scalarPlanOf (RtC RtBitAnd) = Just (ScalarBitOp "and", nativeRtLabel "bit_and")
-scalarPlanOf (RtC RtBitOr) = Just (ScalarBitOp "or", nativeRtLabel "bit_or")
-scalarPlanOf (RtC RtBitXor) = Just (ScalarBitOp "xor", nativeRtLabel "bit_xor")
+scalarPlanOf (RtC RtBitAnd) = Just (ScalarBitOp AluAnd, nativeRtLabel "bit_and")
+scalarPlanOf (RtC RtBitOr) = Just (ScalarBitOp AluOr, nativeRtLabel "bit_or")
+scalarPlanOf (RtC RtBitXor) = Just (ScalarBitOp AluXor, nativeRtLabel "bit_xor")
 scalarPlanOf (RtC RtBitNot) = Just (ScalarBitNot, nativeRtLabel "bit_not")
 scalarPlanOf (RtC RtBitShl) = Nothing
 scalarPlanOf (RtC RtBitShr) = Nothing
@@ -348,28 +347,28 @@ scalarInstrs (ScalarBitOp op) a b = (a, [(IOp (IBinReg op a (OpReg b)))])
 --   `cmp` 之前发，否则会冲掉比较结果）。清零放在操作数装载之前，`mov scratch, imm;
 --   cmp …` 仍能保持相邻，立即数折叠照常生效。
 scalarInstrs (ScalarCmp cond) a b = (Rax, [(IOp (ICmp (OpReg a) (OpReg b))), (IOp (ISetcc cond Rax))])
-scalarInstrs ScalarBitNot a _ = (a, [(IOp (IBinReg "xor" a (OpImm (0 - 1))))])
+scalarInstrs ScalarBitNot a _ = (a, [(IOp (IBinReg AluXor a (OpImm (0 - 1))))])
 scalarInstrs ScalarNatAdd a b =
   (a,
     [
-      (IOp (IBinReg "add" a (OpReg b))),
+      (IOp (IBinReg AluAdd a (OpReg b))),
       (IOp (IMov (OpReg b) (OpRip ".Lnat_max"))),
       (IOp (ITest a a)),
-      (IOp (ICmov "cmovs" a (OpReg b)))
+      (IOp (ICmov CondS a (RmReg b)))
     ])
 -- | 饱和乘法：两个操作数非负，`imul` 的 OF 恰好表示乘积超过 `Int.maxInt`。
 scalarInstrs ScalarNatMul a b =
   (a,
     [
-      (IOp (IBinReg "imul" a (OpReg b))),
-      (IOp (ICmov "cmovno" b (OpReg a))),
+      (IOp (IBinReg AluImul a (OpReg b))),
+      (IOp (ICmov CondNo b (RmReg a))),
       (IOp (IMov (OpReg a) (OpRip ".Lnat_max"))),
-      (IOp (ICmov "cmovno" a (OpReg b)))
+      (IOp (ICmov CondNo a (RmReg b)))
     ])
 scalarInstrs ScalarNatSub a b =
-  (a, [(IOp (IBinReg "sub" a (OpReg b))), (IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmov "cmovl" a (OpReg b)))])
+  (a, [(IOp (IBinReg AluSub a (OpReg b))), (IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmov CondL a (RmReg b)))])
 scalarInstrs ScalarNatFromInt a b =
-  (a, [(IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmp (OpReg a) (OpReg b))), (IOp (ICmov "cmovl" a (OpReg b)))])
+  (a, [(IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmp (OpReg a) (OpReg b))), (IOp (ICmov CondL a (RmReg b)))])
 scalarInstrs ScalarNatToInt a _ = (a, [])
 scalarInstrs (ScalarConst n) a _ = (a, [(IOp (IMov (OpReg a) (OpImm n)))])
 -- | 数组布局 `[len][elem0]…`：`a` = 数组、`b` = 下标。上界从长度头读，越界仍走
@@ -378,15 +377,15 @@ scalarInstrs ScalarArrayGet a b =
   (a,
     [
       (IOp (ICmp (OpReg b) (OpImm 0))),
-      (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
+      (IOp (IJcc CondL (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
       (IOp (ICmp (OpReg b) (OpMem (ptrRefZero a)))),
-      (IOp (IJcc "jge" (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
+      (IOp (IJcc CondGe (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
       (IOp (ILeaMem a a 8)),
-      (IOp (IMov (OpReg a) (OpMemS a b 8)))
+      (IOp (IMov (OpReg a) (OpMemS a b Scale8)))
     ])
 -- | 结构记录对象：字段从 `[obj+0]` 起连续排列，偏移由证据参数给出。
 scalarInstrs ScalarStructGetAt a b =
-  (a, [(IOp (IMov (OpReg a) (OpMemS a b 8)))])
+  (a, [(IOp (IMov (OpReg a) (OpMemS a b Scale8)))])
 
 -- ---------------------------------------------------------------
 -- 除以编译期常量
@@ -487,7 +486,7 @@ pow2Shift fuel d k =
     Nothing
 
 -- | 标量比较的反向跳转条件（`IrIf` 的条件直接发 `cmp` + `jcc`，不再物化 0/1）。
-export branchInverse : String -> Maybe String
+export branchInverse : String -> Maybe Cond
 branchInverse name =
   case builtinIntCmpPred name of
     Nothing => Nothing
@@ -498,37 +497,37 @@ branchInverse name =
 -- ---------------------------------------------------------------
 -- | 有序比较的 0/1 物化：`ucomisd xmm<a>, xmm<b>` 之后先看 PF（NaN ⇒ 一律 false）。
 --   与 `Native.Runtime` 的 `float_*` 模板共用同一份序列（Runtime 从这里取）。
-export floatOrderedCmpAt : Int -> Int -> String -> List Instr
+export floatOrderedCmpAt : Xmm -> Xmm -> Cond -> List Instr
 floatOrderedCmpAt a b cc =
   [
     (IOp (IXmmCmp a b)),
-    (IOp (ISetcc "setnp" Rax)),
+    (IOp (ISetcc CondNp Rax)),
     (IOp IMovzxAl),
     (IOp (ISetcc cc Rdx)),
-    (IOp (IBinReg "and" Rdx (OpImm 1))),
-    (IOp (IBinReg "and" Rax (OpReg Rdx)))
+    (IOp (IBinReg AluAnd Rdx (OpImm 1))),
+    (IOp (IBinReg AluAnd Rax (OpReg Rdx)))
   ]
 
-export floatOrderedCmp : String -> List Instr
-floatOrderedCmp cc = floatOrderedCmpAt 0 1 cc
+export floatOrderedCmp : Cond -> List Instr
+floatOrderedCmp cc = floatOrderedCmpAt Xmm0 Xmm1 cc
 
 -- | `!=`：NaN 参与时结果为 true（IEEE-754 无序比较）。
-export floatNeqCmpAt : Int -> Int -> List Instr
+export floatNeqCmpAt : Xmm -> Xmm -> List Instr
 floatNeqCmpAt a b =
   [
     (IOp (IXmmCmp a b)),
-    (IOp (ISetcc "setne" Rax)),
+    (IOp (ISetcc CondNe Rax)),
     (IOp IMovzxAl),
-    (IOp (ISetcc "setp" Rdx)),
-    (IOp (IBinReg "and" Rdx (OpImm 1))),
-    (IOp (IBinReg "or" Rax (OpReg Rdx)))
+    (IOp (ISetcc CondP Rdx)),
+    (IOp (IBinReg AluAnd Rdx (OpImm 1))),
+    (IOp (IBinReg AluOr Rax (OpReg Rdx)))
   ]
 
 export floatNeqCmp : List Instr
-floatNeqCmp = floatNeqCmpAt 0 1
+floatNeqCmp = floatNeqCmpAt Xmm0 Xmm1
 
 -- | 谓词的浮点 0/1 物化序列（操作数已装在两个 xmm 寄存器）。
-export floatCmpInstrsAtPred : Int -> Int -> CmpPred -> List Instr
+export floatCmpInstrsAtPred : Xmm -> Xmm -> CmpPred -> List Instr
 floatCmpInstrsAtPred a b pred =
   case (cmpDescOfPred pred).cdFloat of
     FloatOrderedCmp cc _ _ => floatOrderedCmpAt a b cc
@@ -536,17 +535,17 @@ floatCmpInstrsAtPred a b pred =
 
 -- | 谓词的浮点 0/1 物化序列（默认操作数在 `xmm0` / `xmm1`）。
 export floatCmpInstrsOfPred : CmpPred -> List Instr
-floatCmpInstrsOfPred pred = floatCmpInstrsAtPred 0 1 pred
+floatCmpInstrsOfPred pred = floatCmpInstrsAtPred Xmm0 Xmm1 pred
 
 -- | IR 的浮点比较符号 → 0/1 物化序列（操作数已装在两个 xmm 寄存器）。
-export floatCompareInstrsAt : Int -> Int -> String -> Maybe (List Instr)
+export floatCompareInstrsAt : Xmm -> Xmm -> String -> Maybe (List Instr)
 floatCompareInstrsAt a b sym =
   case builtinFloatCmpPred sym of
     Nothing => Nothing
     Just pred => Just (floatCmpInstrsAtPred a b pred)
 
 export floatCompareInstrs : String -> Maybe (List Instr)
-floatCompareInstrs sym = floatCompareInstrsAt 0 1 sym
+floatCompareInstrs sym = floatCompareInstrsAt Xmm0 Xmm1 sym
 
 -- ---------------------------------------------------------------
 -- 窥孔：只做局部、可证明安全的合并
@@ -565,7 +564,7 @@ peepholeGo (i :: rest) acc =
   case rest of
     next :: more =>
       case i of
-        (IOp (IMov dst (OpReg Rax))) =>
+        (IOp (IMovMem dst (RegImmReg Rax))) =>
           case frameSlotOffOf dst of
             Just s1 =>
               case next of
@@ -674,13 +673,15 @@ scratchKilled _ = False
 --   时调用）。
 replaceReadReg : Reg -> Reg -> Instr -> Instr
 replaceReadReg d s ((IOp (ITest a b))) = (IOp (ITest (substReadReg d s a) (substReadReg d s b)))
-replaceReadReg d s ((IOp (ICmp a b))) = (IOp (ICmp (substOpRead d s a) (substOpRead d s b)))
+replaceReadReg d s ((IOp (ICmp dst src))) = (IOp (ICmp (substOpRead d s dst) (substOpRead d s src)))
+replaceReadReg d s ((IOp (ICmpMem dst src))) = (IOp (ICmpMem (substOpRead d s dst) (substRegImmRead d s src)))
 replaceReadReg d s ((IOp (IBin op src))) = (IOp (IBin op (substOpRead d s src)))
 replaceReadReg d s ((IOp (IBinReg op dst src))) = (IOp (IBinReg op dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (IBinReg32 op dst src))) = (IOp (IBinReg32 op dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (IMov dst src))) = (IOp (IMov (substOpRead d s dst) (substOpRead d s src)))
+replaceReadReg d s ((IOp (IMovMem dst src))) = (IOp (IMovMem (substOpRead d s dst) (substRegImmRead d s src)))
 replaceReadReg d s ((IOp (IMovzx dst src))) = (IOp (IMovzx dst (substOpRead d s src)))
-replaceReadReg d s ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (substRmRead d s src)))
 replaceReadReg d s ((IOp (ILeaMem dst base off))) = (IOp (ILeaMem dst (substReadReg d s base) off))
 replaceReadReg d s ((IOp (ILeaScale@{ dst, base, scale, off }))) = (IOp (ILeaScale@{ dst, base = (substReadReg d s base), scale, off }))
 replaceReadReg d s ((IOp (ITrunc32 x))) = (IOp (ITrunc32 (substReadReg d s x)))
@@ -719,13 +720,23 @@ substReadPtrBase d s base =
   else
     base
 
-substOpRead : Reg -> Reg -> Operand -> Operand
+substOpRead : {k : OpKind} -> Reg -> Reg -> Operand k -> Operand k
 substOpRead d s (OpReg x) = OpReg (substReadReg d s x)
+substOpRead d s (OpImm n) = OpImm n
 substOpRead d s (OpMem (PtrRef base off)) = OpMem (PtrRef (substReadPtrBase d s base) off)
+substOpRead d s (OpMem m) = OpMem m
 substOpRead d s (OpMemX base idx off) = OpMemX (substReadReg d s base) (substReadReg d s idx) off
 substOpRead d s (OpMemS base idx scale) =
   OpMemS (substReadReg d s base) (substReadReg d s idx) scale
-substOpRead d s op = op
+substOpRead d s (OpRip l) = OpRip l
+
+substRegImmRead : Reg -> Reg -> RegImm -> RegImm
+substRegImmRead d s (RegImmReg x) = RegImmReg (substReadReg d s x)
+substRegImmRead _ _ (RegImmImm n) = RegImmImm n
+
+substRmRead : Reg -> Reg -> RmOperand -> RmOperand
+substRmRead d s (RmReg x) = RmReg (substReadReg d s x)
+substRmRead d s (RmMem m) = RmMem (substOpRead d s m)
 
 substReadReg : Reg -> Reg -> Reg -> Reg
 substReadReg d s x = if sameReg d x then s else x
@@ -755,35 +766,18 @@ dropRedundantTests targets (i :: rest) =
     _ => i :: dropRedundantTests targets rest
 
 -- | `test r, r` 之后的 jcc 能否直接复用上一条指令的标志位。
-flagReuseSafe : String -> Instr -> Reg -> Bool
-flagReuseSafe cc i r = setsFlagsFor r i && ((isLogicOp i && signedJcc cc) || zfSfJcc cc)
+flagReuseSafe : Cond -> Instr -> Reg -> Bool
+flagReuseSafe cc i r = setsFlagsFor r i && ((isLogicOp i && condUsesSignedFlags cc) || condUsesZfSf cc)
 
 isLogicOp : Instr -> Bool
-isLogicOp ((IOp (IBinReg op _ _))) = op == "and" || op == "or" || op == "xor"
-isLogicOp ((IOp (IBin op _))) = op == "and" || op == "or" || op == "xor"
+isLogicOp ((IOp (IBinReg op _ _))) = aluOpIsLogic op
+isLogicOp ((IOp (IBin op _))) = aluOpIsLogic op
 isLogicOp _ = False
 
-zfSfJcc : String -> Bool
-zfSfJcc cc = cc == "je" || cc == "jne" || cc == "jz" || cc == "jnz" || cc == "js" || cc == "jns"
-
-signedJcc : String -> Bool
-signedJcc cc =
-  cc
-    == "je"
-    || cc
-    == "jne"
-    || cc
-    == "jz"
-    || cc
-    == "jnz" || cc == "jg" || cc == "jge" || cc == "jl" || cc == "jle" || cc == "js" || cc == "jns"
-
 setsFlagsFor : Reg -> Instr -> Bool
-setsFlagsFor r ((IOp (IBinReg op dst _))) = sameReg r dst && flagOp op
-setsFlagsFor r ((IOp (IBin op _))) = sameReg r Rax && flagOp op
+setsFlagsFor r ((IOp (IBinReg op dst _))) = sameReg r dst && aluOpSetsZfSf op
+setsFlagsFor r ((IOp (IBin op _))) = sameReg r Rax && aluOpSetsZfSf op
 setsFlagsFor _ _ = False
-
-flagOp : String -> Bool
-flagOp op = op == "add" || op == "sub" || op == "and" || op == "or" || op == "xor"
 
 -- | 跳转表分派头的 `mov rax, r; cmp rax, k; ... jmp [base+rax*8]` 直接用 r 作
 --   cmp 操作数与索引，省掉一次搬运。r 只要不是 `lea` 会覆盖的 r11 / 栈指针就行
@@ -791,12 +785,12 @@ flagOp op = op == "add" || op == "sub" || op == "and" || op == "or" || op == "xo
 --   标签进入，生成器保证块入口不读 `rax`（跨块的值一律走帧槽），所以丢掉这条 `mov`
 --   不需要再做活跃性检查。
 switchCopy : List Instr -> List Instr
-switchCopy (((IOp (IMov (OpReg Rax) (OpReg r)))) :: ((IOp (ICmp (OpReg Rax) (OpImm k)))) :: jcc :: lea :: ((IOp (IJmpMem (OpMemS base Rax 8)))) :: rest) =
+switchCopy (((IOp (IMov (OpReg Rax) (OpReg r)))) :: ((IOp (ICmp (OpReg Rax) (OpImm k)))) :: jcc :: lea :: ((IOp (IJmpMem (OpMemS base Rax Scale8)))) :: rest) =
   if switchIndexOk r then
-    (IOp (ICmp (OpReg r) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base r 8))) :: switchCopy rest
+    (IOp (ICmp (OpReg r) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base r Scale8))) :: switchCopy rest
   else
     (IOp (IMov (OpReg Rax) (OpReg r)))
-      :: (IOp (ICmp (OpReg Rax) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base Rax 8))) :: switchCopy rest
+      :: (IOp (ICmp (OpReg Rax) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base Rax Scale8))) :: switchCopy rest
 switchCopy (i :: rest) = i :: switchCopy rest
 switchCopy [] = []
 
@@ -820,15 +814,17 @@ cleanupOnce : List Instr -> List Instr
 cleanupOnce instrs = List.reverse (cleanupOnceGo instrs [])
 
 -- | 低 32 位结果只依赖两个操作数低 32 位的整运算。
-low32Op : String -> Bool
-low32Op op =
-  op == "add" || op == "sub" || op == "imul" || op == "and" || op == "or" || op == "xor"
+low32Op : AluOp -> Bool
+low32Op op = aluOpLow32 op
 
 -- | 32 位指令能原样消费的操作数：寄存器低 32 位，或符号扩展 32 位立即数。
-low32Operand : Operand -> Bool
+low32Operand : {k : OpKind} -> Operand k -> Bool
 low32Operand (OpReg _) = True
 low32Operand (OpImm n) = n >= -2147483648 && n <= 2147483647
-low32Operand _ = False
+low32Operand (OpMem _) = False
+low32Operand (OpMemX _ _ _) = False
+low32Operand (OpMemS _ _ _) = False
+low32Operand (OpRip _) = False
 
 -- | 尾递归 accumulator 实现（acc 为逆序结果）：大函数的指令表很长，逐项非尾递归
 --   会把自举编译器的自带栈打穿。
@@ -840,14 +836,14 @@ cleanupOnceGo (i :: rest) acc =
       case (i, next) of
         -- 常量乘加 → `lea`：`mov d, s; imul d, k` 合成 `lea d, [s + s*(k-1)]`，
         -- 紧跟的 `add d, c` 再并进位移。只对 2/3/5/9 倍（scale 1/2/4/8）动手。
-        ((IOp (IMov (OpReg d) (OpReg s))), (IOp (IBinReg "imul" dst (OpImm k)))) =>
+        ((IOp (IMov (OpReg d) (OpReg s))), (IOp (IBinReg AluImul dst (OpImm k)))) =>
           if not (sameReg d dst) then
             cleanupOnceGo rest (i :: acc)
           else
             case leaScaleOf k of
               Just scale =>
                 case more of
-                  ((IOp (IBinReg "add" dst (OpImm c)))) :: tail =>
+                  ((IOp (IBinReg AluAdd dst (OpImm c)))) :: tail =>
                     if sameReg dst d && immFits32 c then
                       cleanupOnceGo tail ((IOp (ILeaScale@{ dst = d, base = s, scale, off = c })) :: acc)
                     else
@@ -862,7 +858,7 @@ cleanupOnceGo (i :: rest) acc =
             cleanupOnceGo more ((IOp (IBinReg32 op dst src)) :: acc)
           else
             cleanupOnceGo rest (i :: acc)
-        ((IOp (IBinReg "imul" dst (OpImm k))), (IOp (IBinReg "add" dst2 (OpImm c)))) =>
+        ((IOp (IBinReg AluImul dst (OpImm k))), (IOp (IBinReg AluAdd dst2 (OpImm c)))) =>
           case leaScaleOf k of
             Just scale =>
               if sameReg dst dst2 && immFits32 c then
@@ -870,13 +866,13 @@ cleanupOnceGo (i :: rest) acc =
               else
                 cleanupOnceGo rest (i :: acc)
             Nothing => cleanupOnceGo rest (i :: acc)
-        ((IOp (IBinReg "imul" d (OpImm k))), _) =>
+        ((IOp (IBinReg AluImul d (OpImm k))), _) =>
           case leaScaleOf k of
             Just scale => cleanupOnceGo rest ((IOp (ILeaScale@{ dst = d, base = d, scale, off = 0 })) :: acc)
             Nothing => cleanupOnceGo rest (i :: acc)
         -- `and dst, 0xFFFF_FFFF`：`and r64, imm32` 编码不了 4G-1，改用一次 32 位写
         -- （`mov dst32, dst32`）——写低 32 位并零扩展，等价且更短。
-        ((IOp (IMov (OpReg m) (OpImm mask))), (IOp (IBinReg "and" dst (OpReg src)))) =>
+        ((IOp (IMov (OpReg m) (OpImm mask))), (IOp (IBinReg AluAnd dst (OpReg src)))) =>
           if sameReg src m && not (sameReg dst m) && mask == 4294967295 then
             cleanupOnceGo more ((IOp (ITrunc32 dst)) :: acc)
           else
@@ -923,7 +919,7 @@ raxSafeAfter (((IOp (IJcc _ _))) :: rest) =
     [] => False
 raxSafeAfter (i :: rest) =
   case i of
-    (IOp (IBinReg "xor" Rax (OpReg Rax))) => True
+    (IOp (IBinReg AluXor Rax (OpReg Rax))) => True
     _ =>
       if instrReadsReg Rax i then
         False
@@ -935,7 +931,7 @@ raxSafeAfter (i :: rest) =
         raxSafeAfter rest
 
 isSelfXor : Instr -> Bool
-isSelfXor ((IOp (IBinReg "xor" Rax (OpReg Rax)))) = True
+isSelfXor ((IOp (IBinReg AluXor Rax (OpReg Rax)))) = True
 isSelfXor _ = False
 
 isCalleeSaved : Reg -> Bool
@@ -991,11 +987,11 @@ immFits32 : Int -> Bool
 immFits32 n = n >= 0 - 2147483648 && n <= 2147483647
 
 -- | `imul d, k` 能折成 `lea` 的倍数：k = scale + 1，scale ∈ {1,2,4,8}。
-leaScaleOf : Int -> Maybe Int
-leaScaleOf 2 = Just 1
-leaScaleOf 3 = Just 2
-leaScaleOf 5 = Just 4
-leaScaleOf 9 = Just 8
+leaScaleOf : Int -> Maybe Scale
+leaScaleOf 2 = Just Scale1
+leaScaleOf 3 = Just Scale2
+leaScaleOf 5 = Just Scale4
+leaScaleOf 9 = Just Scale8
 leaScaleOf _ = Nothing
 
 -- | scratch 在后续直线上是否在「先读」之前先被重写。块边界视为自由：`rax` / `r10` /
@@ -1021,13 +1017,21 @@ isBlockBoundary ((IOp (IJcc _ _))) = True
 isBlockBoundary (IOp IRet) = True
 isBlockBoundary _ = False
 
-operandReadsReg : Reg -> Operand -> Bool
+operandReadsReg : {k : OpKind} -> Reg -> Operand k -> Bool
 operandReadsReg r (OpReg x) = sameReg r x
 operandReadsReg r (OpMem m) = memRefReadsReg r m
 operandReadsReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
 operandReadsReg r (OpMemS base idx _) = sameReg r base || sameReg r idx
 operandReadsReg _ (OpImm _) = False
 operandReadsReg _ (OpRip _) = False
+
+regImmReadsReg : Reg -> RegImm -> Bool
+regImmReadsReg r (RegImmReg x) = sameReg r x
+regImmReadsReg _ (RegImmImm _) = False
+
+rmOperandReadsReg : Reg -> RmOperand -> Bool
+rmOperandReadsReg r (RmReg x) = sameReg r x
+rmOperandReadsReg r (RmMem m) = operandReadsReg r m
 
 memRefReadsReg : Reg -> MemRef -> Bool
 memRefReadsReg r (PtrRef base _) = sameReg r (ptrBaseReg base)
@@ -1037,6 +1041,7 @@ memRefReadsReg _ _ = False
 --   `cqo` 的 rax、`rep` 的 rcx/rsi/rdi 等）。
 export instrReadsReg : Reg -> Instr -> Bool
 instrReadsReg r ((IOp (IMov _ src))) = operandReadsReg r src
+instrReadsReg r ((IOp (IMovMem _ src))) = regImmReadsReg r src
 instrReadsReg r ((IOp (IMov32 _ src))) = operandReadsReg r src
 instrReadsReg r ((IOp (IMov32Mem op src))) = operandReadsReg r op || sameReg r src
 instrReadsReg r ((IOp (ICmp32 op _))) = operandReadsReg r op
@@ -1050,7 +1055,8 @@ instrReadsReg r ((IOp (IBin _ src))) = sameReg r Rax || operandReadsReg r src
 instrReadsReg r ((IOp (IBinReg _ dst src))) = sameReg r dst || operandReadsReg r src
 instrReadsReg r ((IOp (IBinReg32 _ dst src))) = sameReg r dst || operandReadsReg r src
 instrReadsReg r ((IOp (ICmp a b))) = operandReadsReg r a || operandReadsReg r b
-instrReadsReg r ((IOp (ICmov _ dst src))) = sameReg r dst || operandReadsReg r src
+instrReadsReg r ((IOp (ICmpMem op src))) = operandReadsReg r op || regImmReadsReg r src
+instrReadsReg r ((IOp (ICmov _ dst src))) = sameReg r dst || rmOperandReadsReg r src
 instrReadsReg r ((IOp (ITest a b))) = sameReg r a || sameReg r b
 instrReadsReg r ((IOp (INeg x))) = sameReg r x
 instrReadsReg r (IOp ICqo) = sameReg r Rax
@@ -1079,6 +1085,8 @@ instrReadsReg _ _ = False
 --   `rep` 的 rcx/rsi/rdi、`movq` 到 GP 等）。
 export instrWritesReg : Reg -> Instr -> Bool
 instrWritesReg r ((IOp (IMov (OpReg dst) _))) = sameReg r dst
+instrWritesReg _ ((IOp (IMovMem _ _))) = False
+instrWritesReg _ ((IOp (ICmpMem _ _))) = False
 instrWritesReg r ((IOp (IMov32 dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ILea dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ILeaMem dst _ _))) = sameReg r dst

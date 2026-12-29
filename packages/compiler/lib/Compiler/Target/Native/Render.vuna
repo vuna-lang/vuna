@@ -75,39 +75,70 @@ memRefText RetAddrRef = memText Rbp 8
 memRefText (ArgRef slot) = memText Rbp (nativeStackArgSlotOff slot)
 memRefText (PtrRef base off) = memText (ptrBaseReg base) off
 
-renderOperand : Operand -> String
+renderOperand : {k : OpKind} -> Operand k -> String
 renderOperand (OpReg r) = regText r
 renderOperand (OpImm n) = strFromInt n
 renderOperand (OpMem m) = memRefText m
 renderOperand (OpMemX base idx off) = memXText base idx off
-renderOperand (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt scale}]"
+renderOperand (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt (scaleValue scale)}]"
 renderOperand (OpRip label) = "[rip + ${label}]"
 
-isMemOperand : Operand -> Bool
-isMemOperand (OpMem _) = True
-isMemOperand (OpMemX _ _ _) = True
-isMemOperand (OpMemS _ _ _) = True
-isMemOperand _ = False
+renderRegImm : RegImm -> String
+renderRegImm (RegImmReg r) = regText r
+renderRegImm (RegImmImm n) = strFromInt n
 
-renderMov : Operand -> Operand -> String
-renderMov dst src =
-  if isMemOperand dst then
-    "mov qword ptr ${renderOperand dst}, ${renderOperand src}"
+renderRm : RmOperand -> String
+renderRm (RmReg r) = regText r
+renderRm (RmMem m) = renderOperand m
+
+-- | 内存目标是否带 `qword ptr` 前缀（`[rip + label]` 沿用历史写法不带前缀）。
+memHasSize : Operand OpKindMem -> Bool
+memHasSize (OpMem _) = True
+memHasSize (OpMemX _ _ _) = True
+memHasSize (OpMemS _ _ _) = True
+memHasSize (OpRip _) = False
+
+renderMovMem : Operand OpKindMem -> RegImm -> String
+renderMovMem dst src =
+  if memHasSize dst then
+    "mov qword ptr ${renderOperand dst}, ${renderRegImm src}"
   else
-    "mov ${renderOperand dst}, ${renderOperand src}"
+    "mov ${renderOperand dst}, ${renderRegImm src}"
 
-isShiftOp : String -> Bool
-isShiftOp op = op == "shl" || op == "shr" || op == "sar"
-
-renderBinReg : String -> Reg -> Operand -> String
-renderBinReg op r (OpReg Rcx) =
-  if isShiftOp op then
-    "${op} ${regText r}, cl"
+renderCmpMem : Operand OpKindMem -> RegImm -> String
+renderCmpMem dst src =
+  if memHasSize dst then
+    "cmp qword ptr ${renderOperand dst}, ${renderRegImm src}"
   else
-    "${op} ${regText r}, ${renderOperand (OpReg Rcx)}"
-renderBinReg op r operand = "${op} ${regText r}, ${renderOperand operand}"
+    "cmp ${renderOperand dst}, ${renderRegImm src}"
 
-renderByteOp : Operand -> String
+renderBinReg : {k : OpKind} -> AluOp -> Reg -> Operand k -> String
+renderBinReg op r operand =
+  let
+    text = aluOpText op
+    plain = "${text} ${regText r}, ${renderOperand operand}"
+  in case operand of
+    OpReg Rcx =>
+      if aluOpIsShift op then
+        "${text} ${regText r}, cl"
+      else
+        plain
+    OpReg _ => plain
+    OpImm _ => plain
+    OpMem _ => plain
+    OpMemX _ _ _ => plain
+    OpMemS _ _ _ => plain
+    OpRip _ => plain
+
+renderOperand32 : {k : OpKind} -> Operand k -> String
+renderOperand32 (OpReg x) = reg32Text x
+renderOperand32 (OpImm n) = renderOperand (OpImm n)
+renderOperand32 (OpMem m) = renderOperand (OpMem m)
+renderOperand32 (OpMemX base idx off) = renderOperand (OpMemX base idx off)
+renderOperand32 (OpMemS base idx scale) = renderOperand (OpMemS base idx scale)
+renderOperand32 (OpRip label) = renderOperand (OpRip label)
+
+renderByteOp : Operand OpKindMem -> String
 renderByteOp op = "byte ptr ${renderOperand op}"
 
 renderInstr : Instr -> String
@@ -116,36 +147,28 @@ renderInstr (ICall l) = "call ${l}"
 renderInstr (ICallReg r) = "call ${regText r}"
 
 renderOp : Op -> String
-renderOp (IMov dst src) = renderMov dst src
+renderOp (IMov dst src) = "mov ${renderOperand dst}, ${renderOperand src}"
+renderOp (IMovMem dst src) = renderMovMem dst src
 renderOp (IMov32 r op) = "mov ${reg32Text r}, dword ptr ${renderOperand op}"
 renderOp (IMov32Mem op r) = "mov dword ptr ${renderOperand op}, ${reg32Text r}"
-renderOp (ICmp32 op imm) = "cmp dword ptr ${renderOperand op}, ${strFromInt imm}"
-renderOp (IMovByteOp op imm) = "mov ${renderByteOp op}, ${strFromInt imm}"
+renderOp (ICmp32 op imm) = "cmp dword ptr ${renderOperand op}, ${strFromInt (imm32Of imm)}"
+renderOp (IMovByteOp op imm) = "mov ${renderByteOp op}, ${strFromInt (imm8Of imm)}"
 renderOp (IMovByteRegOp op src) = "mov ${renderByteOp op}, ${reg8Text src}"
 renderOp (IMovzx dst src) = "movzx ${regText dst}, ${renderByteOp src}"
 renderOp IMovzxAl = "movzx rax, al"
 renderOp (ILea r label) = "lea ${regText r}, [rip + ${label}]"
 renderOp (ILeaMem dst base off) = "lea ${regText dst}, ${memText base off}"
 renderOp (ILeaScale@{ dst, base, scale, off }) =
-  "lea ${regText dst}, [${regText base}+${regText base}*${strFromInt scale}${dispText off}]"
-renderOp (IBin op operand) = "${op} rax, ${renderOperand operand}"
+  "lea ${regText dst}, [${regText base}+${regText base}*${strFromInt (scaleValue scale)}${dispText off}]"
+renderOp (IBin op operand) = "${aluOpText op} rax, ${renderOperand operand}"
 renderOp (IBinReg op r operand) = renderBinReg op r operand
 renderOp (IBinReg32 op r operand) =
-  let
-    d = reg32Text r
-    src =
-      case operand of
-        OpReg x => reg32Text x
-        _ => renderOperand operand
-  in "${op} ${d}, ${src}"
-renderOp (ICmp dst src) =
-  if isMemOperand dst then
-    "cmp qword ptr ${renderOperand dst}, ${renderOperand src}"
-  else
-    "cmp ${renderOperand dst}, ${renderOperand src}"
-renderOp (ICmov cond dst src) = "${cond} ${regText dst}, ${renderOperand src}"
+  "${aluOpText op} ${reg32Text r}, ${renderOperand32 operand}"
+renderOp (ICmp dst src) = "cmp ${renderOperand dst}, ${renderOperand src}"
+renderOp (ICmpMem dst src) = renderCmpMem dst src
+renderOp (ICmov cond dst src) = "cmov${condText cond} ${regText dst}, ${renderRm src}"
 renderOp (ITest a b) = "test ${regText a}, ${regText b}"
-renderOp (ISetcc cond r) = "${cond} ${reg8Text r}"
+renderOp (ISetcc cond r) = "set${condText cond} ${reg8Text r}"
 renderOp (INeg r) = "neg ${regText r}"
 renderOp ICqo = "cqo"
 renderOp (IDiv r) = "idiv ${regText r}"
@@ -163,21 +186,21 @@ renderOp (IJmpMem op) = "jmp qword ptr ${renderOperand op}"
 renderOp (IAlign n) = ".p2align ${strFromInt n}"
 renderOp (ILoc _ _ _) = ""
 renderOp (IJmpReg r) = "jmp ${regText r}"
-renderOp (IJcc cond l) = "${cond} ${labelString l}"
-renderOp (IXmmLoad n op) = "movsd xmm${strFromInt n}, qword ptr ${renderOperand op}"
-renderOp (IXmmStore op n) = "movsd qword ptr ${renderOperand op}, xmm${strFromInt n}"
-renderOp (IXmmFromInt n r) = "cvtsi2sd xmm${strFromInt n}, ${regText r}"
-renderOp (IXmmToInt r n) = "cvttsd2si ${regText r}, xmm${strFromInt n}"
-renderOp (IXmmBin op d s) = "${op}sd xmm${strFromInt d}, xmm${strFromInt s}"
-renderOp (IXmmBinMem op d src) = "${op}sd xmm${strFromInt d}, qword ptr ${renderOperand src}"
-renderOp (IXmmUnop op n) = "${op}sd xmm${strFromInt n}, xmm${strFromInt n}"
-renderOp (IXmmCmp a b) = "ucomisd xmm${strFromInt a}, xmm${strFromInt b}"
-renderOp (IXmmCmpMask op d s) = "${op} xmm${strFromInt d}, xmm${strFromInt s}"
-renderOp (IXmmCmpMaskMem op d src) = "${op} xmm${strFromInt d}, qword ptr ${renderOperand src}"
-renderOp (IXmmMaskBin op d s) = "${op} xmm${strFromInt d}, xmm${strFromInt s}"
-renderOp (IXmmMov d s) = "movapd xmm${strFromInt d}, xmm${strFromInt s}"
-renderOp (IXmmToReg r n) = "movq ${regText r}, xmm${strFromInt n}"
-renderOp (IXmmFromReg n r) = "movq xmm${strFromInt n}, ${regText r}"
+renderOp (IJcc cond l) = "j${condText cond} ${labelString l}"
+renderOp (IXmmLoad n op) = "movsd ${xmmText n}, qword ptr ${renderOperand op}"
+renderOp (IXmmStore op n) = "movsd qword ptr ${renderOperand op}, ${xmmText n}"
+renderOp (IXmmFromInt n r) = "cvtsi2sd ${xmmText n}, ${regText r}"
+renderOp (IXmmToInt r n) = "cvttsd2si ${regText r}, ${xmmText n}"
+renderOp (IXmmBin op d s) = "${floatBinText op}sd ${xmmText d}, ${xmmText s}"
+renderOp (IXmmBinMem op d src) = "${floatBinText op}sd ${xmmText d}, qword ptr ${renderOperand src}"
+renderOp (IXmmUnop op n) = "${floatUnopText op}sd ${xmmText n}, ${xmmText n}"
+renderOp (IXmmCmp a b) = "ucomisd ${xmmText a}, ${xmmText b}"
+renderOp (IXmmCmpMask op d s) = "${cmpMaskText op} ${xmmText d}, ${xmmText s}"
+renderOp (IXmmCmpMaskMem op d src) = "${cmpMaskText op} ${xmmText d}, qword ptr ${renderOperand src}"
+renderOp (IXmmMaskBin op d s) = "${maskBinText op} ${xmmText d}, ${xmmText s}"
+renderOp (IXmmMov d s) = "movapd ${xmmText d}, ${xmmText s}"
+renderOp (IXmmToReg r n) = "movq ${regText r}, ${xmmText n}"
+renderOp (IXmmFromReg n r) = "movq ${xmmText n}, ${regText r}"
 renderOp IRet = "ret"
 renderOp ISyscall = "syscall"
 renderOp (IPush r) = "push ${regText r}"
