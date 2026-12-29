@@ -70,6 +70,13 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   的 boxed record / variant / elem 查询集中定义，未知字段返回 `Nothing`，不回退到手写偏移；
   手写运行时模板 / 桥接固定偏移只能经带 `EscapeSite` 的 `escapeField` 逃逸口进入，逃逸站点在
   `TODO.md` 登记并由 `Verify` 覆盖帧界。
+- native 语义测试在 `packages/compiler/tests/Native/`：`RuntimeTable` / `CompareSemantics` 校验
+  共享比较表与整数 / 浮点比较序列的单源语义，`AllocPlan` 校验分配运行时标签、尺寸类空闲偏移、
+  慢路径尾跳与 `str_alloc` 分档 / 叶标记，`StackLayout` 校验帧与栈实参对齐、prologue / epilogue
+  保存恢复、`rt_stack_grow` 增长 / 上限与 `fiber_switch` 上下文切换结构。测试只作测试 oracle，
+  不进入生产或运行时；GC 相关断言为过渡项，随 #1716 / #1810 移除 GC 时同步清理。可信基边界：
+  不形式证明完整 x86-64、汇编器、链接器与内核语义，不覆盖全部指令集；运行时行为由这些结构契约
+  与自举链 / 零 GC 门禁共同保障。
 
 ## 效应 lowering
 
