@@ -1,0 +1,22 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Symbol as Symbol
+
+-- 分支汇合值种类不一致：then 写 KInt，else 写 KBool。
+bad : List Model.Instr
+bad =
+  Builder.withBlockScope (\scope0 =>
+    let
+      (thenL, scope1) = Builder.freshLabel scope0
+      (doneL, scope2) = Builder.freshLabel scope1
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rax Builder.KInt
+      p2 = Builder.cmpRegs p1 Model.Rax Model.Rdi Builder.isOk
+      p3 =
+        Builder.ifThenElse scope2 p2 Model.CondE thenL doneL
+          (\b => Builder.movImm b Model.Rax 1)
+          (\b => Builder.setcc b Model.CondE Model.Rax Builder.isOk)
+          Builder.isOk
+    in Builder.erase p3)

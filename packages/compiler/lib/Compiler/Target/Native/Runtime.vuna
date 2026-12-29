@@ -1042,7 +1042,22 @@ pow2CeilFn : NativeFunc
 pow2CeilFn =
   rtRawFunc
     "pow2_ceil"
-    [(IOp (IMov (OpReg Rax) (OpImm 64))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_loop"))), (IOp (ICmp (OpReg Rax) (OpReg Rdi))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_done"))), (IOp (IBinReg AluShl Rax (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_done"))), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_loop")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_pow2_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.movImm p0 Rax 64
+          p2 =
+            Builder.whileLoop scope0 p1 loopL doneL CondAe
+              (\c => Builder.cmpRegs c Rax Rdi Builder.isOk)
+              (\b => Builder.aluRegImm b AluShl Rax 1 Builder.isOk)
+              Builder.isOk
+              Builder.isOk
+              Builder.isOk
+          p3 = Builder.emitUnchecked p2 (IOp IRet)
+        in p3)))
 
 -- ---------------------------------------------------------------
 -- 效应原语（宿主层叶子 + 可变单元）

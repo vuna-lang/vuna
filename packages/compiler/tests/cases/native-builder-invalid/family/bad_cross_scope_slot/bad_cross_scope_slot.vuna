@@ -1,0 +1,18 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- 跨作用域引用槽：外层作用域的槽句柄在内层作用域内装载。
+bad : List Model.Instr
+bad =
+  Builder.withBlockScope (\outerScope =>
+    let
+      (outerSlot, outerScope1) = Builder.allocSlot outerScope
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.movImm p0 Model.Rax 1
+      p2 = Builder.storeScopedSlot outerScope1 p1 outerSlot (Model.RegImmReg Model.Rax) Builder.isOk
+      inner =
+        Builder.withBlockScope (\innerScope =>
+          Builder.loadScopedSlot innerScope p2 Model.Rcx outerSlot Builder.isOk)
+    in Builder.erase inner)

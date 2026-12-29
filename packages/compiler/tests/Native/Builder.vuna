@@ -49,6 +49,9 @@ checkIsTrue Builder.CheckFalse = False
 sameRendered : List Model.Instr -> List Model.Instr -> Bool
 sameRendered got want = renderWith got == renderWith want
 
+testLabel : String -> Symbol.LocalLabel
+testLabel s = Symbol.escapeLabel Symbol.EscapeTest s
+
 -- 状态类型级断言：显式写出结束状态，锁定转移公式。
 stateMovImm : Builder.Plan Builder.initialEnv (Builder.setReg Model.Rax Builder.KInt Builder.initialEnv) Unit
 stateMovImm = Builder.movImm Builder.beginPlan Model.Rax 7
@@ -245,10 +248,140 @@ case_native_builder_migration () =
     oldNatToInt = Abi.rtFunc "nat_to_int" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))]
     oldStrLength : Model.NativeFunc
     oldStrLength = Abi.rtFunc "str_length" 0 [Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))]
+    oldPow2 : Model.NativeFunc
+    oldPow2 =
+      Abi.rtRawFunc
+        "pow2_ceil"
+        [
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 64)),
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_pow2_loop")),
+          Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_pow2_done")),
+          Model.IOp (Model.IBinReg Model.AluShl Model.Rax (Model.OpImm 1)),
+          Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_pow2_loop")),
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_pow2_done")),
+          Model.IOp Model.IRet
+        ]
     _ = checkCase "bit-not-eq" (runtimeMatches "bit_not" oldBitNot) "migrated bit_not keeps identical rendered Instr"
     _ = checkCase "nat-to-int-eq" (runtimeMatches "nat_to_int" oldNatToInt) "migrated nat_to_int keeps identical rendered Instr"
     _ = checkCase "str-length-eq" (runtimeMatches "str_length" oldStrLength) "migrated str_length keeps identical rendered Instr"
+    _ = checkCase "pow2-eq" (runtimeMatches "pow2_ceil" oldPow2) "migrated pow2_ceil keeps identical rendered Instr"
     _ = checkCase "bit-not-verify" (runtimeVerifyOk "bit_not") "migrated bit_not passes Verify"
     _ = checkCase "nat-to-int-verify" (runtimeVerifyOk "nat_to_int") "migrated nat_to_int passes Verify"
     _ = checkCase "str-length-verify" (runtimeVerifyOk "str_length") "migrated str_length passes Verify"
+    _ = checkCase "pow2-verify" (runtimeVerifyOk "pow2_ceil") "migrated pow2_ceil passes Verify"
+  in MkUnit
+
+-- | @name native-builder-control-flow
+export case_native_builder_control_flow : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_builder_control_flow () =
+  let
+    ifSeq : List Model.Instr
+    ifSeq =
+      Builder.erase
+        (Builder.withBlockScope (\scope0 =>
+          let
+            (thenL, scope1) = Builder.freshLabel scope0
+            (doneL, scope2) = Builder.freshLabel scope1
+            p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+            p1 = Builder.assumeReg p0 Model.Rax Builder.KInt
+            p2 = Builder.cmpRegs p1 Model.Rax Model.Rdi Builder.isOk
+            p3 =
+              Builder.ifThenElse scope2 p2 Model.CondE thenL doneL
+                (\b => Builder.movImm b Model.Rax 1)
+                (\b => Builder.movImm b Model.Rax 2)
+                Builder.isOk
+          in p3))
+    ifWant : List Model.Instr
+    ifWant =
+      [
+        Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+        Model.IOp (Model.IJcc Model.CondE (testLabel ".L0")),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 2)),
+        Model.IOp (Model.IJmp (testLabel ".L1")),
+        Model.IOp (Model.ILabel (testLabel ".L0")),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1)),
+        Model.IOp (Model.ILabel (testLabel ".L1"))
+      ]
+    ifFn = Abi.rtFunc "builder_if_probe" 0 ifSeq
+    whileSeq : List Model.Instr
+    whileSeq =
+      Builder.erase
+        (Builder.withBlockScope (\scope0 =>
+          let
+            loopL = Builder.bindLabel scope0 (testLabel ".Lloop")
+            doneL = Builder.bindLabel scope0 (testLabel ".Ldone")
+            p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+            p1 = Builder.movImm p0 Model.Rax 0
+            p2 =
+              Builder.whileLoop scope0 p1 loopL doneL Model.CondGe
+                (\c => Builder.cmpRegs c Model.Rax Model.Rdi Builder.isOk)
+                (\b => Builder.aluRegImm b Model.AluAdd Model.Rax 1 Builder.isOk)
+                Builder.isOk
+                Builder.isOk
+                Builder.isOk
+          in p2))
+    whileWant : List Model.Instr
+    whileWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)),
+        Model.IOp (Model.ILabel (testLabel ".Lloop")),
+        Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+        Model.IOp (Model.IJcc Model.CondGe (testLabel ".Ldone")),
+        Model.IOp (Model.IBinReg Model.AluAdd Model.Rax (Model.OpImm 1)),
+        Model.IOp (Model.IJmp (testLabel ".Lloop")),
+        Model.IOp (Model.ILabel (testLabel ".Ldone"))
+      ]
+    whileFn = Abi.rtFunc "builder_while_probe" 0 whileSeq
+    labelSeq : List Model.Instr
+    labelSeq =
+      Builder.erase
+        (Builder.withBlockScope (\scope0 =>
+          let
+            (doneL, scope1) = Builder.freshLabel scope0
+            p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+            p1 = Builder.testRegs p0 Model.Rdi Model.Rdi Builder.isOk
+            p2 = Builder.jccScoped scope1 p1 Model.CondE doneL Builder.isOk
+            p3 = Builder.movImm p2 Model.Rax 1
+            p4 = Builder.jumpScoped scope1 p3 doneL
+            p5 = Builder.labelHereScoped scope1 p4 doneL
+          in p5))
+    labelWant : List Model.Instr
+    labelWant =
+      [
+        Model.IOp (Model.ITest Model.Rdi Model.Rdi),
+        Model.IOp (Model.IJcc Model.CondE (testLabel ".L0")),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1)),
+        Model.IOp (Model.IJmp (testLabel ".L0")),
+        Model.IOp (Model.ILabel (testLabel ".L0"))
+      ]
+    labelFn = Abi.rtFunc "builder_label_probe" 0 labelSeq
+    blockSeq : List Model.Instr
+    blockSeq =
+      Builder.erase
+        (Builder.block
+          (Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt)
+          (\scope, seed =>
+            let
+              (slotH, scope1) = Builder.allocSlot scope
+              p1 = Builder.movReg seed Model.Rax Model.Rdi Builder.isOk
+              p2 = Builder.storeScopedSlot scope1 p1 slotH (Model.RegImmReg Model.Rax) Builder.isOk
+              p3 = Builder.loadScopedSlot scope1 p2 Model.Rcx slotH Builder.isOk
+            in p3))
+    blockWant : List Model.Instr
+    blockWant =
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+        Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)) (Model.RegImmReg Model.Rax)),
+        Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeTest 0)))
+      ]
+    blockFn = Abi.rtFunc "builder_block_probe" 0 blockSeq
+    _ = checkCase "scoped-if" (sameRendered ifSeq ifWant) "ifThenElse emits jcc/else/jmp/then/done with scoped labels"
+    _ = checkCase "scoped-if-verify" (length (Verify.verifyFunc ifFn) == 0) "ifThenElse output passes Verify"
+    _ = checkCase "scoped-while" (sameRendered whileSeq whileWant) "whileLoop emits loop/cond/jcc/body/jmp/done"
+    _ = checkCase "scoped-while-verify" (length (Verify.verifyFunc whileFn) == 0) "whileLoop output passes Verify"
+    _ = checkCase "scoped-labels" (sameRendered labelSeq labelWant) "scoped label handles emit label/jcc/jmp"
+    _ = checkCase "scoped-labels-verify" (length (Verify.verifyFunc labelFn) == 0) "scoped label plan passes Verify"
+    _ = checkCase "scoped-block-slot" (sameRendered blockSeq blockWant) "block + scoped slot emits store/load"
+    _ = checkCase "scoped-block-verify" (length (Verify.verifyFunc blockFn) == 0) "block scope slot plan passes Verify"
   in MkUnit

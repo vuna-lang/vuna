@@ -1,4 +1,4 @@
--- CORPUS-TRANSITIONAL purpose=锁定 #1815 builder 合法状态转移正例 destination=类型系统索引状态守卫（负向用例长期保留） remove-when=Native.Builder 被 #1816 结构化控制流/作用域句柄取代或状态谓词改写时按新 API 同步改写/删除
+-- CORPUS-TRANSITIONAL purpose=锁定 #1815 builder 合法状态转移正例 destination=类型系统索引状态守卫（负向用例长期保留） remove-when=Native.Builder 索引状态谓词改写时按新 API 同步改写/删除
 import Base
 import Base.Data.List
 import Compiler.Target.Native.Builder as Builder

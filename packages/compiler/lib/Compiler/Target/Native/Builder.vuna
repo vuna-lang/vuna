@@ -15,17 +15,28 @@
 -- `Nat` 编码（不用 `Int` / `String`），谓词返回闭合 `Check` 并由 `So CheckTrue`
 -- 提供唯一证明 `isOk`（`CheckFalse` 无构造子，非法组合构造不出证明）。
 --
+-- 结构化控制流与作用域句柄：`ifThenElse` / `whileLoop` / `block` 组合子只在
+-- 词法作用域 `Scope s`（由 `withBlockScope` 绑定全新 `Region`）内发放标签句柄
+-- `LabelHandle s` 与槽句柄 `SlotHandle s`；离开作用域后句柄类型不可表达，跨作用域
+-- 使用在构造期被类型拒绝。分支汇合共享同一个结束状态索引 `e2`（值种类 / flags /
+-- 栈对齐深度 / 槽种类必须一致）；循环头要求 flags 未定义、条件体结束时 flags 有效，
+-- 回边状态与循环头在寄存器 / 槽 / 栈上必须一致（flags 由条件体先建立，故回边不比较
+-- flags，是显式收敛规则）。所有控制流仍单向下降为既有 `LocalLabel` +
+-- `ILabel` / `IJmp` / `IJcc` 指令；未迁移路径仍可使用底层 `labelAt` / `jcc`，
+-- 产物由 `Verify` 兜底检查标签唯一 / 存在与槽界。
+--
 -- 与 `ScopeToken` / `Obligation` 的关系：`ScopeToken` 负责线性 token 的恰好一次
 -- 消费，`Obligation` 在产出的 `List Instr` 上检查帧 / callee-saved / 作用域配对
 -- 义务；本模块不复制第二套义务机制，只跟踪构造期数据流状态（值种类 / flags /
 -- 栈对齐深度 / call clobber）。callee-saved 保存配对仍由 `Obligation` / 后续
 -- 作用域句柄议题收口；`ScopeToken` 可在后续整合为 builder 的线性义务外壳。
 --
--- 边界：只 import Base、`Base.Data.List`、`Native.{Layout,Model,Symbol}`；不
--- import Runtime / Module / Verify / Obligation。
+-- 边界：只 import Base、`Base.Data.List`、`Base.Effect.St` 与 `Native.{Layout,Model,Symbol}`；
+-- 不 import Runtime / Module / Verify / Obligation。
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Target.Native.Layout
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Symbol as Sym
@@ -96,6 +107,11 @@ export flagsAreValid : FlagState -> Check
 flagsAreValid FlagsValid = CheckTrue
 flagsAreValid FlagsDead = CheckFalse
 
+-- | 循环头要求 flags 未定义：条件体必须先建立 flags 再使用，不能依赖回边遗留值。
+export flagsAreDead : FlagState -> Check
+flagsAreDead FlagsDead = CheckTrue
+flagsAreDead FlagsValid = CheckFalse
+
 -- | 栈指针对齐（按当前 rsp mod 16 编码）。
 export data Align(..) : Type where
   Align16 : Align
@@ -162,6 +178,12 @@ eqNat Zero Zero = CheckTrue
 eqNat (Succ a) (Succ b) = eqNat a b
 eqNat _ _ = CheckFalse
 
+lessNat : Nat -> Nat -> Check
+lessNat Zero Zero = CheckFalse
+lessNat Zero (Succ _) = CheckTrue
+lessNat (Succ _) Zero = CheckFalse
+lessNat (Succ a) (Succ b) = lessNat a b
+
 pickKind : Check -> ValKind -> ValKind -> ValKind
 pickKind CheckTrue a _ = a
 pickKind CheckFalse _ b = b
@@ -174,9 +196,17 @@ valLookup : Nat -> List (Nat, ValKind) -> ValKind
 valLookup _ [] = KUninit
 valLookup n ((k, v) :: rest) = pickKind (eqNat n k) v (valLookup n rest)
 
+-- | 按序号保持规范顺序更新映射：忽略写入先后，等价状态有相同表示，分支汇合可比较。
 valSet : Nat -> ValKind -> List (Nat, ValKind) -> List (Nat, ValKind)
 valSet n v [] = [(n, v)]
-valSet n v ((k, w) :: rest) = pickPairs (eqNat n k) ((k, v) :: rest) ((k, w) :: valSet n v rest)
+valSet n v ((k, w) :: rest) =
+  pickPairs
+    (eqNat n k)
+    ((k, v) :: rest)
+    (pickPairs
+      (lessNat n k)
+      ((n, v) :: (k, w) :: rest)
+      ((k, w) :: valSet n v rest))
 
 regKindIn : Reg -> RegKinds -> ValKind
 regKindIn r rk = valLookup (regOrdinal r) rk
@@ -296,6 +326,65 @@ slotKindOf m (MkEnv _ (MkKernel _ _ slots)) = valLookup (slotNatOfMem m) slots
 export setSlotKind : MemRef -> ValKind -> Env -> Env
 setSlotKind m k (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags stack (valSet (slotNatOfMem m) k slots))
 
+-- | 按槽序号访问槽值种类（作用域槽句柄的 `Nat` 索引版本，不依赖句柄值归约）。
+export slotKindAt : Nat -> Env -> ValKind
+slotKindAt n e = valLookup n (slotsOf e)
+
+export setSlotKindAt : Nat -> ValKind -> Env -> Env
+setSlotKindAt n k (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags stack (valSet n k slots))
+
+slotReadableAt : Nat -> Env -> Check
+slotReadableAt n e = isReadable (slotKindAt n e)
+
+-- | 指针布局相等（`Check` 编码，供循环回边状态的构造期守卫）。
+samePtrLayout : PtrLayout -> PtrLayout -> Check
+samePtrLayout PtrLayoutAny PtrLayoutAny = CheckTrue
+samePtrLayout PtrLayoutString PtrLayoutString = CheckTrue
+samePtrLayout PtrLayoutHeap PtrLayoutHeap = CheckTrue
+samePtrLayout _ _ = CheckFalse
+
+sameValKind : ValKind -> ValKind -> Check
+sameValKind KUninit KUninit = CheckTrue
+sameValKind KInt KInt = CheckTrue
+sameValKind KBool KBool = CheckTrue
+sameValKind KF64Bits KF64Bits = CheckTrue
+sameValKind KClobbered KClobbered = CheckTrue
+sameValKind (KPtr a) (KPtr b) = samePtrLayout a b
+sameValKind _ _ = CheckFalse
+
+sameAlign : Align -> Align -> Check
+sameAlign Align16 Align16 = CheckTrue
+sameAlign Align8 Align8 = CheckTrue
+sameAlign _ _ = CheckFalse
+
+sameKindList : List ValKind -> List ValKind -> Check
+sameKindList [] [] = CheckTrue
+sameKindList (k :: rest) (k2 :: rest2) = andCheck (sameValKind k k2) (sameKindList rest rest2)
+sameKindList _ _ = CheckFalse
+
+sameKindTable : List (Nat, ValKind) -> List (Nat, ValKind) -> Check
+sameKindTable [] [] = CheckTrue
+sameKindTable ((k, v) :: rest) ((k2, v2) :: rest2) =
+  andCheck (eqNat k k2) (andCheck (sameValKind v v2) (sameKindTable rest rest2))
+sameKindTable _ _ = CheckFalse
+
+sameStackState : StackState -> StackState -> Check
+sameStackState StackUnknown StackUnknown = CheckTrue
+sameStackState (MkStackState a d ks) (MkStackState a2 d2 ks2) =
+  andCheck (sameAlign a a2) (andCheck (eqNat d d2) (sameKindList ks ks2))
+sameStackState _ _ = CheckFalse
+
+-- | 循环回边的一致性：寄存器值种类、栈对齐与深度（含保存种类）、槽值种类必须
+--   与循环头一致；flags 不在这里比较，因为循环头要求 flags 未定义、条件体在使用
+--   前自行建立 flags（显式保守收敛规则）。
+export sameLoopState : Env -> Env -> Check
+sameLoopState a b =
+  andCheck
+    (sameKindTable (regsOf a) (regsOf b))
+    (andCheck
+      (sameStackState (stackOf a) (stackOf b))
+      (sameKindTable (slotsOf a) (slotsOf b)))
+
 -- ---------------------------------------------------------------
 -- 初始状态与保守 havoc
 -- ---------------------------------------------------------------
@@ -348,6 +437,10 @@ erase (MkPlan run _) = run []
 
 export runPlan : {e0 : Env} -> {e1 : Env} -> {a : Type} -> Plan e0 e1 a -> (List Instr, a)
 runPlan (MkPlan run v) = (run [], v)
+
+-- | 在指定索引状态开始一个空计划（分支 / 循环体的种子计划）。
+export startAt : {e : Env} -> {a : Type} -> a -> Plan e e a
+startAt v = MkPlan (\tail => tail) v
 
 -- | 追加一条指令并切换到新索引状态（状态是擦除索引；转移由组合子签名负责）。
 emitStep : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Instr -> Plan e0 e1 a -> Plan e0 e2 a
@@ -428,11 +521,13 @@ pushReg p r _ = emitStep (IOp (IPush r)) p
 export popReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (stackHasDepth (stackOf e1)) -> Plan e0 (popEnv r e1) a
 popReg p r _ = emitStep (IOp (IPop r)) p
 
--- | 本地标签定义（无控制流汇合语义；汇合/作用域句柄由后续议题负责）。
+-- | 底层本地标签定义（未迁移路径逃逸口，无作用域 / 汇合语义；结构化控制流用
+--   `labelHereScoped` / `ifThenElse` / `whileLoop`）。产物由 `Verify` 兜底。
 export labelAt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (l : Sym.LocalLabel) -> Plan e0 e1 a
 labelAt p l = emitStep (IOp (ILabel l)) p
 
--- | `jcc label`：flags 必须有效；只接受本地标签，不引入分支汇合状态。
+-- | 底层 `jcc label`：flags 必须有效；只接受本地标签，不引入分支汇合状态（未迁移路径
+--   逃逸口；结构化分支用 `jccScoped` / `ifThenElse`）。标签存在与唯一由 `Verify` 兜底。
 export jcc : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (l : Sym.LocalLabel) -> So (flagsAreValid (flagsOf e1)) -> Plan e0 e1 a
 jcc p cc l _ = emitStep (IOp (IJcc cc l)) p
 
@@ -453,3 +548,183 @@ call p sym meta _ = emitStep (ICall sym) p
 --   不可读、flags 失效、栈未知）。产物仍由 `Verify` 检查。
 export emitUnchecked : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Instr -> Plan e0 (havocEnv e1) a
 emitUnchecked p i = emitStep i p
+
+-- ---------------------------------------------------------------
+-- 结构化控制流与作用域句柄
+-- ---------------------------------------------------------------
+-- | 词法作用域发放器：`s` 是全新 `Region` 作用域标签，`slots` 是已发出槽数
+--   （类型索引，保证新槽句柄带具体序号）；标签计数只在值层推进。离开
+--   `withBlockScope` 后句柄类型无法逃逸，跨作用域句柄不能与另一作用域的 `Scope`
+--   统一。
+export data Scope (s : Region) (slots : Nat) : Type where
+  MkScope : Int -> Nat -> Scope s slots
+
+-- | 打开一个全新词法作用域；回调结果类型 `b` 不能提到 `s`，因此标签 / 槽句柄不可
+--   逃出作用域。
+export withBlockScope : {b : Type} -> ({s : Region} -> Scope s Zero -> b) -> b
+withBlockScope k = withSTPure (\_ => k (MkScope 0 Zero))
+
+-- | 作用域标签句柄（构造子不导出；只由作用域内 `freshLabel` / `bindLabel` 发出）。
+export data LabelHandle (s : Region) : Type where
+  MkLabelHandle : Sym.LocalLabel -> LabelHandle s
+
+-- | 作用域槽句柄（构造子不导出；只由作用域内 `allocSlot` 发出）；`idx` 是类型级
+--   槽序号，槽值种类守卫与状态更新直接按其归约。
+export data SlotHandle (s : Region) (idx : Nat) : Type where
+  MkSlotHandle : SlotId -> SlotHandle s idx
+
+-- | 在当前作用域发放一个新局部标签（`.L<n>` 连续编号）与推进后的作用域。
+export freshLabel : {s : Region} -> {slots : Nat} -> Scope s slots -> (LabelHandle s, Scope s slots)
+freshLabel (MkScope n nextSlot) =
+  let p = Sym.newLabel n
+  in (MkLabelHandle (firstOf p), MkScope (secondOf p) nextSlot)
+
+-- | 在当前作用域绑定一个已命名局部标签（用于迁移固定运行时模板标签）。
+export bindLabel : {s : Region} -> {slots : Nat} -> Scope s slots -> Sym.LocalLabel -> LabelHandle s
+bindLabel _ l = MkLabelHandle l
+
+-- | 在当前作用域发放一个新帧槽句柄（序号 = 当前 `slots`）与推进后的作用域。
+export allocSlot : {s : Region} -> {slots : Nat} -> Scope s slots -> (SlotHandle s slots, Scope s (Succ slots))
+allocSlot (MkScope labelN nextSlot) =
+  let p = freshSlotId nextSlot
+  in (MkSlotHandle (firstOf p), MkScope labelN (secondOf p))
+
+labelOfHandle : {s : Region} -> LabelHandle s -> Sym.LocalLabel
+labelOfHandle (MkLabelHandle l) = l
+
+slotIdOfHandle : {s : Region} -> {idx : Nat} -> SlotHandle s idx -> SlotId
+slotIdOfHandle (MkSlotHandle sid) = sid
+
+-- | 在当前作用域定义标签；句柄必须由同一作用域的 `Scope s` 配套（跨作用域拒绝）。
+export labelHereScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> Plan e0 e1 a
+labelHereScoped _ p l = emitStep (IOp (ILabel (labelOfHandle l))) p
+
+-- | 在当前作用域内无条件跳转到标签；句柄必须与当前作用域同 `s`。
+export jumpScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> Plan e0 e1 a
+jumpScoped _ p l = emitStep (IOp (IJmp (labelOfHandle l))) p
+
+-- | 在当前作用域内条件跳转到标签；flags 必须有效且句柄同作用域。
+export jccScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (cc : Cond) -> (l : LabelHandle s)
+  -> So (flagsAreValid (flagsOf e1)) -> Plan e0 e1 a
+jccScoped _ p cc l _ = emitStep (IOp (IJcc cc (labelOfHandle l))) p
+
+-- | 从当前作用域的槽句柄装载；槽必须已初始化且句柄同作用域。
+export loadScopedSlot :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat} -> {idx : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (dst : Reg) -> (h : SlotHandle s idx)
+  -> So (slotReadableAt idx e1)
+  -> Plan e0 (setReg dst (slotKindAt idx e1) e1) a
+loadScopedSlot _ p dst h _ = emitStep (IOp (IMov (OpReg dst) (OpMem (SlotRef (slotIdOfHandle h))))) p
+
+-- | 写入当前作用域的槽句柄；源必须可读且句柄同作用域。
+export storeScopedSlot :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat} -> {idx : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (h : SlotHandle s idx) -> (src : RegImm)
+  -> So (isReadable (regImmKind src e1))
+  -> Plan e0 (setSlotKindAt idx (regImmKind src e1) e1) a
+storeScopedSlot _ p h src _ = emitStep (IOp (IMovMem (OpMem (SlotRef (slotIdOfHandle h))) src)) p
+
+-- | 块组合子：在全新词法作用域内执行一段计划；作用域内发放的标签 / 槽句柄不能
+--   逃出该块，块外仍是同一套 `List Instr` 计划。块体可改变结束状态 `e2`。
+export block :
+  {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a)
+  -> ({s : Region} -> Scope s Zero -> Plan e1 e1 Unit -> Plan e1 e2 Unit)
+  -> Plan e0 e2 a
+block p k =
+  case p of
+    MkPlan prun va =>
+      withSTPure (\_ =>
+        let
+          body = k (MkScope 0 Zero) (startAt MkUnit)
+        in
+          case body of
+            MkPlan brun _ => MkPlan (\tail => prun (brun tail)) va)
+
+-- | 结构化 if：分支前 flags 必须有效；then / else 两支必须从同一状态 `e1` 出发并
+--   在同一状态 `e2` 汇合（值种类 / flags / 栈对齐深度 / 槽种类都进 `Env` 索引，
+--   不一致时无法构造）。产物是 `jcc thenL` + else + `jmp doneL` + then + done 标签。
+export ifThenElse :
+  {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots)
+  -> (p : Plan e0 e1 a)
+  -> (cond : Cond)
+  -> (thenL : LabelHandle s)
+  -> (doneL : LabelHandle s)
+  -> (thenBody : Plan e1 e1 Unit -> Plan e1 e2 Unit)
+  -> (elseBody : Plan e1 e1 Unit -> Plan e1 e2 Unit)
+  -> So (flagsAreValid (flagsOf e1))
+  -> Plan e0 e2 a
+ifThenElse _ p cond thenL doneL thenBody elseBody _ =
+  case p of
+    MkPlan prun va =>
+      case thenBody (startAt MkUnit) of
+        MkPlan trun _ =>
+          case elseBody (startAt MkUnit) of
+            MkPlan erun _ =>
+              MkPlan (\tail =>
+                prun
+                  ((IOp (IJcc cond (labelOfHandle thenL))) ::
+                    erun
+                      ((IOp (IJmp (labelOfHandle doneL))) ::
+                        (IOp (ILabel (labelOfHandle thenL))) ::
+                          trun
+                            ((IOp (ILabel (labelOfHandle doneL))) :: tail))))
+                va
+
+-- | 无 else 分支的 if：then 分支不得改变状态（汇合点与分叉前一致）。
+export ifThen :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots)
+  -> (p : Plan e0 e1 a)
+  -> (cond : Cond)
+  -> (thenL : LabelHandle s)
+  -> (doneL : LabelHandle s)
+  -> (thenBody : Plan e1 e1 Unit -> Plan e1 e1 Unit)
+  -> So (flagsAreValid (flagsOf e1))
+  -> Plan e0 e1 a
+ifThen scope p cond thenL doneL thenBody g =
+  ifThenElse scope p cond thenL doneL thenBody (\b => b) g
+
+-- | 结构化 while：循环头状态 `eInv` 的 flags 必须未定义（条件体自己建立 flags 再
+--   分支）；条件体从 `eInv` 到 `eCond` 且 flags 有效；循环体从 `eCond` 回到回边状态
+--   `eBody`，回边与循环头在寄存器 / 槽 / 栈上必须一致（`sameLoopState`）。退出到
+--   done 标签后状态是条件体的结束状态 `eCond`。产物是 loop 标签 + 条件 + `jcc exitL`
+--   + 体 + `jmp loopL` + done 标签。
+export whileLoop :
+  {e0 : Env} -> {eInv : Env} -> {eCond : Env} -> {eBody : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots)
+  -> (p : Plan e0 eInv a)
+  -> (loopL : LabelHandle s)
+  -> (doneL : LabelHandle s)
+  -> (exitCond : Cond)
+  -> (condBody : Plan eInv eInv Unit -> Plan eInv eCond Unit)
+  -> (loopBody : Plan eCond eCond Unit -> Plan eCond eBody Unit)
+  -> So (flagsAreDead (flagsOf eInv))
+  -> So (flagsAreValid (flagsOf eCond))
+  -> So (sameLoopState eInv eBody)
+  -> Plan e0 eCond a
+whileLoop _ p loopL doneL exitCond condBody loopBody _ _ _ =
+  case p of
+    MkPlan prun va =>
+      case condBody (startAt MkUnit) of
+        MkPlan crun _ =>
+          case loopBody (startAt MkUnit) of
+            MkPlan brun _ =>
+              MkPlan (\tail =>
+                prun
+                  ((IOp (ILabel (labelOfHandle loopL))) ::
+                    crun
+                      ((IOp (IJcc exitCond (labelOfHandle doneL))) ::
+                        brun
+                          ((IOp (IJmp (labelOfHandle loopL))) ::
+                            (IOp (ILabel (labelOfHandle doneL))) :: tail))))
+                va
