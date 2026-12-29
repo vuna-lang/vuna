@@ -412,6 +412,10 @@ inlineAppIn ws fuel e =
     p = flattenApp e
     head = firstOf p
     args = secondOf p
+    outerTy =
+      case e of
+        IrApp ty _ _ => ty
+        _ => Just (IrTyOpaque, IrTyOpaque)
   in case head of
     IrGlobal g =>
       case lookupWrapper ws g of
@@ -422,17 +426,17 @@ inlineAppIn ws fuel e =
                 body1 = substArgs (64 + 8 * (irSize w.wrBody + irSizeOfList args)) env w.wrBody
                 q = inlineWrappersIn ws (fuel - 1) body1
               in (firstOf q, True)
-            Nothing => inlineAppKids ws (fuel - 1) head args
-        Nothing => inlineAppKids ws (fuel - 1) head args
-    _ => inlineAppKids ws (fuel - 1) head args
+            Nothing => inlineAppKids ws (fuel - 1) outerTy head args
+        Nothing => inlineAppKids ws (fuel - 1) outerTy head args
+    _ => inlineAppKids ws (fuel - 1) outerTy head args
 
 -- | 重建应用的 head 与实参。
-inlineAppKids : List (String, Wrapper) -> Int -> Ir -> List Ir -> (Ir, Bool)
-inlineAppKids ws fuel head args =
+inlineAppKids : List (String, Wrapper) -> Int -> Maybe (IrTy, IrTy) -> Ir -> List Ir -> (Ir, Bool)
+inlineAppKids ws fuel outerTy head args =
   let
     h = inlineWrappersIn ws (fuel - 1) head
     q = inlineListIn ws (fuel - 1) args
-  in (applyAllIr (firstOf h) (firstOf q), secondOf h || secondOf q)
+  in (Synthetic.applyAllIrOuter outerTy (firstOf h) (firstOf q), secondOf h || secondOf q)
 
 -- | 对单个表达式跑一次包装内联。
 inlineWrappersIn : List (String, Wrapper) -> Int -> Ir -> (Ir, Bool)
@@ -1187,7 +1191,7 @@ betaReduceAll fuel e =
     e
   else
     case e of
-      IrApp _ _ _ =>
+      IrApp appTy _ _ =>
         let
           p = flattenApp e
           h = betaReduceAll (fuel - 1) (firstOf p)
@@ -1201,7 +1205,7 @@ betaReduceAll fuel e =
             in if m == n then
                  case zipBinderArgs rbs args of
                    Just env => if allUsedOnce rbs inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else betaReduceAll (fuel - 1) (bindArgsAsLets (fuel - 1) rbs args inner)
-                   Nothing => applyAllIr h args
+                   Nothing => Synthetic.applyAllIrOuter appTy h args
                else if m > n then
                  let
                    split = splitArgs n args
@@ -1214,10 +1218,10 @@ betaReduceAll fuel e =
                          Nothing => bindArgsAsLets (fuel - 1) rbs used inner
                      else
                        bindArgsAsLets (fuel - 1) rbs used inner
-                 in betaReduceAll (fuel - 1) (applyAllIr reduced rest)
+                 in betaReduceAll (fuel - 1) (Synthetic.applyAllIrOuter appTy reduced rest)
                else
-                 applyAllIr h args
-          _ => applyAllIr h args
+                 Synthetic.applyAllIrOuter appTy h args
+          _ => Synthetic.applyAllIrOuter appTy h args
       IrCtor@{ family = f, ctor = c, tys = ty, args = xs } => IrCtor@{ family = f, ctor = c, tys = ty, args = betaReduceList (fuel - 1) xs }
       IrProj@{ base, family = f, field = x, resTy = ty } => IrProj@{ base = betaReduceAll (fuel - 1) base, family = f, field = x, resTy = ty }
       IrRecUpd@{ base, family = f, fields = fs, resTy = ty } => IrRecUpd@{ base = betaReduceAll (fuel - 1) base, family = f, fields = betaReduceFields (fuel - 1) fs, resTy = ty }
@@ -1694,7 +1698,7 @@ rewriteExpr ln clones fuel next e =
     (e, next)
   else
     case e of
-      IrApp _ _ _ =>
+      IrApp appTy _ _ =>
         let
           p = flattenApp e
           head = firstOf p
@@ -1712,24 +1716,24 @@ rewriteExpr ln clones fuel next e =
                     if isNilIr extraArgs then
                       expanded
                     else
-                      (applyAllIr (firstOf expanded) extraArgs, secondOf expanded)
-                  Nothing => (applyAllIr (IrGlobal name) (firstOf q), secondOf q)
+                      (Synthetic.applyAllIrOuter appTy (firstOf expanded) extraArgs, secondOf expanded)
+                  Nothing => (Synthetic.applyAllIrOuter appTy (IrGlobal name) (firstOf q), secondOf q)
           IrRt (RtC RtEffectPerformId) =>
             case rewriteList ln clones (fuel - 1) next args0 of
               q =>
                 case firstOf q of
                   [key, keyId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, op], secondOf q)
-                  _ => (applyAllIr (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
+                  _ => (Synthetic.applyAllIrOuter appTy (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
           IrRt _ =>
             case rewriteList ln clones (fuel - 1) next args0 of
-              q => (applyAllIr head (firstOf q), secondOf q)
+              q => (Synthetic.applyAllIrOuter appTy head (firstOf q), secondOf q)
           -- 其它 head（变量 / lambda / ctor …）：递归改写 head 与实参。
           -- vuna-check: disable-next-line UN_CatchAllHidesCtor
           _ =>
             case rewriteExpr ln clones (fuel - 1) next head of
               q =>
                 case rewriteList ln clones (fuel - 1) (secondOf q) args0 of
-                  r => (applyAllIr (firstOf q) (firstOf r), secondOf r)
+                  r => (Synthetic.applyAllIrOuter appTy (firstOf q) (firstOf r), secondOf r)
       IrCtor@{ family = f, ctor = c, tys = ty, args } =>
         case rewriteList ln clones (fuel - 1) next args of
           q => (IrCtor@{ family = f, ctor = c, tys = ty, args = firstOf q }, secondOf q)

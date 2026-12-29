@@ -79,8 +79,8 @@ freeVarsAltMaybe env (Just alt) = freeVarsAlt env alt
 -- 在不同克隆里被替换成不同闭合值后（`\i => f (Succ i)` 逐层嵌套），binder 仍在同一
 -- 位置，键会相撞，克隆被复用到别的值上（`Vec.tabulate` 的下标从第二个元素起就错）。
 -- 这里编码整棵 IR 的结构；`wrapKey` 给出长度前缀，拼接后不会产生歧义。
--- `IrApp` 的类型槽不进键：`rewriteSelf` 用 `Synthetic.applyAllIr` 重建调用时会把它
--- 归一成 `Nothing`，键必须对这种重建稳定，否则克隆体里的自递归认不出自己、白多建克隆。
+-- `IrApp` 的类型槽不进键：优化 pass 重建调用时会更新结果类型注记，指纹只刻画值与
+-- 调用结构，必须对注记变化稳定，否则克隆体里的自递归认不出自己、白多建克隆。
 wrapKey : String -> String
 wrapKey s = strFromInt (strLength s) ++ ":" ++ s
 
@@ -392,15 +392,15 @@ rewriteSelf fuel orig clone pos key ir =
     ir
   else
     case ir of
-      IrApp _ _ _ =>
+      IrApp appTy _ _ =>
         let
           p = Analysis.flattenApp ir
           head = firstOf p
           args = secondOf p
           args2 = map (\a => rewriteSelf (fuel - 1) orig clone pos key a) args
         in case head of
-          IrGlobal n => if n == orig && callKeyAt pos args2 == Just key then Synthetic.applyAllIr (IrGlobal clone) (dropAt pos args2) else Synthetic.applyAllIr (IrGlobal n) args2
-          _ => Synthetic.applyAllIr (rewriteSelf (fuel - 1) orig clone pos key head) args2
+          IrGlobal n => if n == orig && callKeyAt pos args2 == Just key then Synthetic.applyAllIrOuter appTy (IrGlobal clone) (dropAt pos args2) else Synthetic.applyAllIrOuter appTy (IrGlobal n) args2
+          _ => Synthetic.applyAllIrOuter appTy (rewriteSelf (fuel - 1) orig clone pos key head) args2
       IrLam bs rt body => IrLam bs rt (rewriteSelf (fuel - 1) orig clone pos key body)
       IrLet bs scrut body => IrLet bs (rewriteSelf (fuel - 1) orig clone pos key scrut) (rewriteSelf (fuel - 1) orig clone pos key body)
       IrIf c t e => IrIf (rewriteSelf (fuel - 1) orig clone pos key c) (rewriteSelf (fuel - 1) orig clone pos key t) (rewriteSelf (fuel - 1) orig clone pos key e)
@@ -622,7 +622,7 @@ rwIr fuel st ir =
     (ir, st)
   else
     case ir of
-      IrApp _ _ _ =>
+      IrApp appTy _ _ =>
         let
           p = Analysis.flattenApp ir
           head = firstOf p
@@ -633,17 +633,17 @@ rwIr fuel st ir =
               Just (cn, pos, st1) =>
                 let
                   argsP = rwList (fuel - 1) st1 args
-                in (Synthetic.applyAllIr (IrGlobal cn) (dropAt pos (firstOf argsP)), secondOf argsP)
+                in (Synthetic.applyAllIrOuter appTy (IrGlobal cn) (dropAt pos (firstOf argsP)), secondOf argsP)
               Nothing =>
                 let
                   hP = rwIr (fuel - 1) st head
                   aP = rwList (fuel - 1) (secondOf hP) args
-                in (Synthetic.applyAllIr (firstOf hP) (firstOf aP), secondOf aP)
+                in (Synthetic.rebuildAppFrom ir (firstOf hP) (firstOf aP), secondOf aP)
           _ =>
             let
               hP = rwIr (fuel - 1) st head
               aP = rwList (fuel - 1) (secondOf hP) args
-            in (Synthetic.applyAllIr (firstOf hP) (firstOf aP), secondOf aP)
+            in (Synthetic.rebuildAppFrom ir (firstOf hP) (firstOf aP), secondOf aP)
       IrLam bs rt body =>
         let
           p = rwIr (fuel - 1) st body
