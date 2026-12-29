@@ -80,10 +80,12 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `mul` / `bit_and` / `bit_or` / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / `eq_int` /
   `neq_int` / `lt_int` / `le_int` / `gt_int` / `ge_int` / `nat_to_int`）及 Nat / 除法族（`div` /
   `nat_add` / `nat_sub` / `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero`
-  以 noreturn 签名登记并作为冷路径调用）改用 `Builder` 顺序 / 控制流组合子并从 `RtFn` 派生函数名；
-  下一批顺序是字符串与字节拷贝、分配与慢路径、浮点 / Select 序列、fiber / 续延、GC 相关路径；
-  未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md`
-  登记移除条件。
+  以 noreturn 签名登记并作为冷路径调用）及浮点 / Select 序列族（`float_from_int` / `int_from_float` /
+  `float_add` / `float_sub` / `float_mul` / `float_div` / 6 个浮点比较 / `float_abs` / `float_sqrt`，
+  浮点比较物化计划由 `Native.Select` 与运行时共用一个 Builder 组合子）改用 `Builder` 顺序 /
+  控制流组合子并从 `RtFn` 派生函数名；下一批顺序是字符串与字节拷贝、分配与慢路径、fiber / 续延、
+  GC 相关路径；未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在
+  `TODO.md` 登记移除条件。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
   `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /
