@@ -1,0 +1,159 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem as LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Row
+import Compiler.Core.Term
+import Compiler.Elab.MetaSpans
+import Compiler.Elab.Term
+import Compiler.Elab.Types
+import Compiler.Frontend.Ast
+
+resolvedLang : LangItem.LangNames
+resolvedLang =
+  LangItem.langNamesFrom
+    (LangItem.ContractResolvers
+      { crCore = \item =>
+          case item of
+            LangItem.LiIntTypeName => "Prelude.Int"
+            LangItem.LiBoolTypeName => "Prelude.Bool"
+            _ => "Core.Other",
+        crClass = \_ => "Class.Other",
+        crProtocol = \item =>
+          case item of
+            LangItem.LiActionRowFamilyName => "Prelude.Row"
+            LangItem.LiActionRowNilCtor => "Prelude.Row.Nil"
+            LangItem.LiActionRowConsCtor => "Prelude.Row.Cons"
+            LangItem.LiActionLabelName => "Prelude.EffLabel"
+            LangItem.LiFieldTypeName => "Prelude.Field"
+            LangItem.LiStructTypeName => "Prelude.Struct"
+            LangItem.LiStName => "Base.Effect.St.st",
+        crBackend = \_ => "Backend.Other",
+        crEffect = \_ => "Effect.Other" })
+
+sp : Span
+sp = Span "StructFieldSet.vuna" 1 1 1 1 0 0
+
+intVal : Value
+intVal = VNeutral (NGlobal (intTypeName resolvedLang) [])
+
+boolVal : Value
+boolVal = VNeutral (NGlobal (boolTypeName resolvedLang) [])
+
+fieldVal : String -> Value -> Value
+fieldVal label ty =
+  VNeutral (NGlobal (fieldTypeName resolvedLang) [(VStr label, Rig0), (ty, Rig0)])
+
+closedStruct : List (String, Value) -> Value
+closedStruct fields =
+  let
+    entries = map (\p => fieldVal (firstOf p) (secondOf p)) fields
+    row = rowValueOf resolvedLang entries
+  in VNeutral (NGlobal (structTypeName resolvedLang) [(row, Rig0)])
+
+openStruct : Int -> Value
+openStruct m =
+  let
+    row = rowPrepend resolvedLang [fieldVal "x" intVal] (VMeta m [])
+  in VNeutral (NGlobal (structTypeName resolvedLang) [(row, Rig0)])
+
+wideTy : Value
+wideTy = closedStruct [("x", intVal), ("y", intVal)]
+
+narrowTy : Value
+narrowTy = closedStruct [("x", intVal)]
+
+wrongTypeTy : Value
+wrongTypeTy = closedStruct [("x", boolVal)]
+
+ctxT : Ctx
+ctxT =
+  let
+    c0 = ctxBindValue resolvedLang "wide" wideTy emptyCtx
+    c1 = ctxBindValue resolvedLang "narrow" narrowTy c0
+  in ctxBindValue resolvedLang "wrongType" wrongTypeTy c1
+
+varT : String -> Expr
+varT name = EVar name (detachedNodeRef sp)
+
+codeOf : Check (Term, Ec) -> String
+codeOf r =
+  case r of
+    OkC _ => ""
+    ErrC d => d.diagCode
+
+messageOf : Check (Term, Ec) -> String
+messageOf r =
+  case r of
+    OkC _ => ""
+    ErrC d => d.diagMessage
+
+extraResult : Check (Term, Ec)
+extraResult = checkE [] ctxT (ecEmptyFor resolvedLang) (varT "wide") narrowTy
+
+missingResult : Check (Term, Ec)
+missingResult = checkE [] ctxT (ecEmptyFor resolvedLang) (varT "narrow") wideTy
+
+exactResult : Check (Term, Ec)
+exactResult = checkE [] ctxT (ecEmptyFor resolvedLang) (varT "wide") wideTy
+
+fieldTypeResult : Check (Term, Ec)
+fieldTypeResult = checkE [] ctxT (ecEmptyFor resolvedLang) (varT "wrongType") narrowTy
+
+intExpr : Expr
+intExpr = EInt 1 (detachedNodeRef sp)
+
+extraLitResult : Check (Term, Ec)
+extraLitResult =
+  checkE [] ctxT (ecEmptyFor resolvedLang)
+    (ERecord "" [("x", intExpr), ("y", intExpr)] (detachedNodeRef sp))
+    narrowTy
+
+missingLitResult : Check (Term, Ec)
+missingLitResult =
+  checkE [] ctxT (ecEmptyFor resolvedLang)
+    (ERecord "" [("x", intExpr)] (detachedNodeRef sp))
+    wideTy
+
+openResultOk : Bool
+openResultOk =
+  case newMetaAt sp ctxT (ecEmptyFor resolvedLang) of
+    (metaTerm, ec1) =>
+      case metaTerm of
+        TMeta m =>
+          case checkE [] ctxT ec1 (varT "wide") (openStruct m) of
+            OkC _ => True
+            ErrC _ => False
+        _ => False
+
+exactOk : Bool
+exactOk =
+  case exactResult of
+    OkC _ => True
+    ErrC _ => False
+
+allGood : Bool
+allGood =
+  codeOf extraResult == "TC_StructRowMismatch"
+    && contains "extra fields y" (messageOf extraResult)
+    && codeOf missingResult == "TC_StructRowMismatch"
+    && contains "missing fields y" (messageOf missingResult)
+    && exactOk
+    && codeOf fieldTypeResult == "TC_StructRowMismatch"
+    && contains "field x" (messageOf fieldTypeResult)
+    && codeOf extraLitResult == "TC_RecordUnknownField"
+    && codeOf missingLitResult == "TC_RecordMissingField"
+    && openResultOk
+
+-- | @name struct-field-set-exact
+export case_struct_field_set_exact : () ->{TEnv.testenv} Unit
+case_struct_field_set_exact () =
+  TEnv.check
+    (TExpect.expectTrue
+      "struct-field-set-exact"
+      allGood
+      "closed structs require exact field sets; open struct rows still accept extra fields")

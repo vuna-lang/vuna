@@ -522,56 +522,75 @@ tryPiRowSubsumeValue fuel depth ec expected actual =
            ErrC _ => tryEmptyUnitEquiv depth ec expected actual
            OkC ec2 => Just ec2
 
--- | 结构记录 check 方向的宽度子类型 coercion：实际闭行字段集 ⊇ 期望闭行字段集时，
--- 构造一个按期望布局重排的新记录（每字段从实际对象投影；用单参数 λ 保证实参只求值一次）。
--- 只用于 closed actual → closed expected；开行布局未知时不猜。
-structSubsumeFields : Int -> Ctx -> Ec -> String -> List (String, Rig) -> List StructField -> List StructField -> List (Term, Rig) -> Maybe (List (Term, Rig), Ec)
-structSubsumeFields depth ctx ec famA teleA actualFields expectedFields acc =
-  case expectedFields of
-    [] => Just (reverse acc, ec)
-    f :: rest =>
-      case structFieldLookup f.structFieldLabel actualFields of
-        Nothing => Nothing
-        Just p =>
-          let
-            idx = firstOf p
-            actualField = secondOf p
-          in case convEc ec depth (structFieldType f) (structFieldType actualField) of
-               ErrC _ => Nothing
-               OkC ec1 =>
-                 let
-                   proj = TProj@{ base = (TVar "_structCoerce" 0 spanEmpty), ctor = famA, tele = teleA, idx = idx, fieldCount = idx }
-                 in structSubsumeFields depth ctx ec1 famA teleA actualFields rest ((proj, RigOmega) :: acc)
-
-export tryStructSubsume : Ctx -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
-tryStructSubsume ctx ec expected actual term =
+-- | 闭行结构记录失配说明：两侧都是闭行时，列出多余 / 缺失字段；
+-- 字段集相等但统一失败时，报告首个字段类型失配。返回 (实际侧差异，期望值文本)。
+export structRowMismatch : Ec -> Int -> Int -> Value -> Value -> Maybe (String, String)
+structRowMismatch ec depth fuel expected actual =
   case structRowOfType (ecLangOf ec) (forceVal ec expected) of
     Nothing => Nothing
     Just rowE =>
       case structRowOfType (ecLangOf ec) (forceVal ec actual) of
         Nothing => Nothing
         Just rowA =>
-          case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowE of
+          case classifyStructRow (ecDefTbl ec) (ecSolsP ec) fuel rowE of
             StructClosed expFields =>
-              case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowA of
+              case classifyStructRow (ecDefTbl ec) (ecSolsP ec) fuel rowA of
                 StructClosed actFields =>
-                  let
-                    famA = structFamilyOfFields actFields
-                    teleA = map (\f => (structFieldLabel f, RigOmega)) actFields
-                  in case structSubsumeFields (ctxDepth ctx) ctx ec famA teleA actFields expFields [] of
-                       Nothing => Nothing
-                       Just q =>
-                         let
-                           args = firstOf q
-                           ec1 = secondOf q
-                           famE = structFamilyOfFields expFields
-                           depth = ctxDepth ctx
-                           slot = lamTyOfOrigin LamLetBeta (Just (quote (ecLangOf ec) depth actual)) (Just (quote (ecLangOf ec) (depth + 1) expected))
-                           lam = TLam@{ name = "_structCoerce", rig = RigOmega, slot, span = spanEmpty, body = (TCon famE args) }
-                           coerced = TApp@{ fn = lam, arg = term, rig = RigOmega, span = spanEmpty }
-                         in Just (coerced, ec1)
+                  case structFieldSetMismatchText expFields actFields of
+                    Just detail => Just (detail, structFieldsText ec expFields)
+                    Nothing => structFieldTypeMismatch ec depth expFields actFields
                 _ => Nothing
             _ => Nothing
+
+structFieldSetMismatchText : List StructField -> List StructField -> Maybe String
+structFieldSetMismatchText expectedFields actualFields =
+  let
+    expectedSet = NameSet.fromFoldable (structFieldLabels expectedFields)
+    actualSet = NameSet.fromFoldable (structFieldLabels actualFields)
+    extras = filter (\label => not (NameSet.member label expectedSet)) (structFieldLabels actualFields)
+    missing = filter (\label => not (NameSet.member label actualSet)) (structFieldLabels expectedFields)
+  in if isNilListV extras && isNilListV missing then
+       Nothing
+     else
+       let
+         extraPart = if isNilListV extras then "" else "has extra fields " ++ joinStructFieldNames extras
+         missingPart = if isNilListV missing then "" else "missing fields " ++ joinStructFieldNames missing
+         detail =
+           if extraPart == "" then missingPart
+           else if missingPart == "" then extraPart
+           else extraPart ++ "; " ++ missingPart
+       in Just detail
+
+structFieldTypeMismatch : Ec -> Int -> List StructField -> List StructField -> Maybe (String, String)
+structFieldTypeMismatch ec depth expectedFields actualFields =
+  case expectedFields of
+    [] => Nothing
+    f :: rest =>
+      case structFieldLookup f.structFieldLabel actualFields of
+        Nothing => structFieldTypeMismatch ec depth rest actualFields
+        Just p =>
+          let
+            actualField = secondOf p
+          in case convEc ec depth (structFieldType f) (structFieldType actualField) of
+               OkC ec1 => structFieldTypeMismatch ec1 depth rest actualFields
+               ErrC _ =>
+                 Just
+                   ( "field ${f.structFieldLabel} has type ${showValueAt (ecLangOf ec) 6 (structFieldType actualField)}",
+                     showValueAt (ecLangOf ec) 6 (structFieldType f) )
+
+structFieldsText : Ec -> List StructField -> String
+structFieldsText ec fields =
+  let
+    ln = ecLangOf ec
+    parts = map (\f => "${structFieldLabel f} : ${showValueAt ln 6 (structFieldType f)}") fields
+  in "{" ++ joinStructFieldNames parts ++ "}"
+
+joinStructFieldNames : List String -> String
+joinStructFieldNames [] = ""
+joinStructFieldNames (x :: rest) =
+  case rest of
+    [] => x
+    _ => x ++ ", " ++ joinStructFieldNames rest
 
 -- | 空行零参箭头 `() ->{} a`（内部动作值）与普通零参纯函数 `() -> a` 的类型等价。
 -- 两者运行时都是接收一个 dummy Unit 的一元函数，项不变即可互换。
