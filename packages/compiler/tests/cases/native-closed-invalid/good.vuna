@@ -1,0 +1,8 @@
+import Base
+import Compiler.Target.Native.Model
+
+export goodOp : Op
+goodOp = ILeaScale@{ dst = Rax, base = Rbx, scale = Scale4, off = 0 }
+
+export goodMem : Op
+goodMem = IMovMem (OpMem (PtrRef PRax 0)) (RegImmReg Rcx)

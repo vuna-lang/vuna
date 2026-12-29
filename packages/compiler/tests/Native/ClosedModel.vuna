@@ -1,0 +1,136 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Render as Render
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+regTexts : List Reg -> List String
+regTexts regs = map regText regs
+
+renderOne : Instr -> String
+renderOne i =
+  let
+    lines = Render.renderFunc (NativeFunc "probe" frameSizeZero [i] ["probe"])
+  in join "\n" lines
+
+renderProbe : String -> String
+renderProbe body = ".globl probe\nprobe:\n  " ++ body
+
+-- | @name native-closed-render
+export case_native_closed_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_closed_render () =
+  let
+    movRr = renderOne (IOp (IMov (OpReg Rax) (OpReg Rcx)))
+    movImm = renderOne (IOp (IMov (OpReg Rax) (OpImm 7)))
+    movMemImm = renderOne (IOp (IMovMem (OpMem (PtrRef PRax 8)) (RegImmImm 4)))
+    movRip = renderOne (IOp (IMovMem (OpRip ".Lx") (RegImmReg Rax)))
+    cmpMemReg = renderOne (IOp (ICmpMem (OpMem (PtrRef PRax 8)) (RegImmReg Rcx)))
+    addImm = renderOne (IOp (IBinReg AluAdd Rax (OpImm 1)))
+    shiftCl = renderOne (IOp (IBinReg AluShl Rax (OpReg Rcx)))
+    cmov = renderOne (IOp (ICmov CondGe Rax (RmReg Rcx)))
+    setcc = renderOne (IOp (ISetcc CondNz Rax))
+    jcc = renderOne (IOp (IJcc CondAe (rawLabel ".Lgo")))
+    cmpsd = renderOne (IOp (IXmmCmpMask CmpMaskNlt Xmm0 Xmm1))
+    andnpd = renderOne (IOp (IXmmMaskBin MaskAndNPd Xmm6 Xmm7))
+    sqrtsd = renderOne (IOp (IXmmUnop FloatSqrt Xmm2))
+    addsd = renderOne (IOp (IXmmBin FloatAdd Xmm0 Xmm1))
+    scaleMem = renderOne (IOp (IMov (OpReg Rax) (OpMemS Rax Rcx Scale8)))
+    leaScale = renderOne (IOp (ILeaScale@{ dst = Rax, base = Rbx, scale = Scale4, off = 0 }))
+    _ = checkCase "mov-rr" (movRr == renderProbe "mov rax, rcx") "render mov reg, reg"
+    _ = checkCase "mov-imm" (movImm == renderProbe "mov rax, 7") "render mov reg, imm"
+    _ = checkCase "mov-mem-imm" (movMemImm == renderProbe "mov qword ptr [rax+8], 4") "render memory-dst mov"
+    _ = checkCase "mov-rip" (movRip == renderProbe "mov [rip + .Lx], rax") "render rip-relative store keeps historical no-qword form"
+    _ = checkCase "cmp-mem-reg" (cmpMemReg == renderProbe "cmp qword ptr [rax+8], rcx") "render memory-dst cmp"
+    _ = checkCase "add-imm" (addImm == renderProbe "add rax, 1") "render alu mnemonic"
+    _ = checkCase "shift-cl" (shiftCl == renderProbe "shl rax, cl") "render shift by cl"
+    _ = checkCase "cmov" (cmov == renderProbe "cmovge rax, rcx") "render conditional move"
+    _ = checkCase "setcc" (setcc == renderProbe "setnz al") "render setcc"
+    _ = checkCase "jcc" (jcc == renderProbe "jae .Lgo") "render jcc"
+    _ = checkCase "cmpsd-mask" (cmpsd == renderProbe "cmpnltsd xmm0, xmm1") "render cmp mask predicate"
+    _ = checkCase "andnpd" (andnpd == renderProbe "andnpd xmm6, xmm7") "render mask bin op"
+    _ = checkCase "sqrtsd" (sqrtsd == renderProbe "sqrtsd xmm2, xmm2") "render float unop"
+    _ = checkCase "addsd" (addsd == renderProbe "addsd xmm0, xmm1") "render float bin op"
+    _ = checkCase "scale-mem" (scaleMem == renderProbe "mov rax, [rax+rcx*8]") "render scaled index"
+    _ = checkCase "lea-scale" (leaScale == renderProbe "lea rax, [rbx+rbx*4]") "render lea scale"
+  in MkUnit
+
+-- | @name native-closed-sets
+export case_native_closed_sets : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_closed_sets () =
+  let
+    writtenAdd = regTexts (instrWrittenRegs (IOp (IBinReg AluSub Rcx (OpImm 1))))
+    writtenMul = regTexts (instrWrittenRegs (IOp (IMulSigned Rax)))
+    writtenCall = regTexts (instrWrittenRegs (ICall "f"))
+    mems = instrMemRefs (IOp (IXmmStore (OpMem (PtrRef PRdi 8)) Xmm0))
+    operands = length (instrOperands (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))))
+    invLt =
+      case condInvert CondL of
+        Just CondGe => True
+        _ => False
+    invBad =
+      case condInvert CondNp of
+        Nothing => True
+        _ => False
+    memOk =
+      case mems of
+        (PtrRef PRdi 8) :: rest => True
+        _ => False
+    _ = checkCase "written-add" (writtenAdd == (["rcx"] : List String)) "instrWrittenRegs uses closed ALU op"
+    _ = checkCase "written-mul" (writtenMul == (["rax", "rdx"] : List String)) "instrWrittenRegs keeps implicit mul writes"
+    _ = checkCase "written-call" (length writtenCall == 9) "instrWrittenRegs keeps caller-saved clobber"
+    _ = checkCase "mem-refs" memOk "instrOperands -> instrMemRefs sees indexed memory"
+    _ = checkCase "operand-count" (operands == 2) "instrOperands includes dst and src"
+    _ = checkCase "cond-invert" invLt "condInvert maps l to ge"
+    _ = checkCase "cond-invert-none" invBad "condInvert rejects parity condition"
+  in MkUnit
+
+-- | @name native-closed-bounds
+export case_native_closed_bounds : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_closed_bounds () =
+  let
+    xmmOk =
+      case xmmOfInt 15 of
+        Just Xmm15 => True
+        _ => False
+    xmmBad =
+      case xmmOfInt 16 of
+        Nothing => True
+        _ => False
+    xmmNeg =
+      case xmmOfInt (0 - 1) of
+        Nothing => True
+        _ => False
+    imm8Ok =
+      case imm8 255 of
+        Just v => imm8Of v == 255
+        Nothing => False
+    imm8Bad =
+      case imm8 256 of
+        Nothing => True
+        _ => False
+    imm8Neg =
+      case imm8 (0 - 1) of
+        Nothing => True
+        _ => False
+    imm32Bad =
+      case imm32 4294967296 of
+        Nothing => True
+        _ => False
+    imm32Ok =
+      case imm32 (0 - 1) of
+        Just v => imm32Of v == 4294967295
+        Nothing => False
+    _ = checkCase "xmm-15" xmmOk "bounded XMM accepts 0..15"
+    _ = checkCase "xmm-16" xmmBad "bounded XMM rejects 16"
+    _ = checkCase "xmm-neg" xmmNeg "bounded XMM rejects negative"
+    _ = checkCase "imm8-255" imm8Ok "bounded imm8 accepts 255"
+    _ = checkCase "imm8-256" imm8Bad "bounded imm8 rejects 256"
+    _ = checkCase "imm8-neg" imm8Neg "bounded imm8 rejects negative"
+    _ = checkCase "imm32-over" imm32Bad "bounded imm32 rejects 2^32"
+    _ = checkCase "imm32-neg1" imm32Ok "bounded imm32 keeps low 32 bits"
+  in MkUnit

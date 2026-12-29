@@ -89,7 +89,7 @@ findFunc : String -> List Model.NativeFunc -> Maybe Model.NativeFunc
 findFunc _ [] = Nothing
 findFunc label (f :: rest) = if f.nfLabel == label then Just f else findFunc label rest
 
-hasSetcc : String -> Model.Reg -> List Model.Instr -> Bool
+hasSetcc : Model.Cond -> Model.Reg -> List Model.Instr -> Bool
 hasSetcc _ _ [] = False
 hasSetcc cond reg (i :: rest) =
   case i of
@@ -101,7 +101,7 @@ hasXmmCmp01 : List Model.Instr -> Bool
 hasXmmCmp01 [] = False
 hasXmmCmp01 (i :: rest) =
   case i of
-    Model.IOp (Model.IXmmCmp 0 1) => True
+    Model.IOp (Model.IXmmCmp Model.Xmm0 Model.Xmm1) => True
     _ => hasXmmCmp01 rest
 
 intRuntimeRowOk : (Sym.IrRtSym, Select.CmpPred) -> Bool
@@ -132,11 +132,11 @@ floatRuntimeRowOk (sym, pred) =
                   hasXmmCmp01 f.nfBody
                     && case desc.cdFloat of
                          Select.FloatOrderedCmp cc _ _ =>
-                           hasSetcc "setnp" Model.Rax f.nfBody
+                           hasSetcc Model.CondNp Model.Rax f.nfBody
                              && hasSetcc cc Model.Rdx f.nfBody
                          Select.FloatUnorderedNeq =>
-                           hasSetcc "setne" Model.Rax f.nfBody
-                             && hasSetcc "setp" Model.Rdx f.nfBody
+                           hasSetcc Model.CondNe Model.Rax f.nfBody
+                             && hasSetcc Model.CondP Model.Rdx f.nfBody
 
 -- | @name native-runtime-table
 export case_native_runtime_table : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
