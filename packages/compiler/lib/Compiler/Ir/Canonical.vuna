@@ -192,3 +192,21 @@ canonMaybeAlt next env (Just alt) =
   let
     (alt2, n1) = canonAlt next env alt
   in (Just alt2, n1)
+
+-- | 去掉所有定义的位置 span（ModuleIR 持久化 / 缓存键用）：位置由当前
+-- CheckedModule / 源码在装配前重新贴回，注释或行移动不触发模块 IR 重算。
+export stripUnitSpans : IrUnit -> IrUnit
+stripUnitSpans u =
+  IrUnit
+    u.irUnitTyDecls
+    (map stripGroupSpans u.irUnitGroups)
+    u.irUnitHasListFamily
+    u.irUnitTypeRefs
+    u.irUnitEntry
+
+stripGroupSpans : IrGroup -> IrGroup
+stripGroupSpans (IrGroup isRec defs) = IrGroup isRec (map stripDefSpan defs)
+
+stripDefSpan : IrDef -> IrDef
+stripDefSpan (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span = Nothing }

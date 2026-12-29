@@ -14,6 +14,7 @@ import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Compile
 import Compiler.Driver.Compile.NativeStore
+import Compiler.Driver.Compile.ModuleIrStore
 import Compiler.Driver.Dt.Check
 import Compiler.Driver.Dt.Load
 import Compiler.Driver.Owner
@@ -137,17 +138,137 @@ artifactOwnerPairs ((n, o) :: rest) =
     OwnerEntrySynthetic m => (n, m) :: artifactOwnerPairs rest
     OwnerCompilerBuiltin => artifactOwnerPairs rest
 
+-- | 规范化 lowering 输入顺序：全量源码路径与增量接口装配的 `DtProgram` 拼接顺序
+-- 不同（干净模块来自缓存、脏模块来自本次精化）；按声明名排序后两条路径得到同一份
+-- lowering 输入，冷 / 暖构建的 IR 分组、定义顺序与 `.s` 才能逐字节一致。
+sortedDatas : List DtData -> List DtData
+sortedDatas datas = List.sortBy (\a, b => dtDataName a <= dtDataName b) datas
+
+sortedDefs : List DtDef -> List DtDef
+sortedDefs defs = List.sortBy (\a, b => dtDefName a <= dtDefName b) defs
+
+sortedGlobals : List (String, Term) -> List (String, Term)
+sortedGlobals globals = List.sortBy (\a, b => firstOf a <= firstOf b) globals
+
 -- | codegen 的 lowering 入口：模块级装配。
 export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners -> Check IrProgram
 lowerProgramForCodegen ln entryMain datas defs globals owners =
   Compiler.Common.Check.bind
-    (mkLowerEnv ln datas defs globals "" owners.loDictFams)
+    (mkLowerEnv ln (sortedDatas datas) (sortedDefs defs) (sortedGlobals globals) "" owners.loDictFams)
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
--- | codegen 的 lowering 入口：固定模块级装配。
+-- | codegen 的 lowering 入口：模块级装配；包上下文里先查 / 写每个模块的 ModuleIR。
 export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
-lowerProgramForCodegenEff ln _ctx entryMain datas defs globals owners =
-  (lowerProgramForCodegen ln entryMain datas defs globals owners)
+lowerProgramForCodegenEff ln ctx entryMain datas defs globals owners =
+  case mkLowerEnv ln (sortedDatas datas) (sortedDefs defs) (sortedGlobals globals) "" owners.loDictFams of
+    ErrC e => ErrC e
+    OkC env =>
+      let envFull = lwEnvWithEntryMain entryMain env
+      in if contextPackageName ctx == "" then
+          lowerModulesProgramOf envFull owners
+        else
+          lowerModulesProgramCachedEff ctx envFull owners
+
+defsContainName : String -> List DtDef -> Bool
+defsContainName _ [] = False
+defsContainName n (d :: rest) = dtDefName d == n || defsContainName n rest
+
+entryInputFor : String -> List DtDef -> String
+entryInputFor entryMain defs =
+  if entryMain /= "" && defsContainName entryMain defs then entryMain else ""
+
+-- | 带 ModuleIR 缓存的模块级 lowering：模块命中直接复用规范化 `IrUnit`（按当前
+-- `DtDef` 贴回 span），miss 才调 `lowerModuleUnitOf` 并写 artifact。
+lowerModulesProgramCachedEff : PackageContext -> LwEnv -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
+lowerModulesProgramCachedEff ctx env owners =
+  let
+    mods = ifaceModsWithoutClockEff ctx
+    graph = moduleGraphOf mods
+  in case moduleBucketsOf owners env.lwDatas env.lwDefs of
+      ErrC e => ErrC e
+      OkC buckets =>
+        case checkProgramOf env of
+          ErrC e => ErrC e
+          OkC _ =>
+            case lowerBucketsWithModuleIrEff ctx env owners mods graph buckets [] 0 0 of
+              ErrC e => ErrC e
+              OkC q =>
+                case q of
+                  (units, hits, misses) =>
+                    let
+                      _ = log! "info" "module-ir hits=${strFromInt hits} miss=${strFromInt misses} total=${strFromInt (length buckets)}"
+                    in case lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs of
+                        ErrC e => ErrC e
+                        OkC entry =>
+                          assembleProgramOf
+                            (lwLangOf env)
+                            (lwEnvShared env)
+                            (map dtDefName env.lwDefs)
+                            (map dtDataName env.lwDatas)
+                            owners.loEntryUnit
+                            units
+                            entry
+
+lowerBucketsWithModuleIrEff :
+  PackageContext ->
+  LwEnv ->
+  LowerOwners ->
+  List ClosureMod ->
+  ModuleGraph ->
+  List (String, List DtData, List DtDef) ->
+  List IrUnit ->
+  Int ->
+  Int ->
+  {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
+lowerBucketsWithModuleIrEff _ _ _ _ _ [] acc hits misses = OkC (reverse acc, hits, misses)
+lowerBucketsWithModuleIrEff ctx env owners mods graph buckets acc hits misses =
+  case buckets of
+    [] => OkC (reverse acc, hits, misses)
+    bucket :: rest =>
+      case bucket of
+        (name, datas, defs) =>
+          case lookupModuleGraph name graph of
+            Nothing =>
+              case lowerModuleUnitOf env bucket of
+                ErrC e => ErrC e
+                OkC lowered =>
+                  lowerBucketsWithModuleIrEff ctx env owners mods graph rest (secondOf lowered :: acc) hits (misses + 1)
+            Just m =>
+              let
+                addr = moduleIrAddressOf graph mods m (entryInputFor env.lwEntryMain defs)
+              in case readModuleIrEff ctx m addr of
+                  Just cachedUnit =>
+                    let restored = restoreUnitSpans defs cachedUnit
+                    in case validateUnit (lwEnvShared env) restored of
+                        OkC _ =>
+                          lowerBucketsWithModuleIrEff ctx env owners mods graph rest (restored :: acc) (hits + 1) misses
+                        ErrC _ =>
+                          lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses
+                  Nothing =>
+                    lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses
+
+lowerBucketMissEff :
+  PackageContext ->
+  LwEnv ->
+  LowerOwners ->
+  List ClosureMod ->
+  ModuleGraph ->
+  (String, List DtData, List DtDef) ->
+  ClosureMod ->
+  String ->
+  List (String, List DtData, List DtDef) ->
+  List IrUnit ->
+  Int ->
+  Int ->
+  {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
+lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses =
+  case lowerModuleUnitOf env bucket of
+    ErrC e => ErrC e
+    OkC lowered =>
+      let
+        unit = secondOf lowered
+        _ = writeModuleIrEff ctx m addr unit
+      in lowerBucketsWithModuleIrEff ctx env owners mods graph rest (unit :: acc) hits (misses + 1)
 
 -- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。

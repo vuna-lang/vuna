@@ -1063,3 +1063,141 @@ irEncoderFuel = 16777216
 -- | 编码一个单元（分解诊断 / 缓存单单元时用）。
 export encodeUnit : IrUnit -> String
 encodeUnit u = B.encTop (encUnit irEncoderFuel) u
+
+
+-- ---------------------------------------------------------------
+-- IrUnit 解码
+-- ---------------------------------------------------------------
+decSpan : Int -> B.Cur -> Maybe (Span, B.Cur)
+decSpan fuel c =
+  do
+    file <- B.decStr (fuel - 1) c
+    sl <- B.decInt (fuel - 1) (secondOf file)
+    sc <- B.decInt (fuel - 1) (secondOf sl)
+    el <- B.decInt (fuel - 1) (secondOf sc)
+    ec <- B.decInt (fuel - 1) (secondOf el)
+    so <- B.decInt (fuel - 1) (secondOf ec)
+    eo <- B.decInt (fuel - 1) (secondOf so)
+    pure (Span (firstOf file) (firstOf sl) (firstOf sc) (firstOf el) (firstOf ec) (firstOf so) (firstOf eo), secondOf eo)
+
+decSpanM : Int -> B.Cur -> Maybe (Maybe Span, B.Cur)
+decSpanM fuel c = B.decMaybe decSpan fuel c
+
+decTyDecl : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDecl fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (
+      \tag, c1 =>
+        case B.tagOfIndex irTyDeclTags tag of
+          Nothing => Nothing
+          Just dtag => decTyDeclTag dtag (fuel - 1) c1
+    )
+
+decTyDeclTag : IrTyDeclTag -> Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDeclTag IrTyDeclTagVariant fuel c =
+  do
+    fam <- B.decStr (fuel - 1) c
+    arity <- B.decInt (fuel - 1) (secondOf fam)
+    ctors <- B.decList (B.decPair B.decStr decIrTys) (fuel - 1) (secondOf arity)
+    pure (IrVariantDecl (firstOf fam) (firstOf arity) (firstOf ctors), secondOf ctors)
+
+decTyDeclTag IrTyDeclTagRecord fuel c =
+  do
+    fam <- B.decStr (fuel - 1) c
+    arity <- B.decInt (fuel - 1) (secondOf fam)
+    fields <- B.decList (B.decPair B.decInt B.decStr) (fuel - 1) (secondOf arity)
+    tys <- B.decList decIrTy (fuel - 1) (secondOf fields)
+    pure (IrRecordDecl@{ name = firstOf fam, arity = firstOf arity, fields = firstOf fields, tys = firstOf tys }, secondOf tys)
+
+decTyDeclTag IrTyDeclTagUnboxed fuel c =
+  do
+    fam <- B.decStr (fuel - 1) c
+    arity <- B.decInt (fuel - 1) (secondOf fam)
+    ty <- decIrTy (fuel - 1) (secondOf arity)
+    pure (IrUnboxedDecl (firstOf fam) (firstOf arity) (firstOf ty), secondOf ty)
+
+decDefRegionSig : Int -> B.Cur -> Maybe (IrDefRegionSig, B.Cur)
+decDefRegionSig fuel c =
+  do
+    arity <- B.decInt (fuel - 1) c
+    resultRegion <- B.decMaybe decRegionRef (fuel - 1) (secondOf arity)
+    paramRegions <- B.decList (B.decPair B.decInt decRegionRef) (fuel - 1) (secondOf resultRegion)
+    outlives <- B.decList (B.decPair decRegionRef decRegionRef) (fuel - 1) (secondOf paramRegions)
+    pure (IrDefRegionSig (firstOf arity) (firstOf resultRegion) (firstOf paramRegions) (firstOf outlives), secondOf outlives)
+
+decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
+decDef fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (
+      \tag, c1 =>
+        case B.tagOfIndex irDefTags tag of
+          Nothing => Nothing
+          Just IrDefTagDef => decDefFields (fuel - 1) c1
+    )
+
+decDefFields : Int -> B.Cur -> Maybe (IrDef, B.Cur)
+decDefFields fuel c =
+  do
+    name <- B.decStr (fuel - 1) c
+    arity <- B.decInt (fuel - 1) (secondOf name)
+    deps <- B.decList B.decStr (fuel - 1) (secondOf arity)
+    ty <- decIrTyM (fuel - 1) (secondOf deps)
+    params <- decBinders (fuel - 1) (secondOf ty)
+    resultTy <- decIrTyM (fuel - 1) (secondOf params)
+    unit <- B.decStr (fuel - 1) (secondOf resultTy)
+    regionSig <- decDefRegionSig (fuel - 1) (secondOf unit)
+    expr <- decIr (fuel - 1) (secondOf regionSig)
+    recOk <- B.decBool (fuel - 1) (secondOf expr)
+    initGuard <- B.decBool (fuel - 1) (secondOf recOk)
+    span <- decSpanM (fuel - 1) (secondOf initGuard)
+    pure
+      (IrDef@{
+        name = firstOf name,
+        arity = firstOf arity,
+        deps = firstOf deps,
+        ty = firstOf ty,
+        body = IrDefBody (firstOf params) (firstOf resultTy) (firstOf expr) (firstOf unit) (firstOf regionSig),
+        recOk = firstOf recOk,
+        initGuard = firstOf initGuard,
+        span = firstOf span
+      }, secondOf span)
+
+decGroup : Int -> B.Cur -> Maybe (IrGroup, B.Cur)
+decGroup fuel c =
+  do
+    isRec <- B.decBool (fuel - 1) c
+    defs <- B.decList decDef (fuel - 1) (secondOf isRec)
+    pure (IrGroup (firstOf isRec) (firstOf defs), secondOf defs)
+
+decEntry : Int -> B.Cur -> Maybe (IrEntry, B.Cur)
+decEntry fuel c =
+  do
+    show <- decIr (fuel - 1) c
+    main <- B.decStr (fuel - 1) (secondOf show)
+    isAction <- B.decBool (fuel - 1) (secondOf main)
+    handlers <- B.decList B.decStr (fuel - 1) (secondOf isAction)
+    rowTags <- B.decList B.decStr (fuel - 1) (secondOf handlers)
+    pure (IrEntry (firstOf show) (firstOf main) (firstOf isAction) (firstOf handlers) (firstOf rowTags), secondOf rowTags)
+
+decUnit : Int -> B.Cur -> Maybe (IrUnit, B.Cur)
+decUnit fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    do
+      tyDecls <- B.decList decTyDecl (fuel - 1) c
+      groups <- B.decList decGroup (fuel - 1) (secondOf tyDecls)
+      hasList <- B.decBool (fuel - 1) (secondOf groups)
+      typeRefs <- B.decList B.decStr (fuel - 1) (secondOf hasList)
+      entry <- B.decMaybe decEntry (fuel - 1) (secondOf typeRefs)
+      pure (IrUnit (firstOf tyDecls) (firstOf groups) (firstOf hasList) (firstOf typeRefs) (firstOf entry), secondOf entry)
+
+export decodeUnitComplete : String -> Maybe IrUnit
+decodeUnitComplete s =
+  case decUnit (strLength s) (B.curOf s) of
+    Nothing => Nothing
+    Just (unit, rest) => if B.curAtEnd rest then Just unit else Nothing
