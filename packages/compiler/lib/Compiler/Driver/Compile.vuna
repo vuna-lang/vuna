@@ -312,6 +312,7 @@ appendPreludeImport m =
       m.cmName
       m.cmPath
       m.cmSrc
+      m.cmSem
       m.cmKey
       (append m.cmImports ["Prelude"])
       ""
@@ -324,14 +325,14 @@ isDepModOf ctx m = m.cmPkg /= contextPackageName ctx
 isSelfModOf : PackageContext -> ClosureMod -> Bool
 isSelfModOf ctx m = m.cmPkg == contextPackageName ctx
 
--- | CheckedModule 的槽地址：格式版本 / 包身份 / 模块名 / 自身源摘要 / 包环境。
+-- | CheckedModule 的槽地址：格式版本 / 包身份 / 模块名 / 语义源摘要 / 包环境。
 --
 -- 直接依赖的语义接口摘要**不进槽地址**：它写入载荷 `euDepHashes`，读侧按当前接口表
--- 逐条校验（见 `Compile.IfaceDeps`）。这样地址只由本模块自己的声明输入决定，可以纯扫描
--- 算出、不依赖扫描顺序或跨上下文索引，也就不会有固定索引的漂移问题。
+-- 逐条校验（见 `Compile.IfaceDeps`）。语义源摘要排除注释 / 空白 / span / docs，位置变化
+-- 只更新 `LocationTable` sidecar；地址只由本模块自身声明输入决定，可以纯扫描算出。
 elabUnitKeyOf : ClosureMod -> String
 elabUnitKeyOf m =
-  addrOf ["elab-unit", elabUnitObjectCodec, m.cmPkgKey, m.cmName, m.cmSrc, m.cmPkgEnv]
+  addrOf ["elab-unit", elabUnitObjectCodec, m.cmPkgKey, m.cmName, m.cmSem, m.cmPkgEnv]
 
 withAddr : ClosureMod -> ClosureMod
 withAddr m =
@@ -342,6 +343,7 @@ withAddr m =
     m.cmName
     m.cmPath
     m.cmSrc
+    m.cmSem
     m.cmKey
     m.cmImports
     (elabUnitKeyOf m)

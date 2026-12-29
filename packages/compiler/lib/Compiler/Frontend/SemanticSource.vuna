@@ -1,0 +1,147 @@
+-- | 源文件的语义摘要与轻量位置锚点。
+--
+-- 语义摘要只编码 AST 的语义面（import / fixity / macro / 声明 / 导出 / 重导出 /
+-- opacity），span、注释、空白与文档都不参与；注释或移动行只改变位置锚点的行号。
+-- 位置锚点按声明序号稳定编号，供 `LocationTable` sidecar 在源码噪声变化时重定位
+-- `euDefLocs`，不触发精化重算。
+
+import Base
+import Base.Data.List as List
+import Compiler.Common.Check
+import Compiler.Common.Encoding
+import Compiler.Common.Hash
+import Compiler.Common.Loc
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Canonical.Ast as CanonAst
+import Compiler.Frontend.Parser
+import Compiler.Loader.ContentAddress
+
+export record SourceAnchor(..) where
+  saId : String
+  saStartLine : Int
+  saEndLine : Int
+
+export record SourceFacts(..) where
+  sfSemantic : String
+  sfAnchors : List SourceAnchor
+
+semanticSourceVersion : String
+semanticSourceVersion = "vuna-semantic-source 1"
+
+-- ---------------------------------------------------------------
+-- 语义摘要：SourceFile 的规范编码（不依赖 span / 路径 / 注释）
+-- ---------------------------------------------------------------
+encSemanticExportItem : ExportItem -> List String -> List String
+encSemanticExportItem (XBare n _) acc = encTag 0 (encStr n acc)
+encSemanticExportItem (XTypeAll n _) acc = encTag 1 (encStr n acc)
+encSemanticExportItem (XTypeSome n members _) acc = encTag 2 (encStr n (encList encStr members acc))
+encSemanticExportItem (XModule n _) acc = encTag 3 (encStr n acc)
+encSemanticExportItem (XNamespace n alias _) acc = encTag 4 (encStr n (encMaybe encStr alias acc))
+
+encSemanticExportMembers : ExportMembers -> List String -> List String
+encSemanticExportMembers EMNone acc = encTag 0 acc
+encSemanticExportMembers EMAll acc = encTag 1 acc
+encSemanticExportMembers (EMOnly members) acc = encTag 2 (encList encStr members acc)
+
+encSemanticExportSpec : ExportSpec -> List String -> List String
+encSemanticExportSpec (ESValue n _) acc = encTag 0 (encStr n acc)
+encSemanticExportSpec (ESType n members _) acc = encTag 1 (encStr n (encSemanticExportMembers members acc))
+
+encSemanticOpacity : Opacity -> List String -> List String
+encSemanticOpacity OpacityOpaque acc = encTag 0 acc
+encSemanticOpacity OpacityTransparent acc = encTag 1 acc
+encSemanticOpacity OpacityAbstract acc = encTag 2 acc
+
+encSemanticOpacitySpec : OpacitySpec -> List String -> List String
+encSemanticOpacitySpec (OpacitySpec n kind _) acc = encStr n (encSemanticOpacity kind acc)
+
+encSemanticSource : SourceFile -> List String -> List String
+encSemanticSource sf acc =
+  encList CanonAst.encImport sf.sourceFileImports
+    (encList CanonAst.encFixity sf.sourceFileFixities
+      (encList CanonAst.encMacroDecl sf.sourceFileMacros
+        (CanonAst.encDecls sf.sourceFileDecls
+          (encList encSemanticExportSpec sf.sourceFileExports
+            (encList encSemanticExportItem sf.sourceFileReexports
+              (encList encSemanticOpacitySpec sf.sourceFileOpacity acc))))))
+
+semanticDigestOfFile : SourceFile -> String
+semanticDigestOfFile sf =
+  let encoded = encTop encSemanticSource sf
+  in "sem:${hashHex "${semanticSourceVersion}\n${encoded}"}"
+
+-- ---------------------------------------------------------------
+-- 位置锚点
+-- ---------------------------------------------------------------
+anchorOfSpan : String -> Span -> SourceAnchor
+anchorOfSpan id sp = SourceAnchor id (spanStartLine sp) (spanEndLine sp)
+
+anchorsOfMethods : Int -> Int -> List ClassMethod -> List SourceAnchor
+anchorsOfMethods _ _ [] = ([] : List SourceAnchor)
+anchorsOfMethods declIndex methodIndex (m :: rest) =
+  anchorOfSpan "decl:${strFromInt declIndex}:m${strFromInt methodIndex}" (classMethodSpan m)
+    :: anchorsOfMethods declIndex (methodIndex + 1) rest
+
+anchorsOfDecl : Int -> Decl -> List SourceAnchor
+anchorsOfDecl i d =
+  let
+    id = "decl:${strFromInt i}"
+    own =
+      case d of
+        DSig@{ .. } => (([]) : List SourceAnchor)
+        DClass@{ methods, .. } =>
+          anchorOfSpan id (declSpan d) :: anchorsOfMethods i 0 methods
+        DInstance@{ .. } => [anchorOfSpan id (declSpan d)]
+        DFamily@{ .. } => [anchorOfSpan id (declSpan d)]
+        DFun@{ .. } => [anchorOfSpan id (declSpan d)]
+        DAxiom@{ .. } => [anchorOfSpan id (declSpan d)]
+        DEffect@{ .. } => [anchorOfSpan id (declSpan d)]
+  in own
+
+anchorsOfDecls : Int -> List Decl -> List SourceAnchor
+anchorsOfDecls _ [] = ([] : List SourceAnchor)
+anchorsOfDecls i (d :: rest) = append (anchorsOfDecl i d) (anchorsOfDecls (i + 1) rest)
+
+anchorsOfFile : SourceFile -> List SourceAnchor
+anchorsOfFile sf = anchorsOfDecls 0 sf.sourceFileDecls
+
+-- ---------------------------------------------------------------
+-- 解析入口
+-- ---------------------------------------------------------------
+-- 解析失败（非法源码）时回退原始内容摘要：随后精化会给出真实语法错误；不让坏源码
+-- 复用任何旧的语义产物。
+export analyzeSource : String -> String -> SourceFacts
+analyzeSource path raw =
+  case parseSource path raw of
+    ErrC _ => SourceFacts ("raw:${contentAddress raw}") []
+    OkC sf => SourceFacts (semanticDigestOfFile sf) (anchorsOfFile sf)
+
+-- | 给定旧行号，选包含它的最小锚点（用于从已精化产物建立 sidecar 锚点）。
+export anchorAtLine : List SourceAnchor -> Int -> Maybe String
+anchorAtLine anchors line =
+  let
+    best = bestAnchorForLine anchors line Nothing
+  in case best of
+    Nothing => Nothing
+    Just a => Just a.saId
+
+bestAnchorForLine : List SourceAnchor -> Int -> Maybe SourceAnchor -> Maybe SourceAnchor
+bestAnchorForLine [] _ best = best
+bestAnchorForLine (a :: rest) line best =
+  if line >= a.saStartLine && line <= a.saEndLine then
+    let
+      lenA = a.saEndLine - a.saStartLine
+      next =
+        case best of
+          Nothing => Just a
+          Just b =>
+            if lenA <= (b.saEndLine - b.saStartLine) then Just a else Just b
+    in bestAnchorForLine rest line next
+  else
+    bestAnchorForLine rest line best
+
+-- | 按锚点 id 取当前行号。
+export anchorLineOf : List SourceAnchor -> String -> Maybe Int
+anchorLineOf [] _ = Nothing
+anchorLineOf (a :: rest) id =
+  if a.saId == id then Just a.saStartLine else anchorLineOf rest id

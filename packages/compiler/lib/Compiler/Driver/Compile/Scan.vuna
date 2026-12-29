@@ -1,8 +1,9 @@
 -- Compiler.Driver.Compile.Scan：源目录扫描（目录遍历 + 读文件 + 摘要 + header import）。
 --
 -- 它是 `Compile` 里唯一的「扫描」实现：`ScanDigest` 只要源摘要（build meta / 编译器身份），
--- `ScanImports` 额外 parse header 取 import 边（接口地址）。上层（源闭包身份 / 接口层）
--- 都通过 `scanRootsEff` 走这一个入口，不再各自遍历目录。
+-- `ScanImports` 额外 parse header 取 import 边，并从 `LocationTable` sidecar 帧头取语义源
+-- 摘要（缺失时整文件解析一次并落锚点表）。上层（源闭包身份 / 接口层）都通过
+-- `scanRootsEff` 走这一个入口，不再各自遍历目录。
 --
 -- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
 -- 避免出现两套规则。
@@ -17,8 +18,12 @@ import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Load
 import Compiler.Frontend.Ast
+import Compiler.Frontend.SemanticSource
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Frontend.Packages.Content
+import Compiler.Frontend.Packages.StateDir
+import Compiler.Loader.CompilerId
+import Compiler.Driver.Compile.LocationStore
 
 -- | 内容哈希：SHA-256 的 62-bit 派生键。
 export textHash : String -> Int
@@ -64,32 +69,51 @@ export data ScanMode(..) : Type where
 -- | 唯一的「目录遍历 + 读文件 + 摘要（+ header import）」实现。
 -- `ScanDigest` 忽略 `pkgs`（用 root 名占位，调用方只取名字/键）；`ScanImports` 只扫
 -- 在包表里有记录的 root（包表里没有的 root 静默跳过）。
-export scanRootsEff : ScanMode -> List Root -> List ClosurePkg ->{fs} (List ClosureMod)
+export scanRootsEff : ScanMode -> List Root -> List ClosurePkg ->{fs, env} (List ClosureMod)
 scanRootsEff mode roots pkgs =
   let
+    tag = locationTableTagOf (cacheTagEff ())
     per =
       mapEff (
           \r =>
             case mode of
-              ScanDigest => scanRootEff ScanDigest (digestPkgFor r) r []
+              ScanDigest => scanRootEff ScanDigest (digestPkgFor r) r "" tag []
               ScanImports =>
                 case findClosurePkg (rootName r) pkgs of
                   Nothing => []
-                  Just pe => scanRootEff ScanImports pe r []
+                  Just pe =>
+                    let state = pkgStateDirAction (rootPkgDir r)
+                    in scanRootEff ScanImports pe r state tag []
         ) roots
   in (concatMap (\xs => xs) per)
 
 digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" ""
 
-scanRootEff : ScanMode -> ClosurePkg -> Root -> List ClosureMod ->{fs} (List ClosureMod)
-scanRootEff mode pe root _acc =
+scanRootEff : ScanMode -> ClosurePkg -> Root -> String -> String -> List ClosureMod ->{fs, env} (List ClosureMod)
+scanRootEff mode pe root state tag _acc =
   let
     paths = collectVunaMeta (rootDir root)
-  in mapEff (\p => scanModEff mode pe root p) paths
+  in mapEff (\p => scanModEff mode pe root state tag p) paths
 
-scanModEff : ScanMode -> ClosurePkg -> Root -> String ->{fs} ClosureMod
-scanModEff mode pe root p =
+-- 语义源摘要优先读位置 sidecar 的帧头（按原始源摘要分槽）；sidecar 缺失/失配时
+-- 才解析整份源码并落一份仅含语义锚点的轻 sidecar（精化写回再补 defLocs）。
+semanticSourceDigestEff : String -> String -> ClosurePkg -> String -> String -> String ->{fs, env} String
+semanticSourceDigestEff state tag pe name p raw =
+  let
+    rawHash = contentAddress raw
+    known = locationTableSemanticFromStateTagEff state pe.peKey name rawHash tag
+  in case known of
+      Just sem => sem
+      Nothing =>
+        let
+          facts = analyzeSource p raw
+          lt = LocationTable rawHash facts.sfSemantic False facts.sfAnchors [] []
+          _ = writeLocationTableByStateEff state pe.peKey name lt
+        in facts.sfSemantic
+
+scanModEff : ScanMode -> ClosurePkg -> Root -> String -> String -> String ->{fs, env} ClosureMod
+scanModEff mode pe root state tag p =
   let
     raw = readFile p
   in let
@@ -100,7 +124,7 @@ scanModEff mode pe root p =
       key = firstOf ka
       src = secondOf ka
     in case mode of
-      ScanDigest => (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
+      ScanDigest => (ClosureMod pe.peName pe.peKey pe.peEnv name p src src key [] "")
       ScanImports =>
         let
           parsed = parseHeaderWithPath p raw
@@ -108,8 +132,9 @@ scanModEff mode pe root p =
             ((case parsed of
               ErrC _ => []
               OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports) : List String)
-        in (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
+          sem = semanticSourceDigestEff state tag pe name p raw
+        in (ClosureMod pe.peName pe.peKey pe.peEnv name p src sem key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
-export closureModsEff : PackageContext -> List ClosurePkg ->{fs} (List ClosureMod)
+export closureModsEff : PackageContext -> List ClosurePkg ->{fs, env} (List ClosureMod)
 closureModsEff ctx pkgs = scanRootsEff ScanImports (contextScanRoots ctx) pkgs

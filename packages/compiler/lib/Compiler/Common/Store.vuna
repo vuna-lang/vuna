@@ -66,6 +66,8 @@ export data StoreDomain(..) : Type where
   SDElabUnit : StoreDomain
   -- | native 模块产物（`.s`）。
   SDNativeUnit : StoreDomain
+  -- | 位置 / 文档 sidecar（按原始源摘要分槽）。
+  SDLocationTable : StoreDomain
   -- | 取包对象（源码字节，不含编译器指纹）。
   SDPkgSource : StoreDomain
 
@@ -73,6 +75,7 @@ export data StoreDomain(..) : Type where
 export storeDomainName : StoreDomain -> String
 storeDomainName SDElabUnit = "elab-unit"
 storeDomainName SDNativeUnit = "native-unit"
+storeDomainName SDLocationTable = "location-table"
 storeDomainName SDPkgSource = "pkg-source"
 
 -- | 对象的 framing tag：域参与，使不同载荷族不可能互读。

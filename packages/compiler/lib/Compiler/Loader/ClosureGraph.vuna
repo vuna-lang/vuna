@@ -22,15 +22,18 @@ export record ClosurePkg(..) where
   peKey : String
   peEnv : String
 
--- | 一个模块在闭包里的全部输入：包身份 / 模块名 / 源码路径 / 内容地址与 62-bit 键 /
--- header import 边 / 接口地址。
+-- | 一个模块在闭包里的全部输入：包身份 / 模块名 / 源码路径 / 原始内容地址与语义源摘要 /
+-- 62-bit 键 / header import 边 / 接口槽地址。
 export record ClosureMod(..) where
   cmPkg : String
   cmPkgKey : String
   cmPkgEnv : String
   cmName : String
   cmPath : String
+  -- | 原始源内容地址（外部路径 / LSP 新鲜度 / sidecar 分槽）。
   cmSrc : String
+  -- | 语义源摘要（排除注释 / 空白 / span / docs）；CheckedModule 槽地址与复用判据用它。
+  cmSem : String
   cmKey : Int
   cmImports : List String
   cmAddr : String

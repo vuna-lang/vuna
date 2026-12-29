@@ -1,19 +1,26 @@
 -- | 中间产物的种类与存储路径布局。
 --
--- 三类持久化产物共用同一布局：`<状态>/artifacts/<kind>/<pkgKey>/<模块路径>/...`。
+-- 三类语义产物与位置/文档 sidecar 共用同一布局：
+-- `<状态>/artifacts/<kind>/<pkgKey>/<模块路径>/...`。
 -- 这里只定义闭合种类与纯路径函数；产物读写、版本与完整性校验由各 Store 负责。
 
 import Base
+import Compiler.Common.Loc
 
 export data ArtifactKind(..) : Type where
   ArtifactCheckedModule : ArtifactKind
   ArtifactModuleIR : ArtifactKind
   ArtifactModuleASM : ArtifactKind
+  ArtifactLocationTable : ArtifactKind
 
 export artifactKindName : ArtifactKind -> String
 artifactKindName ArtifactCheckedModule = "checked-module"
 artifactKindName ArtifactModuleIR = "module-ir"
 artifactKindName ArtifactModuleASM = "module-asm"
+artifactKindName ArtifactLocationTable = "location-table"
+
+export modulePathOfName : String -> String
+modulePathOfName name = join "/" (splitOnDot name)
 
 export artifactsRootOf : String -> String
 artifactsRootOf state = "${state}/artifacts"

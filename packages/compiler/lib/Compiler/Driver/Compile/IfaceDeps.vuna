@@ -91,10 +91,10 @@ unitDepsOk known tbl m u =
     recorded = euDepHashesOf u
   in depHashesOk known tbl recorded && importsRecorded known tbl recorded m.cmImports
 
--- | 产物载荷自身与槽模块身份是否一致（源 / 包 / 模块名）。
+-- | 产物载荷自身与槽模块身份是否一致（包 / 模块名；源语义由槽地址与位置 sidecar 校验）。
 export unitMatchesMod : ClosureMod -> ElabUnit -> Bool
 unitMatchesMod m u =
-  euNameOf u == m.cmName && euPackageOf u == m.cmPkg && siHashOf (euSourceOf u) == m.cmSrc
+  euNameOf u == m.cmName && euPackageOf u == m.cmPkg
 
 -- | 候选 `(模块, 产物)` 的依赖链定点接受：每接受一个模块，就把它的接口摘要加入表，
 -- 供同批/后续依赖方校验。返回保留原始顺序的已接受项。

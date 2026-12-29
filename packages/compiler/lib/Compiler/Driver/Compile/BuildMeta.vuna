@@ -42,7 +42,7 @@ metaFileName = "build-meta.json"
 -- 源闭包身份
 -- ---------------------------------------------------------------
 -- 模块名升序：`collectFilesEff` 的顺序来自宿主目录枚举，不能进内容摘要。
-rootSources : Root ->{fs} (List (String, Int))
+rootSources : Root ->{fs, env} (List (String, Int))
 rootSources root =
   let
     mods = scanRootsEff ScanDigest [root] []
@@ -52,7 +52,7 @@ rootSources root =
 closurePairOf : ClosureMod -> (String, Int)
 closurePairOf m = (m.cmName, m.cmKey)
 
-rootHash : Root ->{fs} Int
+rootHash : Root ->{fs, env} Int
 rootHash root =
   let
     sources = rootSources root
@@ -83,7 +83,7 @@ entrySource entry =
 ownRootsOf : PackageContext -> List Root
 ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextScanRoots ctx)
 
-contextSources : PackageContext -> String ->{fs} (List (String, Int))
+contextSources : PackageContext -> String ->{fs, env} (List (String, Int))
 contextSources ctx entry =
   let
     own = concatMapEff rootSources (ownRootsOf ctx)
@@ -91,7 +91,7 @@ contextSources ctx entry =
   in (append own [es])
 
 -- 依赖闭包（跳过第一个根：它是本包自己的 lib；base-only 由 build 不会走到）。
-dependencyHashes : PackageContext ->{fs} (List (String, Int))
+dependencyHashes : PackageContext ->{fs, env} (List (String, Int))
 dependencyHashes ctx =
   case contextAllRoots ctx of
     [] => []
