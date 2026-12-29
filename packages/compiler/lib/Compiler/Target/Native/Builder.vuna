@@ -28,9 +28,10 @@
 -- 使用在构造期被类型拒绝。分支汇合共享同一个结束状态索引 `e2`（值种类 / flags /
 -- 栈对齐深度 / 槽种类必须一致）；循环头要求 flags 未定义、条件体结束时 flags 有效，
 -- 回边状态与循环头在寄存器 / 槽 / 栈上必须一致（flags 由条件体先建立，故回边不比较
--- flags，是显式收敛规则）。所有控制流仍单向下降为既有 `LocalLabel` +
--- `ILabel` / `IJmp` / `IJcc` 指令；未迁移路径仍可使用底层 `labelAt` / `jcc`，
--- 产物由 `Verify` 兜底检查标签唯一 / 存在与槽界。
+-- flags，是显式收敛规则）。扁平模板的多标签汇合可用 `joinPointAt` 在分支点捕获
+-- `Env` 索引，再在标签处用 `joinHereScoped` 按同一状态继续。所有控制流仍单向下降
+-- 为既有 `LocalLabel` + `ILabel` / `IJmp` / `IJcc` 指令；未迁移路径仍可使用底层
+-- `labelAt` / `jcc`，产物由 `Verify` 兜底检查标签唯一 / 存在与槽界。
 --
 -- 与 `ScopeToken` / `Obligation` 的关系：`ScopeToken` 负责线性 token 的恰好一次
 -- 消费，`Obligation` 在产出的 `List Instr` 上检查帧 / callee-saved / 作用域配对
@@ -188,6 +189,22 @@ rawStackPush1 = pushStack KInt rawEntryStack
 
 export rawStackPush2 : StackState
 rawStackPush2 = pushStack KInt rawStackPush1
+-- | 保存上下文（换栈 / handler loop 快照）的固定栈形状：栈顶 6 个机器字
+--   （r15/r14/r13/r12/rbx/rbp）已保存，16 字节对齐；恢复栈指针后由 6 次 `popReg`
+--   逐一消费。六个字都是不透明机器字，统一记作 `KInt`。
+savedContextStack : StackState
+savedContextStack =
+  pushStack KInt
+    (pushStack KInt
+      (pushStack KInt
+        (pushStack KInt
+          (pushStack KInt
+            (pushStack KInt (MkStackState Align16 Zero []))))))
+
+-- | 栈调整守卫：调用前的栈必须 16 字节对齐；调整量按 16 字节块计数（`Nat`），
+--   因此类型上保证不破坏对齐与保存字形状。
+export stackAdjustGuard : StackState -> Check
+stackAdjustGuard stack = stackAligned16 stack
 
 -- ---------------------------------------------------------------
 -- 索引状态 Env
@@ -238,24 +255,38 @@ lessNat Zero (Succ _) = CheckTrue
 lessNat (Succ _) Zero = CheckFalse
 lessNat (Succ a) (Succ b) = lessNat a b
 
+pickKind : Check -> ValKind -> ValKind -> ValKind
+pickKind CheckTrue a _ = a
+pickKind CheckFalse _ b = b
+
+pickPairs : Check -> List (Nat, ValKind) -> List (Nat, ValKind) -> List (Nat, ValKind)
+pickPairs CheckTrue a _ = a
+pickPairs CheckFalse _ b = b
+
+pickMaybe : Check -> Maybe a -> Maybe a -> Maybe a
+pickMaybe CheckTrue a _ = a
+pickMaybe CheckFalse _ b = b
+
 valLookup : Nat -> List (Nat, ValKind) -> ValKind
 valLookup _ [] = KUninit
-valLookup n ((k, v) :: rest) =
-  case eqNat n k of
-    CheckTrue => v
-    CheckFalse => valLookup n rest
+valLookup n ((k, v) :: rest) = pickKind (eqNat n k) v (valLookup n rest)
+
+valLookupMaybe : Nat -> List (Nat, ValKind) -> Maybe ValKind
+valLookupMaybe _ [] = Nothing
+valLookupMaybe n ((k, v) :: rest) = pickMaybe (eqNat n k) (Just v) (valLookupMaybe n rest)
 
 -- | 按序号保持规范顺序更新映射：忽略写入先后，等价状态有相同表示，分支汇合可比较。
 --   用直接 case 分支（只归约被选中的分支）避免长状态链上的归一化项膨胀。
 valSet : Nat -> ValKind -> List (Nat, ValKind) -> List (Nat, ValKind)
 valSet n v [] = [(n, v)]
 valSet n v ((k, w) :: rest) =
-  case eqNat n k of
-    CheckTrue => (k, v) :: rest
-    CheckFalse =>
-      case lessNat n k of
-        CheckTrue => (n, v) :: (k, w) :: rest
-        CheckFalse => (k, w) :: valSet n v rest
+  pickPairs
+    (eqNat n k)
+    ((k, v) :: rest)
+    (pickPairs
+      (lessNat n k)
+      ((n, v) :: (k, w) :: rest)
+      ((k, w) :: valSet n v rest))
 
 regKindIn : Reg -> RegKinds -> ValKind
 regKindIn r rk = valLookup (regOrdinal r) rk
@@ -283,6 +314,12 @@ initRegKinds = initialRegs
 export data CallClobber(..) : Type where
   CallClobbersCallerSaved : CallClobber
   CallClobbersRegs : List Reg -> CallClobber
+
+-- | caller-saved 的整体 clobber 标记：不在类型状态里逐个写 10 个寄存器条目，
+--   只在查找缺席寄存器时按 `Model.nativeCallerSavedRegs` 的成员表回落为 `KClobbered`。
+export data ClobberState(..) : Type where
+  NoClobber : ClobberState
+  CallerClobbered : ClobberState
 
 -- | 被调方元数据：是否可能分配 / 可能走慢路径 / 返回值种类 / clobber 集合。
 export data CalleeMeta : Type where
@@ -317,9 +354,67 @@ setCallResult : Maybe ValKind -> RegKinds -> RegKinds
 setCallResult Nothing rk = rk
 setCallResult (Just k) rk = setRegIn Rax k rk
 
-clobberIn : CallClobber -> RegKinds -> RegKinds
-clobberIn CallClobbersCallerSaved rk = setManyRegs nativeCallerSavedRegs KClobbered rk
-clobberIn (CallClobbersRegs rs) rk = setManyRegs rs KClobbered rk
+-- | caller-saved 寄存器序号（与 `nativeCallerSavedRegs` 同集合：rax/rcx/rdx/rsi/rdi/r8..r11）。
+isCallerSavedOrdinal : Nat -> Check
+isCallerSavedOrdinal n =
+  orCheck (eqNat n 0)
+    (orCheck (eqNat n 1)
+      (orCheck (eqNat n 2)
+        (orCheck (eqNat n 3)
+          (orCheck (eqNat n 4)
+            (orCheck (eqNat n 7)
+              (orCheck (eqNat n 8)
+                (orCheck (eqNat n 9) (eqNat n 10))))))))
+
+filterCallerSaved : RegKinds -> RegKinds
+filterCallerSaved [] = []
+filterCallerSaved ((k, v) :: rest) =
+  pickPairs (isCallerSavedOrdinal k) (filterCallerSaved rest) ((k, v) :: filterCallerSaved rest)
+
+callerSavedKind : Reg -> ValKind
+callerSavedKind Rax = KClobbered
+callerSavedKind Rcx = KClobbered
+callerSavedKind Rdx = KClobbered
+callerSavedKind Rsi = KClobbered
+callerSavedKind Rdi = KClobbered
+callerSavedKind R8 = KClobbered
+callerSavedKind R9 = KClobbered
+callerSavedKind R10 = KClobbered
+callerSavedKind R11 = KClobbered
+callerSavedKind Rbp = KUninit
+callerSavedKind Rsp = KUninit
+callerSavedKind Rbx = KUninit
+callerSavedKind R12 = KUninit
+callerSavedKind R13 = KUninit
+callerSavedKind R14 = KUninit
+callerSavedKind R15 = KUninit
+
+clobberStateIn : RegKinds -> ClobberState -> Reg -> ValKind
+clobberStateIn regs clob r =
+  case clob of
+    NoClobber => valLookup (regOrdinal r) regs
+    CallerClobbered =>
+      case valLookupMaybe (regOrdinal r) regs of
+        Just k => k
+        Nothing => callerSavedKind r
+
+clobberEnv : CallClobber -> Env -> Env
+clobberEnv CallClobbersCallerSaved (MkEnv regs kernel _) =
+  MkEnv (filterCallerSaved regs) kernel CallerClobbered
+clobberEnv (CallClobbersRegs rs) (MkEnv regs kernel clob) =
+  MkEnv (setManyRegs rs KClobbered regs) kernel clob
+
+-- | syscall 的状态转移：caller-saved 全部被内核破坏（含 rcx / r11），返回值在
+--   `Rax` 写为 `KInt`；flags 失效，栈与槽保持。
+applySyscall : Env -> Env
+applySyscall e =
+  case clobberEnv CallClobbersCallerSaved e of
+    MkEnv regs (MkKernel _ stack slots) clob =>
+      MkEnv (setRegIn Rax KInt regs) (MkKernel FlagsDead stack slots) clob
+
+-- | 恢复保存上下文的栈指针：`Rsp` 变成已知机器字，栈形状恢复为 6 个待 pop 的保存字。
+restoreSavedContext : Env -> Env
+restoreSavedContext e = setStackState savedContextStack (setReg Rsp KInt e)
 
 -- ---------------------------------------------------------------
 -- 运行时调用签名表（闭合枚举 + 元数据）
@@ -451,6 +546,33 @@ export data RtFn(..) : Type where
   RtPow2Ceil : RtFn
   RtAllocScoped : RtFn
   RtAllocClass : Int -> RtFn
+  RtShadowStackInit : RtFn
+  RtShadowOverflow : RtFn
+  RtFiberNew : RtFn
+  RtFiberFree : RtFn
+  RtFiberSwitch : RtFn
+  RtFiberSwitchTail : RtFn
+  RtFiberEntry : RtFn
+  RtFiberPerform : RtFn
+  RtRestoreHandlerLoop : RtFn
+  RtSwitchToHandler : RtFn
+  RtDChildEntry : RtFn
+  RtDHandleImpl : RtFn
+  RtDHandle : RtFn
+  RtDHandleA : RtFn
+  RtDHandleInline : RtFn
+  RtDPerform : RtFn
+  RtDResume : RtFn
+  RtDResumeNt : RtFn
+  RtDSelftestRet : RtFn
+  RtDSelftestOph : RtFn
+  RtDSelftestComp : RtFn
+  RtOpDouble : RtFn
+  RtOpAdd100 : RtFn
+  RtCleanupsUnwind : RtFn
+  RtCleanupsUnwindTo : RtFn
+  RtApply : RtFn
+  RtOwnedScopeLeave : RtFn
   RtUnregistered : Sym.CodeSym -> RtFn
 
 -- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
@@ -571,6 +693,33 @@ rtFnName RtStrEmpty = "str_empty"
 rtFnName RtPow2Ceil = "pow2_ceil"
 rtFnName RtAllocScoped = "alloc_scoped"
 rtFnName (RtAllocClass cls) = "alloc" ++ strFromInt cls
+rtFnName RtShadowStackInit = "shadow_stack_init"
+rtFnName RtShadowOverflow = "shadow_overflow"
+rtFnName RtFiberNew = "fiber_new"
+rtFnName RtFiberFree = "fiber_free"
+rtFnName RtFiberSwitch = "fiber_switch"
+rtFnName RtFiberSwitchTail = "fiber_switch_tail"
+rtFnName RtFiberEntry = "fiber_entry"
+rtFnName RtFiberPerform = "fiber_perform"
+rtFnName RtRestoreHandlerLoop = "restore_handler_loop"
+rtFnName RtSwitchToHandler = "switch_to_handler"
+rtFnName RtDChildEntry = "d_child_entry"
+rtFnName RtDHandleImpl = "d_handle_impl"
+rtFnName RtDHandle = "d_handle"
+rtFnName RtDHandleA = "d_handle_a"
+rtFnName RtDHandleInline = "d_handle_inline"
+rtFnName RtDPerform = "d_perform"
+rtFnName RtDResume = "d_resume"
+rtFnName RtDResumeNt = "d_resume_nt"
+rtFnName RtDSelftestRet = "d_selftest_ret"
+rtFnName RtDSelftestOph = "d_selftest_oph"
+rtFnName RtDSelftestComp = "d_selftest_comp"
+rtFnName RtOpDouble = "op_double"
+rtFnName RtOpAdd100 = "op_add100"
+rtFnName RtCleanupsUnwind = "cleanups_unwind"
+rtFnName RtCleanupsUnwindTo = "cleanups_unwind_to"
+rtFnName RtApply = "apply"
+rtFnName RtOwnedScopeLeave = "owned_scope_leave"
 rtFnName (RtUnregistered sym) = Sym.codeSymText sym
 
 -- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
@@ -775,125 +924,257 @@ allocSig : CallSig
 allocSig =
   MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
 
+
+rtSig : Bool -> Bool -> Bool -> Maybe ValKind -> List ValKind -> CallSig
+rtSig mayAlloc maySlow noreturn result params =
+  MkCallSig@{ mayAlloc = mayAlloc, maySlow = maySlow, noreturn = noreturn, result = result, clobber = CallClobbersCallerSaved, params = params }
+
+shadowStackInitSig : CallSig
+shadowStackInitSig = rtSig False True False Nothing [KInt]
+
+shadowOverflowSig : CallSig
+shadowOverflowSig = rtSig False False True Nothing []
+
+fiberNewSig : CallSig
+fiberNewSig = rtSig False True False (Just KInt) [KInt, KInt, KInt]
+
+fiberFreeSig : CallSig
+fiberFreeSig = rtSig True True False (Just KInt) [KInt]
+
+fiberSwitchSig : CallSig
+fiberSwitchSig = rtSig False False False Nothing [KInt, KInt]
+
+fiberSwitchTailSig : CallSig
+fiberSwitchTailSig = rtSig False False True Nothing [KInt, KInt]
+
+fiberEntrySig : CallSig
+fiberEntrySig = rtSig True True True Nothing []
+
+fiberPerformSig : CallSig
+fiberPerformSig = rtSig False True False (Just KInt) [KInt, KInt, KInt]
+
+restoreHandlerLoopSig : CallSig
+restoreHandlerLoopSig = rtSig False False True Nothing [KInt]
+
+switchToHandlerSig : CallSig
+switchToHandlerSig = rtSig False False False Nothing [KInt]
+
+dChildEntrySig : CallSig
+dChildEntrySig = rtSig True True True Nothing []
+
+dHandleImplSig : CallSig
+dHandleImplSig = rtSig True True False (Just KInt) [KInt, KInt, KInt, KInt, KInt, KInt]
+
+dHandleSig : CallSig
+dHandleSig = rtSig True True False (Just KInt) [KInt, KInt, KInt, KInt, KInt]
+
+dHandleInlineSig : CallSig
+dHandleInlineSig = rtSig True True False (Just KInt) [KInt, KInt, KInt, KInt, KInt]
+
+dPerformSig : CallSig
+dPerformSig = rtSig True True False (Just KInt) [KInt, KInt, KInt]
+
+dResumeSig : CallSig
+dResumeSig = rtSig False True False (Just KInt) [KInt, KInt]
+
+dResumeNtSig : CallSig
+dResumeNtSig = rtSig True True False (Just KInt) [KInt, KInt]
+
+dSelftestRetSig : CallSig
+dSelftestRetSig = rtSig False False False (Just KInt) []
+
+dSelftestOphSig : CallSig
+dSelftestOphSig = rtSig True True False (Just KInt) [KInt, KInt]
+
+dSelftestCompSig : CallSig
+dSelftestCompSig = rtSig True True False (Just KInt) []
+
+opBinarySig : CallSig
+opBinarySig = intUnarySig
+
+cleanupsUnwindSig : CallSig
+cleanupsUnwindSig = rtSig True True False (Just KInt) [KInt]
+
+cleanupsUnwindToSig : CallSig
+cleanupsUnwindToSig = rtSig True True False (Just KInt) [KInt, KInt]
+
+allocAnySig : CallSig
+allocAnySig = rtSig True True False (Just KInt) [KInt]
+
+applySig : CallSig
+applySig = rtSig True True False (Just KInt) [KInt, KInt, KInt]
+
+writeBarrierSig : CallSig
+writeBarrierSig = rtSig False False False Nothing [KInt]
+
+trapImpossibleAtSig : CallSig
+trapImpossibleAtSig = rtSig False False True Nothing [KInt]
+
+ownedScopeLeaveSig : CallSig
+ownedScopeLeaveSig = rtSig False True False (Just KInt) [KInt]
+
 -- | 运行时符号 -> 调用签名（按 `RtFn` 穷尽匹配；未登记签名显式落到空签名并拒绝）。
 export rtFnSig : RtFn -> CallSig
-rtFnSig RtAdd = intBinarySig
-rtFnSig RtSub = intBinarySig
-rtFnSig RtMul = intBinarySig
-rtFnSig RtBitAnd = intBinarySig
-rtFnSig RtBitOr = intBinarySig
-rtFnSig RtBitXor = intBinarySig
-rtFnSig RtBitNot = intUnarySig
-rtFnSig RtBitShl = intBinarySig
-rtFnSig RtBitShr = intBinarySig
-rtFnSig RtEqInt = intCompareSig
-rtFnSig RtNeqInt = intCompareSig
-rtFnSig RtLtInt = intCompareSig
-rtFnSig RtLeInt = intCompareSig
-rtFnSig RtGtInt = intCompareSig
-rtFnSig RtGeInt = intCompareSig
-rtFnSig RtNatToInt = intUnarySig
-rtFnSig RtDiv = intBinarySig
-rtFnSig RtNatAdd = intBinarySig
-rtFnSig RtNatSub = intBinarySig
-rtFnSig RtNatMul = intBinarySig
-rtFnSig RtNatDiv = intBinarySig
-rtFnSig RtNatFromInt = intUnarySig
-rtFnSig RtNatSucc = intUnarySig
-rtFnSig RtTrapDivZero = trapDivZeroSig
-rtFnSig RtAllocLeaf = allocIntSig
-rtFnSig RtAllocAny = allocIntSig
-rtFnSig RtFloatFromInt = floatUnaryIntSig
-rtFnSig RtIntFromFloat = floatToIntSig
-rtFnSig RtFloatAdd = floatBinarySig
-rtFnSig RtFloatSub = floatBinarySig
-rtFnSig RtFloatMul = floatBinarySig
-rtFnSig RtFloatDiv = floatBinarySig
-rtFnSig RtFloatEq = floatCompareSig
-rtFnSig RtFloatNeq = floatCompareSig
-rtFnSig RtFloatLt = floatCompareSig
-rtFnSig RtFloatLe = floatCompareSig
-rtFnSig RtFloatGt = floatCompareSig
-rtFnSig RtFloatGe = floatCompareSig
-rtFnSig RtFloatAbs = floatAllocUnarySig
-rtFnSig RtFloatSqrt = floatAllocUnarySig
-rtFnSig RtInitGc = gcVoidLeafSig
-rtFnSig RtGcCollect = gcVoidSlowSig
-rtFnSig RtGcTry = gcVoidUnarySig
-rtFnSig RtWriteBarrier = gcVoidUnarySig
-rtFnSig RtGcScanWords = gcVoidBinarySig
-rtFnSig RtGcScanMutBlocks = gcVoidSlowSig
-rtFnSig RtSegFind = segFindSig
-rtFnSig RtSegIndexAdd = segIndexAddSig
-rtFnSig RtSegIndexInit = gcVoidLeafSig
-rtFnSig RtGcGrowMark = gcVoidSlowSig
-rtFnSig RtGcNowUs = gcWordSlowSig
-rtFnSig RtGcNowRealUs = gcWordSlowSig
-rtFnSig RtGcLog = gcVoidSlowSig
-rtFnSig RtGcProbeStart = gcVoidSlowSig
-rtFnSig RtGcProbeEnd = gcVoidSlowSig
-rtFnSig RtGcSweep = gcWordSlowSig
-rtFnSig RtGcSweepSlow = gcWordSlowSig
-rtFnSig RtGcFreePush = gcVoidUnarySig
-rtFnSig RtGcQuarantinePush = gcVoidBinarySig
-rtFnSig RtGcQuarantineRelease = gcWordSlowSig
-rtFnSig RtGcAppend = gcWordBinarySig
-rtFnSig RtGcTrapLine = gcVoidBinarySig
-rtFnSig RtGcHex = gcWordBinarySig
-rtFnSig RtGcTrapBad = trapVoidSig []
-rtFnSig RtGcFreeAudit = gcVoidSlowSig
-rtFnSig RtGcTrapReport = gcTrapReportSig
-rtFnSig RtTrapImpossible = trapVoidSig []
-rtFnSig RtTrapImpossibleAt = trapVoidSig [KInt]
-rtFnSig RtTrapCase = trapVoidSig [KInt, KInt, KInt]
-rtFnSig RtTrapUnhandled = trapVoidSig []
-rtFnSig RtTrapArrayOob = trapVoidSig [KInt, KInt]
-rtFnSig RtTrapArrayOobCodegen = trapVoidSig []
-rtFnSig RtTrapOom = trapVoidSig []
-rtFnSig RtTrapPathLong = trapVoidSig [KInt]
-rtFnSig RtTrapRmtreeDeep = trapVoidSig []
-rtFnSig RtTrapMemLimit = trapVoidSig [KInt]
-rtFnSig RtTrapMsg = trapVoidSig [KInt]
-rtFnSig RtTrapAssert = trapVoidSig [KInt]
-rtFnSig RtTrapTodo = trapVoidSig [KInt]
-rtFnSig RtAssert = assertSig
-rtFnSig RtPrimFail = trapVoidSig [KInt]
-rtFnSig RtTodo = trapVoidSig [KInt]
-rtFnSig RtU64ToDec = gcWordBinarySig
-rtFnSig RtEnvLookup = gcWordSlowSig
-rtFnSig RtRegionProbeAppend = gcWordUnarySig
-rtFnSig RtStrAlloc = strAllocSig
-rtFnSig RtStrLength = strLengthSig
-rtFnSig RtStrConcat = strConcatSig
-rtFnSig RtStrCopyData = strCopyDataSig
-rtFnSig RtBytesEq = bytesEqSig
-rtFnSig RtStrEq = strEqSig
-rtFnSig RtStrNeq = strEqSig
-rtFnSig RtBytesCmp = bytesCmpSig
-rtFnSig RtStrCompare = strCompareSig
-rtFnSig RtStrLt = strCompareBoolSig
-rtFnSig RtStrLe = strCompareBoolSig
-rtFnSig RtStrGt = strCompareBoolSig
-rtFnSig RtStrGe = strCompareBoolSig
-rtFnSig RtStrFromInt = strFromIntSig
-rtFnSig RtStrAt = strAtSig
-rtFnSig RtStrSubstring = strSubstringSig
-rtFnSig RtStrHash = strHashSig
-rtFnSig RtEffectId = strHashSig
-rtFnSig RtStrShow = strShowSig
-rtFnSig RtAlloc = allocIntToPtrSig
-rtFnSig RtAllocFast = allocIntToPtrSig
-rtFnSig RtAlloc32 = allocIntToPtrSig
-rtFnSig RtAlloc64 = allocIntToPtrSig
-rtFnSig RtStRegionAlloc = allocIntToPtrSig
-rtFnSig RtStrFromBytes = strFromBytesSig
-rtFnSig RtStrFromC = strFromCSig
-rtFnSig RtStrOneChar = strOneCharSig
-rtFnSig RtStrEmpty = strEmptySig
-rtFnSig RtPow2Ceil = pow2CeilSig
-rtFnSig RtAllocScoped = allocIntToPtrSig
-rtFnSig (RtAllocClass _) = allocIntToPtrSig
-rtFnSig (RtUnregistered _) = emptyCallSig
+rtFnSig fn = rtFnSig0 fn
+
+rtFnSig0 : RtFn -> CallSig
+rtFnSig0 RtAdd = intBinarySig
+rtFnSig0 RtSub = intBinarySig
+rtFnSig0 RtMul = intBinarySig
+rtFnSig0 RtBitAnd = intBinarySig
+rtFnSig0 RtBitOr = intBinarySig
+rtFnSig0 RtBitXor = intBinarySig
+rtFnSig0 RtBitNot = intUnarySig
+rtFnSig0 RtBitShl = intBinarySig
+rtFnSig0 RtBitShr = intBinarySig
+rtFnSig0 RtEqInt = intCompareSig
+rtFnSig0 RtNeqInt = intCompareSig
+rtFnSig0 RtLtInt = intCompareSig
+rtFnSig0 RtLeInt = intCompareSig
+rtFnSig0 RtGtInt = intCompareSig
+rtFnSig0 RtGeInt = intCompareSig
+rtFnSig0 RtNatToInt = intUnarySig
+rtFnSig0 RtDiv = intBinarySig
+rtFnSig0 RtNatAdd = intBinarySig
+rtFnSig0 RtNatSub = intBinarySig
+rtFnSig0 RtNatMul = intBinarySig
+rtFnSig0 RtNatDiv = intBinarySig
+rtFnSig0 RtNatFromInt = intUnarySig
+rtFnSig0 RtNatSucc = intUnarySig
+rtFnSig0 RtTrapDivZero = trapDivZeroSig
+rtFnSig0 RtAllocLeaf = allocIntSig
+rtFnSig0 RtAllocAny = allocIntSig
+rtFnSig0 RtFloatFromInt = floatUnaryIntSig
+rtFnSig0 RtIntFromFloat = floatToIntSig
+rtFnSig0 RtFloatAdd = floatBinarySig
+rtFnSig0 RtFloatSub = floatBinarySig
+rtFnSig0 fn = rtFnSig1 fn
+
+rtFnSig1 : RtFn -> CallSig
+rtFnSig1 RtFloatMul = floatBinarySig
+rtFnSig1 RtFloatDiv = floatBinarySig
+rtFnSig1 RtFloatEq = floatCompareSig
+rtFnSig1 RtFloatNeq = floatCompareSig
+rtFnSig1 RtFloatLt = floatCompareSig
+rtFnSig1 RtFloatLe = floatCompareSig
+rtFnSig1 RtFloatGt = floatCompareSig
+rtFnSig1 RtFloatGe = floatCompareSig
+rtFnSig1 RtFloatAbs = floatAllocUnarySig
+rtFnSig1 RtFloatSqrt = floatAllocUnarySig
+rtFnSig1 RtInitGc = gcVoidLeafSig
+rtFnSig1 RtGcCollect = gcVoidSlowSig
+rtFnSig1 RtGcTry = gcVoidUnarySig
+rtFnSig1 RtWriteBarrier = gcVoidUnarySig
+rtFnSig1 RtGcScanWords = gcVoidBinarySig
+rtFnSig1 RtGcScanMutBlocks = gcVoidSlowSig
+rtFnSig1 RtSegFind = segFindSig
+rtFnSig1 RtSegIndexAdd = segIndexAddSig
+rtFnSig1 RtSegIndexInit = gcVoidLeafSig
+rtFnSig1 RtGcGrowMark = gcVoidSlowSig
+rtFnSig1 RtGcNowUs = gcWordSlowSig
+rtFnSig1 RtGcNowRealUs = gcWordSlowSig
+rtFnSig1 RtGcLog = gcVoidSlowSig
+rtFnSig1 RtGcProbeStart = gcVoidSlowSig
+rtFnSig1 RtGcProbeEnd = gcVoidSlowSig
+rtFnSig1 RtGcSweep = gcWordSlowSig
+rtFnSig1 RtGcSweepSlow = gcWordSlowSig
+rtFnSig1 RtGcFreePush = gcVoidUnarySig
+rtFnSig1 RtGcQuarantinePush = gcVoidBinarySig
+rtFnSig1 RtGcQuarantineRelease = gcWordSlowSig
+rtFnSig1 fn = rtFnSig2 fn
+
+rtFnSig2 : RtFn -> CallSig
+rtFnSig2 RtGcAppend = gcWordBinarySig
+rtFnSig2 RtGcTrapLine = gcVoidBinarySig
+rtFnSig2 RtGcHex = gcWordBinarySig
+rtFnSig2 RtGcTrapBad = trapVoidSig []
+rtFnSig2 RtGcFreeAudit = gcVoidSlowSig
+rtFnSig2 RtGcTrapReport = gcTrapReportSig
+rtFnSig2 RtTrapImpossible = trapVoidSig []
+rtFnSig2 RtTrapImpossibleAt = trapVoidSig [KInt]
+rtFnSig2 RtTrapCase = trapVoidSig [KInt, KInt, KInt]
+rtFnSig2 RtTrapUnhandled = trapVoidSig []
+rtFnSig2 RtTrapArrayOob = trapVoidSig [KInt, KInt]
+rtFnSig2 RtTrapArrayOobCodegen = trapVoidSig []
+rtFnSig2 RtTrapOom = trapVoidSig []
+rtFnSig2 RtTrapPathLong = trapVoidSig [KInt]
+rtFnSig2 RtTrapRmtreeDeep = trapVoidSig []
+rtFnSig2 RtTrapMemLimit = trapVoidSig [KInt]
+rtFnSig2 RtTrapMsg = trapVoidSig [KInt]
+rtFnSig2 RtTrapAssert = trapVoidSig [KInt]
+rtFnSig2 RtTrapTodo = trapVoidSig [KInt]
+rtFnSig2 RtAssert = assertSig
+rtFnSig2 RtPrimFail = trapVoidSig [KInt]
+rtFnSig2 RtTodo = trapVoidSig [KInt]
+rtFnSig2 RtU64ToDec = gcWordBinarySig
+rtFnSig2 RtEnvLookup = gcWordSlowSig
+rtFnSig2 RtRegionProbeAppend = gcWordUnarySig
+rtFnSig2 RtStrAlloc = strAllocSig
+rtFnSig2 RtStrLength = strLengthSig
+rtFnSig2 RtStrConcat = strConcatSig
+rtFnSig2 RtStrCopyData = strCopyDataSig
+rtFnSig2 RtBytesEq = bytesEqSig
+rtFnSig2 fn = rtFnSig3 fn
+
+rtFnSig3 : RtFn -> CallSig
+rtFnSig3 RtStrEq = strEqSig
+rtFnSig3 RtStrNeq = strEqSig
+rtFnSig3 RtBytesCmp = bytesCmpSig
+rtFnSig3 RtStrCompare = strCompareSig
+rtFnSig3 RtStrLt = strCompareBoolSig
+rtFnSig3 RtStrLe = strCompareBoolSig
+rtFnSig3 RtStrGt = strCompareBoolSig
+rtFnSig3 RtStrGe = strCompareBoolSig
+rtFnSig3 RtStrFromInt = strFromIntSig
+rtFnSig3 RtStrAt = strAtSig
+rtFnSig3 RtStrSubstring = strSubstringSig
+rtFnSig3 RtStrHash = strHashSig
+rtFnSig3 RtEffectId = strHashSig
+rtFnSig3 RtStrShow = strShowSig
+rtFnSig3 RtAlloc = allocIntToPtrSig
+rtFnSig3 RtAllocFast = allocIntToPtrSig
+rtFnSig3 RtAlloc32 = allocIntToPtrSig
+rtFnSig3 RtAlloc64 = allocIntToPtrSig
+rtFnSig3 RtStRegionAlloc = allocIntToPtrSig
+rtFnSig3 RtStrFromBytes = strFromBytesSig
+rtFnSig3 RtStrFromC = strFromCSig
+rtFnSig3 RtStrOneChar = strOneCharSig
+rtFnSig3 RtStrEmpty = strEmptySig
+rtFnSig3 RtPow2Ceil = pow2CeilSig
+rtFnSig3 RtAllocScoped = allocIntToPtrSig
+rtFnSig3 (RtAllocClass _) = allocIntToPtrSig
+rtFnSig3 RtShadowStackInit = shadowStackInitSig
+rtFnSig3 RtShadowOverflow = shadowOverflowSig
+rtFnSig3 RtFiberNew = fiberNewSig
+rtFnSig3 RtFiberFree = fiberFreeSig
+rtFnSig3 fn = rtFnSig4 fn
+
+rtFnSig4 : RtFn -> CallSig
+rtFnSig4 RtFiberSwitch = fiberSwitchSig
+rtFnSig4 RtFiberSwitchTail = fiberSwitchTailSig
+rtFnSig4 RtFiberEntry = fiberEntrySig
+rtFnSig4 RtFiberPerform = fiberPerformSig
+rtFnSig4 RtRestoreHandlerLoop = restoreHandlerLoopSig
+rtFnSig4 RtSwitchToHandler = switchToHandlerSig
+rtFnSig4 RtDChildEntry = dChildEntrySig
+rtFnSig4 RtDHandleImpl = dHandleImplSig
+rtFnSig4 RtDHandle = dHandleSig
+rtFnSig4 RtDHandleA = dHandleSig
+rtFnSig4 RtDHandleInline = dHandleInlineSig
+rtFnSig4 RtDPerform = dPerformSig
+rtFnSig4 RtDResume = dResumeSig
+rtFnSig4 RtDResumeNt = dResumeNtSig
+rtFnSig4 RtDSelftestRet = dSelftestRetSig
+rtFnSig4 RtDSelftestOph = dSelftestOphSig
+rtFnSig4 RtDSelftestComp = dSelftestCompSig
+rtFnSig4 RtOpDouble = opBinarySig
+rtFnSig4 RtOpAdd100 = opBinarySig
+rtFnSig4 RtCleanupsUnwind = cleanupsUnwindSig
+rtFnSig4 RtCleanupsUnwindTo = cleanupsUnwindToSig
+rtFnSig4 RtApply = applySig
+rtFnSig4 RtOwnedScopeLeave = ownedScopeLeaveSig
+rtFnSig4 (RtUnregistered _) = emptyCallSig
+rtFnSig4 _ = emptyCallSig
 
 export callSigNoreturn : CallSig -> Check
 callSigNoreturn (MkCallSig@{ noreturn = n, .. }) = flagCheck n
@@ -1019,47 +1300,47 @@ export data KernelState : Type where
   MkKernel : FlagState -> StackState -> List (Nat, ValKind) -> KernelState
 
 export data Env : Type where
-  MkEnv : RegKinds -> KernelState -> Env
+  MkEnv : RegKinds -> KernelState -> ClobberState -> Env
 
 -- | 构造规范模板状态（寄存器表 / flags / 栈 / 槽表）；构造子不导出时供运行时模板使用。
 export mkEnv : RegKinds -> FlagState -> StackState -> List (Nat, ValKind) -> Env
-mkEnv regs flags stack slots = MkEnv regs (MkKernel flags stack slots)
+mkEnv regs flags stack slots = MkEnv regs (MkKernel flags stack slots) NoClobber
 
 -- | 16 字节对齐、深度为 0 的空栈状态。
 export alignedEmptyStack : StackState
 alignedEmptyStack = MkStackState Align16 Zero []
 
 export regsOf : Env -> RegKinds
-regsOf (MkEnv regs _) = regs
+regsOf (MkEnv regs _ _) = regs
 
 export flagsOf : Env -> FlagState
-flagsOf (MkEnv _ (MkKernel flags _ _)) = flags
+flagsOf (MkEnv _ (MkKernel flags _ _) _) = flags
 
 export stackOf : Env -> StackState
-stackOf (MkEnv _ (MkKernel _ stack _)) = stack
+stackOf (MkEnv _ (MkKernel _ stack _) _) = stack
 
 export slotsOf : Env -> List (Nat, ValKind)
-slotsOf (MkEnv _ (MkKernel _ _ slots)) = slots
+slotsOf (MkEnv _ (MkKernel _ _ slots) _) = slots
 
 export regKindOf : Reg -> Env -> ValKind
-regKindOf r (MkEnv regs _) = regKindIn r regs
+regKindOf r (MkEnv regs _ clob) = clobberStateIn regs clob r
 
 -- | 寄存器可读性：规范全可读表直接通过（变量寄存器也可归约），否则查具体寄存器种类。
 export regReadable : Reg -> Env -> Check
-regReadable r e = orCheck (isFullReadable (regsOf e)) (isReadable (regKindOf r e))
+regReadable r e = isReadable (regKindOf r e)
 
 -- | 寄存器 / 立即数源可读性（同上，立即数恒可读）。
 export regImmReadable : RegImm -> Env -> Check
-regImmReadable src e = orCheck (isFullReadable (regsOf e)) (isReadable (regImmKind src e))
+regImmReadable src e = isReadable (regImmKind src e)
 
 export setReg : Reg -> ValKind -> Env -> Env
-setReg r k (MkEnv regs kernel) = MkEnv (setRegIn r k regs) kernel
+setReg r k (MkEnv regs kernel clob) = MkEnv (setRegIn r k regs) kernel clob
 
 export setFlagsState : FlagState -> Env -> Env
-setFlagsState flags (MkEnv regs (MkKernel _ stack slots)) = MkEnv regs (MkKernel flags stack slots)
+setFlagsState flags (MkEnv regs (MkKernel _ stack slots) clob) = MkEnv regs (MkKernel flags stack slots) clob
 
 export setStackState : StackState -> Env -> Env
-setStackState stack (MkEnv regs (MkKernel flags _ slots)) = MkEnv regs (MkKernel flags stack slots)
+setStackState stack (MkEnv regs (MkKernel flags _ slots) clob) = MkEnv regs (MkKernel flags stack slots) clob
 
 -- 栈槽用 `Nat` 序号作键（不用 Int / String 作类型索引）；只接受槽引用。
 slotNatOfId : SlotId -> Nat
@@ -1076,17 +1357,18 @@ isSlotMem (RawSlotRef _ _) = CheckTrue
 isSlotMem _ = CheckFalse
 
 export slotKindOf : MemRef -> Env -> ValKind
-slotKindOf m (MkEnv _ (MkKernel _ _ slots)) = valLookup (slotNatOfMem m) slots
+slotKindOf m (MkEnv _ (MkKernel _ _ slots) _) = valLookup (slotNatOfMem m) slots
 
 export setSlotKind : MemRef -> ValKind -> Env -> Env
-setSlotKind m k (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags stack (valSet (slotNatOfMem m) k slots))
+setSlotKind m k (MkEnv regs (MkKernel flags stack slots) clob) = MkEnv regs (MkKernel flags stack ((slotNatOfMem m, k) :: slots)) clob
 
--- | 按槽序号访问槽值种类（作用域槽句柄的 `Nat` 索引版本，不依赖句柄值归约）。
+-- | 按槽序号访问槽值种类（作用域槽句柄的 `Nat` 索引版本，不依赖句柄值归约）；
+--   槽表是最近写入在前的关联表，查找取首个匹配项。
 export slotKindAt : Nat -> Env -> ValKind
 slotKindAt n e = valLookup n (slotsOf e)
 
 export setSlotKindAt : Nat -> ValKind -> Env -> Env
-setSlotKindAt n k (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags stack (valSet n k slots))
+setSlotKindAt n k (MkEnv regs (MkKernel flags stack slots) clob) = MkEnv regs (MkKernel flags stack ((n, k) :: slots)) clob
 
 slotReadableAt : Nat -> Env -> Check
 slotReadableAt n e = isReadable (slotKindAt n e)
@@ -1129,16 +1411,26 @@ sameStackState (MkStackState a d ks) (MkStackState a2 d2 ks2) =
   andCheck (sameAlign a a2) (andCheck (eqNat d d2) (sameKindList ks ks2))
 sameStackState _ _ = CheckFalse
 
--- | 循环回边的一致性：寄存器值种类、栈对齐与深度（含保存种类）、槽值种类必须
---   与循环头一致；flags 不在这里比较，因为循环头要求 flags 未定义、条件体在使用
---   前自行建立 flags（显式保守收敛规则）。
+sameClobberState : ClobberState -> ClobberState -> Check
+sameClobberState NoClobber NoClobber = CheckTrue
+sameClobberState CallerClobbered CallerClobbered = CheckTrue
+sameClobberState _ _ = CheckFalse
+
+-- | 循环回边的一致性：寄存器值种类（含 caller-saved clobber 标记）、栈对齐与深度
+--   （含保存种类）、槽值种类必须与循环头一致；flags 不在这里比较，因为循环头要求
+--   flags 未定义、条件体在使用前自行建立 flags（显式保守收敛规则）。
 export sameLoopState : Env -> Env -> Check
 sameLoopState a b =
   andCheck
     (sameKindTable (regsOf a) (regsOf b))
     (andCheck
       (sameStackState (stackOf a) (stackOf b))
-      (sameKindTable (slotsOf a) (slotsOf b)))
+      (andCheck
+        (sameKindTable (slotsOf a) (slotsOf b))
+        (caseClobber a b)))
+
+caseClobber : Env -> Env -> Check
+caseClobber (MkEnv _ _ ca) (MkEnv _ _ cb) = sameClobberState ca cb
 
 -- ---------------------------------------------------------------
 -- 状态快照组合子（长模板分块归一化）
@@ -1151,7 +1443,7 @@ stackZero8 = MkStackState Align8 Zero []
 
 -- | 由规范化分量构造 Env（用于长模板的分块状态检查点，避免类型层状态项随链长膨胀）。
 export envFromParts : RegKinds -> List (Nat, ValKind) -> FlagState -> StackState -> Env
-envFromParts regs slots flags stack = MkEnv regs (MkKernel flags stack slots)
+envFromParts regs slots flags stack = MkEnv regs (MkKernel flags stack slots) NoClobber
 
 sameFlag : FlagState -> FlagState -> Check
 sameFlag FlagsDead FlagsDead = CheckTrue
@@ -1164,51 +1456,77 @@ entriesMatch [] _ = CheckTrue
 entriesMatch ((n, k) :: rest) actual =
   andCheck (sameValKind k (valLookup n actual)) (entriesMatch rest actual)
 
+-- | 寄存器条目按 `ClobberState` 回落查种类（caller-saved 被整体标记时未列条目为 `KClobbered`）。
+regEntriesMatch : ClobberState -> List (Nat, ValKind) -> RegKinds -> Check
+regEntriesMatch _ [] _ = CheckTrue
+regEntriesMatch clob ((n, k) :: rest) actual =
+  andCheck (sameValKind k (clobberStateIn actual clob (ordinalReg n))) (regEntriesMatch clob rest actual)
+  where
+    ordinalReg : Nat -> Reg
+    ordinalReg Zero = Rax
+    ordinalReg (Succ Zero) = Rcx
+    ordinalReg (Succ (Succ Zero)) = Rdx
+    ordinalReg (Succ (Succ (Succ Zero))) = Rsi
+    ordinalReg (Succ (Succ (Succ (Succ Zero)))) = Rdi
+    ordinalReg (Succ (Succ (Succ (Succ (Succ Zero))))) = Rbp
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ Zero)))))) = Rsp
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero))))))) = R8
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero)))))))) = R9
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero))))))))) = R10
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero)))))))))) = R11
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero))))))))))) = Rbx
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero)))))))))))) = R12
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero))))))))))))) = R13
+    ordinalReg (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ Zero)))))))))))))) = R14
+    ordinalReg _ = R15
+
 export refreshGuard : Env -> RegKinds -> List (Nat, ValKind) -> FlagState -> StackState -> Check
-refreshGuard e regs slots flags stack =
+refreshGuard (MkEnv eR (MkKernel eF eK eS) eC) regs slots flags stack =
   andCheck
-    (entriesMatch regs (regsOf e))
+    (regEntriesMatch eC regs eR)
     (andCheck
-      (entriesMatch slots (slotsOf e))
-      (andCheck (sameFlag flags (flagsOf e)) (sameStackState stack (stackOf e))))
+      (entriesMatch slots eS)
+      (andCheck (sameFlag flags eF) (sameStackState stack eK)))
 
 -- ---------------------------------------------------------------
 -- 初始状态与保守 havoc
 -- ---------------------------------------------------------------
 export initialEnv : Env
-initialEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align16 Zero []) [])
+initialEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align16 Zero []) []) NoClobber
 
 -- | 无 prologue 的 `rtRawFunc` 入口状态：SysV 下 `call` 刚压入返回地址，rsp 模 16 为 8。
 export initialRawEnv : Env
-initialRawEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align8 Zero []) [])
+initialRawEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align8 Zero []) []) NoClobber
 -- | 无 prologue 的原始运行时模板入口状态：`rsp ≡ 8 (mod 16)`，其余与 `initialEnv` 一致。
 export rawEntryEnv : Env
-rawEntryEnv = MkEnv initialRegs (MkKernel FlagsDead rawEntryStack [])
+rawEntryEnv = MkEnv initialRegs (MkKernel FlagsDead rawEntryStack []) NoClobber
 
 
 
 export pushEnv : Reg -> Env -> Env
-pushEnv r (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags (pushStack (regKindIn r regs) stack) slots)
+pushEnv r (MkEnv regs (MkKernel flags stack slots) clob) =
+  MkEnv regs (MkKernel flags (pushStack (clobberStateIn regs clob r) stack) slots) clob
 
 export popEnv : Reg -> Env -> Env
-popEnv r (MkEnv regs (MkKernel flags stack slots)) =
-  MkEnv (setRegIn r (stackTopKind stack) regs) (MkKernel flags (popStack stack) slots)
+popEnv r (MkEnv regs (MkKernel flags stack slots) clob) =
+  MkEnv (setRegIn r (stackTopKind stack) regs) (MkKernel flags (popStack stack) slots) clob
 
 -- | call 的状态转移：按 clobber 集合把寄存器置为 `KClobbered`，再用返回值种类
 --   覆盖 `Rax`；flags 由被调方破坏（call-clobbered）置为失效；栈与槽保持。
 export applyCall : CalleeMeta -> Env -> Env
-applyCall (MkCalleeMeta@{ result = res, clobber = clobber, .. }) (MkEnv regs (MkKernel _ stack slots)) =
-  MkEnv (setCallResult res (clobberIn clobber regs)) (MkKernel FlagsDead stack slots)
+applyCall (MkCalleeMeta@{ result = res, clobber = clobber, .. }) e =
+  case clobberEnv clobber e of
+    MkEnv regs (MkKernel _ stack slots) clob2 =>
+      MkEnv (setCallResult res regs) (MkKernel FlagsDead stack slots) clob2
 
 -- | 显式逃逸后的保守状态：所有寄存器与槽不可信、flags 失效、栈未知。
 export havocEnv : Env -> Env
-havocEnv _ = MkEnv allClobberedRegs (MkKernel FlagsDead StackUnknown [])
+havocEnv _ = MkEnv allClobberedRegs (MkKernel FlagsDead StackUnknown []) NoClobber
 
 -- | syscall 的状态转移：所有权重 caller-saved 视为被破坏（与 `Model.opWrittenRegs ISyscall`
 --   同源），返回值在 `rax` 记 `KInt`，flags 失效，栈保持。
 export syscallEnv : Env -> Env
-syscallEnv (MkEnv regs (MkKernel _ stack slots)) =
-  MkEnv (setRegIn Rax KInt (clobberIn CallClobbersCallerSaved regs)) (MkKernel FlagsDead stack slots)
+syscallEnv e = applySyscall e
 
 flagIfBool : Bool -> FlagState
 flagIfBool True = FlagsValid
@@ -1318,11 +1636,11 @@ assumeTemplateState _ _ p = retagPlan p
 
 -- | 仅替换寄存器值种类映射（保留 flags / 栈 / 槽状态）。
 export replaceRegs : RegKinds -> Env -> Env
-replaceRegs regs (MkEnv _ kernel) = MkEnv regs kernel
+replaceRegs regs (MkEnv _ kernel clob) = MkEnv regs kernel clob
 
 -- | 仅替换槽值种类表（保留寄存器 / flags / 栈状态）。
 export replaceSlots : List (Nat, ValKind) -> Env -> Env
-replaceSlots slots (MkEnv regs (MkKernel flags stack _)) = MkEnv regs (MkKernel flags stack slots)
+replaceSlots slots (MkEnv regs (MkKernel flags stack _) clob) = MkEnv regs (MkKernel flags stack slots) clob
 
 -- | 模板片段边界的寄存器 / 槽归一化假设（不发射指令，保留 flags 与栈状态）。只用于
 --   手写运行时模板族迁移；生成码与结构化控制流路径不使用，移除条件登记在 `TODO.md`。
@@ -1340,7 +1658,7 @@ export movImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> 
 movImm p r n = emitStep (IOp (IMov (OpReg r) (OpImm n))) p
 
 -- | `mov dst, src`：源必须可读；目标继承源值种类，不影响 flags / 栈。
-export movReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (regReadable src e1) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
+export movReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
 movReg p dst src _ = emitStep (IOp (IMov (OpReg dst) (OpReg src))) p
 
 -- | 通用内存读的地址守卫：普通指针基址 / 槽必须可读；栈帧保留槽与立即基址恒可用。
@@ -1363,13 +1681,17 @@ memStoreGuard m e =
   case m of
     PtrRef base _ => isReadable (regKindOf (ptrBaseReg base) e)
     _ => CheckTrue
+-- | 运行时模板用的机器字寄存器搬运：源须可读，目标固定写 `KInt`（不把源种类表达式
+--   带进后续 `Env` 类型索引，避免长模板的类型项膨胀）。
+export movRegWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 (setReg dst KInt e1) a
+movRegWord p dst src _ = emitStep (IOp (IMov (OpReg dst) (OpReg src))) p
 
 -- | `cmp r1, r2`：两源可读，设置 flags 有效。
-export cmpRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (regReadable r1 e1) (regReadable r2 e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+export cmpRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpRegs p r1 r2 _ = emitStep (IOp (ICmp (OpReg r1) (OpReg r2))) p
 
 -- | `cmp r, imm`：源可读，设置 flags 有效。
-export cmpRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (n : Int) -> So (regReadable r e1) -> Plan e0 (setFlagsState FlagsValid e1) a
+export cmpRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (n : Int) -> So (isReadable (regKindOf r e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpRegImm p r n _ = emitStep (IOp (ICmp (OpReg r) (OpImm n))) p
 
 -- | `cmp reg, [ptrbase + field]`（指针基址字段）：寄存器可读且基址是指针，设置 flags 有效。
@@ -1377,69 +1699,69 @@ export cmpRegPtrField : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e
 cmpRegPtrField p r base field _ = emitStep (IOp (ICmp (OpReg r) (OpMem (PtrRef base field)))) p
 
 -- | `test r1, r2`：两源可读，设置 flags 有效。
-export testRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (regReadable r1 e1) (regReadable r2 e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+export testRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
 testRegs p r1 r2 _ = emitStep (IOp (ITest r1 r2)) p
 
 -- | `alu rax, imm`：读 rax（必须可读），结果写回 rax 为 `KInt`，flags 按
 --   `Model.aluOpSetsFlags` 更新。
-export aluRaxImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (n : Int) -> So (regReadable Rax e1) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+export aluRaxImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (n : Int) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
 aluRaxImm p op n _ = emitStep (IOp (IBin op (OpImm n))) p
 
 -- | `alu rax, reg`：读 rax 与源（都必须可读），结果写回 rax 为 `KInt`，flags 按事实更新。
-export aluRaxReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (src : Reg) -> So (andCheck (regReadable Rax e1) (regReadable src e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+export aluRaxReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
 aluRaxReg p op src _ = emitStep (IOp (IBin op (OpReg src))) p
 
 -- | `alu dst, imm`：读 dst（必须可读），写 dst 为 `KInt`，flags 按事实更新。
-export aluRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (n : Int) -> So (regReadable dst e1) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+export aluRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (n : Int) -> So (isReadable (regKindOf dst e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
 aluRegImm p op dst n _ = emitStep (IOp (IBinReg op dst (OpImm n))) p
 
 -- | `alu dst, src`：两源可读，写 dst 为 `KInt`，flags 按事实更新。
-export aluRegReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (src : Reg) -> So (andCheck (regReadable dst e1) (regReadable src e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+export aluRegReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (src : Reg) -> So (andCheck (isReadable (regKindOf dst e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
 aluRegReg p op dst src _ = emitStep (IOp (IBinReg op dst (OpReg src))) p
 
 -- | `alu dst, [mem]`：读 dst 与内存，写 dst 为 `KInt`，flags 按事实更新。
-export aluRegMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (m : MemRef) -> So (andCheck (regReadable dst e1) (memLoadGuard m e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+export aluRegMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (m : MemRef) -> So (andCheck (isReadable (regKindOf dst e1)) (memLoadGuard m e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
 aluRegMem p op dst m _ = emitStep (IOp (IBinReg op dst (OpMem m))) p
 
 -- | `alu dst, [rip + sym]`：读 dst 与数据符号，写 dst 为 `KInt`，flags 按事实更新。
-export aluRegRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (sym : Sym.DataSym) -> So (regReadable dst e1) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+export aluRegRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (sym : Sym.DataSym) -> So (isReadable (regKindOf dst e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
 aluRegRip p op dst sym _ = emitStep (IOp (IBinReg op dst (OpRip sym))) p
 
 -- | `alu rax, [mem]`：读 rax 与内存，写 rax 为 `KInt`，flags 按事实更新。
-export aluRaxMemRef : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (m : MemRef) -> So (andCheck (regReadable Rax e1) (memLoadGuard m e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+export aluRaxMemRef : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (m : MemRef) -> So (andCheck (isReadable (regKindOf Rax e1)) (memLoadGuard m e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
 aluRaxMemRef p op m _ = emitStep (IOp (IBin op (OpMem m))) p
 
 -- | `alu rax, [rip + sym]`：读 rax 与数据符号，写 rax 为 `KInt`，flags 按事实更新。
-export aluRaxRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (sym : Sym.DataSym) -> So (regReadable Rax e1) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+export aluRaxRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (sym : Sym.DataSym) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
 aluRaxRip p op sym _ = emitStep (IOp (IBin op (OpRip sym))) p
 
 -- | `cmp reg, [mem]`：寄存器与内存可读，置 flags 有效。
-export cmpRegMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (m : MemRef) -> So (andCheck (regReadable r e1) (memLoadGuard m e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+export cmpRegMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (m : MemRef) -> So (andCheck (isReadable (regKindOf r e1)) (memLoadGuard m e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpRegMem p r m _ = emitStep (IOp (ICmp (OpReg r) (OpMem m))) p
 
 -- | `cmp reg, [rip + sym]`：寄存器可读，置 flags 有效。
-export cmpRegRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (sym : Sym.DataSym) -> So (regReadable r e1) -> Plan e0 (setFlagsState FlagsValid e1) a
+export cmpRegRip : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (sym : Sym.DataSym) -> So (isReadable (regKindOf r e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpRegRip p r sym _ = emitStep (IOp (ICmp (OpReg r) (OpRip sym))) p
 
 -- | `cmp [mem], src`：内存可读且源可读，置 flags 有效。
-export cmpMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (andCheck (memLoadGuard m e1) (regImmReadable src e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+export cmpMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (andCheck (memLoadGuard m e1) (isReadable (regImmKind src e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
 cmpMem p m src _ = emitStep (IOp (ICmpMem (OpMem m) src)) p
 
 -- | `div src`（无符号）：读 rax / rdx / src，写 rax / rdx 为 `KInt`，flags 失效。
-export divUnsigned : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (regReadable Rax e1) (andCheck (regReadable Rdx e1) (regReadable src e1))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
+export divUnsigned : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (andCheck (isReadable (regKindOf Rdx e1)) (isReadable (regKindOf src e1)))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
 divUnsigned p src _ = emitStep (IOp (IDivUnsigned src)) p
 
 -- | `bsr dst, src`：读 src，写 dst 为 `KInt`，flags 记为有效（src 非零由调用点保证）。
-export bsr : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (regReadable src e1) -> Plan e0 (setFlagsState FlagsValid (setReg dst KInt e1)) a
+export bsr : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 (setFlagsState FlagsValid (setReg dst KInt e1)) a
 bsr p dst src _ = emitStep (IOp (IBsr dst src)) p
 
 -- | `rep movsb`：读 rdi / rsi / rcx；三者在指令后仍为可读机器字（游标 / 剩余计数）。
-export repMovsbAny : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (andCheck (regReadable Rdi e1) (andCheck (regReadable Rsi e1) (regReadable Rcx e1))) -> Plan e0 (setReg Rcx KInt (setReg Rsi KInt (setReg Rdi KInt e1))) a
+export repMovsbAny : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (andCheck (isReadable (regKindOf Rdi e1)) (andCheck (isReadable (regKindOf Rsi e1)) (isReadable (regKindOf Rcx e1)))) -> Plan e0 (setReg Rcx KInt (setReg Rsi KInt (setReg Rdi KInt e1))) a
 repMovsbAny p _ = emitStep (IOp IRepMovsb) p
 
--- | `syscall`：按 Linux x86-64 约定写 rax 返回值为 `KInt`、rcx/r11 为 `KClobbered`，
---   其余寄存器与栈保持；flags 失效。
-export syscall : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (setFlagsState FlagsDead (setReg R11 KClobbered (setReg Rcx KClobbered (setReg Rax KInt e1)))) a
+-- | `syscall`：按 Linux x86-64 约定破坏全部 caller-saved、返回值写 `Rax` 为 `KInt`、
+--   flags 失效，栈与槽保持（与 `Model.opWrittenRegs ISyscall` 同源）。
+export syscall : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (applySyscall e1) a
 syscall p = emitStep (IOp ISyscall) p
 -- | `alu rax, [ptrbase + field]`：读 rax 与指针基址字段（都为可读值），结果写回 rax。
 export aluRaxMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (base : PtrBase) -> (field : FieldRef) -> So (andCheck (isReadable (regKindOf Rax e1)) (isPtrKind (regKindOf (ptrBaseReg base) e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
@@ -1475,11 +1797,11 @@ export mulUnsigned : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a
 mulUnsigned p src _ = emitStep (IOp (IMulUnsigned src)) p
 
 -- | `cqo`：读 rax（必须可读），把符号扩展到 rdx（写为 `KInt`），不改 flags。
-export cqo : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (regReadable Rax e1) -> Plan e0 (setReg Rdx KInt e1) a
+export cqo : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setReg Rdx KInt e1) a
 cqo p _ = emitStep (IOp ICqo) p
 
 -- | `idiv src`：读 rax / rdx / src（都必须可读），写 rax / rdx 为 `KInt`，flags 失效。
-export idiv : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (regReadable Rax e1) (andCheck (regReadable Rdx e1) (regReadable src e1))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
+export idiv : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (andCheck (isReadable (regKindOf Rdx e1)) (isReadable (regKindOf src e1)))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
 idiv p src _ = emitStep (IOp (IDiv src)) p
 
 -- | `mov dst, [ptrbase + field]`：基址必须是指针种类；结果写 `KInt`。
@@ -1546,7 +1868,7 @@ export loadWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -
 loadWord p dst m _ = emitStep (IOp (IMov (OpReg dst) (OpMem m))) p
 
 -- | `mov [mem], src`：通用 64 位内存写，源与地址可读。
-export storeWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (andCheck (memStoreGuard m e1) (regImmReadable src e1)) -> Plan e0 e1 a
+export storeWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (andCheck (memStoreGuard m e1) (isReadable (regImmKind src e1))) -> Plan e0 e1 a
 storeWord p m src _ = emitStep (IOp (IMovMem (OpMem m) src)) p
 
 -- | `mov dst, [rip + sym]`：读 `.rodata` / `.bss` 机器字，写 `KInt`。
@@ -1554,11 +1876,11 @@ export loadRipWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a
 loadRipWord p dst sym = emitStep (IOp (IMov (OpReg dst) (OpRip sym))) p
 
 -- | `mov [rip + sym], src`：写 `.bss` 机器字，源必须可读。
-export storeRipWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.DataSym) -> (src : RegImm) -> So (regImmReadable src e1) -> Plan e0 e1 a
+export storeRipWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.DataSym) -> (src : RegImm) -> So (isReadable (regImmKind src e1)) -> Plan e0 e1 a
 storeRipWord p sym src _ = emitStep (IOp (IMovMem (OpRip sym) src)) p
 
 -- | `lea dst, [rip + sym]`：取数据符号地址，写 `KPtr PtrLayoutAny`。
-export leaData : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (sym : Sym.DataSym) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
+export leaData : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (sym : Sym.DataSym) -> Plan e0 (setReg dst KInt e1) a
 leaData p dst sym = emitStep (IOp (ILeaData dst sym)) p
 
 -- | 32 位内存读：`mov r32, dword ptr [mem]`，写 `KInt`。
@@ -1566,7 +1888,7 @@ export load32 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> 
 load32 p dst m _ = emitStep (IOp (IMov32 dst (OpMem m))) p
 
 -- | 32 位内存写：`mov dword ptr [mem], src32`。
-export store32 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : Reg) -> So (andCheck (memStoreGuard m e1) (regReadable src e1)) -> Plan e0 e1 a
+export store32 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : Reg) -> So (andCheck (memStoreGuard m e1) (isReadable (regKindOf src e1))) -> Plan e0 e1 a
 store32 p m src _ = emitStep (IOp (IMov32Mem (OpMem m) src)) p
 
 -- | 32 位内存比较立即数：`cmp dword ptr [mem], imm32`，置 flags 有效。
@@ -1582,19 +1904,19 @@ export storeByteImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 
 storeByteImm p m n _ = emitStep (IOp (IMovByteOp (OpMem m) n)) p
 
 -- | `mov byte ptr [mem], reg8`：写寄存器低字节。
-export storeByteReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : Reg) -> So (andCheck (memStoreGuard m e1) (regReadable src e1)) -> Plan e0 e1 a
+export storeByteReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : Reg) -> So (andCheck (memStoreGuard m e1) (isReadable (regKindOf src e1))) -> Plan e0 e1 a
 storeByteReg p m src _ = emitStep (IOp (IMovByteRegOp (OpMem m) src)) p
 
 -- | `movzx dst, byte ptr [base + index]`：索引字节读。
-export loadIndexedByteZero : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> So (andCheck (regReadable base e1) (regReadable idx e1)) -> Plan e0 (setReg dst KInt e1) a
+export loadIndexedByteZero : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> So (andCheck (isReadable (regKindOf base e1)) (isReadable (regKindOf idx e1))) -> Plan e0 (setReg dst KInt e1) a
 loadIndexedByteZero p dst base idx off _ = emitStep (IOp (IMovzx dst (OpMemX base idx off))) p
 
 -- | `mov byte ptr [base + index], imm8`：索引字节写。
-export storeIndexedByteImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> (n : Imm8) -> So (andCheck (regReadable base e1) (regReadable idx e1)) -> Plan e0 e1 a
+export storeIndexedByteImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> (n : Imm8) -> So (andCheck (isReadable (regKindOf base e1)) (isReadable (regKindOf idx e1))) -> Plan e0 e1 a
 storeIndexedByteImm p base idx off n _ = emitStep (IOp (IMovByteOp (OpMemX base idx off) n)) p
 
 -- | `mov byte ptr [base + index], reg8`：索引字节寄存器写。
-export storeIndexedByteReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> (src : Reg) -> So (andCheck (regReadable base e1) (andCheck (regReadable idx e1) (regReadable src e1))) -> Plan e0 e1 a
+export storeIndexedByteReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : Reg) -> (idx : Reg) -> (off : Int) -> (src : Reg) -> So (andCheck (isReadable (regKindOf base e1)) (andCheck (isReadable (regKindOf idx e1)) (isReadable (regKindOf src e1)))) -> Plan e0 e1 a
 storeIndexedByteReg p base idx off src _ = emitStep (IOp (IMovByteRegOp (OpMemX base idx off) src)) p
 -- | `mov32 dst, [ptrbase + field]`：读 32 位状态字，结果写 `KInt`。
 export loadPtr32 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
@@ -1666,7 +1988,7 @@ export storeRipImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a
 storeRipImm p sym n = emitStep (IOp (IMovMem (OpRip sym) (RegImmImm n))) p
 
 -- | `lea dst, [base + off]`：基址可读，写 `KPtr PtrLayoutAny`（地址计算）。
-export leaMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (off : Int) -> So (isReadable (regKindOf base e1)) -> Plan e0 (setReg dst (KPtr PtrLayoutAny) e1) a
+export leaMem : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : Reg) -> (off : Int) -> So (isReadable (regKindOf base e1)) -> Plan e0 (setReg dst KInt e1) a
 leaMem p dst base off _ = emitStep (IOp (ILeaMem dst base off)) p
 
 -- | `mov dst, [base + field]`：基址按可读机器字（指针 / 地址统一模型），结果写 `KInt`。
@@ -1685,9 +2007,41 @@ xorSelf p r = emitStep (IOp (IBinReg AluXor r (OpReg r))) p
 export mulSigned : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
 mulSigned p src _ = emitStep (IOp (IMulSigned src)) p
 
+
+-- | 运行时常规模板用的机器字指针字段装载：基址必须已定义/可读；结果写 `KInt`。
+export loadPtrWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isReadable (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
+loadPtrWord p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
+
+-- | 运行时常规模板的机器字指针字段存储：基址与源寄存器/立即数都可读；不改变寄存器种类。
+export storePtrWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : RegImm) -> So (andCheck (isReadable (regKindOf (ptrBaseReg base) e1)) (isReadable (regImmKind src e1))) -> Plan e0 e1 a
+storePtrWord p base field src _ = emitStep (IOp (IMovMem (OpMem (PtrRef base field)) src)) p
+
+-- | `cmp [ptrbase + field], reg`：基址与源都须可读，设置 flags 有效。
+export cmpPtrFieldReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (src : Reg) -> So (andCheck (isReadable (regKindOf (ptrBaseReg base) e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
+cmpPtrFieldReg p base field src _ = emitStep (IOp (ICmpMem (OpMem (PtrRef base field)) (RegImmReg src))) p
+
+-- | `cmp [ptrbase + field], imm`：基址须可读，设置 flags 有效。
+export cmpPtrFieldImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> (n : Int) -> So (isReadable (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+cmpPtrFieldImm p base field n _ = emitStep (IOp (ICmpMem (OpMem (PtrRef base field)) (RegImmImm n))) p
+
 -- | 槽可读守卫：必须是槽引用且槽已初始化为可读值。
 slotReadableGuard : MemRef -> Env -> Check
 slotReadableGuard m e = andCheck (isSlotMem m) (isReadable (slotKindOf m e))
+
+-- | `cmp reg, [slot]`：寄存器与槽都须可读，设置 flags 有效。
+export cmpRegSlot : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (m : MemRef) -> So (andCheck (isReadable (regKindOf r e1)) (slotReadableGuard m e1)) -> Plan e0 (setFlagsState FlagsValid e1) a
+cmpRegSlot p r m _ = emitStep (IOp (ICmp (OpReg r) (OpMem m))) p
+
+-- | `lea dst, [rtFn]`：取已登记运行时函数地址，写 `KInt`；未登记签名被守卫拒绝。
+export leaCodeRt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (fn : RtFn) -> So (rtFnRegistered fn) -> Plan e0 (setReg dst KInt e1) a
+leaCodeRt p dst fn _ = emitStep (IOp (ILeaCode dst (rtFnSym fn))) p
+
+-- | 在当前作用域取局部标签地址（作为续延恢复返回地址）；写 `KInt`。
+export leaLocalScoped :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (dst : Reg) -> (l : LabelHandle s)
+  -> Plan e0 (setReg dst KInt e1) a
+leaLocalScoped _ p dst l = emitStep (IOp (ILeaLocal dst (labelOfHandle l))) p
 
 -- | 槽存储守卫：必须是槽引用且源（寄存器/立即数）可读。
 slotStoreGuard : MemRef -> RegImm -> Env -> Check
@@ -1720,14 +2074,47 @@ subRsp8 p _ = emitStep (IOp (IBinReg AluSub Rsp (OpImm 8))) p
 -- | `add rsp, 8`：栈状态必须已知；对齐位翻转，flags 按 ALU 事实更新。
 export addRsp8 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (isStackKnown (stackOf e1)) -> Plan e0 (rspAdd8Env e1) a
 addRsp8 p _ = emitStep (IOp (IBinReg AluAdd Rsp (OpImm 8))) p
+-- | 运行时模板用的机器字槽装载：只要求槽已初始化可读，目标固定写 `KInt`（裸机器字）。
+export loadSlotWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (m : MemRef) -> So (slotReadableGuard m e1) -> Plan e0 (setReg dst KInt e1) a
+loadSlotWord p dst m _ = emitStep (IOp (IMov (OpReg dst) (OpMem m))) p
+
+-- | 运行时模板用的机器字槽存储：源可读，槽种类固定记 `KInt`。
+export storeSlotWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (slotStoreGuard m src e1) -> Plan e0 (setSlotKind m KInt e1) a
+storeSlotWord p m src _ = emitStep (IOp (IMovMem (OpMem m) src)) p
 
 -- | `push reg`：源必须可读；栈深度 +1 并对齐翻转，保存源值种类。
-export pushReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (regReadable r e1) -> Plan e0 (pushEnv r e1) a
+export pushReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (isReadable (regKindOf r e1)) -> Plan e0 (pushEnv r e1) a
 pushReg p r _ = emitStep (IOp (IPush r)) p
+
+-- | 运行时模板用的机器字压栈：源可读，保存种类固定记 `KInt`；栈深度 / 对齐照常推进。
+export pushRegWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (isReadable (regKindOf r e1)) -> Plan e0 (setStackState (pushStack KInt (stackOf e1)) e1) a
+pushRegWord p r _ = emitStep (IOp (IPush r)) p
 
 -- | `pop reg`：栈必须非空且非未知；恢复栈顶保存的值种类到目标寄存器。
 export popReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (stackHasDepth (stackOf e1)) -> Plan e0 (popEnv r e1) a
 popReg p r _ = emitStep (IOp (IPop r)) p
+
+-- | 运行时模板用的机器字出栈：栈须非空，目标固定写 `KInt`，栈深度 / 对齐照常回退。
+export popRegWord : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (stackHasDepth (stackOf e1)) -> Plan e0 (setReg r KInt (setStackState (popStack (stackOf e1)) e1)) a
+popRegWord p r _ = emitStep (IOp (IPop r)) p
+
+-- | `sub rsp, blocks*16`：调用前要求栈 16 字节对齐，调整量用 16 字节块数（`Nat`）给出，
+--   例如 4 表示 64 字节实参数组；栈形状 / 对齐不变，写 Rsp 为 `KInt` 并按 ALU 事实把
+--   flags 置有效。
+export subRsp : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (blocks : Nat) -> So (stackAdjustGuard (stackOf e1)) -> Plan e0 (setFlagsState FlagsValid (setReg Rsp KInt e1)) a
+subRsp p blocks _ = emitStep (IOp (IBinReg AluSub Rsp (OpImm (natToInt blocks * 16)))) p
+
+-- | `add rsp, blocks*16`：与 `subRsp` 对称，要求当前 16 对齐且保持栈形状。
+export addRsp : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (blocks : Nat) -> So (stackAdjustGuard (stackOf e1)) -> Plan e0 (setFlagsState FlagsValid (setReg Rsp KInt e1)) a
+addRsp p blocks _ = emitStep (IOp (IBinReg AluAdd Rsp (OpImm (natToInt blocks * 16)))) p
+
+-- | `mov rsp, [ptrbase + field]`：从保存的 fiber 槽恢复栈指针，并恢复 6 个待 pop 的保存字。
+export restoreRspFromField : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (base : PtrBase) -> (field : FieldRef) -> So (isReadable (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (restoreSavedContext e1) a
+restoreRspFromField p base field _ = emitStep (IOp (IMov (OpReg Rsp) (OpMem (PtrRef base field)))) p
+
+-- | `mov rsp, reg`：从 handler loop 快照恢复栈指针，并恢复 6 个待 pop 的保存字。
+export restoreRspFromReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 (restoreSavedContext e1) a
+restoreRspFromReg p src _ = emitStep (IOp (IMov (OpReg Rsp) (OpReg src))) p
 
 -- | 底层本地标签定义（未迁移路径逃逸口，无作用域 / 汇合语义；结构化控制流用
 --   `labelHereScoped` / `ifThenElse` / `whileLoop`）。产物由 `Verify` 兜底。
@@ -1752,7 +2139,7 @@ export movzxAl : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) ->
 movzxAl p = emitStep (IOp IMovzxAl) p
 
 -- | `cmovcc dst, src`：flags 有效且源可读；目标继承源值种类。
-export cmov : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> (src : Reg) -> So (andCheck (flagsAreValid (flagsOf e1)) (regReadable src e1)) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
+export cmov : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> (src : Reg) -> So (andCheck (flagsAreValid (flagsOf e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
 cmov p cc dst src _ = emitStep (IOp (ICmov cc dst (RmReg src))) p
 
 -- | `call sym`：栈必须 16 字节对齐；按显式 callee 元数据把 clobber 寄存器置为
@@ -1770,13 +2157,13 @@ export callSigned :
   -> Plan e0 (applyCall (rtFnMeta fn) e1) a
 callSigned p fn _ = emitStep (ICall (rtFnSym fn)) p
 
--- | 终态 noreturn 调用：发射 `call` 并进入保守 havoc 状态（无返回路径，不要求汇合标签；
---   有后继冷路径时用 `callNoReturnJoin`）。
+-- | 不带汇合标签的 noreturn 调用：调用后路径不可达，保留调用前状态供紧邻的死路径
+--   代码继续构造（例如 trap 后显式 `trap_impossible_at`）；产物仍只有一条 `ICall`。
 export callNoReturn :
   {e0 : Env} -> {e1 : Env} -> {a : Type}
   -> (p : Plan e0 e1 a) -> (fn : RtFn)
   -> So (callNoReturnGuard fn e1)
-  -> Plan e0 (havocEnv e1) a
+  -> Plan e0 e1 a
 callNoReturn p fn _ = emitStep (ICall (rtFnSym fn)) p
 
 -- | 条件跳转到运行时符号（快路径回退慢路径 / 失败入口）；flags 必须有效且目标签名已登记。
@@ -1830,6 +2217,29 @@ export tailJump :
   -> So (tailJumpGuard fn e1)
   -> Plan e0 (havocEnv e1) a
 tailJump p fn _ = emitStep (IOp (IJmpFn (rtFnSym fn))) p
+
+-- | 条件跳转到 noreturn 运行时入口（trap）：flags 必须有效，目标签名已登记、noreturn、
+--   栈对齐且参数种类匹配；落空路径保持原状态。
+export jccNoReturnFn :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (cc : Cond) -> (fn : RtFn)
+  -> So (andCheck (flagsAreValid (flagsOf e1)) (callNoReturnGuard fn e1))
+  -> Plan e0 e1 a
+jccNoReturnFn p cc fn _ = emitStep (IOp (IJccFn cc (rtFnSym fn))) p
+
+-- | 签名尾跳转的构造期守卫：目标已登记且参数寄存器种类匹配（尾跳转不施加 call clobber，
+--   因为参数就是传给目标的入参）。
+export tailJumpSignedGuard : RtFn -> Env -> Check
+tailJumpSignedGuard fn e =
+  andCheck (rtFnRegistered fn) (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)
+
+-- | 到已登记运行时函数的跨函数尾跳转（丢弃当前帧 / trampoline）；目标参数种类匹配，
+--   之后路径不可达，进入保守 havoc 状态。
+export tailJumpSigned :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn) -> So (tailJumpSignedGuard fn e1)
+  -> Plan e0 (havocEnv e1) a
+tailJumpSigned p fn _ = emitStep (IOp (IJmpFn (rtFnSym fn))) p
 
 -- | `ret`：结束当前路径并进入保守 havoc 状态（无后继流；调用方后续只能经标签进入新块）。
 export ret : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (havocEnv e1) a
@@ -1885,6 +2295,26 @@ labelOfHandle (MkLabelHandle l) = l
 
 slotIdOfHandle : {s : Region} -> {idx : Nat} -> SlotHandle s idx -> SlotId
 slotIdOfHandle (MkSlotHandle sid) = sid
+
+-- | 多标签汇合点：在分支点捕获当前 `Env` 索引，供后续跨路径标签定义按同一状态汇合。
+--   构造子不导出；只能经 `joinPointAt` 在当前作用域内得到。
+export data JoinPoint (s : Region) (e : Env) : Type where
+  MkJoinPoint : LabelHandle s -> JoinPoint s e
+
+-- | 在分支点绑定汇合标签并捕获分支点的 `Env` 状态（不发射指令）。
+export joinPointAt :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> (JoinPoint s e1, Plan e0 e1 a)
+joinPointAt _ p l = (MkJoinPoint l, p)
+
+-- | 在汇合标签处恢复分支点捕获的 `Env`：控制流到达标签的路径按捕获状态继续，
+--   忽略被跳过的线性路径副作用；句柄必须与当前作用域同 `s`。
+export joinHereScoped :
+  {e0 : Env} -> {e1 : Env} -> {eJ : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (jp : JoinPoint s eJ) -> (p : Plan e0 e1 a)
+  -> Plan e0 eJ a
+joinHereScoped _ (MkJoinPoint l) p = emitStep (IOp (ILabel (labelOfHandle l))) p
 
 -- | 在当前作用域定义标签；句柄必须由同一作用域的 `Scope s` 配套（跨作用域拒绝）。
 export labelHereScoped :
@@ -1954,7 +2384,7 @@ loadScopedSlot _ p dst h _ = emitStep (IOp (IMov (OpReg dst) (OpMem (SlotRef (sl
 export storeScopedSlot :
   {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat} -> {idx : Nat}
   -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (h : SlotHandle s idx) -> (src : RegImm)
-  -> So (regImmReadable src e1)
+  -> So (isReadable (regImmKind src e1))
   -> Plan e0 (setSlotKindAt idx (regImmKind src e1) e1) a
 storeScopedSlot _ p h src _ = emitStep (IOp (IMovMem (OpMem (SlotRef (slotIdOfHandle h))) src)) p
 

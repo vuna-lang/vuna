@@ -43,30 +43,38 @@
   / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / 6 个整数比较 / `nat_to_int`），删除该族旧裸
   `List Instr` 构造入口；`#1844` 已迁移 Nat 算术与除法族（`div` / `nat_add` / `nat_sub` /
   `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`），`CallSig` 增加 `noreturn` 事实与
-  `callNoReturnJoin` / `retJoin` 冷路径汇合组合子，`trap_divzero` 登记为 noreturn 签名并由
-  `callNoReturnJoin` 覆盖（模板本体仍是裸 trap 入口）。`#1844` 同时迁移了字符串与字节拷贝族
-  （`str_alloc` / `str_length` / `str_concat` / `str_copy_data` / `bytes_eq` / `str_eq` / `str_neq`
-  / `bytes_cmp` / `str_compare` / `str_lt` / `str_le` / `str_gt` / `str_ge` / `str_from_int` /
-  `str_at` / `str_substring` / `str_hash` / `effect_id` / `show_str` / `str_from_bytes` /
-  `str_from_c` / `str_one_char` / `str_empty`；`copyBytesInstrs` 保留导出 API 与逐字节渲染）、
+  `callNoReturn` / `callNoReturnJoin` / `retJoin` 冷路径汇合组合子，`trap_divzero` 登记为 noreturn
+  签名并由 `callNoReturnJoin` 覆盖（模板本体仍是裸 trap 入口）。`#1844` 已完成全部剩余批次：
+  字符串与字节拷贝族（`str_alloc` / `str_length` / `str_concat` / `str_copy_data` / `bytes_eq` /
+  `str_eq` / `str_neq` / `bytes_cmp` / `str_compare` / `str_lt` / `str_le` / `str_gt` / `str_ge` /
+  `str_from_int` / `str_at` / `str_substring` / `str_hash` / `effect_id` / `show_str` /
+  `str_from_bytes` / `str_from_c` / `str_one_char` / `str_empty`；`copyBytesInstrs` 保留导出 API）、
   浮点 / Select 序列族（`float_from_int` / `int_from_float` / 4 个浮点算术 / 6 个浮点比较 /
-  `float_abs` / `float_sqrt`，XMM 组合子与共享比较物化计划）以及 GC / 段索引 / 写屏障 / 诊断 /
-  trap 报告与 trap / assert 失败路径族（`init_gc` / `gc_collect` / `gc_try` / `write_barrier` /
-  `gc_scan_words` / `gc_scan_mut_blocks` / `seg_find` / `seg_index_add` / `seg_index_init` /
-  `gc_grow_mark` / `gc_now_us` / `gc_now_real_us` / `gc_log` / `gc_probe_start` /
+  `float_abs` / `float_sqrt`）、分配与慢路径族（`alloc` / `alloc_any` / `alloc_fast` / `alloc16` /
+  `alloc32` / `alloc64` / `alloc_leaf` / `alloc_scoped` / `pow2_ceil` / `trap_oom` 及共享
+  `allocClassInstrs` / `allocFastSetupInstrs`）、fiber / 续延族（`shadow_stack_init` /
+  `shadow_overflow` / `fiber_new` / `fiber_free` / `fiber_switch` / `fiber_switch_tail` /
+  `fiber_entry` / `fiber_perform` / `restore_handler_loop` / `switch_to_handler` / `d_child_entry` /
+  `d_handle_impl` / `d_handle` / `d_handle_a` / `d_handle_inline` / `d_perform` / `d_resume` /
+  `d_resume_nt` / `d_selftest_*` / `op_double` / `op_add100` / `cleanups_unwind` /
+  `cleanups_unwind_to`；旧裸 `List Instr` 与 `stackSwitchContextInstrs` 已删除）以及 GC / 段索引 /
+  写屏障 / 诊断 / trap 报告与 trap / assert 失败路径族（`init_gc` / `gc_collect` / `gc_try` /
+  `write_barrier` / `gc_scan_words` / `gc_scan_mut_blocks` / `seg_find` / `seg_index_add` /
+  `seg_index_init` / `gc_grow_mark` / `gc_now_us` / `gc_now_real_us` / `gc_log` / `gc_probe_start` /
   `gc_probe_end` / `gc_sweep` / `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` /
   `gc_quarantine_release` / `gc_append` / `gc_trap_line` / `gc_hex` / `gc_trap_bad` /
-  `gc_free_audit` / `gc_trap_report` 及 `trap_*` / `assert` / `prim_fail` / `todo`），删除该族旧裸
-  `List Instr` 构造入口与运行时符号字符串；`CallSig` 覆盖参数 / 结果 / clobber / mayAlloc /
-  maySlow / noreturn 事实，新增 `callNoReturn` / `tailJump` / `jccFn` 与内存宽度 / RIP 数据 `lea` /
-  `syscall` / `rep movsb` / `bsr` / 无符号除法 / 指针 / `refreshState` 组合子。GC 模板片段边界用
-  显式审计的 `assumeTemplateRegs`（`gcKeep`）与 `assumeTemplateState`（`gcResetAll` / `gcStart`）
-  归一化构造状态；它们不发射指令，只服务手写模板迁移。未建模 / 未迁移族（分配与慢路径、
-  fiber / 续延，以及 GC / trap 模板中的手写固定局部标签 `Sym.escapeLabel EscapeGcRoot`、裸帧槽
-  `escapeSlot EscapeGcRoot`、固定字段 `NativeLayout.escapeField EscapeGcRoot`）继续用显式
-  `emitUnchecked` / `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
-  与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用，删除 `assumeTemplateRegs` /
-  `assumeTemplateState`（由结构化控制流 / 作用域句柄完全覆盖），且全部运行时函数族完成签名表
+  `gc_free_audit` / `gc_trap_report` 及 `trap_*` / `assert` / `prim_fail` / `todo`）。`CallSig`
+  覆盖参数 / 结果 / clobber / mayAlloc / maySlow / noreturn 事实，`ClobberState` 紧凑标记 caller-saved
+  整体破坏；Builder 补齐 `callSignedRaw` / `callNoReturnRaw` / `jmpFn` / `jccFn` / `jccNoReturnFn` /
+  `tailJumpSigned` / `leaCodeRt` / `JoinPoint` / `refreshState`、机器字内存与宽度 / RIP 数据字 /
+  指针算术与字段 / 下标内存 / 栈调整 / `syscall` / `rep movsb` / `bsr` / 无符号除法 / `lea*` 等组合子。
+  GC 模板片段边界仍用显式审计的 `assumeTemplateRegs`（`gcKeep`）与 `assumeTemplateState`
+  （`gcResetAll` / `gcStart`）归一化状态（不发射指令，仅手写模板迁移用）；未迁移的宿主系统调用包装
+  与模板中的手写固定局部标签（如 `Sym.escapeLabel EscapeGcRoot` / `EscapeRuntimeTemplate`）、裸帧槽
+  与固定字段偏移继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时
+  模板 / 桥接固定偏移与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用，删除
+  `assumeTemplateRegs` / `assumeTemplateState`（由结构化控制流 / 作用域句柄完全覆盖），且全部运行时
+  函数族完成签名表
   迁移；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs`
   的 `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）
 - `IrRegionParam` 分配事实与摘要 `IrAllocRegionParam` 保留表示但分配侧仍没有生产者：region 索引

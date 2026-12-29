@@ -364,8 +364,8 @@ nativeBss =
 -- ---------------------------------------------------------------
 -- 构架 helper（`rtFunc` / `rtRawFunc` 在 `Native.Abi`）
 -- ---------------------------------------------------------------
--- 整数 / 位运算族（#1817 首批迁移）与 Nat / 除法族（#1844）：函数名与调用签名都从
--- `Builder.RtFn` 闭合表派生，不再保留按字符串拼名的旧裸构造入口。旧模板（裸 `List Instr`）
+-- 整数 / 位运算族（#1817 首批迁移）、Nat / 除法族与 fiber / 续延族（#1844）：函数名与调用签名
+-- 都从 `Builder.RtFn` 闭合表派生，不再保留按字符串拼名的旧裸构造入口。旧模板（裸 `List Instr`）
 -- 的序列由 `tests/Native/Builder.vuna` 与迁移前的渲染结果对拍。
 -- | 二元 Int 运算（算术与位运算共用）：64-bit 二补码天然按 2^64 回绕。
 intBinaryFn : Builder.RtFn -> AluOp -> NativeFunc
@@ -6178,24 +6178,6 @@ initIoScratchFn =
 -- 快照里的结构性栈指针，再卸掉旧映射。增长上限 `nativeStackMaxBytes` 明确，超限写
 -- `stack overflow` 退出 2；mmap 失败写 `oom` 退出 2。
 
--- | 切换当前 fiber 后同步 `rt_stack_limit` 与 `rt_stack_top`（`base` = 目标 fiber 槽）。
-stackSwitchContextInstrs : String -> PtrBase -> List Instr
-stackSwitchContextInstrs suffix base =
-  [
-    (IOp (IMov (OpReg Rax) (OpMem (PtrRef base NativeLayout.fiberMapBaseField)))),
-    (IOp (ITest Rax Rax)),
-    (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_${suffix}_zero"))),
-    (IOp (IMov (OpReg R10) (OpMem (PtrRef base NativeLayout.fiberLoField)))),
-    (IOp (IBinReg AluAdd R10 (OpImm nativeStackMarginBytes))),
-    (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_${suffix}_set"))),
-    (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_${suffix}_zero"))),
-    (IOp (IBinReg AluXor R10 (OpReg R10))),
-    (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_${suffix}_set"))),
-    (IOp (IMovMem (OpRip (nativeExactDataSym nativeStackLimitLabel)) (RegImmReg R10))),
-    (IOp (IMov (OpReg R11) (OpMem (PtrRef base NativeLayout.fiberHiField)))),
-    (IOp (IMovMem (OpRip (nativeExactDataSym nativeStackTopLabel)) (RegImmReg R11)))
-  ]
-
 -- | 沿一条 handler 链搬迁指向旧栈的结构性快照指针（`loopSp` 与快照里的 rbp 字）。
 --   入参：r8 = 链头；r13 = old_lo、r14 = old_hi 保持不变；delta 从 bss 读。
 --   只改落在 `[old_lo, old_hi)` 的指针；其他 fiber 的帧不会被误改。
@@ -6590,49 +6572,60 @@ fiberRegionBytes = 268435456
 shadowStackInitFn : NativeFunc
 shadowStackInitFn =
   rtFunc
-    "shadow_stack_init"
+    (Builder.rtFnName Builder.RtShadowStackInit)
     32
-    [
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.fiberShadowBaseField)))),
-      (IOp (ITest Rax Rax)),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssi_reset"))),
-      (IOp (IBinReg AluXor Rdi (OpReg Rdi))),
-      (IOp (IMov (OpReg Rsi) (OpImm fiberShadowBytes))),
-      (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))),
-      (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))),
-      (IOp (IMov (OpReg R8) (OpImm (0 - 1)))),
-      (IOp (IBinReg AluXor R9 (OpReg R9))),
-      (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))),
-      (IOp ISyscall),
-      (IOp (ICmp (OpReg Rax) (OpImm 0))),
-      (IOp (IJccFn CondL (Builder.rtFnSym Builder.RtTrapOom))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberShadowBaseField)) (RegImmReg Rax))),
-      (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberShadowTopField)) (RegImmReg Rax))),
-      (IOp (IBinReg AluAdd Rax (OpImm fiberShadowBytes))),
-      (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberShadowEndField)) (RegImmReg Rax))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssi_reset"))),
-      (IOp (IMovMem (OpMem (PtrRef PRdi NativeLayout.fiberShadowTopField)) (RegImmReg Rax))),
-      (IOp IRet)
-    ]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssi_reset")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdi Builder.KInt
+          p3 = Builder.assumeReg p2 R9 Builder.KInt
+          p4 = Builder.storeSlotWord p3 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p5 = Builder.loadPtrWord p4 Rax PRdi (NativeLayout.fiberShadowBaseField) Builder.isOk
+          p6 = Builder.testRegs p5 Rax Rax Builder.isOk
+          p7 = Builder.jccScoped scope0 p6 CondNz lbl0 Builder.isOk
+          (jp0, p7b) = Builder.joinPointAt scope0 p7 lbl0
+          p8 = Builder.zeroReg p7b Rdi
+          p9 = Builder.movImm p8 Rsi (fiberShadowBytes)
+          p10 = Builder.movImm p9 Rdx (mmapProtReadWrite)
+          p11 = Builder.movImm p10 R10 (mmapFlagsAnonNoReserve)
+          p12 = Builder.movImm p11 R8 (0 - 1)
+          p13 = Builder.zeroReg p12 R9
+          p14 = Builder.movImm p13 Rax (sysNr "mmap")
+          p15 = Builder.syscall p14
+          p16 = Builder.cmpRegImm p15 Rax (0) Builder.isOk
+          p17 = Builder.jccNoReturnFn p16 CondL Builder.RtTrapOom Builder.isOk
+          p18 = Builder.loadSlotWord p17 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p19 = Builder.storePtrWord p18 PRcx (NativeLayout.fiberShadowBaseField) (RegImmReg Rax) Builder.isOk
+          p20 = Builder.storePtrWord p19 PRcx (NativeLayout.fiberShadowTopField) (RegImmReg Rax) Builder.isOk
+          p21 = Builder.aluRegImm p20 AluAdd Rax (fiberShadowBytes) Builder.isOk
+          p22 = Builder.storePtrWord p21 PRcx (NativeLayout.fiberShadowEndField) (RegImmReg Rax) Builder.isOk
+          p22b = Builder.ret p22
+          p23 = Builder.joinHereScoped scope0 jp0 p22b
+          p24 = Builder.storePtrWord p23 PRdi (NativeLayout.fiberShadowTopField) (RegImmReg Rax) Builder.isOk
+          p25 = Builder.ret p24
+        in p25)))
 
 -- | 影子栈溢出：写固定文本并以 2 退出（不返回）。
 shadowOverflowFn : NativeFunc
 shadowOverflowFn =
   rtRawFunc
-    "shadow_overflow"
-    [
-      (IOp (IMov (OpReg Rdi) (OpImm 2))),
-      (IOp (ILeaData Rsi (nativeDataSym "stack_overflow"))),
-      (IOp (IMov (OpReg Rdx) (OpImm (strLength stackOverflowMessage)))),
-      (IOp (IMov (OpReg Rax) (OpImm (sysNr "write")))),
-      (IOp ISyscall),
-      (IOp (IMov (OpReg Rdi) (OpImm 2))),
-      (IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))),
-      (IOp ISyscall)
-    ]
+    (Builder.rtFnName Builder.RtShadowOverflow)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.startAt MkUnit
+          p1 = Builder.movImm p0 Rdi (2)
+          p2 = Builder.leaData p1 Rsi (nativeDataSym "stack_overflow")
+          p3 = Builder.movImm p2 Rdx (strLength stackOverflowMessage)
+          p4 = Builder.movImm p3 Rax (sysNr "write")
+          p5 = Builder.syscall p4
+          p6 = Builder.movImm p5 Rdi (2)
+          p7 = Builder.movImm p6 Rax (sysNr "exit_group")
+          p8 = Builder.syscall p7
+        in p8)))
 
 
 -- | 每个 fiber 的 GC 哨兵 = `fiberMagicBase + id`。
@@ -6645,9 +6638,152 @@ fiberMagicBase = 10000
 fiberNewFn : NativeFunc
 fiberNewFn =
   rtFunc
-    "fiber_new"
+    (Builder.rtFnName Builder.RtFiberNew)
     64
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym fiberHintLabel)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_find"))), (IOp (ICmp (OpReg R8) (OpRip (nativeExactDataSym fiberNLabel)))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fresh"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg AluImul R9 (OpImm fiberSlotBytes))), (IOp (ILeaData R10 (nativeExactDataSym fiberTabLabel))), (IOp (IBinReg AluAdd R9 (OpReg R10))), (IOp (ICmpMem (OpMem (PtrRef PR9 NativeLayout.fiberStateField)) (RegImmImm 0))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_reuse"))), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_find"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fresh"))), (IOp (ICmp (OpReg R8) (OpImm fiberTabCapacity))), (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fail"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg AluImul R9 (OpImm fiberSlotBytes))), (IOp (ILeaData R10 (nativeExactDataSym fiberTabLabel))), (IOp (IBinReg AluAdd R9 (OpReg R10))), (IOp (IMov (OpReg R10) (OpImm 1))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg R10))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_slot"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_reuse"))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg R10))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_slot"))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberIndexField)) (RegImmReg R8))), (IOp (IMov (OpReg R10) (OpReg R8))), (IOp (IBinReg AluAdd R10 (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHintLabel)) (RegImmReg R10))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg R9))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberHandlersField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)) (RegImmReg R8))), (IOp (ICmpMem (OpMem (PtrRef PR9 NativeLayout.fiberMapBaseField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_cached"))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberStackPoolLabel)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_pool_ok"))), (IOp (IBinReg AluXor Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpImm fiberStackPoolBytes))), (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))), (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg AluXor R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ITest Rax Rax)), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fail"))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberStackPoolLabel)) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_pool_ok"))), (IOp (IMov (OpReg R8) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))), (IOp (IMov (OpReg R10) (OpReg R8))), (IOp (IBinReg AluImul R10 (OpImm fiberStackBytes))), (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym fiberStackPoolLabel)))), (IOp (IBinReg AluAdd R10 (OpReg Rdx))), (IOp (IBinReg AluAdd R10 (OpImm fiberStackBytes))), (IOp (IMov (OpReg Rcx) (OpReg R10))), (IOp (IBinReg AluSub Rcx (OpImm fiberStackBytes))), (IOp (IMov (OpReg R9) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberLoField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberHiField)) (RegImmReg R10))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberMapBaseField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpImm fiberStackBytes))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberMapBytesField)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_init"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_cached"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_init"))), (IOp (IMov (OpReg R9) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR9 NativeLayout.fiberShadowBaseField)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_shadow_ok"))), (IOp (ILeaData Rcx (nativeExactDataSym fiberZeroShadowLabel))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_shadow_ok"))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberShadowTopField)) (RegImmReg Rcx))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PR9 NativeLayout.fiberRegionTopField)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR9 NativeLayout.fiberRegionBaseField)))), (IOp (ICmp (OpReg R8) (OpReg Rcx))), (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_freed"))), (IOp (IBinReg AluSub R8 (OpReg Rcx))), (IOp (IMov (OpReg R11) (OpRip (nativeExactDataSym regionFreedLabel)))), (IOp (IBinReg AluAdd R11 (OpReg R8))), (IOp (IMovMem (OpRip (nativeExactDataSym regionFreedLabel)) (RegImmReg R11))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_freed"))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberRegionTopField)) (RegImmReg Rcx))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberOwnedScopeHeadField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 NativeLayout.fiberHiField)))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberCleanupsField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberStateField)) (RegImmImm fiberStateSuspended))), (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)))) (RegImmReg R10))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 16)))) (RegImmReg R10))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 24)))) (RegImmReg R10))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 32)))) (RegImmReg R10))), (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 40)))) (RegImmReg R10))), (IOp (IBinReg AluXor R10 (OpReg R10))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 48)))) (RegImmReg R10))), (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 56)))) (RegImmReg R10))), (IOp (IMov (OpReg R10) (OpReg Rdx))), (IOp (IBinReg AluSub R10 (OpImm 56))), (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberSpField)) (RegImmReg R10))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))), (IOp (IBinReg AluAdd Rax (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberNLabel)) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_done"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fail"))), (IOp (IBinReg AluXor Rax (OpReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_done")))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_find")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fresh")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_reuse")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_fail")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_slot")
+          lbl5 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_cached")
+          lbl6 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_pool_ok")
+          lbl7 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_init")
+          lbl8 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_shadow_ok")
+          lbl9 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_freed")
+          lbl10 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_no_grow")
+          lbl11 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfn_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 R8 Builder.KInt
+          p6 = Builder.assumeReg p5 R9 Builder.KInt
+          p7 = Builder.assumeReg p6 R10 Builder.KInt
+          p8 = Builder.assumeReg p7 R11 Builder.KInt
+          p9 = Builder.storeSlotWord p8 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p10 = Builder.storeSlotWord p9 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p11 = Builder.storeSlotWord p10 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rdx) Builder.isOk
+          p12 = Builder.loadRipWord p11 R8 (nativeExactDataSym fiberHintLabel)
+          p13 = Builder.labelHereScoped scope0 p12 lbl0
+          p14 = Builder.cmpRegRip p13 R8 (nativeExactDataSym fiberNLabel) Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondAe lbl1 Builder.isOk
+          p16 = Builder.movRegWord p15 R9 R8 Builder.isOk
+          p17 = Builder.aluRegImm p16 AluImul R9 (fiberSlotBytes) Builder.isOk
+          p18 = Builder.leaData p17 R10 (nativeExactDataSym fiberTabLabel)
+          p19 = Builder.aluRegReg p18 AluAdd R9 R10 Builder.isOk
+          p20 = Builder.cmpPtrFieldImm p19 PR9 (NativeLayout.fiberStateField) (0) Builder.isOk
+          p21 = Builder.jccScoped scope0 p20 CondE lbl2 Builder.isOk
+          p22 = Builder.aluRegImm p21 AluAdd R8 (1) Builder.isOk
+          p23 = Builder.jumpScoped scope0 p22 lbl0
+          p24 = Builder.labelHereScoped scope0 p23 lbl1
+          p25 = Builder.cmpRegImm p24 R8 (fiberTabCapacity) Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondAe lbl3 Builder.isOk
+          p27 = Builder.movRegWord p26 R9 R8 Builder.isOk
+          p28 = Builder.aluRegImm p27 AluImul R9 (fiberSlotBytes) Builder.isOk
+          p29 = Builder.leaData p28 R10 (nativeExactDataSym fiberTabLabel)
+          p30 = Builder.aluRegReg p29 AluAdd R9 R10 Builder.isOk
+          p31 = Builder.movImm p30 R10 (1)
+          p32 = Builder.storeSlotWord p31 (escapeSlot Sym.EscapeRuntimeTemplate 6) (RegImmReg R10) Builder.isOk
+          p33 = Builder.jumpScoped scope0 p32 lbl4
+          p34 = Builder.labelHereScoped scope0 p33 lbl2
+          p35 = Builder.zeroReg p34 R10
+          p36 = Builder.storeSlotWord p35 (escapeSlot Sym.EscapeRuntimeTemplate 6) (RegImmReg R10) Builder.isOk
+          p37 = Builder.labelHereScoped scope0 p36 lbl4
+          p38 = Builder.storePtrWord p37 PR9 (NativeLayout.fiberIndexField) (RegImmReg R8) Builder.isOk
+          p39 = Builder.movRegWord p38 R10 R8 Builder.isOk
+          p40 = Builder.aluRegImm p39 AluAdd R10 (1) Builder.isOk
+          p41 = Builder.storeRipWord p40 (nativeExactDataSym fiberHintLabel) (RegImmReg R10) Builder.isOk
+          p42 = Builder.storeSlotWord p41 (escapeSlot Sym.EscapeRuntimeTemplate 5) (RegImmReg R9) Builder.isOk
+          p43 = Builder.zeroReg p42 Rcx
+          p44 = Builder.storePtrWord p43 PR9 (NativeLayout.fiberHandlersField) (RegImmReg Rcx) Builder.isOk
+          p45 = Builder.storeSlotWord p44 (escapeSlot Sym.EscapeRuntimeTemplate 7) (RegImmReg R8) Builder.isOk
+          p46 = Builder.cmpPtrFieldImm p45 PR9 (NativeLayout.fiberMapBaseField) (0) Builder.isOk
+          p47 = Builder.jccScoped scope0 p46 CondNe lbl5 Builder.isOk
+          p48 = Builder.loadRipWord p47 Rax (nativeExactDataSym fiberStackPoolLabel)
+          p49 = Builder.testRegs p48 Rax Rax Builder.isOk
+          p50 = Builder.jccScoped scope0 p49 CondNz lbl6 Builder.isOk
+          p51 = Builder.zeroReg p50 Rdi
+          p52 = Builder.movImm p51 Rsi (fiberStackPoolBytes)
+          p53 = Builder.movImm p52 Rdx (mmapProtReadWrite)
+          p54 = Builder.movImm p53 R10 (mmapFlagsAnonNoReserve)
+          p55 = Builder.movImm p54 R8 (0 - 1)
+          p56 = Builder.zeroReg p55 R9
+          p57 = Builder.movImm p56 Rax (sysNr "mmap")
+          p58 = Builder.syscall p57
+          p59 = Builder.testRegs p58 Rax Rax Builder.isOk
+          p60 = Builder.jccScoped scope0 p59 CondL lbl3 Builder.isOk
+          p61 = Builder.storeRipWord p60 (nativeExactDataSym fiberStackPoolLabel) (RegImmReg Rax) Builder.isOk
+          p62 = Builder.labelHereScoped scope0 p61 lbl6
+          p63 = Builder.loadSlotWord p62 R8 (escapeSlot Sym.EscapeRuntimeTemplate 7) Builder.isOk
+          p64 = Builder.movRegWord p63 R10 R8 Builder.isOk
+          p65 = Builder.aluRegImm p64 AluImul R10 (fiberStackBytes) Builder.isOk
+          p66 = Builder.loadRipWord p65 Rdx (nativeExactDataSym fiberStackPoolLabel)
+          p67 = Builder.aluRegReg p66 AluAdd R10 Rdx Builder.isOk
+          p68 = Builder.aluRegImm p67 AluAdd R10 (fiberStackBytes) Builder.isOk
+          p69 = Builder.movRegWord p68 Rcx R10 Builder.isOk
+          p70 = Builder.aluRegImm p69 AluSub Rcx (fiberStackBytes) Builder.isOk
+          p71 = Builder.loadSlotWord p70 R9 (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p72 = Builder.storePtrWord p71 PR9 (NativeLayout.fiberLoField) (RegImmReg Rcx) Builder.isOk
+          p73 = Builder.storePtrWord p72 PR9 (NativeLayout.fiberHiField) (RegImmReg R10) Builder.isOk
+          p74 = Builder.storePtrWord p73 PR9 (NativeLayout.fiberMapBaseField) (RegImmReg Rcx) Builder.isOk
+          p75 = Builder.movImm p74 Rax (fiberStackBytes)
+          p76 = Builder.storePtrWord p75 PR9 (NativeLayout.fiberMapBytesField) (RegImmReg Rax) Builder.isOk
+          p77 = Builder.jumpScoped scope0 p76 lbl7
+          p78 = Builder.labelHereScoped scope0 p77 lbl5
+          p79 = Builder.labelHereScoped scope0 p78 lbl7
+          p80 = Builder.loadSlotWord p79 R9 (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p81 = Builder.loadPtrWord p80 Rcx PR9 (NativeLayout.fiberShadowBaseField) Builder.isOk
+          p82 = Builder.testRegs p81 Rcx Rcx Builder.isOk
+          p83 = Builder.jccScoped scope0 p82 CondNz lbl8 Builder.isOk
+          p84 = Builder.leaData p83 Rcx (nativeExactDataSym fiberZeroShadowLabel)
+          p85 = Builder.labelHereScoped scope0 p84 lbl8
+          p86 = Builder.storePtrWord p85 PR9 (NativeLayout.fiberShadowTopField) (RegImmReg Rcx) Builder.isOk
+          p87 = Builder.loadPtrWord p86 R8 PR9 (NativeLayout.fiberRegionTopField) Builder.isOk
+          p88 = Builder.loadPtrWord p87 Rcx PR9 (NativeLayout.fiberRegionBaseField) Builder.isOk
+          p89 = Builder.cmpRegs p88 R8 Rcx Builder.isOk
+          p90 = Builder.jccScoped scope0 p89 CondBe lbl9 Builder.isOk
+          p91 = Builder.aluRegReg p90 AluSub R8 Rcx Builder.isOk
+          p92 = Builder.loadRipWord p91 R11 (nativeExactDataSym regionFreedLabel)
+          p93 = Builder.aluRegReg p92 AluAdd R11 R8 Builder.isOk
+          p94 = Builder.storeRipWord p93 (nativeExactDataSym regionFreedLabel) (RegImmReg R11) Builder.isOk
+          p95 = Builder.labelHereScoped scope0 p94 lbl9
+          p96 = Builder.storePtrWord p95 PR9 (NativeLayout.fiberRegionTopField) (RegImmReg Rcx) Builder.isOk
+          p97 = Builder.zeroReg p96 Rcx
+          p98 = Builder.storePtrWord p97 PR9 (NativeLayout.fiberOwnedScopeHeadField) (RegImmReg Rcx) Builder.isOk
+          p99 = Builder.loadPtrWord p98 Rdx PR9 (NativeLayout.fiberHiField) Builder.isOk
+          p100 = Builder.storePtrWord p99 PR9 (NativeLayout.fiberCleanupsField) (RegImmReg Rcx) Builder.isOk
+          p101 = Builder.storePtrWord p100 PR9 (NativeLayout.fiberStateField) (RegImmImm fiberStateSuspended) Builder.isOk
+          p102 = Builder.loadSlotWord p101 R10 (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p103 = Builder.storePtrWord p102 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)) (RegImmReg R10) Builder.isOk
+          p104 = Builder.zeroReg p103 R10
+          p105 = Builder.storePtrWord p104 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 16)) (RegImmReg R10) Builder.isOk
+          p106 = Builder.storePtrWord p105 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 24)) (RegImmReg R10) Builder.isOk
+          p107 = Builder.storePtrWord p106 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 32)) (RegImmReg R10) Builder.isOk
+          p108 = Builder.loadSlotWord p107 R10 (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p109 = Builder.storePtrWord p108 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 40)) (RegImmReg R10) Builder.isOk
+          p110 = Builder.zeroReg p109 R10
+          p111 = Builder.storePtrWord p110 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 48)) (RegImmReg R10) Builder.isOk
+          p112 = Builder.storePtrWord p111 PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 56)) (RegImmReg R10) Builder.isOk
+          p113 = Builder.movRegWord p112 R10 Rdx Builder.isOk
+          p114 = Builder.aluRegImm p113 AluSub R10 (56) Builder.isOk
+          p115 = Builder.storePtrWord p114 PR9 (NativeLayout.fiberSpField) (RegImmReg R10) Builder.isOk
+          p116 = Builder.loadSlotWord p115 Rax (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p117 = Builder.testRegs p116 Rax Rax Builder.isOk
+          p118 = Builder.jccScoped scope0 p117 CondZ lbl10 Builder.isOk
+          p119 = Builder.loadSlotWord p118 Rax (escapeSlot Sym.EscapeRuntimeTemplate 7) Builder.isOk
+          p120 = Builder.aluRegImm p119 AluAdd Rax (1) Builder.isOk
+          p121 = Builder.storeRipWord p120 (nativeExactDataSym fiberNLabel) (RegImmReg Rax) Builder.isOk
+          p122 = Builder.labelHereScoped scope0 p121 lbl10
+          p123 = Builder.loadSlotWord p122 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p124 = Builder.jumpScoped scope0 p123 lbl11
+          p125 = Builder.labelHereScoped scope0 p124 lbl3
+          p126 = Builder.zeroReg p125 Rax
+          p127 = Builder.labelHereScoped scope0 p126 lbl11
+        in p127)))
 
 -- | `fiber_free(rdi = fiber 槽)`：先执行槽上剩余的 cleanup、释放 owned scope 链并复位
 --   局部 region，再把槽标成 free；栈映射留在槽里给下一次 `fiber_new` 复用
@@ -6655,113 +6791,143 @@ fiberNewFn =
 fiberFreeFn : NativeFunc
 fiberFreeFn =
   rtFunc
-    "fiber_free"
+    (Builder.rtFnName Builder.RtFiberFree)
     32
-    [
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      -- 1. 排空目标 fiber 的 cleanup 链（链头在 helper 内逐个推进并最终清零）。
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_cleanup"))),
-      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-      ICall (nativeRtSym "cleanups_unwind"),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_cleanup"))),
-      -- 2. 释放目标 fiber 的 owned scope 链：`owned_scope_leave` 只读当前 fiber 槽，
-      --    所以短时把目标链头换到当前槽上执行，再恢复当前槽（不触发 GC、不动 fiberCur）。
-      (IOp (IBinReg AluXor R8 (OpReg R8))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg R8))),
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberOwnedScopeHeadField)))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_owned"))),
-      (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (ICmp (OpReg R9) (OpReg Rax))),
-      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_owned_call"))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg R9))),
-      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR9 NativeLayout.fiberOwnedScopeHeadField)))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg R10))),
-      (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberOwnedScopeHeadField)) (RegImmReg Rcx))),
-      (IOp (IBinReg AluXor Rdx (OpReg Rdx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberOwnedScopeHeadField)) (RegImmReg Rdx))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_owned_call"))),
-      (IOp (IBinReg AluXor Rdi (OpReg Rdi))),
-      ICall (nativeRtSym "owned_scope_leave"),
-      (IOp (IMov (OpReg R9) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (ITest R9 R9)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_owned"))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
-      (IOp (IMovMem (OpMem (PtrRef PR9 NativeLayout.fiberOwnedScopeHeadField)) (RegImmReg R10))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_owned"))),
-      -- 3. 复位目标 fiber 的 region 栈顶并计释放字节（只动目标槽，不碰当前 fiber）。
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax NativeLayout.fiberRegionTopField)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberRegionBaseField)))),
-      (IOp (ICmp (OpReg R8) (OpReg Rcx))),
-      (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_freed"))),
-      (IOp (IBinReg AluSub R8 (OpReg Rcx))),
-      (IOp (IMov (OpReg R10) (OpRip (nativeExactDataSym regionFreedLabel)))),
-      (IOp (IBinReg AluAdd R10 (OpReg R8))),
-      (IOp (IMovMem (OpRip (nativeExactDataSym regionFreedLabel)) (RegImmReg R10))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_freed"))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberRegionTopField)) (RegImmReg Rcx))),
-      -- 4. 记一次运行时 drop 释放事件。
-      (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym dropReleaseCountLabel)))),
-      (IOp (IBinReg AluAdd R8 (OpImm 1))),
-      (IOp (IMovMem (OpRip (nativeExactDataSym dropReleaseCountLabel)) (RegImmReg R8))),
-      -- 5. 更新复用提示并清槽（释放完成后才清头/清状态）。
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberIndexField)))),
-      (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym fiberHintLabel)))),
-      (IOp (ICmp (OpReg Rcx) (OpReg R9))),
-      (IOp (IJcc CondAe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_hint_ok"))),
-      (IOp (IMovMem (OpRip (nativeExactDataSym fiberHintLabel)) (RegImmReg Rcx))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_hint_ok"))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberStateField)) (RegImmImm 0))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberSpField)) (RegImmImm 0))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberHandlersField)) (RegImmImm 0))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)) (RegImmImm 0))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberShadowBaseField)))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_shadow_ok"))),
-      (IOp (ILeaData Rcx (nativeExactDataSym fiberZeroShadowLabel))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_shadow_ok"))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberShadowTopField)) (RegImmReg Rcx))),
-      (IOp (IBinReg AluXor Rax (OpReg Rax)))
-    ]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_cleanup")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_owned")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_owned_call")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_no_freed")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_hint_ok")
+          lbl5 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lff_shadow_ok")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 R8 Builder.KInt
+          p5 = Builder.assumeReg p4 R9 Builder.KInt
+          p6 = Builder.assumeReg p5 R10 Builder.KInt
+          p7 = Builder.storeSlotWord p6 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p8 = Builder.loadSlotWord p7 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p9 = Builder.loadPtrWord p8 Rcx PRax (NativeLayout.fiberCleanupsField) Builder.isOk
+          p10 = Builder.testRegs p9 Rcx Rcx Builder.isOk
+          p11 = Builder.jccScoped scope0 p10 CondZ lbl0 Builder.isOk
+          p12 = Builder.movRegWord p11 Rdi Rax Builder.isOk
+          p13 = Builder.callSigned p12 Builder.RtCleanupsUnwind Builder.isOk
+          p14 = Builder.labelHereScoped scope0 p13 lbl0
+          p15 = Builder.zeroReg p14 R8
+          p16 = Builder.storeSlotWord p15 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg R8) Builder.isOk
+          p17 = Builder.loadSlotWord p16 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p18 = Builder.loadPtrWord p17 Rcx PRax (NativeLayout.fiberOwnedScopeHeadField) Builder.isOk
+          p19 = Builder.testRegs p18 Rcx Rcx Builder.isOk
+          p20 = Builder.jccScoped scope0 p19 CondZ lbl1 Builder.isOk
+          p21 = Builder.loadRipWord p20 R9 (nativeExactDataSym fiberCurLabel)
+          p22 = Builder.cmpRegs p21 R9 Rax Builder.isOk
+          p23 = Builder.jccScoped scope0 p22 CondE lbl2 Builder.isOk
+          p24 = Builder.storeSlotWord p23 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg R9) Builder.isOk
+          p25 = Builder.loadPtrWord p24 R10 PR9 (NativeLayout.fiberOwnedScopeHeadField) Builder.isOk
+          p26 = Builder.storeSlotWord p25 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg R10) Builder.isOk
+          p27 = Builder.storePtrWord p26 PR9 (NativeLayout.fiberOwnedScopeHeadField) (RegImmReg Rcx) Builder.isOk
+          p28 = Builder.zeroReg p27 Rdx
+          p29 = Builder.storePtrWord p28 PRax (NativeLayout.fiberOwnedScopeHeadField) (RegImmReg Rdx) Builder.isOk
+          p30 = Builder.labelHereScoped scope0 p29 lbl2
+          p31 = Builder.zeroReg p30 Rdi
+          p32 = Builder.callSigned p31 Builder.RtOwnedScopeLeave Builder.isOk
+          p33 = Builder.loadSlotWord p32 R9 (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p34 = Builder.testRegs p33 R9 R9 Builder.isOk
+          p35 = Builder.jccScoped scope0 p34 CondZ lbl1 Builder.isOk
+          p36 = Builder.loadSlotWord p35 R10 (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p37 = Builder.storePtrWord p36 PR9 (NativeLayout.fiberOwnedScopeHeadField) (RegImmReg R10) Builder.isOk
+          p38 = Builder.labelHereScoped scope0 p37 lbl1
+          p39 = Builder.loadSlotWord p38 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p40 = Builder.loadPtrWord p39 R8 PRax (NativeLayout.fiberRegionTopField) Builder.isOk
+          p41 = Builder.loadPtrWord p40 Rcx PRax (NativeLayout.fiberRegionBaseField) Builder.isOk
+          p42 = Builder.cmpRegs p41 R8 Rcx Builder.isOk
+          p43 = Builder.jccScoped scope0 p42 CondBe lbl3 Builder.isOk
+          p44 = Builder.aluRegReg p43 AluSub R8 Rcx Builder.isOk
+          p45 = Builder.loadRipWord p44 R10 (nativeExactDataSym regionFreedLabel)
+          p46 = Builder.aluRegReg p45 AluAdd R10 R8 Builder.isOk
+          p47 = Builder.storeRipWord p46 (nativeExactDataSym regionFreedLabel) (RegImmReg R10) Builder.isOk
+          p48 = Builder.labelHereScoped scope0 p47 lbl3
+          p49 = Builder.storePtrWord p48 PRax (NativeLayout.fiberRegionTopField) (RegImmReg Rcx) Builder.isOk
+          p50 = Builder.loadRipWord p49 R8 (nativeExactDataSym dropReleaseCountLabel)
+          p51 = Builder.aluRegImm p50 AluAdd R8 (1) Builder.isOk
+          p52 = Builder.storeRipWord p51 (nativeExactDataSym dropReleaseCountLabel) (RegImmReg R8) Builder.isOk
+          p53 = Builder.loadPtrWord p52 Rcx PRax (NativeLayout.fiberIndexField) Builder.isOk
+          p54 = Builder.loadRipWord p53 R9 (nativeExactDataSym fiberHintLabel)
+          p55 = Builder.cmpRegs p54 Rcx R9 Builder.isOk
+          p56 = Builder.jccScoped scope0 p55 CondAe lbl4 Builder.isOk
+          p57 = Builder.storeRipWord p56 (nativeExactDataSym fiberHintLabel) (RegImmReg Rcx) Builder.isOk
+          p58 = Builder.labelHereScoped scope0 p57 lbl4
+          p59 = Builder.storePtrWord p58 PRax (NativeLayout.fiberStateField) (RegImmImm 0) Builder.isOk
+          p60 = Builder.storePtrWord p59 PRax (NativeLayout.fiberSpField) (RegImmImm 0) Builder.isOk
+          p61 = Builder.storePtrWord p60 PRax (NativeLayout.fiberHandlersField) (RegImmImm 0) Builder.isOk
+          p62 = Builder.storePtrWord p61 PRax (NativeLayout.fiberCleanupsField) (RegImmImm 0) Builder.isOk
+          p63 = Builder.loadPtrWord p62 Rcx PRax (NativeLayout.fiberShadowBaseField) Builder.isOk
+          p64 = Builder.testRegs p63 Rcx Rcx Builder.isOk
+          p65 = Builder.jccScoped scope0 p64 CondNz lbl5 Builder.isOk
+          p66 = Builder.leaData p65 Rcx (nativeExactDataSym fiberZeroShadowLabel)
+          p67 = Builder.labelHereScoped scope0 p66 lbl5
+          p68 = Builder.storePtrWord p67 PRax (NativeLayout.fiberShadowTopField) (RegImmReg Rcx) Builder.isOk
+          p69 = Builder.zeroReg p68 Rax
+        in p69)))
 
 -- | `fiber_switch(&from, &to)`：保存 callee-saved、换栈、恢复；切换后同步
 --   当前 fiber 的栈低水位阈值与栈顶。
 fiberSwitchFn : NativeFunc
 fiberSwitchFn =
   rtRawFunc
-    "fiber_switch"
-    (append
-      [
-        (IOp (IPush Rbp)),
-        (IOp (IPush Rbx)),
-        (IOp (IPush R12)),
-        (IOp (IPush R13)),
-        (IOp (IPush R14)),
-        (IOp (IPush R15)),
-        (IOp (IMovMem (OpMem (PtrRef PRdi NativeLayout.fiberSpField)) (RegImmReg Rsp))),
-        (IOp (IMovMem (OpMem (PtrRef PRdi NativeLayout.fiberStateField)) (RegImmImm fiberStateSuspended))),
-        (IOp (IMovMem (OpMem (PtrRef PRsi NativeLayout.fiberStateField)) (RegImmImm fiberStateRunning)))
-      ]
-      (append
-        (stackSwitchContextInstrs "sw" PRsi)
-        [
-          (IOp (IMovMem (OpRip (nativeExactDataSym fiberCurLabel)) (RegImmReg Rsi))),
-          (IOp (IMov (OpReg Rsp) (OpMem (PtrRef PRsi NativeLayout.fiberSpField)))),
-          (IOp (IPop R15)),
-          (IOp (IPop R14)),
-          (IOp (IPop R13)),
-          (IOp (IPop R12)),
-          (IOp (IPop Rbx)),
-          (IOp (IPop Rbp)),
-          (IOp IRet)
-        ]
-      )
-    )
+    (Builder.rtFnName Builder.RtFiberSwitch)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_sw_zero")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_sw_set")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.assumeReg p1 Rdi Builder.KInt
+          p3 = Builder.assumeReg p2 Rbp Builder.KInt
+          p4 = Builder.assumeReg p3 Rsp Builder.KInt
+          p5 = Builder.assumeReg p4 R10 Builder.KInt
+          p6 = Builder.assumeReg p5 R11 Builder.KInt
+          p7 = Builder.assumeReg p6 Rbx Builder.KInt
+          p8 = Builder.assumeReg p7 R12 Builder.KInt
+          p9 = Builder.assumeReg p8 R13 Builder.KInt
+          p10 = Builder.assumeReg p9 R14 Builder.KInt
+          p11 = Builder.assumeReg p10 R15 Builder.KInt
+          p12 = Builder.pushRegWord p11 Rbp Builder.isOk
+          p13 = Builder.pushRegWord p12 Rbx Builder.isOk
+          p14 = Builder.pushRegWord p13 R12 Builder.isOk
+          p15 = Builder.pushRegWord p14 R13 Builder.isOk
+          p16 = Builder.pushRegWord p15 R14 Builder.isOk
+          p17 = Builder.pushRegWord p16 R15 Builder.isOk
+          p18 = Builder.storePtrWord p17 PRdi (NativeLayout.fiberSpField) (RegImmReg Rsp) Builder.isOk
+          p19 = Builder.storePtrWord p18 PRdi (NativeLayout.fiberStateField) (RegImmImm fiberStateSuspended) Builder.isOk
+          p20 = Builder.storePtrWord p19 PRsi (NativeLayout.fiberStateField) (RegImmImm fiberStateRunning) Builder.isOk
+          p21 = Builder.loadPtrWord p20 Rax PRsi (NativeLayout.fiberMapBaseField) Builder.isOk
+          p22 = Builder.testRegs p21 Rax Rax Builder.isOk
+          p23 = Builder.jccScoped scope0 p22 CondZ lbl0 Builder.isOk
+          p24 = Builder.loadPtrWord p23 R10 PRsi (NativeLayout.fiberLoField) Builder.isOk
+          p25 = Builder.aluRegImm p24 AluAdd R10 (nativeStackMarginBytes) Builder.isOk
+          p26 = Builder.jumpScoped scope0 p25 lbl1
+          p27 = Builder.labelHereScoped scope0 p26 lbl0
+          p28 = Builder.zeroReg p27 R10
+          p29 = Builder.labelHereScoped scope0 p28 lbl1
+          p30 = Builder.storeRipWord p29 (nativeExactDataSym nativeStackLimitLabel) (RegImmReg R10) Builder.isOk
+          p31 = Builder.loadPtrWord p30 R11 PRsi (NativeLayout.fiberHiField) Builder.isOk
+          p32 = Builder.storeRipWord p31 (nativeExactDataSym nativeStackTopLabel) (RegImmReg R11) Builder.isOk
+          p33 = Builder.storeRipWord p32 (nativeExactDataSym fiberCurLabel) (RegImmReg Rsi) Builder.isOk
+          p34 = Builder.restoreRspFromField p33 PRsi (NativeLayout.fiberSpField) Builder.isOk
+          p35 = Builder.popRegWord p34 R15 Builder.isOk
+          p36 = Builder.popRegWord p35 R14 Builder.isOk
+          p37 = Builder.popRegWord p36 R13 Builder.isOk
+          p38 = Builder.popRegWord p37 R12 Builder.isOk
+          p39 = Builder.popRegWord p38 Rbx Builder.isOk
+          p40 = Builder.popRegWord p39 Rbp Builder.isOk
+          p41 = Builder.ret p40
+        in p41)))
 
 -- | 所有 fiber 共用的入口。`r13` = id（切换时由 callee-saved 槽恢复），
 --   `r12` = 本 fiber 的 GC 测试对象（只在挂起栈上存活）。
@@ -6770,8 +6936,129 @@ fiberSwitchFn =
 fiberEntryFn : NativeFunc
 fiberEntryFn =
   rtRawFunc
-    "fiber_entry"
-    [(IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_loop"))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberCountLabel)))), (IOp (IBinReg AluAdd Rax (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberCountLabel)) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberPhaseLabel)))), (IOp (ICmp (OpReg Rax) (OpImm 1))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase1"))), (IOp (ICmp (OpReg Rax) (OpImm 2))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase2"))), (IOp (ICmp (OpReg Rax) (OpImm 3))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase3"))), (IOp (ICmp (OpReg Rax) (OpImm 4))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase4"))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase1"))), (IOp (IMov (OpReg Rcx) (OpReg R13))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (ILeaData R8 (nativeExactDataSym fiberStagesLabel))), (IOp (IBinReg AluAdd Rcx (OpReg R8))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (ITest Rax Rax)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (IMov (OpReg Rdi) (OpImm 16))), ICall (nativeRtSym "alloc_any"), (IOp (IMov (OpReg Rdx) (OpImm fiberMagicBase))), (IOp (IBinReg AluAdd Rdx (OpReg R13))), (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMov (OpReg R12) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpReg R13))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (ILeaData R8 (nativeExactDataSym fiberStagesLabel))), (IOp (IBinReg AluAdd Rcx (OpReg R8))), (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase2"))), (IOp (IMov (OpReg Rcx) (OpReg R13))), (IOp (IBinReg AluShl Rcx (OpImm 3))), (IOp (ILeaData R8 (nativeExactDataSym fiberStagesLabel))), (IOp (IBinReg AluAdd Rcx (OpReg R8))), (IOp (ICmpMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 2))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR12 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))), (IOp (IMov (OpReg Rdx) (OpImm fiberMagicBase))), (IOp (IBinReg AluAdd Rdx (OpReg R13))), (IOp (ICmp (OpReg Rax) (OpReg Rdx))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_fail"))), (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 3))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase3"))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberDoneLabel)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (IMov (OpReg Rdi) (OpReg R13))), (IOp (IBinReg AluImul Rdi (OpImm fiberSlotBytes))), (IOp (ILeaData R8 (nativeExactDataSym fiberTabLabel))), (IOp (IBinReg AluAdd Rdi (OpReg R8))), (IOp (ILeaData Rsi (nativeExactDataSym fiberMainLabel))), ICall (nativeRtSym "fiber_switch"), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberAccLabel)))), (IOp (IBinReg AluAdd Rax (OpRip (nativeExactDataSym fiberResultLabel)))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberAccLabel)) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberOpLabel)))), (IOp (IBinReg AluAdd Rax (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberOpLabel)) (RegImmReg Rax))), (IOp (ICmp (OpReg Rax) (OpImm (fiberPerfIters + 1)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_p3_done"))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase3"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_p3_done"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberDoneLabel)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase4"))), (IOp (ILeaData Rax (nativeExactDataSym fiberH2Label))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHandlersLabel)) (RegImmReg Rax))), (IOp (ILeaData Rdi (nativeExactDataSym fiberTabLabel))), (IOp (IMov (OpReg Rsi) (OpImm 2))), (IOp (IMov (OpReg Rdx) (OpImm 5))), ICall (nativeRtSym "fiber_perform"), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHaccLabel)) (RegImmReg Rax))), (IOp (ILeaData Rax (nativeExactDataSym fiberH1Label))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHandlersLabel)) (RegImmReg Rax))), (IOp (ILeaData Rdi (nativeExactDataSym fiberTabLabel))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpImm 7))), ICall (nativeRtSym "fiber_perform"), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberHaccLabel)))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHaccLabel)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHdoneLabel)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch"))), (IOp (IMov (OpReg Rdi) (OpReg R13))), (IOp (IBinReg AluImul Rdi (OpImm fiberSlotBytes))), (IOp (ILeaData R8 (nativeExactDataSym fiberTabLabel))), (IOp (IBinReg AluAdd Rdi (OpReg R8))), (IOp (ILeaData Rsi (nativeExactDataSym fiberMainLabel))), ICall (nativeRtSym "fiber_switch"), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_fail"))), (IOp (IMov (OpReg Rax) (OpImm 231))), (IOp (IMov (OpReg Rdi) (OpImm 1))), (IOp ISyscall)]
+    (Builder.rtFnName Builder.RtFiberEntry)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_loop")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase1")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase2")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase3")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_phase4")
+          lbl5 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_switch")
+          lbl6 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_fail")
+          lbl7 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfe_p3_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 R8 Builder.KInt
+          p5 = Builder.assumeReg p4 R12 Builder.KInt
+          p6 = Builder.assumeReg p5 R13 Builder.KInt
+          p7 = Builder.labelHereScoped scope0 p6 lbl0
+          p8 = Builder.loadRipWord p7 Rax (nativeExactDataSym fiberCountLabel)
+          p9 = Builder.aluRegImm p8 AluAdd Rax (1) Builder.isOk
+          p10 = Builder.storeRipWord p9 (nativeExactDataSym fiberCountLabel) (RegImmReg Rax) Builder.isOk
+          p11 = Builder.loadRipWord p10 Rax (nativeExactDataSym fiberPhaseLabel)
+          p12 = Builder.cmpRegImm p11 Rax (1) Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondE lbl1 Builder.isOk
+          p14 = Builder.cmpRegImm p13 Rax (2) Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondE lbl2 Builder.isOk
+          p16 = Builder.cmpRegImm p15 Rax (3) Builder.isOk
+          p17 = Builder.jccScoped scope0 p16 CondE lbl3 Builder.isOk
+          p18 = Builder.cmpRegImm p17 Rax (4) Builder.isOk
+          p19 = Builder.jccScoped scope0 p18 CondE lbl4 Builder.isOk
+          p20 = Builder.jumpScoped scope0 p19 lbl5
+          p21 = Builder.labelHereScoped scope0 p20 lbl1
+          p22 = Builder.movRegWord p21 Rcx R13 Builder.isOk
+          p23 = Builder.aluRegImm p22 AluShl Rcx (3) Builder.isOk
+          p24 = Builder.leaData p23 R8 (nativeExactDataSym fiberStagesLabel)
+          p25 = Builder.aluRegReg p24 AluAdd Rcx R8 Builder.isOk
+          p26 = Builder.loadPtrWord p25 Rax PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p27 = Builder.testRegs p26 Rax Rax Builder.isOk
+          p28 = Builder.jccScoped scope0 p27 CondNz lbl5 Builder.isOk
+          p29 = Builder.movImm p28 Rdi (16)
+          p30 = Builder.callSigned p29 Builder.RtAllocAny Builder.isOk
+          p31 = Builder.movImm p30 Rdx (fiberMagicBase)
+          p32 = Builder.aluRegReg p31 AluAdd Rdx R13 Builder.isOk
+          p33 = Builder.storePtrWord p32 PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p34 = Builder.movRegWord p33 R12 Rax Builder.isOk
+          p35 = Builder.movRegWord p34 Rcx R13 Builder.isOk
+          p36 = Builder.aluRegImm p35 AluShl Rcx (3) Builder.isOk
+          p37 = Builder.leaData p36 R8 (nativeExactDataSym fiberStagesLabel)
+          p38 = Builder.aluRegReg p37 AluAdd Rcx R8 Builder.isOk
+          p39 = Builder.storePtrWord p38 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 1) Builder.isOk
+          p40 = Builder.jumpScoped scope0 p39 lbl5
+          p41 = Builder.labelHereScoped scope0 p40 lbl2
+          p42 = Builder.movRegWord p41 Rcx R13 Builder.isOk
+          p43 = Builder.aluRegImm p42 AluShl Rcx (3) Builder.isOk
+          p44 = Builder.leaData p43 R8 (nativeExactDataSym fiberStagesLabel)
+          p45 = Builder.aluRegReg p44 AluAdd Rcx R8 Builder.isOk
+          p46 = Builder.cmpPtrFieldImm p45 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (2) Builder.isOk
+          p47 = Builder.jccScoped scope0 p46 CondNe lbl5 Builder.isOk
+          p48 = Builder.loadPtrWord p47 Rax PR12 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p49 = Builder.movImm p48 Rdx (fiberMagicBase)
+          p50 = Builder.aluRegReg p49 AluAdd Rdx R13 Builder.isOk
+          p51 = Builder.cmpRegs p50 Rax Rdx Builder.isOk
+          p52 = Builder.jccScoped scope0 p51 CondNe lbl6 Builder.isOk
+          p53 = Builder.storePtrWord p52 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 3) Builder.isOk
+          p54 = Builder.jumpScoped scope0 p53 lbl5
+          p55 = Builder.labelHereScoped scope0 p54 lbl3
+          p56 = Builder.loadRipWord p55 Rax (nativeExactDataSym fiberDoneLabel)
+          p57 = Builder.testRegs p56 Rax Rax Builder.isOk
+          p58 = Builder.jccScoped scope0 p57 CondNz lbl5 Builder.isOk
+          p59 = Builder.movRegWord p58 Rdi R13 Builder.isOk
+          p60 = Builder.aluRegImm p59 AluImul Rdi (fiberSlotBytes) Builder.isOk
+          p61 = Builder.leaData p60 R8 (nativeExactDataSym fiberTabLabel)
+          p62 = Builder.aluRegReg p61 AluAdd Rdi R8 Builder.isOk
+          p63 = Builder.leaData p62 Rsi (nativeExactDataSym fiberMainLabel)
+          p64 = Builder.callSigned p63 Builder.RtFiberSwitch Builder.isOk
+          p65 = Builder.loadRipWord p64 Rax (nativeExactDataSym fiberAccLabel)
+          p66 = Builder.aluRegRip p65 AluAdd Rax (nativeExactDataSym fiberResultLabel) Builder.isOk
+          p67 = Builder.storeRipWord p66 (nativeExactDataSym fiberAccLabel) (RegImmReg Rax) Builder.isOk
+          p68 = Builder.loadRipWord p67 Rax (nativeExactDataSym fiberOpLabel)
+          p69 = Builder.aluRegImm p68 AluAdd Rax (1) Builder.isOk
+          p70 = Builder.storeRipWord p69 (nativeExactDataSym fiberOpLabel) (RegImmReg Rax) Builder.isOk
+          p71 = Builder.cmpRegImm p70 Rax (fiberPerfIters + 1) Builder.isOk
+          p72 = Builder.jccScoped scope0 p71 CondGe lbl7 Builder.isOk
+          p73 = Builder.jumpScoped scope0 p72 lbl3
+          p74 = Builder.labelHereScoped scope0 p73 lbl7
+          p75 = Builder.movImm p74 Rax (1)
+          p76 = Builder.storeRipWord p75 (nativeExactDataSym fiberDoneLabel) (RegImmReg Rax) Builder.isOk
+          p77 = Builder.jumpScoped scope0 p76 lbl5
+          p78 = Builder.labelHereScoped scope0 p77 lbl4
+          p79 = Builder.leaData p78 Rax (nativeExactDataSym fiberH2Label)
+          p80 = Builder.storeRipWord p79 (nativeExactDataSym fiberHandlersLabel) (RegImmReg Rax) Builder.isOk
+          p81 = Builder.leaData p80 Rdi (nativeExactDataSym fiberTabLabel)
+          p82 = Builder.movImm p81 Rsi (2)
+          p83 = Builder.movImm p82 Rdx (5)
+          p84 = Builder.callSigned p83 Builder.RtFiberPerform Builder.isOk
+          p85 = Builder.storeRipWord p84 (nativeExactDataSym fiberHaccLabel) (RegImmReg Rax) Builder.isOk
+          p86 = Builder.leaData p85 Rax (nativeExactDataSym fiberH1Label)
+          p87 = Builder.storeRipWord p86 (nativeExactDataSym fiberHandlersLabel) (RegImmReg Rax) Builder.isOk
+          p88 = Builder.leaData p87 Rdi (nativeExactDataSym fiberTabLabel)
+          p89 = Builder.movImm p88 Rsi (1)
+          p90 = Builder.movImm p89 Rdx (7)
+          p91 = Builder.callSigned p90 Builder.RtFiberPerform Builder.isOk
+          p92 = Builder.loadRipWord p91 Rcx (nativeExactDataSym fiberHaccLabel)
+          p93 = Builder.aluRegReg p92 AluAdd Rcx Rax Builder.isOk
+          p94 = Builder.storeRipWord p93 (nativeExactDataSym fiberHaccLabel) (RegImmReg Rcx) Builder.isOk
+          p95 = Builder.movImm p94 Rax (1)
+          p96 = Builder.storeRipWord p95 (nativeExactDataSym fiberHdoneLabel) (RegImmReg Rax) Builder.isOk
+          p97 = Builder.jumpScoped scope0 p96 lbl5
+          p98 = Builder.labelHereScoped scope0 p97 lbl5
+          p99 = Builder.movRegWord p98 Rdi R13 Builder.isOk
+          p100 = Builder.aluRegImm p99 AluImul Rdi (fiberSlotBytes) Builder.isOk
+          p101 = Builder.leaData p100 R8 (nativeExactDataSym fiberTabLabel)
+          p102 = Builder.aluRegReg p101 AluAdd Rdi R8 Builder.isOk
+          p103 = Builder.leaData p102 Rsi (nativeExactDataSym fiberMainLabel)
+          p104 = Builder.callSigned p103 Builder.RtFiberSwitch Builder.isOk
+          p105 = Builder.jumpScoped scope0 p104 lbl0
+          p106 = Builder.labelHereScoped scope0 p105 lbl6
+          p107 = Builder.movImm p106 Rax (231)
+          p108 = Builder.movImm p107 Rdi (1)
+          p109 = Builder.syscall p108
+        in p109)))
 
 -- | 当前 fiber 的 handler 链头。
 fiberHandlersLabel : String
@@ -6937,17 +7224,75 @@ dAllocLabel = "rt_d_alloc"
 fiberPerformFn : NativeFunc
 fiberPerformFn =
   rtFunc
-    "fiber_perform"
+    (Builder.rtFnName Builder.RtFiberPerform)
     32
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberHandlersLabel)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_find"))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_none"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (ICmpMem (OpMem (PtrRef PRax NativeLayout.handlerKeyField)) (RegImmReg Rcx))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_found"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.handlerPrevField)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_find"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_found"))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHopFrameLabel)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHopKeyLabel)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMovMem (OpRip (nativeExactDataSym fiberHopValLabel)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ILeaData Rsi (nativeExactDataSym fiberMainLabel))), ICall (nativeRtSym "fiber_switch"), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberHresumeLabel)))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_none"))), (IOp (ILeaData Rdi (nativeDataSym "site_fperform_none"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_find")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_none")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lfp_found")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.storeSlotWord p4 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p6 = Builder.storeSlotWord p5 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p7 = Builder.storeSlotWord p6 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rdx) Builder.isOk
+          p8 = Builder.loadRipWord p7 Rax (nativeExactDataSym fiberHandlersLabel)
+          p9 = Builder.labelHereScoped scope0 p8 lbl0
+          p10 = Builder.testRegs p9 Rax Rax Builder.isOk
+          p11 = Builder.jccScoped scope0 p10 CondZ lbl1 Builder.isOk
+          p12 = Builder.loadSlotWord p11 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p13 = Builder.cmpPtrFieldReg p12 PRax (NativeLayout.handlerKeyField) Rcx Builder.isOk
+          p14 = Builder.jccScoped scope0 p13 CondE lbl2 Builder.isOk
+          p15 = Builder.loadPtrWord p14 Rax PRax (NativeLayout.handlerPrevField) Builder.isOk
+          p16 = Builder.jumpScoped scope0 p15 lbl0
+          p17 = Builder.labelHereScoped scope0 p16 lbl2
+          p18 = Builder.storeRipWord p17 (nativeExactDataSym fiberHopFrameLabel) (RegImmReg Rax) Builder.isOk
+          p19 = Builder.loadSlotWord p18 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p20 = Builder.storeRipWord p19 (nativeExactDataSym fiberHopKeyLabel) (RegImmReg Rcx) Builder.isOk
+          p21 = Builder.loadSlotWord p20 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p22 = Builder.storeRipWord p21 (nativeExactDataSym fiberHopValLabel) (RegImmReg Rcx) Builder.isOk
+          p23 = Builder.loadSlotWord p22 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p24 = Builder.leaData p23 Rsi (nativeExactDataSym fiberMainLabel)
+          p25 = Builder.callSigned p24 Builder.RtFiberSwitch Builder.isOk
+          p26 = Builder.loadRipWord p25 Rax (nativeExactDataSym fiberHresumeLabel)
+          p27 = Builder.retJoin scope0 p26 lbl1
+          p28 = Builder.leaData p27 Rdi (nativeDataSym "site_fperform_none")
+          p29 = Builder.callNoReturn p28 Builder.RtTrapImpossibleAt Builder.isOk
+        in p29)))
 
 -- | 自检用内层 handler：`op * 2`。
 opDoubleFn : NativeFunc
-opDoubleFn = rtFunc "op_double" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBinReg AluAdd Rax (OpReg Rdi)))]
+opDoubleFn =
+  rtFunc
+    (Builder.rtFnName Builder.RtOpDouble)
+    0
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rdi Builder.KInt
+          p2 = Builder.movRegWord p1 Rax Rdi Builder.isOk
+          p3 = Builder.aluRegReg p2 AluAdd Rax Rdi Builder.isOk
+        in p3)))
 
 -- | 自检用外层 handler：`op + 100`。
 opAdd100Fn : NativeFunc
-opAdd100Fn = rtFunc "op_add100" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBinReg AluAdd Rax (OpImm 100)))]
+opAdd100Fn =
+  rtFunc
+    (Builder.rtFnName Builder.RtOpAdd100)
+    0
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rdi Builder.KInt
+          p2 = Builder.movRegWord p1 Rax Rdi Builder.isOk
+          p3 = Builder.aluRegImm p2 AluAdd Rax (100) Builder.isOk
+        in p3)))
 
 -- ---------------------------------------------------------------
 -- 堆 handler 帧（native direct 效应的运行时骨架）
@@ -6965,154 +7310,294 @@ opAdd100Fn = rtFunc "op_add100" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (I
 fiberSwitchTailFn : NativeFunc
 fiberSwitchTailFn =
   rtRawFunc
-    "fiber_switch_tail"
-    (append
-      [
-        (IOp (IMovMem (OpMem (PtrRef PRdi NativeLayout.fiberStateField)) (RegImmImm fiberStateSuspended))),
-        (IOp (IMovMem (OpMem (PtrRef PRsi NativeLayout.fiberStateField)) (RegImmImm fiberStateRunning)))
-      ]
-      (append
-        (stackSwitchContextInstrs "swt" PRsi)
-        [
-          (IOp (IMovMem (OpRip (nativeExactDataSym fiberCurLabel)) (RegImmReg Rsi))),
-          (IOp (IMov (OpReg Rsp) (OpMem (PtrRef PRsi NativeLayout.fiberSpField)))),
-          (IOp (IPop R15)),
-          (IOp (IPop R14)),
-          (IOp (IPop R13)),
-          (IOp (IPop R12)),
-          (IOp (IPop Rbx)),
-          (IOp (IPop Rbp)),
-          (IOp IRet)
-        ]
-      )
-    )
+    (Builder.rtFnName Builder.RtFiberSwitchTail)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_swt_zero")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_swt_set")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.assumeReg p1 Rdi Builder.KInt
+          p3 = Builder.assumeReg p2 R10 Builder.KInt
+          p4 = Builder.assumeReg p3 R11 Builder.KInt
+          p5 = Builder.storePtrWord p4 PRdi (NativeLayout.fiberStateField) (RegImmImm fiberStateSuspended) Builder.isOk
+          p6 = Builder.storePtrWord p5 PRsi (NativeLayout.fiberStateField) (RegImmImm fiberStateRunning) Builder.isOk
+          p7 = Builder.loadPtrWord p6 Rax PRsi (NativeLayout.fiberMapBaseField) Builder.isOk
+          p8 = Builder.testRegs p7 Rax Rax Builder.isOk
+          p9 = Builder.jccScoped scope0 p8 CondZ lbl0 Builder.isOk
+          p10 = Builder.loadPtrWord p9 R10 PRsi (NativeLayout.fiberLoField) Builder.isOk
+          p11 = Builder.aluRegImm p10 AluAdd R10 (nativeStackMarginBytes) Builder.isOk
+          p12 = Builder.jumpScoped scope0 p11 lbl1
+          p13 = Builder.labelHereScoped scope0 p12 lbl0
+          p14 = Builder.zeroReg p13 R10
+          p15 = Builder.labelHereScoped scope0 p14 lbl1
+          p16 = Builder.storeRipWord p15 (nativeExactDataSym nativeStackLimitLabel) (RegImmReg R10) Builder.isOk
+          p17 = Builder.loadPtrWord p16 R11 PRsi (NativeLayout.fiberHiField) Builder.isOk
+          p18 = Builder.storeRipWord p17 (nativeExactDataSym nativeStackTopLabel) (RegImmReg R11) Builder.isOk
+          p19 = Builder.storeRipWord p18 (nativeExactDataSym fiberCurLabel) (RegImmReg Rsi) Builder.isOk
+          p20 = Builder.restoreRspFromField p19 PRsi (NativeLayout.fiberSpField) Builder.isOk
+          p21 = Builder.popRegWord p20 R15 Builder.isOk
+          p22 = Builder.popRegWord p21 R14 Builder.isOk
+          p23 = Builder.popRegWord p22 R13 Builder.isOk
+          p24 = Builder.popRegWord p23 R12 Builder.isOk
+          p25 = Builder.popRegWord p24 Rbx Builder.isOk
+          p26 = Builder.popRegWord p25 Rbp Builder.isOk
+          p27 = Builder.ret p26
+        in p27)))
 
 -- | 把帧里的 handler loop 快照写回 `loopSp`，切回 handler。调用前 `from` 的
 --   上下文/状态已保存（`switch_to_handler` 或子 fiber 正常结束）。
 restoreHandlerLoopFn : NativeFunc
 restoreHandlerLoopFn =
   rtRawFunc
-    "restore_handler_loop"
-    (append
-      [
-        (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi NativeLayout.handlerLoopSpField)))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 0)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 1)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 2)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 3)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 24))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 4)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 32))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)))))),
-        (IOp (IMovMem (OpMem (PtrRef PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 48))) (RegImmReg Rdx))),
-        (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi NativeLayout.handlerHandlerFiberField)))),
-        (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberSpField)) (RegImmReg Rcx))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.handlerLoopShadowField)))),
-        (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberShadowTopField)) (RegImmReg Rax))),
-        (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdx NativeLayout.fiberRegionTopField)))),
-        (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi NativeLayout.handlerLoopRegionField)))),
-        -- 快路径：快照与当前 region 栈顶相同（无 region / 未变化）时无需差量记账。
-        (IOp (ICmp (OpReg R8) (OpReg R11))),
-        (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_set_region"))),
-        (IOp (IMov (OpReg Rax) (OpReg R11))),
-        (IOp (ITest Rax Rax)),
-        (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_have_new"))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.fiberRegionBaseField)))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_have_new"))),
-        (IOp (ICmp (OpReg R8) (OpReg Rax))),
-        (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_set_region"))),
-        (IOp (IBinReg AluSub R8 (OpReg Rax))),
-        (IOp (IMov (OpReg R9) (OpRip (nativeExactDataSym regionFreedLabel)))),
-        (IOp (IBinReg AluAdd R9 (OpReg R8))),
-        (IOp (IMovMem (OpRip (nativeExactDataSym regionFreedLabel)) (RegImmReg R9))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_set_region"))),
-        (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberRegionTopField)) (RegImmReg R11))),
-        (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberStateField)) (RegImmImm fiberStateRunning))),
-        (IOp (IMovMem (OpRip (nativeExactDataSym fiberCurLabel)) (RegImmReg Rdx)))
-      ]
-      (append
-        (stackSwitchContextInstrs "rhl" PRdx)
-        [
-          (IOp (IMov (OpReg Rsp) (OpReg Rcx))),
-          (IOp (IPop R15)),
-          (IOp (IPop R14)),
-          (IOp (IPop R13)),
-          (IOp (IPop R12)),
-          (IOp (IPop Rbx)),
-          (IOp (IPop Rbp)),
-          (IOp IRet)
-        ]
-      )
-    )
+    (Builder.rtFnName Builder.RtRestoreHandlerLoop)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_have_new")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrhl_set_region")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_rhl_zero")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sctx_rhl_set")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 R8 Builder.KInt
+          p5 = Builder.assumeReg p4 R9 Builder.KInt
+          p6 = Builder.assumeReg p5 R10 Builder.KInt
+          p7 = Builder.assumeReg p6 R11 Builder.KInt
+          p8 = Builder.loadPtrWord p7 Rcx PRdi (NativeLayout.handlerLoopSpField) Builder.isOk
+          p9 = Builder.loadPtrWord p8 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) Builder.isOk
+          p10 = Builder.storePtrWord p9 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p11 = Builder.loadPtrWord p10 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) Builder.isOk
+          p12 = Builder.storePtrWord p11 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8) (RegImmReg Rdx) Builder.isOk
+          p13 = Builder.loadPtrWord p12 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) Builder.isOk
+          p14 = Builder.storePtrWord p13 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) (RegImmReg Rdx) Builder.isOk
+          p15 = Builder.loadPtrWord p14 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) Builder.isOk
+          p16 = Builder.storePtrWord p15 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 24) (RegImmReg Rdx) Builder.isOk
+          p17 = Builder.loadPtrWord p16 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) Builder.isOk
+          p18 = Builder.storePtrWord p17 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 32) (RegImmReg Rdx) Builder.isOk
+          p19 = Builder.loadPtrWord p18 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) Builder.isOk
+          p20 = Builder.storePtrWord p19 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 40) (RegImmReg Rdx) Builder.isOk
+          p21 = Builder.loadPtrWord p20 Rdx PRdi (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) Builder.isOk
+          p22 = Builder.storePtrWord p21 PRcx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 48) (RegImmReg Rdx) Builder.isOk
+          p23 = Builder.loadPtrWord p22 Rdx PRdi (NativeLayout.handlerHandlerFiberField) Builder.isOk
+          p24 = Builder.storePtrWord p23 PRdx (NativeLayout.fiberSpField) (RegImmReg Rcx) Builder.isOk
+          p25 = Builder.loadPtrWord p24 Rax PRdi (NativeLayout.handlerLoopShadowField) Builder.isOk
+          p26 = Builder.storePtrWord p25 PRdx (NativeLayout.fiberShadowTopField) (RegImmReg Rax) Builder.isOk
+          p27 = Builder.loadPtrWord p26 R8 PRdx (NativeLayout.fiberRegionTopField) Builder.isOk
+          p28 = Builder.loadPtrWord p27 R11 PRdi (NativeLayout.handlerLoopRegionField) Builder.isOk
+          p28a = Builder.cmpRegs p28 R8 R11 Builder.isOk
+          p28b = Builder.jccScoped scope0 p28a CondE lbl1 Builder.isOk
+          p29 = Builder.movRegWord p28b Rax R11 Builder.isOk
+          p30 = Builder.testRegs p29 Rax Rax Builder.isOk
+          p31 = Builder.jccScoped scope0 p30 CondNz lbl0 Builder.isOk
+          p32 = Builder.loadPtrWord p31 Rax PRdx (NativeLayout.fiberRegionBaseField) Builder.isOk
+          p33 = Builder.labelHereScoped scope0 p32 lbl0
+          p34 = Builder.cmpRegs p33 R8 Rax Builder.isOk
+          p35 = Builder.jccScoped scope0 p34 CondBe lbl1 Builder.isOk
+          p36 = Builder.aluRegReg p35 AluSub R8 Rax Builder.isOk
+          p37 = Builder.loadRipWord p36 R9 (nativeExactDataSym regionFreedLabel)
+          p38 = Builder.aluRegReg p37 AluAdd R9 R8 Builder.isOk
+          p39 = Builder.storeRipWord p38 (nativeExactDataSym regionFreedLabel) (RegImmReg R9) Builder.isOk
+          p40 = Builder.labelHereScoped scope0 p39 lbl1
+          p41 = Builder.storePtrWord p40 PRdx (NativeLayout.fiberRegionTopField) (RegImmReg R11) Builder.isOk
+          p42 = Builder.storePtrWord p41 PRdx (NativeLayout.fiberStateField) (RegImmImm fiberStateRunning) Builder.isOk
+          p43 = Builder.storeRipWord p42 (nativeExactDataSym fiberCurLabel) (RegImmReg Rdx) Builder.isOk
+          p44 = Builder.loadPtrWord p43 Rax PRdx (NativeLayout.fiberMapBaseField) Builder.isOk
+          p45 = Builder.testRegs p44 Rax Rax Builder.isOk
+          p46 = Builder.jccScoped scope0 p45 CondZ lbl2 Builder.isOk
+          p47 = Builder.loadPtrWord p46 R10 PRdx (NativeLayout.fiberLoField) Builder.isOk
+          p48 = Builder.aluRegImm p47 AluAdd R10 (nativeStackMarginBytes) Builder.isOk
+          p49 = Builder.jumpScoped scope0 p48 lbl3
+          p50 = Builder.labelHereScoped scope0 p49 lbl2
+          p51 = Builder.zeroReg p50 R10
+          p52 = Builder.labelHereScoped scope0 p51 lbl3
+          p53 = Builder.storeRipWord p52 (nativeExactDataSym nativeStackLimitLabel) (RegImmReg R10) Builder.isOk
+          p54 = Builder.loadPtrWord p53 R11 PRdx (NativeLayout.fiberHiField) Builder.isOk
+          p55 = Builder.storeRipWord p54 (nativeExactDataSym nativeStackTopLabel) (RegImmReg R11) Builder.isOk
+          p56 = Builder.restoreRspFromReg p55 Rcx Builder.isOk
+          p57 = Builder.popRegWord p56 R15 Builder.isOk
+          p58 = Builder.popRegWord p57 R14 Builder.isOk
+          p59 = Builder.popRegWord p58 R13 Builder.isOk
+          p60 = Builder.popRegWord p59 R12 Builder.isOk
+          p61 = Builder.popRegWord p60 Rbx Builder.isOk
+          p62 = Builder.popRegWord p61 Rbp Builder.isOk
+          p63 = Builder.ret p62
+        in p63)))
 
 -- | `switch_to_handler(rdi = 帧)`：保存当前 fiber 的上下文，恢复帧里记录的 handler
 --   loop 快照并切回去（丢弃当前 fiber 里 perform 的调用帧；续延在保存的 sp 里）。
 switchToHandlerFn : NativeFunc
 switchToHandlerFn =
   rtRawFunc
-    "switch_to_handler"
-    [(IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IPush Rbp)), (IOp (IPush Rbx)), (IOp (IPush R12)), (IOp (IPush R13)), (IOp (IPush R14)), (IOp (IPush R15)), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberSpField)) (RegImmReg Rsp))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberStateField)) (RegImmImm fiberStateSuspended))), (IOp (IJmpFn (nativeRtSym "restore_handler_loop")))]
+    (Builder.rtFnName Builder.RtSwitchToHandler)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rdi Builder.KInt
+          p2 = Builder.assumeReg p1 Rbp Builder.KInt
+          p3 = Builder.assumeReg p2 Rsp Builder.KInt
+          p4 = Builder.assumeReg p3 Rbx Builder.KInt
+          p5 = Builder.assumeReg p4 R12 Builder.KInt
+          p6 = Builder.assumeReg p5 R13 Builder.KInt
+          p7 = Builder.assumeReg p6 R14 Builder.KInt
+          p8 = Builder.assumeReg p7 R15 Builder.KInt
+          p9 = Builder.loadRipWord p8 Rax (nativeExactDataSym fiberCurLabel)
+          p10 = Builder.pushRegWord p9 Rbp Builder.isOk
+          p11 = Builder.pushRegWord p10 Rbx Builder.isOk
+          p12 = Builder.pushRegWord p11 R12 Builder.isOk
+          p13 = Builder.pushRegWord p12 R13 Builder.isOk
+          p14 = Builder.pushRegWord p13 R14 Builder.isOk
+          p15 = Builder.pushRegWord p14 R15 Builder.isOk
+          p16 = Builder.storePtrWord p15 PRax (NativeLayout.fiberSpField) (RegImmReg Rsp) Builder.isOk
+          p17 = Builder.storePtrWord p16 PRax (NativeLayout.fiberStateField) (RegImmImm fiberStateSuspended) Builder.isOk
+          p18 = Builder.tailJumpSigned p17 Builder.RtRestoreHandlerLoop Builder.isOk
+        in p18)))
 
 -- | `d_child_entry`：子 fiber 入口，`r13` = 帧。运行 comp(unit)，把结果/状态写回帧，
 --   再尾切换回安装帧的 fiber。
 dChildEntryFn : NativeFunc
--- 入口在 fiber 栈顶：`rt_apply` 会把实参数组按 5 个寄存器槽读（超过实际 arity
--- 的槽是调用约定的一部分），所以这里至少留 64 字节，避免越过栈映射顶端。
 dChildEntryFn =
   rtRawFunc
-    "d_child_entry"
-    [(IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))) (RegImmReg R13))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRcx NativeLayout.handlerCompClosureField)))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.handlerResultField)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (Builder.rtFnSym Builder.RtWriteBarrier), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.handlerStatusField)) (RegImmImm handlerStatusDone))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16))))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.handlerResumeDepthField)))), (IOp (ITest Rdx Rdx)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_plain"))), (IOp (ICmpMem (OpMem (PtrRef PRcx NativeLayout.handlerLoopSpField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_snapshot"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_plain"))), (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRcx NativeLayout.handlerHandlerFiberField)))), ICall (nativeRtSym "fiber_switch_tail"), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_snapshot"))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberStateField)) (RegImmImm fiberStateSuspended))), ICall (nativeRtSym "restore_handler_loop")]
+    (Builder.rtFnName Builder.RtDChildEntry)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_plain")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldc_snapshot")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsp Builder.KInt
+          p4 = Builder.assumeReg p3 R13 Builder.KInt
+          p5 = Builder.subRsp p4 4 Builder.isOk
+          p6 = Builder.storePtrWord p5 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) (RegImmReg R13) Builder.isOk
+          p7 = Builder.loadPtrWord p6 Rcx PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) Builder.isOk
+          p8 = Builder.storePtrWord p7 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p9 = Builder.loadPtrWord p8 Rdi PRcx (NativeLayout.handlerCompClosureField) Builder.isOk
+          p10 = Builder.movImm p9 Rsi (1)
+          p11 = Builder.movRegWord p10 Rdx Rsp Builder.isOk
+          p12 = Builder.callSigned p11 Builder.RtApply Builder.isOk
+          p13 = Builder.loadPtrWord p12 Rcx PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) Builder.isOk
+          p14 = Builder.storePtrWord p13 PRcx (NativeLayout.handlerResultField) (RegImmReg Rax) Builder.isOk
+          p15 = Builder.movRegWord p14 Rdi Rcx Builder.isOk
+          p16 = Builder.callSigned p15 Builder.RtWriteBarrier Builder.isOk
+          p17 = Builder.loadPtrWord p16 Rcx PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) Builder.isOk
+          p18 = Builder.storePtrWord p17 PRcx (NativeLayout.handlerStatusField) (RegImmImm handlerStatusDone) Builder.isOk
+          p19 = Builder.loadPtrWord p18 Rcx PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 16) Builder.isOk
+          p20 = Builder.loadPtrWord p19 Rdx PRcx (NativeLayout.handlerResumeDepthField) Builder.isOk
+          p21 = Builder.testRegs p20 Rdx Rdx Builder.isOk
+          p22 = Builder.jccScoped scope0 p21 CondNz lbl0 Builder.isOk
+          p23 = Builder.cmpPtrFieldImm p22 PRcx (NativeLayout.handlerLoopSpField) (0) Builder.isOk
+          p24 = Builder.jccScoped scope0 p23 CondNe lbl1 Builder.isOk
+          p25 = Builder.labelHereScoped scope0 p24 lbl0
+          p26 = Builder.loadRipWord p25 Rdi (nativeExactDataSym fiberCurLabel)
+          p27 = Builder.loadPtrWord p26 Rsi PRcx (NativeLayout.handlerHandlerFiberField) Builder.isOk
+          p28 = Builder.callNoReturnJoin scope0 p27 Builder.RtFiberSwitchTail lbl1 Builder.isOk
+          p29 = Builder.movRegWord p28 Rdi Rcx Builder.isOk
+          p30 = Builder.loadRipWord p29 Rax (nativeExactDataSym fiberCurLabel)
+          p31 = Builder.storePtrWord p30 PRax (NativeLayout.fiberStateField) (RegImmImm fiberStateSuspended) Builder.isOk
+          p32 = Builder.callNoReturn p31 Builder.RtRestoreHandlerLoop Builder.isOk
+        in p32)))
 
 -- | `cleanups_unwind(rdi = fiber)`：在 handler fiber 上从栈顶执行该 fiber 的 cleanup
 --   thunk，直到空；节点 `[closure][next]`。调用前帧已弹出，cleanup 里的效应走外层。
 cleanupsUnwindFn : NativeFunc
 cleanupsUnwindFn =
   rtFunc
-    "cleanups_unwind"
+    (Builder.rtFnName Builder.RtCleanupsUnwind)
     64
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_loop"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_done"))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx (NativeLayout.wordArrayFieldNat (natFromInt 0)))))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx (NativeLayout.wordArrayFieldNat (natFromInt 1)))))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)) (RegImmReg Rdx))), (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym dropCleanupCountLabel)))), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IMovMem (OpRip (nativeExactDataSym dropCleanupCountLabel)) (RegImmReg R8))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)) (RegImmReg Rcx))), (IOp (IBinReg AluXor Rax (OpReg Rax)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_loop")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 Rsp Builder.KInt
+          p5 = Builder.assumeReg p4 R8 Builder.KInt
+          p6 = Builder.storeSlotWord p5 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p7 = Builder.labelHereScoped scope0 p6 lbl0
+          p8 = Builder.loadSlotWord p7 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p9 = Builder.loadPtrWord p8 Rcx PRax (NativeLayout.fiberCleanupsField) Builder.isOk
+          p10 = Builder.testRegs p9 Rcx Rcx Builder.isOk
+          p11 = Builder.jccScoped scope0 p10 CondZ lbl1 Builder.isOk
+          p12 = Builder.storeSlotWord p11 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rcx) Builder.isOk
+          p13 = Builder.loadPtrWord p12 Rdx PRcx (NativeLayout.wordArrayFieldNat (natFromInt 0)) Builder.isOk
+          p14 = Builder.storeSlotWord p13 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rdx) Builder.isOk
+          p15 = Builder.loadPtrWord p14 Rdx PRcx (NativeLayout.wordArrayFieldNat (natFromInt 1)) Builder.isOk
+          p16 = Builder.storeSlotWord p15 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg Rdx) Builder.isOk
+          p17 = Builder.storePtrWord p16 PRax (NativeLayout.fiberCleanupsField) (RegImmReg Rdx) Builder.isOk
+          p18 = Builder.loadRipWord p17 R8 (nativeExactDataSym dropCleanupCountLabel)
+          p19 = Builder.aluRegImm p18 AluAdd R8 (1) Builder.isOk
+          p20 = Builder.storeRipWord p19 (nativeExactDataSym dropCleanupCountLabel) (RegImmReg R8) Builder.isOk
+          p21 = Builder.subRsp p20 4 Builder.isOk
+          p22 = Builder.storePtrWord p21 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p23 = Builder.loadSlotWord p22 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p24 = Builder.movImm p23 Rsi (1)
+          p25 = Builder.movRegWord p24 Rdx Rsp Builder.isOk
+          p26 = Builder.callSigned p25 Builder.RtApply Builder.isOk
+          p27 = Builder.addRsp p26 4 Builder.isOk
+          p28 = Builder.jumpScoped scope0 p27 lbl0
+          p29 = Builder.labelHereScoped scope0 p28 lbl1
+          p30 = Builder.loadSlotWord p29 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p31 = Builder.zeroReg p30 Rcx
+          p32 = Builder.storePtrWord p31 PRax (NativeLayout.fiberCleanupsField) (RegImmReg Rcx) Builder.isOk
+          p33 = Builder.zeroReg p32 Rax
+        in p33)))
 
 -- | `cleanups_unwind_to(rdi = fiber, rsi = base)`：只回退到安装 inline handler 时
 --   记录的 cleanup 边界；正常路径压入的外层 cleanup 保持不变。节点 `[closure][next]`。
 cleanupsUnwindToFn : NativeFunc
 cleanupsUnwindToFn =
   rtFunc
-    "cleanups_unwind_to"
+    (Builder.rtFnName Builder.RtCleanupsUnwindTo)
     64
-    [
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_loop"))),
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_done"))),
-      (IOp (ICmp (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_done"))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx (NativeLayout.wordArrayFieldNat (natFromInt 0)))))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx (NativeLayout.wordArrayFieldNat (natFromInt 1)))))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberCleanupsField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym dropCleanupCountLabel)))),
-      (IOp (IBinReg AluAdd R8 (OpImm 1))),
-      (IOp (IMovMem (OpRip (nativeExactDataSym dropCleanupCountLabel)) (RegImmReg R8))),
-      (IOp (IBinReg AluSub Rsp (OpImm 64))),
-      (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))),
-      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (IMov (OpReg Rsi) (OpImm 1))),
-      (IOp (IMov (OpReg Rdx) (OpReg Rsp))),
-      ICall (nativeRtSym "apply"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 64))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_loop"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_done"))),
-      (IOp (IBinReg AluXor Rax (OpReg Rax)))
-    ]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_loop")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lcu2_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 Rsp Builder.KInt
+          p6 = Builder.assumeReg p5 R8 Builder.KInt
+          p7 = Builder.storeSlotWord p6 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p8 = Builder.storeSlotWord p7 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p9 = Builder.labelHereScoped scope0 p8 lbl0
+          p10 = Builder.loadSlotWord p9 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p11 = Builder.loadPtrWord p10 Rcx PRax (NativeLayout.fiberCleanupsField) Builder.isOk
+          p12 = Builder.testRegs p11 Rcx Rcx Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondZ lbl1 Builder.isOk
+          p14 = Builder.cmpRegSlot p13 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondE lbl1 Builder.isOk
+          p16 = Builder.storeSlotWord p15 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rcx) Builder.isOk
+          p17 = Builder.loadPtrWord p16 Rdx PRcx (NativeLayout.wordArrayFieldNat (natFromInt 0)) Builder.isOk
+          p18 = Builder.storeSlotWord p17 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg Rdx) Builder.isOk
+          p19 = Builder.loadPtrWord p18 Rdx PRcx (NativeLayout.wordArrayFieldNat (natFromInt 1)) Builder.isOk
+          p20 = Builder.storePtrWord p19 PRax (NativeLayout.fiberCleanupsField) (RegImmReg Rdx) Builder.isOk
+          p21 = Builder.loadRipWord p20 R8 (nativeExactDataSym dropCleanupCountLabel)
+          p22 = Builder.aluRegImm p21 AluAdd R8 (1) Builder.isOk
+          p23 = Builder.storeRipWord p22 (nativeExactDataSym dropCleanupCountLabel) (RegImmReg R8) Builder.isOk
+          p24 = Builder.subRsp p23 4 Builder.isOk
+          p25 = Builder.storePtrWord p24 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p26 = Builder.loadSlotWord p25 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p27 = Builder.movImm p26 Rsi (1)
+          p28 = Builder.movRegWord p27 Rdx Rsp Builder.isOk
+          p29 = Builder.callSigned p28 Builder.RtApply Builder.isOk
+          p30 = Builder.addRsp p29 4 Builder.isOk
+          p31 = Builder.jumpScoped scope0 p30 lbl0
+          p32 = Builder.labelHereScoped scope0 p31 lbl1
+          p33 = Builder.zeroReg p32 Rax
+        in p33)))
 
 -- | `d_handle_impl`：普通 / answer-row handler 共用的实现；第 6 个实参 `r9` 是
 --   answerMode（1 = 最后把 answer 动作求值成普通值）。apply opH 之前打上 busy 位，
@@ -7120,19 +7605,229 @@ cleanupsUnwindToFn =
 dHandleImplFn : NativeFunc
 dHandleImplFn =
   rtFunc
-    "d_handle_impl"
+    (Builder.rtFnName Builder.RtDHandleImpl)
     128
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 9)) (RegImmReg R9))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm handlerFrameBytes))), ICall (nativeRtSym "alloc_any"), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKeyField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerRetField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOpHField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerPrevField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCompClosureField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerHandlerFiberField)) (RegImmReg Rcx))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCompField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOpValField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeValField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResultField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerStatusField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerPerfFiberField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeDepthField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCleanupBaseField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOwnedScopeBaseField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopSpField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopShadowField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopRegionField)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm fiberStackBytes))), (IOp (ILeaCode Rsi (nativeRtSym "d_child_entry"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), ICall (nativeRtSym "fiber_new"), (IOp (ITest Rax Rax)), (IOp (IJccFn CondZ (Builder.rtFnSym Builder.RtTrapOom))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.handlerCompField)) (RegImmReg Rax))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.fiberHandlersField)) (RegImmReg Rdx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_loop"))), (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))), ICall (nativeRtSym "fiber_switch"), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberSpField)))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopSpField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberShadowTopField)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopShadowField)) (RegImmReg Rdx))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx NativeLayout.fiberRegionTopField)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopRegionField)) (RegImmReg R8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 0)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 1)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 2)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 3)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 4)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 5)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx (NativeLayout.wordArrayFieldNat (natFromInt 6)))))), (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerStatusField)))), (IOp (ICmp (OpReg Rcx) (OpImm handlerStatusDone))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done"))), (IOp (ICmp (OpReg Rcx) (OpImm handlerStatusPerformed))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_perf"))), (IOp (ILeaData Rdi (nativeDataSym "site_dhandle_status"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_perf"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerOpValField)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluOr Rcx (OpImm handlerKindBusy))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerOpHField)))), (IOp (IMov (OpReg Rsi) (OpImm 2))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg Rax))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerResultField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerPrevField)))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerCompField)))), ICall (nativeRtSym "cleanups_unwind"), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerRetField)))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 9)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done_a"))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done_a"))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_free"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 9)))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind_pop"))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8)) (RegImmReg Rax))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind_pop"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerPrevField)))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerCompField)))), ICall (nativeRtSym "cleanups_unwind"), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_free"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerCompField)))), ICall (nativeRtSym "fiber_free"), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 8))))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_loop")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_perf")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_done_a")
+          lbl5 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_free")
+          lbl6 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldh_unwind_pop")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 Rsp Builder.KInt
+          p6 = Builder.assumeReg p5 R8 Builder.KInt
+          p7 = Builder.assumeReg p6 R9 Builder.KInt
+          p8 = Builder.storeSlotWord p7 (escapeSlot Sym.EscapeRuntimeTemplate 9) (RegImmReg R9) Builder.isOk
+          p9 = Builder.storeSlotWord p8 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p10 = Builder.storeSlotWord p9 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p11 = Builder.storeSlotWord p10 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rdx) Builder.isOk
+          p12 = Builder.storeSlotWord p11 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg Rcx) Builder.isOk
+          p13 = Builder.loadRipWord p12 Rcx (nativeExactDataSym fiberCurLabel)
+          p14 = Builder.loadPtrWord p13 Rcx PRcx (NativeLayout.fiberHandlersField) Builder.isOk
+          p15 = Builder.storeSlotWord p14 (escapeSlot Sym.EscapeRuntimeTemplate 6) (RegImmReg Rcx) Builder.isOk
+          p16 = Builder.movImm p15 Rdi (handlerFrameBytes)
+          p17 = Builder.callSigned p16 Builder.RtAllocAny Builder.isOk
+          p18 = Builder.storeSlotWord p17 (escapeSlot Sym.EscapeRuntimeTemplate 5) (RegImmReg Rax) Builder.isOk
+          p19 = Builder.loadSlotWord p18 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p20 = Builder.storePtrWord p19 PRax (NativeLayout.handlerKeyField) (RegImmReg Rcx) Builder.isOk
+          p21 = Builder.loadSlotWord p20 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p22 = Builder.storePtrWord p21 PRax (NativeLayout.handlerRetField) (RegImmReg Rcx) Builder.isOk
+          p23 = Builder.loadSlotWord p22 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p24 = Builder.storePtrWord p23 PRax (NativeLayout.handlerOpHField) (RegImmReg Rcx) Builder.isOk
+          p25 = Builder.loadSlotWord p24 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p26 = Builder.storePtrWord p25 PRax (NativeLayout.handlerPrevField) (RegImmReg Rcx) Builder.isOk
+          p27 = Builder.loadSlotWord p26 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p28 = Builder.storePtrWord p27 PRax (NativeLayout.handlerCompClosureField) (RegImmReg Rcx) Builder.isOk
+          p29 = Builder.loadRipWord p28 Rcx (nativeExactDataSym fiberCurLabel)
+          p30 = Builder.storePtrWord p29 PRax (NativeLayout.handlerHandlerFiberField) (RegImmReg Rcx) Builder.isOk
+          p31 = Builder.zeroReg p30 Rcx
+          p32 = Builder.storePtrWord p31 PRax (NativeLayout.handlerCompField) (RegImmReg Rcx) Builder.isOk
+          p33 = Builder.storePtrWord p32 PRax (NativeLayout.handlerOpValField) (RegImmReg Rcx) Builder.isOk
+          p34 = Builder.storePtrWord p33 PRax (NativeLayout.handlerResumeValField) (RegImmReg Rcx) Builder.isOk
+          p35 = Builder.storePtrWord p34 PRax (NativeLayout.handlerResultField) (RegImmReg Rcx) Builder.isOk
+          p36 = Builder.storePtrWord p35 PRax (NativeLayout.handlerStatusField) (RegImmReg Rcx) Builder.isOk
+          p37 = Builder.storePtrWord p36 PRax (NativeLayout.handlerUsedField) (RegImmReg Rcx) Builder.isOk
+          p38 = Builder.storePtrWord p37 PRax (NativeLayout.handlerPerfFiberField) (RegImmReg Rcx) Builder.isOk
+          p39 = Builder.storePtrWord p38 PRax (NativeLayout.handlerResumeDepthField) (RegImmReg Rcx) Builder.isOk
+          p40 = Builder.storePtrWord p39 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p41 = Builder.storePtrWord p40 PRax (NativeLayout.handlerCleanupBaseField) (RegImmReg Rcx) Builder.isOk
+          p42 = Builder.storePtrWord p41 PRax (NativeLayout.handlerOwnedScopeBaseField) (RegImmReg Rcx) Builder.isOk
+          p43 = Builder.storePtrWord p42 PRax (NativeLayout.handlerLoopSpField) (RegImmReg Rcx) Builder.isOk
+          p44 = Builder.storePtrWord p43 PRax (NativeLayout.handlerLoopShadowField) (RegImmReg Rcx) Builder.isOk
+          p45 = Builder.storePtrWord p44 PRax (NativeLayout.handlerLoopRegionField) (RegImmReg Rcx) Builder.isOk
+          p46 = Builder.storePtrWord p45 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx) Builder.isOk
+          p47 = Builder.storePtrWord p46 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx) Builder.isOk
+          p48 = Builder.storePtrWord p47 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx) Builder.isOk
+          p49 = Builder.storePtrWord p48 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx) Builder.isOk
+          p50 = Builder.storePtrWord p49 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx) Builder.isOk
+          p51 = Builder.storePtrWord p50 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx) Builder.isOk
+          p52 = Builder.storePtrWord p51 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx) Builder.isOk
+          p53 = Builder.loadRipWord p52 Rcx (nativeExactDataSym fiberCurLabel)
+          p54 = Builder.loadSlotWord p53 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p55 = Builder.storePtrWord p54 PRcx (NativeLayout.fiberHandlersField) (RegImmReg Rdx) Builder.isOk
+          p56 = Builder.movImm p55 Rdi (fiberStackBytes)
+          p57 = Builder.leaCodeRt p56 Rsi Builder.RtDChildEntry Builder.isOk
+          p58 = Builder.loadSlotWord p57 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p59 = Builder.callSigned p58 Builder.RtFiberNew Builder.isOk
+          p60 = Builder.testRegs p59 Rax Rax Builder.isOk
+          p61 = Builder.jccNoReturnFn p60 CondZ Builder.RtTrapOom Builder.isOk
+          p62 = Builder.storeSlotWord p61 (escapeSlot Sym.EscapeRuntimeTemplate 7) (RegImmReg Rax) Builder.isOk
+          p63 = Builder.loadSlotWord p62 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p64 = Builder.loadSlotWord p63 Rax (escapeSlot Sym.EscapeRuntimeTemplate 7) Builder.isOk
+          p65 = Builder.storePtrWord p64 PRdx (NativeLayout.handlerCompField) (RegImmReg Rax) Builder.isOk
+          p66 = Builder.storePtrWord p65 PRax (NativeLayout.fiberHandlersField) (RegImmReg Rdx) Builder.isOk
+          p67 = Builder.labelHereScoped scope0 p66 lbl0
+          p68 = Builder.loadRipWord p67 Rdi (nativeExactDataSym fiberCurLabel)
+          p69 = Builder.loadSlotWord p68 Rsi (escapeSlot Sym.EscapeRuntimeTemplate 7) Builder.isOk
+          p70 = Builder.callSigned p69 Builder.RtFiberSwitch Builder.isOk
+          p71 = Builder.loadRipWord p70 Rcx (nativeExactDataSym fiberCurLabel)
+          p72 = Builder.loadPtrWord p71 Rdx PRcx (NativeLayout.fiberSpField) Builder.isOk
+          p73 = Builder.loadSlotWord p72 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p74 = Builder.storePtrWord p73 PRax (NativeLayout.handlerLoopSpField) (RegImmReg Rdx) Builder.isOk
+          p75 = Builder.loadPtrWord p74 Rdx PRcx (NativeLayout.fiberShadowTopField) Builder.isOk
+          p76 = Builder.storePtrWord p75 PRax (NativeLayout.handlerLoopShadowField) (RegImmReg Rdx) Builder.isOk
+          p77 = Builder.loadPtrWord p76 R8 PRcx (NativeLayout.fiberRegionTopField) Builder.isOk
+          p78 = Builder.storePtrWord p77 PRax (NativeLayout.handlerLoopRegionField) (RegImmReg R8) Builder.isOk
+          p79 = Builder.loadPtrWord p78 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 0)) Builder.isOk
+          p80 = Builder.storePtrWord p79 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx) Builder.isOk
+          p81 = Builder.loadPtrWord p80 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 1)) Builder.isOk
+          p82 = Builder.storePtrWord p81 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx) Builder.isOk
+          p83 = Builder.loadPtrWord p82 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 2)) Builder.isOk
+          p84 = Builder.storePtrWord p83 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx) Builder.isOk
+          p85 = Builder.loadPtrWord p84 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 3)) Builder.isOk
+          p86 = Builder.storePtrWord p85 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx) Builder.isOk
+          p87 = Builder.loadPtrWord p86 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 4)) Builder.isOk
+          p88 = Builder.storePtrWord p87 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx) Builder.isOk
+          p89 = Builder.loadPtrWord p88 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 5)) Builder.isOk
+          p90 = Builder.storePtrWord p89 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx) Builder.isOk
+          p91 = Builder.loadPtrWord p90 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 6)) Builder.isOk
+          p92 = Builder.storePtrWord p91 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx) Builder.isOk
+          p93 = Builder.loadSlotWord p92 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p94 = Builder.loadPtrWord p93 Rcx PRax (NativeLayout.handlerStatusField) Builder.isOk
+          p95 = Builder.cmpRegImm p94 Rcx (handlerStatusDone) Builder.isOk
+          p96 = Builder.jccScoped scope0 p95 CondE lbl1 Builder.isOk
+          p97 = Builder.cmpRegImm p96 Rcx (handlerStatusPerformed) Builder.isOk
+          p98 = Builder.jccScoped scope0 p97 CondE lbl2 Builder.isOk
+          p99 = Builder.leaData p98 Rdi (nativeDataSym "site_dhandle_status")
+          p100 = Builder.callNoReturnJoin scope0 p99 Builder.RtTrapImpossibleAt lbl2 Builder.isOk
+          p101 = Builder.loadSlotWord p100 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p102 = Builder.loadPtrWord p101 Rdx PRax (NativeLayout.handlerOpValField) Builder.isOk
+          p103 = Builder.loadPtrWord p102 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p104 = Builder.aluRegImm p103 AluOr Rcx (handlerKindBusy) Builder.isOk
+          p105 = Builder.storePtrWord p104 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p106 = Builder.subRsp p105 4 Builder.isOk
+          p107 = Builder.storePtrWord p106 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p108 = Builder.storePtrWord p107 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p109 = Builder.loadPtrWord p108 Rdi PRax (NativeLayout.handlerOpHField) Builder.isOk
+          p110 = Builder.movImm p109 Rsi (2)
+          p111 = Builder.movRegWord p110 Rdx Rsp Builder.isOk
+          p112 = Builder.callSigned p111 Builder.RtApply Builder.isOk
+          p113 = Builder.addRsp p112 4 Builder.isOk
+          p114 = Builder.storeSlotWord p113 (escapeSlot Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p115 = Builder.jumpScoped scope0 p114 lbl3
+          p116 = Builder.labelHereScoped scope0 p115 lbl1
+          p117 = Builder.loadSlotWord p116 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p118 = Builder.loadPtrWord p117 Rdx PRax (NativeLayout.handlerResultField) Builder.isOk
+          p119 = Builder.storeSlotWord p118 (escapeSlot Sym.EscapeRuntimeTemplate 8) (RegImmReg Rdx) Builder.isOk
+          p120 = Builder.loadRipWord p119 Rcx (nativeExactDataSym fiberCurLabel)
+          p121 = Builder.loadPtrWord p120 Rdx PRax (NativeLayout.handlerPrevField) Builder.isOk
+          p122 = Builder.storePtrWord p121 PRcx (NativeLayout.fiberHandlersField) (RegImmReg Rdx) Builder.isOk
+          p123 = Builder.loadPtrWord p122 Rdi PRax (NativeLayout.handlerCompField) Builder.isOk
+          p124 = Builder.callSigned p123 Builder.RtCleanupsUnwind Builder.isOk
+          p125 = Builder.loadSlotWord p124 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p126 = Builder.loadPtrWord p125 Rdi PRax (NativeLayout.handlerRetField) Builder.isOk
+          p127 = Builder.loadSlotWord p126 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 8) Builder.isOk
+          p128 = Builder.subRsp p127 4 Builder.isOk
+          p129 = Builder.storePtrWord p128 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p130 = Builder.movImm p129 Rsi (1)
+          p131 = Builder.movRegWord p130 Rdx Rsp Builder.isOk
+          p132 = Builder.callSigned p131 Builder.RtApply Builder.isOk
+          p133 = Builder.addRsp p132 4 Builder.isOk
+          p134 = Builder.storeSlotWord p133 (escapeSlot Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p135 = Builder.loadSlotWord p134 Rax (escapeSlot Sym.EscapeRuntimeTemplate 9) Builder.isOk
+          p136 = Builder.testRegs p135 Rax Rax Builder.isOk
+          p137 = Builder.jccScoped scope0 p136 CondZ lbl4 Builder.isOk
+          p138 = Builder.subRsp p137 4 Builder.isOk
+          p139 = Builder.storePtrWord p138 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p140 = Builder.loadSlotWord p139 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 8) Builder.isOk
+          p141 = Builder.movImm p140 Rsi (1)
+          p142 = Builder.movRegWord p141 Rdx Rsp Builder.isOk
+          p143 = Builder.callSigned p142 Builder.RtApply Builder.isOk
+          p144 = Builder.addRsp p143 4 Builder.isOk
+          p145 = Builder.storeSlotWord p144 (escapeSlot Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p146 = Builder.labelHereScoped scope0 p145 lbl4
+          p147 = Builder.jumpScoped scope0 p146 lbl5
+          p148 = Builder.labelHereScoped scope0 p147 lbl3
+          p149 = Builder.loadSlotWord p148 Rax (escapeSlot Sym.EscapeRuntimeTemplate 9) Builder.isOk
+          p150 = Builder.testRegs p149 Rax Rax Builder.isOk
+          p151 = Builder.jccScoped scope0 p150 CondZ lbl6 Builder.isOk
+          p152 = Builder.subRsp p151 4 Builder.isOk
+          p153 = Builder.storePtrWord p152 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p154 = Builder.loadSlotWord p153 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 8) Builder.isOk
+          p155 = Builder.movImm p154 Rsi (1)
+          p156 = Builder.movRegWord p155 Rdx Rsp Builder.isOk
+          p157 = Builder.callSigned p156 Builder.RtApply Builder.isOk
+          p158 = Builder.addRsp p157 4 Builder.isOk
+          p159 = Builder.storeSlotWord p158 (escapeSlot Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p160 = Builder.labelHereScoped scope0 p159 lbl6
+          p161 = Builder.loadSlotWord p160 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p162 = Builder.loadPtrWord p161 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p163 = Builder.aluRegImm p162 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p164 = Builder.storePtrWord p163 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p165 = Builder.loadRipWord p164 Rcx (nativeExactDataSym fiberCurLabel)
+          p166 = Builder.loadPtrWord p165 Rdx PRax (NativeLayout.handlerPrevField) Builder.isOk
+          p167 = Builder.storePtrWord p166 PRcx (NativeLayout.fiberHandlersField) (RegImmReg Rdx) Builder.isOk
+          p168 = Builder.loadPtrWord p167 Rdi PRax (NativeLayout.handlerCompField) Builder.isOk
+          p169 = Builder.callSigned p168 Builder.RtCleanupsUnwind Builder.isOk
+          p170 = Builder.labelHereScoped scope0 p169 lbl5
+          p171 = Builder.loadSlotWord p170 Rax (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p172 = Builder.loadPtrWord p171 Rdi PRax (NativeLayout.handlerCompField) Builder.isOk
+          p173 = Builder.callSigned p172 Builder.RtFiberFree Builder.isOk
+          p174 = Builder.loadSlotWord p173 Rax (escapeSlot Sym.EscapeRuntimeTemplate 8) Builder.isOk
+        in p174)))
 
 -- | `d_handle(rdi=key, rsi=name, rdx=ret, rcx=opH, r8=comp) -> rax = answer`：
 --   普通 handler（answer 不是动作）。
 dHandleFn : NativeFunc
-dHandleFn = rtRawFunc "d_handle" [(IOp (IMov (OpReg R9) (OpImm 0))), (IOp (IJmpFn (nativeRtSym "d_handle_impl")))]
+dHandleFn =
+  rtRawFunc
+    (Builder.rtFnName Builder.RtDHandle)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rcx Builder.KInt
+          p1 = Builder.assumeReg p0 Rdx Builder.KInt
+          p2 = Builder.assumeReg p1 Rsi Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 R8 Builder.KInt
+          p5 = Builder.movImm p4 R9 (0)
+          p6 = Builder.tailJumpSigned p5 Builder.RtDHandleImpl Builder.isOk
+        in p6)))
 
 -- | `d_handle_a(...)`：answer row；opH/ret 返回的动作在弹帧前求值成普通值。
 dHandleAFn : NativeFunc
 dHandleAFn =
-  rtRawFunc "d_handle_a" [(IOp (IMov (OpReg R9) (OpImm 1))), (IOp (IJmpFn (nativeRtSym "d_handle_impl")))]
+  rtRawFunc
+    (Builder.rtFnName Builder.RtDHandleA)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rcx Builder.KInt
+          p1 = Builder.assumeReg p0 Rdx Builder.KInt
+          p2 = Builder.assumeReg p1 Rsi Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.assumeReg p3 R8 Builder.KInt
+          p5 = Builder.movImm p4 R9 (1)
+          p6 = Builder.tailJumpSigned p5 Builder.RtDHandleImpl Builder.isOk
+        in p6)))
 
 -- | `d_handle_inline(...)`：栈内 inline handler。不建 fiber、不切栈；`comp` 在当前
 --   fiber 上跑，`d_perform` 直接调用 `opH`，`d_resume` 直接返回值（只用于每条路径
@@ -7140,135 +7835,290 @@ dHandleAFn =
 dHandleInlineFn : NativeFunc
 dHandleInlineFn =
   rtFunc
-    "d_handle_inline"
+    (Builder.rtFnName Builder.RtDHandleInline)
     192
-    [
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rdx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rdi) (OpImm handlerFrameBytes))),
-      ICall (nativeRtSym "alloc_any"),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)) (RegImmReg Rax))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKeyField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerRetField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOpHField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 5)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerPrevField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCompClosureField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpImm handlerKindInline))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerHandlerFiberField)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberShadowTopField)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopShadowField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberRegionTopField)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopRegionField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberOwnedScopeHeadField)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOwnedScopeBaseField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.fiberCleanupsField)))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCleanupBaseField)) (RegImmReg Rdx))),
-      (IOp (IBinReg AluXor Rcx (OpReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerCompField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOpValField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeValField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResultField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerStatusField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerPerfFiberField)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeDepthField)) (RegImmReg Rcx))),
-      -- 快照区（escapeSlot Sym.EscapeRuntimeTemplate 17..23）先清零：正常路径不写它，GC 扫活动栈时不能读到旧栈垃圾。
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 17)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 18)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 19)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 20)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 21)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 22)) (RegImmReg Rcx))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 23)) (RegImmReg Rcx))),
-      (IOp (ILeaMem Rdx Rbp (0 - 200))),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerLoopSpField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rcx) (OpReg R15))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpReg R14))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpReg R13))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpReg R12))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpReg Rbx))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpReg Rbp))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx))),
-      (IOp (ILeaLocal Rcx (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_abort_cont"))),
-      (IOp (IMovMem (OpMem $ PtrRef PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx))),
-      (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)) (RegImmReg Rdx))),
-      (IOp (IBinReg AluSub Rsp (OpImm 64))),
-      (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmImm 0))),
-      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (IMov (OpReg Rsi) (OpImm 1))),
-      (IOp (IMov (OpReg Rdx) (OpReg Rsp))),
-      ICall (nativeRtSym "apply"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 64))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)) (RegImmReg Rax))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_join"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_abort_cont"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_join"))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx NativeLayout.handlerPrevField)))),
-      (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.fiberHandlersField)) (RegImmReg R8))),
-      (IOp (ICmpMem (OpMem (PtrRef PRcx NativeLayout.handlerStatusField)) (RegImmImm handlerStatusAborted))),
-      (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_aborted"))),
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))),
-      (IOp (IBinReg AluSub Rsp (OpImm 64))),
-      (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rax))),
-      (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (IMov (OpReg Rsi) (OpImm 1))),
-      (IOp (IMov (OpReg Rdx) (OpReg Rsp))),
-      ICall (nativeRtSym "apply"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 64))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_aborted"))),
-      (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))),
-      (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRcx NativeLayout.handlerCleanupBaseField)))),
-      ICall (nativeRtSym "cleanups_unwind_to"),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRcx NativeLayout.handlerOwnedScopeBaseField)))),
-      ICall (nativeRtSym "owned_scope_leave"),
-      (IOp (IMov (OpReg R8) (OpRip (nativeExactDataSym dropReleaseCountLabel)))),
-      (IOp (IBinReg AluAdd R8 (OpImm 1))),
-      (IOp (IMovMem (OpRip (nativeExactDataSym dropReleaseCountLabel)) (RegImmReg R8))),
-      (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6)))),
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx NativeLayout.handlerResultField)))),
-      (IOp IRet)
-    ]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_abort_cont")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_join")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldhi_aborted")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 Rbp Builder.KInt
+          p6 = Builder.assumeReg p5 Rsp Builder.KInt
+          p7 = Builder.assumeReg p6 R8 Builder.KInt
+          p8 = Builder.assumeReg p7 Rbx Builder.KInt
+          p9 = Builder.assumeReg p8 R12 Builder.KInt
+          p10 = Builder.assumeReg p9 R13 Builder.KInt
+          p11 = Builder.assumeReg p10 R14 Builder.KInt
+          p12 = Builder.assumeReg p11 R15 Builder.KInt
+          p13 = Builder.storeSlotWord p12 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p14 = Builder.storeSlotWord p13 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p15 = Builder.storeSlotWord p14 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rdx) Builder.isOk
+          p16 = Builder.storeSlotWord p15 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg Rcx) Builder.isOk
+          p17 = Builder.loadRipWord p16 Rcx (nativeExactDataSym fiberCurLabel)
+          p18 = Builder.loadPtrWord p17 Rcx PRcx (NativeLayout.fiberHandlersField) Builder.isOk
+          p19 = Builder.storeSlotWord p18 (escapeSlot Sym.EscapeRuntimeTemplate 5) (RegImmReg Rcx) Builder.isOk
+          p20 = Builder.movImm p19 Rdi (handlerFrameBytes)
+          p21 = Builder.callSigned p20 Builder.RtAllocAny Builder.isOk
+          p22 = Builder.storeSlotWord p21 (escapeSlot Sym.EscapeRuntimeTemplate 6) (RegImmReg Rax) Builder.isOk
+          p23 = Builder.loadSlotWord p22 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p24 = Builder.storePtrWord p23 PRax (NativeLayout.handlerKeyField) (RegImmReg Rcx) Builder.isOk
+          p25 = Builder.loadSlotWord p24 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p26 = Builder.storePtrWord p25 PRax (NativeLayout.handlerRetField) (RegImmReg Rcx) Builder.isOk
+          p27 = Builder.loadSlotWord p26 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p28 = Builder.storePtrWord p27 PRax (NativeLayout.handlerOpHField) (RegImmReg Rcx) Builder.isOk
+          p29 = Builder.loadSlotWord p28 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 5) Builder.isOk
+          p30 = Builder.storePtrWord p29 PRax (NativeLayout.handlerPrevField) (RegImmReg Rcx) Builder.isOk
+          p31 = Builder.loadSlotWord p30 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p32 = Builder.storePtrWord p31 PRax (NativeLayout.handlerCompClosureField) (RegImmReg Rcx) Builder.isOk
+          p33 = Builder.movImm p32 Rcx (handlerKindInline)
+          p34 = Builder.storePtrWord p33 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p35 = Builder.loadRipWord p34 Rcx (nativeExactDataSym fiberCurLabel)
+          p36 = Builder.storePtrWord p35 PRax (NativeLayout.handlerHandlerFiberField) (RegImmReg Rcx) Builder.isOk
+          p37 = Builder.loadPtrWord p36 Rdx PRcx (NativeLayout.fiberShadowTopField) Builder.isOk
+          p38 = Builder.storePtrWord p37 PRax (NativeLayout.handlerLoopShadowField) (RegImmReg Rdx) Builder.isOk
+          p39 = Builder.loadPtrWord p38 Rdx PRcx (NativeLayout.fiberRegionTopField) Builder.isOk
+          p40 = Builder.storePtrWord p39 PRax (NativeLayout.handlerLoopRegionField) (RegImmReg Rdx) Builder.isOk
+          p41 = Builder.loadPtrWord p40 Rdx PRcx (NativeLayout.fiberOwnedScopeHeadField) Builder.isOk
+          p42 = Builder.storePtrWord p41 PRax (NativeLayout.handlerOwnedScopeBaseField) (RegImmReg Rdx) Builder.isOk
+          p43 = Builder.loadPtrWord p42 Rdx PRcx (NativeLayout.fiberCleanupsField) Builder.isOk
+          p44 = Builder.storePtrWord p43 PRax (NativeLayout.handlerCleanupBaseField) (RegImmReg Rdx) Builder.isOk
+          p45 = Builder.zeroReg p44 Rcx
+          p46 = Builder.storePtrWord p45 PRax (NativeLayout.handlerCompField) (RegImmReg Rcx) Builder.isOk
+          p47 = Builder.storePtrWord p46 PRax (NativeLayout.handlerOpValField) (RegImmReg Rcx) Builder.isOk
+          p48 = Builder.storePtrWord p47 PRax (NativeLayout.handlerResumeValField) (RegImmReg Rcx) Builder.isOk
+          p49 = Builder.storePtrWord p48 PRax (NativeLayout.handlerResultField) (RegImmReg Rcx) Builder.isOk
+          p50 = Builder.storePtrWord p49 PRax (NativeLayout.handlerStatusField) (RegImmReg Rcx) Builder.isOk
+          p51 = Builder.storePtrWord p50 PRax (NativeLayout.handlerUsedField) (RegImmReg Rcx) Builder.isOk
+          p52 = Builder.storePtrWord p51 PRax (NativeLayout.handlerPerfFiberField) (RegImmReg Rcx) Builder.isOk
+          p53 = Builder.storePtrWord p52 PRax (NativeLayout.handlerResumeDepthField) (RegImmReg Rcx) Builder.isOk
+          p54 = Builder.storeSlotWord p53 (escapeSlot Sym.EscapeRuntimeTemplate 17) (RegImmReg Rcx) Builder.isOk
+          p55 = Builder.storeSlotWord p54 (escapeSlot Sym.EscapeRuntimeTemplate 18) (RegImmReg Rcx) Builder.isOk
+          p56 = Builder.storeSlotWord p55 (escapeSlot Sym.EscapeRuntimeTemplate 19) (RegImmReg Rcx) Builder.isOk
+          p57 = Builder.storeSlotWord p56 (escapeSlot Sym.EscapeRuntimeTemplate 20) (RegImmReg Rcx) Builder.isOk
+          p58 = Builder.storeSlotWord p57 (escapeSlot Sym.EscapeRuntimeTemplate 21) (RegImmReg Rcx) Builder.isOk
+          p59 = Builder.storeSlotWord p58 (escapeSlot Sym.EscapeRuntimeTemplate 22) (RegImmReg Rcx) Builder.isOk
+          p60 = Builder.storeSlotWord p59 (escapeSlot Sym.EscapeRuntimeTemplate 23) (RegImmReg Rcx) Builder.isOk
+          p61 = Builder.leaMem p60 Rdx Rbp (0 - 200) Builder.isOk
+          p62 = Builder.storePtrWord p61 PRax (NativeLayout.handlerLoopSpField) (RegImmReg Rdx) Builder.isOk
+          p63 = Builder.movRegWord p62 Rcx R15 Builder.isOk
+          p64 = Builder.storePtrWord p63 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 0)) (RegImmReg Rcx) Builder.isOk
+          p65 = Builder.movRegWord p64 Rcx R14 Builder.isOk
+          p66 = Builder.storePtrWord p65 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 1)) (RegImmReg Rcx) Builder.isOk
+          p67 = Builder.movRegWord p66 Rcx R13 Builder.isOk
+          p68 = Builder.storePtrWord p67 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 2)) (RegImmReg Rcx) Builder.isOk
+          p69 = Builder.movRegWord p68 Rcx R12 Builder.isOk
+          p70 = Builder.storePtrWord p69 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 3)) (RegImmReg Rcx) Builder.isOk
+          p71 = Builder.movRegWord p70 Rcx Rbx Builder.isOk
+          p72 = Builder.storePtrWord p71 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 4)) (RegImmReg Rcx) Builder.isOk
+          p73 = Builder.movRegWord p72 Rcx Rbp Builder.isOk
+          p74 = Builder.storePtrWord p73 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx) Builder.isOk
+          p75 = Builder.leaLocalScoped scope0 p74 Rcx lbl0
+          p76 = Builder.storePtrWord p75 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx) Builder.isOk
+          p77 = Builder.loadRipWord p76 Rcx (nativeExactDataSym fiberCurLabel)
+          p78 = Builder.loadSlotWord p77 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p79 = Builder.storePtrWord p78 PRcx (NativeLayout.fiberHandlersField) (RegImmReg Rdx) Builder.isOk
+          p80 = Builder.subRsp p79 4 Builder.isOk
+          p81 = Builder.storePtrWord p80 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmImm 0) Builder.isOk
+          p82 = Builder.loadSlotWord p81 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p83 = Builder.movImm p82 Rsi (1)
+          p84 = Builder.movRegWord p83 Rdx Rsp Builder.isOk
+          p85 = Builder.callSigned p84 Builder.RtApply Builder.isOk
+          p86 = Builder.addRsp p85 4 Builder.isOk
+          p87 = Builder.storeSlotWord p86 (escapeSlot Sym.EscapeRuntimeTemplate 7) (RegImmReg Rax) Builder.isOk
+          p88 = Builder.jumpScoped scope0 p87 lbl1
+          p89 = Builder.labelHereScoped scope0 p88 lbl0
+          p90 = Builder.labelHereScoped scope0 p89 lbl1
+          p91 = Builder.loadSlotWord p90 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p92 = Builder.loadRipWord p91 Rdx (nativeExactDataSym fiberCurLabel)
+          p93 = Builder.loadPtrWord p92 R8 PRcx (NativeLayout.handlerPrevField) Builder.isOk
+          p94 = Builder.storePtrWord p93 PRdx (NativeLayout.fiberHandlersField) (RegImmReg R8) Builder.isOk
+          p95 = Builder.cmpPtrFieldImm p94 PRcx (NativeLayout.handlerStatusField) (handlerStatusAborted) Builder.isOk
+          p96 = Builder.jccScoped scope0 p95 CondE lbl2 Builder.isOk
+          (jp1, p96b) = Builder.joinPointAt scope0 p96 lbl2
+          p97 = Builder.loadSlotWord p96b Rax (escapeSlot Sym.EscapeRuntimeTemplate 7) Builder.isOk
+          p98 = Builder.subRsp p97 4 Builder.isOk
+          p99 = Builder.storePtrWord p98 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rax) Builder.isOk
+          p100 = Builder.loadSlotWord p99 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p101 = Builder.movImm p100 Rsi (1)
+          p102 = Builder.movRegWord p101 Rdx Rsp Builder.isOk
+          p103 = Builder.callSigned p102 Builder.RtApply Builder.isOk
+          p104 = Builder.addRsp p103 4 Builder.isOk
+          p104b = Builder.ret p104
+          p105 = Builder.joinHereScoped scope0 jp1 p104b
+          p106 = Builder.loadRipWord p105 Rdi (nativeExactDataSym fiberCurLabel)
+          p107 = Builder.loadPtrWord p106 Rsi PRcx (NativeLayout.handlerCleanupBaseField) Builder.isOk
+          p108 = Builder.callSigned p107 Builder.RtCleanupsUnwindTo Builder.isOk
+          p109 = Builder.loadSlotWord p108 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p110 = Builder.loadPtrWord p109 Rdi PRcx (NativeLayout.handlerOwnedScopeBaseField) Builder.isOk
+          p111 = Builder.callSigned p110 Builder.RtOwnedScopeLeave Builder.isOk
+          p112 = Builder.loadRipWord p111 R8 (nativeExactDataSym dropReleaseCountLabel)
+          p113 = Builder.aluRegImm p112 AluAdd R8 (1) Builder.isOk
+          p114 = Builder.storeRipWord p113 (nativeExactDataSym dropReleaseCountLabel) (RegImmReg R8) Builder.isOk
+          p115 = Builder.loadSlotWord p114 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 6) Builder.isOk
+          p116 = Builder.loadPtrWord p115 Rax PRcx (NativeLayout.handlerResultField) Builder.isOk
+          p117 = Builder.ret p116
+        in p117)))
 
 -- | `d_perform(rdi=key, rsi=name, rdx=op) -> rax = resume 的值`：沿 `fiberCur` 的
 --   `handlers` 找第一个 (key, name) 匹配、且不在执行自己 opH 的帧（`handlerKindBusy`）。
 dPerformFn : NativeFunc
 dPerformFn =
   rtFunc
-    "d_perform"
+    (Builder.rtFnName Builder.RtDPerform)
     64
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx NativeLayout.fiberHandlersField)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_loop"))), (IOp (ITest Rax Rax)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_unhandled"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ICmpMem (OpMem (PtrRef PRax NativeLayout.handlerKeyField)) (RegImmReg Rdx))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_next"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindBusy))), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_next"))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerOpValField)) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerStatusField)) (RegImmImm handlerStatusPerformed))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerPerfFiberField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (Builder.rtFnSym Builder.RtWriteBarrier), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_inline"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerResumeDepthField)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_plain"))), (IOp (ICmpMem (OpMem (PtrRef PRax NativeLayout.handlerLoopSpField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_snapshot"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_plain"))), (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRax NativeLayout.handlerHandlerFiberField)))), ICall (nativeRtSym "fiber_switch"), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_after"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_snapshot"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "switch_to_handler"), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_after"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.handlerResumeValField)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_ret"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_next"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax NativeLayout.handlerPrevField)))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_unhandled"))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm (trapKindCode TrapUnhandled)))), (IOp (ILeaData Rsi (nativeDataSym "trap_site_perform"))), (IOp (IBinReg AluXor R8 (OpReg R8))), ICall (Builder.rtFnSym Builder.RtGcTrapReport), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_inline"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluOr Rcx (OpImm handlerKindBusy))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerOpHField)))), (IOp (IMov (OpReg Rsi) (OpImm 2))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdx NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (ICmpMem (OpMem (PtrRef PRdx NativeLayout.handlerUsedField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_ret"))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.handlerResultField)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), ICall (Builder.rtFnSym Builder.RtWriteBarrier), (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))), (IOp (IMov (OpReg Rcx) (OpImm handlerStatusAborted))), (IOp (IMovMem (OpMem (PtrRef PRdx NativeLayout.handlerStatusField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), (IOp (IJmpFn (nativeRtSym "restore_handler_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_ret")))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_loop")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_unhandled")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_next")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_inline")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_plain")
+          lbl5 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_snapshot")
+          lbl6 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_after")
+          lbl7 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldp_ret")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 Rsp Builder.KInt
+          p6 = Builder.assumeReg p5 R8 Builder.KInt
+          p7 = Builder.storeSlotWord p6 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p8 = Builder.storeSlotWord p7 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p9 = Builder.loadRipWord p8 Rcx (nativeExactDataSym fiberCurLabel)
+          p10 = Builder.loadPtrWord p9 Rax PRcx (NativeLayout.fiberHandlersField) Builder.isOk
+          p11 = Builder.labelHereScoped scope0 p10 lbl0
+          p12 = Builder.testRegs p11 Rax Rax Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondZ lbl1 Builder.isOk
+          p14 = Builder.loadSlotWord p13 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p15 = Builder.cmpPtrFieldReg p14 PRax (NativeLayout.handlerKeyField) Rdx Builder.isOk
+          p16 = Builder.jccScoped scope0 p15 CondNe lbl2 Builder.isOk
+          p17 = Builder.loadPtrWord p16 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p18 = Builder.aluRegImm p17 AluAnd Rcx (handlerKindBusy) Builder.isOk
+          p19 = Builder.jccScoped scope0 p18 CondNz lbl2 Builder.isOk
+          p20 = Builder.storeSlotWord p19 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg Rax) Builder.isOk
+          p21 = Builder.loadSlotWord p20 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p22 = Builder.storePtrWord p21 PRax (NativeLayout.handlerOpValField) (RegImmReg Rdx) Builder.isOk
+          p23 = Builder.storePtrWord p22 PRax (NativeLayout.handlerStatusField) (RegImmImm handlerStatusPerformed) Builder.isOk
+          p24 = Builder.zeroReg p23 Rcx
+          p25 = Builder.storePtrWord p24 PRax (NativeLayout.handlerUsedField) (RegImmReg Rcx) Builder.isOk
+          p26 = Builder.loadRipWord p25 Rcx (nativeExactDataSym fiberCurLabel)
+          p27 = Builder.storePtrWord p26 PRax (NativeLayout.handlerPerfFiberField) (RegImmReg Rcx) Builder.isOk
+          p28 = Builder.loadSlotWord p27 Rax (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p29 = Builder.movRegWord p28 Rdi Rax Builder.isOk
+          p30 = Builder.callSigned p29 Builder.RtWriteBarrier Builder.isOk
+          p31 = Builder.loadSlotWord p30 Rax (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p32 = Builder.loadPtrWord p31 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p33 = Builder.aluRegImm p32 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p34 = Builder.jccScoped scope0 p33 CondNz lbl3 Builder.isOk
+          p35 = Builder.loadPtrWord p34 Rcx PRax (NativeLayout.handlerResumeDepthField) Builder.isOk
+          p36 = Builder.testRegs p35 Rcx Rcx Builder.isOk
+          p37 = Builder.jccScoped scope0 p36 CondNz lbl4 Builder.isOk
+          p38 = Builder.cmpPtrFieldImm p37 PRax (NativeLayout.handlerLoopSpField) (0) Builder.isOk
+          p39 = Builder.jccScoped scope0 p38 CondNe lbl5 Builder.isOk
+          (jp2, p39b) = Builder.joinPointAt scope0 p39 lbl5
+          p40 = Builder.labelHereScoped scope0 p39b lbl4
+          p41 = Builder.loadRipWord p40 Rdi (nativeExactDataSym fiberCurLabel)
+          p42 = Builder.loadPtrWord p41 Rsi PRax (NativeLayout.handlerHandlerFiberField) Builder.isOk
+          p43 = Builder.callSigned p42 Builder.RtFiberSwitch Builder.isOk
+          p44 = Builder.jumpScoped scope0 p43 lbl6
+          p45 = Builder.joinHereScoped scope0 jp2 p44
+          p46 = Builder.movRegWord p45 Rdi Rax Builder.isOk
+          p47 = Builder.callSigned p46 Builder.RtSwitchToHandler Builder.isOk
+          p48 = Builder.labelHereScoped scope0 p47 lbl6
+          p49 = Builder.loadSlotWord p48 Rax (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p50 = Builder.loadPtrWord p49 Rax PRax (NativeLayout.handlerResumeValField) Builder.isOk
+          p51 = Builder.jumpScoped scope0 p50 lbl7
+          p52 = Builder.labelHereScoped scope0 p51 lbl2
+          p53 = Builder.loadPtrWord p52 Rax PRax (NativeLayout.handlerPrevField) Builder.isOk
+          p54 = Builder.jumpScoped scope0 p53 lbl0
+          p55 = Builder.labelHereScoped scope0 p54 lbl1
+          p56 = Builder.loadSlotWord p55 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p57 = Builder.zeroReg p56 Rcx
+          p58 = Builder.movImm p57 Rdi (trapKindCode TrapUnhandled)
+          p59 = Builder.leaData p58 Rsi (nativeDataSym "trap_site_perform")
+          p60 = Builder.zeroReg p59 R8
+          p61 = Builder.callNoReturnJoin scope0 p60 Builder.RtGcTrapReport lbl3 Builder.isOk
+          p62 = Builder.loadPtrWord p61 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p63 = Builder.aluRegImm p62 AluOr Rcx (handlerKindBusy) Builder.isOk
+          p64 = Builder.storePtrWord p63 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p65 = Builder.loadSlotWord p64 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p66 = Builder.subRsp p65 4 Builder.isOk
+          p67 = Builder.storePtrWord p66 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p68 = Builder.storePtrWord p67 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p69 = Builder.loadPtrWord p68 Rdi PRax (NativeLayout.handlerOpHField) Builder.isOk
+          p70 = Builder.movImm p69 Rsi (2)
+          p71 = Builder.movRegWord p70 Rdx Rsp Builder.isOk
+          p72 = Builder.callSigned p71 Builder.RtApply Builder.isOk
+          p73 = Builder.addRsp p72 4 Builder.isOk
+          p74 = Builder.loadSlotWord p73 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p75 = Builder.loadPtrWord p74 Rcx PRdx (NativeLayout.handlerKindField) Builder.isOk
+          p76 = Builder.aluRegImm p75 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p77 = Builder.storePtrWord p76 PRdx (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p78 = Builder.cmpPtrFieldImm p77 PRdx (NativeLayout.handlerUsedField) (0) Builder.isOk
+          p79 = Builder.jccScoped scope0 p78 CondNe lbl7 Builder.isOk
+          p80 = Builder.storePtrWord p79 PRdx (NativeLayout.handlerResultField) (RegImmReg Rax) Builder.isOk
+          p81 = Builder.movRegWord p80 Rdi Rdx Builder.isOk
+          p82 = Builder.callSigned p81 Builder.RtWriteBarrier Builder.isOk
+          p83 = Builder.loadSlotWord p82 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p84 = Builder.movImm p83 Rcx (handlerStatusAborted)
+          p85 = Builder.storePtrWord p84 PRdx (NativeLayout.handlerStatusField) (RegImmReg Rcx) Builder.isOk
+          p86 = Builder.movRegWord p85 Rdi Rdx Builder.isOk
+          p87 = Builder.tailJumpSigned p86 Builder.RtRestoreHandlerLoop Builder.isOk
+          p88 = Builder.labelHereScoped scope0 p87 lbl7
+        in p88)))
 
 -- | `d_resume(rdi=resumption token, rsi=value)`：尾 resume 到 comp fiber；不返回。
 --   换栈前清掉 busy 位 —— 续延里的 perform 由本帧处理。
 dResumeFn : NativeFunc
 dResumeFn =
   rtFunc
-    "d_resume"
+    (Builder.rtFnName Builder.RtDResume)
     32
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ICmpMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_used"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_inline"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeValField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (Builder.rtFnSym Builder.RtWriteBarrier), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRax NativeLayout.handlerPerfFiberField)))), ICall (nativeRtSym "fiber_switch_tail"), (IOp (ILeaData Rdi (nativeDataSym "site_dresume_tail"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_inline"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_used"))), (IOp (ILeaData Rdi (nativeDataSym "site_dresume_used"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_used")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldr_inline")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rsi Builder.KInt
+          p3 = Builder.assumeReg p2 Rdi Builder.KInt
+          p4 = Builder.storeSlotWord p3 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p5 = Builder.storeSlotWord p4 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p6 = Builder.loadSlotWord p5 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p7 = Builder.cmpPtrFieldImm p6 PRax (NativeLayout.handlerUsedField) (0) Builder.isOk
+          p8 = Builder.jccScoped scope0 p7 CondNe lbl0 Builder.isOk
+          p9 = Builder.movImm p8 Rcx (1)
+          p10 = Builder.storePtrWord p9 PRax (NativeLayout.handlerUsedField) (RegImmReg Rcx) Builder.isOk
+          p11 = Builder.loadPtrWord p10 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p12 = Builder.aluRegImm p11 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p13 = Builder.jccScoped scope0 p12 CondNz lbl1 Builder.isOk
+          p14 = Builder.loadSlotWord p13 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p15 = Builder.storePtrWord p14 PRax (NativeLayout.handlerResumeValField) (RegImmReg Rcx) Builder.isOk
+          p16 = Builder.movRegWord p15 Rdi Rax Builder.isOk
+          p17 = Builder.callSigned p16 Builder.RtWriteBarrier Builder.isOk
+          p18 = Builder.loadSlotWord p17 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p19 = Builder.loadPtrWord p18 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p20 = Builder.aluRegImm p19 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p21 = Builder.storePtrWord p20 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p22 = Builder.loadRipWord p21 Rdi (nativeExactDataSym fiberCurLabel)
+          p23 = Builder.loadPtrWord p22 Rsi PRax (NativeLayout.handlerPerfFiberField) Builder.isOk
+          p24 = Builder.callNoReturn p23 Builder.RtFiberSwitchTail Builder.isOk
+          p25 = Builder.leaData p24 Rdi (nativeDataSym "site_dresume_tail")
+          p26 = Builder.callNoReturnJoin scope0 p25 Builder.RtTrapImpossibleAt lbl1 Builder.isOk
+          p27 = Builder.loadSlotWord p26 Rax (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p28 = Builder.retJoin scope0 p27 lbl0
+          p29 = Builder.leaData p28 Rdi (nativeDataSym "site_dresume_used")
+          p30 = Builder.callNoReturn p29 Builder.RtTrapImpossibleAt Builder.isOk
+        in p30)))
 
 -- | `d_resume_nt(rdi = resumption token, rsi = value) -> rax = resume 的结果`：
 --   非尾 resume。控制交回执行 perform 的 fiber；它正常收尾时结果过 `ret` 返回，
@@ -7279,29 +8129,158 @@ dResumeFn =
 dResumeNtFn : NativeFunc
 dResumeNtFn =
   rtFunc
-    "d_resume_nt"
+    (Builder.rtFnName Builder.RtDResumeNt)
     64
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (ICmpMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmImm 0))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_used"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerUsedField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_kind"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeValField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (Builder.rtFnSym Builder.RtWriteBarrier), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerResumeDepthField)))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerResumeDepthField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluAnd Rcx (OpImm handlerKindInline))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rdi) (OpRip (nativeExactDataSym fiberCurLabel)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRax NativeLayout.handlerPerfFiberField)))), ICall (nativeRtSym "fiber_switch"), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerKindField)))), (IOp (IBinReg AluOr Rcx (OpImm handlerKindBusy))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.handlerKindField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax NativeLayout.handlerStatusField)))), (IOp (ICmp (OpReg Rcx) (OpImm handlerStatusDone))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_done"))), (IOp (ICmp (OpReg Rcx) (OpImm handlerStatusPerformed))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_status"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerOpValField)))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8))) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerOpHField)))), (IOp (IMov (OpReg Rsi) (OpImm 2))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_out"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_done"))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax NativeLayout.handlerResultField)))), (IOp (IBinReg AluSub Rsp (OpImm 64))), (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax NativeLayout.handlerRetField)))), (IOp (IMov (OpReg Rsi) (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpReg Rsp))), ICall (nativeRtSym "apply"), (IOp (IBinReg AluAdd Rsp (OpImm 64))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_out"))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx NativeLayout.handlerResumeDepthField)))), (IOp (IBinReg AluSub Rdx (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.handlerResumeDepthField)) (RegImmReg Rdx))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_used"))), (IOp (ILeaData Rdi (nativeDataSym "site_dresume_nt_used"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_kind"))), (IOp (ILeaData Rdi (nativeDataSym "site_dresume_nt_kind"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_status"))), (IOp (ILeaData Rdi (nativeDataSym "site_dresume_nt_status"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_used")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_kind")
+          lbl2 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_done")
+          lbl3 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_status")
+          lbl4 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldrn_out")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.assumeReg p2 Rsi Builder.KInt
+          p4 = Builder.assumeReg p3 Rdi Builder.KInt
+          p5 = Builder.assumeReg p4 Rsp Builder.KInt
+          p6 = Builder.storeSlotWord p5 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p7 = Builder.storeSlotWord p6 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p8 = Builder.loadSlotWord p7 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p9 = Builder.cmpPtrFieldImm p8 PRax (NativeLayout.handlerUsedField) (0) Builder.isOk
+          p10 = Builder.jccScoped scope0 p9 CondNe lbl0 Builder.isOk
+          p11 = Builder.movImm p10 Rcx (1)
+          p12 = Builder.storePtrWord p11 PRax (NativeLayout.handlerUsedField) (RegImmReg Rcx) Builder.isOk
+          p13 = Builder.loadPtrWord p12 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p14 = Builder.aluRegImm p13 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondNz lbl1 Builder.isOk
+          p16 = Builder.loadSlotWord p15 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p17 = Builder.storePtrWord p16 PRax (NativeLayout.handlerResumeValField) (RegImmReg Rcx) Builder.isOk
+          p18 = Builder.movRegWord p17 Rdi Rax Builder.isOk
+          p19 = Builder.callSigned p18 Builder.RtWriteBarrier Builder.isOk
+          p20 = Builder.loadSlotWord p19 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p21 = Builder.loadPtrWord p20 Rcx PRax (NativeLayout.handlerResumeDepthField) Builder.isOk
+          p22 = Builder.aluRegImm p21 AluAdd Rcx (1) Builder.isOk
+          p23 = Builder.storePtrWord p22 PRax (NativeLayout.handlerResumeDepthField) (RegImmReg Rcx) Builder.isOk
+          p24 = Builder.loadPtrWord p23 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p25 = Builder.aluRegImm p24 AluAnd Rcx (handlerKindInline) Builder.isOk
+          p26 = Builder.storePtrWord p25 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p27 = Builder.loadRipWord p26 Rdi (nativeExactDataSym fiberCurLabel)
+          p28 = Builder.loadPtrWord p27 Rsi PRax (NativeLayout.handlerPerfFiberField) Builder.isOk
+          p29 = Builder.callSigned p28 Builder.RtFiberSwitch Builder.isOk
+          p30 = Builder.loadSlotWord p29 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p31 = Builder.loadPtrWord p30 Rcx PRax (NativeLayout.handlerKindField) Builder.isOk
+          p32 = Builder.aluRegImm p31 AluOr Rcx (handlerKindBusy) Builder.isOk
+          p33 = Builder.storePtrWord p32 PRax (NativeLayout.handlerKindField) (RegImmReg Rcx) Builder.isOk
+          p34 = Builder.loadPtrWord p33 Rcx PRax (NativeLayout.handlerStatusField) Builder.isOk
+          p35 = Builder.cmpRegImm p34 Rcx (handlerStatusDone) Builder.isOk
+          p36 = Builder.jccScoped scope0 p35 CondE lbl2 Builder.isOk
+          p37 = Builder.cmpRegImm p36 Rcx (handlerStatusPerformed) Builder.isOk
+          p38 = Builder.jccScoped scope0 p37 CondNe lbl3 Builder.isOk
+          p39 = Builder.loadPtrWord p38 Rdx PRax (NativeLayout.handlerOpValField) Builder.isOk
+          p40 = Builder.subRsp p39 4 Builder.isOk
+          p41 = Builder.storePtrWord p40 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p42 = Builder.storePtrWord p41 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 8) (RegImmReg Rax) Builder.isOk
+          p43 = Builder.loadPtrWord p42 Rdi PRax (NativeLayout.handlerOpHField) Builder.isOk
+          p44 = Builder.movImm p43 Rsi (2)
+          p45 = Builder.movRegWord p44 Rdx Rsp Builder.isOk
+          p46 = Builder.callSigned p45 Builder.RtApply Builder.isOk
+          p47 = Builder.addRsp p46 4 Builder.isOk
+          p48 = Builder.jumpScoped scope0 p47 lbl4
+          p49 = Builder.labelHereScoped scope0 p48 lbl2
+          p50 = Builder.loadSlotWord p49 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p51 = Builder.loadPtrWord p50 Rdx PRax (NativeLayout.handlerResultField) Builder.isOk
+          p52 = Builder.subRsp p51 4 Builder.isOk
+          p53 = Builder.storePtrWord p52 PRsp (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdx) Builder.isOk
+          p54 = Builder.loadPtrWord p53 Rdi PRax (NativeLayout.handlerRetField) Builder.isOk
+          p55 = Builder.movImm p54 Rsi (1)
+          p56 = Builder.movRegWord p55 Rdx Rsp Builder.isOk
+          p57 = Builder.callSigned p56 Builder.RtApply Builder.isOk
+          p58 = Builder.addRsp p57 4 Builder.isOk
+          p59 = Builder.labelHereScoped scope0 p58 lbl4
+          p60 = Builder.loadSlotWord p59 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p61 = Builder.loadPtrWord p60 Rdx PRcx (NativeLayout.handlerResumeDepthField) Builder.isOk
+          p62 = Builder.aluRegImm p61 AluSub Rdx (1) Builder.isOk
+          p63 = Builder.storePtrWord p62 PRcx (NativeLayout.handlerResumeDepthField) (RegImmReg Rdx) Builder.isOk
+          p64 = Builder.retJoin scope0 p63 lbl0
+          p65 = Builder.leaData p64 Rdi (nativeDataSym "site_dresume_nt_used")
+          p66 = Builder.callNoReturnJoin scope0 p65 Builder.RtTrapImpossibleAt lbl1 Builder.isOk
+          p67 = Builder.leaData p66 Rdi (nativeDataSym "site_dresume_nt_kind")
+          p68 = Builder.callNoReturnJoin scope0 p67 Builder.RtTrapImpossibleAt lbl3 Builder.isOk
+          p69 = Builder.leaData p68 Rdi (nativeDataSym "site_dresume_nt_status")
+          p70 = Builder.callNoReturn p69 Builder.RtTrapImpossibleAt Builder.isOk
+        in p70)))
 
 -- | 自检用 ret：恒等。
 dSelftestRetFn : NativeFunc
-dSelftestRetFn = rtFunc "d_selftest_ret" 0 [(IOp (IMov (OpReg Rax) (OpReg Rsi)))]
+dSelftestRetFn =
+  rtFunc
+    (Builder.rtFnName Builder.RtDSelftestRet)
+    0
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rsi Builder.KInt
+          p1 = Builder.movRegWord p0 Rax Rsi Builder.isOk
+        in p1)))
 
 -- | 自检用 opH：`op + 100`，先强制 GC 验证帧/闭包根，再尾 resume。
 dSelftestOphFn : NativeFunc
 dSelftestOphFn =
   rtFunc
-    "d_selftest_oph"
+    (Builder.rtFnName Builder.RtDSelftestOph)
     32
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rsi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rdx))), ICall (Builder.rtFnSym Builder.RtGcCollect), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IBinReg AluAdd Rax (OpImm 100))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), ICall (nativeRtSym "d_resume"), (IOp (ILeaData Rdi (nativeDataSym "site_fselftest_resume"))), ICall (Builder.rtFnSym Builder.RtTrapImpossibleAt)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rdx Builder.KInt
+          p2 = Builder.assumeReg p1 Rsi Builder.KInt
+          p3 = Builder.storeSlotWord p2 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rsi) Builder.isOk
+          p4 = Builder.storeSlotWord p3 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rdx) Builder.isOk
+          p5 = Builder.callSigned p4 Builder.RtGcCollect Builder.isOk
+          p6 = Builder.loadSlotWord p5 Rax (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p7 = Builder.aluRegImm p6 AluAdd Rax (100) Builder.isOk
+          p8 = Builder.storeSlotWord p7 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rax) Builder.isOk
+          p9 = Builder.loadSlotWord p8 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p10 = Builder.movRegWord p9 Rsi Rax Builder.isOk
+          p11 = Builder.callSigned p10 Builder.RtDResume Builder.isOk
+          p12 = Builder.leaData p11 Rdi (nativeDataSym "site_fselftest_resume")
+          p13 = Builder.callNoReturn p12 Builder.RtTrapImpossibleAt Builder.isOk
+        in p13)))
 
 -- | 自检用 comp：perform 一次，并检查 perform 期间堆指针不增长。
 dSelftestCompFn : NativeFunc
 dSelftestCompFn =
   rtFunc
-    "d_selftest_comp"
+    (Builder.rtFnName Builder.RtDSelftestComp)
     32
-    [(IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))), (IOp (IMovMem (OpRip (nativeExactDataSym dAllocLabel)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm 1))), (IOp (IMov (OpReg Rsi) (OpImm 5))), ICall (nativeRtSym "d_perform"), (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym dAllocLabel)))), (IOp (IMov (OpReg Rdx) (OpRip (nativeExactDataSym nativeHeapPtrLabel)))), (IOp (IBinReg AluSub Rdx (OpReg Rcx))), (IOp (ITest Rdx Rdx)), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_fail"))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_ret"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_fail"))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))), (IOp (IMov (OpReg Rdi) (OpImm 8))), (IOp ISyscall), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_ret")))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          lbl0 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_fail")
+          lbl1 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Ldsc_ret")
+          p0 = Builder.assumeReg Builder.beginPlan Rax Builder.KInt
+          p1 = Builder.assumeReg p0 Rcx Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx Builder.KInt
+          p3 = Builder.loadRipWord p2 Rax (nativeExactDataSym nativeHeapPtrLabel)
+          p4 = Builder.storeRipWord p3 (nativeExactDataSym dAllocLabel) (RegImmReg Rax) Builder.isOk
+          p5 = Builder.movImm p4 Rdi (1)
+          p6 = Builder.movImm p5 Rsi (5)
+          p7 = Builder.callSigned p6 Builder.RtDPerform Builder.isOk
+          p8 = Builder.loadRipWord p7 Rcx (nativeExactDataSym dAllocLabel)
+          p9 = Builder.loadRipWord p8 Rdx (nativeExactDataSym nativeHeapPtrLabel)
+          p10 = Builder.aluRegReg p9 AluSub Rdx Rcx Builder.isOk
+          p11 = Builder.testRegs p10 Rdx Rdx Builder.isOk
+          p12 = Builder.jccScoped scope0 p11 CondNz lbl0 Builder.isOk
+          p13 = Builder.jumpScoped scope0 p12 lbl1
+          p14 = Builder.labelHereScoped scope0 p13 lbl0
+          p15 = Builder.movImm p14 Rax (sysNr "exit_group")
+          p16 = Builder.movImm p15 Rdi (8)
+          p17 = Builder.syscall p16
+          p18 = Builder.labelHereScoped scope0 p17 lbl1
+        in p18)))
 
 -- ---------------------------------------------------------------
 -- 函数表与 IR 符号映射
