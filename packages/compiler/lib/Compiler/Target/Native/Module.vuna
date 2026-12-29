@@ -6139,7 +6139,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 19"
+    keyVersion = "native-unit-codegen 20"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)

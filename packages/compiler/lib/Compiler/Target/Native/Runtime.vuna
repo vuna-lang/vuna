@@ -2895,16 +2895,6 @@ arrayElemLoadFn =
       ICall (nativeRtSym "mut_inline_to_boxed")
     ]
 
--- | 空数组（旧通用符号，回退单字描述符）。
-arrayEmptyFn : NativeFunc
-arrayEmptyFn =
-  rtRawFunc
-    "array_empty"
-    [
-      (IOp (ILeaData Rdi (nativeDataSym "dyn_default_desc"))),
-      (IOp (IJmpFn (nativeRtSym "array_empty_layout")))
-    ]
-
 -- | `array_empty_layout(rdi = desc)` -> rax = 空数组。
 arrayEmptyLayoutFn : NativeFunc
 arrayEmptyLayoutFn =
@@ -3035,15 +3025,6 @@ arraySetLayoutFn =
       (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6))))
     ]
 
-arraySetFn : NativeFunc
-arraySetFn =
-  rtRawFunc
-    "array_set"
-    [
-      (IOp (ILeaData Rcx (nativeDataSym "dyn_default_desc"))),
-      (IOp (IJmpFn (nativeRtSym "array_set_layout")))
-    ]
-
 -- | 布局感知 `arrayInsertAt`：rdi = 数组、rsi = 下标、rdx = 新值、rcx = 布局提示。
 arrayInsertAtLayoutFn : NativeFunc
 arrayInsertAtLayoutFn =
@@ -3121,15 +3102,6 @@ arrayInsertAtLayoutFn =
       (IOp (IBinReg AluImul Rcx (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 7)))),
       (IOp IRepMovsb),
       (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 6))))
-    ]
-
-arrayInsertAtFn : NativeFunc
-arrayInsertAtFn =
-  rtRawFunc
-    "array_insert_at"
-    [
-      (IOp (ILeaData Rcx (nativeDataSym "dyn_default_desc"))),
-      (IOp (IJmpFn (nativeRtSym "array_insert_at_layout")))
     ]
 
 -- | `array_remove_at`：rdi = 数组、rsi = 下标 -> rax = 新数组（COW）。
@@ -3234,15 +3206,6 @@ arrayMakeLayoutFn =
       (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_loop"))),
       (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_aml_done"))),
       (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3))))
-    ]
-
-arrayMakeFn : NativeFunc
-arrayMakeFn =
-  rtRawFunc
-    "array_make"
-    [
-      (IOp (ILeaData Rdx (nativeDataSym "dyn_default_desc"))),
-      (IOp (IJmpFn (nativeRtSym "array_make_layout")))
     ]
 
 -- | `array_copy`：rdi = 数组 -> rax = 新数组（同布局复制整块）。
@@ -8288,7 +8251,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf Builder.RtStrLt CondL, strCompareFnOf Builder.RtStrLe CondLe, strCompareFnOf Builder.RtStrGt CondG, strCompareFnOf Builder.RtStrGe CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
+    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf Builder.RtStrLt CondL, strCompareFnOf Builder.RtStrLe CondLe, strCompareFnOf Builder.RtStrGt CondG, strCompareFnOf Builder.RtStrGe CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetLayoutFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
@@ -8323,12 +8286,12 @@ nativeRtTarget (RtC RtNatDiv) = Just (nativeRtLabel "nat_div")
 nativeRtTarget (RtC RtNatToInt) = Just (nativeRtLabel "nat_to_int")
 nativeRtTarget (RtC RtNatFromInt) = Just (nativeRtLabel "nat_from_int")
 nativeRtTarget (RtC RtArrayLength) = Just (nativeRtLabel "array_length")
-nativeRtTarget (RtC RtArrayEmpty) = Just (nativeRtLabel "array_empty")
+nativeRtTarget (RtC RtArrayEmpty) = Nothing
 nativeRtTarget (RtC RtArrayGet) = Just (nativeRtLabel "array_get")
-nativeRtTarget (RtC RtArraySet) = Just (nativeRtLabel "array_set")
-nativeRtTarget (RtC RtArrayInsertAt) = Just (nativeRtLabel "array_insert_at")
+nativeRtTarget (RtC RtArraySet) = Nothing
+nativeRtTarget (RtC RtArrayInsertAt) = Nothing
 nativeRtTarget (RtC RtArrayRemoveAt) = Just (nativeRtLabel "array_remove_at")
-nativeRtTarget (RtC RtArrayMake) = Just (nativeRtLabel "array_make")
+nativeRtTarget (RtC RtArrayMake) = Nothing
 nativeRtTarget (RtC RtPrimVecToArray) = Nothing
 nativeRtTarget (RtC RtPrimVecFromArray) = Nothing
 nativeRtTarget (RtC RtPrimVecGet) = Just (nativeRtLabel "array_get")
@@ -8510,10 +8473,10 @@ nativeRtValueArity (RtC RtNatFromInt) = 0
 nativeRtValueArity (RtC RtArrayLength) = 1
 nativeRtValueArity (RtC RtArrayEmpty) = 0
 nativeRtValueArity (RtC RtArrayGet) = 2
-nativeRtValueArity (RtC RtArraySet) = 3
-nativeRtValueArity (RtC RtArrayInsertAt) = 3
+nativeRtValueArity (RtC RtArraySet) = 0
+nativeRtValueArity (RtC RtArrayInsertAt) = 0
 nativeRtValueArity (RtC RtArrayRemoveAt) = 2
-nativeRtValueArity (RtC RtArrayMake) = 2
+nativeRtValueArity (RtC RtArrayMake) = 0
 nativeRtValueArity (RtC RtPrimVecToArray) = 1
 nativeRtValueArity (RtC RtPrimVecFromArray) = 1
 nativeRtValueArity (RtC RtPrimVecGet) = 2

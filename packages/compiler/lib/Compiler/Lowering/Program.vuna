@@ -1082,10 +1082,10 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
                 in if env.lwShared.irSharedVecFlat && family == vecTypeName (lwLangOf env) then
                   case Loc.lastSeg c of
                     -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
-                    "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
+                    "Nil" => OkC (IrRtApp (RtC RtPrimArrayEmptyLayout) [IrInt 0], st)
                     "::" =>
                       case irs2 of
-                        [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
+                        [x, xs] => OkC (IrRtApp (RtC RtPrimArrayInsertAtLayout) [xs, IrInt 0, x, IrInt 0], st)
                         _ => icInternal "Vec cons must have exactly two runtime arguments"
                     _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
                 else if NameSet.member family env.lwUnboxed then
