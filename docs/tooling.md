@@ -20,8 +20,8 @@
 
 根 `vuna.toml` 声明 workspace；包内 manifest 声明 `[dependencies]` 与 `[layers]`。无 manifest
 的单文件只有 ad-hoc 上下文。`Prelude` / `Base` / `Test` 是三个默认包角色，由安装目录的
-`lib/vuna/default-packages.toml` 映射到实际包目录（默认三件套）并缓存到 `VUNA_PKG_STATE`；
-默认提供者与 `[override.dependencies]` 的整套覆盖规则见 [architecture.md](architecture.md)。
+`lib/vuna/default-packages.toml` 映射到实际包目录（默认三件套）；默认提供者与
+`[override.dependencies]` 的整套覆盖规则见 [architecture.md](architecture.md)。
 `[export].modules` 只允许公开模块：模块路径含精确 `Internal` 段的内部模块不得列入。测试上下文
 （`tests/`）不受 `[export].modules` 过滤，可直接导入测试作用域内的 `lib/` 与 `apps/` 内部模块。
 
