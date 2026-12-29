@@ -1,0 +1,346 @@
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Target.Native.Model as Model
+import Compiler.Target.Native.Obligation as Obligation
+import Compiler.Target.Native.Runtime as Runtime
+
+checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+mkFramed : String -> List Model.Instr -> Model.NativeFunc
+mkFramed label body =
+  Model.NativeFunc label (Model.frameSizeOfBytes 16) body ["test"]
+
+mkLeaf : String -> List Model.Instr -> Model.NativeFunc
+mkLeaf label body =
+  Model.NativeFunc label Model.frameSizeZero body ["test"]
+
+mkSyscall : String -> List Model.Instr -> Model.NativeFunc
+mkSyscall label body =
+  Model.NativeFunc label (Model.frameSizeOfBytes 16) body ["test"]
+
+pushInstr : Model.Reg -> Model.Instr
+pushInstr r = Model.IOp (Model.IPush r)
+
+popInstr : Model.Reg -> Model.Instr
+popInstr r = Model.IOp (Model.IPop r)
+
+openFrameBody : List Model.Instr
+openFrameBody =
+  [
+    pushInstr Model.Rbp,
+    Model.IOp (Model.IMov (Model.OpReg Model.Rbp) (Model.OpReg Model.Rsp))
+  ]
+
+closeFrameBody : List Model.Instr
+closeFrameBody =
+  [
+    Model.IOp (Model.IMov (Model.OpReg Model.Rsp) (Model.OpReg Model.Rbp)),
+    popInstr Model.Rbp
+  ]
+
+frameSaveBody : Model.Reg -> List Model.Instr
+frameSaveBody r = append [pushInstr r] openFrameBody
+
+frameClosePopBody : Model.Reg -> List Model.Instr
+frameClosePopBody r = append closeFrameBody [popInstr r]
+
+goodFramedBody : List Model.Instr
+goodFramedBody =
+  append
+    [pushInstr Model.Rbx, pushInstr Model.R12]
+    (append
+      openFrameBody
+      (append
+        [Model.IOp (Model.IMov (Model.OpReg Model.Rbx) (Model.OpReg Model.Rax))]
+        (append
+          [Model.IOp (Model.IMov (Model.OpReg Model.R12) (Model.OpReg Model.Rax))]
+          (append
+            closeFrameBody
+            [popInstr Model.R12, popInstr Model.Rbx, Model.IOp Model.IRet]))))
+
+goodTailBody : List Model.Instr
+goodTailBody =
+  append
+    (frameSaveBody Model.Rbx)
+    (append
+      (frameClosePopBody Model.Rbx)
+      [Model.IOp (Model.IJmp (Model.rawLabel "target"))])
+
+missingPopBody : List Model.Instr
+missingPopBody =
+  append (frameSaveBody Model.Rbx) (append closeFrameBody [Model.IOp Model.IRet])
+
+duplicatePopBody : List Model.Instr
+duplicatePopBody =
+  append
+    (frameSaveBody Model.Rbx)
+    (append closeFrameBody [popInstr Model.Rbx, popInstr Model.Rbx, Model.IOp Model.IRet])
+
+wrongOrderBody : List Model.Instr
+wrongOrderBody =
+  append
+    [pushInstr Model.Rbx, pushInstr Model.R12]
+    (append
+      openFrameBody
+      (append
+        closeFrameBody
+        [popInstr Model.Rbx, popInstr Model.R12, Model.IOp Model.IRet]))
+
+writeAfterRestoreBody : List Model.Instr
+writeAfterRestoreBody =
+  append
+    (frameSaveBody Model.Rbx)
+    (append
+      (frameClosePopBody Model.Rbx)
+      [
+        Model.IOp (Model.IMov (Model.OpReg Model.Rbx) (Model.OpReg Model.Rax)),
+        Model.IOp Model.IRet
+      ])
+
+writeWithoutSaveBody : List Model.Instr
+writeWithoutSaveBody =
+  append
+    openFrameBody
+    (append
+      [Model.IOp (Model.IMov (Model.OpReg Model.Rbx) (Model.OpReg Model.Rax))]
+      (append closeFrameBody [Model.IOp Model.IRet]))
+
+restoreWithoutSaveBody : List Model.Instr
+restoreWithoutSaveBody =
+  append
+    openFrameBody
+    (append closeFrameBody [popInstr Model.Rbx, Model.IOp Model.IRet])
+
+duplicateSaveBody : List Model.Instr
+duplicateSaveBody =
+  append
+    [pushInstr Model.Rbx, pushInstr Model.Rbx]
+    (append
+      openFrameBody
+      (append
+        closeFrameBody
+        [popInstr Model.Rbx, popInstr Model.Rbx, Model.IOp Model.IRet]))
+
+earlyRetBody : List Model.Instr
+earlyRetBody =
+  append
+    openFrameBody
+    [Model.IOp Model.IRet, Model.IOp (Model.IMov (Model.OpReg Model.Rsp) (Model.OpReg Model.Rbp)), popInstr Model.Rbp, Model.IOp Model.IRet]
+
+missingFrameOpenBody : List Model.Instr
+missingFrameOpenBody = [Model.IOp Model.INop, Model.IOp Model.IRet]
+
+missingFrameCloseBody : List Model.Instr
+missingFrameCloseBody = append openFrameBody [Model.IOp Model.IRet]
+
+duplicateFrameCloseBody : List Model.Instr
+duplicateFrameCloseBody =
+  append closeFrameBody [popInstr Model.Rbp, Model.IOp Model.IRet]
+
+scopeEnter : Obligation.ScopeMarker -> Model.Instr
+scopeEnter m = Model.ICall (Obligation.scopeEnterLabel m)
+
+scopeLeave : Obligation.ScopeMarker -> Model.Instr
+scopeLeave m = Model.ICall (Obligation.scopeLeaveLabel m)
+
+goodScopesBody : List Model.Instr
+goodScopesBody =
+  [
+    scopeEnter Obligation.ScopeStRegion,
+    scopeEnter Obligation.ScopeOwnedScope,
+    scopeEnter Obligation.ScopeCleanup,
+    scopeLeave Obligation.ScopeCleanup,
+    scopeLeave Obligation.ScopeOwnedScope,
+    scopeLeave Obligation.ScopeStRegion,
+    Model.IOp Model.IRet
+  ]
+
+missingLeaveBody : List Model.Instr
+missingLeaveBody = [scopeEnter Obligation.ScopeStRegion, Model.IOp Model.IRet]
+
+duplicateLeaveBody : List Model.Instr
+duplicateLeaveBody =
+  [
+    scopeEnter Obligation.ScopeStRegion,
+    scopeLeave Obligation.ScopeStRegion,
+    scopeLeave Obligation.ScopeStRegion,
+    Model.IOp Model.IRet
+  ]
+
+leaveWithoutEnterBody : List Model.Instr
+leaveWithoutEnterBody = [scopeLeave Obligation.ScopeOwnedScope, Model.IOp Model.IRet]
+
+wrongNestingBody : List Model.Instr
+wrongNestingBody =
+  [
+    scopeEnter Obligation.ScopeOwnedScope,
+    scopeEnter Obligation.ScopeStRegion,
+    scopeLeave Obligation.ScopeOwnedScope,
+    scopeLeave Obligation.ScopeStRegion,
+    Model.IOp Model.IRet
+  ]
+
+branchMismatchBody : List Model.Instr
+branchMismatchBody =
+  [
+    scopeEnter Obligation.ScopeStRegion,
+    Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rax)),
+    Model.IOp (Model.IJcc Model.CondE (Model.rawLabel ".Lbranch_close")),
+    Model.IOp (Model.IJmp (Model.rawLabel ".Ljoin")),
+    Model.IOp (Model.ILabel (Model.rawLabel ".Lbranch_close")),
+    scopeLeave Obligation.ScopeStRegion,
+    Model.IOp (Model.ILabel (Model.rawLabel ".Ljoin")),
+    Model.IOp Model.IRet
+  ]
+
+diagsOf : List Model.Instr -> List Obligation.ObligationDiag
+diagsOf body = Obligation.checkFunc (mkFramed "probe" body)
+
+scopeDiagsOf : List Model.Instr -> List Obligation.ObligationDiag
+scopeDiagsOf body = Obligation.checkFunc (mkLeaf "scope_probe" body)
+
+hasKind : Obligation.ObligationKind -> List Obligation.ObligationDiag -> Bool
+hasKind kind ds = Obligation.hasDiagKind kind ds
+
+-- | @name native-obligations-frame
+export case_native_obligations_frame : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_frame () =
+  let
+    good = diagsOf goodFramedBody
+    tail = diagsOf goodTailBody
+    missing = diagsOf missingPopBody
+    dupPop = diagsOf duplicatePopBody
+    wrongOrder = diagsOf wrongOrderBody
+    afterWrite = diagsOf writeAfterRestoreBody
+    unsavedWrite = diagsOf writeWithoutSaveBody
+    noSave = diagsOf restoreWithoutSaveBody
+    dupSave = diagsOf duplicateSaveBody
+    early = diagsOf earlyRetBody
+    noOpen = diagsOf missingFrameOpenBody
+    noClose = diagsOf missingFrameCloseBody
+    dupClose = diagsOf duplicateFrameCloseBody
+    _ = checkCase "frame-good" (length good == 0) "well-formed framed prologue/epilogue passes"
+    _ = checkCase "frame-tail-good" (length tail == 0) "tail jump after full teardown passes"
+    _ = checkCase "frame-missing-pop" (hasKind Obligation.OblMissingRestore missing) "missing callee-saved restore detected"
+    _ = checkCase "frame-duplicate-pop" (hasKind Obligation.OblDuplicateRestore dupPop) "duplicate restore detected"
+    _ = checkCase "frame-wrong-order" (hasKind Obligation.OblWrongRestoreOrder wrongOrder) "restore order mismatch detected"
+    _ = checkCase "frame-write-after-restore" (hasKind Obligation.OblWriteAfterRestore afterWrite) "write after restore detected"
+    _ = checkCase "frame-write-without-save" (hasKind Obligation.OblWriteWithoutSave unsavedWrite) "write to unsaved callee-saved detected"
+    _ = checkCase "frame-restore-without-save" (hasKind Obligation.OblRestoreWithoutSave noSave) "restore without save detected"
+    _ = checkCase "frame-duplicate-save" (hasKind Obligation.OblDuplicateSave dupSave) "duplicate save detected"
+    _ = checkCase "frame-early-ret" (hasKind Obligation.OblEarlyRet early) "early ret detected"
+    _ = checkCase "frame-missing-open" (hasKind Obligation.OblMissingFrameOpen noOpen) "missing frame open detected"
+    _ = checkCase "frame-missing-close" (hasKind Obligation.OblMissingFrameClose noClose) "missing frame close detected"
+    _ = checkCase "frame-duplicate-close" (hasKind Obligation.OblDuplicateFrameClose dupClose) "duplicate frame close detected"
+  in MkUnit
+
+-- | @name native-obligations-scope
+export case_native_obligations_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_scope () =
+  let
+    good = scopeDiagsOf goodScopesBody
+    missing = scopeDiagsOf missingLeaveBody
+    dup = scopeDiagsOf duplicateLeaveBody
+    orphan = scopeDiagsOf leaveWithoutEnterBody
+    wrong = scopeDiagsOf wrongNestingBody
+    branch = scopeDiagsOf branchMismatchBody
+    _ = checkCase "scope-good" (length good == 0) "nested enter/leave pairs pass"
+    _ = checkCase "scope-missing-leave" (hasKind Obligation.OblScopeMissingClose missing) "missing scope leave detected"
+    _ = checkCase "scope-duplicate-leave" (hasKind Obligation.OblScopeDuplicateClose dup) "duplicate scope leave detected"
+    _ = checkCase "scope-leave-without-enter" (hasKind Obligation.OblScopeCloseWithoutOpen orphan) "leave without enter detected"
+    _ = checkCase "scope-wrong-nesting" (hasKind Obligation.OblScopeWrongNesting wrong) "wrong scope nesting detected"
+    _ = checkCase "scope-branch-mismatch" (hasKind Obligation.OblBranchStateMismatch branch) "branch state mismatch detected"
+  in MkUnit
+
+-- | @name native-obligations-escapes
+export case_native_obligations_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_escapes () =
+  let
+    leaf = mkLeaf "leaf_probe" [Model.IOp Model.INop, Model.IOp Model.IRet]
+    syscall = mkSyscall "syscall_probe" [Model.IOp Model.ISyscall, Model.IOp Model.IRet]
+    framed = mkFramed "framed_probe" goodFramedBody
+    report = Obligation.checkFuncs [leaf, syscall, framed]
+    escapes = report.orEscapes
+    _ = checkCase "escapes-count" (length escapes == 2) "FnLeaf and FnSyscall are listed as escapes"
+    _ = checkCase "escapes-leaf" (anyEscape "leaf_probe" Model.FnLeaf escapes) "FnLeaf escape records kind"
+    _ = checkCase "escapes-syscall" (anyEscape "syscall_probe" Model.FnSyscall escapes) "FnSyscall escape records kind"
+    _ = checkCase "escapes-no-framed" (not (anyEscapeName "framed_probe" escapes)) "FnFramed is not an escape"
+    _ = checkCase "escapes-diags-empty" (length report.orDiags == 0) "clean functions have no diagnostics"
+  in MkUnit
+
+anyEscape : String -> Model.FnKind -> List Obligation.ObligationEscape -> Bool
+anyEscape _ _ [] = False
+anyEscape label kind (e :: rest) =
+  let
+    sameKind =
+      case (e.oeKind, kind) of
+        (Model.FnLeaf, Model.FnLeaf) => True
+        (Model.FnSyscall, Model.FnSyscall) => True
+        (Model.FnFramed, Model.FnFramed) => True
+        _ => False
+  in (e.oeFunc == label && sameKind) || anyEscape label kind rest
+
+anyEscapeName : String -> List Obligation.ObligationEscape -> Bool
+anyEscapeName _ [] = False
+anyEscapeName label (e :: rest) = e.oeFunc == label || anyEscapeName label rest
+
+countEscapes : List Model.NativeFunc -> Int
+countEscapes [] = 0
+countEscapes (f :: rest) =
+  let
+    n =
+      case Model.nativeFuncKind f of
+        Model.FnFramed => 0
+        Model.FnLeaf => 1
+        Model.FnSyscall => 1
+  in n + countEscapes rest
+
+allEscapeKindsOk : List Obligation.ObligationEscape -> Bool
+allEscapeKindsOk [] = True
+allEscapeKindsOk (e :: rest) =
+  let
+    ok =
+      case e.oeKind of
+        Model.FnLeaf => True
+        Model.FnSyscall => True
+        Model.FnFramed => False
+  in ok && allEscapeKindsOk rest
+
+-- | 当前运行时模板里尚未收口的义务缺口（不修 Runtime；只登记，等后续运行时/Verify 迁移）。
+--   四条都是非返回陷阱/处理器尾转移在拆帧前直接 `jmp` 到 `rt_trap_*` 或
+--   `restore_handler_loop`；入口/陷阱路径不允许返回，所以运行时模板当前不恢复帧。
+knownRuntimeGaps : List String
+knownRuntimeGaps = ["rt_assert", "rt_prim_fail", "rt_todo", "rt_d_perform"]
+
+containsString : String -> List String -> Bool
+containsString _ [] = False
+containsString s (x :: rest) = s == x || containsString s rest
+
+diagsAllMissingFrameClose : List Obligation.ObligationDiag -> Bool
+diagsAllMissingFrameClose [] = True
+diagsAllMissingFrameClose (d :: rest) =
+  d.odKind == Obligation.OblMissingFrameClose && diagsAllMissingFrameClose rest
+
+runtimeGapOk : Obligation.FuncObligation -> Bool
+runtimeGapOk fo =
+  containsString fo.foFunc knownRuntimeGaps && diagsAllMissingFrameClose fo.foDiags
+
+allRuntimeGapsOk : List Obligation.FuncObligation -> Bool
+allRuntimeGapsOk [] = True
+allRuntimeGapsOk (fo :: rest) = runtimeGapOk fo && allRuntimeGapsOk rest
+
+-- | @name native-obligations-runtime
+export case_native_obligations_runtime : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_native_obligations_runtime () =
+  let
+    runtimeReport = Obligation.checkFuncs Runtime.nativeRtFuncs
+    runtimeDiags = runtimeReport.orDiags
+    runtimeEscapes = runtimeReport.orEscapes
+    _ = checkCase "runtime-escapes-count" (length runtimeEscapes == countEscapes Runtime.nativeRtFuncs) "every FnLeaf/FnSyscall runtime function is listed as escape"
+    _ = checkCase "runtime-escapes-kinds" (allEscapeKindsOk runtimeEscapes) "runtime escapes only use FnLeaf/FnSyscall"
+    _ = checkCase "runtime-known-gaps" (length runtimeDiags == length knownRuntimeGaps && allRuntimeGapsOk runtimeDiags) "only registered runtime non-returning tail-transfer gaps remain"
+  in MkUnit

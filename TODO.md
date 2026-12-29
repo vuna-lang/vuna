@@ -20,6 +20,16 @@
   删除显式 `effect st (s : Region)` 声明并删除 `markBaseStDecls` 转换（保留编译器注入的
   Region 参数 label-only st）。（允许版本：`v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、
   `stage0-vuna test packages/compiler` 与自举固定点通过）。
+- `Native.Obligation` / `Native.ScopeToken` 尚未接入 `Native.Verify` / `Native.Module`：
+  `FnLeaf` / `FnSyscall` 作为显式逃逸口只由 `ObligationReport.orEscapes` 列出；当前
+  `Runtime.nativeRtFuncs` 有 4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` /
+  `rt_d_perform` 在拆帧前直接 `jmp` 到 trap / `restore_handler_loop`）以
+  `OblMissingFrameClose` 登记为已知缺口，不静默放宽检查。`ScopeToken` 只用线性 token 保证
+  帧/保存恢复/作用域构造句柄恰好消费一次；保存恢复顺序与作用域标记语义配对由 `Obligation`
+  检查产出指令，尚无类型索引状态。移除条件：锚点钉住包含本改动的版本后，由 #1814 适配并把
+  `Obligation.checkFuncs` / `checkProgram` 接入 `Verify`（非返回尾转移显式登记逃逸口或恢复
+  帧），#1816 词法 scope 句柄取代最小 token 并删除旧语料。（允许版本：`v0.1.1-alpha.16`；
+  验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
 
 ## v0.1.1-alpha.13
 

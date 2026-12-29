@@ -1,0 +1,662 @@
+-- native 运行时构造层的义务检查器（帧 / 保存恢复 / 作用域配对）。
+--
+-- 本模块只读 `NativeFunc` / `List Instr` 与 `Model` 的闭合事实（`instrWrittenRegs`、
+-- `nativeCalleeSavedRegs`、`nativeFuncKind`、`FnKind`），不引入第二套持久 IR，也不参与
+-- 产物改写。诊断是闭合枚举 `ObligationKind`（`deriving (Enumerate)`），消费点可穷尽匹配。
+--
+-- 检查分两类：
+--   * 帧与 callee-saved（`FnFramed`）：按基本块做前向状态分析，在入口 / 分支 / 出口检查
+--     帧打开/关闭、保存/恢复的“恰好一次”与恢复顺序；所有 `IRet`、尾跳转（`IJmp`/`IJmpReg`
+--     离开本函数）和结尾 epilogue 都是受检出口。
+--   * 作用域标记（所有函数）：对 `st_region_enter/leave`、`owned_scope_enter/leave`、
+--     `cleanup_push/pop` 做按函数/基本块的配对检查（进入/离开顺序、缺失、重复关闭）。
+--
+-- `FnLeaf` / `FnSyscall` 不自带上述帧/寄存器约定，作为显式逃逸口由 `ObligationEscape`
+-- 单独列出（不静默豁免，也不在 `checkFunc` 里产生帧/保存恢复诊断）；作用域标记仍受检查。
+--
+-- 边界：只 import Base、`Native.{Abi,Model}` 与 `Compiler.Common.{NameIndex,IntIndex}`；
+-- 不 import Runtime / Module / Verify，也不写 `List Instr`。
+
+import Base
+import qualified Compiler.Common.IntIndex as IntIndex
+import qualified Compiler.Common.NameIndex as NameIndex
+import Base.Data.List as List
+import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Model
+
+-- ---------------------------------------------------------------
+-- 闭合诊断与作用域标记
+-- ---------------------------------------------------------------
+-- | 一条义务诊断的闭合种类。新增种类必须同步 `obligationKindTag` 的穷尽匹配。
+export data ObligationKind(..) : Type where
+  -- | 保存过的 callee-saved 寄存器在出口前没有恢复。
+  OblMissingRestore : ObligationKind
+  -- | 同一个 callee-saved 寄存器被恢复多于一次。
+  OblDuplicateRestore : ObligationKind
+  -- | 恢复顺序与保存栈不一致（恢复集合对，但次序反了）。
+  OblWrongRestoreOrder : ObligationKind
+  -- | 恢复一个从未保存过的 callee-saved 寄存器。
+  OblRestoreWithoutSave : ObligationKind
+  -- | 寄存器恢复之后又被写入。
+  OblWriteAfterRestore : ObligationKind
+  -- | 写入一个未保存的 callee-saved 寄存器（保存/恢复纪律之外）。
+  OblWriteWithoutSave : ObligationKind
+  -- | 同一个 callee-saved 寄存器被重复保存。
+  OblDuplicateSave : ObligationKind
+  -- | 有帧函数在单出口之前提前 `ret`。
+  OblEarlyRet : ObligationKind
+  -- | 有帧函数在出口前没有建立帧（缺少 `push rbp`）。
+  OblMissingFrameOpen : ObligationKind
+  -- | 帧被重复建立（`push rbp` 多于一次）。
+  OblDuplicateFrameOpen : ObligationKind
+  -- | 有帧函数在出口前没有关闭帧（缺少 `pop rbp`）。
+  OblMissingFrameClose : ObligationKind
+  -- | 帧被重复关闭（`pop rbp` 多于一次或没有打开）。
+  OblDuplicateFrameClose : ObligationKind
+  -- | 作用域标记打开后没有对应关闭。
+  OblScopeMissingClose : ObligationKind
+  -- | 作用域标记被重复关闭。
+  OblScopeDuplicateClose : ObligationKind
+  -- | 关闭一个从未打开的作用域标记。
+  OblScopeCloseWithoutOpen : ObligationKind
+  -- | 关闭的作用域标记与当前嵌套栈顶不一致（嵌套顺序错误）。
+  OblScopeWrongNesting : ObligationKind
+  -- | 控制流汇合点的义务状态不一致（部分分支消费/恢复）。
+  OblBranchStateMismatch : ObligationKind
+deriving (Eq, Enumerate)
+
+export obligationKindTag : ObligationKind -> String
+obligationKindTag OblMissingRestore = "missing-restore"
+obligationKindTag OblDuplicateRestore = "duplicate-restore"
+obligationKindTag OblWrongRestoreOrder = "wrong-restore-order"
+obligationKindTag OblRestoreWithoutSave = "restore-without-save"
+obligationKindTag OblWriteAfterRestore = "write-after-restore"
+obligationKindTag OblWriteWithoutSave = "write-without-save"
+obligationKindTag OblDuplicateSave = "duplicate-save"
+obligationKindTag OblEarlyRet = "early-ret"
+obligationKindTag OblMissingFrameOpen = "missing-frame-open"
+obligationKindTag OblDuplicateFrameOpen = "duplicate-frame-open"
+obligationKindTag OblMissingFrameClose = "missing-frame-close"
+obligationKindTag OblDuplicateFrameClose = "duplicate-frame-close"
+obligationKindTag OblScopeMissingClose = "scope-missing-close"
+obligationKindTag OblScopeDuplicateClose = "scope-duplicate-close"
+obligationKindTag OblScopeCloseWithoutOpen = "scope-close-without-open"
+obligationKindTag OblScopeWrongNesting = "scope-wrong-nesting"
+obligationKindTag OblBranchStateMismatch = "branch-state-mismatch"
+
+-- | 运行时/生成码作用域标记的闭合集合。名字文本只作 ABI 映射，由
+--   `scopeEnterLabel` / `scopeLeaveLabel` 单点派生。
+export data ScopeMarker(..) : Type where
+  ScopeStRegion : ScopeMarker
+  ScopeOwnedScope : ScopeMarker
+  ScopeCleanup : ScopeMarker
+deriving (Eq, Enumerate)
+
+export scopeMarkerTag : ScopeMarker -> String
+scopeMarkerTag ScopeStRegion = "st-region"
+scopeMarkerTag ScopeOwnedScope = "owned-scope"
+scopeMarkerTag ScopeCleanup = "cleanup"
+
+-- | 作用域标记的打开 / 关闭角色。
+export data ScopeAction(..) : Type where
+  ScopeOpen : ScopeAction
+  ScopeClose : ScopeAction
+deriving (Eq, Enumerate)
+
+export scopeEnterLabel : ScopeMarker -> String
+scopeEnterLabel ScopeStRegion = nativeRtLabel "st_region_enter"
+scopeEnterLabel ScopeOwnedScope = nativeRtLabel "owned_scope_enter"
+scopeEnterLabel ScopeCleanup = nativeRtLabel "cleanup_push"
+
+export scopeLeaveLabel : ScopeMarker -> String
+scopeLeaveLabel ScopeStRegion = nativeRtLabel "st_region_leave"
+scopeLeaveLabel ScopeOwnedScope = nativeRtLabel "owned_scope_leave"
+scopeLeaveLabel ScopeCleanup = nativeRtLabel "cleanup_pop"
+
+-- | 运行时调用标签 -> 作用域标记与动作；不是作用域标记调用返回 `Nothing`。
+export scopeCallOf : String -> Maybe (ScopeMarker, ScopeAction)
+scopeCallOf label =
+  if label == scopeEnterLabel ScopeStRegion then
+    Just (ScopeStRegion, ScopeOpen)
+  else if label == scopeLeaveLabel ScopeStRegion then
+    Just (ScopeStRegion, ScopeClose)
+  else if label == scopeEnterLabel ScopeOwnedScope then
+    Just (ScopeOwnedScope, ScopeOpen)
+  else if label == scopeLeaveLabel ScopeOwnedScope then
+    Just (ScopeOwnedScope, ScopeClose)
+  else if label == scopeEnterLabel ScopeCleanup then
+    Just (ScopeCleanup, ScopeOpen)
+  else if label == scopeLeaveLabel ScopeCleanup then
+    Just (ScopeCleanup, ScopeClose)
+  else
+    Nothing
+
+-- | 一条义务诊断：闭合种类 + 结构化事实（寄存器 / 作用域标记），不返回裸文本集合。
+export record ObligationDiag where
+  odKind : ObligationKind
+  odReg : Maybe Reg
+  odExpectedReg : Maybe Reg
+  odScope : Maybe ScopeMarker
+  odExpectedScope : Maybe ScopeMarker
+
+mkDiag : ObligationKind -> ObligationDiag
+mkDiag kind = ObligationDiag kind Nothing Nothing Nothing Nothing
+
+mkDiagReg : ObligationKind -> Reg -> ObligationDiag
+mkDiagReg kind r = ObligationDiag kind (Just r) Nothing Nothing Nothing
+
+mkDiagRegExpected : ObligationKind -> Reg -> Reg -> ObligationDiag
+mkDiagRegExpected kind r expected =
+  ObligationDiag kind (Just r) (Just expected) Nothing Nothing
+
+mkDiagScope : ObligationKind -> ScopeMarker -> ObligationDiag
+mkDiagScope kind marker =
+  ObligationDiag kind Nothing Nothing (Just marker) Nothing
+
+mkDiagScopeExpected : ObligationKind -> ScopeMarker -> ScopeMarker -> ObligationDiag
+mkDiagScopeExpected kind marker expected =
+  ObligationDiag kind Nothing Nothing (Just marker) (Just expected)
+
+-- | 诊断的确定性展示文本（测试与报告用；主消费方读闭合字段）。
+export obligationDiagText : ObligationDiag -> String
+obligationDiagText d =
+  let
+    base = obligationKindTag d.odKind
+    regPart =
+      case d.odReg of
+        Nothing => ""
+        Just r => " reg=${regText r}"
+    expectedPart =
+      case d.odExpectedReg of
+        Nothing => ""
+        Just r => " expected=${regText r}"
+    scopePart =
+      case d.odScope of
+        Nothing => ""
+        Just m => " scope=${scopeMarkerTag m}"
+    expectedScopePart =
+      case d.odExpectedScope of
+        Nothing => ""
+        Just m => " expected-scope=${scopeMarkerTag m}"
+  in "${base}${regPart}${expectedPart}${scopePart}${expectedScopePart}"
+
+export hasDiagKind : ObligationKind -> List ObligationDiag -> Bool
+hasDiagKind _ [] = False
+hasDiagKind kind (d :: rest) = d.odKind == kind || hasDiagKind kind rest
+
+-- ---------------------------------------------------------------
+-- 逃逸口与报告
+-- ---------------------------------------------------------------
+-- | 显式逃逸口：`FnLeaf` / `FnSyscall` 的帧/寄存器约定不在本检查器约束内，单独列出。
+export record ObligationEscape where
+  oeFunc : String
+  oeKind : FnKind
+
+export fnKindText : FnKind -> String
+fnKindText FnLeaf = "FnLeaf"
+fnKindText FnFramed = "FnFramed"
+fnKindText FnSyscall = "FnSyscall"
+
+export obligationEscapeText : ObligationEscape -> String
+obligationEscapeText e = "${e.oeFunc}:${fnKindText e.oeKind}"
+
+-- | 一个函数的诊断集合；无违反的函数不进报告。
+export record FuncObligation where
+  foFunc : String
+  foDiags : List ObligationDiag
+
+-- | 一组函数（通常是一份 `nativeRtFuncs` 或整个程序的函数表）的义务报告。
+export record ObligationReport where
+  orDiags : List FuncObligation
+  orEscapes : List ObligationEscape
+
+export obligationReportOk : ObligationReport -> Bool
+obligationReportOk r = isEmptyList r.orDiags
+
+-- ---------------------------------------------------------------
+-- 列表 / 寄存器 helper
+-- ---------------------------------------------------------------
+elemReg : Reg -> List Reg -> Bool
+elemReg _ [] = False
+elemReg r (x :: rest) = sameReg r x || elemReg r rest
+
+listEqReg : List Reg -> List Reg -> Bool
+listEqReg [] [] = True
+listEqReg (x :: xs) (y :: ys) = sameReg x y && listEqReg xs ys
+listEqReg _ _ = False
+
+listEqScope : List ScopeMarker -> List ScopeMarker -> Bool
+listEqScope [] [] = True
+listEqScope (x :: xs) (y :: ys) = x == y && listEqScope xs ys
+listEqScope _ _ = False
+
+elemScope : ScopeMarker -> List ScopeMarker -> Bool
+elemScope _ [] = False
+elemScope m (x :: rest) = m == x || elemScope m rest
+
+removeReg : Reg -> List Reg -> List Reg
+removeReg _ [] = []
+removeReg r (x :: rest) =
+  if sameReg r x then removeReg r rest else x :: removeReg r rest
+
+removeScope : ScopeMarker -> List ScopeMarker -> List ScopeMarker
+removeScope _ [] = []
+removeScope m (x :: rest) =
+  if m == x then removeScope m rest else x :: removeScope m rest
+
+pushUniqueReg : Reg -> List Reg -> List Reg
+pushUniqueReg r xs = if elemReg r xs then xs else r :: xs
+
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList (_ :: _) = False
+
+-- ---------------------------------------------------------------
+-- 前向义务状态
+-- ---------------------------------------------------------------
+data FramePhase : Type where
+  FrameIdle : FramePhase
+  FrameOpen : FramePhase
+  FrameClosed : FramePhase
+deriving (Eq)
+
+-- | 当前路径上的帧 / 保存 / 作用域状态。`osSaved` 以栈顶在前（最后 push 的最先 pop）；
+--   `osRestored` 记录已恢复的寄存器（用于重复恢复与恢复后再写）。
+record OblState where
+  osFrame : FramePhase
+  osSaved : List Reg
+  osRestored : List Reg
+  osScopes : List ScopeMarker
+  osClosedScopes : List ScopeMarker
+
+initialOblState : OblState
+initialOblState = OblState FrameIdle [] [] [] []
+
+stateEq : OblState -> OblState -> Bool
+stateEq a b =
+  a.osFrame == b.osFrame
+    && listEqReg a.osSaved b.osSaved
+    && listEqReg a.osRestored b.osRestored
+    && listEqScope a.osScopes b.osScopes
+    && listEqScope a.osClosedScopes b.osClosedScopes
+
+-- ---------------------------------------------------------------
+-- 状态转移：帧 / 保存恢复 / 作用域
+-- ---------------------------------------------------------------
+stepPush : Bool -> Reg -> OblState -> (OblState, List ObligationDiag)
+stepPush checkFrame r st =
+  if not checkFrame then
+    (st, [])
+  else if sameReg r Rbp then
+    case st.osFrame of
+      FrameIdle => ({ st | osFrame = FrameOpen }, [])
+      FrameOpen => (st, [mkDiag OblDuplicateFrameOpen])
+      FrameClosed => (st, [mkDiag OblDuplicateFrameOpen])
+  else if elemReg r nativeCalleeSavedRegs then
+    if elemReg r st.osRestored then
+      (st, [mkDiagReg OblDuplicateSave r])
+    else if elemReg r st.osSaved then
+      (st, [mkDiagReg OblDuplicateSave r])
+    else
+      ({ st | osSaved = r :: st.osSaved }, [])
+  else
+    (st, [])
+
+stepPopSaved : Reg -> OblState -> (OblState, List ObligationDiag)
+stepPopSaved r st =
+  case st.osSaved of
+    top :: rest =>
+      if sameReg top r then
+        ({ st | osSaved = rest, osRestored = pushUniqueReg r st.osRestored }, [])
+      else if elemReg r rest then
+        ({ st | osSaved = removeReg r st.osSaved, osRestored = pushUniqueReg r st.osRestored }, [mkDiagRegExpected OblWrongRestoreOrder r top])
+      else if elemReg r st.osRestored then
+        (st, [mkDiagReg OblDuplicateRestore r])
+      else
+        (st, [mkDiagReg OblRestoreWithoutSave r])
+    [] =>
+      if elemReg r st.osRestored then
+        (st, [mkDiagReg OblDuplicateRestore r])
+      else
+        (st, [mkDiagReg OblRestoreWithoutSave r])
+
+stepPop : Bool -> Reg -> OblState -> (OblState, List ObligationDiag)
+stepPop checkFrame r st =
+  if not checkFrame then
+    (st, [])
+  else if sameReg r Rbp then
+    case st.osFrame of
+      FrameOpen => ({ st | osFrame = FrameClosed }, [])
+      FrameIdle => (st, [mkDiag OblDuplicateFrameClose])
+      FrameClosed => (st, [mkDiag OblDuplicateFrameClose])
+  else if elemReg r nativeCalleeSavedRegs then
+    stepPopSaved r st
+  else
+    (st, [])
+
+-- | 写入纪律：读 `Model.instrWrittenRegs` 的闭合结果，不逐条展开指令。
+checkWrites : Instr -> OblState -> (OblState, List ObligationDiag)
+checkWrites i st =
+  (st, concatMap (\r => writeDiags st r) (instrWrittenRegs i))
+
+writeDiags : OblState -> Reg -> List ObligationDiag
+writeDiags st r =
+  if elemReg r nativeCalleeSavedRegs then
+    if elemReg r st.osRestored then
+      [mkDiagReg OblWriteAfterRestore r]
+    else if elemReg r st.osSaved then
+      []
+    else
+      [mkDiagReg OblWriteWithoutSave r]
+  else
+    []
+
+stepScopeOpen : ScopeMarker -> OblState -> (OblState, List ObligationDiag)
+stepScopeOpen marker st =
+  ({ st | osScopes = marker :: st.osScopes }, [])
+
+stepScopeClose : ScopeMarker -> OblState -> (OblState, List ObligationDiag)
+stepScopeClose marker st =
+  case st.osScopes of
+    top :: rest =>
+      if top == marker then
+        ({ st | osScopes = rest, osClosedScopes = marker :: st.osClosedScopes }, [])
+      else if elemScope marker rest then
+        ({ st | osScopes = removeScope marker st.osScopes, osClosedScopes = marker :: st.osClosedScopes }, [mkDiagScopeExpected OblScopeWrongNesting marker top])
+      else
+        unmatchedScopeClose marker st
+    [] => unmatchedScopeClose marker st
+
+unmatchedScopeClose : ScopeMarker -> OblState -> (OblState, List ObligationDiag)
+unmatchedScopeClose marker st =
+  let
+    kind = if elemScope marker st.osClosedScopes then OblScopeDuplicateClose else OblScopeCloseWithoutOpen
+  in ({ st | osClosedScopes = marker :: st.osClosedScopes }, [mkDiagScope kind marker])
+
+stepCall : String -> OblState -> (OblState, List ObligationDiag)
+stepCall label st =
+  case scopeCallOf label of
+    Nothing => (st, [])
+    Just pair =>
+      case secondOf pair of
+        ScopeOpen => stepScopeOpen (firstOf pair) st
+        ScopeClose => stepScopeClose (firstOf pair) st
+
+stepInstr : Bool -> Instr -> OblState -> (OblState, List ObligationDiag)
+stepInstr checkFrame (IOp (IPush r)) st = stepPush checkFrame r st
+stepInstr checkFrame (IOp (IPop r)) st = stepPop checkFrame r st
+stepInstr checkFrame (ICall label) st = stepCall label st
+stepInstr checkFrame i st = if checkFrame then checkWrites i st else (st, [])
+
+-- ---------------------------------------------------------------
+-- 出口检查
+-- ---------------------------------------------------------------
+exitDiags : Bool -> OblState -> List ObligationDiag
+exitDiags checkFrame st =
+  let
+    frameDiags =
+      if checkFrame then
+        let
+          phaseDiags : List ObligationDiag
+          phaseDiags =
+            case st.osFrame of
+              FrameIdle => [mkDiag OblMissingFrameOpen]
+              FrameOpen => [mkDiag OblMissingFrameClose]
+              FrameClosed => []
+          restoreDiags : List ObligationDiag
+          restoreDiags = map (\r => mkDiagReg OblMissingRestore r) st.osSaved
+        in append phaseDiags restoreDiags
+      else
+        ([] : List ObligationDiag)
+    scopeDiags : List ObligationDiag
+    scopeDiags = map (\m => mkDiagScope OblScopeMissingClose m) st.osScopes
+  in append frameDiags scopeDiags
+
+-- ---------------------------------------------------------------
+-- 基本块与前向数据流
+-- ---------------------------------------------------------------
+newtype Block : Type where
+  Block : List Instr -> Block
+
+blkInstrs : Block -> List Instr
+blkInstrs (Block xs) = xs
+
+isTerminator : Instr -> Bool
+isTerminator ((IOp (IJmp _))) = True
+isTerminator ((IOp (IJmpReg _))) = True
+isTerminator ((IOp (IJmpMem _))) = True
+isTerminator ((IOp (IJcc _ _))) = True
+isTerminator (IOp IRet) = True
+isTerminator _ = False
+
+-- | 切块：终止指令独占块尾，每个标签独占块首（与 `Native.Live` 同口径）。
+blocksOf : List Instr -> List Block
+blocksOf [] = []
+blocksOf (i :: rest) =
+  if isTerminator i then
+    Block [i] :: blocksOf rest
+  else
+    case i of
+      (IOp (ILabel _)) => Block [i] :: blocksOf rest
+      _ => blockFrom [i] rest
+
+blockFrom : List Instr -> List Instr -> List Block
+blockFrom acc [] = [Block (reverse acc)]
+blockFrom acc (i :: rest) =
+  if isTerminator i then
+    Block (reverse (i :: acc)) :: blocksOf rest
+  else
+    case i of
+      (IOp (ILabel _)) => Block (reverse acc) :: blocksOf (i :: rest)
+      _ => blockFrom (i :: acc) rest
+
+lastOf : List a -> Maybe a
+lastOf [] = Nothing
+lastOf [x] = Just x
+lastOf (_ :: rest) = lastOf rest
+
+initInstrs : List Instr -> List Instr
+initInstrs [] = []
+initInstrs [_] = []
+initInstrs (x :: rest) = x :: initInstrs rest
+
+atIdx : Int -> List a -> Maybe a
+atIdx _ [] = Nothing
+atIdx i (x :: rest) = if i <= 0 then Just x else atIdx (i - 1) rest
+
+zipIdxFrom : Int -> List a -> List (Int, a)
+zipIdxFrom _ [] = []
+zipIdxFrom i (x :: rest) = (i, x) :: zipIdxFrom (i + 1) rest
+
+labelMapOf : List Block -> NameIndex.NameIndex Int
+labelMapOf blocks = NameIndex.fromFoldable (concatMap labelIndexOf (zipIdxFrom 0 blocks))
+
+labelIndexOf : (Int, Block) -> List (String, Int)
+labelIndexOf p =
+  let
+    b = secondOf p
+  in case (blkInstrs b) of
+    ((IOp (ILabel l))) :: _ => ([(labelString l, firstOf p)] : List (String, Int))
+    _ => ([] : List (String, Int))
+
+-- | 跳转表可能落到本函数内的 `.quad label` 目标（与 `Native.Live` 同口径；
+--   没有静态目标时视为无后继，不冒报出口）。
+quadTargets : NameIndex.NameIndex Int -> List Block -> List Int
+quadTargets labels blocks =
+  concatMap (\b => concatMap (\i => instrQuadTarget labels i) (blkInstrs b)) blocks
+
+instrQuadTarget : NameIndex.NameIndex Int -> Instr -> List Int
+instrQuadTarget labels ((IOp (IQuadLabel l))) =
+  case NameIndex.lookup (labelString l) labels of
+    Just j => ([j] : List Int)
+    Nothing => ([] : List Int)
+instrQuadTarget _ _ = []
+
+-- | 有帧函数里除最后一条之外的 `ret`（单出口被绕过）。
+hasEarlyRet : List Instr -> Bool
+hasEarlyRet body = hasRet (initInstrs body)
+
+hasRet : List Instr -> Bool
+hasRet [] = False
+hasRet ((IOp IRet) :: _) = True
+hasRet (_ :: rest) = hasRet rest
+
+runInstrs : Bool -> List Instr -> OblState -> (OblState, List ObligationDiag)
+runInstrs _ [] st = (st, [])
+runInstrs checkFrame (i :: rest) st =
+  let
+    p = stepInstr checkFrame i st
+    q = runInstrs checkFrame rest (firstOf p)
+  in (firstOf q, append (secondOf p) (secondOf q))
+
+record BlockResult where
+  brDiags : List ObligationDiag
+  brSuccs : List (Int, OblState)
+
+processBlock : Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
+processBlock i instrs labels tableTargets blockCount checkFrame st =
+  let
+    initPart = initInstrs instrs
+    p = runInstrs checkFrame initPart st
+    st1 = firstOf p
+    d0 = secondOf p
+  in case lastOf instrs of
+       Nothing =>
+         let
+           succs : List (Int, OblState)
+           succs = if i + 1 < blockCount then [(i + 1, st1)] else []
+         in BlockResult d0 succs
+       Just last =>
+         if isTerminator last then
+           handleTerm i last labels tableTargets blockCount checkFrame st1 d0
+         else
+           let
+             q = stepInstr checkFrame last st1
+             st2 = firstOf q
+             d1 = append d0 (secondOf q)
+             succs : List (Int, OblState)
+             succs = if i + 1 < blockCount then [(i + 1, st2)] else []
+           in BlockResult d1 succs
+
+handleTerm : Int -> Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> List ObligationDiag -> BlockResult
+handleTerm i term labels tableTargets blockCount checkFrame st d0 =
+  case term of
+    IOp IRet =>
+      BlockResult (append d0 (exitDiags checkFrame st)) []
+    (IOp (IJmp l)) =>
+      case NameIndex.lookup (labelString l) labels of
+        Just j => BlockResult d0 [(j, st)]
+        Nothing => BlockResult (append d0 (exitDiags checkFrame st)) []
+    (IOp (IJmpReg _)) =>
+      BlockResult (append d0 (exitDiags checkFrame st)) []
+    (IOp (IJmpMem _)) =>
+      BlockResult d0 (map (\j => (j, st)) tableTargets)
+    (IOp (IJcc _ l)) =>
+      let
+        target : List (Int, OblState)
+        target =
+          case NameIndex.lookup (labelString l) labels of
+            Just j => [(j, st)]
+            Nothing => []
+        fall : List (Int, OblState)
+        fall = if i + 1 < blockCount then [(i + 1, st)] else []
+      in BlockResult d0 (append fall target)
+    _ =>
+      BlockResult d0 []
+
+runBlocks : List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
+runBlocks blocks labels tableTargets blockCount checkFrame =
+  if blockCount == 0 then
+    []
+  else
+    let
+      stored0 = IntIndex.insert 0 (Just initialOblState) IntIndex.empty
+    in runBlocksGo (blockCount + 1) blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
+
+runBlocksGo : Int -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
+runBlocksGo fuel blocks labels tableTargets blockCount checkFrame stored queue acc =
+  if fuel <= 0 then
+    reverse acc
+  else
+    case queue of
+      [] => reverse acc
+      (i, st) :: rest =>
+        case atIdx i blocks of
+          Nothing => runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored rest acc
+          Just b =>
+            let
+              res = processBlock i (blkInstrs b) labels tableTargets blockCount checkFrame st
+              enq = enqueueSuccs res.brSuccs stored rest
+              stored1 = enq.erStored
+              queue1 = enq.erQueue
+              newDiags = append res.brDiags enq.erDiags
+            in runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
+
+record EnqueueResult where
+  erStored : IntIndex.IntIndex (Maybe OblState)
+  erQueue : List (Int, OblState)
+  erDiags : List ObligationDiag
+
+enqueueSuccs : List (Int, OblState) -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> EnqueueResult
+enqueueSuccs [] stored queue = EnqueueResult stored queue []
+enqueueSuccs ((j, st) :: rest) stored queue =
+  case IntIndex.lookup j stored of
+    Nothing =>
+      let
+        p = enqueueSuccs rest (IntIndex.insert j (Just st) stored) (append queue [(j, st)])
+      in EnqueueResult p.erStored p.erQueue p.erDiags
+    Just (Just prev) =>
+      if stateEq prev st then
+        enqueueSuccs rest stored queue
+      else
+        let
+          p = enqueueSuccs rest stored queue
+        in EnqueueResult p.erStored p.erQueue (append [mkDiag OblBranchStateMismatch] p.erDiags)
+    Just Nothing =>
+      enqueueSuccs rest stored queue
+
+-- ---------------------------------------------------------------
+-- 入口
+-- ---------------------------------------------------------------
+-- | 一个函数的义务诊断（空 = 通过）。`FnLeaf` / `FnSyscall` 只检查作用域标记口径，
+--   不产生帧/保存恢复诊断；它们的显式逃逸口信息由 `checkFuncs` 的 `orEscapes` 给出。
+export checkFunc : NativeFunc -> List ObligationDiag
+checkFunc f =
+  let
+    kind = nativeFuncKind f
+    checkFrame =
+      case kind of
+        FnFramed => True
+        FnLeaf => False
+        FnSyscall => False
+    blocks = blocksOf f.nfBody
+    labels = labelMapOf blocks
+    tableTargets = quadTargets labels blocks
+    blockCount = length blocks
+    early : List ObligationDiag
+    early = if checkFrame && hasEarlyRet f.nfBody then [mkDiag OblEarlyRet] else []
+  in append (runBlocks blocks labels tableTargets blockCount checkFrame) early
+
+escapeOf : NativeFunc -> Maybe ObligationEscape
+escapeOf f =
+  case nativeFuncKind f of
+    FnFramed => Nothing
+    kind => Just (ObligationEscape f.nfLabel kind)
+
+-- | 一组函数（例如 `Runtime.nativeRtFuncs`）的义务报告：违反函数 + 显式逃逸口。
+export checkFuncs : List NativeFunc -> ObligationReport
+checkFuncs fs =
+  let
+    diagEntries =
+      concatMap
+        (\f =>
+          let
+            ds = checkFunc f
+          in if isEmptyList ds then ([] : List FuncObligation) else [FuncObligation f.nfLabel ds])
+        fs
+    escapes = mapMaybe escapeOf fs
+  in ObligationReport diagEntries escapes
+
+-- | 程序级入口：对 `NativeProgram.npFuncs` 复用同一检查（供 `Verify` 接入前的消费方读取）。
+export checkProgram : NativeProgram -> ObligationReport
+checkProgram p = checkFuncs p.npFuncs
