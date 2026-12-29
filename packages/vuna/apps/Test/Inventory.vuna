@@ -8,8 +8,8 @@ import Base.Data.List
 -- | 一行 inventory JSON（form / name / owner / family / cost / matrix / tags / areas /
 -- stages / inputs）。
 --
--- `form` 是 case 的形态（`family` / `sidecar` / `module`）；`name` 是选择用的 id（模块 case 是
--- `<owner>/<module>#<@name>`）。`family` 只有 family sidecar 有，其余调用方传空串。
+-- `form` 是 case 的形态（`family` / `module`）；`name` 是选择用的 id（模块 case 是
+-- `<owner>/<module>#<@name>`）。`family` 只有 family case 有，模块 case 传空串。
 export inventoryJson : String -> String -> String -> String -> String -> List String -> List String -> List String -> List String -> String
 inventoryJson form name family cost matrix tags areas stages inputs =
   let

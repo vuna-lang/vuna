@@ -1,0 +1,8 @@
+# 正向编译用例：#1819 线性帧/保存恢复/作用域 token 的恰好一次消费在合法作用域内通过。
+# CORPUS-TRANSITIONAL purpose=锁定 #1819 合法 token 消费与作用域使用在编译期通过 destination=类型系统线性用量与 Region 逃逸检查（正向用例长期保留，删除对应 token API 时这些用例必须重新编译失败） remove-when=线性 token API 被 #1816 词法 scope 句柄或更完整依赖索引构造层取代时改写/删除
+[case]
+name = "native-frame-token-ok"
+
+[family]
+executor = "elab"
+entry = "${case_name}.vuna"

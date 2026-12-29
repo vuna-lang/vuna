@@ -26,8 +26,7 @@ maxShownDiags = 20
 -- ---------------------------------------------------------------
 -- 路径归一
 -- ---------------------------------------------------------------
--- | 展开期望文本里的 `<ROOT>` / `<BASE>` 占位符（`--bless-diag` 写下的形状；
--- 机器路径不进仓库）。
+-- | 展开期望文本里的 `<ROOT>` / `<BASE>` 占位符（机器路径不进仓库）。
 export expandPlaceholders : String -> String -> String -> String
 expandPlaceholders root base text = replaceText "<BASE>" base (replaceText "<ROOT>" root text)
 

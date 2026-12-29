@@ -61,6 +61,12 @@ bug 修复验证或类型保证落地前的快速修复；写入时必须在 `ca
 注释里写明 `CORPUS-TRANSITIONAL purpose=… destination=… remove-when=…`，条件触发时在同一
 改动里改成类型保证或单元测试，或删除。与版本 / 锚点绑定的兼容语料同时登记 `TODO.md`。
 
+family manifest 位于 `tests/cases/<family>/case.toml`，只声明 `[case].name` 与
+`[family].executor` / `entry` / `expected` 模板；成员是 `family/<member>/` 目录，`${case_name}`
+按成员目录名展开。`elab` executor 在进程内检查源码，正例省略 `expected`，负例用
+`expected` 模板指向文本片段清单（一行一个必须出现在诊断输出中的片段）；旧阶段旗标、元信息与
+sidecar `exec` 观测已删除。
+
 ## 性能
 
 `bench/` 运行器保留为手动基准，不参与门禁；基准用法与读数口径见 [bench/README.md](../bench/README.md)，

@@ -1,0 +1,75 @@
+-- | family 的进程内 elab 执行器：一个 `.vuna` 夹具 → 一次 `InProc.checkFile` →
+-- `Observation` → 按期望文件断言。不启动子进程，不依赖 sidecar。
+--
+-- 期望文件由 family manifest 的 `expected` 模板解析而来：
+--   - 不给期望文件：期望检查通过（退出码 0）；
+--   - 期望文件以 `.diag.json` 结尾：结构化诊断键比对；
+--   - 其它文件名（如 `<case_name>.includes`）：纯文本，一行一个必须出现在诊断文本里的片段；
+--     非空期望检查失败且包含全部片段，空文件期望检查通过。
+
+import Base
+import Base.Data.List
+import Base.Effect.Process as EffProcess
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Test.Observe as TObserve
+import Apps.Test.App.InProc
+import Apps.Test.App.Pipeline.Diag as Diag
+import Apps.Test.App.Pipeline.Env as VEnv
+import Apps.Test.App.Pipeline.Judge as Judge
+
+-- | 执行一个 family 成员：进程内检查 source，按 expected 判断言。
+export runElabCase : VEnv.Env -> Int -> String -> String -> Maybe String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+runElabCase env timeout caseName source expected =
+  let
+    start = TEnv.hostClockNow ()
+    r = checkFile source
+    end = TEnv.hostClockNow ()
+    checks = expectationsOf env caseName source expected r
+  in Judge.recordAll (append checks [Judge.withinBudgetExpectation timeout start end "elab case"])
+
+-- | 内部：按期望文件形态生成断言。
+expectationsOf : VEnv.Env -> String -> String -> Maybe String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsOf _ _ _ Nothing r =
+  let
+    obs = Judge.observationOfCheck r
+  in (TObserve.stageExpectations (TObserve.namedStage "elab" obs [TExpect.EExit 0]))
+expectationsOf env _ _ (Just path) r =
+  if endsWith ".diag.json" path then
+    expectationsDiag env path r
+  else
+    expectationsIncludes path r
+
+-- | 内部：结构化 `.diag.json` 期望（保留给需要锁定诊断键的夹具）。
+expectationsDiag : VEnv.Env -> String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsDiag env path r =
+  let
+    expectedR = Diag.expectKeysOf env path
+    errExpected = Diag.expectHasErrorOf expectedR
+    obs = Judge.observationOfCheck r
+    expects =
+      ((if errExpected then [TExpect.EExitNonZero] else [TExpect.EExit 0]) : List TExpect.Expect)
+    stages = TObserve.stageExpectations (TObserve.namedStage "elab" obs expects)
+  in (append stages (Diag.keyExpectations env path expectedR r))
+
+-- | 内部：文本片段期望（任意非 `.diag.json` 期望文件，如 `*.includes`）。
+expectationsIncludes : String -> Check (List Diagnostic) ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List TExpect.Expectation)
+expectationsIncludes path r =
+  let
+    raw = TEnv.hostReadFile path
+    text = fromMaybe "" raw
+    fragments = nonEmptyLines $ map trim $ lines text
+    obs = Judge.observationOfCheck r
+    expects =
+      case fragments of
+        [] => ([TExpect.EExit 0] : List TExpect.Expect)
+        _ => TExpect.EExitNonZero :: map TExpect.EContains fragments
+  in (TObserve.stageExpectations (TObserve.namedStage "elab" obs expects))
+
+-- | 内部：去掉空行（已 trim）。
+nonEmptyLines : List String -> List String
+nonEmptyLines [] = []
+nonEmptyLines (line :: rest) =
+  if line == "" then nonEmptyLines rest else line :: nonEmptyLines rest

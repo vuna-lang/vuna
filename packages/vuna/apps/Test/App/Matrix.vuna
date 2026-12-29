@@ -1,7 +1,7 @@
 -- | 矩阵分类的共享映射：分类 → 分层，以及 `--matrix layer:<层>` 的判定。
 --
 -- 分类是包 manifest `[test.family.*].matrix` 的取值；这里是
--- 唯一的分层映射，发现侧（分派 golden 阶段）与选择侧（`--matrix`）都读它，
+-- 唯一的分层映射，发现侧与选择侧（`--matrix`）都读它，
 -- 避免各写一份。
 
 import Base

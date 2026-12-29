@@ -21,12 +21,8 @@ import Apps.Tool.Cli.Args as CliArgs
 import Apps.Tool.SourceScan
 import Apps.Test.App.Lock as Lock
 import Apps.Test.App.Matrix as Matrix
-import Apps.Test.App.Pipeline.Judge as Judge
 import Apps.Test.App.CaseModule as TCaseModule
-import Apps.Test.App.CaseToml as CaseToml
 import Apps.Test.App.Discovery as Discovery
-import Test.Exec as TExec
-import Test.Observe as TObserve
 import Test.Stage as TStage
 import Base.Data.List
 import Base.Effect.Process as EffProcess
@@ -153,7 +149,7 @@ record PkgTestCache where
   pcBootstrap : String
   -- | `build.sh` 并行度（`VUNA_BUILD_JOBS`；空 = 未提供）。
   pcBuildJobs : String
-  -- | 本包的 `tests/` 根（sidecar 的 `$VUNA_TEST_ROOT` 与相对路径基准）。
+  -- | 本包的 `tests/` 根（模块 case wrapper 的 `$VUNA_TEST_ROOT` 与相对路径基准）。
   pcTestRoot : String
   -- | 项目（workspace）根：模块 case 的 `$VUNA_SUITE_ROOT` 与默认 cwd。
   pcRepo : String
@@ -193,10 +189,7 @@ discoverPackageSource opts pkg =
     specsR = discoverPackageSpecs opts pkg
   in case specsR of
       ErrC e => (ErrC e)
-      OkC specs =>
-        let
-          sidecars = discoverSidecars opts pkg
-        in materializePackage opts pkg specs sidecars
+      OkC specs => materializePackage opts pkg specs
 
 -- ---------------------------------------------------------------
 -- 运行
@@ -221,7 +214,7 @@ missingTestDir (pkg :: rest) =
     else
       (Just "test directory not found: ${packageDir pkg}/tests")
 
--- | `--explain`：逐包输出 模块 case / sidecar 的输入与动作；module wrapper 以
+-- | `--explain`：逐包输出模块 case 的输入与动作；module wrapper 以
 -- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case 名。
 explainPackages : PkgTestOpts -> List Package -> String ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
 explainPackages opts pkgs root =
@@ -248,7 +241,6 @@ explainPkg opts env pkg =
     else
       let
         specsR = discoverPackageSpecs opts pkg
-        sidecars = discoverSidecars opts pkg
       in case specsR of
           ErrC e =>
             let
@@ -262,7 +254,7 @@ explainPkg opts env pkg =
                   MkUnit
                 else
                   let
-                    srcR = materializePackage opts pkg specs []
+                    srcR = materializePackage opts pkg specs
                   in case srcR of
                       ErrC e =>
                         let
@@ -272,7 +264,6 @@ explainPkg opts env pkg =
                         let
                           _ = TDriver.runIO env $ driverOf opts [src]
                         in MkUnit
-              _ = printSidecars sidecars
             in MkUnit
 
 -- | 内部：逐行打印 inventory（保持顺序）。
@@ -299,55 +290,6 @@ printModuleSpecs (spec :: rest) =
   let
     _ = printModuleSpec spec
   in printModuleSpecs rest
-
--- | 内部：按顺序输出 sidecar。
-printSidecars : List CaseToml.Sidecar ->{console} Unit
-printSidecars [] = MkUnit
-printSidecars (sidecar :: rest) =
-  let
-    _ = printSidecar sidecar
-  in printSidecars rest
-
--- | 内部：按顺序输出 sidecar 观测。
-printSideObserves : List CaseToml.SidecarObserve ->{console} Unit
-printSideObserves [] = MkUnit
-printSideObserves (spec :: rest) =
-  let
-    _ = printSideObserve spec
-  in printSideObserves rest
-
--- | 内部：sidecar 的动作 / 断言计划。
-printSidecar : CaseToml.Sidecar ->{console} Unit
-printSidecar sidecar =
-  let
-    _ = print "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
-    _ = printSideObserves sidecar.scObserves
-    _ =
-      case sidecar.scError of
-        Nothing => MkUnit
-        Just msg =>
-          let
-            _ = print "  error: ${msg}\n"
-          in MkUnit
-  in if isEmptyList sidecar.scExpect then
-      MkUnit
-    else
-      let
-        _ = print "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
-      in MkUnit
-
--- | 内部：一条 sidecar 观测。
-printSideObserve : CaseToml.SidecarObserve ->{console} Unit
-printSideObserve spec =
-  let
-    _ =
-      print
-        "  observe: ${executorText spec}\n    expect: ${join ", " (map TExpect.expectLabelOf spec.soExpect)}\n"
-  in MkUnit
-
--- | 内部：执行器与参数的展示文本。
-executorText : CaseToml.SidecarObserve -> String
-executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
 runPackagesGo : PkgTestOpts -> List Package -> String ->{fs, console, clock, Prelude.env, EffProcess.process} (Check Int)
@@ -453,16 +395,7 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
             source = readFile "${testsDir}/${rel}"
             path = "${testsDir}/${rel}"
           in moduleInventoryLines (ownerOf pkg) rel path $ TCaseModule.parseCases path source
-        Discovery.TaManifest rel =>
-          let
-            dir = "${testsDir}/${rel}"
-            text = readFile "${dir}/case.toml"
-          in if isFamilyManifestText text then
-              []
-            else
-              let
-                sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
-              in [sidecarInventoryLine dir sidecar]
+        Discovery.TaManifest _ => []
     there = inventoryArtifacts pkg testsDir rest
   in (append here there)
 
@@ -498,37 +431,6 @@ moduleInventoryLine name path cost tags =
     (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec])
     [path]
 
--- | 内部：一个独立 sidecar 的行。
-sidecarInventoryLine : String -> CaseToml.Sidecar -> String
-sidecarInventoryLine dir sidecar =
-  TInventory.inventoryJson
-    "sidecar"
-    sidecar.scName
-    ""
-    sidecar.scCost
-    sidecar.scMatrix
-    sidecar.scTags
-    (append ["tests"] sidecar.scAreas)
-    (TStage.stageNames (sidecarStages sidecar))
-    [dir]
-
--- | 内部：sidecar 的观测类型 → 声明阶段。
---
--- `run` 构建并运行被测程序（一次编译）；其余观测是子进程命令。自定义 executor 一律按
--- 子进程算：它怎么准备输入只有执行器自己知道。
-sidecarStages : CaseToml.Sidecar -> List TStage.Stage
-sidecarStages sidecar =
-  if anyRunObserve sidecar.scObserves then
-    [TStage.StageCompile, TStage.StageRun, TStage.StageExec]
-  else
-    [TStage.StageExec]
-
--- | 内部：是否有 `run` 观测（构建并运行被测程序）。
-anyRunObserve : List CaseToml.SidecarObserve -> Bool
-anyRunObserve [] = False
-anyRunObserve (o :: rest) =
-  if o.soExec.eoExecutor == TExec.executorRun then True else anyRunObserve rest
-
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
 progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult ->{console} Unit
 progressSink driver total done r =
@@ -554,8 +456,8 @@ printResultSummary driver results =
 
 -- | 内部：把 base 接口预热进包测试的对象库（与 suite 的接口预热同口径）。
 --
--- 没有这一步，每个 sidecar 子进程都要自己从源码装载 base；REPL 的类型打印会退化成
--- `Prelude.Int` 之类的限定名，缓存命中用例也会全部显示 stale。
+-- 没有这一步，每个模块 case wrapper 子进程都要自己从源码装载 base；缓存命中用例也会
+-- 全部显示 stale。
 warmBaseStore : TEnv.Env ->{fs, Prelude.env, EffProcess.process} Unit
 warmBaseStore env =
   let
@@ -646,14 +548,6 @@ moduleRelsOf (artifact :: rest) =
     Discovery.TaModule rel => rel :: moduleRelsOf rest
     Discovery.TaManifest _ => moduleRelsOf rest
 
--- | 内部：manifest 目录的相对路径（按发现顺序）。
-manifestRelsOf : List Discovery.TestArtifact -> List String
-manifestRelsOf [] = []
-manifestRelsOf (artifact :: rest) =
-  case artifact of
-    Discovery.TaManifest rel => rel :: manifestRelsOf rest
-    Discovery.TaModule _ => manifestRelsOf rest
-
 -- | 内部：一个发现的模块文件 → spec。
 specOf : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String ->{fs} PkgTestSpec
 specOf opts pkg selection rel =
@@ -738,128 +632,24 @@ lastSegment (x :: rest) = lastSegment rest
 -- ---------------------------------------------------------------
 -- 物化
 -- ---------------------------------------------------------------
--- | 内部：`case.toml` 是否声明了 `[family]`（family manifest 由 suite 发现，不是单 case）。
-isFamilyManifestText : String -> Bool
-isFamilyManifestText text = anyLine isFamilyLine (lines text)
-
--- | 内部：一行是否是 `[family]` 段。
-isFamilyLine : String -> Bool
-isFamilyLine line = trim line == "[family]"
-
--- | 内部：列表里是否存在命中行。
-anyLine : (String -> Bool) -> List String -> Bool
-anyLine _ [] = False
-anyLine pred (x :: rest) = if pred x then True else anyLine pred rest
-
--- | 内部：发现 `tests/` 下的 sidecar（family manifest 由 suite 发现）。
-discoverSidecars : PkgTestOpts -> Package ->{fs, Prelude.env, EffProcess.process} (List CaseToml.Sidecar)
-discoverSidecars opts pkg =
-  let
-    testsDir = "${packageDir pkg}/tests"
-    hasTest = pathExistsDir testsDir
-  in if not hasTest then
-      []
-    else
-      let
-        artifacts = Discovery.discoverArtifacts testsDir
-      in discoverEachSidecar opts pkg (nameSelection opts.pkgNames) testsDir (manifestRelsOf artifacts)
-
--- | 内部：逐个 manifest 目录发现侧车。
-discoverEachSidecar : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String -> List String ->{fs, Prelude.env, EffProcess.process} (List CaseToml.Sidecar)
-discoverEachSidecar opts pkg selection testsDir [] = []
-discoverEachSidecar opts pkg selection testsDir (rel :: rest) =
-  let
-    mine = discoverSidecar opts pkg selection testsDir rel
-    more = discoverEachSidecar opts pkg selection testsDir rest
-  in case mine of
-      Nothing => more
-      Just sidecar => (sidecar :: more)
-
--- | 内部：解析一个侧车目录（family manifest 或过滤掉时给 `Nothing`）。
-discoverSidecar : PkgTestOpts -> Package -> Maybe Discovery.NameSelection -> String -> String ->{fs, Prelude.env, EffProcess.process} (Maybe CaseToml.Sidecar)
-discoverSidecar opts pkg selection testsDir rel =
-  let
-    dir = if rel == "" then testsDir else "${testsDir}/${rel}"
-    text = readFile "${dir}/case.toml"
-  in if isFamilyManifestText text then
-      Nothing
-    else
-      let
-        sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
-      in if not (nameAllowed selection sidecar.scName) then
-        Nothing
-      else
-        let
-          skip = probeSidecar sidecar
-          scoped = { sidecar | scSkip = skip }
-        in (if matchesSidecarFilter opts.pkgFilters scoped then Just scoped else Nothing)
-
--- | 内部：sidecar 名归到 owner 下（`[case].name` 已带 owner 前缀时原样保留）。
-scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
-scopeSidecar owner sidecar =
-  if startsWith (owner ++ "/") sidecar.scName then
-    sidecar
-  else
-    { sidecar | scName = "${owner}/${sidecar.scName}" }
-
--- | 内部：sidecar 过滤（空 = 全部；非空对完整 case 名与 `[case] tags` 做子串匹配）。
-matchesSidecarFilter : List String -> CaseToml.Sidecar -> Bool
-matchesSidecarFilter [] _ = True
-matchesSidecarFilter (pat :: rest) sidecar =
-  if contains pat "${sidecar.scName} ${join " " sidecar.scTags}" then
-    True
-  else
-    matchesSidecarFilter rest sidecar
-
--- | 内部：`requires` / `requires-env` 探针；缺任一项给 skip 原因。
-probeSidecar : CaseToml.Sidecar ->{Prelude.env, EffProcess.process} (Maybe String)
-probeSidecar sidecar =
-  let
-    tool = firstMissingTool sidecar.scRequires
-  in case tool of
-      Just why => (Just why)
-      Nothing => firstMissingEnv sidecar.scRequiresEnv
-
--- | 内部：第一个不在 `PATH` 上的命令。
-firstMissingTool : List String ->{EffProcess.process} (Maybe String)
-firstMissingTool [] = Nothing
-firstMissingTool (tool :: rest) =
-  let
-    code = EffProcess.childRunIn "/" (argvFromList (["sh", "-c", "command -v ${tool} >/dev/null 2>&1"] : List String))
-  in if code == 0 then firstMissingTool rest else (Just "missing tool: ${tool}")
-
--- | 内部：第一个缺失或为空的环境变量。
-firstMissingEnv : List String ->{Prelude.env} (Maybe String)
-firstMissingEnv [] = Nothing
-firstMissingEnv (name :: rest) =
-  let
-    value = getEnv name
-  in if value == "" then (Just "missing env: ${name}") else firstMissingEnv rest
-
--- | 内部：把一组 module case 与侧车物化成来源（一个包只建一次上下文）。
-materializePackage : PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar ->{fs, Prelude.env, EffProcess.process, clock} (Check TSource.Source)
-materializePackage opts pkg specs sidecars =
+-- | 内部：把一组 module case 物化成来源（一个包只建一次上下文）。
+materializePackage : PkgTestOpts -> Package -> List PkgTestSpec ->{fs, Prelude.env, EffProcess.process, clock} (Check TSource.Source)
+materializePackage opts pkg specs =
   let
     exe = execPath ()
     declared = readToolEnvVar TEVVuna
     vuna = (if declared == "" then vunaOf exe else declared)
-    declaredC = readToolEnvVar TECompiler
-    compiler = (if declaredC == "" then vuna else declaredC)
     repo = projectRootEff (packageDir pkg)
     bootstrap = readToolEnvVar TEVStage0
     buildJobs = readToolEnvVar TEVBuildJobs
     dev = readToolEnvVar TEVDev
-    sctx = SideCtx vuna compiler repo "${packageDir pkg}/tests" bootstrap buildJobs dev
-    builtinSides = filter isBuiltinSidecar sidecars
-    execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
-    builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
-  in if isEmptyList specs && isEmptyList execSides then
-      OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) builtinCases
+  in if isEmptyList specs then
+      OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) []
     else
       let
         ctxR = packageTestContext pkg
       in case ctxR of
-          ErrC e => if isEmptyList specs then OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) $ append builtinCases $ map (brokenExecCase (diagText e)) execSides else (ErrC e)
+          ErrC e => (ErrC e)
           OkC ctx =>
             let
               inputs = splitInputsOf ctx
@@ -876,14 +666,8 @@ materializePackage opts pkg specs sidecars =
                   in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
                 else
                   Nothing
-              moduleCases = ((if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs bundle) : List Case)
-              execCases = execCasesOf sctx pkg cache ctx inputs execSides
-              cases = append moduleCases (append builtinCases execCases)
-            in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
-
--- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
-isBuiltinSidecar : CaseToml.Sidecar -> Bool
-isBuiltinSidecar sidecar = sidecar.scExecutor == ""
+              moduleCases = moduleCasesOf cache ctx inputs specs bundle
+            in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) moduleCases
 
 -- | 内部：列表是否为空。
 isEmptyList : List a -> Bool
@@ -948,553 +732,11 @@ caseOf cache ctx inputs spec bundle =
     Nothing => TCase.Case spec.specName meta TCase.Ready (caseBody cache ctx inputs spec bundle)
 
 -- ---------------------------------------------------------------
--- 侧车 case（`tests/cases/<name>/case.toml`）
--- ---------------------------------------------------------------
--- | 内部：侧车执行需要的项目路径与工具（发现期算一次）。
-record SideCtx where
-  -- | 被测 `vuna`（产品面 CLI 入口）。
-  sctxVuna : String
-  -- | 编译器（`$VUNA_COMPILER`：elab / build）。
-  sctxCompiler : String
-  -- | 项目（workspace）根。
-  sctxRepo : String
-  -- | 本包 `tests/` 根。
-  sctxTestRoot : String
-  -- | 自举锚点（空 = 未提供）。
-  sctxBootstrap : String
-  -- | `VUNA_BUILD_JOBS`（空 = 未提供）。
-  sctxBuildJobs : String
-  -- | `VUNA_DEV`（空 = 未提供）。
-  sctxDev : String
-
--- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
---
--- `cap` 是 `--timeout` 给出的包内 case 预算上限（`<= 0` = 未给出）：
--- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 模块 case 与 sidecar 同口径。
-sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
-sidecarCase sctx cap sidecar =
-  let
-    tags =
-      append
-        ["sidecar", "area:tests"]
-        (append sidecar.scTags (map (\a => "area:${a}") sidecar.scAreas))
-    meta =
-      TCase.Meta
-        tags
-        sidecar.scCost
-        (Matrix.tagsOf sidecar.scMatrix)
-        TCase.Process
-        (if sidecar.scIsolated then TCase.Private else TCase.Shared)
-        sidecar.scTimeoutSecs
-        0
-    state =
-      case sidecar.scError of
-        Just msg => TCase.Broken msg
-        Nothing =>
-          case sidecar.scSkip of
-            Just why => TCase.Skipped why
-            Nothing => TCase.Ready
-  in TCase.Case sidecar.scName meta state (sidecarBody sctx cap sidecar)
-
--- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
-sidecarBody : SideCtx -> Int -> CaseToml.Sidecar ->{TEnv.testenv} Unit
-sidecarBody sctx cap sidecar =
-  case sidecar.scError of
-    Just msg => TEnv.hardFail (TExpect.failureAt msg)
-    Nothing =>
-      case sidecar.scSkip of
-        Just why => TEnv.skipCase why
-        Nothing =>
-          let
-            env = TEnv.askEnv ()
-            caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scName}"
-            _ = TEnv.hostEnsureDir caseTmp
-            active = prepareFixture sctx sidecar caseTmp
-            observations = runSideObserves sctx cap env active caseTmp active.scObserves
-            checks = obsChecks sctx cap env active caseTmp observations active.scObserves
-            obsValues = map sideObservation observations
-            crossChecks = crossChecksOf obsValues active.scExpect
-          in Judge.recordAll (append checks crossChecks)
-
--- | 内部：`[input].fixture` 复制到 case 私有目录；复制后 cwd 与 `run` 目标都指向副本。
---
--- 副本放在 `<caseTmp>/repo/<case 相对路径>/<fixture>`，并逐层把仓库同级条目软链进来，
--- 这样夹具 manifest 里的相对依赖（如 `../../../../../../packages/base`）仍然指向真实仓库，
--- 而写入与构建只落在副本内。
-prepareFixture : SideCtx -> CaseToml.Sidecar -> String ->{TEnv.testenv} CaseToml.Sidecar
-prepareFixture sctx sidecar caseTmp =
-  case sidecar.scFixture of
-    Nothing => sidecar
-    Just rel =>
-      let
-        work = fixtureWorkDir sctx sidecar caseTmp
-        src = "${sidecar.scDir}/${rel}"
-        root = "${caseTmp}/repo"
-        caseRel = stripPrefix "${sctx.sctxRepo}/" sidecar.scDir
-        relPath = "${caseRel}/${rel}"
-      in let
-        _ = TEnv.hostRemoveTree root
-        _ = TEnv.hostEnsureDir root
-        _ = TEnv.hostEnsureDir "${caseTmp}/copy"
-        copied =
-          TEnv.hostRun
-            (TEnv.ProcRequest ["sh", "-c", fixtureCopyScript, "fixture", sctx.sctxRepo, relPath, src, root] caseTmp 0 False "${caseTmp}/copy" Nothing)
-      in if copied.procExit == 0 then
-          { sidecar | scPkgDir = work, scCwd = work, scCwdMode = "" }
-        else
-          let
-            _ = TEnv.hardFail (TExpect.failureAt "fixture copy failed: ${src}: ${copied.procStderr}")
-          in sidecar
-
--- | 内部：夹具副本根；未声明 `fixture` 时为空。
-fixtureWorkDir : SideCtx -> CaseToml.Sidecar -> String -> String
-fixtureWorkDir sctx sidecar caseTmp =
-  case sidecar.scFixture of
-    Nothing => ""
-    Just rel => "${caseTmp}/repo/${stripPrefix "${sctx.sctxRepo}/" sidecar.scDir}/${rel}"
-
--- | 内部：夹具复制脚本：建 case 相对路径的目录链，同级条目软链回真实仓库，再复制夹具。
-fixtureCopyScript : String
-fixtureCopyScript =
-  joinList
-    "\n"
-    ["set -eu", "repo=$1", "rel=$2", "src=$3", "root=$4", "anc=$(dirname \"$rel\")", "cur=$root", "srcdir=$repo", "oldifs=$IFS", "IFS=/", "for seg in $anc; do", "  if [ \"$seg\" = \".\" ]; then continue; fi", "  mkdir -p \"$cur/$seg\"", "  for e in \"$srcdir\"/* \"$srcdir\"/.[!.]*; do", "    if [ -e \"$e\" ] || [ -L \"$e\" ]; then", "      b=$(basename \"$e\")", "      if [ \"$cur\" = \"$root\" ] && [ \"$b\" = \"vuna.toml\" ]; then continue; fi", "      if [ \"$b\" != \"$seg\" ] && [ ! -e \"$cur/$b\" ] && [ ! -L \"$cur/$b\" ]; then ln -s \"$e\" \"$cur/$b\"; fi", "    fi", "  done", "  cur=$cur/$seg", "  srcdir=$srcdir/$seg", "done", "IFS=$oldifs", "dest=$root/$rel", "mkdir -p \"$dest\"", "cp -R \"$src/.\" \"$dest\""]
-
--- | 内部：去掉前缀（不存在时原样返回）。
-stripPrefix : String -> String -> String
-stripPrefix prefix text =
-  if startsWith prefix text then
-    substring (byteLength prefix) (byteLength text - byteLength prefix) text
-  else
-    text
-
--- | 内部：一条观测结果。
-record SideObserved where
-  -- | 观测。
-  soValue : TObserve.Observation
-
--- | 内部：取观测。
-sideObservation : SideObserved -> TObserve.Observation
-sideObservation o = o.soValue
-
--- | 内部：逐条执行侧车观测。
-runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve ->{TEnv.testenv} (List SideObserved)
-runSideObserves _ _ _ _ _ [] = []
-runSideObserves sctx cap env sidecar caseTmp (spec :: rest) =
-  let
-    mine = runSideObserve sctx cap env sidecar caseTmp spec
-    more = runSideObserves sctx cap env sidecar caseTmp rest
-  in (mine :: more)
-
--- | 内部：观测与侧车观测一一对应地产出断言。
---
--- 观测超时时额外记一条 `timeout` 失败：超时是执行侧的硬失败，不该只表现为
--- 「exit 124 ≠ 期望 0」这种间接信息。
-obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve ->{TEnv.testenv} (List TExpect.Expectation)
-obsChecks _ _ _ _ _ [] _ = []
-obsChecks _ _ _ _ _ _ [] = []
-obsChecks sctx cap env sidecar caseTmp (observed :: rest) (spec :: specs) =
-  let
-    here = resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
-    more = obsChecks sctx cap env sidecar caseTmp rest specs
-    timedOut = timeoutCheckOf cap spec observed
-  in append timedOut $ append here more
-
--- | 内部：观测因超时被杀时补一条 `timeout` 失败。
-timeoutCheckOf : Int -> CaseToml.SidecarObserve -> SideObserved -> List TExpect.Expectation
-timeoutCheckOf cap spec observed =
-  if observed.soValue.obsTimedOut then
-    [
-      TExpect.expectTrue
-        "timeout"
-        False
-        "timed out after ${strFromInt (effectiveTimeout cap spec.soExec.eoTimeoutSecs)}s"
-    ]
-  else
-    []
-
--- | 内部：解析 `EFileText` 后判一组期望。
-resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect ->{TEnv.testenv} (List TExpect.Expectation)
-resolvedChecks sctx env sidecar caseTmp obs expects =
-  let
-    resolved = resolveExpects (substSideText sctx env sidecar caseTmp) expects
-  in (checksFor obs resolved)
-
--- | 内部：把 `EFileText` 读成 `EText`（其余原样）。
-resolveExpects : (String -> String) -> List TExpect.Expect ->{TEnv.testenv} (List TExpect.Expect)
-resolveExpects _ [] = []
-resolveExpects subst (e :: rest) =
-  let
-    more = resolveExpects subst rest
-  in case e of
-      TExpect.EFileText path =>
-        let
-          content = TEnv.hostReadFile (subst path)
-        in (TExpect.EText (fromMaybe "" content) :: more)
-      _ => (e :: more)
-
--- | 内部：一条观测对一组期望。
-checksFor : TObserve.Observation -> List TExpect.Expect -> List TExpect.Expectation
-checksFor obs [] = []
-checksFor obs (e :: rest) = TObserve.checkObservation obs e :: checksFor obs rest
-
--- | 内部：跨观测断言。
-crossChecksOf : List TObserve.Observation -> List TExpect.Expect -> List TExpect.Expectation
-crossChecksOf obs [] = []
-crossChecksOf obs (e :: rest) = TObserve.checkCaseExpect obs e :: crossChecksOf obs rest
-
--- | 内部：侧车 → case 列表。
-sideCasesOf : SideCtx -> Int -> List CaseToml.Sidecar -> List TCase.Case
-sideCasesOf _ _ [] = []
-sideCasesOf sctx cap (sidecar :: rest) = sidecarCase sctx cap sidecar :: sideCasesOf sctx cap rest
-
--- ---------------------------------------------------------------
--- 包内执行器 case（`tests/cases/<name>/case.toml` + `tests/Exec/<Name>.vuna`）
--- ---------------------------------------------------------------
--- | 内部：执行器侧车的元数据。
-execMeta : CaseToml.Sidecar -> TCase.Meta
-execMeta sidecar =
-  let
-    tags = append ["executor", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
-  in TCase.Meta
-    tags
-    sidecar.scCost
-    (Matrix.tagsOf sidecar.scMatrix)
-    TCase.Process
-    (if sidecar.scIsolated then TCase.Private else TCase.Shared)
-    sidecar.scTimeoutSecs
-    0
-
--- | 内部：执行器侧车 → case（解析失败 / 跳过照旧）。
-execCasesOf : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> List CaseToml.Sidecar -> List TCase.Case
-execCasesOf _ _ _ _ _ [] = []
-execCasesOf sctx pkg cache ctx inputs (sidecar :: rest) =
-  execCase sctx pkg cache ctx inputs sidecar :: execCasesOf sctx pkg cache ctx inputs rest
-
--- | 内部：一条执行器侧车 → case。
-execCase : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> TCase.Case
-execCase sctx pkg cache ctx inputs sidecar =
-  let
-    meta = execMeta sidecar
-    state =
-      case sidecar.scError of
-        Just msg => TCase.Broken msg
-        Nothing =>
-          case sidecar.scSkip of
-            Just why => TCase.Skipped why
-            Nothing => TCase.Ready
-  in TCase.Case sidecar.scName meta state (execCaseBody sctx pkg cache ctx inputs sidecar)
-
--- | 内部：执行器上下文拿不到时的 `Broken` case。
-brokenExecCase : String -> CaseToml.Sidecar -> TCase.Case
-brokenExecCase msg sidecar =
-  TCase.Case sidecar.scName (execMeta sidecar) (TCase.Broken msg) (\_ => MkUnit)
-
--- | 内部：执行器侧车的 case body。
-execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
-execCaseBody sctx pkg cache ctx inputs sidecar =
-  case sidecar.scError of
-    Just msg => TEnv.hardFail (TExpect.failureAt msg)
-    Nothing =>
-      case sidecar.scSkip of
-        Just why => TEnv.skipCase why
-        Nothing =>
-          let
-            env = TEnv.askEnv ()
-          in runExecCase env sctx pkg cache ctx inputs sidecar
-
--- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
-execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
-execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scName sidecar.scTimeoutSecs [] Nothing
-
--- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
-runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
-runExecCase env sctx pkg cache ctx inputs sidecar =
-  let
-    wrapperText = execWrapperSource sctx sidecar
-    spec = execSpecOf pkg sidecar
-    key = execCacheKey cache inputs sidecar wrapperText
-    cacheDir = cacheDirOf cache key
-    hit = cacheHit cacheDir
-  in if hit then
-      runCachedCase env cache spec cacheDir (execRunArgv env cache)
-    else
-      let
-        wrapperDir = caseBuildDirOf env ctx spec
-        wrapper = "${wrapperDir}/Main.vuna"
-        _ = TEnv.hostEnsureDir wrapperDir
-        _ = TEnv.hostWriteFile wrapper wrapperText
-        _ = runPreparedCase env cache ctx wrapper spec cacheDir key (execRunArgv env cache)
-        _ = TEnv.hostRemoveTree wrapperDir
-      in MkUnit
-
--- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
-execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
-execRunArgv env cache bin =
-  caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } "" bin
-
--- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
-execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String ->{TEnv.testenv} String
-execCacheKey cache inputs sidecar wrapper =
-  let
-    starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: caseWrapperImports
-    modules =
-      sortBy
-        (\a, b => closureModOrder a <= closureModOrder b)
-        (closureReachableFrom starts inputs.siClosure)
-    closureText = join "\n" (map closureModKey modules)
-    wrapperKey = strFromInt (hashTextStrong wrapper)
-    keyText =
-      joinList
-        "|"
-        [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scName, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
-  in strFromInt $ hashTextStrong keyText
-
--- | 内部：执行器 wrapper 源码：一个 case，一个执行器调用。
-execWrapperSource : SideCtx -> CaseToml.Sidecar -> String
-execWrapperSource sctx sidecar =
-  let
-    moduleName = sidecar.scExecutor
-    caseName = safeName sidecar.scName
-    imports =
-      "import ${moduleName} as M\nimport Test.Case\nimport Test.Exec as TExec\nimport Test.Expect as TExpect\n"
-        ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
-  in joinList
-    ""
-    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
-
--- | 内部：`ExecCase` 字面量。
-execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
-execCaseLiteral sctx sidecar =
-  "TExec.ExecCase \"${escapeStr sidecar.scName}\" \"${escapeStr sidecar.scDir}\" \"${escapeStr sidecar.scPkgDir}\" \"${escapeStr (execCwdOf sctx sidecar)}\" [${join ", " (map execObserveLiteral sidecar.scObserves)}]"
-
--- | 内部：执行器 case 的 cwd（与内建侧车同口径）。
-execCwdOf : SideCtx -> CaseToml.Sidecar -> String
-execCwdOf sctx sidecar =
-  case sidecar.scCwdMode of
-    "repo" => sctx.sctxRepo
-    "test" => sctx.sctxTestRoot
-    _ => sidecar.scCwd
-
--- | 内部：`ExecObserve` 字面量。
-execObserveLiteral : CaseToml.SidecarObserve -> String
-execObserveLiteral spec =
-  let
-    eo = spec.soExec
-  in "TExec.ExecObserve \"${escapeStr eo.eoExecutor}\" ${inputLiteral eo.eoInput} [${join ", " (map paramLiteral eo.eoParams)}] ${strFromInt eo.eoTimeoutSecs} ${boolText eo.eoMerge} [${join ", " (map quote eo.eoStdin)}]"
-
--- | 内部：`Input` 字面量。
-inputLiteral : TExec.Input -> String
-inputLiteral (TExec.IArgv argv) = "(TExec.IArgv [${join ", " (map quote argv)}])"
-inputLiteral (TExec.IFile path) = "(TExec.IFile \"${escapeStr path}\")"
-inputLiteral (TExec.IPackage dir) = "(TExec.IPackage \"${escapeStr dir}\")"
-inputLiteral (TExec.IText text) = "(TExec.IText \"${escapeStr text}\")"
-
--- | 内部：`params` 的键值对字面量。
-paramLiteral : (String, String) -> String
-paramLiteral (key, value) = "(\"${escapeStr key}\", \"${escapeStr value}\")"
-
--- | 内部：一个 case 的逐步骤期望。
-expectsListsLiteral : CaseToml.Sidecar -> String
-expectsListsLiteral sidecar =
-  join ", " (map (\spec => expectsLiteral (observeExpects spec)) sidecar.scObserves)
-
--- | 内部：一组期望的字面量。
-expectsLiteral : List TExpect.Expect -> String
-expectsLiteral expects = "[${join ", " (map expectLiteral expects)}]"
-
--- | 内部：单条期望的字面量。
-expectLiteral : TExpect.Expect -> String
-expectLiteral (TExpect.EText s) = "TExpect.EText \"${escapeStr s}\""
-expectLiteral (TExpect.EBytes s) = "TExpect.EBytes \"${escapeStr s}\""
-expectLiteral (TExpect.EExit n) = "TExpect.EExit ${strFromInt n}"
-expectLiteral (TExpect.EFile path txt) = "TExpect.EFile \"${escapeStr path}\" \"${escapeStr txt}\""
-expectLiteral (TExpect.EMultisetText xs) = "TExpect.EMultisetText [${join ", " (map quote xs)}]"
-expectLiteral (TExpect.EValue s) = "TExpect.EValue \"${escapeStr s}\""
-expectLiteral (TExpect.ECross is) = "TExpect.ECross [${join ", " (map strFromInt is)}]"
-expectLiteral (TExpect.ETurn i s) = "TExpect.ETurn ${strFromInt i} \"${escapeStr s}\""
-expectLiteral (TExpect.EContains s) = "TExpect.EContains \"${escapeStr s}\""
-expectLiteral (TExpect.ENotContains s) = "TExpect.ENotContains \"${escapeStr s}\""
-expectLiteral (TExpect.EFileExists s) = "TExpect.EFileExists \"${escapeStr s}\""
-expectLiteral (TExpect.EFileAbsent s) = "TExpect.EFileAbsent \"${escapeStr s}\""
-expectLiteral (TExpect.EFileContains path frag) =
-  "TExpect.EFileContains \"${escapeStr path}\" \"${escapeStr frag}\""
-expectLiteral TExpect.EExitNonZero = "TExpect.EExitNonZero"
-expectLiteral TExpect.ENotTimedOut = "TExpect.ENotTimedOut"
-expectLiteral (TExpect.EFileText s) = "TExpect.EFileText \"${escapeStr s}\""
-
--- | 内部：布尔字面量。
-boolText : Bool -> String
-boolText True = "True"
-boolText False = "False"
-
 -- | 内部：module case → case 列表。
 moduleCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> List PkgTestSpec -> Maybe PkgBundle -> List TCase.Case
 moduleCasesOf cache ctx inputs [] _ = []
 moduleCasesOf cache ctx inputs (spec :: rest) bundle =
   caseOf cache ctx inputs spec bundle :: moduleCasesOf cache ctx inputs rest bundle
-
--- | 内部：全部观测的期望。
-allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
-allObserveExpects [] = []
-allObserveExpects (spec :: rest) = append (observeExpects spec) (allObserveExpects rest)
-
--- | 内部：侧车观测的断言。
-observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
-observeExpects spec = spec.soExpect
-
--- | 内部：逐条执行观测并收集产物。
-runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve ->{TEnv.testenv} SideObserved
-runSideObserve sctx cap env sidecar caseTmp observe =
-  let
-    now = TEnv.hostClockNow ()
-    exec = observe.soExec
-    isRun = exec.eoExecutor == TExec.executorRun
-    stdinText = if isEmptyList exec.eoStdin then Nothing else Just (join "" exec.eoStdin)
-    cwd = sideCwd sctx sidecar
-    subst = substSideText sctx env sidecar caseTmp
-    envPrefix = sideEnvPrefix sctx env sidecar caseTmp
-    timeout = effectiveTimeout cap (observeTimeout sidecar exec)
-    buildDir = "${caseTmp}/sidecar-build-${strFromInt now}"
-    buildAndRunScript =
-      "set -eu\nmkdir -p \"$1\"\n\"$2\" build --out \"$1\" \"$3\" 1>&2\nbin=$(find \"$1\" -type f -path '*/bin/*' | head -n 1)\n[ -n \"$bin\" ] || { echo 'build produced no binary' >&2; exit 2; }\nshift 3\nexec \"$bin\" \"$@\""
-    argv =
-      if isRun then
-        append
-          envPrefix
-          (append ["sh", "-c", buildAndRunScript, "sh", sctx.sctxCompiler, buildDir, sidecar.scPkgDir] (TExec.inputArgv exec.eoInput))
-      else
-        append envPrefix $ map subst $ TExec.inputArgv exec.eoInput
-    outDir =
-      if isRun then
-        "${env.envTmp}/sidecar-run-${strFromInt now}"
-      else
-        "${env.envTmp}/sidecar-${strFromInt now}"
-    step = TExec.ExecStep argv cwd timeout exec.eoMerge stdinText outDir
-    observed =
-      case TExec.builtinOf exec.eoExecutor of
-        Just run => run step
-        Nothing =>
-          let
-            _ = TEnv.hardFail (TExpect.failureAt "unknown executor: ${exec.eoExecutor}")
-          in TObserve.emptyObservation
-    artifacts = collectArtifacts cwd subst (allObserveExpects sidecar.scObserves)
-  in (SideObserved { observed | obsArtifacts = artifacts })
-
--- | 内部：侧车的 cwd。
-sideCwd : SideCtx -> CaseToml.Sidecar -> String
-sideCwd sctx sidecar =
-  case sidecar.scCwdMode of
-    "repo" => sctx.sctxRepo
-    "test" => sctx.sctxTestRoot
-    _ => sidecar.scCwd
-
--- | 内部：sidecar 进程的环境前缀（`env` + 赋值）。
-sideEnvPrefix : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List String
-sideEnvPrefix sctx env sidecar caseTmp =
-  let
-    store = if sidecar.scIsolated then "${caseTmp}/state" else env.envStore
-    fixed =
-      ([
-        "TMPDIR=${caseTmp}",
-        "XDG_CACHE_HOME=${caseTmp}/cache",
-        "XDG_STATE_HOME=${caseTmp}/state",
-        "${toolEnvName TEVVuna}=${sctx.sctxVuna}",
-        "${toolEnvName TECompiler}=${sctx.sctxCompiler}",
-        "${toolEnvName TEVSuiteRoot}=${sctx.sctxRepo}",
-        "${toolEnvName TEVTestRoot}=${sctx.sctxTestRoot}",
-        "${envVarName EVPkgState}=${store}"
-      ] : List String)
-    optional =
-      filter
-        (\x => x /= "")
-        ([optEnv (toolEnvName TEVStage0) sctx.sctxBootstrap, optEnv (toolEnvName TEVBuildJobs) sctx.sctxBuildJobs, optEnv (toolEnvName TEVDev) sctx.sctxDev] : List String)
-  in append ["env"] (append fixed optional)
-
--- | 内部：可选环境变量（空值丢弃）。
-optEnv : String -> String -> String
-optEnv _ "" = ""
-optEnv key value = "${key}=${value}"
-
--- | 内部：`--timeout` 是包内 case 的全局上限；与声明的超时取小（`<= 0` = 未声明）。
-effectiveTimeout : Int -> Int -> Int
-effectiveTimeout cap declared =
-  if cap <= 0 then
-    declared
-  else if declared <= 0 then
-    cap
-  else if cap < declared then
-    cap
-  else
-    declared
-
--- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`；`$VUNA_COMPILER` 先于两者）。
-substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String
-substSideText sctx env sidecar caseTmp text =
-  let
-    sentinel = strPack [1]
-    prepared = replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text)
-    withCompiler = replaceAll "$VUNA_COMPILER" sctx.sctxCompiler prepared
-    masked = replaceAll "$VUNA_" sentinel withCompiler
-    withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
-    restored = replaceAll sentinel "$VUNA_" withVuna
-  in replaceAll
-    "$TMPDIR"
-    caseTmp
-    (replaceAll "$WORK" (fixtureWorkDir sctx sidecar caseTmp) (replaceAll "$PKG" sidecar.scPkgDir restored))
-
--- | 内部：单条观测的超时；未声明时沿用 case 级 `[policy].timeout`。
-observeTimeout : CaseToml.Sidecar -> TExec.ExecObserve -> Int
-observeTimeout sidecar exec =
-  if exec.eoTimeoutSecs <= 0 then sidecar.scTimeoutSecs else exec.eoTimeoutSecs
-
--- | 内部：文本替换。
-replaceAll : String -> String -> String -> String
-replaceAll needle repl text =
-  if byteLength needle == 0 then text
-  else
-    let
-      parts = (split needle text : List String)
-    in join repl parts
-
--- | 内部：读取期望涉及的文件（存在才收进产物）。
-collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{TEnv.testenv} (List TObserve.Artifact)
-collectArtifacts cwd subst expects =
-  let
-    paths = NameSet.toList (NameSet.fromFoldableLast (expectPathsAll expects))
-  in readArtifacts cwd subst paths
-
--- | 内部：全部期望涉及的文件路径。
-expectPathsAll : List TExpect.Expect -> List String
-expectPathsAll [] = []
-expectPathsAll (e :: rest) = append (TExpect.expectPathsOf e) (expectPathsAll rest)
-
--- | 内部：逐个读产物。
-readArtifacts : String -> (String -> String) -> List String ->{TEnv.testenv} (List TObserve.Artifact)
-readArtifacts _ _ [] = []
-readArtifacts cwd subst (path :: rest) =
-  let
-    mine = readArtifact cwd subst path
-    more = readArtifacts cwd subst rest
-  in case mine of
-      Nothing => more
-      Just art => (art :: more)
-
--- | 内部：读一个产物（读路径做变量展开，产物仍按原始路径记录）。
-readArtifact : String -> (String -> String) -> String ->{TEnv.testenv} (Maybe TObserve.Artifact)
-readArtifact cwd subst path =
-  let
-    expanded = subst path
-    full = if startsWith "/" expanded then expanded else "${cwd}/${expanded}"
-    exists = TEnv.hostFileExists full
-  in if not exists then
-      Nothing
-    else
-      let
-        content = TEnv.hostReadFile full
-      in case content of
-          Nothing => Just $ TObserve.Artifact path ""
-          Just text => Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
 caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
