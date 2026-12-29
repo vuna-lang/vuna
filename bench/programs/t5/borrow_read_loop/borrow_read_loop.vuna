@@ -1,6 +1,7 @@
 import Base
 import Base.Container.Borrow as Borrow
 import Base.Container.MutArray as MutArray
+import Base.Mut as Mut
 import Base.Effect.St
 
 -- 长循环里反复读取同一个借用视图：标量、容器元素与 record 字段投影都按 owned block
@@ -26,6 +27,9 @@ readElemLoop xs n acc =
 record Pair where
   a : Int
   b : Int
+
+record Wrap where
+  pair : Pair
 
 mkPair : Int -> Int -> Pair
 mkPair n m =
@@ -77,5 +81,24 @@ elemPart =
       _ = MutArray.set xs 1 5
     in readElemLoop xs 20000 0)
 
+fieldReadPart : Int
+fieldReadPart =
+  withSTPure (\_ =>
+    case Borrow.withBorrowField (Mut.new (Pair { a = 7, b = 8 })) (\p => p.a) (\b => Borrow.read b) of
+      Borrowed { owner = m, value = v } =>
+        let p = Mut.read m
+        in v + p.a + p.b)
+
+fieldInoutPart : Int
+fieldInoutPart =
+  withSTPure (\_ =>
+    case Borrow.inoutField (Mut.new (Wrap { pair = Pair { a = 1, b = 2 } })) (\w => w.pair) (\b =>
+      let
+        _ = Borrow.update b (\p => { p | a = p.a + 10 })
+      in 0) of
+      Borrowed { owner = m, value = _ } =>
+        let w = Mut.read m
+        in w.pair.a + w.pair.b)
+
 main : Int
-main = scopedPart + pairPart + scalarPart + elemPart
+main = scopedPart + pairPart + scalarPart + elemPart + fieldReadPart + fieldInoutPart

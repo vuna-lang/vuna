@@ -121,6 +121,8 @@ export data BackendItem(..) : Type where
   LiBorrowMutTypeName : BackendItem
   LiBorrowWithName : BackendItem
   LiBorrowInoutName : BackendItem
+  LiBorrowWithFieldName : BackendItem
+  LiBorrowInoutFieldName : BackendItem
   LiBorrowReadName : BackendItem
   LiBorrowMutUpdateName : BackendItem
   LiBorrowedTypeName : BackendItem
@@ -267,6 +269,8 @@ backendContractSpec LiBorrowViewTypeName = ContractSpec "Base.Container.Borrow" 
 backendContractSpec LiBorrowMutTypeName = ContractSpec "Base.Container.Borrow" "" "BorrowMut" CkType
 backendContractSpec LiBorrowWithName = ContractSpec "Base.Container.Borrow" "" "withBorrow" CkVal
 backendContractSpec LiBorrowInoutName = ContractSpec "Base.Container.Borrow" "" "inout" CkVal
+backendContractSpec LiBorrowWithFieldName = ContractSpec "Base.Container.Borrow" "" "withBorrowField" CkVal
+backendContractSpec LiBorrowInoutFieldName = ContractSpec "Base.Container.Borrow" "" "inoutField" CkVal
 backendContractSpec LiBorrowReadName = ContractSpec "Base.Container.Borrow" "" "read" CkVal
 backendContractSpec LiBorrowMutUpdateName = ContractSpec "Base.Container.Borrow" "" "update" CkVal
 backendContractSpec LiBorrowedTypeName = ContractSpec "Base.Container.Borrow" "" "Borrowed" CkType
@@ -415,6 +419,8 @@ record BackendNames where
   bnBorrowMutTypeName : String
   bnBorrowWithName : String
   bnBorrowInoutName : String
+  bnBorrowWithFieldName : String
+  bnBorrowInoutFieldName : String
   bnBorrowReadName : String
   bnBorrowMutUpdateName : String
   bnBorrowedTypeName : String
@@ -569,6 +575,8 @@ backendNamesFrom resolve =
       bnBorrowMutTypeName = resolve LiBorrowMutTypeName,
       bnBorrowWithName = resolve LiBorrowWithName,
       bnBorrowInoutName = resolve LiBorrowInoutName,
+      bnBorrowWithFieldName = resolve LiBorrowWithFieldName,
+      bnBorrowInoutFieldName = resolve LiBorrowInoutFieldName,
       bnBorrowReadName = resolve LiBorrowReadName,
       bnBorrowMutUpdateName = resolve LiBorrowMutUpdateName,
       bnBorrowedTypeName = resolve LiBorrowedTypeName,
@@ -734,6 +742,8 @@ backendItemName ln item =
        LiBorrowMutTypeName => bnBorrowMutTypeName names
        LiBorrowWithName => bnBorrowWithName names
        LiBorrowInoutName => bnBorrowInoutName names
+       LiBorrowWithFieldName => bnBorrowWithFieldName names
+       LiBorrowInoutFieldName => bnBorrowInoutFieldName names
        LiBorrowReadName => bnBorrowReadName names
        LiBorrowMutUpdateName => bnBorrowMutUpdateName names
        LiBorrowedTypeName => bnBorrowedTypeName names

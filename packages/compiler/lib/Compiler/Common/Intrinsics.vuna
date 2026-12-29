@@ -1134,6 +1134,9 @@ effIntrinsics =
     Intrinsic RtPrimMutPeekWord (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = IInt }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutSetWord (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "b", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IVar "b"), cod = (IMut (IVar "a")) }) }) }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimMutDiscard (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = (IMut (IVar "a")), cod = IInt }) }) OpNone False IRtDirect,
+    -- 字段借用：把 owner owned block 的字段平拷贝进临时 owned block（字段描述符）/ 写回并释放临时块。
+    Intrinsic RtPrimMutFieldLoad (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) }) OpNone False IRtDirect,
+    Intrinsic RtPrimMutFieldStoreFree (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IInt }) }) }) OpNone False IRtDirect,
     Intrinsic RtPrimDynNewSt (IArrow@{ name = "s", implicit = True, kind = BBRegion, row = BRowEmpty, dom = IRegion, cod = (IArrow@{ name = "a", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = stRowRef, dom = IInt, cod = (IMDynArray (IVar "a")) }) }) }) OpNone False IRtDirect,
     -- 内联容器的布局版分配：cap + 元素描述符 / 定长填充分配（n + 初值 + 元素描述符）。
     Intrinsic RtPrimDynNewLayout (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IInt, cod = (IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowEmpty, dom = IStr, cod = IStr }) }) OpNone False IRtDirect,
@@ -1493,6 +1496,8 @@ borrowedTypeName ln = backendItemName ln LiBorrowedTypeName
 export data BorrowContractKind(..) : Type where
   BcWithBorrow : BorrowContractKind
   BcInout : BorrowContractKind
+  BcWithBorrowField : BorrowContractKind
+  BcInoutField : BorrowContractKind
   BcRead : BorrowContractKind
   BcUpdate : BorrowContractKind
   BcMutArrayWithBorrowAt : BorrowContractKind
@@ -1512,6 +1517,8 @@ deriving (Eq)
 export data BorrowLoweringStrategy(..) : Type where
   BlsBorrowScopeRead : BorrowLoweringStrategy
   BlsBorrowScopeInout : BorrowLoweringStrategy
+  BlsBorrowScopeReadField : BorrowLoweringStrategy
+  BlsBorrowScopeInoutField : BorrowLoweringStrategy
   BlsBorrowRead : BorrowLoweringStrategy
   BlsBorrowUpdate : BorrowLoweringStrategy
   BlsContainerBorrowAtRead : BorrowLoweringStrategy
@@ -1525,29 +1532,34 @@ export record BorrowContractSpec(..) where
   bcsDirectOnly : Bool
   bcsCallbackShape : BorrowCallbackShape
   bcsCallbackArg : Maybe Int
+  bcsSelectorArg : Maybe Int
   bcsLowering : BorrowLoweringStrategy
 
 export borrowContractSpec : BorrowContractKind -> BorrowContractSpec
 borrowContractSpec BcWithBorrow =
-  BorrowContractSpec BcWithBorrow LiBorrowWithName "Borrow.withBorrow" 2 True BcsScope (Just 1) BlsBorrowScopeRead
+  BorrowContractSpec BcWithBorrow LiBorrowWithName "Borrow.withBorrow" 2 True BcsScope (Just 1) Nothing BlsBorrowScopeRead
 borrowContractSpec BcInout =
-  BorrowContractSpec BcInout LiBorrowInoutName "Borrow.inout" 2 True BcsScope (Just 1) BlsBorrowScopeInout
+  BorrowContractSpec BcInout LiBorrowInoutName "Borrow.inout" 2 True BcsScope (Just 1) Nothing BlsBorrowScopeInout
+borrowContractSpec BcWithBorrowField =
+  BorrowContractSpec BcWithBorrowField LiBorrowWithFieldName "Borrow.withBorrowField" 3 True BcsScope (Just 2) (Just 1) BlsBorrowScopeReadField
+borrowContractSpec BcInoutField =
+  BorrowContractSpec BcInoutField LiBorrowInoutFieldName "Borrow.inoutField" 3 True BcsScope (Just 2) (Just 1) BlsBorrowScopeInoutField
 borrowContractSpec BcRead =
-  BorrowContractSpec BcRead LiBorrowReadName "Borrow.read" 1 True BcsNone Nothing BlsBorrowRead
+  BorrowContractSpec BcRead LiBorrowReadName "Borrow.read" 1 True BcsNone Nothing Nothing BlsBorrowRead
 borrowContractSpec BcUpdate =
-  BorrowContractSpec BcUpdate LiBorrowMutUpdateName "Borrow.update" 2 True BcsUpdate (Just 1) BlsBorrowUpdate
+  BorrowContractSpec BcUpdate LiBorrowMutUpdateName "Borrow.update" 2 True BcsUpdate (Just 1) Nothing BlsBorrowUpdate
 borrowContractSpec BcMutArrayWithBorrowAt =
-  BorrowContractSpec BcMutArrayWithBorrowAt LiMutArrayWithBorrowAtName "MutArray.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+  BorrowContractSpec BcMutArrayWithBorrowAt LiMutArrayWithBorrowAtName "MutArray.withBorrowAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtRead
 borrowContractSpec BcMutArrayInoutAt =
-  BorrowContractSpec BcMutArrayInoutAt LiMutArrayInoutAtName "MutArray.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+  BorrowContractSpec BcMutArrayInoutAt LiMutArrayInoutAtName "MutArray.inoutAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtInout
 borrowContractSpec BcMutDynWithBorrowAt =
-  BorrowContractSpec BcMutDynWithBorrowAt LiMutDynWithBorrowAtName "MutDynArray.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+  BorrowContractSpec BcMutDynWithBorrowAt LiMutDynWithBorrowAtName "MutDynArray.withBorrowAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtRead
 borrowContractSpec BcMutDynInoutAt =
-  BorrowContractSpec BcMutDynInoutAt LiMutDynInoutAtName "MutDynArray.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+  BorrowContractSpec BcMutDynInoutAt LiMutDynInoutAtName "MutDynArray.inoutAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtInout
 borrowContractSpec BcArenaWithBorrowAt =
-  BorrowContractSpec BcArenaWithBorrowAt LiArenaWithBorrowAtName "Arena.withBorrowAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtRead
+  BorrowContractSpec BcArenaWithBorrowAt LiArenaWithBorrowAtName "Arena.withBorrowAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtRead
 borrowContractSpec BcArenaInoutAt =
-  BorrowContractSpec BcArenaInoutAt LiArenaInoutAtName "Arena.inoutAt" 3 True BcsScope (Just 2) BlsContainerBorrowAtInout
+  BorrowContractSpec BcArenaInoutAt LiArenaInoutAtName "Arena.inoutAt" 3 True BcsScope (Just 2) Nothing BlsContainerBorrowAtInout
 
 export allBorrowContracts : List BorrowContractSpec
 allBorrowContracts = map borrowContractSpec allValues
@@ -1580,6 +1592,12 @@ borrowWithName ln = borrowContractName ln BcWithBorrow
 
 export borrowInoutName : LangNames -> String
 borrowInoutName ln = borrowContractName ln BcInout
+
+export borrowWithFieldName : LangNames -> String
+borrowWithFieldName ln = borrowContractName ln BcWithBorrowField
+
+export borrowInoutFieldName : LangNames -> String
+borrowInoutFieldName ln = borrowContractName ln BcInoutField
 
 export borrowReadName : LangNames -> String
 borrowReadName ln = borrowContractName ln BcRead

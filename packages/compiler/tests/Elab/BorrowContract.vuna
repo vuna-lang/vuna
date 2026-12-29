@@ -10,6 +10,7 @@ import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Core.Term
 import Compiler.Elab.Usage
+import Compiler.Elab.Types
 
 testSp : Span
 testSp = Span "test.vuna" 1 1 1 1 0 0
@@ -47,6 +48,9 @@ contractCallCode ln t =
 
 withBorrowName : String
 withBorrowName = borrowWithName testLangNames
+
+withBorrowFieldName : String
+withBorrowFieldName = borrowWithFieldName testLangNames
 
 readName : String
 readName = borrowReadName testLangNames
@@ -129,6 +133,12 @@ specCallbackArgOk spec =
     Nothing => spec.bcsCallbackShape == BcsNone
     Just i => i >= 0 && i < spec.bcsRuntimeArity
 
+specSelectorArgOk : BorrowContractSpec -> Bool
+specSelectorArgOk spec =
+  case spec.bcsSelectorArg of
+    Nothing => True
+    Just i => i > 0 && i < spec.bcsRuntimeArity
+
 metadataOk : Bool
 metadataOk =
   let
@@ -136,8 +146,48 @@ metadataOk =
     aritiesOk = allSpecs specArityOk allBorrowContracts
     directOk = allSpecs specDirectOk allBorrowContracts
     callbackArgOk = allSpecs specCallbackArgOk allBorrowContracts
+    selectorArgOk = allSpecs specSelectorArgOk allBorrowContracts
     uniqueOk = not (hasDuplicateName names)
-  in length allBorrowContracts == 10 && aritiesOk && directOk && callbackArgOk && uniqueOk
+  in length allBorrowContracts == 12 && aritiesOk && directOk && callbackArgOk && selectorArgOk && uniqueOk
+
+selectorProj : Term
+selectorProj =
+  tLam "r" (TProj@{ base = tVar "r", ctor = "Point", tele = [], idx = 0, fieldCount = 0 })
+
+goodFieldScope : String
+goodFieldScope =
+  contractCallCode
+    testLangNames
+    (tApp
+      (tApp
+        (tApp (tGlobal withBorrowFieldName) (tVar "m"))
+        selectorProj)
+      (tLam "b" (tVar "b")))
+
+badFieldSelector : String
+badFieldSelector =
+  contractCallCode
+    testLangNames
+    (tApp
+      (tApp
+        (tApp (tGlobal withBorrowFieldName) (tVar "m"))
+        (tLam "r" (TInt 0)))
+      (tLam "b" (tVar "b")))
+
+ownerUseTerm : Term
+ownerUseTerm =
+  tLam "m"
+    (tApp
+      (tApp
+        (tApp (tGlobal withBorrowFieldName) (tVar "m"))
+        selectorProj)
+      (tLam "b" (TVar "m" 1 testSp)))
+
+ownerUseCode : String
+ownerUseCode =
+  case checkDefUsage (ecEmptyFor testLangNames) (Just testSp) "ownerUse" ownerUseTerm of
+    OkC _ => ""
+    ErrC d => d.diagCode
 
 contractChecks : Bool
 contractChecks =
@@ -150,6 +200,9 @@ contractChecks =
     && goodDirectScope == ""
     && goodNestedScope == ""
     && goodUpdateLambda == ""
+    && goodFieldScope == ""
+    && badFieldSelector == "TC_BorrowCallbackShape"
+    && ownerUseCode == "TC_BorrowOwnerUsed"
     && metadataOk
 
 -- | @name borrow-contract-diagnostics
