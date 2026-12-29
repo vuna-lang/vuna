@@ -19,7 +19,7 @@ import Test.Report
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runCaseModule : String -> String -> List Case ->{console, clock, fs, EffProcess.process, env} String
+export runCaseModule : String -> String -> List Case ->{cli} String
 runCaseModule caseKey casePrefix cases =
   let
     explain = envFlag TEVCaseExplain
@@ -59,7 +59,7 @@ runCaseModule caseKey casePrefix cases =
               in ""
 
 -- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
-export runCaseBundle : List (String, String, List Case) ->{console, clock, fs, EffProcess.process, env} String
+export runCaseBundle : List (String, String, List Case) ->{cli} String
 runCaseBundle entries =
   let
     which = readTestEnvVar TEVCaseModule

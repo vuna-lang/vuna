@@ -21,7 +21,6 @@ import Apps.Test.App.Discovery as Discovery
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.ElabExecutor as ElabExecutor
 import Apps.Tool.Changed.Trace as ChangedTrace
-import Base.Effect.Process as EffProcess
 import Base.Effect.St
 
 -- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
@@ -179,14 +178,14 @@ export record Case (s : Region) (..) where
   -- | LPT 的默认权重。
   caseCostHint : Int
   -- | case 的 body：在运行的会话作用域 `s` 里执行。
-  caseBodyOf : VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+  caseBodyOf : VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
   caseStages : List TStage.Stage
 
 -- | 普通 case 构造器。
-export mkCase : {s : Region} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit) -> Case s
+export mkCase : {s : Region} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit) -> Case s
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] []
 
@@ -593,7 +592,7 @@ memberCase _ family name source expected =
       case expected of
         Nothing => (["elab ${source}"] : List String)
         Just path => (["elab ${source}", "expect ${path}"] : List String)
-    body : VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit
+    body : VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit
     body = \env, _ => ElabExecutor.runElabCase env family.familyTimeout id source expected
   in withCaseDirInput
     $ withStages [TStage.StageCheck]

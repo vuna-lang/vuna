@@ -222,7 +222,7 @@ interpFile path =
 -- | `vuna build --emit-only --out <outDir> <file>` 的进程内形态：native codegen + `build.sh`，
 -- 产物名固定为 `prog`（测试的构建缓存与运行都按这个名字取）。`printResult = True`
 -- 与 CLI 默认一致（影响 codegen 的入口展示，进输入摘要）。
-export compileFile : String -> String ->{fs, env, EffProcess.process, console, clock} (Check (Int, List Diagnostic))
+export compileFile : String -> String ->{cli} (Check (Int, List Diagnostic))
 compileFile path outDir =
   let
     ctxR = contextForFile path
@@ -232,7 +232,7 @@ compileFile path outDir =
 
 -- | 包目录 compile（`vuna build --emit-only --out <outDir> <dir>`）：先要求可执行包（入口文件存在），
 -- 再编入口。
-export compilePackageAt : String -> String ->{fs, env, EffProcess.process, console, clock} (Check (Int, List Diagnostic))
+export compilePackageAt : String -> String ->{cli} (Check (Int, List Diagnostic))
 compilePackageAt dir outDir =
   let
     pkgR = loadPackage dir
@@ -252,7 +252,7 @@ compilePackageAt dir outDir =
                   OkC ctx => writeNativeOut ctx app.appEntryPath outDir "prog"
 
 -- | 内部：native codegen + `build.sh`，返回文件数。
-writeNativeOut : PackageContext -> String -> String -> String ->{fs, env, EffProcess.process, console, clock} (Check (Int, List Diagnostic))
+writeNativeOut : PackageContext -> String -> String -> String ->{cli} (Check (Int, List Diagnostic))
 writeNativeOut ctx entry outDir name =
   let
     r = writeNativeToDir ctx entry True outDir name
