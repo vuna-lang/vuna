@@ -1,0 +1,455 @@
+-- native 索引状态指令构造器（构造期层）。
+--
+-- 本模块把已迁移路径的顺序指令构造做成带索引状态 `Env` 的组合子：每条指令把
+-- `Env` 映射到新 `Env`，错误状态组合（读未初始化/已 clobber 的寄存器或槽、flags
+-- 失效后使用、未对齐栈上的 `call`、空栈 `pop`）在构造期被类型谓词 `So` 拒绝。
+--
+-- 构造期层，不是第二套持久 IR：`Plan e0 e1 a` 只累积现有 `Model.Instr` 的差
+-- list，`erase` 立即擦除成 `List Instr`；不引入第二套 AST，不在 builder 上跑 pass，
+-- `Render` / `Verify` / `Regs` / `Live` 仍只消费 `List Instr`。`emitUnchecked` 是
+-- 显式逃逸单条指令的入口，保守 havoc 状态，产物仍由 `Verify` 最后检查。
+--
+-- 状态事实与现有 `Model` / `Abi` 同源：call 的默认 clobber 集合直接取
+-- `Model.nativeCallerSavedRegs`；寄存器 / 槽值种类、flags 有效位、栈对齐与深度
+-- 由本模块的索引状态 `Env` 显式携带。状态索引用可结构归约的小数据类型与
+-- `Nat` 编码（不用 `Int` / `String`），谓词返回闭合 `Check` 并由 `So CheckTrue`
+-- 提供唯一证明 `isOk`（`CheckFalse` 无构造子，非法组合构造不出证明）。
+--
+-- 与 `ScopeToken` / `Obligation` 的关系：`ScopeToken` 负责线性 token 的恰好一次
+-- 消费，`Obligation` 在产出的 `List Instr` 上检查帧 / callee-saved / 作用域配对
+-- 义务；本模块不复制第二套义务机制，只跟踪构造期数据流状态（值种类 / flags /
+-- 栈对齐深度 / call clobber）。callee-saved 保存配对仍由 `Obligation` / 后续
+-- 作用域句柄议题收口；`ScopeToken` 可在后续整合为 builder 的线性义务外壳。
+--
+-- 边界：只 import Base、`Base.Data.List`、`Native.{Layout,Model,Symbol}`；不
+-- import Runtime / Module / Verify / Obligation。
+
+import Base
+import Base.Data.List as List
+import Compiler.Target.Native.Layout
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Symbol as Sym
+
+-- ---------------------------------------------------------------
+-- 构造期谓词编码
+-- ---------------------------------------------------------------
+-- | 布尔判定结果（不用 `Bool` 做类型级分支，避免 `if` 不归约）。
+export data Check(..) : Type where
+  CheckTrue : Check
+  CheckFalse : Check
+
+-- | 构造期守卫证明：只有 `CheckTrue` 有构造子；非法状态得到 `CheckFalse`，构造不出证明。
+export data So : Check -> Type where
+  IsOk : So CheckTrue
+
+-- | 唯一合法证明的导出值（调用点传 `isOk`）。
+export isOk : So CheckTrue
+isOk = IsOk
+
+export andCheck : Check -> Check -> Check
+andCheck CheckTrue b = b
+andCheck CheckFalse _ = CheckFalse
+
+export orCheck : Check -> Check -> Check
+orCheck CheckTrue _ = CheckTrue
+orCheck CheckFalse b = b
+
+-- ---------------------------------------------------------------
+-- 寄存器 / 槽值种类、flags、栈与调用元数据
+-- ---------------------------------------------------------------
+-- | 指针布局标签（闭合集合；当前只区分常用堆/字符串/不透明，后续可按需细化）。
+export data PtrLayout(..) : Type where
+  PtrLayoutAny : PtrLayout
+  PtrLayoutString : PtrLayout
+  PtrLayoutHeap : PtrLayout
+deriving (Eq)
+
+-- | 寄存器 / 槽的值种类与可用性。
+export data ValKind(..) : Type where
+  KUninit : ValKind
+  KInt : ValKind
+  KBool : ValKind
+  KPtr : PtrLayout -> ValKind
+  KF64Bits : ValKind
+  KClobbered : ValKind
+deriving (Eq)
+
+-- | 可读：未初始化与 call 后 clobber 都不可读。
+export isReadable : ValKind -> Check
+isReadable KUninit = CheckFalse
+isReadable KInt = CheckTrue
+isReadable KBool = CheckTrue
+isReadable (KPtr _) = CheckTrue
+isReadable KF64Bits = CheckTrue
+isReadable KClobbered = CheckFalse
+
+export isPtrKind : ValKind -> Check
+isPtrKind (KPtr _) = CheckTrue
+isPtrKind _ = CheckFalse
+
+-- | flags 有效位。
+export data FlagState(..) : Type where
+  FlagsDead : FlagState
+  FlagsValid : FlagState
+
+export flagsAreValid : FlagState -> Check
+flagsAreValid FlagsValid = CheckTrue
+flagsAreValid FlagsDead = CheckFalse
+
+-- | 栈指针对齐（按当前 rsp mod 16 编码）。
+export data Align(..) : Type where
+  Align16 : Align
+  Align8 : Align
+
+-- | 栈状态：对齐、已 push 的字数、按 push 顺序（栈顶在前）保存的值种类；
+--   `StackUnknown` 是 `emitUnchecked` 后的保守未知态。
+export data StackState(..) : Type where
+  MkStackState : Align -> Nat -> List ValKind -> StackState
+  StackUnknown : StackState
+
+export stackAligned16 : StackState -> Check
+stackAligned16 (MkStackState Align16 _ _) = CheckTrue
+stackAligned16 _ = CheckFalse
+
+export stackHasDepth : StackState -> Check
+stackHasDepth (MkStackState _ (Succ _) _) = CheckTrue
+stackHasDepth _ = CheckFalse
+
+export pushStack : ValKind -> StackState -> StackState
+pushStack k (MkStackState Align16 d ks) = MkStackState Align8 (Succ d) (k :: ks)
+pushStack k (MkStackState Align8 d ks) = MkStackState Align16 (Succ d) (k :: ks)
+pushStack _ StackUnknown = StackUnknown
+
+export popStack : StackState -> StackState
+popStack (MkStackState Align16 (Succ d) (_ :: ks)) = MkStackState Align8 d ks
+popStack (MkStackState Align8 (Succ d) (_ :: ks)) = MkStackState Align16 d ks
+popStack (MkStackState align d ks) = MkStackState align d ks
+popStack StackUnknown = StackUnknown
+
+export stackTopKind : StackState -> ValKind
+stackTopKind (MkStackState _ _ (k :: _)) = k
+stackTopKind _ = KUninit
+
+-- ---------------------------------------------------------------
+-- 索引状态 Env
+-- ---------------------------------------------------------------
+-- | 16 个通用寄存器的值种类映射：按 `Reg` 的闭合序号编码成 `List (Nat, ValKind)`，
+--   缺省为 `KUninit`（只记录已定义/已写的寄存器，控制类型归一化规模）。
+export RegKinds : Type
+RegKinds = List (Nat, ValKind)
+
+-- | 寄存器序号（闭合枚举，按声明顺序 0..15；只作内部索引映射）。
+export regOrdinal : Reg -> Nat
+regOrdinal Rax = 0
+regOrdinal Rcx = 1
+regOrdinal Rdx = 2
+regOrdinal Rsi = 3
+regOrdinal Rdi = 4
+regOrdinal Rbp = 5
+regOrdinal Rsp = 6
+regOrdinal R8 = 7
+regOrdinal R9 = 8
+regOrdinal R10 = 9
+regOrdinal R11 = 10
+regOrdinal Rbx = 11
+regOrdinal R12 = 12
+regOrdinal R13 = 13
+regOrdinal R14 = 14
+regOrdinal R15 = 15
+
+eqNat : Nat -> Nat -> Check
+eqNat Zero Zero = CheckTrue
+eqNat (Succ a) (Succ b) = eqNat a b
+eqNat _ _ = CheckFalse
+
+pickKind : Check -> ValKind -> ValKind -> ValKind
+pickKind CheckTrue a _ = a
+pickKind CheckFalse _ b = b
+
+pickPairs : Check -> List (Nat, ValKind) -> List (Nat, ValKind) -> List (Nat, ValKind)
+pickPairs CheckTrue a _ = a
+pickPairs CheckFalse _ b = b
+
+valLookup : Nat -> List (Nat, ValKind) -> ValKind
+valLookup _ [] = KUninit
+valLookup n ((k, v) :: rest) = pickKind (eqNat n k) v (valLookup n rest)
+
+valSet : Nat -> ValKind -> List (Nat, ValKind) -> List (Nat, ValKind)
+valSet n v [] = [(n, v)]
+valSet n v ((k, w) :: rest) = pickPairs (eqNat n k) ((k, v) :: rest) ((k, w) :: valSet n v rest)
+
+regKindIn : Reg -> RegKinds -> ValKind
+regKindIn r rk = valLookup (regOrdinal r) rk
+
+setRegIn : Reg -> ValKind -> RegKinds -> RegKinds
+setRegIn r k rk = valSet (regOrdinal r) k rk
+
+initialRegs : RegKinds
+initialRegs = []
+
+allClobberedRegs : RegKinds
+allClobberedRegs =
+  [
+    (0, KClobbered), (1, KClobbered), (2, KClobbered), (3, KClobbered),
+    (4, KClobbered), (5, KClobbered), (6, KClobbered), (7, KClobbered),
+    (8, KClobbered), (9, KClobbered), (10, KClobbered), (11, KClobbered),
+    (12, KClobbered), (13, KClobbered), (14, KClobbered), (15, KClobbered)
+  ]
+
+export initRegKinds : RegKinds
+initRegKinds = initialRegs
+
+-- | 有界 call clobber 集合：默认 caller-saved（`Model.nativeCallerSavedRegs` 单一来源），
+--   或显式列出被 clobber 的寄存器。
+export data CallClobber(..) : Type where
+  CallClobbersCallerSaved : CallClobber
+  CallClobbersRegs : List Reg -> CallClobber
+
+-- | 被调方元数据：是否可能分配 / 可能走慢路径 / 返回值种类 / clobber 集合。
+export data CalleeMeta : Type where
+  MkCalleeMeta : @{ mayAlloc : Bool, maySlow : Bool, result : Maybe ValKind, clobber : CallClobber } -> CalleeMeta
+
+export leafCalleeMeta : Maybe ValKind -> CalleeMeta
+leafCalleeMeta res = MkCalleeMeta@{ mayAlloc = False, maySlow = False, result = res, clobber = CallClobbersCallerSaved }
+
+export allocCalleeMeta : Maybe ValKind -> CalleeMeta
+allocCalleeMeta res = MkCalleeMeta@{ mayAlloc = True, maySlow = True, result = res, clobber = CallClobbersCallerSaved }
+
+export customCalleeMeta : Bool -> Bool -> Maybe ValKind -> List Reg -> CalleeMeta
+customCalleeMeta mayAlloc maySlow res regs = MkCalleeMeta@{ mayAlloc = mayAlloc, maySlow = maySlow, result = res, clobber = CallClobbersRegs regs }
+
+export calleeMayAlloc : CalleeMeta -> Bool
+calleeMayAlloc (MkCalleeMeta@{ mayAlloc = a, .. }) = a
+
+export calleeMaySlow : CalleeMeta -> Bool
+calleeMaySlow (MkCalleeMeta@{ maySlow = s, .. }) = s
+
+export calleeResult : CalleeMeta -> Maybe ValKind
+calleeResult (MkCalleeMeta@{ result = r, .. }) = r
+
+export calleeClobber : CalleeMeta -> CallClobber
+calleeClobber (MkCalleeMeta@{ clobber = c, .. }) = c
+
+setManyRegs : List Reg -> ValKind -> RegKinds -> RegKinds
+setManyRegs [] _ rk = rk
+setManyRegs (r :: rest) k rk = setManyRegs rest k (setRegIn r k rk)
+
+setCallResult : Maybe ValKind -> RegKinds -> RegKinds
+setCallResult Nothing rk = rk
+setCallResult (Just k) rk = setRegIn Rax k rk
+
+clobberIn : CallClobber -> RegKinds -> RegKinds
+clobberIn CallClobbersCallerSaved rk = setManyRegs nativeCallerSavedRegs KClobbered rk
+clobberIn (CallClobbersRegs rs) rk = setManyRegs rs KClobbered rk
+
+-- ---------------------------------------------------------------
+-- Env 的读写与状态转移（类型级函数；同样可在值层直接检查）
+-- ---------------------------------------------------------------
+-- | 控制/存储内核状态（flags、栈、槽），与寄存器映射分开以便寄存器更新不重建它。
+export data KernelState : Type where
+  MkKernel : FlagState -> StackState -> List (Nat, ValKind) -> KernelState
+
+export data Env : Type where
+  MkEnv : RegKinds -> KernelState -> Env
+
+export regsOf : Env -> RegKinds
+regsOf (MkEnv regs _) = regs
+
+export flagsOf : Env -> FlagState
+flagsOf (MkEnv _ (MkKernel flags _ _)) = flags
+
+export stackOf : Env -> StackState
+stackOf (MkEnv _ (MkKernel _ stack _)) = stack
+
+export slotsOf : Env -> List (Nat, ValKind)
+slotsOf (MkEnv _ (MkKernel _ _ slots)) = slots
+
+export regKindOf : Reg -> Env -> ValKind
+regKindOf r (MkEnv regs _) = regKindIn r regs
+
+export setReg : Reg -> ValKind -> Env -> Env
+setReg r k (MkEnv regs kernel) = MkEnv (setRegIn r k regs) kernel
+
+export setFlagsState : FlagState -> Env -> Env
+setFlagsState flags (MkEnv regs (MkKernel _ stack slots)) = MkEnv regs (MkKernel flags stack slots)
+
+export setStackState : StackState -> Env -> Env
+setStackState stack (MkEnv regs (MkKernel flags _ slots)) = MkEnv regs (MkKernel flags stack slots)
+
+-- 栈槽用 `Nat` 序号作键（不用 Int / String 作类型索引）；只接受槽引用。
+slotNatOfId : SlotId -> Nat
+slotNatOfId sid = finToNat (slotIdFin sid)
+
+slotNatOfMem : MemRef -> Nat
+slotNatOfMem (SlotRef sid) = slotNatOfId sid
+slotNatOfMem (RawSlotRef _ sid) = slotNatOfId sid
+slotNatOfMem _ = Zero
+
+export isSlotMem : MemRef -> Check
+isSlotMem (SlotRef _) = CheckTrue
+isSlotMem (RawSlotRef _ _) = CheckTrue
+isSlotMem _ = CheckFalse
+
+export slotKindOf : MemRef -> Env -> ValKind
+slotKindOf m (MkEnv _ (MkKernel _ _ slots)) = valLookup (slotNatOfMem m) slots
+
+export setSlotKind : MemRef -> ValKind -> Env -> Env
+setSlotKind m k (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags stack (valSet (slotNatOfMem m) k slots))
+
+-- ---------------------------------------------------------------
+-- 初始状态与保守 havoc
+-- ---------------------------------------------------------------
+export initialEnv : Env
+initialEnv = MkEnv initialRegs (MkKernel FlagsDead (MkStackState Align16 Zero []) [])
+
+export pushEnv : Reg -> Env -> Env
+pushEnv r (MkEnv regs (MkKernel flags stack slots)) = MkEnv regs (MkKernel flags (pushStack (regKindIn r regs) stack) slots)
+
+export popEnv : Reg -> Env -> Env
+popEnv r (MkEnv regs (MkKernel flags stack slots)) =
+  MkEnv (setRegIn r (stackTopKind stack) regs) (MkKernel flags (popStack stack) slots)
+
+-- | call 的状态转移：按 clobber 集合把寄存器置为 `KClobbered`，再用返回值种类
+--   覆盖 `Rax`；flags 由被调方破坏（call-clobbered）置为失效；栈与槽保持。
+export applyCall : CalleeMeta -> Env -> Env
+applyCall (MkCalleeMeta@{ result = res, clobber = clobber, .. }) (MkEnv regs (MkKernel _ stack slots)) =
+  MkEnv (setCallResult res (clobberIn clobber regs)) (MkKernel FlagsDead stack slots)
+
+-- | 显式逃逸后的保守状态：所有寄存器与槽不可信、flags 失效、栈未知。
+export havocEnv : Env -> Env
+havocEnv _ = MkEnv allClobberedRegs (MkKernel FlagsDead StackUnknown [])
+
+flagIfBool : Bool -> FlagState
+flagIfBool True = FlagsValid
+flagIfBool False = FlagsDead
+
+-- 与 `Model.aluOpSetsFlags` 同源：所有 ALU 运算按该事实更新 flags 有效位。
+flagAfterAlu : AluOp -> FlagState
+flagAfterAlu op = flagIfBool (aluOpSetsFlags op)
+
+regImmKind : RegImm -> Env -> ValKind
+regImmKind (RegImmReg r) e = regKindOf r e
+regImmKind (RegImmImm _) _ = KInt
+
+-- ---------------------------------------------------------------
+-- 构造期 Plan 与顺序组合
+-- ---------------------------------------------------------------
+-- | 索引状态指令计划：`e0` 起始状态、`e1` 结束状态、`a` 结果值；只累积现有
+--   `List Instr` 的差 list（构造子不导出，立即经 `erase` 擦除为 `List Instr`）。
+export data Plan (e0 : Env) (e1 : Env) (a : Type) : Type where
+  MkPlan : (List Instr -> List Instr) -> a -> Plan e0 e1 a
+
+-- | 空计划（初始状态：所有寄存器未初始化、flags 失效、rsp 16 对齐、栈深 0、无槽）。
+export beginPlan : Plan initialEnv initialEnv Unit
+beginPlan = MkPlan (\tail => tail) MkUnit
+
+export erase : {e0 : Env} -> {e1 : Env} -> {a : Type} -> Plan e0 e1 a -> List Instr
+erase (MkPlan run _) = run []
+
+export runPlan : {e0 : Env} -> {e1 : Env} -> {a : Type} -> Plan e0 e1 a -> (List Instr, a)
+runPlan (MkPlan run v) = (run [], v)
+
+-- | 追加一条指令并切换到新索引状态（状态是擦除索引；转移由组合子签名负责）。
+emitStep : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Instr -> Plan e0 e1 a -> Plan e0 e2 a
+emitStep i (MkPlan run v) = MkPlan (\tail => run (i :: tail)) v
+
+retagPlan : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Plan e0 e1 a -> Plan e0 e2 a
+retagPlan (MkPlan run v) = MkPlan run v
+
+-- | 顺序组合：先执行 `p`，再在 `p` 的结束状态上执行 `build` 构造的后续计划。
+export seq : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> {b : Type} -> (p : Plan e0 e1 a) -> (Plan e1 e1 a -> Plan e1 e2 b) -> Plan e0 e2 b
+seq p build =
+  case p of
+    MkPlan prun vp =>
+      case build (MkPlan (\tail => tail) vp) of
+        MkPlan qrun vq => MkPlan (\tail => prun (qrun tail)) vq
+
+-- | 入口参数假设：不发射指令，只把寄存器标记为某个值种类（模板开头显式声明 ABI 来参）。
+export assumeReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (k : ValKind) -> Plan e0 (setReg r k e1) a
+assumeReg p r k = retagPlan p
+
+-- ---------------------------------------------------------------
+-- 顺序指令组合子
+-- ---------------------------------------------------------------
+-- | `mov reg, imm`：写目标寄存器为 `KInt`，不影响 flags / 栈。
+export movImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (n : Int) -> Plan e0 (setReg r KInt e1) a
+movImm p r n = emitStep (IOp (IMov (OpReg r) (OpImm n))) p
+
+-- | `mov dst, src`：源必须可读；目标继承源值种类，不影响 flags / 栈。
+export movReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (src : Reg) -> So (isReadable (regKindOf src e1)) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
+movReg p dst src _ = emitStep (IOp (IMov (OpReg dst) (OpReg src))) p
+
+-- | `cmp r1, r2`：两源可读，设置 flags 有效。
+export cmpRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
+cmpRegs p r1 r2 _ = emitStep (IOp (ICmp (OpReg r1) (OpReg r2))) p
+
+-- | `test r1, r2`：两源可读，设置 flags 有效。
+export testRegs : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r1 : Reg) -> (r2 : Reg) -> So (andCheck (isReadable (regKindOf r1 e1)) (isReadable (regKindOf r2 e1))) -> Plan e0 (setFlagsState FlagsValid e1) a
+testRegs p r1 r2 _ = emitStep (IOp (ITest r1 r2)) p
+
+-- | `alu rax, imm`：读 rax（必须可读），结果写回 rax 为 `KInt`，flags 按
+--   `Model.aluOpSetsFlags` 更新。
+export aluRaxImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (n : Int) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg Rax KInt e1)) a
+aluRaxImm p op n _ = emitStep (IOp (IBin op (OpImm n))) p
+
+-- | `alu dst, imm`：读 dst（必须可读），写 dst 为 `KInt`，flags 按事实更新。
+export aluRegImm : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (n : Int) -> So (isReadable (regKindOf dst e1)) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+aluRegImm p op dst n _ = emitStep (IOp (IBinReg op dst (OpImm n))) p
+
+-- | `alu dst, src`：两源可读，写 dst 为 `KInt`，flags 按事实更新。
+export aluRegReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (src : Reg) -> So (andCheck (isReadable (regKindOf dst e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
+aluRegReg p op dst src _ = emitStep (IOp (IBinReg op dst (OpReg src))) p
+
+-- | `mov dst, [ptrbase + field]`：基址必须是指针种类；结果写 `KInt`。
+export loadPtrInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
+loadPtrInt p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
+
+-- | 槽可读守卫：必须是槽引用且槽已初始化为可读值。
+slotReadableGuard : MemRef -> Env -> Check
+slotReadableGuard m e = andCheck (isSlotMem m) (isReadable (slotKindOf m e))
+
+-- | 槽存储守卫：必须是槽引用且源（寄存器/立即数）可读。
+slotStoreGuard : MemRef -> RegImm -> Env -> Check
+slotStoreGuard m src e = andCheck (isSlotMem m) (isReadable (regImmKind src e))
+
+-- | `mov dst, [slot]`：槽必须已初始化且可读；目标继承槽值种类。
+export loadSlot : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (m : MemRef) -> So (slotReadableGuard m e1) -> Plan e0 (setReg dst (slotKindOf m e1) e1) a
+loadSlot p dst m _ = emitStep (IOp (IMov (OpReg dst) (OpMem m))) p
+
+-- | `mov [slot], src`：槽引用合法且源可读；槽值种类更新为源的值种类。
+export storeSlot : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (m : MemRef) -> (src : RegImm) -> So (slotStoreGuard m src e1) -> Plan e0 (setSlotKind m (regImmKind src e1) e1) a
+storeSlot p m src _ = emitStep (IOp (IMovMem (OpMem m) src)) p
+
+-- | `push reg`：源必须可读；栈深度 +1 并对齐翻转，保存源值种类。
+export pushReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (isReadable (regKindOf r e1)) -> Plan e0 (pushEnv r e1) a
+pushReg p r _ = emitStep (IOp (IPush r)) p
+
+-- | `pop reg`：栈必须非空且非未知；恢复栈顶保存的值种类到目标寄存器。
+export popReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> So (stackHasDepth (stackOf e1)) -> Plan e0 (popEnv r e1) a
+popReg p r _ = emitStep (IOp (IPop r)) p
+
+-- | 本地标签定义（无控制流汇合语义；汇合/作用域句柄由后续议题负责）。
+export labelAt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (l : Sym.LocalLabel) -> Plan e0 e1 a
+labelAt p l = emitStep (IOp (ILabel l)) p
+
+-- | `jcc label`：flags 必须有效；只接受本地标签，不引入分支汇合状态。
+export jcc : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (l : Sym.LocalLabel) -> So (flagsAreValid (flagsOf e1)) -> Plan e0 e1 a
+jcc p cc l _ = emitStep (IOp (IJcc cc l)) p
+
+-- | `setcc reg`：flags 必须有效；结果写为 `KBool`（低字节，配套 `movzx` 由消费方保证）。
+export setcc : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> So (flagsAreValid (flagsOf e1)) -> Plan e0 (setReg dst KBool e1) a
+setcc p cc dst _ = emitStep (IOp (ISetcc cc dst)) p
+
+-- | `cmovcc dst, src`：flags 有效且源可读；目标继承源值种类。
+export cmov : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (cc : Cond) -> (dst : Reg) -> (src : Reg) -> So (andCheck (flagsAreValid (flagsOf e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setReg dst (regKindOf src e1) e1) a
+cmov p cc dst src _ = emitStep (IOp (ICmov cc dst (RmReg src))) p
+
+-- | `call sym`：栈必须 16 字节对齐；按显式 callee 元数据把 clobber 寄存器置为
+--   `KClobbered`（默认取 `Model.nativeCallerSavedRegs`），返回值覆盖 `Rax`，flags 失效。
+export call : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (sym : Sym.CodeSym) -> (meta : CalleeMeta) -> So (stackAligned16 (stackOf e1)) -> Plan e0 (applyCall meta e1) a
+call p sym meta _ = emitStep (ICall sym) p
+
+-- | 显式逃逸口：发射任意单条现有 `Instr`，随后进入保守 havoc 状态（所有寄存器/槽
+--   不可读、flags 失效、栈未知）。产物仍由 `Verify` 检查。
+export emitUnchecked : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Instr -> Plan e0 (havocEnv e1) a
+emitUnchecked p i = emitStep i p

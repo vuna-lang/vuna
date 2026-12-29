@@ -1,0 +1,7 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+bad : List Model.Instr
+bad = Builder.erase (Builder.movReg Builder.beginPlan Model.Rcx Model.Rax Builder.isOk)

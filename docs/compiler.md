@@ -50,6 +50,17 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   或有界类型表示，操作数按寄存器 / 立即数 / 内存索引区分；内存目标与源的合法形状由构造子类型
   约束（mem→mem 等不可构造）。`Render`、读写集合与操作数枚举对指令和枚举穷尽匹配，新增或删除
   分支必须在编译期同步。
+- native 构造期索引状态 builder：`Native.Builder` 是构造期层而非第二套 IR——`Plan e0 e1 a`
+  只累积现有 `Model.Instr` 的差 list，`erase` 立即擦除为 `List Instr`，`Render` / `Verify` /
+  `Regs` / `Live` 仍只消费 `List Instr`。索引状态 `Env` 跟踪寄存器/槽值种类（`Uninit` / `Int` /
+  `Bool` / `Ptr layout` / `F64Bits` / `Clobbered`）、flags 有效位、栈对齐与深度和 call clobber；
+  顺序组合子（`seq` / `mov*` / `loadSlot` / `storeSlot` / `cmpRegs` / `testRegs` / `jcc` / `setcc` /
+  `cmov` / `pushReg` / `popReg` / `call` / `emitUnchecked` 等）在构造期用 `So` 谓词拒绝读未初始化/
+  已 clobber 值、flags 失效后使用、未对齐 call 等非法组合，`emitUnchecked` 是单条指令显式逃逸口并
+  保守 havoc 状态，产物仍由 `Verify` 检查。默认 call clobber 集合直接取
+  `Model.nativeCallerSavedRegs`，callee 元数据只保留 mayAlloc / maySlow / 结果 / clobber，不推导 GC
+  根集合；callee-saved 保存/恢复与作用域配对仍由 `Native.Obligation` / `Native.ScopeToken` 检查
+  （不造第二套义务机制）。
 - native 运行时构造层的义务与 token：`Native.Obligation` 只读 `NativeFunc` / `List Instr`
   与 `Model` 的闭合事实，对 `FnFramed` 做基本块前向检查——prologue 保存集合与所有出口
   （`IRet` / 尾跳转 / 单出口 epilogue）的帧与 callee-saved 恢复配对（漏恢复、重复恢复、错序、
