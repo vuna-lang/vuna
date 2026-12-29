@@ -43,7 +43,7 @@ parsedOk =
     OkC sf => findFamily sf.sourceFileDecls && findEffect sf.sourceFileDecls
 
 -- | @name region-param-syntax
-export case_region_param_syntax : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_region_param_syntax : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_region_param_syntax () =
   TEnv.check
     (TExpect.expectTrue

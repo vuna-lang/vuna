@@ -17,38 +17,38 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.InProc
 
 -- | 读文本；文件不存在时给空串。
-export readText : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} String
+export readText : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} String
 readText path =
   let
     content = TEnv.hostReadFile path
   in (fromMaybe "" content)
 
 -- | 读文本；文件不存在时给 `Nothing`。
-export readMaybeText : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Maybe String)
+export readMaybeText : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Maybe String)
 readMaybeText path = TEnv.hostReadFile path
 
 -- | 覆盖写文本。
-export writeText : String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export writeText : String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 writeText path content = TEnv.hostWriteFile path content
 
 -- | 建目录（含父目录）。
-export ensureDir : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export ensureDir : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 ensureDir path = TEnv.hostEnsureDir path
 
 -- | 递归删除。
-export removeTree : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export removeTree : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 removeTree path = TEnv.hostRemoveTree path
 
 -- | 路径是否存在。
-export pathExists : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Bool
+export pathExists : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Bool
 pathExists path = TEnv.hostFileExists path
 
 -- | 原子建目录；已存在给 `False`。
-export makeDirExclusive : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Bool
+export makeDirExclusive : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Bool
 makeDirExclusive path = Prelude.makeDirExclusive path
 
 -- | 等待若干微秒。
-export sleepMicros : Int ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export sleepMicros : Int ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 sleepMicros n =
   let
     _ = sleepMicrosIn n
@@ -59,7 +59,7 @@ sleepMicrosIn : Int ->{clock} Int
 sleepMicrosIn n = Prelude.sleepMicros n
 
 -- | 收集目录下的源码文件。
-export collectSourceFiles : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (List String)
+export collectSourceFiles : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (List String)
 collectSourceFiles dir = collectSourceFilesIn dir
 
 -- | 内部：收集源码文件的实际动作行。
@@ -67,7 +67,7 @@ collectSourceFilesIn : String ->{fs} (List String)
 collectSourceFilesIn dir = Apps.Tool.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
-export check : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (List Diagnostic))
+export check : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Check (List Diagnostic))
 check path = checkIn path
 
 -- | 内部：check 的实际动作行。
@@ -75,7 +75,7 @@ checkIn : String ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic)
 checkIn path = Apps.Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
-export interp : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check String)
+export interp : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Check String)
 interp path = interpIn path
 
 -- | 内部：interp 的实际动作行。
@@ -83,7 +83,7 @@ interpIn : String ->{fs, env, EffProcess.process} (Check String)
 interpIn path = Apps.Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
-export interpSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check String)
+export interpSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} (Check String)
 interpSession env sess source = interpSessionIn env sess source
 
 -- | 内部：会话 interp 的实际动作行。
@@ -92,7 +92,7 @@ interpSessionIn env sess source =
   Apps.Test.App.InProc.interpFileSessioned sess env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
-export checkSessionOnly : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check (List Diagnostic))
+export checkSessionOnly : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} (Check (List Diagnostic))
 checkSessionOnly env sess source = checkSessionOnlyIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
@@ -101,7 +101,7 @@ checkSessionOnlyIn env sess source =
   Apps.Test.App.InProc.checkFileSessioned sess env.envBase source
 
 -- | 进程内 compile 到输出目录。
-export compile : String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (Int, List Diagnostic))
+export compile : String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Check (Int, List Diagnostic))
 compile path outDir = compileIn path outDir
 
 -- | 内部：compile 的实际动作行。
@@ -109,7 +109,7 @@ compileIn : String -> String ->{fs, env, EffProcess.process, console, clock} (Ch
 compileIn path outDir = Apps.Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
-export checkPackage : String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (List Diagnostic))
+export checkPackage : String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Check (List Diagnostic))
 checkPackage dir = checkPackageIn dir
 
 -- | 内部：包目录 check 的实际动作行。
@@ -117,7 +117,7 @@ checkPackageIn : String ->{fs, env, EffProcess.process, clock} (Check (List Diag
 checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
-export checkSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Bool, Check (List Diagnostic))
+export checkSession : {s : Region} -> VEnv.Env -> STRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} (Bool, Check (List Diagnostic))
 checkSession env sess source = checkSessionIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
@@ -142,7 +142,7 @@ safeChar c =
     95
 
 -- | 跑一个子进程并捕获输出；输出目录按 tag 隔离。
-export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} TEnv.ProcResult
+export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} TEnv.ProcResult
 runProcess env tag cwd secs merge argv =
   let
     outDir = "${env.envTmp}/proc-${safeName tag}"
@@ -151,7 +151,7 @@ runProcess env tag cwd secs merge argv =
   in TEnv.hostRun (TEnv.ProcRequest argv cwd secs merge outDir Nothing)
 
 -- | 合并 stdout / stderr 的子进程。
-export runMerged : VEnv.Env -> String -> String -> Int -> List String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} TEnv.ProcResult
+export runMerged : VEnv.Env -> String -> String -> Int -> List String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} TEnv.ProcResult
 runMerged env tag cwd secs argv = runProcess env tag cwd secs True argv
 
 -- | stdout 与 stderr 拼接。

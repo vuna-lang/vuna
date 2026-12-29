@@ -9,7 +9,7 @@ import Base.Effect.St
 import Test.Env as TEnv
 import Test.Expect as TExpect
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 record Point where
@@ -225,7 +225,7 @@ packedArrayWordFallback =
   in c.cx == 7 && c.cy == 8
 
 -- | @name mut-containers-e2e
-export case_mut_containers_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_mut_containers_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_mut_containers_e2e () =
   let
     _ = checkCase "mut-array-basic" mutArrayBasic "MutArray fixed-size inline slots"

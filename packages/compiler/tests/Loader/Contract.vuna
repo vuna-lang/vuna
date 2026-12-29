@@ -43,7 +43,7 @@ contractFallbackOk =
   in familyOk && ctorOk && unrelatedOk
 
 -- | @name contract-internal-fragment
-export case_contract_internal_fragment : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_contract_internal_fragment : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_contract_internal_fragment () =
   TEnv.check
     (TExpect.expectTrue

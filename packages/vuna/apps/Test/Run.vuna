@@ -1068,7 +1068,7 @@ runSuiteCaseWith sess env tenv c =
     TCase.Ready =>
       let
         start = now ()
-        body : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+        body : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
         body = if env.envRepeat > 1 then repeatBody sess env c else caseBody sess env c
         bundle = runSuiteBodyWith tenv env body
         end = now ()
@@ -1119,15 +1119,15 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
   sh :: helper :: secs :: out :: err :: path :: argv
 setStdin path argv = argv
 
--- | 内部：在标准效应行 + 会话作用域 `st s` 里安装 `TestEnv` handler。
-runSuiteBodyWith : {s : Region} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
+-- | 内部：在标准效应行 + 会话作用域 `st s` 里安装 `testenv` handler。
+runSuiteBodyWith : {s : Region} -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} TBundle.Bundle
 runSuiteBodyWith tenv env body = withSTRef TBundle.emptyBundle (\ref => runSuiteBodyWithAt ref tenv env body)
 
 -- | 内部：`runSuiteBodyWith` 打开 bundle 单元作用域后的 handler 体。
-runSuiteBodyWithAt : {q : Region} -> {s : Region} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
+runSuiteBodyWithAt : {q : Region} -> {s : Region} -> STRef q TBundle.Bundle -> TEnv.Env -> VEnv.Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s, st q} TBundle.Bundle
 runSuiteBodyWithAt ref tenv env body =
   let
-    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s, st q} Unit
+    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s, st q} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
@@ -1236,11 +1236,11 @@ mkDriverEnv : VEnv.Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+caseBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
 caseBody sess env c = c.caseBodyOf env sess
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+repeatBody : {s : Region} -> STRef s Session -> VEnv.Env -> Case s ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} Unit
 repeatBody sess env c =
   let
     durations = runRepeated sess env c env.envRepeat 0 []
@@ -1252,7 +1252,7 @@ repeatBody sess env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : {s : Region} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv, st s} (List Int)
+runRepeated : {s : Region} -> STRef s Session -> VEnv.Env -> Case s -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.testenv, st s} (List Int)
 runRepeated sess env c fuel i acc =
   if fuel <= 0 then
     (reverse acc)

@@ -9,7 +9,7 @@ import Compiler.Target.Native.Obligation as Obligation
 import Compiler.Target.Native.Runtime as Runtime
 import Compiler.Target.Native.Symbol as Symbol
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 mkFramed : String -> List Model.Instr -> Model.NativeFunc
@@ -209,7 +209,7 @@ hasKind : Obligation.ObligationKind -> List Obligation.ObligationDiag -> Bool
 hasKind kind ds = Obligation.hasDiagKind kind ds
 
 -- | @name native-obligations-frame
-export case_native_obligations_frame : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_frame : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_frame () =
   let
     good = diagsOf goodFramedBody
@@ -241,7 +241,7 @@ case_native_obligations_frame () =
   in MkUnit
 
 -- | @name native-obligations-scope
-export case_native_obligations_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_scope () =
   let
     good = scopeDiagsOf goodScopesBody
@@ -259,7 +259,7 @@ case_native_obligations_scope () =
   in MkUnit
 
 -- | @name native-obligations-escapes
-export case_native_obligations_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_escapes : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_escapes () =
   let
     leaf = mkLeaf "leaf_probe" [Model.IOp Model.INop, Model.IOp Model.IRet]
@@ -345,7 +345,7 @@ allScopeEscapesOk [] = True
 allScopeEscapesOk (e :: rest) = scopeEscapeOk e && allScopeEscapesOk rest
 
 -- | @name native-obligations-runtime
-export case_native_obligations_runtime : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_obligations_runtime : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_native_obligations_runtime () =
   let
     runtimeReport = Obligation.checkFuncs Runtime.nativeRtFuncs

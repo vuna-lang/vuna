@@ -1,0 +1,38 @@
+import Base
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Frontend.Parser as Parser
+
+validSource : String
+validSource = """
+export effect testenv
+  fun ping : () -> Int
+"""
+
+invalidSource : String
+invalidSource = """
+export effect TestEnv
+  fun ping : () -> Int
+"""
+
+validParsed : Bool
+validParsed =
+  case Parser.parseSource "Frontend/EffectName.vuna" validSource of
+    OkC _ => True
+    ErrC _ => False
+
+invalidCode : String
+invalidCode =
+  case Parser.parseSource "Frontend/EffectName.vuna" invalidSource of
+    OkC _ => ""
+    ErrC d => d.diagCode
+
+-- | @name effect-name-lowercase
+export case_effect_name_lowercase : () ->{TEnv.testenv} Unit
+case_effect_name_lowercase () =
+  TEnv.check
+    (TExpect.expectTrue
+      "effect-name-lowercase"
+      (validParsed && invalidCode == "PS_EffectNameNotLowercase")
+      "effect declaration names must be lowercase")

@@ -8,7 +8,7 @@ import Compiler.Common.Loc
 import Compiler.Core.Term
 import Compiler.Core.Eval
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 outOfScopeVar : Value
@@ -29,7 +29,7 @@ solvedMetaStaysMeta =
   in isMeta0 t && not (hasNegativeVar t)
 
 -- | @name quote-out-of-scope
-export case_quote_out_of_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_quote_out_of_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 case_quote_out_of_scope () =
   let
     ln = LangItem.neutralLangNames
