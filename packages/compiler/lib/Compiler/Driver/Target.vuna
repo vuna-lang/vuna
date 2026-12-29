@@ -205,20 +205,20 @@ closureModNameTarget : ClosureMod -> String
 closureModNameTarget m = m.cmName
 
 -- | 只读当前程序涉及的模块 native 缓存；整包闭包里未参与本次构建的模块不读。
-readProgramNativeCachesEff : PackageContext -> IrProgram ->{fs, env, EffProcess.process} (List ClosureMod, List (String, NativeUnitCache))
-readProgramNativeCachesEff ctx program =
+readProgramNativeCachesEff : PackageContext -> IrProgram -> Bool ->{fs, env, EffProcess.process} (List ClosureMod, List (String, NativeUnitCache))
+readProgramNativeCachesEff ctx program debug =
   let
     allMods = ifaceModsWithoutClockEff ctx
     needed = nativeProgramModuleSet program
     wanted = filter (\m => NameSet.member (closureModNameTarget m) needed) allMods
-    cached = readNativeCachesEff ctx wanted
+    cached = readNativeCachesEff ctx wanted debug
   in (allMods, cached)
 
 emitNativeProgram : LangNames -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 emitNativeProgram lang ctx program summaries required printResult outDir debug =
   let
     identity = cacheTagEff ()
-    cachePair = readProgramNativeCachesEff ctx program
+    cachePair = readProgramNativeCachesEff ctx program debug
     mods = firstOf cachePair
     cached = secondOf cachePair
     fullChecks = False
@@ -231,7 +231,7 @@ emitNativeProgram lang ctx program summaries required printResult outDir debug =
             files = NativeRender.renderFiles mod
           in let
             _ = writeNativeFiles outDir files
-            _ = writeNativeCachesEff ctx mods files mod.npUnitWrites
+            _ = writeNativeCachesEff ctx mods files mod.npUnitWrites debug
           in (OkC (map firstOf files, entryCapabilityWarnings lang "native" program))
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
@@ -244,14 +244,14 @@ entryCapabilityWarnings ln target program =
     Just entry => rowCapabilityWarnings ln target entry.irEntryRowTags
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
-readNativeCachesEff : PackageContext -> List ClosureMod ->{fs, env} (List (String, NativeUnitCache))
-readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
+readNativeCachesEff : PackageContext -> List ClosureMod -> Bool ->{fs, env} (List (String, NativeUnitCache))
+readNativeCachesEff ctx mods debug = mapMaybeEff (readNativeCacheOne ctx debug) mods
 
 -- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
-readNativeCacheOne : PackageContext -> ClosureMod ->{fs, env} (Maybe (String, NativeUnitCache))
-readNativeCacheOne ctx m =
+readNativeCacheOne : PackageContext -> Bool -> ClosureMod ->{fs, env} (Maybe (String, NativeUnitCache))
+readNativeCacheOne ctx debug m =
   let
-    c = readNativeUnitEff ctx m
+    c = readNativeUnitEff ctx m debug
   in (
         case c of
           Just u => Just (m.cmName, u)
@@ -259,19 +259,19 @@ readNativeCacheOne ctx m =
       )
 
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
-writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
-writeNativeCachesEff _ _ _ [] = 0
-writeNativeCachesEff ctx mods files writes =
-  writeNativeCachesGo ctx (moduleGraphOf mods) (NameIndex.fromFoldable files) writes
+writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Bool ->{fs, env} Int
+writeNativeCachesEff _ _ _ [] _ = 0
+writeNativeCachesEff ctx mods files writes debug =
+  writeNativeCachesGo ctx (moduleGraphOf mods) (NameIndex.fromFoldable files) writes debug
 
-writeNativeCachesGo : PackageContext -> ModuleGraph -> NameIndex.NameIndex String -> List NativeUnitWrite ->{fs, env} Int
-writeNativeCachesGo _ _ _ [] = 0
-writeNativeCachesGo ctx graph files (w :: rest) =
+writeNativeCachesGo : PackageContext -> ModuleGraph -> NameIndex.NameIndex String -> List NativeUnitWrite -> Bool ->{fs, env} Int
+writeNativeCachesGo _ _ _ [] _ = 0
+writeNativeCachesGo ctx graph files (w :: rest) debug =
   case lookupModuleGraph w.nuwModule graph of
-    Nothing => writeNativeCachesGo ctx graph files rest
+    Nothing => writeNativeCachesGo ctx graph files rest debug
     Just m =>
       case NameIndex.lookup (nativeFileOfKey w.nuwModule) files of
-        Nothing => writeNativeCachesGo ctx graph files rest
+        Nothing => writeNativeCachesGo ctx graph files rest debug
         Just text =>
           let
             runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
@@ -280,7 +280,8 @@ writeNativeCachesGo ctx graph files (w :: rest) =
                 ctx
                 m
                 (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
-          in writeNativeCachesGo ctx graph files rest
+                debug
+          in writeNativeCachesGo ctx graph files rest debug
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
 writeNativeFiles : String -> List (String, String) ->{fs, EffProcess.process} Int
