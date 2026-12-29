@@ -6,7 +6,7 @@
 #   pr                本地完整 PR 门禁（约 10 分钟）：stage0 检查 + stage0 测试 +
 #                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + alloc + 构建性能
 #   stage0-check      用 stage0 检查全仓
-#   stage0-test       用 stage0 跑 test --all
+#   stage0-test       用 stage0 跑 test --all（旧锚点暂跳过 family，见 TODO.md）
 #   build-chain DIR   依次构建 stage1 / stage2；计时、日志与 store 路径落 DIR；
 #                     stdout 打印 `stage1=<path>` / `stage2=<path>`
 #   stage2-path       只取 stage2 的 store 路径（Cachix 命中时不重编）
@@ -62,7 +62,7 @@ test_jobs() {
 }
 
 stage0_test() {
-  nix develop -c stage0-vuna test --all --jobs "$(test_jobs)"
+  nix develop -c stage0-vuna test --all --no-family --jobs "$(test_jobs)"
 }
 
 stage2_test() { # dir

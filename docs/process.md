@@ -59,7 +59,8 @@ scripts/release/bootstrap.sh bootstrap
    不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
 3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与
    `verify / build-chain` 从第 0 秒并行：stage0 检查全仓，stage0-test 用 stage0 跑
-   `test --all --jobs 4`（`VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经 stage0→stage1→stage2 构建并对比两跳的构建耗时 / 峰值 RSS，
+   `test --all --no-family --jobs 4`（旧锚点暂不支持新 family 格式，family 由 stage2-test 覆盖；
+   `VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经 stage0→stage1→stage2 构建并对比两跳的构建耗时 / 峰值 RSS，
    同时把 stage1 / stage2 推送到 Cachix。`verify / stage2-check`、`verify / stage2-test` 与
    `verify / alloc` 在构建完成后并行：用 stage2 检查全仓、跑测试语料与零 GC 门禁。
    `verify / gate` 聚合全部结果（含构建性能判定），分支规则集只需要这一个必需检查。

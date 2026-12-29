@@ -20,6 +20,11 @@
   兼容旧锚点。移除条件：锚点钉住包含 `Elab.Driver.rowAliasEntries` 预登记的版本后，删除本地转发别名，
   直接使用 `{cli}`（并把 `Test.Case` / `Test.Engine` 等统一回调行也切到 `cli`）。（允许版本：
   `v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举固定点通过）。
+- `scripts/gate.sh stage0-test` 暂以 `--no-family` 运行：当前锚点（`v0.1.1-alpha.15`）的 family
+  parser 不接受新 `[family].executor / entry / expected` 模板与 includes 期望；新 family 由
+  CI 的 `verify / stage2-test` 覆盖。移除条件：锚点钉住包含新 family 格式的
+  `v0.1.1-alpha.16` 后删除 `--no-family`，恢复 stage0-test 跑 family。（允许版本：
+  `v0.1.1-alpha.16`；验收：`scripts/gate.sh stage0-test` 与 `scripts/gate.sh local`）。
 - `#1780` owned 最后使用规划首版覆盖直接 `Mut` 句柄（`IrTyMut` / 去装箱 newtype）、`Borrowed`
   立即匹配的 owner 字段与分支逐路径释放；捕获 owned 的 lambda 由 IR 校验显式拒绝。经普通
   record / data 聚合构造器跨函数传递 owned 句柄、以及其他非直接聚合所有权流动尚未规划（内联
