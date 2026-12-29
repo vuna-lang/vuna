@@ -23,6 +23,7 @@ import qualified Compiler.Common.NameIndex as NameIndex
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
+import qualified Compiler.Target.Native.Symbol as Sym
 
 -- ---------------------------------------------------------------
 -- 闭合诊断与作用域标记
@@ -103,30 +104,30 @@ export data ScopeAction(..) : Type where
   ScopeClose : ScopeAction
 deriving (Eq, Enumerate)
 
-export scopeEnterLabel : ScopeMarker -> String
-scopeEnterLabel ScopeStRegion = nativeRtLabel "st_region_enter"
-scopeEnterLabel ScopeOwnedScope = nativeRtLabel "owned_scope_enter"
-scopeEnterLabel ScopeCleanup = nativeRtLabel "cleanup_push"
+export scopeEnterLabel : ScopeMarker -> Sym.CodeSym
+scopeEnterLabel ScopeStRegion = nativeRtSym "st_region_enter"
+scopeEnterLabel ScopeOwnedScope = nativeRtSym "owned_scope_enter"
+scopeEnterLabel ScopeCleanup = nativeRtSym "cleanup_push"
 
-export scopeLeaveLabel : ScopeMarker -> String
-scopeLeaveLabel ScopeStRegion = nativeRtLabel "st_region_leave"
-scopeLeaveLabel ScopeOwnedScope = nativeRtLabel "owned_scope_leave"
-scopeLeaveLabel ScopeCleanup = nativeRtLabel "cleanup_pop"
+export scopeLeaveLabel : ScopeMarker -> Sym.CodeSym
+scopeLeaveLabel ScopeStRegion = nativeRtSym "st_region_leave"
+scopeLeaveLabel ScopeOwnedScope = nativeRtSym "owned_scope_leave"
+scopeLeaveLabel ScopeCleanup = nativeRtSym "cleanup_pop"
 
--- | 运行时调用标签 -> 作用域标记与动作；不是作用域标记调用返回 `Nothing`。
-export scopeCallOf : String -> Maybe (ScopeMarker, ScopeAction)
+-- | 运行时调用符号 -> 作用域标记与动作；不是作用域标记调用返回 `Nothing`。
+export scopeCallOf : Sym.CodeSym -> Maybe (ScopeMarker, ScopeAction)
 scopeCallOf label =
-  if label == scopeEnterLabel ScopeStRegion then
+  if Sym.sameCodeSym label (scopeEnterLabel ScopeStRegion) then
     Just (ScopeStRegion, ScopeOpen)
-  else if label == scopeLeaveLabel ScopeStRegion then
+  else if Sym.sameCodeSym label (scopeLeaveLabel ScopeStRegion) then
     Just (ScopeStRegion, ScopeClose)
-  else if label == scopeEnterLabel ScopeOwnedScope then
+  else if Sym.sameCodeSym label (scopeEnterLabel ScopeOwnedScope) then
     Just (ScopeOwnedScope, ScopeOpen)
-  else if label == scopeLeaveLabel ScopeOwnedScope then
+  else if Sym.sameCodeSym label (scopeLeaveLabel ScopeOwnedScope) then
     Just (ScopeOwnedScope, ScopeClose)
-  else if label == scopeEnterLabel ScopeCleanup then
+  else if Sym.sameCodeSym label (scopeEnterLabel ScopeCleanup) then
     Just (ScopeCleanup, ScopeOpen)
-  else if label == scopeLeaveLabel ScopeCleanup then
+  else if Sym.sameCodeSym label (scopeLeaveLabel ScopeCleanup) then
     Just (ScopeCleanup, ScopeClose)
   else
     Nothing
@@ -373,7 +374,7 @@ unmatchedScopeClose marker st =
     kind = if elemScope marker st.osClosedScopes then OblScopeDuplicateClose else OblScopeCloseWithoutOpen
   in ({ st | osClosedScopes = marker :: st.osClosedScopes }, [mkDiagScope kind marker])
 
-stepCall : String -> OblState -> (OblState, List ObligationDiag)
+stepCall : Sym.CodeSym -> OblState -> (OblState, List ObligationDiag)
 stepCall label st =
   case scopeCallOf label of
     Nothing => (st, [])
@@ -423,9 +424,11 @@ blkInstrs (Block xs) = xs
 
 isTerminator : Instr -> Bool
 isTerminator ((IOp (IJmp _))) = True
+isTerminator ((IOp (IJmpFn _))) = True
 isTerminator ((IOp (IJmpReg _))) = True
 isTerminator ((IOp (IJmpMem _))) = True
 isTerminator ((IOp (IJcc _ _))) = True
+isTerminator ((IOp (IJccFn _ _))) = True
 isTerminator (IOp IRet) = True
 isTerminator _ = False
 
@@ -547,6 +550,8 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
       case NameIndex.lookup (labelString l) labels of
         Just j => BlockResult d0 [(j, st)]
         Nothing => BlockResult (append d0 (exitDiags checkFrame st)) []
+    (IOp (IJmpFn _)) =>
+      BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmpReg _)) =>
       BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmpMem _)) =>
@@ -561,6 +566,11 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
         fall : List (Int, OblState)
         fall = if i + 1 < blockCount then [(i + 1, st)] else []
       in BlockResult d0 (append fall target)
+    (IOp (IJccFn _ _)) =>
+      let
+        fall : List (Int, OblState)
+        fall = if i + 1 < blockCount then [(i + 1, st)] else []
+      in BlockResult d0 fall
     _ =>
       BlockResult d0 []
 
@@ -641,7 +651,7 @@ escapeOf : NativeFunc -> Maybe ObligationEscape
 escapeOf f =
   case nativeFuncKind f of
     FnFramed => Nothing
-    kind => Just (ObligationEscape f.nfLabel kind)
+    kind => Just (ObligationEscape (Sym.codeSymText f.nfLabel) kind)
 
 -- | 一组函数（例如 `Runtime.nativeRtFuncs`）的义务报告：违反函数 + 显式逃逸口。
 export checkFuncs : List NativeFunc -> ObligationReport
@@ -652,7 +662,7 @@ checkFuncs fs =
         (\f =>
           let
             ds = checkFunc f
-          in if isEmptyList ds then ([] : List FuncObligation) else [FuncObligation f.nfLabel ds])
+          in if isEmptyList ds then ([] : List FuncObligation) else [FuncObligation (Sym.codeSymText f.nfLabel) ds])
         fs
     escapes = mapMaybe escapeOf fs
   in ObligationReport diagEntries escapes

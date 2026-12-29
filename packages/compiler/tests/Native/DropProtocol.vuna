@@ -10,8 +10,10 @@ import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.DirectEffect as DirectEffect
 import Compiler.Target.Native.DropProtocol as DropProtocol
 import Compiler.Target.Native.Gc as Gc
+import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Runtime as Runtime
+import Compiler.Target.Native.Symbol as Symbol
 
 checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
@@ -38,44 +40,47 @@ hasDiagAction kind action result =
     result
 
 cleanupUnwind : Model.Instr
-cleanupUnwind = Model.ICall (Abi.nativeRtLabel "cleanups_unwind")
+cleanupUnwind = Model.ICall (Abi.nativeRtSym "cleanups_unwind")
 
 cleanupUnwindTo : Model.Instr
-cleanupUnwindTo = Model.ICall (Abi.nativeRtLabel "cleanups_unwind_to")
+cleanupUnwindTo = Model.ICall (Abi.nativeRtSym "cleanups_unwind_to")
 
 ownedLeave : Model.Instr
-ownedLeave = Model.ICall (Abi.nativeRtLabel "owned_scope_leave")
+ownedLeave = Model.ICall (Abi.nativeRtSym "owned_scope_leave")
 
 fiberFree : Model.Instr
-fiberFree = Model.ICall (Abi.nativeRtLabel "fiber_free")
+fiberFree = Model.ICall (Abi.nativeRtSym "fiber_free")
 
 regionTopReset : Model.Instr
 regionTopReset =
   Model.IOp
     (Model.IMovMem
-      (Model.OpMem (Model.PtrRef Model.PRax Gc.fiberRegionTopOff))
+      (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.fiberRegionTopField))
       (Model.RegImmReg Model.Rcx))
 
 fiberStateZero : Model.Instr
 fiberStateZero =
   Model.IOp
     (Model.IMovMem
-      (Model.OpMem (Model.PtrRef Model.PRax Gc.fiberStateOff))
+      (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.fiberStateField))
       (Model.RegImmImm 0))
 
 fiberCurStore : Model.Instr
 fiberCurStore =
-  Model.IOp (Model.IMovMem (Model.OpRip Gc.fiberCurLabel) (Model.RegImmReg Model.Rsi))
+  Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym Gc.fiberCurLabel)) (Model.RegImmReg Model.Rsi))
 
 trapAt : String -> List Model.Instr
 trapAt siteName =
   [
-    Model.IOp (Model.ILea Model.Rdi (Abi.nativeDataLabel siteName)),
-    Model.ICall (Abi.nativeRtLabel "trap_impossible_at")
+    Model.IOp (Model.ILeaData Model.Rdi (Abi.nativeDataSym siteName)),
+    Model.ICall (Abi.nativeRtSym "trap_impossible_at")
   ]
 
 mkFunc : String -> List Model.Instr -> Model.NativeFunc
-mkFunc label body = Model.NativeFunc label Model.frameSizeZero body ["Synthetic"]
+mkFunc label body = Model.NativeFunc (Symbol.exactCodeSym label) Model.frameSizeZero body ["Synthetic"]
+
+localLabel : String -> Symbol.LocalLabel
+localLabel name = Symbol.escapeLabel Symbol.EscapeTest name
 
 synthSpec : DropProtocol.DropSite -> String -> DropProtocol.DropPath -> List DropProtocol.DropHookReq -> DropProtocol.DropSiteSpec
 synthSpec site func path hooks =
@@ -103,7 +108,7 @@ case_native_drop_protocol_synthetic () =
     okBody : List Model.Instr
     okBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         cleanupUnwind,
         fiberFree,
         Model.IOp Model.IRet
@@ -112,7 +117,7 @@ case_native_drop_protocol_synthetic () =
     missingBody : List Model.Instr
     missingBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         fiberFree,
         Model.IOp Model.IRet
       ]
@@ -120,7 +125,7 @@ case_native_drop_protocol_synthetic () =
     duplicateBody : List Model.Instr
     duplicateBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         cleanupUnwind,
         cleanupUnwind,
         fiberFree,
@@ -130,7 +135,7 @@ case_native_drop_protocol_synthetic () =
     wrongTargetBody : List Model.Instr
     wrongTargetBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         cleanupUnwindTo,
         fiberFree,
         Model.IOp Model.IRet
@@ -139,12 +144,12 @@ case_native_drop_protocol_synthetic () =
     wrongPathBody : List Model.Instr
     wrongPathBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         fiberFree,
-        Model.IOp (Model.IJmp (Model.rawLabel ".Ldone")),
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lother")),
+        Model.IOp (Model.IJmp (localLabel ".Ldone")),
+        Model.IOp (Model.ILabel (localLabel ".Lother")),
         cleanupUnwind,
-        Model.IOp (Model.ILabel (Model.rawLabel ".Ldone")),
+        Model.IOp (Model.ILabel (localLabel ".Ldone")),
         Model.IOp Model.IRet
       ]
     wrongPathResult = checkSynthetic wrongPathBody abortSpec
@@ -157,7 +162,7 @@ case_native_drop_protocol_synthetic () =
     unexpectedBody : List Model.Instr
     unexpectedBody =
       [
-        Model.IOp (Model.ILabel (Model.rawLabel ".Lgo")),
+        Model.IOp (Model.ILabel (localLabel ".Lgo")),
         cleanupUnwind,
         fiberFree,
         Model.IOp Model.IRet
@@ -172,13 +177,13 @@ case_native_drop_protocol_synthetic () =
     trapPassBody : List Model.Instr
     trapPassBody =
       append
-        [Model.IOp (Model.ILabel (Model.rawLabel ".Lgo"))]
+        [Model.IOp (Model.ILabel (localLabel ".Lgo"))]
         (append (trapAt "site_dresume_used") [Model.IOp Model.IRet])
     trapPassResult = checkSynthetic trapPassBody trapPassSpec
     trapWrongBody : List Model.Instr
     trapWrongBody =
       append
-        [Model.IOp (Model.ILabel (Model.rawLabel ".Lgo"))]
+        [Model.IOp (Model.ILabel (localLabel ".Lgo"))]
         (append (trapAt "site_dresume_nt_used") [Model.IOp Model.IRet])
     trapWrongResult = checkSynthetic trapWrongBody trapPassSpec
     fixedFreeSpec =
