@@ -5722,7 +5722,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
               else
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
-                  holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
+                  holes = ((if NameSet.member name allocSet then holesOf frame instrs else []) : List Nat)
                 in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
             mainF = NativeFunc (nativeExactCodeSym outLabel) frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
@@ -5830,7 +5830,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
                            frame = firstOf promoted
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
-                           holes = ((if NameSet.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
+                           holes = ((if NameSet.member name allocSet then holesOf frame instrs else []) : List Nat)
                            mainF = NativeFunc (nativeExactCodeSym outLabel) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)

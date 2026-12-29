@@ -19,7 +19,7 @@ import Compiler.Target.Native.Select
 export peephole : List Instr -> List Instr
 peephole body = PassTable.passSpan PassTable.nativePeephole (\_ => Select.peephole body)
 
--- | 死槽处理：删死存储 + 在最后读之后清零（只对会再次进入的帧）。
+-- | 死槽处理：删死存储 + 在最后读之后 / 块入口清零（递归帧与大帧）。
 export deadSlots : Frame -> List Instr -> List Instr
 deadSlots frame body =
   PassTable.passSpan PassTable.nativeDeadSlots (\_ => Live.clearDeadSlots frame body)

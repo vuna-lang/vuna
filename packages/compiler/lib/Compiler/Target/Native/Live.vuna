@@ -16,9 +16,12 @@
 -- （`NClsStatic`：静态闭包 / 浮点字面量）不清。紧跟拆帧（`mov rsp, rbp`）、`ret` 或
 -- 下一条指令就重写该槽时不清：前者帧已经没了，后者会被覆盖。
 --
--- 产物成本有预算：清零只在**帧会被再次进入**时才发——函数在递归 SCC 里
--- （`frReenter`，非尾递归时每层帧都活着），或者函数内有回边（尾递归 / 普通循环，
--- 同一帧跨迭代复用）。其余函数的帧随调用返回立刻消失，死槽上的指针只多活一次调用。
+-- 产物成本有预算：清零只在**大帧**（`clearMinFrameBytes` 以上）或**帧会被再次进入**
+-- 时发——递归 SCC / 有回边的帧会复用；大帧（编译器自身的大 IR 持有帧）会跨过调用点
+-- 存活很久。小帧随调用返回立刻消失，死槽上的指针只多活一次调用。
+-- 清零除了「最后一次读之后」还要覆盖**分支汇合处未读就死掉的槽**：槽在一条路径上被读、
+-- 另一条路径上根本不读时，只在读点之后清零会漏掉后一条路径，陈旧指针会留在栈槽里
+-- 直到函数返回。入口处按「可能仍持有指针的槽 ∩ 本块入口活跃槽」之外的部分清零。
 -- 死存储（写了但整函数不读的槽）与这条无关，总是删掉。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
@@ -61,24 +64,33 @@ rmOperandSlotOff (RmMem m) = operandSlotOff m
 -- | 指令读到的帧槽偏移（升序）。
 instrSlotReads : Instr -> IntSet.IntSet
 instrSlotReads ((IOp (IMov _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IMov32 _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IMovzx _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IBin _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IBinReg _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IBinReg32 _ _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (ICmp _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (ICmpMem dst _))) = oneSorted (operandSlotOff dst)
+instrSlotReads ((IOp (ICmp32 dst _))) = oneSorted (operandSlotOff dst)
 instrSlotReads ((IOp (ICmov _ _ src))) = oneSorted (rmOperandSlotOff src)
 instrSlotReads ((IOp (IXmmLoad _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IXmmBinMem _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IXmmCmpMaskMem _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IBtsMem op _))) = oneSorted (operandSlotOff op)
+instrSlotReads ((IOp (IJmpMem op))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
 instrSlotReads _ = IntSet.empty
 
 -- | 指令写到的帧槽偏移（升序）。
 instrSlotWrites : Instr -> IntSet.IntSet
 instrSlotWrites ((IOp (IMovMem dst _))) = oneSorted (operandSlotOff dst)
+instrSlotWrites ((IOp (IMov32Mem dst _))) = oneSorted (operandSlotOff dst)
 instrSlotWrites ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
+instrSlotWrites ((IOp (IBtsMem op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites _ = IntSet.empty
 
 oneSorted : Maybe Int -> IntSet.IntSet
@@ -424,6 +436,92 @@ emitClears ((i, died) :: rest) =
     keep = filter (\o => not (IntSet.member o nextWrites)) died
     clears = ((if staticSkip then [] else map clearSlot keep) : List Instr)
   in i :: append clears (emitClears rest)
+
+-- | 大帧阈值（字节）：超过它的帧（即便不是递归 / 循环帧）也做入口死槽清零。
+--   编译器的大帧会把整份 IR / 文本列表留在栈槽里跨过深层分配点；小帧只多活一次调用，
+--   不值得为每个小函数付清零指令。
+clearMinFrameBytes : Int
+clearMinFrameBytes = 128
+
+-- | 把每个块的后继列表转成前驱表（块序号 -> 前驱块序号列表）。
+predIndexOf : List (List Int) -> IntIndex.IntIndex (List Int)
+predIndexOf succs =
+  let
+    base = IntIndex.fromFoldable (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 succs))
+  in foldl
+      (\acc, p =>
+        let i = firstOf p
+        in foldl
+            (\a, j =>
+              case IntIndex.lookup j a of
+                Just ps => IntIndex.insert j (i :: ps) a
+                Nothing => a
+            )
+            acc
+            (secondOf p)
+      )
+      base
+      (zipIdxFrom 0 succs)
+
+-- | 某块入口「可能还持有指针的槽」：前驱出口的并（入口块再加上参数槽）。
+mayInAt : IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> Int -> IntSet.IntSet
+mayInAt preds initMay out i =
+  let
+    fromPreds =
+      foldl
+        (\acc, j =>
+          case IntIndex.lookup j out of
+            Just s => IntSet.union acc s
+            Nothing => acc
+        )
+        IntSet.empty
+        (withDefault (IntIndex.lookup i preds) [])
+  in if i == 0 then IntSet.union initMay fromPreds else fromPreds
+
+-- | 前向可能持有指针分析的一轮：块入口清掉「可能持有指针但入口不活跃」的槽后，把
+--   本块入口仍活跃的指针槽和本块写过的槽带到后继；`frPinned` 不参与。
+mayStep : IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> List Block -> List IntSet.IntSet -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> (IntIndex.IntIndex IntSet.IntSet, Bool)
+mayStep preds initMay live blocks defs pinned out =
+  foldl
+    (\accP, p =>
+      let
+        i = firstOf p
+        cur = firstOf accP
+        mayIn = mayInAt preds initMay cur i
+        liveIn = withDefault (IntIndex.lookup i live) IntSet.empty
+        liveAfterEntry = IntSet.filter (\o => IntSet.member o liveIn) mayIn
+        w = withDefault (atIdx i defs) IntSet.empty
+        newOut =
+          IntSet.filter
+            (\o => not (IntSet.member o pinned))
+            (IntSet.union liveAfterEntry w)
+        oldOut = withDefault (IntIndex.lookup i cur) IntSet.empty
+      in if IntSet.equal newOut oldOut then accP else (IntIndex.insert i newOut cur, True)
+    )
+    (out, False)
+    (zipIdxFrom 0 blocks)
+
+mayFix : Int -> IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> List Block -> List IntSet.IntSet -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> Maybe (IntIndex.IntIndex IntSet.IntSet)
+mayFix fuel preds initMay live blocks defs pinned out =
+  if fuel <= 0 then
+    Nothing
+  else
+    let
+      p = mayStep preds initMay live blocks defs pinned out
+    in if secondOf p then mayFix (fuel - 1) preds initMay live blocks defs pinned (firstOf p) else Just (firstOf p)
+
+-- | 在块入口（跳过块首标签）插入入口死槽清零。
+insertEntryClears : List Int -> Block -> Block
+insertEntryClears offs b =
+  case offs of
+    [] => b
+    _ =>
+      let
+        clears = map clearSlot offs
+        instrs = blkInstrs b
+      in case instrs of
+           ((IOp (ILabel l))) :: rest => Block ((IOp (ILabel l)) :: append clears rest)
+           _ => Block (append clears instrs)
 
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
 readsPtrSlot : IntIndex.IntIndex Bool -> Instr -> Bool
