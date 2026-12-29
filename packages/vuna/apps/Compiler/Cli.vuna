@@ -14,6 +14,7 @@ import Base
 import Compiler.Common.EffectCompat
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Check
+import Compiler.Common.EnvVar
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Modules
 import Compiler.Loader.CompilerId
@@ -57,6 +58,7 @@ compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <
   --out DIR             构建产物目录
   --emit-only           只产后端文件与 build.sh，不链接 / 汇编
   --alloc-report        输出规划后的分配点 / 放置 / GC 回退原因审计报告，不写产物
+  ${prog} clean [DIR]         清理本地中间产物
   ${prog} test [DIR] [--all] [--jobs N]  运行测试（见 `${prog} test --help`）
   ${prog} version, --version  显示版本
   ${prog} help, -h
@@ -644,6 +646,7 @@ runCompilerCliFor1 prog args o =
       case arg of
         "elab" => checkArgs prog rest o
         "build" => buildArgs prog rest o
+        "clean" => cleanArgs prog rest o
         "version" => withOpts o (\_ => printVersion 0)
         "--version" => withOpts o (\_ => printVersion 0)
         "help" => withOpts o (\_ => helpFor prog)
@@ -652,6 +655,53 @@ runCompilerCliFor1 prog args o =
             withOpts o (\_ => removedFlag prog arg)
           else
             withOpts o (\_ => unknownCommand prog arg)
+
+-- | `vuna clean [DIR]`：清理当前包/workspace 的本地中间产物状态目录。
+cleanArgs : String -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+cleanArgs prog args o =
+  case args of
+    [] => cleanRun prog "." o
+    [dir] => if startsWith "-" dir then withOpts o (\_ => usageErr prog) else cleanRun prog dir o
+    _ => withOpts o (\_ => usageErr prog)
+
+cleanPathIfExists : String ->{fs} Int
+cleanPathIfExists path =
+  if fileExists path then removeTree path else 0
+
+cleanOverrideState : String ->{fs} Int
+cleanOverrideState root =
+  let
+    _ = cleanPathIfExists "${root}/prelude/artifacts"
+    _ = cleanPathIfExists "${root}/prelude/elab"
+  in cleanPathIfExists "${root}/prelude/native"
+
+cleanPackageStates : List Package ->{fs} Int
+cleanPackageStates [] = 0
+cleanPackageStates (pkg :: rest) =
+  let
+    _ = cleanPathIfExists "${packageDir pkg}/.vuna"
+  in cleanPackageStates rest
+
+cleanRun : String -> String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+cleanRun _prog dir o =
+  let
+    override = readEnvVar EVPkgState
+  in if override /= "" then
+      let
+        _ = cleanOverrideState override
+        _ = print "cleaned artifacts in ${override}\n"
+      in (0, o)
+    else
+      case loadWorkspace dir of
+        ErrC _ =>
+          let
+            _ = print "error: clean requires a vuna.toml workspace/package at ${dir}\n"
+          in (2, o)
+        OkC ws =>
+          let
+            _ = cleanPackageStates (workspaceAllPackages ws)
+            _ = print "cleaned local artifacts under ${dir}\n"
+          in (0, o)
 
 printVersion : Int ->{console, fs, env} Int
 printVersion _ =
