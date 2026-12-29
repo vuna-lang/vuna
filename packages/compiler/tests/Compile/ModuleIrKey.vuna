@@ -1,0 +1,62 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Driver.Compile.ModuleIrStore as Mir
+import Compiler.Loader.ClosureGraph
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+mkMod : String -> List String -> String -> ClosureMod
+mkMod name imports addr =
+  ClosureMod "pkg" "pkgKey" "pkgEnv" name ("/tmp/${name}.vuna") ("src-${name}") ("sem-${name}") 0 imports addr
+
+modA : ClosureMod
+modA = mkMod "A" ["B"] "addr-A"
+
+modB : ClosureMod
+modB = mkMod "B" ["C"] "addr-B"
+
+modB2 : ClosureMod
+modB2 = mkMod "B" ["C"] "addr-B2"
+
+modC : ClosureMod
+modC = mkMod "C" [] "addr-C"
+
+modC2 : ClosureMod
+modC2 = mkMod "C" [] "addr-C2"
+
+modX : ClosureMod
+modX = mkMod "X" [] "addr-X"
+
+modX2 : ClosureMod
+modX2 = mkMod "X" [] "addr-X2"
+
+modsBase : List ClosureMod
+modsBase = [modA, modB, modC, modX]
+
+modsDep : List ClosureMod
+modsDep = [modA, modB2, modC, modX]
+
+modsTrans : List ClosureMod
+modsTrans = [modA, modB, modC2, modX]
+
+modsUnrelated : List ClosureMod
+modsUnrelated = [modA, modB, modC, modX2]
+
+-- | @name module-ir-input-address
+export case_module_ir_input_address : () ->{TEnv.testenv} Unit
+case_module_ir_input_address () =
+  let
+    base = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA ""
+    depChanged = Mir.moduleIrAddressOf (moduleGraphOf modsDep) modsDep modA ""
+    transitiveChanged = Mir.moduleIrAddressOf (moduleGraphOf modsTrans) modsTrans modA ""
+    unrelatedChanged = Mir.moduleIrAddressOf (moduleGraphOf modsUnrelated) modsUnrelated modA ""
+    entryChanged = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA "A.main"
+  in let
+      _ = checkCase "dep-changes" (base /= depChanged) "imported module semantic change must change ModuleIR address"
+      _ = checkCase "transitive-changes" (base /= transitiveChanged) "transitive import closure change must change ModuleIR address"
+      _ = checkCase "unrelated-same" (base == unrelatedChanged) "unrelated module change must not change ModuleIR address"
+      _ = checkCase "entry-changes" (base /= entryChanged) "entry ownership must participate in ModuleIR address"
+    in checkCase "nonempty" (base /= "") "ModuleIR address is non-empty"

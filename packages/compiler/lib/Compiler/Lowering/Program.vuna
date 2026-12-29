@@ -4386,6 +4386,29 @@ lowerModuleUnitOf env (name, datas, defs) =
     (lowerUnitCheckedFrom (lwEnvWithUnit name env) datas defs)
     (\u => OkC (name, canonicalizeUnit u))
 
+-- | 从当前 `DtDef` 取回定义 span 贴到模块 `IrUnit`（持久化产物剥掉 span 后装配前调用）。
+export restoreUnitSpans : List DtDef -> IrUnit -> IrUnit
+restoreUnitSpans defs u =
+  let tbl = defTblOf defs
+  in IrUnit
+      u.irUnitTyDecls
+      (map (restoreGroupSpans tbl) u.irUnitGroups)
+      u.irUnitHasListFamily
+      u.irUnitTypeRefs
+      u.irUnitEntry
+
+restoreGroupSpans : NameIndex.NameIndex DtDef -> IrGroup -> IrGroup
+restoreGroupSpans tbl (IrGroup isRec defs) = IrGroup isRec (map (restoreDefSpanTbl tbl) defs)
+
+restoreDefSpanTbl : NameIndex.NameIndex DtDef -> IrDef -> IrDef
+restoreDefSpanTbl tbl (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  let
+    sp =
+      case NameIndex.lookup name tbl of
+        Just d => dtDefSpan d
+        Nothing => span
+  in IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span = sp }
+
 -- | 把模块 `IrUnit` 装配成程序级 `IrProgram`。
 --
 -- 分组按装配时能看到的定义 / 依赖 **重新计算**：单元自己的 `irUnitGroups` 只覆盖本单元，
