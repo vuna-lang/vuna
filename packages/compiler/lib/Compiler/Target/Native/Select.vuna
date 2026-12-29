@@ -750,6 +750,7 @@ substOpRead d s (OpImm n) = OpImm n
 substOpRead d s (OpMem (PtrRef base field)) = OpMem (PtrRef (substReadPtrBase d s base) field)
 substOpRead d s (OpMem m) = OpMem m
 substOpRead d s (OpMemX base idx off) = OpMemX (substReadReg d s base) (substReadReg d s idx) off
+substOpRead d s (OpMemOff base off) = OpMemOff (substReadReg d s base) off
 substOpRead d s (OpMemS base idx scale) =
   OpMemS (substReadReg d s base) (substReadReg d s idx) scale
 substOpRead d s (OpRip l) = OpRip l
@@ -847,6 +848,7 @@ low32Operand (OpReg _) = True
 low32Operand (OpImm n) = n >= -2147483648 && n <= 2147483647
 low32Operand (OpMem _) = False
 low32Operand (OpMemX _ _ _) = False
+low32Operand (OpMemOff _ _) = False
 low32Operand (OpMemS _ _ _) = False
 low32Operand (OpRip _) = False
 
@@ -1052,6 +1054,7 @@ operandReadsReg : {k : OpKind} -> Reg -> Operand k -> Bool
 operandReadsReg r (OpReg x) = sameReg r x
 operandReadsReg r (OpMem m) = memRefReadsReg r m
 operandReadsReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
+operandReadsReg r (OpMemOff base _) = sameReg r base
 operandReadsReg r (OpMemS base idx _) = sameReg r base || sameReg r idx
 operandReadsReg _ (OpImm _) = False
 operandReadsReg _ (OpRip _) = False

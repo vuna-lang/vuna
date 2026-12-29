@@ -145,3 +145,33 @@ normalizeRtLocEntry _ Nothing = Nothing
 normalizeRtLocEntry norm (Just e) =
   Just
     (IrEntry (normalizeRtLocPaths norm (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))
+
+-- | 用给定外层结果注记重建应用链（中间节点保留显式 `IrTyOpaque`）。
+export applyAllIrOuter : Maybe (IrTy, IrTy) -> Ir -> List Ir -> Ir
+applyAllIrOuter outer f [] = f
+applyAllIrOuter outer f (a :: rest) = applyOuterGo outer f (a :: rest)
+
+applyOuterGo : Maybe (IrTy, IrTy) -> Ir -> List Ir -> Ir
+applyOuterGo _ acc [] = acc
+applyOuterGo outer acc [a] = IrApp outer acc a
+applyOuterGo outer acc (a :: rest) = applyOuterGo outer (IrApp (Just (IrTyOpaque, IrTyOpaque)) acc a) rest
+
+-- | 原应用链每个节点的类型注记（从内到外）。
+export irAppTypeSpine : Ir -> List (Maybe (IrTy, IrTy))
+irAppTypeSpine (IrApp ty f _) = append (irAppTypeSpine f) [ty]
+irAppTypeSpine _ = []
+
+-- | 按原链的每个节点类型注记重建等长应用链；实参个数变化时退回通用重建。
+export rebuildAppFrom : Ir -> Ir -> List Ir -> Ir
+rebuildAppFrom orig newHead newArgs =
+  let tys = irAppTypeSpine orig in
+  if length tys == length newArgs then
+    applyWithTys newHead tys newArgs
+  else
+    applyAllIr newHead newArgs
+
+applyWithTys : Ir -> List (Maybe (IrTy, IrTy)) -> List Ir -> Ir
+applyWithTys acc [] [] = acc
+applyWithTys acc _ [] = acc
+applyWithTys acc [] (a :: rest) = applyAllIr acc (a :: rest)
+applyWithTys acc (ty :: tys) (a :: rest) = applyWithTys (IrApp ty acc a) tys rest

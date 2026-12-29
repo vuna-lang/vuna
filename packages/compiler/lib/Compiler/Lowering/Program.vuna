@@ -269,8 +269,53 @@ lowerTAppNormal fuel env st binders whole f a rig sp =
     Just call => lowerArrayBuiltin fuel env st binders call sp
     Nothing => lowerTAppNormalCore fuel env st binders whole f a rig sp
 
+
+-- | `let` / 模式绑定降级出的 β-redex：先降级实参并按实参的运行时注解定型 binder，
+--   再降级 body 成 `IrLet`。不能把 `LamLetBeta` 与内部用户 λ 合并成多参 λ 链：
+--   那会让 let 值退化成对部分闭包的 `rt_apply`，平铺聚合的栈临时值因此越过帧
+--   生命周期；let binder 也会失去类型而落回箱化布局。
+lowerLetBetaApp : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Term -> Term -> Check (Ir, LwSt)
+lowerLetBetaApp fuel env st binders name arg body =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders arg) (
+        \pa =>
+          let
+            irA = firstOf pa
+            st1 = secondOf pa
+            tyM =
+              case annotRunTyOf env binders arg of
+                Just ty => Just ty
+                Nothing => irStaticTyOf irA
+            b =
+              case tyM of
+                Just ty => mkIrBinderTyped st1.lwBinder name ty
+                Nothing => mkIrBinderOpaque st1.lwBinder name
+            stBody = LwSt st1.lwNext (st1.lwBinder + 1) st1.lwScope
+          in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env stBody (b :: binders) body) (
+              \pb => OkC (IrLet [b] irA (firstOf pb), secondOf pb)
+            )
+      )
+
 lowerTAppNormalCore : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerTAppNormalCore fuel env st binders whole f a rig sp =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    case f of
+      TLam@{ name, rig = lamRig, slot, body, .. } =>
+        case lamOriginOf slot of
+          LamLetBeta =>
+            if rigIsErased rig || rigIsErased lamRig then
+              lowerTAppNormalRest fuel env st binders whole f a rig sp
+            else
+              lowerLetBetaApp (fuel - 1) env st binders name a body
+          _ => lowerTAppNormalRest fuel env st binders whole f a rig sp
+      _ => lowerTAppNormalRest fuel env st binders whole f a rig sp
+
+lowerTAppNormalRest : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerTAppNormalRest fuel env st binders whole f a rig sp =
   case mutNewCallOf (lwLangOf env) whole of
     Just p =>
       Compiler.Common.Check.bind (lowerMutNewOwnedMaybe (fuel - 1) env st binders whole (firstOf p) (secondOf p)) (
@@ -1074,28 +1119,54 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
           Compiler.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
               \runtimeArgs2 =>
                 let
-                  ctorTys =
+                  ctorTysP =
                     if isStructFamilyName runtimeFamily then
-                      Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) runtimeArgs2)
+                      if isStructFamilyName family then
+                        OkC (Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) runtimeArgs2))
+                      else
+                        Compiler.Common.Check.bind (recordLayoutCtorTys env family c args) (\ts => OkC (Just ts))
                     else
-                      ctorTypeArgsOf env c args
-                in if env.lwShared.irSharedVecFlat && family == vecTypeName (lwLangOf env) then
-                  case Loc.lastSeg c of
-                    -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
-                    "Nil" => OkC (IrRtApp (RtC RtPrimArrayEmptyLayout) [IrInt 0], st)
-                    "::" =>
-                      case irs2 of
-                        [x, xs] => OkC (IrRtApp (RtC RtPrimArrayInsertAtLayout) [xs, IrInt 0, x, IrInt 0], st)
-                        _ => icInternal "Vec cons must have exactly two runtime arguments"
-                    _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
-                else if NameSet.member family env.lwUnboxed then
-                  case irs2 of
-                    [only] => OkC (only, st)
-                    _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
-                else
-                  OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
+                      OkC (ctorTypeArgsOf env c args)
+                in Compiler.Common.Check.bind ctorTysP (
+                    \ctorTys =>
+                      if env.lwShared.irSharedVecFlat && family == vecTypeName (lwLangOf env) then
+                        case Loc.lastSeg c of
+                          -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
+                          "Nil" => OkC (IrRtApp (RtC RtPrimArrayEmptyLayout) [IrInt 0], st)
+                          "::" =>
+                            case irs2 of
+                              [x, xs] => OkC (IrRtApp (RtC RtPrimArrayInsertAtLayout) [xs, IrInt 0, x, IrInt 0], st)
+                              _ => icInternal "Vec cons must have exactly two runtime arguments"
+                          _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
+                      else if NameSet.member family env.lwUnboxed then
+                        case irs2 of
+                          [only] => OkC (only, st)
+                          _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
+                      else
+                        OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
+                  )
             )
       )
+
+-- | nominal record 的运行时布局字段类型：直接取声明字段类型（而不是猜实参表达式类型，
+--   运算符/调用表达式常无法注解而落 Opaque），按族参数实例化并重排到规范布局顺序。
+recordLayoutCtorTys : LwEnv -> String -> String -> List (Term, Rig) -> Check (List IrTy)
+recordLayoutCtorTys env family c args =
+  case NameIndex.lookup family env.lwRecordFields of
+    Nothing => OkC []
+    Just fields =>
+      Compiler.Common.Check.bind (ctorKeptFieldTys env c) (
+          \rawTys =>
+            let
+              targs =
+                case ctorTypeArgsOf env c args of
+                  Just ts => ts
+                  Nothing => []
+              inst = map (\t => irTySubstVars targs t) rawTys
+            in case recordReorderByLayout fields inst of
+                 Just ts => OkC ts
+                 Nothing => icInternal "record `${family}` field types do not match its runtime layout"
+        )
 
 -- | record 构造实参按声明顺序对齐；落进 `IrCtor` 前换成规范布局顺序。
 recordArgsInLayout : LwEnv -> String -> List Ir -> Check (List Ir)
@@ -1528,31 +1599,49 @@ lowerCaseFuel fuel env st outer scrut alts =
                     Compiler.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
                         \q =>
                           case q of
-                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Compiler.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase@{ scrutTy = justTy (recordRuntimeCaseTy env scrutTy), resTy = justTy resultTy, scrut = scrutIr, alts = arms }, st2)
+                            (arms, resultTy, st2) =>
+                              if isFlatVecScrutTy env scrutTy || flatVecArms env arms then
+                                Compiler.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2))
+                              else
+                                Compiler.Common.Check.bind (recordRuntimeCaseTy env scrutTy) (
+                                    \caseTy => OkC (IrCase@{ scrutTy = justTy caseTy, resTy = justTy resultTy, scrut = scrutIr, alts = arms }, st2)
+                                  )
                       )
       )
 
--- | case scrutinee 的运行时类型：nominal record 的检查类型映射到 Struct 布局族。
-recordRuntimeCaseTy : LwEnv -> Maybe IrTy -> Maybe IrTy
+-- | case scrutinee 的运行时类型：nominal record 的检查类型映射到 Struct 布局族，
+--   字段类型按布局顺序实例化为实际运行时类型（不能擦成 Opaque：flat 布局要靠它
+--   与构造子的布局逐位一致，超预算 / 不支持形态仍自然落回箱化路径）。
+recordRuntimeCaseTy : LwEnv -> Maybe IrTy -> Check (Maybe IrTy)
 recordRuntimeCaseTy env ty =
   case ty of
     Just (IrTyData family args) =>
       if isStructFamilyName family then
-        Just (IrTyData family args)
+        OkC (Just (IrTyData family args))
       else
         case NameIndex.lookup family env.lwDataTbl of
           Just d =>
             if dtDataIsRecord d then
               case recordStructNameOf d of
                 Just layout =>
-                  case NameIndex.lookup family env.lwRecordFields of
-                    Just fields => Just (IrTyData layout (map (\_ => IrTyOpaque) fields))
-                    Nothing => ty
-                Nothing => ty
+                  case dtDataCtors d of
+                    [c] =>
+                      Compiler.Common.Check.bind (ctorKeptFieldTys env (dtCtorName c)) (
+                          \rawTys =>
+                            let inst = map (\t => irTySubstVars args t) rawTys in
+                            case NameIndex.lookup family env.lwRecordFields of
+                              Just fields =>
+                                case recordReorderByLayout fields inst of
+                                  Just tys => OkC (Just (IrTyData layout tys))
+                                  Nothing => icInternal "record `${family}` case scrutinee field types do not match its runtime layout"
+                              Nothing => OkC ty
+                        )
+                    _ => icInternal "record family must have exactly one constructor: ${family}"
+                Nothing => OkC ty
             else
-              ty
-          Nothing => ty
-    _ => ty
+              OkC ty
+          Nothing => OkC ty
+    _ => OkC ty
 
 -- | 平坦 `Vec` 的 scrutinee：表示是元素数组，没有构造子 tag 可匹配。
 isFlatVecScrutTy : LwEnv -> Maybe IrTy -> Bool
@@ -3182,10 +3271,29 @@ lowerMutReadMaybe fuel env st binders tyArg mTerm =
                                              (IrLet [] discardCall (flatRecordCtorIr env elemTy p.irProductFields fbs))
                                        in OkC (Just (IrLet [mB] mIr body, st2))
                                  )
-                           _ => OkC Nothing
+                           _ => lowerMutReadFlatDirect (fuel - 1) env st binders elemTy mTerm
+                       Layout.IrElemSum _ => lowerMutReadFlatDirect (fuel - 1) env st binders elemTy mTerm
                        _ => OkC Nothing
                    Nothing => OkC Nothing
         )
+
+-- | 嵌套 flat 聚合的 `Mut.read`：运行时 `mut_read` 对 owned block 归还的正是 flat layout
+--   字节块指针（与进程内具体 flat 类型表示一致）；用同型 cast 把结果静态类型钉成具体
+--   聚合，避免再走泛型回退边界的箱化树转换。
+lowerMutReadFlatDirect : Int -> LwEnv -> LwSt -> List IrBinder -> IrTy -> Term -> Check (Maybe (Ir, LwSt))
+lowerMutReadFlatDirect fuel env st binders elemTy mTerm =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
+    Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders mTerm) (
+        \pm =>
+          case pm of
+            (mIr, st1) =>
+              let
+                rawRead = Synthetic.applyAllIr (IrRt (RtC RtPrimMutRead)) [mIr]
+                typed = IrCast (Just elemTy) (Just elemTy) rawRead
+              in OkC (Just (typed, st1))
+      )
 
 -- | word 根的 `Mut.read`：先读出字，再释放 owned block，不物化成 boxed 值。
 --   描述符根是 word 时 `mut_read` 的 tag-0 路径本就只归还一个字，这里省掉运行时分支
@@ -3955,8 +4063,20 @@ lowerRecordUpdateArgsFuel fuel env st binders baseIr baseTy c fields idxs args =
                       \positions =>
                         Compiler.Common.Check.bind (lowerUpdFieldsFuel (fuel - 1) env st binders fields (ctorOpaqueKeptFlags keepFlags opqs) positions runtimeArgs) (
                             \q =>
-                              case q of
-                                (updates, st2) => OkC (IrRecUpd@{ base = baseIr, family = recordRuntimeFamilyOf env c, fields = updates, resTy = justTy baseTy }, st2)
+                              let
+                                resTy =
+                                  case baseTy of
+                                    Just ty@(IrTyData fam targs) =>
+                                      if isStructFamilyName fam then Just ty
+                                      else Just (IrTyData c targs)
+                                    _ =>
+                                      if isStructFamilyName c then baseTy
+                                      else
+                                        case ctorTypeArgsOf env c args of
+                                          Just targs => Just (IrTyData c targs)
+                                          Nothing => baseTy
+                              in case q of
+                                (updates, st2) => OkC (IrRecUpd@{ base = baseIr, family = recordRuntimeFamilyOf env c, fields = updates, resTy = justTy resTy }, st2)
                           )
                     )
               )

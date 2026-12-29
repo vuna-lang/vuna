@@ -80,6 +80,7 @@ renderOperand (OpReg r) = regText r
 renderOperand (OpImm n) = strFromInt n
 renderOperand (OpMem m) = memRefText m
 renderOperand (OpMemX base idx off) = memXText base idx off
+renderOperand (OpMemOff base off) = memText base off
 renderOperand (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt (scaleValue scale)}]"
 renderOperand (OpRip label) = "[rip + ${dataSymText label}]"
 
@@ -95,6 +96,7 @@ renderRm (RmMem m) = renderOperand m
 memHasSize : Operand OpKindMem -> Bool
 memHasSize (OpMem _) = True
 memHasSize (OpMemX _ _ _) = True
+memHasSize (OpMemOff _ _) = True
 memHasSize (OpMemS _ _ _) = True
 memHasSize (OpRip _) = False
 
@@ -127,6 +129,7 @@ renderBinReg op r operand =
     OpImm _ => plain
     OpMem _ => plain
     OpMemX _ _ _ => plain
+    OpMemOff _ _ => plain
     OpMemS _ _ _ => plain
     OpRip _ => plain
 
@@ -135,6 +138,7 @@ renderOperand32 (OpReg x) = reg32Text x
 renderOperand32 (OpImm n) = renderOperand (OpImm n)
 renderOperand32 (OpMem m) = renderOperand (OpMem m)
 renderOperand32 (OpMemX base idx off) = renderOperand (OpMemX base idx off)
+renderOperand32 (OpMemOff base off) = renderOperand (OpMemOff base off)
 renderOperand32 (OpMemS base idx scale) = renderOperand (OpMemS base idx scale)
 renderOperand32 (OpRip label) = renderOperand (OpRip label)
 

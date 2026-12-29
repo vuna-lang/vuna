@@ -53,18 +53,156 @@ defTblOf defs =
 -- ---------------------------------------------------------------
 -- 构造子是否产生普通对象分配
 -- ---------------------------------------------------------------
-export irCtorAllocates : List IrTyDecl -> String -> String -> Bool
-irCtorAllocates decls family ctor =
-  case Family.irDeclOf family decls of
+flatValueLayout : Layout.IrElemLayout -> Bool
+flatValueLayout layout =
+  case layout of
+    Layout.IrElemInline _ => True
+    Layout.IrElemSum _ => True
+    _ => False
+
+-- | 单个运行时类型的布局事实（供规划热路径 O(1) 复用；由 `Ir.Layout` 的同一份
+--   布局计算派生，不在消费点另写判据）。
+record IrTypeFacts where
+  itfFlat : Bool
+  itfScalar : Bool
+  itfLayout : Layout.IrTyLayout
+
+export record IrTypeCache where
+  itcDeclIdx : Family.IrDeclIndex
+  itcFacts : NameIndex.NameIndex IrTypeFacts
+
+tcKeyStr : String -> String
+tcKeyStr s = "${strFromInt (strLength s)}:${s}"
+
+tcKeyTys : List IrTy -> String
+tcKeyTys [] = "0"
+tcKeyTys (t :: rest) = "1" ++ tcKeyTyTy t ++ tcKeyTys rest
+
+tcKeyTyTy : IrTy -> String
+tcKeyTyTy ty =
+  case ty of
+    IrTyVar i => "v${strFromInt i};"
+    IrTyInt => "i"
+    IrTyStr => "s"
+    IrTyBool => "b"
+    IrTyFloat => "f"
+    IrTyOpaque => "o"
+    IrTyBoxed => "x"
+    IrTyArray a => "a${tcKeyStr (tcKeyTyTy a)}"
+    IrTyRef a => "r${tcKeyStr (tcKeyTyTy a)}"
+    IrTyMut a => "m${tcKeyStr (tcKeyTyTy a)}"
+    IrTyBorrowView a => "w${tcKeyStr (tcKeyTyTy a)}"
+    IrTyData n args => "d${tcKeyStr n}${tcKeyTys args}"
+    IrTyArrow row d c => "A${tcKeyStr (irRowKey row)}${tcKeyStr (tcKeyTyTy d)}${tcKeyStr (tcKeyTyTy c)}"
+
+tcKeyTyM : Maybe IrTy -> String
+tcKeyTyM Nothing = "0"
+tcKeyTyM (Just ty) = "1" ++ tcKeyTyTy ty
+
+typeFactsOfIn : Family.IrDeclIndex -> IrTy -> IrTypeFacts
+typeFactsOfIn declIdx ty =
+  let l = Layout.irTyLayoutOfIn declIdx (Just ty)
+      scalar =
+        case l.irTyValueClass of
+          Layout.IrVInt => True
+          Layout.IrVBool => True
+          Layout.IrVFloat => True
+          Layout.IrVEnum => True
+          _ => False
+  in IrTypeFacts (flatValueLayout l.irTyElemLayout) scalar l
+
+tcFactsOf : IrTypeCache -> IrTy -> IrTypeFacts
+tcFactsOf tc ty =
+  case NameIndex.lookup (tcKeyTyTy ty) tc.itcFacts of
+    Just f => f
+    Nothing => typeFactsOfIn tc.itcDeclIdx ty
+
+tcFlatOfTyM : IrTypeCache -> Maybe IrTy -> Bool
+tcFlatOfTyM _ Nothing = False
+tcFlatOfTyM tc (Just ty) = (tcFactsOf tc ty).itfFlat
+
+tcScalarOfTyM : IrTypeCache -> Maybe IrTy -> Bool
+tcScalarOfTyM _ Nothing = False
+tcScalarOfTyM tc (Just ty) = (tcFactsOf tc ty).itfScalar
+
+export tcCtorAllocates : IrTypeCache -> String -> String -> Maybe (List IrTy) -> Bool
+tcCtorAllocates tc family ctor tys =
+  let args = case tys of
+        Just ts => ts
+        Nothing => []
+  in if tcFlatOfTyM tc (Just (IrTyData family args)) then
+       False
+     else
+       case Family.irDeclOfIndex family tc.itcDeclIdx of
+         Nothing => False
+         Just d => irCtorAllocatesDecl d ctor
+
+export tcRecUpdUnboxed : IrTypeCache -> Maybe IrTy -> Bool
+tcRecUpdUnboxed tc resTy = tcFlatOfTyM tc resTy
+
+export tcElemLayoutOf : IrTypeCache -> Maybe IrTy -> Layout.IrElemLayout
+tcElemLayoutOf tc mty =
+  case mty of
+    Nothing => Layout.IrElemFallback Layout.IrFallbackMissing
+    Just ty => (tcFactsOf tc ty).itfLayout.irTyElemLayout
+
+export tcValueClassOf : IrTypeCache -> Maybe IrTy -> Layout.IrValueClass
+tcValueClassOf tc mty =
+  case mty of
+    Nothing => Layout.IrVMissing
+    Just ty => (tcFactsOf tc ty).itfLayout.irTyValueClass
+
+
+ctorHasFlatValueLayout : List IrTyDecl -> String -> Maybe (List IrTy) -> Bool
+ctorHasFlatValueLayout decls family tys =
+  let args = case tys of
+        Just ts => ts
+        Nothing => []
+  in flatValueLayout (Layout.irElemLayoutOfTy decls (Just (IrTyData family args)))
+
+ctorHasFlatValueLayoutIn : Family.IrDeclIndex -> String -> Maybe (List IrTy) -> Bool
+ctorHasFlatValueLayoutIn declIdx family tys =
+  let args = case tys of
+        Just ts => ts
+        Nothing => []
+  in flatValueLayout (Layout.irElemLayoutOfTyIn declIdx (Just (IrTyData family args)))
+
+irRecUpdUnboxed : List IrTyDecl -> Maybe IrTy -> Bool
+irRecUpdUnboxed decls resTy =
+  case resTy of
     Nothing => False
-    Just d => irCtorAllocatesDecl d ctor
+    Just ty => flatValueLayout (Layout.irElemLayoutOfTy decls (Just ty))
+
+export irRecUpdUnboxedIn : Family.IrDeclIndex -> Maybe IrTy -> Bool
+irRecUpdUnboxedIn declIdx resTy =
+  case resTy of
+    Nothing => False
+    Just ty => flatValueLayout (Layout.irElemLayoutOfTyIn declIdx (Just ty))
+
+export irCtorAllocatesTy : List IrTyDecl -> String -> String -> Maybe (List IrTy) -> Bool
+irCtorAllocatesTy decls family ctor tys =
+  if ctorHasFlatValueLayout decls family tys then
+    False
+  else
+    case Family.irDeclOf family decls of
+      Nothing => False
+      Just d => irCtorAllocatesDecl d ctor
+
+export irCtorAllocatesInTy : Family.IrDeclIndex -> String -> String -> Maybe (List IrTy) -> Bool
+irCtorAllocatesInTy declIdx family ctor tys =
+  if ctorHasFlatValueLayoutIn declIdx family tys then
+    False
+  else
+    case Family.irDeclOfIndex family declIdx of
+      Nothing => False
+      Just d => irCtorAllocatesDecl d ctor
+
+export irCtorAllocates : List IrTyDecl -> String -> String -> Bool
+irCtorAllocates decls family ctor = irCtorAllocatesTy decls family ctor Nothing
 
 -- | 索引版构造子分配判定：声明已按族名建表，逐节点校验不再扫声明表。
 export irCtorAllocatesIn : Family.IrDeclIndex -> String -> String -> Bool
-irCtorAllocatesIn declIdx family ctor =
-  case Family.irDeclOfIndex family declIdx of
-    Nothing => False
-    Just d => irCtorAllocatesDecl d ctor
+irCtorAllocatesIn declIdx family ctor = irCtorAllocatesInTy declIdx family ctor Nothing
 
 irCtorAllocatesDecl : IrTyDecl -> String -> Bool
 irCtorAllocatesDecl (IrRecordDecl@{ .. }) _ = True
@@ -185,8 +323,9 @@ irScopedRuntimeAllocSym sym = irStringAllocSym sym || irArrayAllocSym sym
 
 -- | 实际会在 native 运行时落到 GC 堆、但当前没有作用域放置协议的其他原语。
 --   这些点必须由分配规划写成显式 `GcFallback(IrGcRuntimePrimitive)`，不能静默分配。
---   清单与 `Target/Native` 的运行时实现逐项对应：浮点装箱、可变边界物化、字符串拆包
---   桥接、宿主结果包装和 direct handler 分配；借用读取的物化另有 `IrAllocClassBorrowMaterialize`。
+--   清单与 `Target/Native` 的运行时实现逐项对应：可变边界物化、字符串拆包
+--   桥接、宿主结果包装和 direct handler 分配；`Float` 是 raw binary64 机器字，不在此列。
+--   借用读取的物化另有 `IrAllocClassBorrowMaterialize`。
 export irRuntimePrimitiveAllocSym : IrRtSym -> Bool
 irRuntimePrimitiveAllocSym (RtC RtStrUnpack) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimMrefNewSt) = True
@@ -195,13 +334,6 @@ irRuntimePrimitiveAllocSym (RtC RtPrimMutRead) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimMutReadCopy) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimDynGetSt) = True
 irRuntimePrimitiveAllocSym (RtC RtCleanupPush) = True
-irRuntimePrimitiveAllocSym (RtC RtFloatFromInt) = True
-irRuntimePrimitiveAllocSym (RtC RtFloatAbs) = True
-irRuntimePrimitiveAllocSym (RtC RtFloatSqrt) = True
-irRuntimePrimitiveAllocSym (RtC RtAddFloat) = True
-irRuntimePrimitiveAllocSym (RtC RtSubFloat) = True
-irRuntimePrimitiveAllocSym (RtC RtMulFloat) = True
-irRuntimePrimitiveAllocSym (RtC RtDivFloat) = True
 irRuntimePrimitiveAllocSym (RtC RtIoFileMtime) = True
 irRuntimePrimitiveAllocSym (RtC RtIoFileSize) = True
 irRuntimePrimitiveAllocSym (RtC RtIoReadFile) = True
@@ -353,18 +485,12 @@ irLamAllocatesEnv bs body =
   not (isEmptyList (runtimeBindersOf bs)) && not (isEmptyList (freeVarsIn (insertBinderIds bs IntSet.empty) body))
 
 -- | 构造子字段运行时类型是否标量（不携带堆指针）。
-isScalarTy : List IrTyDecl -> IrTy -> Bool
-isScalarTy decls ty =
-  case Layout.irValueClassOfTy decls (Just ty) of
-    IrVInt => True
-    IrVBool => True
-    IrVFloat => True
-    IrVEnum => True
-    _ => False
+isScalarTy : IrTypeCache -> IrTy -> Bool
+isScalarTy tc ty = (tcFactsOf tc ty).itfScalar
 
-ctorFieldTys : List IrTyDecl -> String -> String -> List IrTy
-ctorFieldTys decls family ctor =
-  case Family.irDeclOf family decls of
+ctorFieldTys : IrTypeCache -> String -> String -> List IrTy
+ctorFieldTys tc family ctor =
+  case Family.irDeclOfIndex family tc.itcDeclIdx of
     Just (IrVariantDecl _ _ ctors) => lookupCtorTys ctor ctors
     Just (IrRecordDecl@{ tys = tys, .. }) => tys
     _ => []
@@ -391,53 +517,58 @@ allPromoteArgs pred (x :: rest) = pred x && allPromoteArgs pred rest
 -- | 提升复制只接受叶无指针不可变构造子：会分配对象的构造子，且每个运行时字段
 --   的运行时 kind 都是立即数标量 / 纯枚举（不认识 / 不透明 / 指针 / 句柄一律拒绝）。
 export irCtorPromoteEligible : List IrTyDecl -> String -> String -> Maybe (List IrTy) -> List Ir -> Bool
-irCtorPromoteEligible decls family ctor _tys args =
-  irCtorAllocates decls family ctor
+irCtorPromoteEligible decls family ctor tys args =
+  irCtorAllocatesTy decls family ctor tys
     && allPromoteArgs (\arg => promoteFieldKindOk (Kinds.irKindOfValue decls [] [] arg)) args
 
 -- | 索引版叶无指针构造子判据（校验器 / 消费方与规划器共用同一份规则）。
 export irCtorPromoteEligibleIn : Family.IrDeclIndex -> String -> String -> Maybe (List IrTy) -> List Ir -> Bool
-irCtorPromoteEligibleIn declIdx family ctor _tys args =
-  irCtorAllocatesIn declIdx family ctor
+irCtorPromoteEligibleIn declIdx family ctor tys args =
+  irCtorAllocatesInTy declIdx family ctor tys
     && allPromoteArgs (\arg => promoteFieldKindOk (Kinds.irKindOfValueIn declIdx [] [] arg)) args
 
-fieldTysForAlt : List IrTyDecl -> Maybe IrTy -> (String, String) -> List IrTy
-fieldTysForAlt decls scrutTy pair =
+export tcCtorPromoteEligible : IrTypeCache -> String -> String -> Maybe (List IrTy) -> List Ir -> Bool
+tcCtorPromoteEligible tc family ctor tys args =
+  tcCtorAllocates tc family ctor tys
+    && allPromoteArgs (\arg => promoteFieldKindOk (Kinds.irKindOfValueIn tc.itcDeclIdx [] [] arg)) args
+
+fieldTysForAlt : IrTypeCache -> Maybe IrTy -> (String, String) -> List IrTy
+fieldTysForAlt tc scrutTy pair =
   let
     family = firstOf pair
     ctor = secondOf pair
-    raw = ctorFieldTys decls family ctor
+    raw = ctorFieldTys tc family ctor
   in case scrutTy of
        Just (IrTyData _ args) => substFieldTys args raw
        _ => raw
 
 -- 把 taint 加入分支 binder：只把可能携带指针的字段 binder 标脏，标量字段不传播。
-taintAltBinders : List IrTyDecl -> Maybe IrTy -> IntSet.IntSet -> IrAlt -> IntSet.IntSet
-taintAltBinders decls scrutTy tainted alt =
+taintAltBinders : IrTypeCache -> Maybe IrTy -> IntSet.IntSet -> IrAlt -> IntSet.IntSet
+taintAltBinders tc scrutTy tainted alt =
   case alt.irAltCtor of
     Nothing => insertBinderIds (runtimeBindersOf alt.irAltBinders) tainted
     Just pair =>
       let
-        tys = fieldTysForAlt decls scrutTy pair
-      in taintBindersByTys decls tys tainted (runtimeBindersOf alt.irAltBinders)
+        tys = fieldTysForAlt tc scrutTy pair
+      in taintBindersByTys tc tys tainted (runtimeBindersOf alt.irAltBinders)
 
-taintBindersByTys : List IrTyDecl -> List IrTy -> IntSet.IntSet -> List IrBinder -> IntSet.IntSet
+taintBindersByTys : IrTypeCache -> List IrTy -> IntSet.IntSet -> List IrBinder -> IntSet.IntSet
 taintBindersByTys _ _ tainted [] = tainted
-taintBindersByTys decls tys tainted (b :: rest) =
+taintBindersByTys tc tys tainted (b :: rest) =
   case tys of
     [] => insertBinderIds rest (IntSet.insert b.irBinderId tainted)
     t :: ts =>
-      if isScalarTy decls t then
-        taintBindersByTys decls ts tainted rest
+      if isScalarTy tc t then
+        taintBindersByTys tc ts tainted rest
       else
-        taintBindersByTys decls ts (IntSet.insert b.irBinderId tainted) rest
+        taintBindersByTys tc ts (IntSet.insert b.irBinderId tainted) rest
 
 -- ---------------------------------------------------------------
 -- 污点检查：跟踪被跟踪指针 / 目的地分配结果的使用是否逃出作用域
 -- ---------------------------------------------------------------
 -- 返回 (所有使用安全, 表达式结果是否仍携带被跟踪值或目的地新构值)。
-checkExpr : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Ir -> (Bool, Bool)
-checkExpr decls tbl fuel destSet visited tainted lamArities ir =
+checkExpr : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Ir -> (Bool, Bool)
+checkExpr tc tbl fuel destSet visited tainted lamArities ir =
   if fuel <= 0 then
     (False, False)
   else
@@ -449,29 +580,29 @@ checkExpr decls tbl fuel destSet visited tainted lamArities ir =
       IrStr _ => (True, False)
       IrBool _ => (True, False)
       IrFloatLit _ => (True, False)
-      IrCast _ _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
-      IrAllocPlaced _ inner => checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
+      IrCast _ _ inner => checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities inner
+      IrAllocPlaced _ inner => checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities inner
       IrCtor@{ args, .. } =>
-        let p = checkList decls tbl (fuel - 1) destSet visited tainted lamArities args
+        let p = checkList tc tbl (fuel - 1) destSet visited tainted lamArities args
         in (firstOf p, secondOf p)
       IrProj@{ base, resTy, .. } =>
-        let p = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities base
-        in (firstOf p, if secondOf p then not (projScalar decls resTy) else False)
+        let p = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities base
+        in (firstOf p, if secondOf p then not (projScalar tc resTy) else False)
       IrRecUpd@{ base, fields, .. } =>
         let
-          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities base
-          pf = checkFields decls tbl (fuel - 1) destSet visited tainted lamArities fields
+          pb = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities base
+          pf = checkFields tc tbl (fuel - 1) destSet visited tainted lamArities fields
         in (firstOf pb && not (secondOf pb) && firstOf pf && not (secondOf pf), False)
       IrRtApp (RtC RtIrAt) [_file, _line, _col, inner] =>
-        checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities inner
+        checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities inner
       IrRtApp sym args =>
-        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
+        let p = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities args
         in if irStringSafeSym sym then
              (firstOf p, False)
            else if irArrayAllocSym sym then
              (firstOf p, anyTrue (secondOf p))
            else if irArrayReadSym sym then
-             if arrayReadResultScalar decls ir sym then
+             if arrayReadResultScalar tc ir sym then
                (firstOf p, False)
              else
                (firstOf p, anyTrue (secondOf p))
@@ -481,14 +612,14 @@ checkExpr decls tbl fuel destSet visited tainted lamArities ir =
              (firstOf p && allNotTrue (secondOf p), False)
       IrLet bs scrut body =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
+          ps = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities scrut
           rbs = runtimeBindersOf bs
           tainted2 =
             if secondOf ps then
               insertBinderIds rbs tainted
             else
               tainted
-          pb = checkExpr decls tbl (fuel - 1) destSet visited tainted2 lamArities body
+          pb = checkExpr tc tbl (fuel - 1) destSet visited tainted2 lamArities body
         in (firstOf ps && firstOf pb, secondOf pb)
       IrLam bs _ body =>
         if usesTainted (fuel - 1) tainted body then
@@ -497,37 +628,37 @@ checkExpr decls tbl fuel destSet visited tainted lamArities ir =
           (True, False)
       IrIf c t e =>
         let
-          pc = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities c
-          pt = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities t
-          pe = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities e
+          pc = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities c
+          pt = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities t
+          pe = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities e
         in (firstOf pc && not (secondOf pc) && firstOf pt && firstOf pe, secondOf pt || secondOf pe)
       IrCase@{ scrutTy = st, scrut, alts, .. } =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
-          pa = checkAlts decls tbl (fuel - 1) destSet visited tainted lamArities st (secondOf ps) alts
+          ps = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities scrut
+          pa = checkAlts tc tbl (fuel - 1) destSet visited tainted lamArities st (secondOf ps) alts
         in (firstOf ps && firstOf pa, secondOf pa)
       IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. } =>
         let
-          ps = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities scrut
-          pz = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities z
-          psu = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities s
-          pca = checkAltM decls tbl (fuel - 1) destSet visited tainted lamArities c
+          ps = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities scrut
+          pz = checkAltM tc tbl (fuel - 1) destSet visited tainted lamArities z
+          psu = checkAltM tc tbl (fuel - 1) destSet visited tainted lamArities s
+          pca = checkAltM tc tbl (fuel - 1) destSet visited tainted lamArities c
         in (firstOf ps && not (secondOf ps) && firstOf pz && firstOf psu && firstOf pca, secondOf pz || secondOf psu || secondOf pca)
       IrConcatMany parts =>
-        let p = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities parts
+        let p = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities parts
         in (firstOf p, False)
-      IrApp _ _ _ => checkApp decls tbl fuel destSet visited tainted lamArities ir
+      IrApp _ _ _ => checkApp tc tbl fuel destSet visited tainted lamArities ir
 
-projScalar : List IrTyDecl -> Maybe IrTy -> Bool
-projScalar decls (Just ty) = isScalarTy decls ty
+projScalar : IrTypeCache -> Maybe IrTy -> Bool
+projScalar tc (Just ty) = isScalarTy tc ty
 projScalar _ Nothing = False
 
 -- | 数组读取结果是标量时，提取元素不会把 region 指针带到结果里。
-arrayReadResultScalar : List IrTyDecl -> Ir -> IrRtSym -> Bool
+arrayReadResultScalar : IrTypeCache -> Ir -> IrRtSym -> Bool
 arrayReadResultScalar _ _ (RtC RtArrayLength) = True
-arrayReadResultScalar decls ir _ =
+arrayReadResultScalar tc ir _ =
   case irResultTyOf ir of
-    Just ty => isScalarTy decls ty
+    Just ty => isScalarTy tc ty
     Nothing => False
 
 -- | 运行时符号的结果是标量（Int / Unit / Bool / Float）：只消费实参，不会把
@@ -546,8 +677,8 @@ lookupLamArity _ [] = Nothing
 lookupLamArity id ((k, arity) :: rest) =
   if id == k then Just arity else lookupLamArity id rest
 
-checkApp : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Ir -> (Bool, Bool)
-checkApp decls tbl fuel destSet visited tainted lamArities ir =
+checkApp : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Ir -> (Bool, Bool)
+checkApp tc tbl fuel destSet visited tainted lamArities ir =
   let
     p = flattenAppQ ir
     head = firstOf p
@@ -557,12 +688,12 @@ checkApp decls tbl fuel destSet visited tainted lamArities ir =
         IrGlobal name => NameSet.member name destSet
         _ => False
   in if isEmptyArgs args then
-       checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head
+       checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities head
      else
        case head of
          IrGlobal name =>
            let
-             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
+             pa = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities args
              taints = secondOf pa
            in if anyTrue taints then
                 (False, False)
@@ -572,7 +703,7 @@ checkApp decls tbl fuel destSet visited tainted lamArities ir =
                   Just _ => (firstOf pa, destTaint)
          IrVar b =>
            let
-             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
+             pa = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities args
              exact =
                case lookupLamArity b.irBinderId lamArities of
                  Just arity => arity > 0 && length args == arity
@@ -580,12 +711,12 @@ checkApp decls tbl fuel destSet visited tainted lamArities ir =
            in if exact then
                 (firstOf pa && allNotTrue (secondOf pa), destTaint)
               else
-                let ph = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head in
+                let ph = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities head in
                 (firstOf ph && not (secondOf ph) && firstOf pa && allNotTrue (secondOf pa), destTaint)
          _ =>
            let
-             ph = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities head
-             pa = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities args
+             ph = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities head
+             pa = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities args
            in case head of
                 IrRt sym =>
                   if irStringSafeSym sym && length args == irStringSafeArity sym then
@@ -593,7 +724,7 @@ checkApp decls tbl fuel destSet visited tainted lamArities ir =
                   else if irArrayAllocSym sym && length args == irArrayAllocArity sym then
                     (firstOf pa, anyTrue (secondOf pa))
                   else if irArrayReadSym sym && length args == irArraySafeArity sym then
-                    if arrayReadResultScalar decls ir sym then
+                    if arrayReadResultScalar tc ir sym then
                       (firstOf pa, False)
                     else
                       (firstOf pa, anyTrue (secondOf pa))
@@ -617,8 +748,8 @@ flattenAppTyped (IrApp ty f a) =
   let p = flattenAppTyped f in (append (firstOf p) [(ty, a)], secondOf p)
 flattenAppTyped x = ([], x)
 
-paramSafe : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> String -> Int -> Bool
-paramSafe decls tbl fuel destSet visited name idx =
+paramSafe : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> String -> Int -> Bool
+paramSafe tc tbl fuel destSet visited name idx =
   if fuel <= 0 then
     False
   else
@@ -634,7 +765,7 @@ paramSafe decls tbl fuel destSet visited name idx =
              case nthBinder rbs idx of
                Nothing => False
                Just b =>
-                 let p = checkExpr decls tbl (fuel - 1) destSet (NameSet.insert key visited) (IntSet.insert b.irBinderId IntSet.empty) [] (irDefBodyParts d).defExpr in
+                 let p = checkExpr tc tbl (fuel - 1) destSet (NameSet.insert key visited) (IntSet.insert b.irBinderId IntSet.empty) [] (irDefBodyParts d).defExpr in
                  firstOf p && not (secondOf p)
 
 nthBinder : List IrBinder -> Int -> Maybe IrBinder
@@ -650,9 +781,9 @@ usesTainted fuel tainted ir =
       IrVar b => IntSet.member b.irBinderId tainted
       _ => anyTrue (map (usesTainted (fuel - 1) tainted) (irChildren ir))
 
-checkArgs : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List Ir -> (Bool, List Bool)
+checkArgs : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List Ir -> (Bool, List Bool)
 checkArgs _ _ fuel _ _ _ _ [] = (True, [])
-checkArgs decls tbl fuel destSet visited tainted lamArities xs =
+checkArgs tc tbl fuel destSet visited tainted lamArities xs =
   if fuel <= 0 then
     (False, [])
   else
@@ -660,35 +791,35 @@ checkArgs decls tbl fuel destSet visited tainted lamArities xs =
       [] => (True, [])
       x :: rest =>
         let
-          p = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities x
-          pr = checkArgs decls tbl (fuel - 1) destSet visited tainted lamArities rest
+          p = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities x
+          pr = checkArgs tc tbl (fuel - 1) destSet visited tainted lamArities rest
         in (firstOf p && firstOf pr, secondOf p :: secondOf pr)
 
-checkList : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List Ir -> (Bool, Bool)
-checkList decls tbl fuel destSet visited tainted lamArities xs =
-  let p = checkArgs decls tbl fuel destSet visited tainted lamArities xs in
+checkList : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List Ir -> (Bool, Bool)
+checkList tc tbl fuel destSet visited tainted lamArities xs =
+  let p = checkArgs tc tbl fuel destSet visited tainted lamArities xs in
   (firstOf p, anyTrue (secondOf p))
 
-checkFields : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List (String, Ir) -> (Bool, Bool)
+checkFields : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> List (String, Ir) -> (Bool, Bool)
 checkFields _ _ _ _ _ _ _ [] = (True, False)
-checkFields decls tbl fuel destSet visited tainted lamArities (p :: rest) =
-  let a = checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities (secondOf p) in
-  let b = checkFields decls tbl (fuel - 1) destSet visited tainted lamArities rest in
+checkFields tc tbl fuel destSet visited tainted lamArities (p :: rest) =
+  let a = checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities (secondOf p) in
+  let b = checkFields tc tbl (fuel - 1) destSet visited tainted lamArities rest in
   (firstOf a && firstOf b, secondOf a || secondOf b)
 
-checkAlts : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
+checkAlts : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Maybe IrTy -> Bool -> List IrAlt -> (Bool, Bool)
 checkAlts _ _ _ _ _ _ _ _ _ [] = (True, False)
-checkAlts decls tbl fuel destSet visited tainted lamArities scrutTy scrutTainted (alt :: rest) =
+checkAlts tc tbl fuel destSet visited tainted lamArities scrutTy scrutTainted (alt :: rest) =
   let
-    tainted2 = if scrutTainted then taintAltBinders decls scrutTy tainted alt else tainted
-    pa = checkExpr decls tbl (fuel - 1) destSet visited tainted2 lamArities alt.irAltBody
-    pr = checkAlts decls tbl (fuel - 1) destSet visited tainted lamArities scrutTy scrutTainted rest
+    tainted2 = if scrutTainted then taintAltBinders tc scrutTy tainted alt else tainted
+    pa = checkExpr tc tbl (fuel - 1) destSet visited tainted2 lamArities alt.irAltBody
+    pr = checkAlts tc tbl (fuel - 1) destSet visited tainted lamArities scrutTy scrutTainted rest
   in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
 
-checkAltM : List IrTyDecl -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Maybe IrAlt -> (Bool, Bool)
+checkAltM : IrTypeCache -> NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> NameSet.NameSet -> IntSet.IntSet -> List (Int, Int) -> Maybe IrAlt -> (Bool, Bool)
 checkAltM _ _ _ _ _ _ _ Nothing = (True, False)
-checkAltM decls tbl fuel destSet visited tainted lamArities (Just alt) =
-  checkExpr decls tbl (fuel - 1) destSet visited tainted lamArities alt.irAltBody
+checkAltM tc tbl fuel destSet visited tainted lamArities (Just alt) =
+  checkExpr tc tbl (fuel - 1) destSet visited tainted lamArities alt.irAltBody
 
 -- ---------------------------------------------------------------
 -- 模块内函数级目的地摘要
@@ -784,7 +915,7 @@ altMHasDirectAlloc decls (Just alt) = resultHasDirectAlloc decls alt.irAltBody
 resultHasDirectAlloc : List IrTyDecl -> Ir -> Bool
 resultHasDirectAlloc decls ir =
   case ir of
-    IrCtor@{ family, ctor, .. } => irCtorAllocates decls family ctor
+    IrCtor@{ family, ctor, tys, .. } => irCtorAllocatesTy decls family ctor tys
     IrCast _ _ inner => resultHasDirectAlloc decls inner
     IrLet _ _ body => resultHasDirectAlloc decls body
     IrIf _ t e => resultHasDirectAlloc decls t || resultHasDirectAlloc decls e
@@ -792,6 +923,28 @@ resultHasDirectAlloc decls ir =
     IrNatCase@{ zero = z, succ = s, catch = c, .. } =>
       altMHasDirectAlloc decls z || altMHasDirectAlloc decls s || altMHasDirectAlloc decls c
     IrAllocPlaced _ inner => resultHasDirectAlloc decls inner
+    _ => False
+
+tcAnyAltHasDirectAlloc : IrTypeCache -> List IrAlt -> Bool
+tcAnyAltHasDirectAlloc _ [] = False
+tcAnyAltHasDirectAlloc tc (alt :: rest) =
+  tcResultHasDirectAlloc tc alt.irAltBody || tcAnyAltHasDirectAlloc tc rest
+
+tcAltMHasDirectAlloc : IrTypeCache -> Maybe IrAlt -> Bool
+tcAltMHasDirectAlloc _ Nothing = False
+tcAltMHasDirectAlloc tc (Just alt) = tcResultHasDirectAlloc tc alt.irAltBody
+
+tcResultHasDirectAlloc : IrTypeCache -> Ir -> Bool
+tcResultHasDirectAlloc tc ir =
+  case ir of
+    IrCtor@{ family, ctor, tys, .. } => tcCtorAllocates tc family ctor tys
+    IrCast _ _ inner => tcResultHasDirectAlloc tc inner
+    IrLet _ _ body => tcResultHasDirectAlloc tc body
+    IrIf _ t e => tcResultHasDirectAlloc tc t || tcResultHasDirectAlloc tc e
+    IrCase@{ alts, .. } => tcAnyAltHasDirectAlloc tc alts
+    IrNatCase@{ zero = z, succ = s, catch = c, .. } =>
+      tcAltMHasDirectAlloc tc z || tcAltMHasDirectAlloc tc s || tcAltMHasDirectAlloc tc c
+    IrAllocPlaced _ inner => tcResultHasDirectAlloc tc inner
     _ => False
 
 recGroupNames : NameSet.NameSet -> List String -> List String
@@ -870,8 +1023,8 @@ ownAllocClassBits : List IrTyDecl -> Ir -> Int
 ownAllocClassBits decls ir =
   case ir of
     IrAllocPlaced (IrAllocPromoteCopy _) _ => 64
-    IrCtor@{ family, ctor, .. } => if irCtorAllocates decls family ctor then 1 else 0
-    IrRecUpd@{ .. } => 1
+    IrCtor@{ family, ctor, tys, .. } => if irCtorAllocatesTy decls family ctor tys then 1 else 0
+    IrRecUpd@{ resTy, .. } => if irRecUpdUnboxed decls resTy then 0 else 1
     IrLam bs _ body => if irLamAllocatesEnv bs body then 2 else 0
     IrConcatMany _ => 4
     IrRtApp (RtM RtIrStMrefNew) _ => 16
@@ -962,6 +1115,16 @@ captureRegionsOfDef d =
     tbl = runtimeParamRegionBinders (runtimeBindersOf parts.defParams) parts.defRegionSig.drsParamRegions 0
   in sortDedupRegionRefs (captureRegionsFuel tbl (64 + 8 * irSize parts.defExpr) parts.defExpr)
 
+summaryBinderTy : IrBinder -> Maybe IrTy
+summaryBinderTy b = b.irBinderTy
+
+functionValueLayoutSummary : List IrTyDecl -> IrDef -> String
+functionValueLayoutSummary decls d =
+  let
+    params = map (\b => Layout.irTyLayoutSummaryOf decls (summaryBinderTy b)) (runtimeBindersOf (irDefParams d))
+    result = Layout.irTyLayoutSummaryOf decls (irDefBodyParts d).defResultTy
+  in join ";" params ++ "=>" ++ result
+
 allocFunctionSummaryOf : List IrTyDecl -> NameSet.NameSet -> IrDef -> IrAllocFunctionSummary
 allocFunctionSummaryOf decls recs d =
   let
@@ -975,7 +1138,7 @@ allocFunctionSummaryOf decls recs d =
     result = if constructed then IrAllocResultConstructed else IrAllocResultNotConstructed
     constraint = if constructed then IrAllocRegionCallerActive else IrAllocRegionNone
     sharing = if constructed then paramSharingOf params expr else ([] : List Int)
-  in IrAllocFunctionSummary name arity sig.drsArity result sharing constraint sig.drsResultRegion sig.drsParamRegions sig.drsOutlives (captureRegionsOfDef d) (allocClassesOf decls expr)
+  in IrAllocFunctionSummary name arity sig.drsArity result sharing constraint sig.drsResultRegion sig.drsParamRegions sig.drsOutlives (captureRegionsOfDef d) (allocClassesOf decls expr) (functionValueLayoutSummary decls d)
 
 funcSummaryName : IrAllocFunctionSummary -> String
 funcSummaryName s = s.iafsName
@@ -1017,6 +1180,7 @@ summaryMatchesDef decls recs d s =
     && s.iafsParamRegions == sig.drsParamRegions
     && s.iafsOutlives == sig.drsOutlives
     && s.iafsCaptureRegions == captureRegionsOfDef d
+    && s.iafsValueLayout == functionValueLayoutSummary decls d
 
 data SummaryStatus : Type where
   SummaryOwn : SummaryStatus
@@ -1034,8 +1198,8 @@ summaryStatusOfDef decls recs summaryTbl required d =
       Nothing => SummaryMissing
       Just s => if summaryMatchesDef decls recs d s then SummaryOk else SummaryMismatch
 
-scopesSafeGo : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Int -> Ir -> Bool
-scopesSafeGo decls tbl destSet fuel ir =
+scopesSafeGo : IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Int -> Ir -> Bool
+scopesSafeGo tc tbl destSet fuel ir =
   if fuel <= 0 then
     False
   else
@@ -1045,16 +1209,16 @@ scopesSafeGo decls tbl destSet fuel ir =
           hasDestCall = irMentionsAnyDefMap destSet body
           p =
             if hasDestCall then
-              checkExpr decls tbl (fuel - 1) destSet NameSet.empty IntSet.empty [] body
+              checkExpr tc tbl (fuel - 1) destSet NameSet.empty IntSet.empty [] body
             else
               (True, False)
-        in firstOf p && not (secondOf p) && scopesSafeGo decls tbl destSet (fuel - 1) body
-      IrLam _ _ body => scopesSafeGo decls tbl destSet (fuel - 1) body
-      _ => allTrue (map (scopesSafeGo decls tbl destSet (fuel - 1)) (irChildren ir))
+        in firstOf p && not (secondOf p) && scopesSafeGo tc tbl destSet (fuel - 1) body
+      IrLam _ _ body => scopesSafeGo tc tbl destSet (fuel - 1) body
+      _ => allTrue (map (scopesSafeGo tc tbl destSet (fuel - 1)) (irChildren ir))
 
-defScopesSafe : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Ir -> Bool
-defScopesSafe decls tbl destSet body =
-  scopesSafeGo decls tbl destSet (64 + 8 * irSize body) body
+defScopesSafe : IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Ir -> Bool
+defScopesSafe tc tbl destSet body =
+  scopesSafeGo tc tbl destSet (64 + 8 * irSize body) body
 
 callerIsUnsafe : NameIndex.NameIndex Bool -> String -> Bool
 callerIsUnsafe unsafe name =
@@ -1090,26 +1254,26 @@ candidateShapeOk refs name =
     Nothing => False
     Just rs => not (isEmptyList rs) && allShapeRefsOk rs
 
-checkCallerRef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> DestRef -> NameIndex.NameIndex Bool -> NameIndex.NameIndex Bool
-checkCallerRef decls tbl destSet r acc =
+checkCallerRef : IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> DestRef -> NameIndex.NameIndex Bool -> NameIndex.NameIndex Bool
+checkCallerRef tc tbl destSet r acc =
   if r.drInScope && r.drSaturated && not r.drInLam && not (NameIndex.member r.drCaller acc) then
     case NameIndex.lookup r.drCaller tbl of
       Just d =>
-        let bad = not (defScopesSafe decls tbl destSet (irDefBodyParts d).defExpr) in
+        let bad = not (defScopesSafe tc tbl destSet (irDefBodyParts d).defExpr) in
         NameIndex.insert r.drCaller bad acc
       Nothing => NameIndex.insert r.drCaller True acc
   else
     acc
 
-collectCallerSafety : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex (List DestRef) -> List String -> NameIndex.NameIndex Bool -> NameIndex.NameIndex Bool
-collectCallerSafety decls tbl destSet refs [] checked = checked
-collectCallerSafety decls tbl destSet refs (name :: rest) checked =
+collectCallerSafety : IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex (List DestRef) -> List String -> NameIndex.NameIndex Bool -> NameIndex.NameIndex Bool
+collectCallerSafety tc tbl destSet refs [] checked = checked
+collectCallerSafety tc tbl destSet refs (name :: rest) checked =
   case NameIndex.lookup name refs of
-    Nothing => collectCallerSafety decls tbl destSet refs rest checked
+    Nothing => collectCallerSafety tc tbl destSet refs rest checked
     Just rs =>
       let
-        checked2 = foldl (\acc, r => checkCallerRef decls tbl destSet r acc) checked rs
-      in collectCallerSafety decls tbl destSet refs rest checked2
+        checked2 = foldl (\acc, r => checkCallerRef tc tbl destSet r acc) checked rs
+      in collectCallerSafety tc tbl destSet refs rest checked2
 
 statusOfTbl : NameIndex.NameIndex SummaryStatus -> String -> SummaryStatus
 statusOfTbl tbl name =
@@ -1117,8 +1281,8 @@ statusOfTbl tbl name =
     Just status => status
     Nothing => SummaryOwn
 
-computeDestDefs : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> List IrDef -> List String
-computeDestDefs decls summaryTbl tbl recs statusTbl defs =
+computeDestDefs : List IrTyDecl -> IrTypeCache -> NameIndex.NameIndex IrAllocFunctionSummary -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> List IrDef -> List String
+computeDestDefs decls tc summaryTbl tbl recs statusTbl defs =
   let
     direct =
       filter
@@ -1137,14 +1301,14 @@ computeDestDefs decls summaryTbl tbl recs statusTbl defs =
                 SummaryMismatch => False
           in length (runtimeBindersOf (irDefParams d)) > 0
             && not (NameSet.member name recs)
-            && resultHasDirectAlloc decls (irDefBodyParts d).defExpr
+            && tcResultHasDirectAlloc tc (irDefBodyParts d).defExpr
             && summaryAllowed)
         defs
     names = map irDefName direct
     refs = buildDestRefs defs tbl (NameSet.fromFoldable names)
     shapeNames = filter (\name => candidateShapeOk refs name) names
     cand = NameSet.fromFoldable shapeNames
-    unsafe = collectCallerSafety decls tbl cand refs shapeNames NameIndex.empty
+    unsafe = collectCallerSafety tc tbl cand refs shapeNames NameIndex.empty
   in filter (\name => candidateRefsOk refs unsafe name) shapeNames
 
 -- ---------------------------------------------------------------
@@ -1166,14 +1330,141 @@ closureBinderArities rbs maybeArity =
         [b] => [(b.irBinderId, arity)]
         _ => []
 
+collectBinderTy : IrBinder -> List IrTy -> List IrTy
+collectBinderTy b acc = collectTyM b.irBinderTy acc
+
+collectTyM : Maybe IrTy -> List IrTy -> List IrTy
+collectTyM Nothing acc = acc
+collectTyM (Just ty) acc = ty :: acc
+
+collectBinderTys : List IrBinder -> List IrTy -> List IrTy
+collectBinderTys [] acc = acc
+collectBinderTys (b :: rest) acc = collectBinderTys rest (collectBinderTy b acc)
+
+collectIrTysList : List Ir -> List IrTy -> List IrTy
+collectIrTysList [] acc = acc
+collectIrTysList (ir :: rest) acc = collectIrTysList rest (collectIrTys ir acc)
+
+collectFieldTys : List (String, Ir) -> List IrTy -> List IrTy
+collectFieldTys [] acc = acc
+collectFieldTys (p :: rest) acc = collectFieldTys rest (collectIrTys (secondOf p) acc)
+
+collectAltTys : IrAlt -> List IrTy -> List IrTy
+collectAltTys alt acc = collectIrTys alt.irAltBody (collectBinderTys alt.irAltBinders acc)
+
+collectAltTysM : Maybe IrAlt -> List IrTy -> List IrTy
+collectAltTysM Nothing acc = acc
+collectAltTysM (Just alt) acc = collectAltTys alt acc
+
+collectAltsTys : List IrAlt -> List IrTy -> List IrTy
+collectAltsTys [] acc = acc
+collectAltsTys (alt :: rest) acc = collectAltsTys rest (collectAltTys alt acc)
+
+collectIrTys : Ir -> List IrTy -> List IrTy
+collectIrTys ir acc =
+  case ir of
+    IrVar b => collectBinderTy b acc
+    IrGlobal _ => acc
+    IrCtor@{ family, tys, args, .. } =>
+      let args0 = case tys of
+            Just ts => ts
+            Nothing => []
+          acc1 = IrTyData family args0 :: acc
+      in collectIrTysList args acc1
+    IrAllocPlaced _ inner => collectIrTys inner acc
+    IrProj@{ base, resTy, .. } => collectIrTys base (collectTyM resTy acc)
+    IrRecUpd@{ base, fields, resTy, .. } =>
+      collectFieldTys fields (collectIrTys base (collectTyM resTy acc))
+    IrRt _ => acc
+    IrRtApp _ args => collectIrTysList args acc
+    IrCast from to inner =>
+      collectIrTys inner (collectTyM to (collectTyM from acc))
+    IrInt _ => acc
+    IrStr _ => acc
+    IrBool _ => acc
+    IrFloatLit _ => acc
+    IrLet bs rhs body =>
+      collectIrTys body (collectIrTys rhs (collectBinderTys bs acc))
+    IrLam bs spec body =>
+      collectIrTys body (collectTyM spec.irLamResultTy (collectBinderTys bs acc))
+    IrApp ty f a =>
+      let acc0 = case ty of
+            Just p => firstOf p :: secondOf p :: acc
+            Nothing => acc
+      in collectIrTys a (collectIrTys f acc0)
+    IrIf c t e => collectIrTys e (collectIrTys t (collectIrTys c acc))
+    IrCase@{ scrutTy, resTy, scrut, alts } =>
+      collectAltsTys alts (collectIrTys scrut (collectTyM resTy (collectTyM scrutTy acc)))
+    IrNatCase@{ scrut, zero, succ, catch, .. } =>
+      collectAltTysM catch (collectAltTysM succ (collectAltTysM zero (collectIrTys scrut acc)))
+    IrConcatMany parts => collectIrTysList parts acc
+
+collectDefTys : IrDef -> List IrTy -> List IrTy
+collectDefTys d acc =
+  let body = irDefBodyParts d
+  in collectIrTys body.defExpr (collectTyM body.defResultTy (collectBinderTys body.defParams (collectTyM (irDefTy d) acc)))
+
+export irTypeCacheOfDefs : List IrTyDecl -> List IrDef -> IrTypeCache
+irTypeCacheOfDefs decls defs =
+  let
+    declIdx = Family.irDeclIndexOf decls
+    allTys = foldl (\acc, d => collectDefTys d acc) ([] : List IrTy) defs
+    uniq = foldl (\m, ty => NameIndex.insertIfAbsent (tcKeyTyTy ty) ty m) NameIndex.empty allTys
+    facts =
+      NameIndex.foldl
+        (\acc, key, ty => NameIndex.insert key (typeFactsOfIn declIdx ty) acc)
+        NameIndex.empty
+        uniq
+  in IrTypeCache declIdx facts
+
+export irTypeCacheOfDecls : List IrTyDecl -> IrTypeCache
+irTypeCacheOfDecls decls = IrTypeCache (Family.irDeclIndexOf decls) NameIndex.empty
+
+export irTypeCacheDeclIdx : IrTypeCache -> Family.IrDeclIndex
+irTypeCacheDeclIdx tc = tc.itcDeclIdx
+
 record PlanCtx where
   pcDecls : List IrTyDecl
+  pcTypes : IrTypeCache
   pcTbl : NameIndex.NameIndex IrDef
   pcDestDefs : NameSet.NameSet
   pcScope : Maybe Int
   pcAllow : Bool
   pcDest : Bool
   pcFbOverride : Maybe IrAllocFallbackReason
+
+allowSensitiveAlt : IrTypeCache -> Int -> IrAlt -> Bool
+allowSensitiveAlt tc fuel alt = allowSensitive tc (fuel - 1) alt.irAltBody
+
+allowSensitiveAltM : IrTypeCache -> Int -> Maybe IrAlt -> Bool
+allowSensitiveAltM _ _ Nothing = False
+allowSensitiveAltM tc fuel (Just alt) = allowSensitiveAlt tc fuel alt
+
+allowSensitiveAlts : IrTypeCache -> Int -> List IrAlt -> Bool
+allowSensitiveAlts _ _ [] = False
+allowSensitiveAlts tc fuel (alt :: rest) = allowSensitiveAlt tc fuel alt || allowSensitiveAlts tc fuel rest
+
+allowSensitive : IrTypeCache -> Int -> Ir -> Bool
+allowSensitive tc fuel ir =
+  if fuel <= 0 then
+    True
+  else
+    case ir of
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrCtor@{ family, ctor, tys, .. } => tcCtorAllocates tc family ctor tys
+      IrRecUpd@{ resTy, .. } => not (tcRecUpdUnboxed tc resTy)
+      IrLam bs _ body => irLamAllocatesEnv bs body
+      IrCast _ _ inner => allowSensitive tc (fuel - 1) inner
+      IrProj@{ base, resTy, .. } =>
+        if projScalar tc resTy then False else allowSensitive tc (fuel - 1) base
+      IrAllocPlaced _ _ => False
+      _ => True
 
 planExpr : Int -> PlanCtx -> Ir -> Ir
 planExpr fuel ctx ir =
@@ -1199,26 +1490,33 @@ planExpr fuel ctx ir =
         planCtor (fuel - 1) ctx family ctor tys args
       IrProj@{ base, family, field, resTy } =>
         let
-          scalar = projScalar ctx.pcDecls resTy
+          scalar = projScalar ctx.pcTypes resTy
           allowBase = ctx.pcAllow || scalar
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope allowBase ctx.pcDest ctx.pcFbOverride
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope allowBase ctx.pcDest ctx.pcFbOverride
           base2 = planExpr (fuel - 1) ctx2 base
         in IrProj@{ base = base2, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>
-        let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
-          base2 = planExpr (fuel - 1) ctx2 base
-          fields2 = map (\p => (firstOf p, planExpr (fuel - 1) ctx2 (secondOf p))) fields
-          upd = IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy }
-        in case allocPlaceMaybe ctx of
-             Just placeP => IrAllocPlaced (firstOf placeP) upd
-             Nothing => upd
+        if tcRecUpdUnboxed ctx.pcTypes resTy then
+          let
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+            base2 = planExpr (fuel - 1) ctx2 base
+            fields2 = map (\p => (firstOf p, planExpr (fuel - 1) ctx2 (secondOf p))) fields
+          in IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy }
+        else
+          let
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+            base2 = planExpr (fuel - 1) ctx2 base
+            fields2 = map (\p => (firstOf p, planExpr (fuel - 1) ctx2 (secondOf p))) fields
+            upd = IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy }
+          in case allocPlaceMaybe ctx of
+               Just placeP => IrAllocPlaced (firstOf placeP) upd
+               Nothing => upd
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
         in case (ctx.pcScope, body) of
              (Just outerSid, IrCtor@{ family, ctor, tys, args }) =>
-               if irCtorPromoteEligible ctx.pcDecls family ctor tys args then
+               if tcCtorPromoteEligible ctx.pcTypes family ctor tys args then
                  let
                    args2 = map (planExpr (fuel - 1) ctx2) args
                    place = IrAllocPromoteCopy outerSid
@@ -1236,11 +1534,11 @@ planExpr fuel ctx ir =
         else if irStringReadSym sym || irArrayReadSym sym then
           let
             argAllow = hasScope ctx.pcScope || ctx.pcDest
-            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
           in IrRtApp sym (map (planExpr (fuel - 1) ctx2) args)
         else
           let
-            ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+            ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
           in IrRtApp sym (map (planExpr (fuel - 1) ctx2) args)
       IrCast from to inner => IrCast from to (planExpr (fuel - 1) ctx inner)
       IrLet bs scrut body =>
@@ -1248,19 +1546,20 @@ planExpr fuel ctx ir =
           rbs = runtimeBindersOf bs
           lamArities = closureBinderArities rbs (scrutLamArity scrut)
           regionCtx = hasScope ctx.pcScope || ctx.pcDest
+          needScan = regionCtx && allowSensitive ctx.pcTypes (64 + 8 * irSize scrut) scrut
           used =
-            if regionCtx then
-              checkExpr ctx.pcDecls ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs NameSet.empty (insertBinderIds rbs IntSet.empty) lamArities body
+            if needScan then
+              checkExpr ctx.pcTypes ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs NameSet.empty (insertBinderIds rbs IntSet.empty) lamArities body
             else
               (True, False)
           boundOk = firstOf used && not (secondOf used)
-          scrutAllow = boundOk && regionCtx
-          ctxScrut = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope scrutAllow ctx.pcDest ctx.pcFbOverride
-          ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope ctx.pcAllow ctx.pcDest ctx.pcFbOverride
+          scrutAllow = (not needScan || boundOk) && regionCtx
+          ctxScrut = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope scrutAllow ctx.pcDest ctx.pcFbOverride
+          ctxBody = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope ctx.pcAllow ctx.pcDest ctx.pcFbOverride
         in IrLet bs (planExpr (fuel - 1) ctxScrut scrut) (planExpr (fuel - 1) ctxBody body)
       IrLam bs spec body =>
         let
-          ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
+          ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
           lam = IrLam bs spec (planExpr (fuel - 1) ctx2 body)
         in if irLamAllocatesEnv bs body then
              case allocPlaceMaybe ctx of
@@ -1272,15 +1571,15 @@ planExpr fuel ctx ir =
         planApp (fuel - 1) ctx ir
       IrIf c t e =>
         let
-          ctxC = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+          ctxC = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrIf (planExpr (fuel - 1) ctxC c) (planExpr (fuel - 1) ctx t) (planExpr (fuel - 1) ctx e)
       IrCase@{ scrutTy, resTy, scrut, alts } =>
         let
-          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+          ctxS = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = planExpr (fuel - 1) ctxS scrut, alts = map (planAlt (fuel - 1) ctx) alts }
       IrNatCase@{ scrut, fresh, zero, succ, catch } =>
         let
-          ctxS = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+          ctxS = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
         in IrNatCase@{
              scrut = planExpr (fuel - 1) ctxS scrut,
              fresh,
@@ -1296,7 +1595,7 @@ primitiveFallbackPlace = IrAllocGcFallback IrGcRuntimePrimitive
 planPrimitiveRtApp : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
 planPrimitiveRtApp fuel ctx sym args =
   let
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+    ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
     args2 = map (planExpr fuel ctx2) args
   in IrAllocPlaced primitiveFallbackPlace (IrRtApp sym args2)
 
@@ -1323,11 +1622,11 @@ fallbackReason ctx =
 planRtAppAlloc : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
 planRtAppAlloc fuel ctx sym args =
   let
-    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
   in case allocPlaceMaybe ctx of
        Just placeP =>
          let
-           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+           ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
            args2 = map (planExpr fuel ctx2) args
          in IrAllocPlaced (firstOf placeP) (IrRtApp sym args2)
        Nothing => IrRtApp sym (map (planExpr fuel ctxFallback) args)
@@ -1335,11 +1634,11 @@ planRtAppAlloc fuel ctx sym args =
 planConcatManyAlloc : Int -> PlanCtx -> List Ir -> Ir
 planConcatManyAlloc fuel ctx parts =
   let
-    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
   in case allocPlaceMaybe ctx of
        Just placeP =>
          let
-           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+           ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
            parts2 = map (planExpr fuel ctx2) parts
          in IrAllocPlaced (firstOf placeP) (IrConcatMany parts2)
        Nothing => IrConcatMany (map (planExpr fuel ctxFallback) parts)
@@ -1369,22 +1668,21 @@ planCtor fuel ctx family ctor tys args =
     IrCtor@{ family = family, ctor = ctor, tys = tys, args = args }
   else
     let
-      decls = ctx.pcDecls
-      allocates = irCtorAllocates decls family ctor
+      allocates = tcCtorAllocates ctx.pcTypes family ctor tys
     in if not allocates then
-         IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (planExpr (fuel - 1) (PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride)) args }
+         IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (planExpr (fuel - 1) (PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride)) args }
        else
          let
            ctorIr = IrCtor@{ family = family, ctor = ctor, tys = tys, args = args }
          in case allocPlaceMaybe ctx of
               Just placeP =>
                 let
-                  argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+                  argCtx = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
                   args2 = map (planExpr (fuel - 1) argCtx) args
                 in IrAllocPlaced (firstOf placeP) (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })
               Nothing =>
                 let
-                  argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+                  argCtx = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
                   args2 = map (planExpr (fuel - 1) argCtx) args
                 in IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 }
 
@@ -1400,18 +1698,18 @@ planApp fuel ctx ir =
     in case head of
          IrGlobal name =>
            let
-             ctxHead = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+             ctxHead = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              head2 = planExpr (fuel - 1) ctxHead head
              parts2 = planCallParts (fuel - 1) ctx name 0 parts
            in rebuildApp head2 parts2
          IrLam bs spec body =>
            let
-             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+             ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              rbs = runtimeBindersOf bs
            in if length parts > 0 && length parts == length rbs then
                 let
-                  ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
+                  ctxBody = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
                   head2 = IrLam bs spec (planExpr (fuel - 1) ctxBody body)
                 in rebuildApp head2 parts2
               else
@@ -1422,35 +1720,35 @@ planApp fuel ctx ir =
              case allocPlaceMaybe ctx of
                Just placeP =>
                  let
-                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
                    parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
                  in IrAllocPlaced (firstOf placeP) (rebuildApp head parts2)
                Nothing =>
                  let
-                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
                    parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
                  in rebuildApp head parts2
            else if irRuntimePrimitiveAllocSym sym then
              let
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              in IrAllocPlaced primitiveFallbackPlace (rebuildApp head parts2)
            else if irStringReadSym sym || irArrayReadSym sym then
              let
                argAllow = hasScope ctx.pcScope || ctx.pcDest
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope argAllow ctx.pcDest ctx.pcFbOverride
                head2 = planExpr (fuel - 1) ctx2 head
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              in rebuildApp head2 parts2
            else
              let
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+               ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
                head2 = planExpr (fuel - 1) ctx2 head
                parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
              in rebuildApp head2 parts2
          _ =>
            let
-             ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+             ctx2 = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
              head2 = planExpr (fuel - 1) ctx2 head
              parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
            in rebuildApp head2 parts2
@@ -1467,20 +1765,20 @@ planCallParts fuel ctx name idx (part :: rest) =
   else
     let
       a = secondOf part
-      safeArg = (hasScope ctx.pcScope || ctx.pcDest) && paramSafe ctx.pcDecls ctx.pcTbl (fuel - 1) ctx.pcDestDefs NameSet.empty name idx
-      ctxA = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope safeArg ctx.pcDest ctx.pcFbOverride
+      safeArg = (hasScope ctx.pcScope || ctx.pcDest) && paramSafe ctx.pcTypes ctx.pcTbl (fuel - 1) ctx.pcDestDefs NameSet.empty name idx
+      ctxA = PlanCtx ctx.pcDecls ctx.pcTypes ctx.pcTbl ctx.pcDestDefs ctx.pcScope safeArg ctx.pcDest ctx.pcFbOverride
     in (firstOf part, planExpr (fuel - 1) ctxA a) :: planCallParts (fuel - 1) ctx name (idx + 1) rest
 
 -- ---------------------------------------------------------------
 -- 作用域标记与定义入口
 -- ---------------------------------------------------------------
-planDefBody : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Bool -> Maybe IrAllocFallbackReason -> Ir -> Ir
-planDefBody decls tbl destDefs dest fbOverride body =
-  let ctx = PlanCtx decls tbl destDefs Nothing dest dest fbOverride in
+planDefBody : List IrTyDecl -> IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> Bool -> Maybe IrAllocFallbackReason -> Ir -> Ir
+planDefBody decls tc tbl destDefs dest fbOverride body =
+  let ctx = PlanCtx decls tc tbl destDefs Nothing dest dest fbOverride in
   planExpr (96 + 12 * irSize body) ctx body
 
-planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> NameSet.NameSet -> IrDef -> IrDef
-planDef decls tbl destDefs statusTbl fallbackAllowed (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+planDef : List IrTyDecl -> IrTypeCache -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> NameSet.NameSet -> IrDef -> IrDef
+planDef decls tc tbl destDefs statusTbl fallbackAllowed (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     dest = NameSet.member name destDefs
     status = statusOfTbl statusTbl name
@@ -1494,7 +1792,7 @@ planDef decls tbl destDefs statusTbl fallbackAllowed (IrDef@{ name, arity, deps,
     -- 未覆盖逃逸仍由规划校验拒绝（不写过渡回退）。
     allowFallback = body.defUnit == entryRootUnitName || NameSet.member name fallbackAllowed
     fbOverride = if allowFallback then Just IrGcUnsupportedShape else fbBase
-    expr = planDefBody decls tbl destDefs dest fbOverride body.defExpr
+    expr = planDefBody decls tc tbl destDefs dest fbOverride body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
 
 export planAllocationsWithSummariesKeeping : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
@@ -1505,13 +1803,14 @@ planAllocationsWithSummariesKeeping decls summaryTbl required fallbackAllowed de
 export planAllocationsPrepared : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsPrepared decls summaryTbl required fallbackAllowed defs =
   let
+    tc = irTypeCacheOfDefs decls defs
     tbl = defTblOf defs
     recs = recursiveDefNames defs
     statusTbl =
       NameIndex.fromFoldableLast
         (map (\d => (irDefName d, summaryStatusOfDef decls recs summaryTbl required d)) defs)
-    destDefs = NameSet.fromFoldable (computeDestDefs decls summaryTbl tbl recs statusTbl defs)
-  in map (planDef decls tbl destDefs statusTbl fallbackAllowed) defs
+    destDefs = NameSet.fromFoldable (computeDestDefs decls tc summaryTbl tbl recs statusTbl defs)
+  in map (planDef decls tc tbl destDefs statusTbl fallbackAllowed) defs
 
 export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsWithSummaries decls summaryTbl required defs =

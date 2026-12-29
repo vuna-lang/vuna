@@ -12,16 +12,25 @@ Prelude 门面的内部实现片段：不自动注入 `Prelude`，由门面 impo
 契约项按用途分为 Core / Class / Protocol / Backend / Effect 五个闭集合，按公开模块导出表
 解析到 canonical target，不硬编码库内路径；解析结果在加载期生成并随解析结果缓存。
 
-运行时元素布局的单一真源是 `Compiler.Ir.Layout`：闭合积的字段/元素偏移、大小/对齐、stride、
-指针槽与 leaf、显式回退原因以及内联物化/投影融合契约都在这里判定；`Ir.Kinds` 由同一份类型
-解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型形状重建布局。普通
-record/data/闭包的全局单字值 ABI 保持不变；不可变 `Array` 头部为 `[len][stride][elem_desc]`
-（24 B），元素按同一 flat 布局内联，描述符由 `irElemDescBytes` 从元素布局派生并由 header
-自描述，未知 / 多态回退到通用单字数组（`desc = 0` 映射默认描述符）。对任意实例化都恒为
-word 根的静态布局（含描述符恒缺失、落默认 word 的递归 / 透明回退）的 `Array.get` 与平坦
-`Vec.get` 内联为 stride-8 单字装载；其余 `Array.get` 在元素边界物化 inline 元素，运行时对
-word 布局走直接装载快路径；`Array.make` / `set` / `insertAt` 对 word 布局内联填充或直写，
-不逐元素走通用 materialize。native `NpArrayLayout` 把 word 记录字段投影融合为
+运行时元素布局与普通值表示的单一真源是 `Compiler.Ir.Layout`：闭合积 / 闭合 sum 的字段与元素
+偏移、大小/对齐、stride、指针槽与 leaf、显式回退原因以及内联物化/投影融合契约都在这里判定；
+`Ir.Kinds` 由同一份类型解析投影运行时 kind，native 后端只消费偏移与盒化对象几何，不按类型
+形状重建布局。`Float` 是 raw IEEE-754 binary64 机器字（非 GC 根、不参与整数提升、算术与比较
+不分配）；闭合 flat product/sum（含 record/data）的值表示为指向 flat 布局字节块的指针，
+binder / 参数 / 返回 / 闭包捕获等持久存储把字节复制进帧内 pinned 块、调用方隐藏 sret 缓冲或
+闭包 env payload；多态 / 开行 / 递归 / 闭包字段 / 擦除包装 / 预算耗尽（单值 flat payload 上限
+256 B、构造子 / 字段上限 64）等不能静态确定布局的形态显式回退到既有单字箱化路径，进入箱化
+回退容器、泛型 / 内联边界时把 flat 聚合递归转换为规范箱化树（record 字段数组 / variant
+tag+字段，嵌套聚合字段递归装箱）；无 sret 的动态返回边界保留堆上 flat payload 装箱。
+Lowering 在 `IrApp` 类型槽保留实例化后的结果类型，优化 pass（DirectEffect / Specialize /
+Inline / Alias）重建应用链时必须保留该注记；内联跨多态边界按实参与结果类型插入表示转换。
+闭包对象仍是无捕获静态常量或带 env payload 的指针。不可变 `Array`
+头部为 `[len][stride][elem_desc]`（24 B），元素按同一 flat 布局内联，描述符由 `irElemDescBytes`
+从元素布局派生并由 header 自描述，未知 / 多态回退到通用单字数组（`desc = 0` 映射默认描述符）。
+对任意实例化都恒为 word 根的静态布局（含描述符恒缺失、落默认 word 的递归 / 透明回退）的
+`Array.get` 与平坦 `Vec.get` 内联为 stride-8 单字装载；其余 `Array.get` 在元素边界物化 inline
+元素，运行时对 word 布局走直接装载快路径；`Array.make` / `set` / `insertAt` 对 word 布局内联
+填充或直写，不逐元素走通用 materialize。native `NpArrayLayout` 把 word 记录字段投影融合为
 `@vuna@prim_arrayGetFieldLayout` 直读，聚合字段 / 嵌套投影暂回退物化。`Array.set` /
 `insertAt` / `removeAt` 按源数组描述符 copy-on-write，空数组由调用点类型提示升级布局，
 `dynToArray` 复用 `MutDynArray` 描述符直接复制 inline 字节。native 链接使用
@@ -228,8 +237,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   分配规划校验同时验证 owned 事实目标、路径上的恰好一次消费 / 释放 / 返回与无释放后使用；
   捕获 owned 的 lambda 显式拒绝。`IrTyMut` codec tag 追加在末尾，接口哈希与 native 缓存 key
   随释放表示升级。
-- **分配规划**：普通 record / data / list 构造子分配在 native 优化之后、代码生成之前由共享
-  IR 分配规划显式标注放置事实：栈、带作用域身份的迭代 region、模块内目的地分配，或带原因
+- **分配规划**：闭合 flat record / data 构造与更新直接写 pinned flat 块 / 调用方 sret，不产生
+  堆或 region 分配点；回退到箱化路径的构造与更新、list / 容器构造子在 native 优化之后、代码
+  生成之前由共享 IR 分配规划显式标注放置事实：栈、带作用域身份的迭代 region、模块内目的地分配，或带原因
   （无作用域 / 逃逸 / 未知被调 / 暂不支持形状）的 GC 回退；只有作用域内生命周期可证明不逃逸
   的构造点进入 region，native 代码生成只消费事实而不重新推断。返回新构结果的模块内定义若
   所有引用都是作用域内饱和直接调用且结果不逃出该作用域，其返回构造标为目的地分配，直接写入
@@ -250,8 +260,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   构造，边界处经 `st_region_promote` 前向重叠安全复制进外层 region 并更新当前作用域检查点，
   作用域退出时保留副本；没有外层本地作用域、含指针 / 不确定字段、线性 / owned / 可变句柄 /
   借用视图或其它逃逸形态保持显式 `GcFallback(escapes-scope)`，不静默复制（过渡项见
-  `TODO.md`）。record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
-  （浮点装箱、可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
+  `TODO.md`）。回退形态的 record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
+  （可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
   由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入作用域放置协议
   前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置列出。规划后校验器
   要求每个已识别分配点（构造子 / record 更新 / 运行时字符串与数组 / 其他运行时原语 / 捕获闭包）
@@ -280,7 +290,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   下标仍由签名派生的 `IrDefRegionSig` / 摘要记录（`IrRegionParam i`），但不再作为分配目标
   表示（运行时 region 索引擦除，当前不承接按参数 region 的分配）。函数级 region / 分配摘要是一个结构化签名：
   region 参数个数、结果分配目的地与结果 home region、参数值共享（`paramSharing`）与参数 region
-  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region 以及分配类别（含 promote-copy）；其中 region
+  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region、分配类别（含 promote-copy）
+  以及参数 / 结果的规范值布局摘要（`iafsValueLayout`，由 `Ir.Layout` 派生）；其中 region
   参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
   `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），捕获 region 由
   闭包捕获的运行时形参经该签名派生。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口

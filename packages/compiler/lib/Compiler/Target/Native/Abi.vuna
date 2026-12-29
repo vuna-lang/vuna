@@ -94,6 +94,7 @@ frameSlotOffOf (OpMem _) = Nothing
 frameSlotOffOf (OpReg _) = Nothing
 frameSlotOffOf (OpImm _) = Nothing
 frameSlotOffOf (OpMemX _ _ _) = Nothing
+frameSlotOffOf (OpMemOff _ _) = Nothing
 frameSlotOffOf (OpMemS _ _ _) = Nothing
 frameSlotOffOf (OpRip _) = Nothing
 
