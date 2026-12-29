@@ -72,15 +72,18 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `Model.nativeCallerSavedRegs`，callee 元数据只保留 mayAlloc / maySlow / 结果 / clobber，不推导 GC
   根集合；callee-saved 保存/恢复与作用域配对仍由 `Native.Obligation` / `Native.ScopeToken` 检查
   （不造第二套义务机制）。运行时调用签名表是 `Native.Builder` 的闭合 `RtFn` 枚举 + `CallSig`
-  （参数值种类、返回种类、clobber、mayAlloc / maySlow），`rtFnSym` / `rtFnName` / `rtFnSig` 把符号与
-  签名集中对齐；`callSigned` 构造期要求签名已登记、栈 16 对齐且参数寄存器种类匹配，再经同一
-  `applyCall` 转移状态；显式 `call`（手写 `CalleeMeta`）只保留给未迁移路径 / 外部目标。运行时模板
-  迁移按函数族分批进行：已迁移整数 / 位运算族（`add` / `sub` / `mul` / `bit_and` / `bit_or` /
-  `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / `eq_int` / `neq_int` / `lt_int` / `le_int` /
-  `gt_int` / `ge_int` / `nat_to_int`）改用 `Builder` 顺序 / 控制流组合子并从 `RtFn` 派生函数名；
-  下一批顺序是 Nat 算术与除法（含 trap 调用）、字符串与字节拷贝、分配与慢路径、浮点 / Select
-  序列、fiber / 续延、GC 相关路径；未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，
-  由 `Verify` 兜底并在 `TODO.md` 登记移除条件。
+  （参数值种类、返回种类、clobber、mayAlloc / maySlow、noreturn），`rtFnSym` / `rtFnName` /
+  `rtFnSig` 把符号与签名集中对齐；`callSigned` 构造期要求签名已登记、非 noreturn、栈 16 对齐且
+  参数寄存器种类匹配，再经同一 `applyCall` 转移状态；`callNoReturnJoin` / `retJoin` 把不返回调用 /
+  `ret` 后的冷路径与汇合标签显式建模并保持调用前状态。显式 `call`（手写 `CalleeMeta`）只保留给
+  未迁移路径 / 外部目标。运行时模板迁移按函数族分批进行：已迁移整数 / 位运算族（`add` / `sub` /
+  `mul` / `bit_and` / `bit_or` / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / `eq_int` /
+  `neq_int` / `lt_int` / `le_int` / `gt_int` / `ge_int` / `nat_to_int`）及 Nat / 除法族（`div` /
+  `nat_add` / `nat_sub` / `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`，`trap_divzero`
+  以 noreturn 签名登记并作为冷路径调用）改用 `Builder` 顺序 / 控制流组合子并从 `RtFn` 派生函数名；
+  下一批顺序是字符串与字节拷贝、分配与慢路径、浮点 / Select 序列、fiber / 续延、GC 相关路径；
+  未迁移模板继续保留显式 `emitUnchecked` / `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md`
+  登记移除条件。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
   `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /

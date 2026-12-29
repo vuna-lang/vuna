@@ -41,9 +41,12 @@
   站点；`Native.Verify` 覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。`#1817` 已把整数 / 位运算函数族
   迁到 `Native.Builder` 的 `RtFn` / `CallSig` 签名表（`add` / `sub` / `mul` / `bit_and` / `bit_or`
   / `bit_xor` / `bit_not` / `bit_shl` / `bit_shr` / 6 个整数比较 / `nat_to_int`），删除该族旧裸
-  `List Instr` 构造入口；剩余族按 Nat 算术与除法（含 trap 调用）、字符串与字节拷贝、分配与慢
-  路径、浮点 / Select 序列、fiber / 续延、GC 相关路径分批迁移，未迁移模板继续用显式
-  `emitUnchecked` / `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
+  `List Instr` 构造入口；`#1844` 已迁移 Nat 算术与除法族（`div` / `nat_add` / `nat_sub` /
+  `nat_mul` / `nat_div` / `nat_from_int` / `nat_succ`），`CallSig` 增加 `noreturn` 事实与
+  `callNoReturnJoin` / `retJoin` 冷路径汇合组合子，`trap_divzero` 登记为 noreturn 签名并由
+  `callNoReturnJoin` 覆盖（模板本体仍是裸 trap 入口）。剩余族按字符串与字节拷贝、分配与慢路径、
+  浮点 / Select 序列、fiber / 续延、GC 相关路径分批迁移，未迁移模板继续用显式 `emitUnchecked` /
+  `EscapeSite` 逃逸并由 `Verify` 覆盖。移除条件：为运行时模板 / 桥接固定偏移
   与派生标签补齐结构化字段 / 符号工厂并清零 `EscapeSite` 使用，且全部运行时函数族完成签名表
   迁移；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local` 与 `bench/programs`
   的 `--emit-only` 产物对比保持行为不变。（允许版本：`v0.1.1-alpha.16`）

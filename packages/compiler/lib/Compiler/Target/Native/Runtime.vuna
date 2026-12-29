@@ -364,9 +364,9 @@ nativeBss =
 -- ---------------------------------------------------------------
 -- 构架 helper（`rtFunc` / `rtRawFunc` 在 `Native.Abi`）
 -- ---------------------------------------------------------------
--- 整数 / 位运算族（#1817 首批迁移）：函数名与调用签名都从 `Builder.RtFn` 闭合表派生，
--- 不再保留按字符串拼名的旧裸构造入口。旧模板（裸 `List Instr`）的序列由
--- `tests/Native/Builder.vuna` 与迁移前的渲染结果对拍。
+-- 整数 / 位运算族（#1817 首批迁移）与 Nat / 除法族（#1844）：函数名与调用签名都从
+-- `Builder.RtFn` 闭合表派生，不再保留按字符串拼名的旧裸构造入口。旧模板（裸 `List Instr`）
+-- 的序列由 `tests/Native/Builder.vuna` 与迁移前的渲染结果对拍。
 -- | 二元 Int 运算（算术与位运算共用）：64-bit 二补码天然按 2^64 回绕。
 intBinaryFn : Builder.RtFn -> AluOp -> NativeFunc
 intBinaryFn fn op =
@@ -460,9 +460,30 @@ divFn : NativeFunc
 -- `min_int / -1` 在 x86 上触发 #DE；eval 也返回 `min_int`。
 divFn =
   rtFunc
-    "div"
+    (Builder.rtFnName Builder.RtDiv)
     0
-    [(IOp (ITest Rsi Rsi)), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_ok"))), ICall (nativeRtSym "trap_divzero"), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_ok"))), (IOp (ICmp (OpReg Rsi) (OpImm (-1)))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_go"))), (IOp (IMov (OpReg R11) (OpImm 1))), (IOp (IBinReg AluShl R11 (OpImm 63))), (IOp (ICmp (OpReg Rdi) (OpReg R11))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_go"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_go"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp ICqo), (IOp (IDiv Rsi))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          okL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_ok")
+          goL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_div_go")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.testRegs p1 Rsi Rsi Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondNe okL Builder.isOk
+          p4 = Builder.callNoReturnJoin scope0 p3 Builder.RtTrapDivZero okL Builder.isOk
+          p5 = Builder.cmpRegImm p4 Rsi (-1) Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondNe goL Builder.isOk
+          p7 = Builder.movImm p6 R11 1
+          p8 = Builder.aluRegImm p7 AluShl R11 63 Builder.isOk
+          p9 = Builder.cmpRegs p8 Rdi R11 Builder.isOk
+          p10 = Builder.jccScoped scope0 p9 CondNe goL Builder.isOk
+          p11 = Builder.movReg p10 Rax Rdi Builder.isOk
+          p12 = Builder.retJoin scope0 p11 goL
+          p13 = Builder.movReg p12 Rax Rdi Builder.isOk
+          p14 = Builder.cqo p13 Builder.isOk
+          p15 = Builder.idiv p14 Rsi Builder.isOk
+        in p15)))
 
 -- ---------------------------------------------------------------
 -- Nat 运算（饱和 / 夹取到 max_int）
@@ -470,44 +491,136 @@ divFn =
 natAddFn : NativeFunc
 natAddFn =
   rtFunc
-    "nat_add"
+    (Builder.rtFnName Builder.RtNatAdd)
     0
-    [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IMov (OpReg R11) (OpImm (0 - 1)))), (IOp (IBinReg AluShr R11 (OpImm 1))), (IOp (IBinReg AluSub R11 (OpReg Rsi))), (IOp (ICmp (OpReg Rax) (OpReg R11))), (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_add_sat"))), (IOp (IBin AluAdd (OpReg Rsi))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_add_sat"))), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (IBinReg AluShr Rax (OpImm 1)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          satL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_add_sat")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.movReg p1 Rax Rdi Builder.isOk
+          p3 = Builder.movImm p2 R11 (0 - 1)
+          p4 = Builder.aluRegImm p3 AluShr R11 1 Builder.isOk
+          p5 = Builder.aluRegReg p4 AluSub R11 Rsi Builder.isOk
+          p6 = Builder.cmpRegs p5 Rax R11 Builder.isOk
+          p7 = Builder.jccScoped scope0 p6 CondG satL Builder.isOk
+          p8 = Builder.aluRaxReg p7 AluAdd Rsi Builder.isOk
+          p9 = Builder.ret p8
+          p10 = Builder.labelHereScoped scope0 p9 satL
+          p11 = Builder.movImm p10 Rax (0 - 1)
+          p12 = Builder.aluRegImm p11 AluShr Rax 1 Builder.isOk
+        in p12)))
 
 natSubFn : NativeFunc
 natSubFn =
   rtFunc
-    "nat_sub"
+    (Builder.rtFnName Builder.RtNatSub)
     0
-    [(IOp (ICmp (OpReg Rdi) (OpReg Rsi))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_sub_zero"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBin AluSub (OpReg Rsi))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_sub_zero"))), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          zeroL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_sub_zero")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.cmpRegs p1 Rdi Rsi Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondLe zeroL Builder.isOk
+          p4 = Builder.movReg p3 Rax Rdi Builder.isOk
+          p5 = Builder.aluRaxReg p4 AluSub Rsi Builder.isOk
+          p6 = Builder.ret p5
+          p7 = Builder.labelHereScoped scope0 p6 zeroL
+          p8 = Builder.movImm p7 Rax 0
+        in p8)))
 
 natMulFn : NativeFunc
 natMulFn =
   rtFunc
-    "nat_mul"
+    (Builder.rtFnName Builder.RtNatMul)
     0
-    [(IOp (ICmp (OpReg Rdi) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_zero"))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_zero"))), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (IBinReg AluShr Rax (OpImm 1))), (IOp ICqo), (IOp (IDiv Rsi)), (IOp (ICmp (OpReg Rdi) (OpReg Rax))), (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_sat"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBin AluImul (OpReg Rsi))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_sat"))), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (IBinReg AluShr Rax (OpImm 1))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_zero"))), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          satL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_sat")
+          zeroL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_mul_zero")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.cmpRegImm p1 Rdi 0 Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondLe zeroL Builder.isOk
+          p4 = Builder.cmpRegImm p3 Rsi 0 Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondLe zeroL Builder.isOk
+          p6 = Builder.movImm p5 Rax (0 - 1)
+          p7 = Builder.aluRegImm p6 AluShr Rax 1 Builder.isOk
+          p8 = Builder.cqo p7 Builder.isOk
+          p9 = Builder.idiv p8 Rsi Builder.isOk
+          p10 = Builder.cmpRegs p9 Rdi Rax Builder.isOk
+          p11 = Builder.jccScoped scope0 p10 CondG satL Builder.isOk
+          p12 = Builder.movReg p11 Rax Rdi Builder.isOk
+          p13 = Builder.aluRaxReg p12 AluImul Rsi Builder.isOk
+          p14 = Builder.ret p13
+          p15 = Builder.labelHereScoped scope0 p14 satL
+          p16 = Builder.movImm p15 Rax (0 - 1)
+          p17 = Builder.aluRegImm p16 AluShr Rax 1 Builder.isOk
+          p18 = Builder.ret p17
+          p19 = Builder.labelHereScoped scope0 p18 zeroL
+          p20 = Builder.movImm p19 Rax 0
+        in p20)))
 
 natDivFn : NativeFunc
 natDivFn =
   rtFunc
-    "nat_div"
+    (Builder.rtFnName Builder.RtNatDiv)
     0
-    [(IOp (ITest Rsi Rsi)), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_div_ok"))), ICall (nativeRtSym "trap_divzero"), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_div_ok"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp ICqo), (IOp (IDiv Rsi))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          okL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_div_ok")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.testRegs p1 Rsi Rsi Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondNe okL Builder.isOk
+          p4 = Builder.callNoReturnJoin scope0 p3 Builder.RtTrapDivZero okL Builder.isOk
+          p5 = Builder.movReg p4 Rax Rdi Builder.isOk
+          p6 = Builder.cqo p5 Builder.isOk
+          p7 = Builder.idiv p6 Rsi Builder.isOk
+        in p7)))
 
 natFromIntFn : NativeFunc
 natFromIntFn =
   rtFunc
-    "nat_from_int"
+    (Builder.rtFnName Builder.RtNatFromInt)
     0
-    [(IOp (ICmp (OpReg Rdi) (OpImm 0))), (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_from_zero"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_from_zero"))), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          zeroL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_from_zero")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.cmpRegImm p0 Rdi 0 Builder.isOk
+          p2 = Builder.jccScoped scope0 p1 CondLe zeroL Builder.isOk
+          p3 = Builder.movReg p2 Rax Rdi Builder.isOk
+          p4 = Builder.ret p3
+          p5 = Builder.labelHereScoped scope0 p4 zeroL
+          p6 = Builder.movImm p5 Rax 0
+        in p6)))
 
 natSuccFn : NativeFunc
 natSuccFn =
   rtFunc
-    "nat_succ"
+    (Builder.rtFnName Builder.RtNatSucc)
     0
-    [(IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IMov (OpReg R11) (OpImm (0 - 1)))), (IOp (IBinReg AluShr R11 (OpImm 1))), (IOp (ICmp (OpReg Rax) (OpReg R11))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_succ_sat"))), (IOp (IBin AluAdd (OpImm 1))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_succ_sat"))), (IOp (IMov (OpReg Rax) (OpReg R11)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          satL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_nat_succ_sat")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.movReg p0 Rax Rdi Builder.isOk
+          p2 = Builder.movImm p1 R11 (0 - 1)
+          p3 = Builder.aluRegImm p2 AluShr R11 1 Builder.isOk
+          p4 = Builder.cmpRegs p3 Rax R11 Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondGe satL Builder.isOk
+          p6 = Builder.aluRaxImm p5 AluAdd 1 Builder.isOk
+          p7 = Builder.retJoin scope0 p6 satL
+          p8 = Builder.movReg p7 Rax R11 Builder.isOk
+        in p8)))
 
 -- ---------------------------------------------------------------
 -- 字符串：堆分配与基本操作
@@ -3510,7 +3623,7 @@ trapUnhandledFn =
 trapDivZeroFn : NativeFunc
 trapDivZeroFn =
   rtRawFunc
-    "trap_divzero"
+    (Builder.rtFnName Builder.RtTrapDivZero)
     [(IOp (IMov (OpReg Rdx) (OpReg Rdi))), (IOp (IMov (OpReg Rcx) (OpReg Rsi))), (IOp (IMov (OpReg Rdi) (OpImm (trapKindCode TrapDivZero)))), (IOp (ILeaData Rsi (nativeDataSym "trap_site_div"))), (IOp (IBinReg AluXor R8 (OpReg R8))), (IOp (IJmpFn (nativeRtSym "gc_trap_report")))]
 
 trapArrayOobFn : NativeFunc
