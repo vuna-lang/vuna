@@ -199,22 +199,30 @@ refreshSourceInfoEff m u =
         size = natToInt (fromMaybe (natFromInt 0) (fileSize m.cmPath))
       in setSourceInfo (SourceInfo m.cmPath m.cmSrc mtime size) u
 
--- | 写回完整 sidecar：扫描阶段已落过锚点表时直接复用，不再二次解析源码。
+-- | 写回完整 sidecar：精化单元自带模块加载时的源码锚点，直接复用，不再二次解析源码。
+-- 仅当瞬态锚点缺失（如从旧载荷合并的单元）且没有可用 sidecar 时才回退解析。
 buildLocationTableForUnitEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} LocationTable
 buildLocationTableForUnitEff ctx m u =
   let
+    own = euAnchorsOf u
     existing = readLocationTableEff ctx m m.cmSrc
     anchors =
-      case existing of
-        Just lt =>
-          if length lt.ltAnchors > 0 || length (euDefLocsOf u) == 0 then
-            lt.ltAnchors
-          else
-            let facts = analyzeSource m.cmPath (readFile m.cmPath)
-            in facts.sfAnchors
-        Nothing =>
-          let facts = analyzeSource m.cmPath (readFile m.cmPath)
-          in facts.sfAnchors
+      if length own > 0 then
+        own
+      else
+        case existing of
+          Just lt =>
+            if length lt.ltAnchors > 0 || length (euDefLocsOf u) == 0 then
+              lt.ltAnchors
+            else
+              let facts = analyzeSource m.cmPath (readFile m.cmPath)
+              in facts.sfAnchors
+          Nothing =>
+            if length (euDefLocsOf u) == 0 then
+              []
+            else
+              let facts = analyzeSource m.cmPath (readFile m.cmPath)
+              in facts.sfAnchors
   in LocationTable m.cmSrc m.cmSem True anchors (defLocEntriesOfAnchors anchors (euDefLocsOf u)) (euDocsOf u)
 
 writeUnitLocationEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} Unit
@@ -235,8 +243,9 @@ completeLocationFromOld ctx m u curRaw sem anchors oldLt =
     Nothing
 
 -- | 读取 sidecar 并把当前行号贴到载荷上。源码只改注释/行号时语义槽不变：
--- 扫描阶段已为新 rawHash 落了锚点表（`ltComplete=False`），用旧 sidecar 的带锚点
--- defLocs 重定位并补全；任一 sidecar 缺失 / 损坏 / 语义不符返回 `Nothing` ⇒ miss 重算。
+-- 扫描阶段只为当前 rawHash 落了不带锚点的轻 sidecar（`ltComplete=False`），
+-- 这里解析当前源码一次取锚点，用旧 sidecar 的带锚点 defLocs 重定位并补全；
+-- 任一 sidecar 缺失 / 损坏 / 语义不符返回 `Nothing` ⇒ miss 重算。
 refreshElabUnitLocationEff : PackageContext -> ClosureMod -> ElabUnit ->{fs, env} (Maybe ElabUnit)
 refreshElabUnitLocationEff ctx m u =
   let
@@ -252,7 +261,15 @@ refreshElabUnitLocationEff ctx m u =
             Nothing
           else
             case readLocationTableEff ctx m oldRaw of
-              Just oldLt => completeLocationFromOld ctx m u curRaw sem lt.ltAnchors oldLt
+              Just oldLt =>
+                let
+                  anchors =
+                    if length lt.ltAnchors > 0 then
+                      lt.ltAnchors
+                    else
+                      let facts = analyzeSource m.cmPath (readFile m.cmPath)
+                      in facts.sfAnchors
+                in completeLocationFromOld ctx m u curRaw sem anchors oldLt
               Nothing => Nothing
         else
           Nothing

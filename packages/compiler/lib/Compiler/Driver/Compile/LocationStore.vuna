@@ -1,8 +1,8 @@
 -- | 位置 / 文档 sidecar（`LocationTable`）的路径、framing 与编解码。
 --
 -- 文件按**原始源摘要**分槽：`<状态>/artifacts/location-table/<pkgKey>/<模块路径>/<rawHash>.loc`。
--- 帧 codec 带语义源摘要（`location-table 1@<semantic>`），扫描阶段只读 512 字节帧头
--- 就能跳过整文件解析；载荷保存带语义锚点的 `euDefLocs` 与 docs，行号变化时只重写
+-- 帧 codec 带语义源摘要（`location-table 2@<semantic>`），扫描阶段只读 512 字节帧头
+-- 就能跳过整文件解析 / token 摘要；载荷保存带语义锚点的 `euDefLocs` 与 docs，行号变化时只重写
 -- 这份轻量 sidecar，不触发精化。读侧仍校验帧内容地址与完整解码。
 
 import Base
@@ -37,7 +37,7 @@ export record LocationTable(..) where
   ltDocs : List (String, String)
 
 export locationTableObjectCodec : String
-locationTableObjectCodec = "location-table 1"
+locationTableObjectCodec = "location-table 2"
 
 export locationTableCodecOf : String -> String
 locationTableCodecOf semantic = "${locationTableObjectCodec}@${semantic}"

@@ -43,6 +43,7 @@ import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Frontend.Ast
+import Compiler.Frontend.SemanticSource
 import Compiler.Elab.Types
 import Compiler.Common.LangItem
 import Compiler.Driver.Cache
@@ -94,6 +95,9 @@ export record ElabUnit(..) where
   euDefLocs : List (String, String, Int)
   -- 名字 → docstring。**不进 `euIfaceHash`**，与 `euDefLocs` 一起落 `LocationTable` sidecar。
   euDocs : List (String, String)
+  -- | 源码声明的位置锚点（瞬态字段，不编码进载荷）：精化时从模块加载阶段提取，
+  -- 写回 `LocationTable` sidecar 时直接复用，不再二次解析源码；读回载荷时为空表。
+  euAnchors : List SourceAnchor
 
 export siPathOf : SourceInfo -> String
 siPathOf s = s.siPath
@@ -157,6 +161,9 @@ euDefLocsOf m = m.euDefLocs
 export euDocsOf : ElabUnit -> List (String, String)
 euDocsOf m = m.euDocs
 
+export euAnchorsOf : ElabUnit -> List SourceAnchor
+euAnchorsOf m = m.euAnchors
+
 
 -- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。运行时的位置表
 -- 由 Lowering 从 `DtDef` 的 span 生成，所以从接口恢复定义前要把这一列贴回去。其余位置
@@ -193,6 +200,7 @@ restoreDefLocsSpansUnit mi =
     mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
+    mi.euAnchors
 
 restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
 restoreDefLocsSpansDef locs d =
@@ -264,6 +272,7 @@ setPrepared prepared mi =
     mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
+    mi.euAnchors
 
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
 export setDefLocs : List (String, String, Int) -> ElabUnit -> ElabUnit
@@ -284,6 +293,7 @@ setDefLocs locs mi =
     mi.euAllocSummary
     locs
     mi.euDocs
+    mi.euAnchors
 
 -- | 换源信息（源码噪声变化后刷新 LSP 新鲜度判据用）。
 export setSourceInfo : SourceInfo -> ElabUnit -> ElabUnit
@@ -304,6 +314,7 @@ setSourceInfo src mi =
     mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
+    mi.euAnchors
 
 -- | 换 docs 表（位置 / 文档 sidecar 覆盖用）。
 export setDocs : List (String, String) -> ElabUnit -> ElabUnit
@@ -324,6 +335,7 @@ setDocs docs mi =
     mi.euAllocSummary
     mi.euDefLocs
     docs
+    mi.euAnchors
 
 -- | 换直接依赖接口摘要表（写侧按最终接口表定型 `euDepHashes`）。
 export setDepHashes : List (String, String) -> ElabUnit -> ElabUnit
@@ -344,6 +356,7 @@ setDepHashes deps mi =
     mi.euAllocSummary
     mi.euDefLocs
     mi.euDocs
+    mi.euAnchors
 
 hasLocName : NameSet.NameSet -> (String, String, Int) -> Bool
 hasLocName names (name, _, _) = NameSet.member name names
@@ -843,6 +856,7 @@ mkElabUnitBase rigs pkg parts prog sources clean norm allocSummary m =
         allocSummary
         (defLocsOfDefs norm (cachedDefs cp))
         []
+        m.moduleAnchorsOf
 
 finishElabUnit : NameIndex.NameIndex String -> List ElabUnit -> Module -> ElabUnit -> ElabUnit
 finishElabUnit tbl clean m mi =
@@ -865,6 +879,7 @@ finishElabUnit tbl clean m mi =
         (euAllocSummaryOf mi)
         (euDefLocsOf mi)
         (euDocsOf mi)
+        (euAnchorsOf mi)
 
 elabUnitsGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ElabUnit -> (String -> String) -> List (String, IrAllocModuleSummary) -> List Module -> Check (List ElabUnit, List (String, String))
 elabUnitsGo pkg parts prog sources knownDeps clean norm summaries modules =
@@ -1061,7 +1076,8 @@ decDepPair fuel c =
 
 -- | `ElabUnit` 的规范编码（字段顺序 = record 声明顺序）。
 -- 位置 `euDefLocs` 与文档 `euDocs` 只落 `LocationTable` sidecar，不进精化载荷：
--- 注释 / 行移动只更新 sidecar，不改写或重算语义载荷。
+-- 注释 / 行移动只更新 sidecar，不改写或重算语义载荷；`euAnchors` 是精化期瞬态锚点，
+-- 同样不编码。
 encElabUnitPayload : ElabUnit -> List String -> List String
 encElabUnitPayload m acc =
   encStr
@@ -1093,7 +1109,7 @@ decElabUnitPayload fuel c =
       Nothing => Nothing
       Just s => Just s
     pure
-      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) pSum [] [], secondOf p12a)
+      (ElabUnit (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p11) (firstOf p12) pSum [] [] [], secondOf p12a)
 
 export decElabUnitComplete : String -> Maybe ElabUnit
 decElabUnitComplete s =

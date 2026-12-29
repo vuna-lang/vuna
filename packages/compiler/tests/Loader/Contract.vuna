@@ -18,11 +18,11 @@ getEntry = Modules.ExportEntry { kind = "val", public = "get", target = "Prelude
 
 listFragment : Modules.Module
 listFragment =
-  Modules.Module "Prelude.Internal.List" "prelude" [] [] [] [listEntry, nilEntry] [] [] [] [] (Modules.exportIndexOf [listEntry, nilEntry]) emptyFixityFacts False
+  Modules.Module "Prelude.Internal.List" "prelude" [] [] [] [listEntry, nilEntry] [] [] [] [] (Modules.exportIndexOf [listEntry, nilEntry]) emptyFixityFacts False []
 
 arrayFragment : Modules.Module
 arrayFragment =
-  Modules.Module "Prelude.Internal.ArrayOps" "prelude" [] [] [] [getEntry] [] [] [] [] (Modules.exportIndexOf [getEntry]) emptyFixityFacts False
+  Modules.Module "Prelude.Internal.ArrayOps" "prelude" [] [] [] [getEntry] [] [] [] [] (Modules.exportIndexOf [getEntry]) emptyFixityFacts False []
 
 resolveName : List Modules.Module -> LangItem.ContractSpec -> String
 resolveName mods spec = Contract.resolveContractSpec mods spec

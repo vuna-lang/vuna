@@ -2,7 +2,7 @@
 --
 -- 它是 `Compile` 里唯一的「扫描」实现：`ScanDigest` 只要源摘要（build meta / 编译器身份），
 -- `ScanImports` 额外 parse header 取 import 边，并从 `LocationTable` sidecar 帧头取语义源
--- 摘要（缺失时整文件解析一次并落锚点表）。上层（源闭包身份 / 接口层）都通过
+-- 摘要（缺失时只做 token 语义摘要并落轻量 sidecar）。上层（源闭包身份 / 接口层）都通过
 -- `scanRootsEff` 走这一个入口，不再各自遍历目录。
 --
 -- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
@@ -97,7 +97,8 @@ scanRootEff mode pe root state tag _acc =
   in mapEff (\p => scanModEff mode pe root state tag p) paths
 
 -- 语义源摘要优先读位置 sidecar 的帧头（按原始源摘要分槽）；sidecar 缺失/失配时
--- 才解析整份源码并落一份仅含语义锚点的轻 sidecar（精化写回再补 defLocs）。
+-- 只做 token 语义摘要并落一份不带锚点的轻 sidecar（精化写回再用模块解析时已有的
+-- 锚点补全，不再二次解析源码）。
 semanticSourceDigestEff : String -> String -> ClosurePkg -> String -> String -> String ->{fs, env} String
 semanticSourceDigestEff state tag pe name p raw =
   let
@@ -107,10 +108,10 @@ semanticSourceDigestEff state tag pe name p raw =
       Just sem => sem
       Nothing =>
         let
-          facts = analyzeSource p raw
-          lt = LocationTable rawHash facts.sfSemantic False facts.sfAnchors [] []
+          sem = semanticDigestOfRaw raw
+          lt = LocationTable rawHash sem False [] [] []
           _ = writeLocationTableByStateEff state pe.peKey name lt
-        in facts.sfSemantic
+        in sem
 
 scanModEff : ScanMode -> ClosurePkg -> Root -> String -> String -> String ->{fs, env} ClosureMod
 scanModEff mode pe root state tag p =
