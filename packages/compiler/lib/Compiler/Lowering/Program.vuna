@@ -825,6 +825,24 @@ appHeadIsCtor (TCon _ _) = True
 appHeadIsCtor (TApp@{ fn = f, .. }) = appHeadIsCtor f
 appHeadIsCtor _ = False
 
+-- | `IrCtor` 缺类型实参时 `irStaticTyOf` 会补空表；空实参数与声明参数个数不一致时
+--   不能当作该族的闭合运行时类型（否则下游会按错误 arity 注解 binder）。这里把
+--   参数个数不匹配的 `IrTyData` 降为 `IrTyOpaque`，与 boxed 回退表示一致。
+sanitizeRuntimeTy : LwEnv -> IrTy -> IrTy
+sanitizeRuntimeTy env ty =
+  case ty of
+    IrTyData fam args =>
+      if listLength args == listLength (lookupTyParamsIn env.lwTyParams fam) then
+        IrTyData fam (map (sanitizeRuntimeTy env) args)
+      else
+        IrTyOpaque
+    IrTyArray a => IrTyArray (sanitizeRuntimeTy env a)
+    IrTyRef a => IrTyRef (sanitizeRuntimeTy env a)
+    IrTyMut a => IrTyMut (sanitizeRuntimeTy env a)
+    IrTyBorrowView a => IrTyBorrowView (sanitizeRuntimeTy env a)
+    IrTyArrow row d c => IrTyArrow row (sanitizeRuntimeTy env d) (sanitizeRuntimeTy env c)
+    _ => ty
+
 lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerAppFallbackFuel fuel env st binders f a _rig sp =
   if appHeadIsCtor f then
@@ -841,18 +859,35 @@ lowerAppFallbackFuel fuel env st binders f a _rig sp =
                   \pa =>
                     case pa of
                       (irA, st2) =>
-                        if env.lwShared.irSharedVecFlat then
+                        let
+                          plainTy = justAppTy (appTyFrom env binders f irF)
+                          appTy =
+                            case irHeadRtSym irF of
+                              -- `prim_erase : {a} -> a -> a` 是表现层恒等：结果的运行时表示
+                              -- 必须与实参实际产出的表示一致，不能落到通用签名的 Opaque。
+                              Just (RtC RtErase) =>
+                                let
+                                  argTy =
+                                    sanitizeRuntimeTy env (case irStaticTyOf irA of
+                                      Just ty => ty
+                                      Nothing =>
+                                        case annotRunTyOf env binders a of
+                                          Just ty => ty
+                                          Nothing => IrTyOpaque)
+                                in Just (IrTyArrow emptyIrRow argTy argTy, argTy)
+                              _ => plainTy
+                        in if env.lwShared.irSharedVecFlat then
                           case irHeadRtSym irF of
                             -- `Vec` 的平坦表示转换是恒等：表示层已经统一成数组，直接消除包装。
                             Just (RtC RtPrimVecToArray) => OkC (irA, st2)
                             Just (RtC RtPrimVecFromArray) => OkC (irA, st2)
                             _ =>
                               let
-                                app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
+                                app = IrApp appTy irF irA
                               in OkC (wrapAppLocIfRaises sp irF app, st2)
                         else
                           let
-                            app = IrApp (justAppTy (appTyFrom env binders f irF)) irF irA
+                            app = IrApp appTy irF irA
                           in OkC (wrapAppLocIfRaises sp irF app, st2)
                 )
       )
