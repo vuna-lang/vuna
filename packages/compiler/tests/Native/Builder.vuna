@@ -739,3 +739,559 @@ case_native_builder_gc_combinators () =
       (length (Verify.verifyFunc (Abi.rtFunc "gc_combinator_probe" 0 (append loadSeq syscallSeq))) == 0)
       "GC combinator plans pass Verify"
   in MkUnit
+
+oldCopyBytes : String -> List Model.Instr
+oldCopyBytes tag =
+  let
+    loop = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_loop")
+    finish16 = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_f16")
+    one = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_one")
+    small = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_small")
+    quad = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_quad")
+    bytes = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_byte")
+    done = Symbol.escapeLabel Symbol.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_done")
+  in
+    [
+      (Model.IOp (Model.ITest Model.Rcx Model.Rcx)),
+      (Model.IOp (Model.IJcc Model.CondZ done)),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 8))),
+      (Model.IOp (Model.IJcc Model.CondB small)),
+      (Model.IOp (Model.ILabel loop)),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 16))),
+      (Model.IOp (Model.IJcc Model.CondBe finish16)),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp loop)),
+      (Model.IOp (Model.ILabel finish16)),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) (Model.RegImmReg Model.R8))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMemX Model.Rsi Model.Rcx (0 - 8)))),
+      (Model.IOp (Model.IMovMem (Model.OpMemX Model.Rdi Model.Rcx (0 - 8)) (Model.RegImmReg Model.R8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.IJmp done)),
+      (Model.IOp (Model.ILabel small)),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 1))),
+      (Model.IOp (Model.IJcc Model.CondE one)),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 4))),
+      (Model.IOp (Model.IJcc Model.CondB bytes)),
+      (Model.IOp (Model.IMov32 Model.R8 (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+      (Model.IOp (Model.IMov32Mem (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) Model.R8)),
+      (Model.IOp (Model.IMov32 Model.R8 (Model.OpMemX Model.Rsi Model.Rcx (0 - 4)))),
+      (Model.IOp (Model.IMov32Mem (Model.OpMemX Model.Rdi Model.Rcx (0 - 4)) Model.R8)),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.IJmp done)),
+      (Model.IOp (Model.ILabel one)),
+      (Model.IOp (Model.IMovzx Model.R8 (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+      (Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) Model.R8)),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IJmp done)),
+      (Model.IOp (Model.ILabel bytes)),
+      (Model.IOp (Model.IMovzx Model.R8 (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))))),
+      (Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) Model.R8)),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))),
+      (Model.IOp (Model.IJcc Model.CondNz bytes)),
+      (Model.IOp (Model.ILabel done))
+    ]
+
+-- | `rdi` = 字符串**数据字节数**（不含长度头），返回 `rax` = 新对象起始地址。
+--   分配 = 数据 + 8 字节头；payload 是字节，标记时不扫。
+
+oldStrAlloc : Model.NativeFunc
+oldStrAlloc = Abi.rtRawFunc
+    "str_alloc"
+    [
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm Abi.nativeStrHeaderBytes))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpRip (Abi.nativeExactDataSym allocRegionFlagLabel)))),
+      (Model.IOp (Model.ITest Model.Rax Model.Rax)),
+      (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_region"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 24))),
+      (Model.IOp (Model.IJcc Model.CondBe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_32"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 56))),
+      (Model.IOp (Model.IJcc Model.CondBe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_64"))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "alloc_fast"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_32"))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "alloc32"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_64"))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "alloc64"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate (0 - 8)))))),
+      (Model.IOp (Model.IBinReg Model.AluOr Model.R11 (Model.OpImm Abi.nativeLeafFlag))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate (0 - 8)))) (Model.RegImmReg Model.R11))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_str_alloc_region"))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "st_region_alloc"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `rdi` = 字符串 -> rax = 字节数。
+
+oldStrLengthFn : Model.NativeFunc
+oldStrLengthFn = let
+    p0 = Builder.assumeReg Builder.beginPlan Model.Rdi (Builder.KPtr Builder.PtrLayoutString)
+    p1 = Builder.loadPtrInt p0 Model.Rax Model.PRdi NativeLayout.strLengthField Builder.isOk
+  in Abi.rtFunc "str_length" 0 (Builder.erase p1)
+
+-- | `++`：rdi/rsi = 两个字符串 -> rax = 新字符串。
+
+oldStrConcat : Model.NativeFunc
+oldStrConcat = Abi.rtFunc
+    "str_concat"
+    32
+    (append
+      [(Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)) (Model.RegImmReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))), (Model.IOp (Model.IBin Model.AluAdd (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 2)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rax))), Model.ICall (Abi.nativeRtSym "str_alloc"), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 2)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR11 NativeLayout.strLengthField)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.ILeaMem Model.Rdi Model.R11 8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthFromDataField))))]
+      (append (oldCopyBytes "sc1") (append [(Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthFromDataField))))] (append (oldCopyBytes "sc2") [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11))), (Model.IOp Model.IRet)]))))
+
+-- | 多段拼接的共享拷贝 helper：`rdi` = 结果数据游标、`rsi` = 源字符串 ->
+--   `rax` = 前移后的结果游标。字节循环只保留在运行时里，不在调用点展开。
+
+oldStrCopyData : Model.NativeFunc
+oldStrCopyData = Abi.rtFunc
+    "str_copy_data"
+    0
+    (append
+      [(Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8)))]
+      (append (oldCopyBytes "scd") [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)))]))
+
+-- | `==`：rdi/rsi = 两个字符串 -> rax = 0/1。
+-- | 逐字节相等（`rdi`/`rsi` = 数据起点、`rcx` = 字节数）→ rax = 0/1。
+--   按 8 字节字比较，尾部逐字节：`repe cmpsb` 在短字符串上比等价的标量循环慢一个数量级
+--   （实测 32 B 约 5.8×、64 B 约 9.7×），而编译器自身的 HashMap 键比较全是短字符串。
+
+oldBytesEq : Model.NativeFunc
+oldBytesEq = Abi.rtFunc
+    "bytes_eq"
+    0
+    [(Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_loop"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 8))), (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strDataStartField)))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strDataStartField)))), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_no"))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 8))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 8))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (Model.IOp (Model.ITest Model.Rcx Model.Rcx)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_yes"))), (Model.IOp (Model.IMovzx Model.R9 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strDataStartField)))), (Model.IOp (Model.IMovzx Model.R10 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strDataStartField)))), (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_no"))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_yes"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_beq_no"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)))]
+
+-- | `==`：rdi/rsi = 两个字符串 -> rax = 0/1（先比长度，再比字节）。
+--   叶子实现：无帧、无内部调用，按 8 字节字 + 尾部逐字节比较。
+
+oldStrEq : Model.NativeFunc
+oldStrEq = Abi.rtRawFunc
+    "str_eq"
+    [
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_false"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))),
+      (Model.IOp (Model.ILeaMem Model.Rdi Model.Rdi 8)),
+      (Model.IOp (Model.ILeaMem Model.Rsi Model.Rsi 8)),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_loop"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 8))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_tail"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpReg Model.R9))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_false"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_loop"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_tail"))),
+      (Model.IOp (Model.ITest Model.Rcx Model.Rcx)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_true"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_byte"))),
+      (Model.IOp (Model.IMovzx Model.R8 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMovzx Model.R9 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpReg Model.R9))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_false"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))),
+      (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_byte"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_true"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_seq_false"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `!=`：`str_eq` 的结果取反。
+
+oldStrNeq : Model.NativeFunc
+oldStrNeq = Abi.rtRawFunc
+    "str_neq"
+    [
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "str_eq"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluXor Model.Rax (Model.OpImm 1))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | 按字节比较公共前缀（`rdi`/`rsi` = 数据起点、`rcx` = 字节数）→ rax = -1 / 0 / 1。
+--   0 表示前缀相同（调用方再比长度）。无符号逐字节，与 `str_compare` 的语义一致。
+
+oldBytesCmp : Model.NativeFunc
+oldBytesCmp = Abi.rtRawFunc
+    "bytes_cmp"
+    [
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_loop"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 8))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strDataStartField)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strDataStartField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_loop"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
+      (Model.IOp (Model.ITest Model.Rcx Model.Rcx)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_eq"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_byte"))),
+      (Model.IOp (Model.IMovzx Model.R9 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strDataStartField)))),
+      (Model.IOp (Model.IMovzx Model.R10 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strDataStartField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.R10))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_less"))),
+      (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_greater"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))),
+      (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_byte"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_eq"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_less"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_bcmp_greater"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `str_compare`：rdi/rsi = 两个字符串 -> rax = -1 / 0 / 1。
+--   语义：先按 `min(len)` 逐字节无符号比较，公共前缀相同则比长度。
+--   叶子实现：8 字节字 + 4 字节块 + 尾部逐字节，无运行时帧与嵌套调用。
+
+oldStrCompare : Model.NativeFunc
+oldStrCompare = Abi.rtRawFunc
+    "str_compare"
+    [
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rdx) (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.ICmov Model.CondL Model.Rcx (Model.RmReg Model.Rdx))),
+      (Model.IOp (Model.ILeaMem Model.Rdi Model.Rdi 8)),
+      (Model.IOp (Model.ILeaMem Model.Rsi Model.Rsi 8)),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_loop"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 8))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_quad"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpReg Model.R9))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 8))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_loop"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_quad"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 4))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
+      (Model.IOp (Model.IMov32 Model.R8 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMov32 Model.R9 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpReg Model.R9))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 4))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 4))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 4))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
+      (Model.IOp (Model.ITest Model.Rcx Model.Rcx)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_len"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_byte"))),
+      (Model.IOp (Model.IMovzx Model.R8 (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.IMovzx Model.R9 (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpReg Model.R9))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_less"))),
+      (Model.IOp (Model.IJcc Model.CondA (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))),
+      (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_byte"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_len"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rdx))),
+      (Model.IOp (Model.IJcc Model.CondL (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_less"))),
+      (Model.IOp (Model.IJcc Model.CondG (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_less"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))),
+      (Model.IOp Model.IRet),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 1))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `str_compare` 的结果映射成 Bool（0/1）。
+
+oldStrCompareBool : String -> Model.Cond -> Model.NativeFunc
+oldStrCompareBool name cond = Abi.rtRawFunc
+    name
+    [
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rsp (Model.OpImm 8))),
+      Model.ICall (Abi.nativeRtSym "str_compare"),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsp (Model.OpImm 8))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))),
+      (Model.IOp (Model.ISetcc cond Model.Rax)),
+      (Model.IOp Model.IMovzxAl),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `strFromInt`：rdi = Int -> rax = 十进制字符串（含负号）。
+--   用无符号乘法 magic 做 /10：`q = high(x * ceil2^64/10) >> 3`，替代逐位硬件 `div`。
+
+oldStrFromInt : Model.NativeFunc
+oldStrFromInt = Abi.rtFunc
+    "str_from_int"
+    32
+    [
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm 0))),
+      (Model.IOp (Model.ITest Model.Rax Model.Rax)),
+      (Model.IOp (Model.IJcc Model.CondNs (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_pos"))),
+      (Model.IOp (Model.INeg Model.Rax)),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm 1))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_pos"))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 3)) (Model.RegImmReg Model.R9))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)) (Model.RegImmReg Model.Rax))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 1))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm (0 - 3689348814741910323)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rax))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_count"))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpImm 10))),
+      (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_count_done"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R8))),
+      (Model.IOp (Model.IMulUnsigned Model.R9)),
+      (Model.IOp (Model.IBinReg Model.AluShr Model.Rdx (Model.OpImm 3))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rdx))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpImm 1))),
+      (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_count"))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_count_done"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rcx))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 3)))),
+      (Model.IOp (Model.ITest Model.R10 Model.R10)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_len_ok"))),
+      (Model.IOp (Model.IBin Model.AluAdd (Model.OpImm 1))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_len_ok"))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 2)) (Model.RegImmReg Model.Rax))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rax))),
+      Model.ICall (Abi.nativeRtSym "str_alloc"),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 2)))),
+      (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR11 NativeLayout.strLengthField)) (Model.RegImmReg Model.Rdx))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))),
+      (Model.IOp (Model.ILeaMem Model.Rdi Model.R11 8)),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 2)))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm (0 - 3689348814741910323)))),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_fill"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpReg Model.Rax))),
+      (Model.IOp (Model.IMulUnsigned Model.R9)),
+      (Model.IOp (Model.IBinReg Model.AluShr Model.Rdx (Model.OpImm 3))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpReg Model.Rdx))),
+      (Model.IOp (Model.IBinReg Model.AluImul Model.R10 (Model.OpImm 10))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.R8 (Model.OpReg Model.R10))),
+      (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 48))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)) Model.R8)),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdx))),
+      (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))),
+      (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_fill"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 3)))),
+      (Model.IOp (Model.ITest Model.R10 Model.R10)),
+      (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_done"))),
+      (Model.IOp (Model.IBinReg Model.AluSub Model.Rdi (Model.OpImm 1))),
+      (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)) 45)),
+      (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_fi_done"))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11))),
+      (Model.IOp Model.IRet)
+    ]
+
+-- | `strAt`：rdi = 字符串、rsi = 下标 -> rax = 字节值，越界 -1（与 `dtp_strAt` 一致）。
+
+oldStrAt : Model.NativeFunc
+oldStrAt = Abi.rtFunc
+    "str_at"
+    0
+    [(Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpImm 0))), (Model.IOp (Model.IJcc Model.CondL (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))), (Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (Model.IOp (Model.ILeaMem Model.Rdx Model.Rdi 8)), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdx (Model.OpReg Model.Rsi))), (Model.IOp (Model.IMovzx Model.Rax (Model.OpMem (Model.PtrRef Model.PRdx NativeLayout.strLengthField)))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))), (Model.IOp Model.IRet)]
+
+-- | `strSubstring start len s`（rdi=start、rsi=len、rdx=s）：夹取到 `[0, n]`。
+--   叶子实现：callee-saved 寄存器保存 s / 夹取后的 start / len（同时作为 GC 栈根），
+--   不再每调用一次搭 32 字节运行时帧。
+
+oldStrSubstring : Model.NativeFunc
+oldStrSubstring = Abi.rtRawFunc
+    "str_substring"
+    (append
+      [
+        (Model.IOp (Model.IPush Model.Rbx)),
+        (Model.IOp (Model.IPush Model.R12)),
+        (Model.IOp (Model.IPush Model.R13)),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rbx) (Model.OpReg Model.Rdx))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R12) (Model.OpReg Model.Rdi))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R13) (Model.OpReg Model.Rsi))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdx NativeLayout.strLengthField)))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R12) (Model.OpImm 0))),
+        (Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_st_hi"))),
+        (Model.IOp (Model.IBinReg Model.AluXor Model.R12 (Model.OpReg Model.R12))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_st_hi"))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R12) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_st_ok"))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R12) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_st_ok"))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpReg Model.R12))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R13) (Model.OpImm 0))),
+        (Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_ln_hi"))),
+        (Model.IOp (Model.IBinReg Model.AluXor Model.R13 (Model.OpReg Model.R13))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_ln_hi"))),
+        (Model.IOp (Model.ICmp (Model.OpReg Model.R13) (Model.OpReg Model.Rcx))),
+        (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_ln_ok"))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R13) (Model.OpReg Model.Rcx))),
+        (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ssub_ln_ok"))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.R13))),
+        Model.ICall (Abi.nativeRtSym "str_alloc"),
+        (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))),
+        (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR11 NativeLayout.strLengthField)) (Model.RegImmReg Model.R13))),
+        (Model.IOp (Model.ILeaMem Model.Rdi Model.R11 8)),
+        (Model.IOp (Model.ILeaMem Model.Rsi Model.Rbx 8)),
+        (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpReg Model.R12))),
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.R13)))
+      ]
+      (append (oldCopyBytes "ssub") [
+        (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11))),
+        (Model.IOp (Model.IPop Model.R13)),
+        (Model.IOp (Model.IPop Model.R12)),
+        (Model.IOp (Model.IPop Model.Rbx)),
+        (Model.IOp Model.IRet)
+      ]))
+
+-- | `strHash`：`h = h * 131 + c` 的 64-bit 多项式。四字节一组按
+--   `h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3` 推进，尾字节走单字节循环。
+
+oldStrHash : Model.NativeFunc
+oldStrHash = Abi.rtFunc
+    "str_hash"
+    0
+    [(Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))), (Model.IOp (Model.ILeaMem Model.Rsi Model.Rdi 8)), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm 0))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash4_loop"))), (Model.IOp (Model.ICmp (Model.OpReg Model.R8) (Model.OpImm 4))), (Model.IOp (Model.IJcc Model.CondB (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_tail"))), (Model.IOp (Model.IMov32 Model.Rax (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAnd Model.Rcx (Model.OpImm 255))), (Model.IOp (Model.IBinReg Model.AluImul Model.Rcx (Model.OpImm 2248091))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rdx (Model.OpImm 8))), (Model.IOp (Model.IBinReg Model.AluAnd Model.Rdx (Model.OpImm 255))), (Model.IOp (Model.IBinReg Model.AluImul Model.Rdx (Model.OpImm 17161))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rdx (Model.OpImm 16))), (Model.IOp (Model.IBinReg Model.AluAnd Model.Rdx (Model.OpImm 255))), (Model.IOp (Model.IBinReg Model.AluImul Model.Rdx (Model.OpImm 131))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpReg Model.Rdx))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 24))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluImul Model.R9 (Model.OpImm 294499921))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 4))), (Model.IOp (Model.IBinReg Model.AluSub Model.R8 (Model.OpImm 4))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash4_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_tail"))), (Model.IOp (Model.ITest Model.R8 Model.R8)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_done"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_loop"))), (Model.IOp (Model.IMovzx Model.Rax (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IBinReg Model.AluImul Model.R9 (Model.OpImm 131))), (Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluSub Model.R8 (Model.OpImm 1))), (Model.IOp (Model.IJcc Model.CondNz (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_hash_done"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R9))), (Model.IOp Model.IRet)]
+
+-- | `effectId`：FNV-1a 32 位、最后取低 30 位。
+
+oldEffectId : Model.NativeFunc
+oldEffectId = Abi.rtFunc
+    "effect_id"
+    0
+    [(Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))), (Model.IOp (Model.ILeaMem Model.Rsi Model.Rdi 8)), (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpImm 2166136261))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_effid_loop"))), (Model.IOp (Model.ITest Model.R8 Model.R8)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_effid_done"))), (Model.IOp (Model.IMovzx Model.Rax (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluSub Model.R8 (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluXor Model.R9 (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 16777619))), (Model.IOp (Model.IBinReg Model.AluImul Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 4294967295))), (Model.IOp (Model.IBinReg Model.AluAnd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_effid_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_effid_done"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 1073741823))), (Model.IOp (Model.IBinReg Model.AluAnd Model.R9 (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R9))), (Model.IOp Model.IRet)]
+
+-- | `strShow`：rdi = 字符串 -> rax = 带引号、按 `dt_show_string` 转义的新字符串。
+--   分配上界 = 2*n + 8（头）+ 2（引号）；填完再回填实际长度。
+
+oldStrShow : Model.NativeFunc
+oldStrShow = Abi.rtFunc
+    "show_str"
+    32
+    [(Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.strLengthField)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)) (Model.RegImmReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpReg Model.Rax))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 10))), Model.ICall (Abi.nativeRtSym "str_alloc"), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.ILeaMem Model.R8 Model.R11 8)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 34)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 8))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ITest Model.Rcx Model.Rcx)), (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_end"))), (Model.IOp (Model.IMovzx Model.Rax (Model.OpMem (Model.PtrRef Model.PRsi NativeLayout.strLengthField)))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 34))), (Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_quote"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 92))), (Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_bslash"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 10))), (Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_nl"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 9))), (Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_tab"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpImm 13))), (Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_cr"))), (Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) Model.Rax)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_quote"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 92)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 1))) 34)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 2))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_bslash"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 92)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 1))) 92)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 2))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_nl"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 92)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 1))) 110)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 2))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_tab"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 92)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 1))) 116)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 2))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_cr"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 92)), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 1))) 114)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 2))), (Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_ss_end"))), (Model.IOp (Model.IMovByteOp (Model.OpMem (Model.PtrRef Model.PR8 (NativeLayout.escapeField Symbol.EscapeRuntimeTemplate 0))) 34)), (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))), (Model.IOp (Model.ILeaMem Model.Rax Model.R11 8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.R8))), (Model.IOp (Model.IBinReg Model.AluSub Model.Rdx (Model.OpReg Model.Rax))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PR11 NativeLayout.strLengthField)) (Model.RegImmReg Model.Rdx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11))), (Model.IOp Model.IRet)]
+
+oldStrFromBytes : Model.NativeFunc
+oldStrFromBytes = Abi.rtFunc
+    "str_from_bytes"
+    16
+    [(Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)) (Model.RegImmReg Model.Rsi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rsi))), Model.ICall (Abi.nativeRtSym "str_alloc"), (Model.IOp (Model.IMov (Model.OpReg R11) (Model.OpReg Model.Rax))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef PR11 NativeLayout.strLengthField)) (Model.RegImmReg Model.Rcx))), (Model.IOp (ILeaMem Model.Rdi R11 8)), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))), (Model.IOp IRepMovsb), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg R11))), (Model.IOp Model.IRet)]
+
+oldStrFromC : Model.NativeFunc
+oldStrFromC = Abi.rtFunc
+    "str_from_c"
+    8
+    [(Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))), (Model.IOp (Model.IBinReg Model.AluXor Model.Rcx (Model.OpReg Model.Rcx))), (Model.IOp (ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sfc_scan"))), (Model.IOp (Model.IMovzx Model.Rax (Model.OpMemX Model.Rdi Model.Rcx 0))), (Model.IOp (ICmp (Model.OpReg Model.Rax) (Model.OpImm 0))), (Model.IOp (IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sfc_done"))), (Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpImm 1))), (Model.IOp (IJmp (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sfc_scan"))), (Model.IOp (ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lrt_sfc_done"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rsi) (Model.OpReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)))), Model.ICall (Abi.nativeRtSym "str_from_bytes"), (Model.IOp Model.IRet)]
+
+oldStrOneChar : Model.NativeFunc
+oldStrOneChar = Abi.rtFunc
+    "str_one_char"
+    8
+    [(Model.IOp (Model.IMovMem (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)) (Model.RegImmReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm 1))), Model.ICall (Abi.nativeRtSym "str_alloc"), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 1))), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) (Model.RegImmReg Model.Rcx))), (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 0)))), (Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strDataField)) Model.Rcx)), (Model.IOp Model.IRet)]
+
+oldStrEmpty : Model.NativeFunc
+oldStrEmpty = Abi.rtFunc
+    "str_empty"
+    0
+    [(Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))), Model.ICall (Abi.nativeRtSym "str_alloc"), (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.strLengthField)) (Model.RegImmImm 0)))]
+
+-- | @name native-builder-string-migration
+export case_native_builder_string_migration : () ->{TEnv.testenv} Unit
+case_native_builder_string_migration () =
+  let
+    oldStrLtFn = oldStrCompareBool "str_lt" Model.CondL
+    oldStrLeFn = oldStrCompareBool "str_le" Model.CondLe
+    oldStrGtFn = oldStrCompareBool "str_gt" Model.CondG
+    oldStrGeFn = oldStrCompareBool "str_ge" Model.CondGe
+    copyProbeFn = Abi.rtRawFunc "copy_probe" (Runtime.copyBytesInstrs "tst")
+    _ = checkCase "copy-bytes-eq" (renderWith (Runtime.copyBytesInstrs "tst") == renderWith (oldCopyBytes "tst")) "migrated copyBytesInstrs keeps identical rendered Instr"
+    _ = checkCase "copy-bytes-verify" (length (Verify.verifyFunc copyProbeFn) == 0) "migrated copyBytesInstrs output passes Verify"
+    _ = checkCase "str-alloc-eq" (runtimeMatches "str_alloc" oldStrAlloc) "migrated str_alloc keeps identical rendered Instr"
+    _ = checkCase "str-length-eq" (runtimeMatches "str_length" oldStrLengthFn) "migrated str_length keeps identical rendered Instr"
+    _ = checkCase "str-concat-eq" (runtimeMatches "str_concat" oldStrConcat) "migrated str_concat keeps identical rendered Instr"
+    _ = checkCase "str-copy-data-eq" (runtimeMatches "str_copy_data" oldStrCopyData) "migrated str_copy_data keeps identical rendered Instr"
+    _ = checkCase "bytes-eq-eq" (runtimeMatches "bytes_eq" oldBytesEq) "migrated bytes_eq keeps identical rendered Instr"
+    _ = checkCase "str-eq-eq" (runtimeMatches "str_eq" oldStrEq) "migrated str_eq keeps identical rendered Instr"
+    _ = checkCase "str-neq-eq" (runtimeMatches "str_neq" oldStrNeq) "migrated str_neq keeps identical rendered Instr"
+    _ = checkCase "bytes-cmp-eq" (runtimeMatches "bytes_cmp" oldBytesCmp) "migrated bytes_cmp keeps identical rendered Instr"
+    _ = checkCase "str-compare-eq" (runtimeMatches "str_compare" oldStrCompare) "migrated str_compare keeps identical rendered Instr"
+    _ = checkCase "str-lt-eq" (runtimeMatches "str_lt" oldStrLtFn) "migrated str_lt keeps identical rendered Instr"
+    _ = checkCase "str-le-eq" (runtimeMatches "str_le" oldStrLeFn) "migrated str_le keeps identical rendered Instr"
+    _ = checkCase "str-gt-eq" (runtimeMatches "str_gt" oldStrGtFn) "migrated str_gt keeps identical rendered Instr"
+    _ = checkCase "str-ge-eq" (runtimeMatches "str_ge" oldStrGeFn) "migrated str_ge keeps identical rendered Instr"
+    _ = checkCase "str-from-int-eq" (runtimeMatches "str_from_int" oldStrFromInt) "migrated str_from_int keeps identical rendered Instr"
+    _ = checkCase "str-at-eq" (runtimeMatches "str_at" oldStrAt) "migrated str_at keeps identical rendered Instr"
+    _ = checkCase "str-substring-eq" (runtimeMatches "str_substring" oldStrSubstring) "migrated str_substring keeps identical rendered Instr"
+    _ = checkCase "str-hash-eq" (runtimeMatches "str_hash" oldStrHash) "migrated str_hash keeps identical rendered Instr"
+    _ = checkCase "effect-id-eq" (runtimeMatches "effect_id" oldEffectId) "migrated effect_id keeps identical rendered Instr"
+    _ = checkCase "show-str-eq" (runtimeMatches "show_str" oldStrShow) "migrated show_str keeps identical rendered Instr"
+    _ = checkCase "str-from-bytes-eq" (runtimeMatches "str_from_bytes" oldStrFromBytes) "migrated str_from_bytes keeps identical rendered Instr"
+    _ = checkCase "str-from-c-eq" (runtimeMatches "str_from_c" oldStrFromC) "migrated str_from_c keeps identical rendered Instr"
+    _ = checkCase "str-one-char-eq" (runtimeMatches "str_one_char" oldStrOneChar) "migrated str_one_char keeps identical rendered Instr"
+    _ = checkCase "str-empty-eq" (runtimeMatches "str_empty" oldStrEmpty) "migrated str_empty keeps identical rendered Instr"
+    _ = checkCase "str-alloc-verify" (runtimeVerifyOk "str_alloc") "migrated str_alloc passes Verify"
+    _ = checkCase "str-length-verify" (runtimeVerifyOk "str_length") "migrated str_length passes Verify"
+    _ = checkCase "str-concat-verify" (runtimeVerifyOk "str_concat") "migrated str_concat passes Verify"
+    _ = checkCase "str-copy-data-verify" (runtimeVerifyOk "str_copy_data") "migrated str_copy_data passes Verify"
+    _ = checkCase "bytes-eq-verify" (runtimeVerifyOk "bytes_eq") "migrated bytes_eq passes Verify"
+    _ = checkCase "str-eq-verify" (runtimeVerifyOk "str_eq") "migrated str_eq passes Verify"
+    _ = checkCase "str-neq-verify" (runtimeVerifyOk "str_neq") "migrated str_neq passes Verify"
+    _ = checkCase "bytes-cmp-verify" (runtimeVerifyOk "bytes_cmp") "migrated bytes_cmp passes Verify"
+    _ = checkCase "str-compare-verify" (runtimeVerifyOk "str_compare") "migrated str_compare passes Verify"
+    _ = checkCase "str-lt-verify" (runtimeVerifyOk "str_lt") "migrated str_lt passes Verify"
+    _ = checkCase "str-le-verify" (runtimeVerifyOk "str_le") "migrated str_le passes Verify"
+    _ = checkCase "str-gt-verify" (runtimeVerifyOk "str_gt") "migrated str_gt passes Verify"
+    _ = checkCase "str-ge-verify" (runtimeVerifyOk "str_ge") "migrated str_ge passes Verify"
+    _ = checkCase "str-from-int-verify" (runtimeVerifyOk "str_from_int") "migrated str_from_int passes Verify"
+    _ = checkCase "str-at-verify" (runtimeVerifyOk "str_at") "migrated str_at passes Verify"
+    _ = checkCase "str-substring-verify" (runtimeVerifyOk "str_substring") "migrated str_substring passes Verify"
+    _ = checkCase "str-hash-verify" (runtimeVerifyOk "str_hash") "migrated str_hash passes Verify"
+    _ = checkCase "effect-id-verify" (runtimeVerifyOk "effect_id") "migrated effect_id passes Verify"
+    _ = checkCase "show-str-verify" (runtimeVerifyOk "show_str") "migrated show_str passes Verify"
+    _ = checkCase "str-from-bytes-verify" (runtimeVerifyOk "str_from_bytes") "migrated str_from_bytes passes Verify"
+    _ = checkCase "str-from-c-verify" (runtimeVerifyOk "str_from_c") "migrated str_from_c passes Verify"
+    _ = checkCase "str-one-char-verify" (runtimeVerifyOk "str_one_char") "migrated str_one_char passes Verify"
+    _ = checkCase "str-empty-verify" (runtimeVerifyOk "str_empty") "migrated str_empty passes Verify"
+  in MkUnit

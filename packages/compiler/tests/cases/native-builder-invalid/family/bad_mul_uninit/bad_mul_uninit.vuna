@@ -1,0 +1,13 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 无符号乘：源寄存器未初始化时在构造期被拒绝。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rax Builder.KInt
+      p1 = Builder.mulUnsigned p0 Model.Rcx Builder.isOk
+    in p1)

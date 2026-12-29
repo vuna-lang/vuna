@@ -625,109 +625,133 @@ natSuccFn =
 -- ---------------------------------------------------------------
 -- 字符串：堆分配与基本操作
 -- ---------------------------------------------------------------
+-- 字符串与字节拷贝族（#1844）已迁到 `Builder` 组合子：函数名、调用符号与调用签名都从
+-- `Builder.RtFn` 闭合表派生，模板不再手拼字符串符号或裸 `List Instr`。
 -- | 小串复制循环（`rdi` 目的、`rsi` 源、`rcx` 字节数；只改 rdi/rsi/rcx/r8）。
 --   短串上 `rep movsb` 的启动开销明显；1 字节、4~7 字节、8~16 字节走重叠拷贝，
 --   超过 16 字节先按 8 字节字循环，避免逐字节尾循环的逐字节分支。
 export copyBytesInstrs : String -> List Instr
 copyBytesInstrs tag =
-  let
-    loop = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_loop")
-    finish16 = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_f16")
-    one = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_one")
-    small = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_small")
-    quad = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_quad")
-    bytes = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_byte")
-    done = Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_done")
-  in
-    [
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ done)),
-      (IOp (ICmp (OpReg Rcx) (OpImm 8))),
-      (IOp (IJcc CondB small)),
-      (IOp (ILabel loop)),
-      (IOp (ICmp (OpReg Rcx) (OpImm 16))),
-      (IOp (IJcc CondBe finish16)),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-      (IOp (IMovMem (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R8))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 8))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 8))),
-      (IOp (IBinReg AluSub Rcx (OpImm 8))),
-      (IOp (IJmp loop)),
-      (IOp (ILabel finish16)),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-      (IOp (IMovMem (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R8))),
-      (IOp (IMov (OpReg R8) (OpMemX Rsi Rcx (0 - 8)))),
-      (IOp (IMovMem (OpMemX Rdi Rcx (0 - 8)) (RegImmReg R8))),
-      (IOp (IBinReg AluAdd Rsi (OpReg Rcx))),
-      (IOp (IBinReg AluAdd Rdi (OpReg Rcx))),
-      (IOp (IJmp done)),
-      (IOp (ILabel small)),
-      (IOp (ICmp (OpReg Rcx) (OpImm 1))),
-      (IOp (IJcc CondE one)),
-      (IOp (ICmp (OpReg Rcx) (OpImm 4))),
-      (IOp (IJcc CondB bytes)),
-      (IOp (IMov32 R8 (OpMem (PtrRef PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-      (IOp (IMov32Mem (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) R8)),
-      (IOp (IMov32 R8 (OpMemX Rsi Rcx (0 - 4)))),
-      (IOp (IMov32Mem (OpMemX Rdi Rcx (0 - 4)) R8)),
-      (IOp (IBinReg AluAdd Rsi (OpReg Rcx))),
-      (IOp (IBinReg AluAdd Rdi (OpReg Rcx))),
-      (IOp (IJmp done)),
-      (IOp (ILabel one)),
-      (IOp (IMovzx R8 (OpMem (PtrRef PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-      (IOp (IMovByteRegOp (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) R8)),
-      (IOp (IBinReg AluAdd Rsi (OpImm 1))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IJmp done)),
-      (IOp (ILabel bytes)),
-      (IOp (IMovzx R8 (OpMem (PtrRef PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
-      (IOp (IMovByteRegOp (OpMem (PtrRef PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) R8)),
-      (IOp (IBinReg AluAdd Rsi (OpImm 1))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IBinReg AluSub Rcx (OpImm 1))),
-      (IOp (IJcc CondNz bytes)),
-      (IOp (ILabel done))
-    ]
+  Builder.erase
+    (Builder.withBlockScope (\scope0 =>
+      let
+        cLoop = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_loop"))
+        cF16 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_f16"))
+        cOne = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_one"))
+        cSmall = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_small"))
+        cQuad = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_quad"))
+        cBytes = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_byte"))
+        cDone = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate (".Lrt_" ++ tag ++ "_done"))
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+        p2 = Builder.assumeReg p1 Rcx Builder.KInt
+        p3 = Builder.testRegs p2 Rcx Rcx Builder.isOk
+        p4 = Builder.jccScoped scope0 p3 CondZ cDone Builder.isOk
+        p5 = Builder.cmpRegImm p4 Rcx 8 Builder.isOk
+        p6 = Builder.jccScoped scope0 p5 CondB cSmall Builder.isOk
+        p7 = Builder.labelHereScoped scope0 p6 cLoop
+        snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny))] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p8 = Builder.cmpRegImm snap7 Rcx 16 Builder.isOk
+        p9 = Builder.jccScoped scope0 p8 CondBe cF16 Builder.isOk
+        p10 = Builder.loadPtrInt p9 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p11 = Builder.storePtrReg p10 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+        p12 = Builder.addPtrImm p11 Rsi 8 Builder.isOk
+        p13 = Builder.addPtrImm p12 Rdi 8 Builder.isOk
+        p14 = Builder.aluRegImm p13 AluSub Rcx 8 Builder.isOk
+        p15 = Builder.jumpScoped scope0 p14 cLoop
+        snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p16 = Builder.labelHereScoped scope0 snap15 cF16
+        p17 = Builder.loadPtrInt p16 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p18 = Builder.storePtrReg p17 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+        p19 = Builder.loadMemXInt p18 R8 Rsi Rcx (0 - 8) Builder.isOk
+        p20 = Builder.storeMemXReg p19 Rdi Rcx (0 - 8) R8 Builder.isOk
+        p21 = Builder.addPtrReg p20 Rsi Rcx Builder.isOk
+        p22 = Builder.addPtrReg p21 Rdi Rcx Builder.isOk
+        p23 = Builder.jumpScoped scope0 p22 cDone
+        snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p24 = Builder.labelHereScoped scope0 snap23 cSmall
+        p25 = Builder.cmpRegImm p24 Rcx 1 Builder.isOk
+        p26 = Builder.jccScoped scope0 p25 CondE cOne Builder.isOk
+        p27 = Builder.cmpRegImm p26 Rcx 4 Builder.isOk
+        p28 = Builder.jccScoped scope0 p27 CondB cBytes Builder.isOk
+        p29 = Builder.loadPtr32 p28 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p30 = Builder.storePtr32 p29 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+        p31 = Builder.loadMemX32 p30 R8 Rsi Rcx (0 - 4) Builder.isOk
+        snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p32 = Builder.storeMemX32 snap31 Rdi Rcx (0 - 4) R8 Builder.isOk
+        p33 = Builder.addPtrReg p32 Rsi Rcx Builder.isOk
+        p34 = Builder.addPtrReg p33 Rdi Rcx Builder.isOk
+        p35 = Builder.jumpScoped scope0 p34 cDone
+        p36 = Builder.labelHereScoped scope0 p35 cOne
+        p37 = Builder.loadPtrByte p36 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p38 = Builder.storePtrByteReg p37 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+        p39 = Builder.addPtrImm p38 Rsi 1 Builder.isOk
+        snap39 = Builder.refreshState p39 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p40 = Builder.addPtrImm snap39 Rdi 1 Builder.isOk
+        p41 = Builder.jumpScoped scope0 p40 cDone
+        p42 = Builder.labelHereScoped scope0 p41 cBytes
+        p43 = Builder.loadPtrByte p42 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p44 = Builder.storePtrByteReg p43 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+        p45 = Builder.addPtrImm p44 Rsi 1 Builder.isOk
+        p46 = Builder.addPtrImm p45 Rdi 1 Builder.isOk
+        p47 = Builder.aluRegImm p46 AluSub Rcx 1 Builder.isOk
+        snap47 = Builder.refreshState p47 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+        p48 = Builder.jccScoped scope0 snap47 CondNz cBytes Builder.isOk
+        p49 = Builder.labelHereScoped scope0 p48 cDone
+      in p49))
 
 -- | `rdi` = 字符串**数据字节数**（不含长度头），返回 `rax` = 新对象起始地址。
 --   分配 = 数据 + 8 字节头；payload 是字节，标记时不扫。
 strAllocFn : NativeFunc
 strAllocFn =
   rtRawFunc
-    "str_alloc"
-    [
-      (IOp (IBinReg AluAdd Rdi (OpImm nativeStrHeaderBytes))),
-      (IOp (IMov (OpReg Rax) (OpRip (nativeExactDataSym allocRegionFlagLabel)))),
-      (IOp (ITest Rax Rax)),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_region"))),
-      (IOp (ICmp (OpReg Rdi) (OpImm 24))),
-      (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_32"))),
-      (IOp (ICmp (OpReg Rdi) (OpImm 56))),
-      (IOp (IJcc CondBe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_64"))),
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "alloc_fast"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_32"))),
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "alloc32"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_64"))),
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "alloc64"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_mark"))),
-      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)))))),
-      (IOp (IBinReg AluOr R11 (OpImm nativeLeafFlag))),
-      (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)))) (RegImmReg R11))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_region"))),
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "st_region_alloc"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName Builder.RtStrAlloc)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          regionL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_region")
+          l32 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_32")
+          l64 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_64")
+          markL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_str_alloc_mark")
+          p0 = Builder.assumeReg Builder.beginRawPlan Rdi Builder.KInt
+          p1 = Builder.aluRegImm p0 AluAdd Rdi nativeStrHeaderBytes Builder.isOk
+          p2 = Builder.loadRipInt p1 Rax (nativeExactDataSym allocRegionFlagLabel)
+          p3 = Builder.testRegs p2 Rax Rax Builder.isOk
+          p4 = Builder.jccScoped scope0 p3 CondNz regionL Builder.isOk
+          p5 = Builder.cmpRegImm p4 Rdi 24 Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondBe l32 Builder.isOk
+          p7 = Builder.cmpRegImm p6 Rdi 56 Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p8 = Builder.jccScoped scope0 snap7 CondBe l64 Builder.isOk
+          p9 = Builder.subRsp8 p8 Builder.isOk
+          p10 = Builder.callSigned p9 Builder.RtAllocFast Builder.isOk
+          p11 = Builder.addRsp8 p10 Builder.isOk
+          p12 = Builder.jumpScoped scope0 p11 markL
+          p13 = Builder.labelHereScoped scope0 p12 l32
+          p14 = Builder.assumeReg p13 Rdi Builder.KInt
+          p15 = Builder.subRsp8 p14 Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, Builder.KClobbered)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.callSigned snap15 Builder.RtAlloc32 Builder.isOk
+          p17 = Builder.addRsp8 p16 Builder.isOk
+          p18 = Builder.jumpScoped scope0 p17 markL
+          p19 = Builder.labelHereScoped scope0 p18 l64
+          p20 = Builder.assumeReg p19 Rdi Builder.KInt
+          p21 = Builder.subRsp8 p20 Builder.isOk
+          p22 = Builder.callSigned p21 Builder.RtAlloc64 Builder.isOk
+          p23 = Builder.addRsp8 p22 Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, Builder.KClobbered)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p24 = Builder.labelHereScoped scope0 snap23 markL
+          p25 = Builder.loadPtrInt p24 R11 PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)) Builder.isOk
+          p26 = Builder.aluRegImm p25 AluOr R11 nativeLeafFlag Builder.isOk
+          p27 = Builder.storePtrReg p26 PRax (NativeLayout.escapeField Sym.EscapeRuntimeTemplate (0 - 8)) R11 Builder.isOk
+          p28 = Builder.retJoin scope0 p27 regionL
+          p29 = Builder.assumeReg p28 Rdi Builder.KInt
+          p30 = Builder.subRsp8 p29 Builder.isOk
+          p31 = Builder.callSigned p30 Builder.RtStRegionAlloc Builder.isOk
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, Builder.KClobbered)] [] Builder.FlagsDead Builder.stackZero16 Builder.isOk
+          p32 = Builder.addRsp8 snap31 Builder.isOk
+          p33 = Builder.ret p32
+        in p33)))
 
 -- | `rdi` = 字符串 -> rax = 字节数。
 strLengthFn : NativeFunc
@@ -735,138 +759,423 @@ strLengthFn =
   let
     p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
     p1 = Builder.loadPtrInt p0 Rax PRdi NativeLayout.strLengthField Builder.isOk
-  in rtFunc "str_length" 0 (Builder.erase p1)
+  in rtFunc (Builder.rtFnName Builder.RtStrLength) 0 (Builder.erase p1)
 
 -- | `++`：rdi/rsi = 两个字符串 -> rax = 新字符串。
 strConcatFn : NativeFunc
 strConcatFn =
   rtFunc
-    "str_concat"
+    (Builder.rtFnName Builder.RtStrConcat)
     32
-    (append
-      [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (IBin AluAdd (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtSym "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))), (IOp (IMovMem (OpMem (PtrRef PR11 NativeLayout.strLengthField)) (RegImmReg Rax))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IBinReg AluAdd Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi NativeLayout.strLengthFromDataField))))]
-      (append (copyBytesInstrs "sc1") (append [(IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IBinReg AluAdd Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi NativeLayout.strLengthFromDataField))))] (append (copyBytesInstrs "sc2") [(IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]))))
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          c1Loop = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_loop")
+          c1F16 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_f16")
+          c1One = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_one")
+          c1Small = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_small")
+          c1Quad = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_quad")
+          c1Bytes = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_byte")
+          c1Done = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc1_done")
+          c2Loop = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_loop")
+          c2F16 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_f16")
+          c2One = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_one")
+          c2Small = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_small")
+          c2Quad = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_quad")
+          c2Bytes = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_byte")
+          c2Done = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc2_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+          p2 = Builder.storeSlot p1 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p3 = Builder.storeSlot p2 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+          p4 = Builder.loadPtrInt p3 Rax PRdi NativeLayout.strLengthField Builder.isOk
+          p5 = Builder.aluRaxMem p4 AluAdd PRsi NativeLayout.strLengthField Builder.isOk
+          p6 = Builder.storeSlot p5 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rax) Builder.isOk
+          p7 = Builder.movReg p6 Rdi Rax Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rdi, Builder.KInt)] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.callSigned snap7 Builder.RtStrAlloc Builder.isOk
+          p9 = Builder.movReg p8 R11 Rax Builder.isOk
+          p10 = Builder.loadSlot p9 Rax (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p11 = Builder.storePtrReg p10 PR11 NativeLayout.strLengthField Rax Builder.isOk
+          p12 = Builder.leaPtr p11 Rdi R11 8 Builder.isOk
+          p13 = Builder.loadSlot p12 Rsi (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p14 = Builder.addPtrImm p13 Rsi 8 Builder.isOk
+          p15 = Builder.loadPtrInt p14 Rcx PRsi NativeLayout.strLengthFromDataField Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a0 = Builder.assumeReg snap15 Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          a1 = Builder.assumeReg a0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          a2 = Builder.assumeReg a1 Rcx Builder.KInt
+          a3 = Builder.testRegs a2 Rcx Rcx Builder.isOk
+          a4 = Builder.jccScoped scope0 a3 CondZ c1Done Builder.isOk
+          a5 = Builder.cmpRegImm a4 Rcx 8 Builder.isOk
+          a6 = Builder.jccScoped scope0 a5 CondB c1Small Builder.isOk
+          a7 = Builder.labelHereScoped scope0 a6 c1Loop
+          snap23 = Builder.refreshState a7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a8 = Builder.cmpRegImm snap23 Rcx 16 Builder.isOk
+          a9 = Builder.jccScoped scope0 a8 CondBe c1F16 Builder.isOk
+          a10 = Builder.loadPtrInt a9 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a11 = Builder.storePtrReg a10 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a12 = Builder.addPtrImm a11 Rsi 8 Builder.isOk
+          a13 = Builder.addPtrImm a12 Rdi 8 Builder.isOk
+          a14 = Builder.aluRegImm a13 AluSub Rcx 8 Builder.isOk
+          a15 = Builder.jumpScoped scope0 a14 c1Loop
+          snap31 = Builder.refreshState a15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a16 = Builder.labelHereScoped scope0 snap31 c1F16
+          a17 = Builder.loadPtrInt a16 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a18 = Builder.storePtrReg a17 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a19 = Builder.loadMemXInt a18 R8 Rsi Rcx (0 - 8) Builder.isOk
+          a20 = Builder.storeMemXReg a19 Rdi Rcx (0 - 8) R8 Builder.isOk
+          a21 = Builder.addPtrReg a20 Rsi Rcx Builder.isOk
+          a22 = Builder.addPtrReg a21 Rdi Rcx Builder.isOk
+          a23 = Builder.jumpScoped scope0 a22 c1Done
+          snap39 = Builder.refreshState a23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a24 = Builder.labelHereScoped scope0 snap39 c1Small
+          a25 = Builder.cmpRegImm a24 Rcx 1 Builder.isOk
+          a26 = Builder.jccScoped scope0 a25 CondE c1One Builder.isOk
+          a27 = Builder.cmpRegImm a26 Rcx 4 Builder.isOk
+          a28 = Builder.jccScoped scope0 a27 CondB c1Bytes Builder.isOk
+          a29 = Builder.loadPtr32 a28 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a30 = Builder.storePtr32 a29 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a31 = Builder.loadMemX32 a30 R8 Rsi Rcx (0 - 4) Builder.isOk
+          snap47 = Builder.refreshState a31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a32 = Builder.storeMemX32 snap47 Rdi Rcx (0 - 4) R8 Builder.isOk
+          a33 = Builder.addPtrReg a32 Rsi Rcx Builder.isOk
+          a34 = Builder.addPtrReg a33 Rdi Rcx Builder.isOk
+          a35 = Builder.jumpScoped scope0 a34 c1Done
+          a36 = Builder.labelHereScoped scope0 a35 c1One
+          a37 = Builder.loadPtrByte a36 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a38 = Builder.storePtrByteReg a37 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a39 = Builder.addPtrImm a38 Rsi 1 Builder.isOk
+          snap55 = Builder.refreshState a39 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a40 = Builder.addPtrImm snap55 Rdi 1 Builder.isOk
+          a41 = Builder.jumpScoped scope0 a40 c1Done
+          a42 = Builder.labelHereScoped scope0 a41 c1Bytes
+          a43 = Builder.loadPtrByte a42 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a44 = Builder.storePtrByteReg a43 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a45 = Builder.addPtrImm a44 Rsi 1 Builder.isOk
+          a46 = Builder.addPtrImm a45 Rdi 1 Builder.isOk
+          a47 = Builder.aluRegImm a46 AluSub Rcx 1 Builder.isOk
+          snap63 = Builder.refreshState a47 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a48 = Builder.jccScoped scope0 snap63 CondNz c1Bytes Builder.isOk
+          a49 = Builder.labelHereScoped scope0 a48 c1Done
+          p16 = Builder.loadSlot a49 Rsi (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p17 = Builder.addPtrImm p16 Rsi 8 Builder.isOk
+          p18 = Builder.loadPtrInt p17 Rcx PRsi NativeLayout.strLengthFromDataField Builder.isOk
+          b0 = Builder.assumeReg p18 Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          b1 = Builder.assumeReg b0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          b2 = Builder.assumeReg b1 Rcx Builder.KInt
+          snap71 = Builder.refreshState b2 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b3 = Builder.testRegs snap71 Rcx Rcx Builder.isOk
+          b4 = Builder.jccScoped scope0 b3 CondZ c2Done Builder.isOk
+          b5 = Builder.cmpRegImm b4 Rcx 8 Builder.isOk
+          b6 = Builder.jccScoped scope0 b5 CondB c2Small Builder.isOk
+          b7 = Builder.labelHereScoped scope0 b6 c2Loop
+          b8 = Builder.cmpRegImm b7 Rcx 16 Builder.isOk
+          b9 = Builder.jccScoped scope0 b8 CondBe c2F16 Builder.isOk
+          b10 = Builder.loadPtrInt b9 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          snap79 = Builder.refreshState b10 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b11 = Builder.storePtrReg snap79 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          b12 = Builder.addPtrImm b11 Rsi 8 Builder.isOk
+          b13 = Builder.addPtrImm b12 Rdi 8 Builder.isOk
+          b14 = Builder.aluRegImm b13 AluSub Rcx 8 Builder.isOk
+          b15 = Builder.jumpScoped scope0 b14 c2Loop
+          b16 = Builder.labelHereScoped scope0 b15 c2F16
+          b17 = Builder.loadPtrInt b16 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          b18 = Builder.storePtrReg b17 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          snap87 = Builder.refreshState b18 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b19 = Builder.loadMemXInt snap87 R8 Rsi Rcx (0 - 8) Builder.isOk
+          b20 = Builder.storeMemXReg b19 Rdi Rcx (0 - 8) R8 Builder.isOk
+          b21 = Builder.addPtrReg b20 Rsi Rcx Builder.isOk
+          b22 = Builder.addPtrReg b21 Rdi Rcx Builder.isOk
+          b23 = Builder.jumpScoped scope0 b22 c2Done
+          b24 = Builder.labelHereScoped scope0 b23 c2Small
+          b25 = Builder.cmpRegImm b24 Rcx 1 Builder.isOk
+          b26 = Builder.jccScoped scope0 b25 CondE c2One Builder.isOk
+          snap95 = Builder.refreshState b26 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b27 = Builder.cmpRegImm snap95 Rcx 4 Builder.isOk
+          b28 = Builder.jccScoped scope0 b27 CondB c2Bytes Builder.isOk
+          b29 = Builder.loadPtr32 b28 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          b30 = Builder.storePtr32 b29 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          b31 = Builder.loadMemX32 b30 R8 Rsi Rcx (0 - 4) Builder.isOk
+          b32 = Builder.storeMemX32 b31 Rdi Rcx (0 - 4) R8 Builder.isOk
+          b33 = Builder.addPtrReg b32 Rsi Rcx Builder.isOk
+          b34 = Builder.addPtrReg b33 Rdi Rcx Builder.isOk
+          snap103 = Builder.refreshState b34 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b35 = Builder.jumpScoped scope0 snap103 c2Done
+          b36 = Builder.labelHereScoped scope0 b35 c2One
+          b37 = Builder.loadPtrByte b36 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          b38 = Builder.storePtrByteReg b37 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          b39 = Builder.addPtrImm b38 Rsi 1 Builder.isOk
+          b40 = Builder.addPtrImm b39 Rdi 1 Builder.isOk
+          b41 = Builder.jumpScoped scope0 b40 c2Done
+          b42 = Builder.labelHereScoped scope0 b41 c2Bytes
+          snap111 = Builder.refreshState b42 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          b43 = Builder.loadPtrByte snap111 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          b44 = Builder.storePtrByteReg b43 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          b45 = Builder.addPtrImm b44 Rsi 1 Builder.isOk
+          b46 = Builder.addPtrImm b45 Rdi 1 Builder.isOk
+          b47 = Builder.aluRegImm b46 AluSub Rcx 1 Builder.isOk
+          b48 = Builder.jccScoped scope0 b47 CondNz c2Bytes Builder.isOk
+          b49 = Builder.labelHereScoped scope0 b48 c2Done
+          p19 = Builder.movReg b49 Rax R11 Builder.isOk
+          snap119 = Builder.refreshState p19 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, (Builder.KPtr Builder.PtrLayoutString)), (2, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p20 = Builder.ret snap119
+        in p20)))
 
 -- | 多段拼接的共享拷贝 helper：`rdi` = 结果数据游标、`rsi` = 源字符串 ->
 --   `rax` = 前移后的结果游标。字节循环只保留在运行时里，不在调用点展开。
 strCopyDataFn : NativeFunc
 strCopyDataFn =
   rtFunc
-    "str_copy_data"
+    (Builder.rtFnName Builder.RtStrCopyData)
     0
-    (append
-      [(IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IBinReg AluAdd Rsi (OpImm 8)))]
-      (append (copyBytesInstrs "scd") [(IOp (IMov (OpReg Rax) (OpReg Rdi)))]))
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          cdLoop = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_loop")
+          cdF16 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_f16")
+          cdOne = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_one")
+          cdSmall = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_small")
+          cdQuad = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_quad")
+          cdBytes = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_byte")
+          cdDone = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_scd_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+          p2 = Builder.loadPtrInt p1 Rcx PRsi NativeLayout.strLengthField Builder.isOk
+          p3 = Builder.addPtrImm p2 Rsi 8 Builder.isOk
+          a0 = Builder.assumeReg p3 Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          a1 = Builder.assumeReg a0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          a2 = Builder.assumeReg a1 Rcx Builder.KInt
+          a3 = Builder.testRegs a2 Rcx Rcx Builder.isOk
+          snap7 = Builder.refreshState a3 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny))] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a4 = Builder.jccScoped scope0 snap7 CondZ cdDone Builder.isOk
+          a5 = Builder.cmpRegImm a4 Rcx 8 Builder.isOk
+          a6 = Builder.jccScoped scope0 a5 CondB cdSmall Builder.isOk
+          a7 = Builder.labelHereScoped scope0 a6 cdLoop
+          a8 = Builder.cmpRegImm a7 Rcx 16 Builder.isOk
+          a9 = Builder.jccScoped scope0 a8 CondBe cdF16 Builder.isOk
+          a10 = Builder.loadPtrInt a9 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a11 = Builder.storePtrReg a10 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          snap15 = Builder.refreshState a11 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a12 = Builder.addPtrImm snap15 Rsi 8 Builder.isOk
+          a13 = Builder.addPtrImm a12 Rdi 8 Builder.isOk
+          a14 = Builder.aluRegImm a13 AluSub Rcx 8 Builder.isOk
+          a15 = Builder.jumpScoped scope0 a14 cdLoop
+          a16 = Builder.labelHereScoped scope0 a15 cdF16
+          a17 = Builder.loadPtrInt a16 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a18 = Builder.storePtrReg a17 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a19 = Builder.loadMemXInt a18 R8 Rsi Rcx (0 - 8) Builder.isOk
+          snap23 = Builder.refreshState a19 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a20 = Builder.storeMemXReg snap23 Rdi Rcx (0 - 8) R8 Builder.isOk
+          a21 = Builder.addPtrReg a20 Rsi Rcx Builder.isOk
+          a22 = Builder.addPtrReg a21 Rdi Rcx Builder.isOk
+          a23 = Builder.jumpScoped scope0 a22 cdDone
+          a24 = Builder.labelHereScoped scope0 a23 cdSmall
+          a25 = Builder.cmpRegImm a24 Rcx 1 Builder.isOk
+          a26 = Builder.jccScoped scope0 a25 CondE cdOne Builder.isOk
+          a27 = Builder.cmpRegImm a26 Rcx 4 Builder.isOk
+          snap31 = Builder.refreshState a27 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a28 = Builder.jccScoped scope0 snap31 CondB cdBytes Builder.isOk
+          a29 = Builder.loadPtr32 a28 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a30 = Builder.storePtr32 a29 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a31 = Builder.loadMemX32 a30 R8 Rsi Rcx (0 - 4) Builder.isOk
+          a32 = Builder.storeMemX32 a31 Rdi Rcx (0 - 4) R8 Builder.isOk
+          a33 = Builder.addPtrReg a32 Rsi Rcx Builder.isOk
+          a34 = Builder.addPtrReg a33 Rdi Rcx Builder.isOk
+          a35 = Builder.jumpScoped scope0 a34 cdDone
+          snap39 = Builder.refreshState a35 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a36 = Builder.labelHereScoped scope0 snap39 cdOne
+          a37 = Builder.loadPtrByte a36 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a38 = Builder.storePtrByteReg a37 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a39 = Builder.addPtrImm a38 Rsi 1 Builder.isOk
+          a40 = Builder.addPtrImm a39 Rdi 1 Builder.isOk
+          a41 = Builder.jumpScoped scope0 a40 cdDone
+          a42 = Builder.labelHereScoped scope0 a41 cdBytes
+          a43 = Builder.loadPtrByte a42 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          snap47 = Builder.refreshState a43 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          a44 = Builder.storePtrByteReg snap47 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a45 = Builder.addPtrImm a44 Rsi 1 Builder.isOk
+          a46 = Builder.addPtrImm a45 Rdi 1 Builder.isOk
+          a47 = Builder.aluRegImm a46 AluSub Rcx 1 Builder.isOk
+          a48 = Builder.jccScoped scope0 a47 CondNz cdBytes Builder.isOk
+          a49 = Builder.labelHereScoped scope0 a48 cdDone
+          p4 = Builder.movReg a49 Rax Rdi Builder.isOk
+        in p4)))
 
--- | `==`：rdi/rsi = 两个字符串 -> rax = 0/1。
 -- | 逐字节相等（`rdi`/`rsi` = 数据起点、`rcx` = 字节数）→ rax = 0/1。
 --   按 8 字节字比较，尾部逐字节：`repe cmpsb` 在短字符串上比等价的标量循环慢一个数量级
 --   （实测 32 B 约 5.8×、64 B 约 9.7×），而编译器自身的 HashMap 键比较全是短字符串。
 bytesEqFn : NativeFunc
 bytesEqFn =
   rtFunc
-    "bytes_eq"
+    (Builder.rtFnName Builder.RtBytesEq)
     0
-    [(IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_loop"))), (IOp (ICmp (OpReg Rcx) (OpImm 8))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdi NativeLayout.strDataStartField)))), (IOp (ICmp (OpReg R9) (OpMem (PtrRef PRsi NativeLayout.strDataStartField)))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_no"))), (IOp (IBinReg AluAdd Rdi (OpImm 8))), (IOp (IBinReg AluAdd Rsi (OpImm 8))), (IOp (IBinReg AluSub Rcx (OpImm 8))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_yes"))), (IOp (IMovzx R9 (OpMem (PtrRef PRdi NativeLayout.strDataStartField)))), (IOp (IMovzx R10 (OpMem (PtrRef PRsi NativeLayout.strDataStartField)))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_no"))), (IOp (IBinReg AluAdd Rdi (OpImm 1))), (IOp (IBinReg AluAdd Rsi (OpImm 1))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_tail"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_yes"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_no"))), (IOp (IMov (OpReg Rax) (OpImm 0)))]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_loop")
+          tailL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_tail")
+          yesL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_yes")
+          noL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_beq_no")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          p2 = Builder.assumeReg p1 Rcx Builder.KInt
+          p3 = Builder.labelHereScoped scope0 p2 loopL
+          p4 = Builder.cmpRegImm p3 Rcx 8 Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondB tailL Builder.isOk
+          p6 = Builder.loadPtrInt p5 R9 PRdi NativeLayout.strDataStartField Builder.isOk
+          p7 = Builder.cmpRegPtrField p6 R9 PRsi NativeLayout.strDataStartField Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.jccScoped scope0 snap7 CondNe noL Builder.isOk
+          p9 = Builder.addPtrImm p8 Rdi 8 Builder.isOk
+          p10 = Builder.addPtrImm p9 Rsi 8 Builder.isOk
+          p11 = Builder.aluRegImm p10 AluSub Rcx 8 Builder.isOk
+          p12 = Builder.jumpScoped scope0 p11 loopL
+          p13 = Builder.labelHereScoped scope0 p12 tailL
+          p14 = Builder.testRegs p13 Rcx Rcx Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondZ yesL Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.loadPtrByte snap15 R9 PRdi NativeLayout.strDataStartField Builder.isOk
+          p17 = Builder.loadPtrByte p16 R10 PRsi NativeLayout.strDataStartField Builder.isOk
+          p18 = Builder.cmpRegs p17 R9 R10 Builder.isOk
+          p19 = Builder.jccScoped scope0 p18 CondNe noL Builder.isOk
+          p20 = Builder.addPtrImm p19 Rdi 1 Builder.isOk
+          p21 = Builder.addPtrImm p20 Rsi 1 Builder.isOk
+          p22 = Builder.aluRegImm p21 AluSub Rcx 1 Builder.isOk
+          p23 = Builder.jumpScoped scope0 p22 tailL
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p24 = Builder.labelHereScoped scope0 snap23 yesL
+          p25 = Builder.movImm p24 Rax 1
+          p26 = Builder.retJoin scope0 p25 noL
+          p27 = Builder.movImm p26 Rax 0
+        in p27)))
 
 -- | `==`：rdi/rsi = 两个字符串 -> rax = 0/1（先比长度，再比字节）。
 --   叶子实现：无帧、无内部调用，按 8 字节字 + 尾部逐字节比较。
 strEqFn : NativeFunc
 strEqFn =
   rtRawFunc
-    "str_eq"
-    [
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg Rax) (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_false"))),
-      (IOp (IMov (OpReg Rcx) (OpReg Rax))),
-      (IOp (ILeaMem Rdi Rdi 8)),
-      (IOp (ILeaMem Rsi Rsi 8)),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_loop"))),
-      (IOp (ICmp (OpReg Rcx) (OpImm 8))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_tail"))),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_false"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 8))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 8))),
-      (IOp (IBinReg AluSub Rcx (OpImm 8))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_loop"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_tail"))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_true"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_byte"))),
-      (IOp (IMovzx R8 (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMovzx R9 (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_false"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 1))),
-      (IOp (IBinReg AluSub Rcx (OpImm 1))),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_byte"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_true"))),
-      (IOp (IMov (OpReg Rax) (OpImm 1))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_false"))),
-      (IOp (IMov (OpReg Rax) (OpImm 0))),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName Builder.RtStrEq)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_loop")
+          tailL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_tail")
+          byteL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_byte")
+          trueL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_true")
+          falseL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_seq_false")
+          p0 = Builder.assumeReg Builder.beginRawPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+          p2 = Builder.loadPtrInt p1 Rax PRdi NativeLayout.strLengthField Builder.isOk
+          p3 = Builder.cmpRegPtrField p2 Rax PRsi NativeLayout.strLengthField Builder.isOk
+          p4 = Builder.jccScoped scope0 p3 CondNe falseL Builder.isOk
+          p5 = Builder.movReg p4 Rcx Rax Builder.isOk
+          p6 = Builder.leaPtr p5 Rdi Rdi 8 Builder.isOk
+          p7 = Builder.leaPtr p6 Rsi Rsi 8 Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny))] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p8 = Builder.labelHereScoped scope0 snap7 loopL
+          p9 = Builder.cmpRegImm p8 Rcx 8 Builder.isOk
+          p10 = Builder.jccScoped scope0 p9 CondB tailL Builder.isOk
+          p11 = Builder.loadPtrInt p10 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          p12 = Builder.loadPtrInt p11 R9 PRsi NativeLayout.strLengthField Builder.isOk
+          p13 = Builder.cmpRegs p12 R8 R9 Builder.isOk
+          p14 = Builder.jccScoped scope0 p13 CondNe falseL Builder.isOk
+          p15 = Builder.addPtrImm p14 Rdi 8 Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p16 = Builder.addPtrImm snap15 Rsi 8 Builder.isOk
+          p17 = Builder.aluRegImm p16 AluSub Rcx 8 Builder.isOk
+          p18 = Builder.jumpScoped scope0 p17 loopL
+          p19 = Builder.labelHereScoped scope0 p18 tailL
+          p20 = Builder.testRegs p19 Rcx Rcx Builder.isOk
+          p21 = Builder.jccScoped scope0 p20 CondZ trueL Builder.isOk
+          p22 = Builder.labelHereScoped scope0 p21 byteL
+          p23 = Builder.loadPtrByte p22 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p24 = Builder.loadPtrByte snap23 R9 PRsi NativeLayout.strLengthField Builder.isOk
+          p25 = Builder.cmpRegs p24 R8 R9 Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondNe falseL Builder.isOk
+          p27 = Builder.addPtrImm p26 Rdi 1 Builder.isOk
+          p28 = Builder.addPtrImm p27 Rsi 1 Builder.isOk
+          p29 = Builder.aluRegImm p28 AluSub Rcx 1 Builder.isOk
+          p30 = Builder.jccScoped scope0 p29 CondNz byteL Builder.isOk
+          p31 = Builder.labelHereScoped scope0 p30 trueL
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p32 = Builder.movImm snap31 Rax 1
+          p33 = Builder.retJoin scope0 p32 falseL
+          p34 = Builder.movImm p33 Rax 0
+          p35 = Builder.ret p34
+        in p35)))
 
 -- | `!=`：`str_eq` 的结果取反。
 strNeqFn : NativeFunc
 strNeqFn =
   rtRawFunc
-    "str_neq"
-    [
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "str_eq"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp (IBinReg AluXor Rax (OpImm 1))),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName Builder.RtStrNeq)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginRawPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+        p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+        p2 = Builder.subRsp8 p1 Builder.isOk
+        p3 = Builder.callSigned p2 Builder.RtStrEq Builder.isOk
+        p4 = Builder.addRsp8 p3 Builder.isOk
+        p5 = Builder.aluRegImm p4 AluXor Rax 1 Builder.isOk
+        p6 = Builder.ret p5
+      in p6))
 
 -- | 按字节比较公共前缀（`rdi`/`rsi` = 数据起点、`rcx` = 字节数）→ rax = -1 / 0 / 1。
 --   0 表示前缀相同（调用方再比长度）。无符号逐字节，与 `str_compare` 的语义一致。
 bytesCmpFn : NativeFunc
 bytesCmpFn =
   rtRawFunc
-    "bytes_cmp"
-    [
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_loop"))),
-      (IOp (ICmp (OpReg Rcx) (OpImm 8))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
-      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdi NativeLayout.strDataStartField)))),
-      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRsi NativeLayout.strDataStartField)))),
-      (IOp (ICmp (OpReg R9) (OpReg R10))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 8))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 8))),
-      (IOp (IBinReg AluSub Rcx (OpImm 8))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_loop"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_tail"))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_eq"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_byte"))),
-      (IOp (IMovzx R9 (OpMem (PtrRef PRdi NativeLayout.strDataStartField)))),
-      (IOp (IMovzx R10 (OpMem (PtrRef PRsi NativeLayout.strDataStartField)))),
-      (IOp (ICmp (OpReg R9) (OpReg R10))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_less"))),
-      (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_greater"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 1))),
-      (IOp (IBinReg AluSub Rcx (OpImm 1))),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_byte"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_eq"))),
-      (IOp (IMov (OpReg Rax) (OpImm 0))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_less"))),
-      (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_greater"))),
-      (IOp (IMov (OpReg Rax) (OpImm 1))),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName Builder.RtBytesCmp)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_loop")
+          tailL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_tail")
+          eqL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_eq")
+          byteL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_byte")
+          lessL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_less")
+          greaterL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_bcmp_greater")
+          p0 = Builder.assumeReg Builder.beginRawPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          p2 = Builder.assumeReg p1 Rcx Builder.KInt
+          p3 = Builder.labelHereScoped scope0 p2 loopL
+          p4 = Builder.cmpRegImm p3 Rcx 8 Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondB tailL Builder.isOk
+          p6 = Builder.loadPtrInt p5 R9 PRdi NativeLayout.strDataStartField Builder.isOk
+          p7 = Builder.loadPtrInt p6 R10 PRsi NativeLayout.strDataStartField Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p8 = Builder.cmpRegs snap7 R9 R10 Builder.isOk
+          p9 = Builder.jccScoped scope0 p8 CondNe tailL Builder.isOk
+          p10 = Builder.addPtrImm p9 Rdi 8 Builder.isOk
+          p11 = Builder.addPtrImm p10 Rsi 8 Builder.isOk
+          p12 = Builder.aluRegImm p11 AluSub Rcx 8 Builder.isOk
+          p13 = Builder.jumpScoped scope0 p12 loopL
+          p14 = Builder.labelHereScoped scope0 p13 tailL
+          p15 = Builder.testRegs p14 Rcx Rcx Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p16 = Builder.jccScoped scope0 snap15 CondZ eqL Builder.isOk
+          p17 = Builder.labelHereScoped scope0 p16 byteL
+          p18 = Builder.loadPtrByte p17 R9 PRdi NativeLayout.strDataStartField Builder.isOk
+          p19 = Builder.loadPtrByte p18 R10 PRsi NativeLayout.strDataStartField Builder.isOk
+          p20 = Builder.cmpRegs p19 R9 R10 Builder.isOk
+          p21 = Builder.jccScoped scope0 p20 CondB lessL Builder.isOk
+          p22 = Builder.jccScoped scope0 p21 CondA greaterL Builder.isOk
+          p23 = Builder.addPtrImm p22 Rdi 1 Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p24 = Builder.addPtrImm snap23 Rsi 1 Builder.isOk
+          p25 = Builder.aluRegImm p24 AluSub Rcx 1 Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondNz byteL Builder.isOk
+          p27 = Builder.labelHereScoped scope0 p26 eqL
+          p28 = Builder.movImm p27 Rax 0
+          p29 = Builder.retJoin scope0 p28 lessL
+          p30 = Builder.movImm p29 Rax (0 - 1)
+          p31 = Builder.retJoin scope0 p30 greaterL
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p32 = Builder.movImm snap31 Rax 1
+          p33 = Builder.ret p32
+        in p33)))
 
 -- | `str_compare`：rdi/rsi = 两个字符串 -> rax = -1 / 0 / 1。
 --   语义：先按 `min(len)` 逐字节无符号比较，公共前缀相同则比长度。
@@ -874,155 +1183,207 @@ bytesCmpFn =
 strCompareFn : NativeFunc
 strCompareFn =
   rtRawFunc
-    "str_compare"
-    [
-      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (IMov (OpReg Rcx) (OpReg Rax))),
-      (IOp (ICmp (OpReg Rdx) (OpReg Rcx))),
-      (IOp (ICmov CondL Rcx (RmReg Rdx))),
-      (IOp (ILeaMem Rdi Rdi 8)),
-      (IOp (ILeaMem Rsi Rsi 8)),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_loop"))),
-      (IOp (ICmp (OpReg Rcx) (OpImm 8))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_quad"))),
-      (IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMov (OpReg R9) (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 8))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 8))),
-      (IOp (IBinReg AluSub Rcx (OpImm 8))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_loop"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_quad"))),
-      (IOp (ICmp (OpReg Rcx) (OpImm 4))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
-      (IOp (IMov32 R8 (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMov32 R9 (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 4))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 4))),
-      (IOp (IBinReg AluSub Rcx (OpImm 4))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_tail"))),
-      (IOp (ITest Rcx Rcx)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_len"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_byte"))),
-      (IOp (IMovzx R8 (OpMem (PtrRef PRdi NativeLayout.strLengthField)))),
-      (IOp (IMovzx R9 (OpMem (PtrRef PRsi NativeLayout.strLengthField)))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_less"))),
-      (IOp (IJcc CondA (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
-      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
-      (IOp (IBinReg AluAdd Rsi (OpImm 1))),
-      (IOp (IBinReg AluSub Rcx (OpImm 1))),
-      (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_byte"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_len"))),
-      (IOp (ICmp (OpReg Rax) (OpReg Rdx))),
-      (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_less"))),
-      (IOp (IJcc CondG (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
-      (IOp (IMov (OpReg Rax) (OpImm 0))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_less"))),
-      (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))),
-      (IOp IRet),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_greater"))),
-      (IOp (IMov (OpReg Rax) (OpImm 1))),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName Builder.RtStrCompare)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_loop")
+          quadL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_quad")
+          tailL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_tail")
+          byteL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_byte")
+          lenL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_len")
+          lessL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_less")
+          greaterL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sc_greater")
+          p0 = Builder.assumeReg Builder.beginRawPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+          p2 = Builder.loadPtrInt p1 Rax PRdi NativeLayout.strLengthField Builder.isOk
+          p3 = Builder.loadPtrInt p2 Rdx PRsi NativeLayout.strLengthField Builder.isOk
+          p4 = Builder.movReg p3 Rcx Rax Builder.isOk
+          p5 = Builder.cmpRegs p4 Rdx Rcx Builder.isOk
+          p6 = Builder.cmov p5 CondL Rcx Rdx Builder.isOk
+          p7 = Builder.leaPtr p6 Rdi Rdi 8 Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny))] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p8 = Builder.leaPtr snap7 Rsi Rsi 8 Builder.isOk
+          p9 = Builder.labelHereScoped scope0 p8 loopL
+          p10 = Builder.cmpRegImm p9 Rcx 8 Builder.isOk
+          p11 = Builder.jccScoped scope0 p10 CondB quadL Builder.isOk
+          p12 = Builder.loadPtrInt p11 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          p13 = Builder.loadPtrInt p12 R9 PRsi NativeLayout.strLengthField Builder.isOk
+          p14 = Builder.cmpRegs p13 R8 R9 Builder.isOk
+          p15 = Builder.jccScoped scope0 p14 CondNe tailL Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p16 = Builder.addPtrImm snap15 Rdi 8 Builder.isOk
+          p17 = Builder.addPtrImm p16 Rsi 8 Builder.isOk
+          p18 = Builder.aluRegImm p17 AluSub Rcx 8 Builder.isOk
+          p19 = Builder.jumpScoped scope0 p18 loopL
+          p20 = Builder.labelHereScoped scope0 p19 quadL
+          p21 = Builder.cmpRegImm p20 Rcx 4 Builder.isOk
+          p22 = Builder.jccScoped scope0 p21 CondB tailL Builder.isOk
+          p23 = Builder.loadPtr32 p22 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p24 = Builder.loadPtr32 snap23 R9 PRsi NativeLayout.strLengthField Builder.isOk
+          p25 = Builder.cmpRegs p24 R8 R9 Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondNe tailL Builder.isOk
+          p27 = Builder.addPtrImm p26 Rdi 4 Builder.isOk
+          p28 = Builder.addPtrImm p27 Rsi 4 Builder.isOk
+          p29 = Builder.aluRegImm p28 AluSub Rcx 4 Builder.isOk
+          p30 = Builder.labelHereScoped scope0 p29 tailL
+          p31 = Builder.testRegs p30 Rcx Rcx Builder.isOk
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p32 = Builder.jccScoped scope0 snap31 CondZ lenL Builder.isOk
+          p33 = Builder.labelHereScoped scope0 p32 byteL
+          p34 = Builder.loadPtrByte p33 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          p35 = Builder.loadPtrByte p34 R9 PRsi NativeLayout.strLengthField Builder.isOk
+          p36 = Builder.cmpRegs p35 R8 R9 Builder.isOk
+          p37 = Builder.jccScoped scope0 p36 CondB lessL Builder.isOk
+          p38 = Builder.jccScoped scope0 p37 CondA greaterL Builder.isOk
+          p39 = Builder.addPtrImm p38 Rdi 1 Builder.isOk
+          snap39 = Builder.refreshState p39 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p40 = Builder.addPtrImm snap39 Rsi 1 Builder.isOk
+          p41 = Builder.aluRegImm p40 AluSub Rcx 1 Builder.isOk
+          p42 = Builder.jccScoped scope0 p41 CondNz byteL Builder.isOk
+          p43 = Builder.labelHereScoped scope0 p42 lenL
+          p44 = Builder.cmpRegs p43 Rax Rdx Builder.isOk
+          p45 = Builder.jccScoped scope0 p44 CondL lessL Builder.isOk
+          p46 = Builder.jccScoped scope0 p45 CondG greaterL Builder.isOk
+          p47 = Builder.movImm p46 Rax 0
+          snap47 = Builder.refreshState p47 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+          p48 = Builder.retJoin scope0 snap47 lessL
+          p49 = Builder.movImm p48 Rax (0 - 1)
+          p50 = Builder.retJoin scope0 p49 greaterL
+          p51 = Builder.movImm p50 Rax 1
+          p52 = Builder.ret p51
+        in p52)))
 
 -- | `str_compare` 的结果映射成 Bool（0/1）。
-strCompareFnOf : String -> Cond -> NativeFunc
-strCompareFnOf name cond =
+strCompareFnOf : Builder.RtFn -> Cond -> NativeFunc
+strCompareFnOf fn cond =
   rtRawFunc
-    name
-    [
-      (IOp (IBinReg AluSub Rsp (OpImm 8))),
-      ICall (nativeRtSym "str_compare"),
-      (IOp (IBinReg AluAdd Rsp (OpImm 8))),
-      (IOp (ICmp (OpReg Rax) (OpImm 0))),
-      (IOp (ISetcc cond Rax)),
-      (IOp IMovzxAl),
-      (IOp IRet)
-    ]
+    (Builder.rtFnName fn)
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginRawPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+        p1 = Builder.assumeReg p0 Rsi (Builder.KPtr Builder.PtrLayoutString)
+        p2 = Builder.subRsp8 p1 Builder.isOk
+        p3 = Builder.callSigned p2 Builder.RtStrCompare Builder.isOk
+        p4 = Builder.addRsp8 p3 Builder.isOk
+        p5 = Builder.cmpRegImm p4 Rax 0 Builder.isOk
+        p6 = Builder.setcc p5 cond Rax Builder.isOk
+        p7 = Builder.movzxAl p6
+        snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KBool), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, Builder.KClobbered)] [] Builder.FlagsValid Builder.stackZero8 Builder.isOk
+        p8 = Builder.ret snap7
+      in p8))
 
 -- | `strFromInt`：rdi = Int -> rax = 十进制字符串（含负号）。
 --   用无符号乘法 magic 做 /10：`q = high(x * ceil2^64/10) >> 3`，替代逐位硬件 `div`。
 strFromIntFn : NativeFunc
 strFromIntFn =
   rtFunc
-    "str_from_int"
+    (Builder.rtFnName Builder.RtStrFromInt)
     32
-    [
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))),
-      (IOp (IMov (OpReg Rax) (OpReg Rdi))),
-      (IOp (IMov (OpReg R9) (OpImm 0))),
-      (IOp (ITest Rax Rax)),
-      (IOp (IJcc CondNs (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_pos"))),
-      (IOp (INeg Rax)),
-      (IOp (IMov (OpReg R9) (OpImm 1))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_pos"))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)) (RegImmReg R9))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rax))),
-      (IOp (IMov (OpReg Rcx) (OpImm 1))),
-      (IOp (IMov (OpReg R9) (OpImm (0 - 3689348814741910323)))),
-      (IOp (IMov (OpReg R8) (OpReg Rax))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count"))),
-      (IOp (ICmp (OpReg R8) (OpImm 10))),
-      (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count_done"))),
-      (IOp (IMov (OpReg Rax) (OpReg R8))),
-      (IOp (IMulUnsigned R9)),
-      (IOp (IBinReg AluShr Rdx (OpImm 3))),
-      (IOp (IMov (OpReg R8) (OpReg Rdx))),
-      (IOp (IBinReg AluAdd Rcx (OpImm 1))),
-      (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count"))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count_done"))),
-      (IOp (IMov (OpReg Rax) (OpReg Rcx))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (ITest R10 R10)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_len_ok"))),
-      (IOp (IBin AluAdd (OpImm 1))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_len_ok"))),
-      (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)) (RegImmReg Rax))),
-      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-      ICall (nativeRtSym "str_alloc"),
-      (IOp (IMov (OpReg R11) (OpReg Rax))),
-      (IOp (IMov (OpReg Rdx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
-      (IOp (IMovMem (OpMem (PtrRef PR11 NativeLayout.strLengthField)) (RegImmReg Rdx))),
-      (IOp (IMov (OpReg Rax) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))),
-      (IOp (ILeaMem Rdi R11 8)),
-      (IOp (IBinReg AluAdd Rdi (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 2)))),
-      (IOp (IMov (OpReg R9) (OpImm (0 - 3689348814741910323)))),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_fill"))),
-      (IOp (IMov (OpReg R8) (OpReg Rax))),
-      (IOp (IMulUnsigned R9)),
-      (IOp (IBinReg AluShr Rdx (OpImm 3))),
-      (IOp (IMov (OpReg R10) (OpReg Rdx))),
-      (IOp (IBinReg AluImul R10 (OpImm 10))),
-      (IOp (IBinReg AluSub R8 (OpReg R10))),
-      (IOp (IBinReg AluAdd R8 (OpImm 48))),
-      (IOp (IBinReg AluSub Rdi (OpImm 1))),
-      (IOp (IMovByteRegOp (OpMem (PtrRef PRdi NativeLayout.strLengthField)) R8)),
-      (IOp (IMov (OpReg Rax) (OpReg Rdx))),
-      (IOp (ICmp (OpReg Rax) (OpImm 0))),
-      (IOp (IJcc CondNe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_fill"))),
-      (IOp (IMov (OpReg R10) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 3)))),
-      (IOp (ITest R10 R10)),
-      (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_done"))),
-      (IOp (IBinReg AluSub Rdi (OpImm 1))),
-      (IOp (IMovByteOp (OpMem (PtrRef PRdi NativeLayout.strLengthField)) 45)),
-      (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_done"))),
-      (IOp (IMov (OpReg Rax) (OpReg R11))),
-      (IOp IRet)
-    ]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          posL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_pos")
+          countL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count")
+          countDoneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_count_done")
+          lenOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_len_ok")
+          fillL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_fill")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_fi_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+          p1 = Builder.storeSlot p0 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p2 = Builder.movReg p1 Rax Rdi Builder.isOk
+          p3 = Builder.movImm p2 R9 0
+          p4 = Builder.testRegs p3 Rax Rax Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondNs posL Builder.isOk
+          p6 = Builder.negReg p5 Rax Builder.isOk
+          p7 = Builder.movImm p6 R9 1
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [(0, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.labelHereScoped scope0 snap7 posL
+          p9 = Builder.storeSlot p8 (escapeSlot Sym.EscapeRuntimeTemplate 3) (RegImmReg R9) Builder.isOk
+          p10 = Builder.storeSlot p9 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rax) Builder.isOk
+          p11 = Builder.movImm p10 Rcx 1
+          p12 = Builder.movImm p11 R9 (0 - 3689348814741910323)
+          p13 = Builder.movReg p12 R8 Rax Builder.isOk
+          p14 = Builder.labelHereScoped scope0 p13 countL
+          p15 = Builder.cmpRegImm p14 R8 10 Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [(0, Builder.KInt), (1, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.jccScoped scope0 snap15 CondB countDoneL Builder.isOk
+          p17 = Builder.movReg p16 Rax R8 Builder.isOk
+          p18 = Builder.mulUnsigned p17 R9 Builder.isOk
+          p19 = Builder.aluRegImm p18 AluShr Rdx 3 Builder.isOk
+          p20 = Builder.movReg p19 R8 Rdx Builder.isOk
+          p21 = Builder.aluRegImm p20 AluAdd Rcx 1 Builder.isOk
+          p22 = Builder.jumpScoped scope0 p21 countL
+          p23 = Builder.labelHereScoped scope0 p22 countDoneL
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [(0, Builder.KInt), (1, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p24 = Builder.movReg snap23 Rax Rcx Builder.isOk
+          p25 = Builder.loadSlot p24 R10 (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p26 = Builder.testRegs p25 R10 R10 Builder.isOk
+          p27 = Builder.jccScoped scope0 p26 CondZ lenOkL Builder.isOk
+          p28 = Builder.aluRaxImm p27 AluAdd 1 Builder.isOk
+          p29 = Builder.labelHereScoped scope0 p28 lenOkL
+          p30 = Builder.storeSlot p29 (escapeSlot Sym.EscapeRuntimeTemplate 2) (RegImmReg Rax) Builder.isOk
+          p31 = Builder.movReg p30 Rdi Rax Builder.isOk
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt)] [(0, Builder.KInt), (1, Builder.KInt), (2, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p32 = Builder.callSigned snap31 Builder.RtStrAlloc Builder.isOk
+          p33 = Builder.movReg p32 R11 Rax Builder.isOk
+          p34 = Builder.loadSlot p33 Rdx (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p35 = Builder.storePtrReg p34 PR11 NativeLayout.strLengthField Rdx Builder.isOk
+          p36 = Builder.loadSlot p35 Rax (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p37 = Builder.leaPtr p36 Rdi R11 8 Builder.isOk
+          p38 = Builder.addPtrSlot p37 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 2) Builder.isOk
+          p39 = Builder.movImm p38 R9 (0 - 3689348814741910323)
+          snap39 = Builder.refreshState p39 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, Builder.KInt), (1, Builder.KInt), (2, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p40 = Builder.labelHereScoped scope0 snap39 fillL
+          p41 = Builder.movReg p40 R8 Rax Builder.isOk
+          p42 = Builder.mulUnsigned p41 R9 Builder.isOk
+          p43 = Builder.aluRegImm p42 AluShr Rdx 3 Builder.isOk
+          p44 = Builder.movReg p43 R10 Rdx Builder.isOk
+          p45 = Builder.aluRegImm p44 AluImul R10 10 Builder.isOk
+          p46 = Builder.aluRegReg p45 AluSub R8 R10 Builder.isOk
+          p47 = Builder.aluRegImm p46 AluAdd R8 48 Builder.isOk
+          snap47 = Builder.refreshState p47 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, Builder.KInt), (1, Builder.KInt), (2, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p48 = Builder.subPtrImm snap47 Rdi 1 Builder.isOk
+          p49 = Builder.storePtrByteReg p48 PRdi NativeLayout.strLengthField R8 Builder.isOk
+          p50 = Builder.movReg p49 Rax Rdx Builder.isOk
+          p51 = Builder.cmpRegImm p50 Rax 0 Builder.isOk
+          p52 = Builder.jccScoped scope0 p51 CondNe fillL Builder.isOk
+          p53 = Builder.loadSlot p52 R10 (escapeSlot Sym.EscapeRuntimeTemplate 3) Builder.isOk
+          p54 = Builder.testRegs p53 R10 R10 Builder.isOk
+          p55 = Builder.jccScoped scope0 p54 CondZ doneL Builder.isOk
+          snap55 = Builder.refreshState p55 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt), (Builder.regOrdinal R10, Builder.KInt), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, Builder.KInt), (1, Builder.KInt), (2, Builder.KInt), (3, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p56 = Builder.subPtrImm snap55 Rdi 1 Builder.isOk
+          p57 = Builder.storePtrByte p56 PRdi NativeLayout.strLengthField 45 Builder.isOk
+          p58 = Builder.labelHereScoped scope0 p57 doneL
+          p59 = Builder.movReg p58 Rax R11 Builder.isOk
+          p60 = Builder.ret p59
+        in p60)))
 
 -- | `strAt`：rdi = 字符串、rsi = 下标 -> rax = 字节值，越界 -1（与 `dtp_strAt` 一致）。
 strAtFn : NativeFunc
 strAtFn =
   rtFunc
-    "str_at"
+    (Builder.rtFnName Builder.RtStrAt)
     0
-    [(IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc CondL (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (IOp (ICmp (OpReg Rsi) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (IOp (ILeaMem Rdx Rdi 8)), (IOp (IBinReg AluAdd Rdx (OpReg Rsi))), (IOp (IMovzx Rax (OpMem (PtrRef PRdx NativeLayout.strLengthField)))), (IOp IRet), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sat_neg"))), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          negL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sat_neg")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.cmpRegImm p1 Rsi 0 Builder.isOk
+          p3 = Builder.jccScoped scope0 p2 CondL negL Builder.isOk
+          p4 = Builder.cmpRegPtrField p3 Rsi PRdi NativeLayout.strLengthField Builder.isOk
+          p5 = Builder.jccScoped scope0 p4 CondGe negL Builder.isOk
+          p6 = Builder.leaPtr p5 Rdx Rdi 8 Builder.isOk
+          p7 = Builder.addPtrReg p6 Rdx Rsi Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rsi, Builder.KInt), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString))] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.loadPtrByte snap7 Rax PRdx NativeLayout.strLengthField Builder.isOk
+          p9 = Builder.retJoin scope0 p8 negL
+          p10 = Builder.movImm p9 Rax (0 - 1)
+          p11 = Builder.ret p10
+        in p11)))
 
 -- | `strSubstring start len s`（rdi=start、rsi=len、rdx=s）：夹取到 `[0, n]`。
 --   叶子实现：callee-saved 寄存器保存 s / 夹取后的 start / len（同时作为 GC 栈根），
@@ -1030,76 +1391,320 @@ strAtFn =
 strSubstringFn : NativeFunc
 strSubstringFn =
   rtRawFunc
-    "str_substring"
-    (append
-      [
-        (IOp (IPush Rbx)),
-        (IOp (IPush R12)),
-        (IOp (IPush R13)),
-        (IOp (IMov (OpReg Rbx) (OpReg Rdx))),
-        (IOp (IMov (OpReg R12) (OpReg Rdi))),
-        (IOp (IMov (OpReg R13) (OpReg Rsi))),
-        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx NativeLayout.strLengthField)))),
-        (IOp (ICmp (OpReg R12) (OpImm 0))),
-        (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_hi"))),
-        (IOp (IBinReg AluXor R12 (OpReg R12))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_hi"))),
-        (IOp (ICmp (OpReg R12) (OpReg Rax))),
-        (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_ok"))),
-        (IOp (IMov (OpReg R12) (OpReg Rax))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_ok"))),
-        (IOp (IMov (OpReg Rcx) (OpReg Rax))),
-        (IOp (IBinReg AluSub Rcx (OpReg R12))),
-        (IOp (ICmp (OpReg R13) (OpImm 0))),
-        (IOp (IJcc CondGe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_hi"))),
-        (IOp (IBinReg AluXor R13 (OpReg R13))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_hi"))),
-        (IOp (ICmp (OpReg R13) (OpReg Rcx))),
-        (IOp (IJcc CondLe (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_ok"))),
-        (IOp (IMov (OpReg R13) (OpReg Rcx))),
-        (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_ok"))),
-        (IOp (IMov (OpReg Rdi) (OpReg R13))),
-        ICall (nativeRtSym "str_alloc"),
-        (IOp (IMov (OpReg R11) (OpReg Rax))),
-        (IOp (IMovMem (OpMem (PtrRef PR11 NativeLayout.strLengthField)) (RegImmReg R13))),
-        (IOp (ILeaMem Rdi R11 8)),
-        (IOp (ILeaMem Rsi Rbx 8)),
-        (IOp (IBinReg AluAdd Rsi (OpReg R12))),
-        (IOp (IMov (OpReg Rcx) (OpReg R13)))
-      ]
-      (append (copyBytesInstrs "ssub") [
-        (IOp (IMov (OpReg Rax) (OpReg R11))),
-        (IOp (IPop R13)),
-        (IOp (IPop R12)),
-        (IOp (IPop Rbx)),
-        (IOp IRet)
-      ]))
+    (Builder.rtFnName Builder.RtStrSubstring)
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          csLoop = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_loop")
+          csF16 = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_f16")
+          csOne = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_one")
+          csSmall = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_small")
+          csQuad = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_quad")
+          csBytes = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_byte")
+          csDone = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_done")
+          stHiL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_hi")
+          stOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_st_ok")
+          lnHiL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_hi")
+          lnOkL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ssub_ln_ok")
+          p0 = Builder.assumeReg Builder.beginRawPlan Rdi Builder.KInt
+          p1 = Builder.assumeReg p0 Rsi Builder.KInt
+          p2 = Builder.assumeReg p1 Rdx (Builder.KPtr Builder.PtrLayoutString)
+          p3 = Builder.assumeReg p2 Rbx Builder.KInt
+          p4 = Builder.assumeReg p3 R12 Builder.KInt
+          p5 = Builder.assumeReg p4 R13 Builder.KInt
+          p6 = Builder.pushReg p5 Rbx Builder.isOk
+          p7 = Builder.pushReg p6 R12 Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rsi, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal Rbx, Builder.KInt), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsDead (Builder.MkStackState Builder.Align8 (Succ (Succ Zero)) [Builder.KInt, Builder.KInt]) Builder.isOk
+          p8 = Builder.pushReg snap7 R13 Builder.isOk
+          p9 = Builder.movReg p8 Rbx Rdx Builder.isOk
+          p10 = Builder.movReg p9 R12 Rdi Builder.isOk
+          p11 = Builder.movReg p10 R13 Rsi Builder.isOk
+          p12 = Builder.loadPtrInt p11 Rax PRdx NativeLayout.strLengthField Builder.isOk
+          p13 = Builder.cmpRegImm p12 R12 0 Builder.isOk
+          p14 = Builder.jccScoped scope0 p13 CondGe stHiL Builder.isOk
+          p15 = Builder.aluRegReg p14 AluXor R12 R12 Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rsi, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          p16 = Builder.labelHereScoped scope0 snap15 stHiL
+          p17 = Builder.cmpRegs p16 R12 Rax Builder.isOk
+          p18 = Builder.jccScoped scope0 p17 CondLe stOkL Builder.isOk
+          p19 = Builder.movReg p18 R12 Rax Builder.isOk
+          p20 = Builder.labelHereScoped scope0 p19 stOkL
+          p21 = Builder.movReg p20 Rcx Rax Builder.isOk
+          p22 = Builder.aluRegReg p21 AluSub Rcx R12 Builder.isOk
+          p23 = Builder.cmpRegImm p22 R13 0 Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rsi, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          p24 = Builder.jccScoped scope0 snap23 CondGe lnHiL Builder.isOk
+          p25 = Builder.aluRegReg p24 AluXor R13 R13 Builder.isOk
+          p26 = Builder.labelHereScoped scope0 p25 lnHiL
+          p27 = Builder.cmpRegs p26 R13 Rcx Builder.isOk
+          p28 = Builder.jccScoped scope0 p27 CondLe lnOkL Builder.isOk
+          p29 = Builder.movReg p28 R13 Rcx Builder.isOk
+          p30 = Builder.labelHereScoped scope0 p29 lnOkL
+          p31 = Builder.movReg p30 Rdi R13 Builder.isOk
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rsi, Builder.KInt), (Builder.regOrdinal Rdi, Builder.KInt), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          p32 = Builder.callSigned snap31 Builder.RtStrAlloc Builder.isOk
+          p33 = Builder.movReg p32 R11 Rax Builder.isOk
+          p34 = Builder.storePtrReg p33 PR11 NativeLayout.strLengthField R13 Builder.isOk
+          p35 = Builder.leaPtr p34 Rdi R11 8 Builder.isOk
+          p36 = Builder.leaPtr p35 Rsi Rbx 8 Builder.isOk
+          p37 = Builder.addPtrReg p36 Rsi R12 Builder.isOk
+          p38 = Builder.movReg p37 Rcx R13 Builder.isOk
+          a0 = Builder.assumeReg p38 Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          snap39 = Builder.refreshState a0 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a1 = Builder.assumeReg snap39 Rsi (Builder.KPtr Builder.PtrLayoutAny)
+          a2 = Builder.assumeReg a1 Rcx Builder.KInt
+          a3 = Builder.testRegs a2 Rcx Rcx Builder.isOk
+          a4 = Builder.jccScoped scope0 a3 CondZ csDone Builder.isOk
+          a5 = Builder.cmpRegImm a4 Rcx 8 Builder.isOk
+          a6 = Builder.jccScoped scope0 a5 CondB csSmall Builder.isOk
+          a7 = Builder.labelHereScoped scope0 a6 csLoop
+          a8 = Builder.cmpRegImm a7 Rcx 16 Builder.isOk
+          snap47 = Builder.refreshState a8 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a9 = Builder.jccScoped scope0 snap47 CondBe csF16 Builder.isOk
+          a10 = Builder.loadPtrInt a9 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a11 = Builder.storePtrReg a10 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a12 = Builder.addPtrImm a11 Rsi 8 Builder.isOk
+          a13 = Builder.addPtrImm a12 Rdi 8 Builder.isOk
+          a14 = Builder.aluRegImm a13 AluSub Rcx 8 Builder.isOk
+          a15 = Builder.jumpScoped scope0 a14 csLoop
+          a16 = Builder.labelHereScoped scope0 a15 csF16
+          snap55 = Builder.refreshState a16 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a17 = Builder.loadPtrInt snap55 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a18 = Builder.storePtrReg a17 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a19 = Builder.loadMemXInt a18 R8 Rsi Rcx (0 - 8) Builder.isOk
+          a20 = Builder.storeMemXReg a19 Rdi Rcx (0 - 8) R8 Builder.isOk
+          a21 = Builder.addPtrReg a20 Rsi Rcx Builder.isOk
+          a22 = Builder.addPtrReg a21 Rdi Rcx Builder.isOk
+          a23 = Builder.jumpScoped scope0 a22 csDone
+          a24 = Builder.labelHereScoped scope0 a23 csSmall
+          snap63 = Builder.refreshState a24 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a25 = Builder.cmpRegImm snap63 Rcx 1 Builder.isOk
+          a26 = Builder.jccScoped scope0 a25 CondE csOne Builder.isOk
+          a27 = Builder.cmpRegImm a26 Rcx 4 Builder.isOk
+          a28 = Builder.jccScoped scope0 a27 CondB csBytes Builder.isOk
+          a29 = Builder.loadPtr32 a28 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a30 = Builder.storePtr32 a29 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a31 = Builder.loadMemX32 a30 R8 Rsi Rcx (0 - 4) Builder.isOk
+          a32 = Builder.storeMemX32 a31 Rdi Rcx (0 - 4) R8 Builder.isOk
+          snap71 = Builder.refreshState a32 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a33 = Builder.addPtrReg snap71 Rsi Rcx Builder.isOk
+          a34 = Builder.addPtrReg a33 Rdi Rcx Builder.isOk
+          a35 = Builder.jumpScoped scope0 a34 csDone
+          a36 = Builder.labelHereScoped scope0 a35 csOne
+          a37 = Builder.loadPtrByte a36 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a38 = Builder.storePtrByteReg a37 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a39 = Builder.addPtrImm a38 Rsi 1 Builder.isOk
+          a40 = Builder.addPtrImm a39 Rdi 1 Builder.isOk
+          snap79 = Builder.refreshState a40 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a41 = Builder.jumpScoped scope0 snap79 csDone
+          a42 = Builder.labelHereScoped scope0 a41 csBytes
+          a43 = Builder.loadPtrByte a42 R8 PRsi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          a44 = Builder.storePtrByteReg a43 PRdi (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) R8 Builder.isOk
+          a45 = Builder.addPtrImm a44 Rsi 1 Builder.isOk
+          a46 = Builder.addPtrImm a45 Rdi 1 Builder.isOk
+          a47 = Builder.aluRegImm a46 AluSub Rcx 1 Builder.isOk
+          a48 = Builder.jccScoped scope0 a47 CondNz csBytes Builder.isOk
+          snap87 = Builder.refreshState a48 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rbx, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R12, Builder.KInt), (Builder.regOrdinal R13, Builder.KInt)] [] Builder.FlagsValid (Builder.MkStackState Builder.Align16 (Succ (Succ (Succ Zero))) [Builder.KInt, Builder.KInt, Builder.KInt]) Builder.isOk
+          a49 = Builder.labelHereScoped scope0 snap87 csDone
+          p39 = Builder.movReg a49 Rax R11 Builder.isOk
+          p40 = Builder.popReg p39 R13 Builder.isOk
+          p41 = Builder.popReg p40 R12 Builder.isOk
+          p42 = Builder.popReg p41 Rbx Builder.isOk
+          p43 = Builder.ret p42
+        in p43)))
 
 -- | `strHash`：`h = h * 131 + c` 的 64-bit 多项式。四字节一组按
 --   `h*131^4 + b0*131^3 + b1*131^2 + b2*131 + b3` 推进，尾字节走单字节循环。
 strHashFn : NativeFunc
 strHashFn =
   rtFunc
-    "str_hash"
+    (Builder.rtFnName Builder.RtStrHash)
     0
-    [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (ILeaMem Rsi Rdi 8)), (IOp (IMov (OpReg R9) (OpImm 0))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash4_loop"))), (IOp (ICmp (OpReg R8) (OpImm 4))), (IOp (IJcc CondB (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_tail"))), (IOp (IMov32 Rax (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg AluAnd Rcx (OpImm 255))), (IOp (IBinReg AluImul Rcx (OpImm 2248091))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg AluShr Rdx (OpImm 8))), (IOp (IBinReg AluAnd Rdx (OpImm 255))), (IOp (IBinReg AluImul Rdx (OpImm 17161))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg AluShr Rdx (OpImm 16))), (IOp (IBinReg AluAnd Rdx (OpImm 255))), (IOp (IBinReg AluImul Rdx (OpImm 131))), (IOp (IBinReg AluAdd Rcx (OpReg Rdx))), (IOp (IBinReg AluShr Rax (OpImm 24))), (IOp (IBinReg AluAdd Rcx (OpReg Rax))), (IOp (IBinReg AluImul R9 (OpImm 294499921))), (IOp (IBinReg AluAdd R9 (OpReg Rcx))), (IOp (IBinReg AluAdd Rsi (OpImm 4))), (IOp (IBinReg AluSub R8 (OpImm 4))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash4_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_tail"))), (IOp (ITest R8 R8)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_done"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_loop"))), (IOp (IMovzx Rax (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IBinReg AluImul R9 (OpImm 131))), (IOp (IBinReg AluAdd R9 (OpReg Rax))), (IOp (IBinReg AluAdd Rsi (OpImm 1))), (IOp (IBinReg AluSub R8 (OpImm 1))), (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_done"))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loop4L = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash4_loop")
+          tailL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_tail")
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_loop")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_hash_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.loadPtrInt p0 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          p2 = Builder.leaPtr p1 Rsi Rdi 8 Builder.isOk
+          p3 = Builder.movImm p2 R9 0
+          p4 = Builder.labelHereScoped scope0 p3 loop4L
+          p5 = Builder.cmpRegImm p4 R8 4 Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondB tailL Builder.isOk
+          p7 = Builder.loadPtr32 p6 Rax PRsi NativeLayout.strLengthField Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.movReg snap7 Rcx Rax Builder.isOk
+          p9 = Builder.aluRegImm p8 AluAnd Rcx 255 Builder.isOk
+          p10 = Builder.aluRegImm p9 AluImul Rcx 2248091 Builder.isOk
+          p11 = Builder.movReg p10 Rdx Rax Builder.isOk
+          p12 = Builder.aluRegImm p11 AluShr Rdx 8 Builder.isOk
+          p13 = Builder.aluRegImm p12 AluAnd Rdx 255 Builder.isOk
+          p14 = Builder.aluRegImm p13 AluImul Rdx 17161 Builder.isOk
+          p15 = Builder.aluRegReg p14 AluAdd Rcx Rdx Builder.isOk
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.movReg snap15 Rdx Rax Builder.isOk
+          p17 = Builder.aluRegImm p16 AluShr Rdx 16 Builder.isOk
+          p18 = Builder.aluRegImm p17 AluAnd Rdx 255 Builder.isOk
+          p19 = Builder.aluRegImm p18 AluImul Rdx 131 Builder.isOk
+          p20 = Builder.aluRegReg p19 AluAdd Rcx Rdx Builder.isOk
+          p21 = Builder.aluRegImm p20 AluShr Rax 24 Builder.isOk
+          p22 = Builder.aluRegReg p21 AluAdd Rcx Rax Builder.isOk
+          p23 = Builder.aluRegImm p22 AluImul R9 294499921 Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p24 = Builder.aluRegReg snap23 AluAdd R9 Rcx Builder.isOk
+          p25 = Builder.addPtrImm p24 Rsi 4 Builder.isOk
+          p26 = Builder.aluRegImm p25 AluSub R8 4 Builder.isOk
+          p27 = Builder.jumpScoped scope0 p26 loop4L
+          p28 = Builder.labelHereScoped scope0 p27 tailL
+          p29 = Builder.testRegs p28 R8 R8 Builder.isOk
+          p30 = Builder.jccScoped scope0 p29 CondZ doneL Builder.isOk
+          p31 = Builder.labelHereScoped scope0 p30 loopL
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p32 = Builder.loadPtrByte snap31 Rax PRsi NativeLayout.strLengthField Builder.isOk
+          p33 = Builder.aluRegImm p32 AluImul R9 131 Builder.isOk
+          p34 = Builder.aluRegReg p33 AluAdd R9 Rax Builder.isOk
+          p35 = Builder.addPtrImm p34 Rsi 1 Builder.isOk
+          p36 = Builder.aluRegImm p35 AluSub R8 1 Builder.isOk
+          p37 = Builder.jccScoped scope0 p36 CondNz loopL Builder.isOk
+          p38 = Builder.labelHereScoped scope0 p37 doneL
+          p39 = Builder.movReg p38 Rax R9 Builder.isOk
+          snap39 = Builder.refreshState p39 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p40 = Builder.ret snap39
+        in p40)))
 
 -- | `effectId`：FNV-1a 32 位、最后取低 30 位。
 effectIdFn : NativeFunc
 effectIdFn =
   rtFunc
-    "effect_id"
+    (Builder.rtFnName Builder.RtEffectId)
     0
-    [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (ILeaMem Rsi Rdi 8)), (IOp (IMov (OpReg R9) (OpImm 2166136261))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_loop"))), (IOp (ITest R8 R8)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_done"))), (IOp (IMovzx Rax (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IBinReg AluAdd Rsi (OpImm 1))), (IOp (IBinReg AluSub R8 (OpImm 1))), (IOp (IBinReg AluXor R9 (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpImm 16777619))), (IOp (IBinReg AluImul R9 (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpImm 4294967295))), (IOp (IBinReg AluAnd R9 (OpReg Rcx))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_done"))), (IOp (IMov (OpReg Rcx) (OpImm 1073741823))), (IOp (IBinReg AluAnd R9 (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_loop")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_effid_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.loadPtrInt p0 R8 PRdi NativeLayout.strLengthField Builder.isOk
+          p2 = Builder.leaPtr p1 Rsi Rdi 8 Builder.isOk
+          p3 = Builder.movImm p2 R9 2166136261
+          p4 = Builder.labelHereScoped scope0 p3 loopL
+          p5 = Builder.testRegs p4 R8 R8 Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondZ doneL Builder.isOk
+          p7 = Builder.loadPtrByte p6 Rax PRsi NativeLayout.strLengthField Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p8 = Builder.addPtrImm snap7 Rsi 1 Builder.isOk
+          p9 = Builder.aluRegImm p8 AluSub R8 1 Builder.isOk
+          p10 = Builder.aluRegReg p9 AluXor R9 Rax Builder.isOk
+          p11 = Builder.movImm p10 Rcx 16777619
+          p12 = Builder.aluRegReg p11 AluImul R9 Rcx Builder.isOk
+          p13 = Builder.movImm p12 Rcx 4294967295
+          p14 = Builder.aluRegReg p13 AluAnd R9 Rcx Builder.isOk
+          p15 = Builder.jumpScoped scope0 p14 loopL
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal R8, Builder.KInt), (Builder.regOrdinal R9, Builder.KInt)] [] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.labelHereScoped scope0 snap15 doneL
+          p17 = Builder.movImm p16 Rcx 1073741823
+          p18 = Builder.aluRegReg p17 AluAnd R9 Rcx Builder.isOk
+          p19 = Builder.movReg p18 Rax R9 Builder.isOk
+          p20 = Builder.ret p19
+        in p20)))
 
 -- | `strShow`：rdi = 字符串 -> rax = 带引号、按 `dt_show_string` 转义的新字符串。
 --   分配上界 = 2*n + 8（头）+ 2（引号）；填完再回填实际长度。
 strShowFn : NativeFunc
 strShowFn =
   rtFunc
-    "show_str"
+    (Builder.rtFnName Builder.RtStrShow)
     32
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi NativeLayout.strLengthField)))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IBinReg AluAdd Rdi (OpReg Rax))), (IOp (IBinReg AluAdd Rdi (OpImm 10))), ICall (nativeRtSym "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (ILeaMem R8 R11 8)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 34)), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IBinReg AluAdd Rsi (OpImm 8))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ITest Rcx Rcx)), (IOp (IJcc CondZ (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_end"))), (IOp (IMovzx Rax (OpMem (PtrRef PRsi NativeLayout.strLengthField)))), (IOp (IBinReg AluAdd Rsi (OpImm 1))), (IOp (IBinReg AluSub Rcx (OpImm 1))), (IOp (ICmp (OpReg Rax) (OpImm 34))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_quote"))), (IOp (ICmp (OpReg Rax) (OpImm 92))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_bslash"))), (IOp (ICmp (OpReg Rax) (OpImm 10))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_nl"))), (IOp (ICmp (OpReg Rax) (OpImm 9))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_tab"))), (IOp (ICmp (OpReg Rax) (OpImm 13))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_cr"))), (IOp (IMovByteRegOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) Rax)), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_quote"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1))) 34)), (IOp (IBinReg AluAdd R8 (OpImm 2))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_bslash"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1))) 92)), (IOp (IBinReg AluAdd R8 (OpImm 2))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_nl"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1))) 110)), (IOp (IBinReg AluAdd R8 (OpImm 2))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_tab"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1))) 116)), (IOp (IBinReg AluAdd R8 (OpImm 2))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_cr"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 92)), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1))) 114)), (IOp (IBinReg AluAdd R8 (OpImm 2))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_end"))), (IOp (IMovByteOp (OpMem (PtrRef PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) 34)), (IOp (IBinReg AluAdd R8 (OpImm 1))), (IOp (ILeaMem Rax R11 8)), (IOp (IMov (OpReg Rdx) (OpReg R8))), (IOp (IBinReg AluSub Rdx (OpReg Rax))), (IOp (IMovMem (OpMem (PtrRef PR11 NativeLayout.strLengthField)) (RegImmReg Rdx))), (IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          loopL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_loop")
+          quoteL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_quote")
+          bslashL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_bslash")
+          nlL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_nl")
+          tabL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_tab")
+          crL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_cr")
+          endL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_ss_end")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutString)
+          p1 = Builder.storeSlot p0 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p2 = Builder.loadPtrInt p1 Rax PRdi NativeLayout.strLengthField Builder.isOk
+          p3 = Builder.storeSlot p2 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rax) Builder.isOk
+          p4 = Builder.movReg p3 Rdi Rax Builder.isOk
+          p5 = Builder.aluRegReg p4 AluAdd Rdi Rax Builder.isOk
+          p6 = Builder.aluRegImm p5 AluAdd Rdi 10 Builder.isOk
+          p7 = Builder.callSigned p6 Builder.RtStrAlloc Builder.isOk
+          snap7 = Builder.refreshState p7 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KClobbered), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, Builder.KClobbered), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, Builder.KClobbered), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, Builder.KClobbered)] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsDead Builder.stackZero16 Builder.isOk
+          p8 = Builder.movReg snap7 R11 Rax Builder.isOk
+          p9 = Builder.leaPtr p8 R8 R11 8 Builder.isOk
+          p10 = Builder.storePtrByte p9 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 34 Builder.isOk
+          p11 = Builder.addPtrImm p10 R8 1 Builder.isOk
+          p12 = Builder.loadSlot p11 Rsi (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p13 = Builder.addPtrImm p12 Rsi 8 Builder.isOk
+          p14 = Builder.loadSlot p13 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+          p15 = Builder.labelHereScoped scope0 p14 loopL
+          snap15 = Builder.refreshState p15 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutString)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p16 = Builder.testRegs snap15 Rcx Rcx Builder.isOk
+          p17 = Builder.jccScoped scope0 p16 CondZ endL Builder.isOk
+          p18 = Builder.loadPtrByte p17 Rax PRsi NativeLayout.strLengthField Builder.isOk
+          p19 = Builder.addPtrImm p18 Rsi 1 Builder.isOk
+          p20 = Builder.aluRegImm p19 AluSub Rcx 1 Builder.isOk
+          p21 = Builder.cmpRegImm p20 Rax 34 Builder.isOk
+          p22 = Builder.jccScoped scope0 p21 CondE quoteL Builder.isOk
+          p23 = Builder.cmpRegImm p22 Rax 92 Builder.isOk
+          snap23 = Builder.refreshState p23 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p24 = Builder.jccScoped scope0 snap23 CondE bslashL Builder.isOk
+          p25 = Builder.cmpRegImm p24 Rax 10 Builder.isOk
+          p26 = Builder.jccScoped scope0 p25 CondE nlL Builder.isOk
+          p27 = Builder.cmpRegImm p26 Rax 9 Builder.isOk
+          p28 = Builder.jccScoped scope0 p27 CondE tabL Builder.isOk
+          p29 = Builder.cmpRegImm p28 Rax 13 Builder.isOk
+          p30 = Builder.jccScoped scope0 p29 CondE crL Builder.isOk
+          p31 = Builder.storePtrByteReg p30 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) Rax Builder.isOk
+          snap31 = Builder.refreshState p31 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p32 = Builder.addPtrImm snap31 R8 1 Builder.isOk
+          p33 = Builder.jumpScoped scope0 p32 loopL
+          p34 = Builder.labelHereScoped scope0 p33 quoteL
+          p35 = Builder.storePtrByte p34 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 92 Builder.isOk
+          p36 = Builder.storePtrByte p35 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1) 34 Builder.isOk
+          p37 = Builder.addPtrImm p36 R8 2 Builder.isOk
+          p38 = Builder.jumpScoped scope0 p37 loopL
+          p39 = Builder.labelHereScoped scope0 p38 bslashL
+          snap39 = Builder.refreshState p39 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p40 = Builder.storePtrByte snap39 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 92 Builder.isOk
+          p41 = Builder.storePtrByte p40 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1) 92 Builder.isOk
+          p42 = Builder.addPtrImm p41 R8 2 Builder.isOk
+          p43 = Builder.jumpScoped scope0 p42 loopL
+          p44 = Builder.labelHereScoped scope0 p43 nlL
+          p45 = Builder.storePtrByte p44 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 92 Builder.isOk
+          p46 = Builder.storePtrByte p45 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1) 110 Builder.isOk
+          p47 = Builder.addPtrImm p46 R8 2 Builder.isOk
+          snap47 = Builder.refreshState p47 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p48 = Builder.jumpScoped scope0 snap47 loopL
+          p49 = Builder.labelHereScoped scope0 p48 tabL
+          p50 = Builder.storePtrByte p49 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 92 Builder.isOk
+          p51 = Builder.storePtrByte p50 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1) 116 Builder.isOk
+          p52 = Builder.addPtrImm p51 R8 2 Builder.isOk
+          p53 = Builder.jumpScoped scope0 p52 loopL
+          p54 = Builder.labelHereScoped scope0 p53 crL
+          p55 = Builder.storePtrByte p54 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 92 Builder.isOk
+          snap55 = Builder.refreshState p55 [(Builder.regOrdinal Rax, Builder.KInt), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, Builder.KClobbered), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p56 = Builder.storePtrByte snap55 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 1) 114 Builder.isOk
+          p57 = Builder.addPtrImm p56 R8 2 Builder.isOk
+          p58 = Builder.jumpScoped scope0 p57 loopL
+          p59 = Builder.labelHereScoped scope0 p58 endL
+          p60 = Builder.storePtrByte p59 PR8 (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0) 34 Builder.isOk
+          p61 = Builder.addPtrImm p60 R8 1 Builder.isOk
+          p62 = Builder.leaPtr p61 Rax R11 8 Builder.isOk
+          p63 = Builder.movReg p62 Rdx R8 Builder.isOk
+          snap63 = Builder.refreshState p63 [(Builder.regOrdinal Rax, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rcx, Builder.KInt), (Builder.regOrdinal Rdx, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rsi, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal Rdi, Builder.KClobbered), (Builder.regOrdinal R8, (Builder.KPtr Builder.PtrLayoutAny)), (Builder.regOrdinal R9, Builder.KClobbered), (Builder.regOrdinal R10, Builder.KClobbered), (Builder.regOrdinal R11, (Builder.KPtr Builder.PtrLayoutString))] [(0, (Builder.KPtr Builder.PtrLayoutString)), (1, Builder.KInt)] Builder.FlagsValid Builder.stackZero16 Builder.isOk
+          p64 = Builder.aluRegReg snap63 AluSub Rdx Rax Builder.isOk
+          p65 = Builder.storePtrReg p64 PR11 NativeLayout.strLengthField Rdx Builder.isOk
+          p66 = Builder.movReg p65 Rax R11 Builder.isOk
+          p67 = Builder.ret p66
+        in p67)))
 
 -- ---------------------------------------------------------------
 -- 浮点（IEEE-754 double）
@@ -4031,33 +4636,85 @@ applyShimFn =
 strFromBytesFn : NativeFunc
 strFromBytesFn =
   rtFunc
-    "str_from_bytes"
+    (Builder.rtFnName Builder.RtStrFromBytes)
     16
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)) (RegImmReg Rsi))), (IOp (IMov (OpReg Rdi) (OpReg Rsi))), ICall (nativeRtSym "str_alloc"), (IOp (IMov (OpReg R11) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp (IMovMem (OpMem (PtrRef PR11 NativeLayout.strLengthField)) (RegImmReg Rcx))), (IOp (ILeaMem Rdi R11 8)), (IOp (IMov (OpReg Rsi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 1)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rax) (OpReg R11))), (IOp IRet)]
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+        p1 = Builder.assumeReg p0 Rsi Builder.KInt
+        p2 = Builder.storeSlot p1 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+        p3 = Builder.storeSlot p2 (escapeSlot Sym.EscapeRuntimeTemplate 1) (RegImmReg Rsi) Builder.isOk
+        p4 = Builder.movReg p3 Rdi Rsi Builder.isOk
+        p5 = Builder.callSigned p4 Builder.RtStrAlloc Builder.isOk
+        p6 = Builder.movReg p5 R11 Rax Builder.isOk
+        p7 = Builder.loadSlot p6 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+        p8 = Builder.storePtrReg p7 PR11 NativeLayout.strLengthField Rcx Builder.isOk
+        p9 = Builder.leaPtr p8 Rdi R11 8 Builder.isOk
+        p10 = Builder.loadSlot p9 Rsi (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p11 = Builder.loadSlot p10 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 1) Builder.isOk
+        p12 = Builder.repMovsb p11 Builder.isOk
+        p13 = Builder.movReg p12 Rax R11 Builder.isOk
+        p14 = Builder.ret p13
+      in p14))
 
 -- | `rdi` = NUL 结尾字节串 -> String（不含 NUL）。
 strFromCFn : NativeFunc
 strFromCFn =
   rtFunc
-    "str_from_c"
+    (Builder.rtFnName Builder.RtStrFromC)
     8
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IBinReg AluXor Rcx (OpReg Rcx))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_scan"))), (IOp (IMovzx Rax (OpMemX Rdi Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc CondE (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_done"))), (IOp (IBinReg AluAdd Rcx (OpImm 1))), (IOp (IJmp (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_scan"))), (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_done"))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), ICall (nativeRtSym "str_from_bytes"), (IOp IRet)]
+    (Builder.erase
+      (Builder.withBlockScope (\scope0 =>
+        let
+          scanL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_scan")
+          doneL = Builder.bindLabel scope0 (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_sfc_done")
+          p0 = Builder.assumeReg Builder.beginPlan Rdi (Builder.KPtr Builder.PtrLayoutAny)
+          p1 = Builder.storeSlot p0 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+          p2 = Builder.zeroReg p1 Rcx
+          p3 = Builder.labelHereScoped scope0 p2 scanL
+          p4 = Builder.loadMemXByte p3 Rax Rdi Rcx 0 Builder.isOk
+          p5 = Builder.cmpRegImm p4 Rax 0 Builder.isOk
+          p6 = Builder.jccScoped scope0 p5 CondE doneL Builder.isOk
+          p7 = Builder.aluRegImm p6 AluAdd Rcx 1 Builder.isOk
+          p8 = Builder.jumpScoped scope0 p7 scanL
+          p9 = Builder.labelHereScoped scope0 p8 doneL
+          p10 = Builder.movReg p9 Rsi Rcx Builder.isOk
+          p11 = Builder.loadSlot p10 Rdi (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+          p12 = Builder.callSigned p11 Builder.RtStrFromBytes Builder.isOk
+          p13 = Builder.ret p12
+        in p13)))
 
 -- | 单字节字符串（`rdi` = 字节值）：失败路径用的 `"."`。
 strOneCharFn : NativeFunc
 strOneCharFn =
   rtFunc
-    "str_one_char"
+    (Builder.rtFnName Builder.RtStrOneChar)
     8
-    [(IOp (IMovMem (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)) (RegImmReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm 1))), ICall (nativeRtSym "str_alloc"), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.strLengthField)) (RegImmReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (escapeSlot Sym.EscapeRuntimeTemplate 0)))), (IOp (IMovByteRegOp (OpMem (PtrRef PRax NativeLayout.strDataField)) Rcx)), (IOp IRet)]
+    (Builder.erase
+      (let
+        p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+        p1 = Builder.storeSlot p0 (escapeSlot Sym.EscapeRuntimeTemplate 0) (RegImmReg Rdi) Builder.isOk
+        p2 = Builder.movImm p1 Rdi 1
+        p3 = Builder.callSigned p2 Builder.RtStrAlloc Builder.isOk
+        p4 = Builder.movImm p3 Rcx 1
+        p5 = Builder.storePtrReg p4 PRax NativeLayout.strLengthField Rcx Builder.isOk
+        p6 = Builder.loadSlot p5 Rcx (escapeSlot Sym.EscapeRuntimeTemplate 0) Builder.isOk
+        p7 = Builder.storePtrByteReg p6 PRax NativeLayout.strDataField Rcx Builder.isOk
+        p8 = Builder.ret p7
+      in p8))
 
 -- | 空串：长度头 0，无字节。
 strEmptyFn : NativeFunc
 strEmptyFn =
   rtFunc
-    "str_empty"
+    (Builder.rtFnName Builder.RtStrEmpty)
     0
-    [(IOp (IBinReg AluXor Rdi (OpReg Rdi))), ICall (nativeRtSym "str_alloc"), (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.strLengthField)) (RegImmImm 0)))]
+    (Builder.erase
+      (let
+        p0 = Builder.zeroReg Builder.beginPlan Rdi
+        p1 = Builder.callSigned p0 Builder.RtStrAlloc Builder.isOk
+        p2 = Builder.storePtrImm p1 PRax NativeLayout.strLengthField 0 Builder.isOk
+      in p2))
 
 -- | `getenv key`：`envp` 里找 `key=`，返回值部分（找不到返回空串）。
 getenvFn : NativeFunc
@@ -6118,7 +6775,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" CondL, strCompareFnOf "str_le" CondLe, strCompareFnOf "str_gt" CondG, strCompareFnOf "str_ge" CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
+    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf Builder.RtStrLt CondL, strCompareFnOf Builder.RtStrLe CondLe, strCompareFnOf Builder.RtStrGt CondG, strCompareFnOf Builder.RtStrGe CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arraySetLayoutFn, arrayInsertAtFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
