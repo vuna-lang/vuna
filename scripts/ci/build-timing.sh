@@ -6,7 +6,7 @@
 #   vuna-chain-timing stage=<stage> wall_s=<秒> user_s=<秒> sys_s=<秒> rss_kb=<KB>
 # 本脚本只负责跑 `nix build`、把日志留在 OUTDIR、解析这一行；不改产物、不重复构建。
 #
-# 用法: scripts/ci/build-timing.sh run --stage NAME --attr ATTR --outdir DIR [--impure]
+# 用法: scripts/ci/build-timing.sh run --stage NAME --attr ATTR --outdir DIR [--impure] [--rebuild]
 #
 # stdout: 该阶段的 store 路径（供调用方拼 GITHUB_OUTPUT 或继续使用）。
 # 产物: OUTDIR/NAME.log / OUTDIR/NAME.path / OUTDIR/NAME.json
@@ -16,13 +16,14 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-usage: build-timing.sh run --stage NAME --attr ATTR --outdir DIR [--impure]
+usage: build-timing.sh run --stage NAME --attr ATTR --outdir DIR [--impure] [--rebuild]
 
 options:
   --stage NAME   阶段名（stage1 / stage2 / stage3；也是产物文件名前缀）
   --attr ATTR    要构建的 flake 属性（例如 .#src-vuna-stage1）
   --outdir DIR   日志、路径与计时 JSON 的输出目录
   --impure       透传 `nix build --impure`（发版构建版本串需要）
+  --rebuild      透传 `nix build --rebuild`（本地性能复现强制重编，绕过 Cachix 命中）
   -h, --help     显示帮助
 EOF
 }
@@ -48,6 +49,7 @@ stage=""
 attr=""
 outdir=""
 impure=0
+rebuild=0
 while [ $# -gt 0 ]; do
   case $1 in
     --stage)
@@ -81,6 +83,10 @@ while [ $# -gt 0 ]; do
       impure=1
       shift
       ;;
+    --rebuild)
+      rebuild=1
+      shift
+      ;;
     -h | --help)
       usage
       exit 0
@@ -108,6 +114,7 @@ json="$outdir/$stage.json"
 
 nix_args=(build -L --no-link --print-out-paths)
 [ "$impure" -eq 1 ] && nix_args=(build --impure -L --no-link --print-out-paths)
+[ "$rebuild" -eq 1 ] && nix_args+=(--rebuild)
 
 # 日志边落盘边透传：step 超时被杀时日志仍然可读。
 set +e

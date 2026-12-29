@@ -1,13 +1,15 @@
 name: verify
 
 # PR 门禁：
-#   stage0       用锚点检查当前源码全仓
+#   stage0       用锚点检查当前源码全仓（记录 elab . 计时）
 #   stage0-test  用锚点跑包内测试
 #   build-chain  stage0 → stage1 → stage2，记录两跳的构建耗时 / 峰值 RSS 并对比，
 #                把 stage1 / stage2 推送到 Cachix
-#   stage2-check 用 stage2 检查当前源码（覆盖 stage1 构建 stage2 的 native 问题）
+#   stage2-check 用 stage2 检查当前源码（覆盖 stage1 构建 stage2 的 native 问题，
+#                记录 elab . 计时）
 #   stage2-test  用 stage2 跑包内测试（真正要发布的二进制跑测试语料）
 #   alloc        用 stage2 跑零 GC / 分配回退门禁
+#   elab-perf    对比 stage0 / stage2 的 elab . 墙钟 / CPU / 峰值 RSS
 # 前三类互不依赖；stage2-check / stage2-test / alloc 在构建完成后并行。最后的 gate 聚合
 # 结果并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
@@ -28,11 +30,18 @@ jobs:
     name: verify / stage0
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      elab_timing: ${{ steps.check.outputs.elab_timing }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
       - name: stage0 check
-        run: sh scripts/gate.sh stage0-check
+        id: check
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/elab-state
+        run: |
+          sh scripts/gate.sh stage0-check "$RUNNER_TEMP/elab-stage0.json"
+          echo "elab_timing=$(cat "$RUNNER_TEMP/elab-stage0.json")" >> "$GITHUB_OUTPUT"
 
   stage0_test:
     name: verify / stage0-test
@@ -91,6 +100,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: build_chain
     timeout-minutes: 30
+    outputs:
+      elab_timing: ${{ steps.check.outputs.elab_timing }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
@@ -98,7 +109,12 @@ jobs:
         id: chain
         run: echo "path=$(sh scripts/gate.sh stage2-path)" >> "$GITHUB_OUTPUT"
       - name: stage2 check
-        run: sh scripts/gate.sh stage2-check "${{ steps.chain.outputs.path }}"
+        id: check
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/elab-state
+        run: |
+          sh scripts/gate.sh stage2-check "${{ steps.chain.outputs.path }}" "$RUNNER_TEMP/elab-stage2.json"
+          echo "elab_timing=$(cat "$RUNNER_TEMP/elab-stage2.json")" >> "$GITHUB_OUTPUT"
 
   stage2_test:
     name: verify / stage2-test
@@ -128,11 +144,48 @@ jobs:
       - name: alloc gate
         run: sh scripts/gate.sh alloc "${{ steps.chain.outputs.path }}"
 
+  elab_perf:
+    name: verify / elab-perf
+    runs-on: ubuntu-latest
+    needs: [stage0, stage2_check]
+    timeout-minutes: 5
+    outputs:
+      perf: ${{ steps.compare.outcome }}
+      perf_detail: ${{ steps.compare.outputs.detail }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare elab . perf
+        id: compare
+        continue-on-error: true
+        env:
+          STAGE0_TIMING: ${{ needs.stage0.outputs.elab_timing }}
+          STAGE2_TIMING: ${{ needs.stage2_check.outputs.elab_timing }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/elab-perf"
+          printf '%s\n' "$STAGE0_TIMING" > "$RUNNER_TEMP/elab-stage0.json"
+          printf '%s\n' "$STAGE2_TIMING" > "$RUNNER_TEMP/elab-stage2.json"
+          rc=0
+          sh scripts/gate.sh elab-perf "$RUNNER_TEMP/elab-perf" \
+            "$RUNNER_TEMP/elab-stage0.json" "$RUNNER_TEMP/elab-stage2.json" || rc=$?
+          if [ -f "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt" ]; then
+            echo "detail=$(cat "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt")" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
+
   gate:
     # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），
     # 这里显式保留同名，避免改名后 PR 卡在 Expected。
     name: verify / gate
-    needs: [stage0, stage0_test, build_chain, stage2_check, stage2_test, alloc]
+    needs:
+      [
+        stage0,
+        stage0_test,
+        build_chain,
+        stage2_check,
+        stage2_test,
+        alloc,
+        elab_perf,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -146,6 +199,8 @@ jobs:
           echo "stage2-check: ${{ needs.stage2_check.result }}"
           echo "stage2-test: ${{ needs.stage2_test.result }}"
           echo "alloc: ${{ needs.alloc.result }}"
+          echo "elab-perf: ${{ needs.elab_perf.outputs.perf }}"
+          echo "elab-perf 数值: ${{ needs.elab_perf.outputs.perf_detail }}"
           echo "build-perf: ${{ needs.build_chain.outputs.perf }}"
           echo "build-perf 数值: ${{ needs.build_chain.outputs.perf_detail }}"
           test "${{ needs.stage0.result }}" = success
@@ -154,4 +209,5 @@ jobs:
           test "${{ needs.stage2_check.result }}" = success
           test "${{ needs.stage2_test.result }}" = success
           test "${{ needs.alloc.result }}" = success
+          test "${{ needs.elab_perf.outputs.perf }}" = success
           test "${{ needs.build_chain.outputs.perf }}" = success

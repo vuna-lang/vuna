@@ -89,6 +89,7 @@ if ! is_built "$dir/stage1.json" || ! is_built "$dir/stage2.json"; then
   printf '%s\n' "$line"
   printf '\n%s\n' "$line" | emit_summary
   printf '{"schema":1,"status":"skipped"}\n' >"$dir/build-perf.json"
+  echo "build-perf: Cachix 命中时重跑 CI 仍会 skipped；性能回退请在本地用 scripts/gate.sh perf-repro DIR 复现。" >&2
   exit 0
 fi
 
@@ -108,6 +109,7 @@ if [ -z "$w1" ] || [ -z "$w2" ] || [ -z "$r1" ] || [ -z "$r2" ]; then
   printf '%s\n' "$line"
   printf '\n%s\n' "$line" | emit_summary
   printf '{"schema":1,"status":"skipped"}\n' >"$dir/build-perf.json"
+  echo "build-perf: 缺少计时行；性能回退请在本地用 scripts/gate.sh perf-repro DIR 复现。" >&2
   exit 0
 fi
 
@@ -163,6 +165,7 @@ printf '{"schema":1,"status":"%s","stage1":{"wall_s":%s,"cpu_s":%s,"rss_kb":%s},
 case "$status" in
   fail)
     printf 'build-perf: fail（%s；阈值 warn>%s%% fail>%s%%）\n' "$detail" "$warn_pct" "$fail_pct" >&2
+    echo "build-perf: 不要直接重跑 CI（缓存命中会 skip 对比）；本地复现: scripts/gate.sh perf-repro DIR" >&2
     exit 1
     ;;
   warn)

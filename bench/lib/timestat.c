@@ -5,13 +5,16 @@
  * （KB），只算子进程，不会把 wrapper 的 fork/exec 算进 RSS。
  *
  * 用法：
- *   timestat --timeout-ms N [--repeat K] [--log PATH] [--env K=V]... -- prog [args...]
+ *   timestat --timeout-ms N [--repeat K] [--log PATH] [--env K=V]...
+ *            [--inherit] [--measure-out PATH] -- prog [args...]
  *
  * 输出（stdout 单行，重复 K 次求和 / 取最大）：
  *   wall_us user_us sys_us maxrss_kb exit_code
  *
  * 超时返回 124（与 coreutils timeout 一致）；exec 失败返回 127。
  * 子进程 stdout 丢弃、stderr 写 --log（默认丢弃），用于收集 VN_PERF / gc 诊断行。
+ * `--inherit` 让子进程继承 stdout / stderr；`--measure-out` 把结果行写到文件而
+ * 不是 stdout（两者用于 gate 的 check-stage 计时，保留诊断输出）。
  */
 #define _GNU_SOURCE
 
@@ -37,7 +40,8 @@ static int64_t now_us(void) {
 }
 
 static void usage(void) {
-  fputs("usage: timestat --timeout-ms N [--repeat K] [--log PATH] [--env K=V]... -- prog [args...]\n",
+  fputs("usage: timestat --timeout-ms N [--repeat K] [--log PATH] [--env K=V]... "
+        "[--inherit] [--measure-out PATH] -- prog [args...]\n",
         stderr);
 }
 
@@ -49,8 +53,8 @@ struct sample {
   int rc;
 };
 
-static int run_once(char **prog, char **envs, int nenvs, const char *log_path, long timeout_ms,
-                    struct sample *out) {
+static int run_once(char **prog, char **envs, int nenvs, const char *log_path, int inherit_stdio,
+                    long timeout_ms, struct sample *out) {
   sigset_t chld, orig;
   sigemptyset(&chld);
   sigaddset(&chld, SIGCHLD);
@@ -72,12 +76,14 @@ static int run_once(char **prog, char **envs, int nenvs, const char *log_path, l
       *eq = '\0';
       setenv(envs[i], eq + 1, 1);
     }
-    if (log_path != NULL) {
-      FILE *f = freopen(log_path, "w", stderr);
-      if (f == NULL) _exit(126);
+    if (!inherit_stdio) {
+      if (log_path != NULL) {
+        FILE *f = freopen(log_path, "w", stderr);
+        if (f == NULL) _exit(126);
+      }
+      FILE *devnull = freopen("/dev/null", "w", stdout);
+      if (devnull == NULL) _exit(126);
     }
-    FILE *devnull = freopen("/dev/null", "w", stdout);
-    if (devnull == NULL) _exit(126);
     execvp(prog[0], prog);
     if (log_path != NULL) {
       fprintf(stderr, "timestat: exec failed: %s: %s\n", prog[0], strerror(errno));
@@ -148,6 +154,8 @@ int main(int argc, char **argv) {
   long timeout_ms = 0;
   long repeat = 1;
   const char *log_path = NULL;
+  const char *measure_path = NULL;
+  int inherit_stdio = 0;
   char *envs[MAX_ENVS];
   int nenvs = 0;
   int i;
@@ -162,6 +170,10 @@ int main(int argc, char **argv) {
       repeat = strtol(argv[++i], NULL, 10);
     } else if (strcmp(argv[i], "--log") == 0 && i + 1 < argc) {
       log_path = argv[++i];
+    } else if (strcmp(argv[i], "--inherit") == 0) {
+      inherit_stdio = 1;
+    } else if (strcmp(argv[i], "--measure-out") == 0 && i + 1 < argc) {
+      measure_path = argv[++i];
     } else if (strcmp(argv[i], "--env") == 0 && i + 1 < argc) {
       if (nenvs >= MAX_ENVS) {
         fputs("timestat: too many --env\n", stderr);
@@ -186,7 +198,7 @@ int main(int argc, char **argv) {
   long k;
   for (k = 0; k < repeat; k++) {
     struct sample s;
-    if (run_once(&argv[i], envs, nenvs, log_path, timeout_ms, &s) != 0) return 2;
+    if (run_once(&argv[i], envs, nenvs, log_path, inherit_stdio, timeout_ms, &s) != 0) return 2;
     wall += s.wall_us;
     user += s.user_us;
     sys += s.sys_us;
@@ -194,6 +206,19 @@ int main(int argc, char **argv) {
     rc = s.rc;
     if (rc != 0) break;
   }
-  printf("%lld %lld %lld %ld %d\n", (long long)wall, (long long)user, (long long)sys, maxrss, rc);
+  FILE *measure_out = stdout;
+  if (measure_path != NULL) {
+    measure_out = fopen(measure_path, "w");
+    if (measure_out == NULL) {
+      perror("timestat: --measure-out");
+      return 2;
+    }
+  }
+  fprintf(measure_out, "%lld %lld %lld %ld %d\n", (long long)wall, (long long)user,
+          (long long)sys, maxrss, rc);
+  if (measure_path != NULL && fclose(measure_out) != 0) {
+    perror("timestat: --measure-out");
+    return 2;
+  }
   return rc;
 }
