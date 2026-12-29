@@ -64,8 +64,6 @@ storeEncode tag codec payload =
 export data StoreDomain(..) : Type where
   -- | 精化单元（模块接口 + 依赖摘要）。
   SDElabUnit : StoreDomain
-  -- | 模块级 IR 单元。
-  SDIrUnit : StoreDomain
   -- | native 模块产物（`.s`）。
   SDNativeUnit : StoreDomain
   -- | 取包对象（源码字节，不含编译器指纹）。
@@ -74,7 +72,6 @@ export data StoreDomain(..) : Type where
 -- | 域的 tag 族名（`vuna-object 1/<name>` 的后半段，或 `<name>/<版本>` 的前半段）。
 export storeDomainName : StoreDomain -> String
 storeDomainName SDElabUnit = "elab-unit"
-storeDomainName SDIrUnit = "ir-unit"
 storeDomainName SDNativeUnit = "native-unit"
 storeDomainName SDPkgSource = "pkg-source"
 
