@@ -129,6 +129,8 @@ export data TcError(..) : Nat -> Type where
   EffectIoUnhandleable : String -> TcError 1
   -- 效应行不匹配：实际行多出标签、含未解尾，或在纯类型位置出现动作。
   EffectRowMismatch : String -> String -> TcError 2
+  -- 闭行结构记录失配：字段集不等或同名字段类型不等（闭行必须精确匹配）。
+  StructRowMismatch : String -> String -> TcError 2
   -- 结构记录行的已知条目不是 `Field`。
   StructRowBadEntry : String -> TcError 1
   -- 效应行 / 箭头行的已知条目不是 effect / marker entry。
@@ -308,6 +310,7 @@ data TcCode : Type where
   TC_RegionOutlives : TcCode
   TC_UnhandledEffects : TcCode
   TC_EffectRowMismatch : TcCode
+  TC_StructRowMismatch : TcCode
   TC_StructRowBadEntry : TcCode
   TC_EffRowBadEntry : TcCode
   TC_DuplicateField : TcCode
@@ -466,6 +469,7 @@ tcCodeOf RegionNotValue = TC_RegionNotValue
 tcCodeOf (RegionOutlives _ _) = TC_RegionOutlives
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (EffectRowMismatch _ _) = TC_EffectRowMismatch
+tcCodeOf (StructRowMismatch _ _) = TC_StructRowMismatch
 tcCodeOf (StructRowBadEntry _) = TC_StructRowBadEntry
 tcCodeOf (EffRowBadEntry _) = TC_EffRowBadEntry
 tcCodeOf (DuplicateField _) = TC_DuplicateField
@@ -705,6 +709,8 @@ tcTemplate TC_UnhandledEffects =
   "row must be Nil here (the action still has unhandled effects: <0>)"
 tcTemplate TC_EffectRowMismatch =
   "effect row mismatch: <0> (expected <1>)"
+tcTemplate TC_StructRowMismatch =
+  "struct record mismatch: <0> (expected <1>)"
 tcTemplate TC_StructRowBadEntry =
   "struct row entry must be a `Field` entry (got <0>)"
 tcTemplate TC_EffRowBadEntry =
@@ -823,6 +829,7 @@ tcDesc TC_RegionNotValue = "Region 是不透明擦除索引类型，不能作运
 tcDesc TC_RegionOutlives = "值的 home region 不 outlive 目标 region（年轻 region 逃向老 region 或兄弟 region 混用）"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
+tcDesc TC_StructRowMismatch = "结构记录字段集或字段类型不匹配（闭行必须精确匹配）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"
 tcDesc TC_EffRowBadEntry = "动作 / 箭头行的条目必须是 effect 或 marker entry"
 tcDesc TC_DuplicateField = "字段名重复"

@@ -4128,25 +4128,26 @@ checkByInferFuel fuel globals ctx ec expr expected =
           Nothing =>
             case convEc ec1 (ctxDepth ctx) expected actual of
               ErrC e =>
-                case tryStructSubsume ctx ec1 expected actual term of
-                  Just (coerced, ec2) => OkC (coerced, resolveDictGoals globals ec2)
+                case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
+                  Just ec2 => OkC (term, resolveDictGoals globals ec2)
                   Nothing =>
-                    case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
+                    case tryPiRowSubsume 64 (ctxDepth ctx) ec1 expected actual of
                       Just ec2 => OkC (term, resolveDictGoals globals ec2)
                       Nothing =>
-                        case tryPiRowSubsume 64 (ctxDepth ctx) ec1 expected actual of
+                        case tryEmptyUnitEquiv (ctxDepth ctx) ec1 expected actual of
                           Just ec2 => OkC (term, resolveDictGoals globals ec2)
                           Nothing =>
-                            case tryEmptyUnitEquiv (ctxDepth ctx) ec1 expected actual of
-                              Just ec2 => OkC (term, resolveDictGoals globals ec2)
+                            case unhandledEffectLabel ec1 expected actual of
+                              Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
                               Nothing =>
-                                case unhandledEffectLabel ec1 expected actual of
-                                  Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                                case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
+                                  Just p =>
+                                    onErrDiag (\d => withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d)) $
+                                      tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
                                   Nothing =>
-                                    case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
+                                    case structRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
                                       Just p =>
-                                        onErrDiag (\d => withField (FieldEffect "actual: ${showValue (ecLangOf ec) actual}") (withField (FieldEffect "expected: ${showValue (ecLangOf ec) expected}") d)) $
-                                          tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
+                                        tcErr2 (exprSpan expr) (StructRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
                                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
