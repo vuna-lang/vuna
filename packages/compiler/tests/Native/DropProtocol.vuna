@@ -1,7 +1,6 @@
 import Base
 import Base.Data.List
 import Base.Container.MutDynArray as MutDynArray
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Intrinsics as Intrinsics
@@ -192,7 +191,7 @@ repeatBackgroundAbort n =
     in x + repeatBackgroundAbort (n - 1)
 
 -- | @name native-drop-protocol-synthetic
-export case_native_drop_protocol_synthetic : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_drop_protocol_synthetic : () ->{TEnv.testenv} Unit
 case_native_drop_protocol_synthetic () =
   let
     okBody : List Model.Instr
@@ -450,7 +449,7 @@ acceptedOneShot detail =
     Just _ => detail.dlResidualCount == 0
 
 -- | @name native-resume-shape-reject
-export case_native_resume_shape_reject : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_resume_shape_reject : () ->{TEnv.testenv} Unit
 case_native_resume_shape_reject () =
   let
     ln = LangItem.neutralLangNames
@@ -481,7 +480,7 @@ case_native_resume_shape_reject () =
   in MkUnit
 
 -- | @name native-drop-protocol-runtime
-export case_native_drop_protocol_runtime : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_drop_protocol_runtime : () ->{TEnv.testenv} Unit
 case_native_drop_protocol_runtime () =
   let
     reports = DropProtocol.checkRuntimeDropProtocol Runtime.nativeRtFuncs
@@ -602,7 +601,7 @@ case_native_drop_protocol_runtime () =
   in MkUnit
 
 -- | @name native-drop-runtime-objects
-export case_native_drop_runtime_objects : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_native_drop_runtime_objects : () ->{TEnv.testenv} Unit
 case_native_drop_runtime_objects () =
   let
     inlineValue = abortOwnedInlineMain ()

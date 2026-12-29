@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.LangItem as LangItem
@@ -81,7 +80,7 @@ sigOk =
           _ => False)
 
 -- | @name region-signature-from-type
-export case_region_signature_from_type : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_signature_from_type : () ->{TEnv.testenv} Unit
 case_region_signature_from_type () =
   TEnv.check
     (TExpect.expectTrue

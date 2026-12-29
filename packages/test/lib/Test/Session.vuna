@@ -10,31 +10,31 @@ import Base.Effect.Process as EffProcess
 import Test.Env
 
 -- | 以管道启动会话（stdin / stdout 接管，stderr 继承父进程）。
-export spawnPiped : List String ->{console, fs, env, clock, EffProcess.process} Int
+export spawnPiped : List String ->{EffProcess.process} Int
 spawnPiped args = childSpawnPiped (Array.fromFoldable args)
 
 -- | 以 pty 启动会话（`cols` 列、`rows` 行）。
-export spawnPty : Int -> Int -> List String ->{console, fs, env, clock, EffProcess.process} Int
+export spawnPty : Int -> Int -> List String ->{EffProcess.process} Int
 spawnPty cols rows args = childSpawnPty cols rows (Array.fromFoldable args)
 
 -- | 向会话写全部字节。
-export sendBytes : Int -> String ->{console, fs, env, clock, EffProcess.process} Int
+export sendBytes : Int -> String ->{EffProcess.process} Int
 sendBytes sid text = childWrite sid text
 
 -- | 从会话读最多 `maxBytes` 字节；`timeoutMicros < 0` 无限等待、`0` 只轮询。
-export readBytes : Int -> Int -> Int ->{console, fs, env, clock, EffProcess.process} ChildReadResult
+export readBytes : Int -> Int -> Int ->{EffProcess.process} ChildReadResult
 readBytes sid maxBytes timeoutMicros = childRead sid (natFromInt maxBytes) timeoutMicros
 
 -- | 关闭会话的父进程端。
-export closeSession : Int ->{console, fs, env, clock, EffProcess.process} Int
+export closeSession : Int ->{EffProcess.process} Int
 closeSession sid = childClose sid
 
 -- | 设置 pty 窗口尺寸。
-export resizePty : Int -> Int -> Int ->{console, fs, env, clock, EffProcess.process} Int
+export resizePty : Int -> Int -> Int ->{EffProcess.process} Int
 resizePty sid cols rows = childResize sid cols rows
 
 -- | 读一段文本直到满足 `done`；超时、EOF 或次数用尽时返回已读内容。
-export readUntil : Int -> Int -> Int -> (String -> Bool) -> String ->{console, fs, env, clock, EffProcess.process} String
+export readUntil : Int -> Int -> Int -> (String -> Bool) -> String ->{EffProcess.process} String
 readUntil fuel sid timeoutMicros done acc =
   if fuel <= 0 || done acc then
     acc

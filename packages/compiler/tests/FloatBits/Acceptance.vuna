@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -89,7 +88,7 @@ allRoundTripOk [] = True
 allRoundTripOk (bits :: rest) = roundTripOk bits && allRoundTripOk rest
 
 -- | @name float-literal-acceptance
-export case_float_literal_acceptance : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_float_literal_acceptance : () ->{TEnv.testenv} Unit
 case_float_literal_acceptance () =
   let
     _ = checkCase "canonical-roundtrip" (allRoundTripOk roundTripBits) "Canonical TFloat roundtrip preserves binary64 bits (including sign/NaN/subnormal/inf)"

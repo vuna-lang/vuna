@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Target.Native.Model
@@ -21,7 +20,7 @@ renderProbe : String -> String
 renderProbe body = ".globl vuna_probe\nvuna_probe:\n" ++ body
 
 -- | @name native-symbol-render
-export case_native_symbol_render : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_symbol_render : () ->{TEnv.testenv} Unit
 case_native_symbol_render () =
   let
     leaData = renderWith [IOp (ILeaData Rax (Symbol.dataCodeSym "pool"))]
@@ -44,7 +43,7 @@ programWith : List NativeFunc -> NativeProgram
 programWith funcs = NativeProgram [] [] [] funcs [] [] [] [] [] []
 
 -- | @name native-symbol-verify
-export case_native_symbol_verify : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_symbol_verify : () ->{TEnv.testenv} Unit
 case_native_symbol_verify () =
   let
     okFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [ICall (Symbol.funcCodeSym "f")] ["M"]

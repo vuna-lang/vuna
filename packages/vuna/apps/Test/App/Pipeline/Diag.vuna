@@ -2,7 +2,6 @@
 
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import qualified Apps.Tool.Cli.Args
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
@@ -23,7 +22,7 @@ caseRelOf env diagPath =
     relativeTo env.envTestRoot (Apps.Tool.Cli.Args.parentOf diagPath)
 
 -- | 读 `.diag.json` 并解析成期望键序列。
-export expectKeysOf : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} (Check (List String))
+export expectKeysOf : VEnv.Env -> String ->{TEnv.testenv} (Check (List String))
 expectKeysOf env diagPath =
   let
     text = Action.readText diagPath

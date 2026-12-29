@@ -18,7 +18,8 @@
   处理后的结果类型是 `() ->{} a`。入口执行是 lowering 的隐藏边界，源码没有通用行擦除或
   `runMain`；普通用户面只有标准效应声明与 handler，io 原语与默认实现不可见。
   常用标准效应组合由 `Base.Effect.cli` 提供（`console` / `fs` / `env` / `clock` / `process`），
-  无特殊要求时入口写 `main : () ->{cli} a`；`stdin` / `tty` 等能力按需追加。
+  无特殊要求时入口写 `main : () ->{cli} a`；`stdin` / `tty` 等能力按需追加。普通函数的签名
+  只声明实际执行的效应，不照抄整行；统一数据回调类型（如 `TestFn`）可以保留能力上界。
 - **effect 与 handler**：effect 声明名必须全小写（不得含大写字母，如 `effect testenv`）；
   `effect name s`（显式 kind 写 `effect name (s : Type)`）声明 effect
   与操作（`fun` / `ctl` / `final ctl`）及 sender；效应行可直接写 effect 名（`{console}`、

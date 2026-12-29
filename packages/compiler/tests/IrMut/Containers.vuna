@@ -4,7 +4,6 @@ import Base.Container.Arena as Arena
 import Base.Container.MutArray as MutArray
 import Base.Container.MutDynArray as MutDynArray
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Base.Effect.St
 import Test.Env as TEnv
 import Test.Expect as TExpect
@@ -225,7 +224,7 @@ packedArrayWordFallback =
   in c.cx == 7 && c.cy == 8
 
 -- | @name mut-containers-e2e
-export case_mut_containers_e2e : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_containers_e2e : () ->{TEnv.testenv} Unit
 case_mut_containers_e2e () =
   let
     _ = checkCase "mut-array-basic" mutArrayBasic "MutArray fixed-size inline slots"

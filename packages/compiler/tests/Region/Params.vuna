@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -43,7 +42,7 @@ parsedOk =
     OkC sf => findFamily sf.sourceFileDecls && findEffect sf.sourceFileDecls
 
 -- | @name region-param-syntax
-export case_region_param_syntax : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_param_syntax : () ->{TEnv.testenv} Unit
 case_region_param_syntax () =
   TEnv.check
     (TExpect.expectTrue

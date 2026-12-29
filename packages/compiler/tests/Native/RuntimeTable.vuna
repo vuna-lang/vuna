@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.RuntimeSym as Rs
@@ -139,7 +138,7 @@ floatRuntimeRowOk (sym, pred) =
                              && hasSetcc Model.CondP Model.Rdx f.nfBody
 
 -- | @name native-runtime-table
-export case_native_runtime_table : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_runtime_table : () ->{TEnv.testenv} Unit
 case_native_runtime_table () =
   let
     _ = checkCase "desc-count" (length Select.cmpDescs == 6) "shared comparison table covers all six predicates"

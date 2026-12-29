@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Intrinsics as Intrinsics
@@ -25,7 +24,7 @@ targetIs sym want =
     Nothing => False
 
 -- | @name mut-builtins-wiring
-export case_mut_builtins_wiring : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_builtins_wiring : () ->{TEnv.testenv} Unit
 case_mut_builtins_wiring () =
   let
     _ = checkCase "runtime-text-new" (Rs.irRtContractSymText Rs.RtPrimMutNew == "@vuna@prim_mutNew") "mutNew contract text"

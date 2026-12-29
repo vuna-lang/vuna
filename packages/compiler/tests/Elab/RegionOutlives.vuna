@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -126,7 +125,7 @@ outlivesChecks =
     && pairMember (1, 0) (typeRegionAssumptions nestedEc childOutlivesOuter)
 
 -- | @name region-outlives-direction
-export case_region_outlives_direction : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_outlives_direction : () ->{TEnv.testenv} Unit
 case_region_outlives_direction () =
   TEnv.check
     (TExpect.expectTrue

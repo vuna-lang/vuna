@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Ir.Model
@@ -352,7 +351,7 @@ isSeqSecondPathError result =
     _ => False
 
 -- | @name mut-intent-lower
-export case_mut_intent_lower : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_intent_lower : () ->{TEnv.testenv} Unit
 case_mut_intent_lower () =
   let
     _ = checkCase "set-field-point-y"
@@ -388,7 +387,7 @@ case_mut_intent_lower () =
   in MkUnit
 
 -- | @name mut-focus-path
-export case_mut_focus_path : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mut_focus_path : () ->{TEnv.testenv} Unit
 case_mut_focus_path () =
   let
     _ = checkCase "point-field" (pointFieldOk (Mut.irMutPlaceOfPath allDecls (Just pointTy) [Mut.IrMutField "y"])) "record field resolves to offset 8"

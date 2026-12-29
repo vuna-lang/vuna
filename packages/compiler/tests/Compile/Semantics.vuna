@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -10,7 +9,7 @@ import Compiler.Frontend.Manifest
 import Compiler.Driver.Compile.Semantics as Semantics
 import Compiler.Elab.BuiltinEnv as BuiltinEnv
 
-checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
 manifestText : String -> String
@@ -40,7 +39,7 @@ globalsNonEmpty : Bool
 globalsNonEmpty = noEmptyGlobal (BuiltinEnv.builtinGlobals neutralLangNames)
 
 -- | @name manifest-semantic-projection
-export case_manifest_semantic_projection : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_manifest_semantic_projection : () ->{TEnv.testenv} Unit
 case_manifest_semantic_projection () =
   let
     base = semanticOf (manifestText "")
@@ -53,7 +52,7 @@ case_manifest_semantic_projection () =
   in checkCase "manifest-layers-included" (withLayers /= base) "layers semantic"
 
 -- | @name builtin-globals-nonempty
-export case_builtin_globals_nonempty : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+export case_builtin_globals_nonempty : () ->{TEnv.testenv} Unit
 case_builtin_globals_nonempty () =
   checkCase
     "builtin-globals-nonempty"

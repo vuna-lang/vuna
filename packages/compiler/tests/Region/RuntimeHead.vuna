@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Intrinsics as Intrinsics
@@ -32,7 +31,7 @@ regionRuntimeHeadOk =
     && not (Intrinsics.isTypeConstructorName neutral "Prelude.Region")
 
 -- | @name region-runtime-head
-export case_region_runtime_head : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_runtime_head : () ->{TEnv.testenv} Unit
 case_region_runtime_head () =
   TEnv.check
     (TExpect.expectTrue

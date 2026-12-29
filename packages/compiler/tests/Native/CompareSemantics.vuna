@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.RuntimeSym as Rs
@@ -323,7 +322,7 @@ floatDomainSplitOk =
          Just _ => False
 
 -- | @name native-compare-semantics
-export case_native_compare_semantics : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_native_compare_semantics : () ->{TEnv.testenv} Unit
 case_native_compare_semantics () =
   let
     _ = checkCase "int-six" (allOk intSymCases intCaseOk) "Int/Bool scalar compare sequences implement all six predicates"

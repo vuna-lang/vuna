@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -73,7 +72,7 @@ isNoScopeFallback (IrAllocGcFallback IrGcNoScope) = True
 isNoScopeFallback _ = False
 
 -- | @name region-non-escaping
-export case_region_non_escaping : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_non_escaping : () ->{TEnv.testenv} Unit
 case_region_non_escaping () =
   let
     body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
@@ -128,7 +127,7 @@ findPlaceList (x :: rest) =
     Nothing => findPlaceList rest
 
 -- | @name escape-falls-back
-export case_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_escape_falls_back : () ->{TEnv.testenv} Unit
 case_escape_falls_back () =
   let
     body = IrLet [pBinder] mkCtor (IrVar pBinder)
@@ -153,7 +152,7 @@ case_escape_falls_back () =
     in MkUnit
 
 -- | @name promote-copy-outer-scope
-export case_promote_copy_outer_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_promote_copy_outer_scope : () ->{TEnv.testenv} Unit
 case_promote_copy_outer_scope () =
   let
     inner = IrRtApp (RtM RtIrStScope) [IrInt 8, mkCtor]
@@ -197,7 +196,7 @@ containsClass target (x :: rest) =
     _ => containsClass target rest
 
 -- | @name promote-copy-needs-outer-scope
-export case_promote_copy_needs_outer_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_promote_copy_needs_outer_scope : () ->{TEnv.testenv} Unit
 case_promote_copy_needs_outer_scope () =
   let
     expr = IrRtApp (RtM RtIrStScope) [IrInt 7, mkCtor]
@@ -237,7 +236,7 @@ textCtor : Ir
 textCtor = IrCtor@{ family = "TextBox", ctor = "TextBox", tys = Nothing, args = [IrStr "x"] }
 
 -- | @name promote-copy-pointer-field-falls-back
-export case_promote_copy_pointer_field_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_promote_copy_pointer_field_falls_back : () ->{TEnv.testenv} Unit
 case_promote_copy_pointer_field_falls_back () =
   let
     inner = IrRtApp (RtM RtIrStScope) [IrInt 8, textCtor]
@@ -265,7 +264,7 @@ case_promote_copy_pointer_field_falls_back () =
     in MkUnit
 
 -- | @name promote-copy-validation
-export case_promote_copy_validation : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_promote_copy_validation : () ->{TEnv.testenv} Unit
 case_promote_copy_validation () =
   let
     badTarget = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 8)) mkCtor]]
@@ -288,7 +287,7 @@ case_promote_copy_validation () =
     in MkUnit
 
 -- | @name no-scope-falls-back
-export case_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_no_scope_falls_back : () ->{TEnv.testenv} Unit
 case_no_scope_falls_back () =
   let
     body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
@@ -310,7 +309,7 @@ case_no_scope_falls_back () =
     in MkUnit
 
 -- | @name validator-rejects-bad-region
-export case_validator_rejects_bad_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_validator_rejects_bad_region : () ->{TEnv.testenv} Unit
 case_validator_rejects_bad_region () =
   let
     bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion (IrRegionLocal 99)) mkCtor]
@@ -374,7 +373,7 @@ planHelperDefs defs =
   findDefByName "mkPair" (Alloc.planAllocations decls defs)
 
 -- | @name cross-function-destination
-export case_cross_function_destination : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_cross_function_destination : () ->{TEnv.testenv} Unit
 case_cross_function_destination () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
@@ -401,7 +400,7 @@ case_cross_function_destination () =
     in MkUnit
 
 -- | @name dest-out-of-scope-falls-back
-export case_dest_out_of_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_dest_out_of_scope_falls_back : () ->{TEnv.testenv} Unit
 case_dest_out_of_scope_falls_back () =
   let
     callerBody = IrLet [pBinder] mkCall consumePairBinder
@@ -424,7 +423,7 @@ case_dest_out_of_scope_falls_back () =
     in MkUnit
 
 -- | @name dest-escape-falls-back
-export case_dest_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_dest_escape_falls_back : () ->{TEnv.testenv} Unit
 case_dest_escape_falls_back () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall (IrVar pBinder)]
@@ -443,7 +442,7 @@ case_dest_escape_falls_back () =
     checkCase "fallback" ok "helper result escaping scope falls back explicitly"
 
 -- | @name dest-higher-order-falls-back
-export case_dest_higher_order_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_dest_higher_order_falls_back : () ->{TEnv.testenv} Unit
 case_dest_higher_order_falls_back () =
   let
     holder = mkDef (IrGlobal "mkPair")
@@ -473,7 +472,7 @@ recHelper =
   }
 
 -- | @name dest-recursive-falls-back
-export case_dest_recursive_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_dest_recursive_falls_back : () ->{TEnv.testenv} Unit
 case_dest_recursive_falls_back () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] (IrApp Nothing (IrGlobal "mkRec") (IrInt 5)) consumePairBinder]
@@ -505,7 +504,7 @@ placedPairDef =
   }
 
 -- | @name dest-validator-rejects-unsafe-call
-export case_dest_validator_rejects_unsafe_call : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_dest_validator_rejects_unsafe_call : () ->{TEnv.testenv} Unit
 case_dest_validator_rejects_unsafe_call () =
   let
     unsafeCall = IrApp Nothing (IrGlobal "mkPairPlaced") (IrInt 5)
@@ -543,7 +542,7 @@ stringConsumeBody : Ir
 stringConsumeBody = IrLet [sBinder] strConcatExpr (IrRtApp (RtC RtStrLength) [IrVar sBinder])
 
 -- | @name runtime-string-region
-export case_runtime_string_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_string_region : () ->{TEnv.testenv} Unit
 case_runtime_string_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, stringConsumeBody]
@@ -567,7 +566,7 @@ case_runtime_string_region () =
     in MkUnit
 
 -- | @name runtime-string-escape-falls-back
-export case_runtime_string_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_string_escape_falls_back : () ->{TEnv.testenv} Unit
 case_runtime_string_escape_falls_back () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [sBinder] strConcatExpr (IrVar sBinder)]
@@ -591,7 +590,7 @@ case_runtime_string_escape_falls_back () =
     in MkUnit
 
 -- | @name runtime-string-no-scope-falls-back
-export case_runtime_string_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_string_no_scope_falls_back : () ->{TEnv.testenv} Unit
 case_runtime_string_no_scope_falls_back () =
   let
     planned = Alloc.planAllocations decls [mkDef strConcatExpr]
@@ -612,7 +611,7 @@ case_runtime_string_no_scope_falls_back () =
     in MkUnit
 
 -- | @name runtime-string-validator-rejects-unplanned
-export case_runtime_string_validator_rejects_unplanned : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_string_validator_rejects_unplanned : () ->{TEnv.testenv} Unit
 case_runtime_string_validator_rejects_unplanned () =
   let
     rejConcat = case Validate.validateAllocationPlan decls [mkDef strConcatExpr] of
@@ -636,7 +635,7 @@ substringApp =
     (IrStr "abcd")
 
 -- | @name runtime-string-app-region
-export case_runtime_string_app_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_string_app_region : () ->{TEnv.testenv} Unit
 case_runtime_string_app_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [sBinder] substringApp (IrRtApp (RtC RtStrLength) [IrVar sBinder])]
@@ -710,7 +709,7 @@ plannedExprOf def =
     [] => (irDefBodyParts def).defExpr
 
 -- | @name closure-region
-export case_closure_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_region : () ->{TEnv.testenv} Unit
 case_closure_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 7, IrLet [fClosure] captureLam closeCall]
@@ -736,7 +735,7 @@ case_closure_region () =
     in MkUnit
 
 -- | @name closure-escape-falls-back
-export case_closure_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_escape_falls_back : () ->{TEnv.testenv} Unit
 case_closure_escape_falls_back () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 3, IrLet [fClosure] captureLam (IrVar fClosure)]
@@ -758,7 +757,7 @@ case_closure_escape_falls_back () =
     in MkUnit
 
 -- | @name closure-no-scope-falls-back
-export case_closure_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_no_scope_falls_back : () ->{TEnv.testenv} Unit
 case_closure_no_scope_falls_back () =
   let
     body = IrLet [fClosure] captureLam closeCall
@@ -779,7 +778,7 @@ case_closure_no_scope_falls_back () =
     in MkUnit
 
 -- | @name closure-partial-application-falls-back
-export case_closure_partial_application_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_partial_application_falls_back : () ->{TEnv.testenv} Unit
 case_closure_partial_application_falls_back () =
   let
     partialCall = IrApp Nothing (IrVar fClosure) (IrInt 1)
@@ -795,7 +794,7 @@ case_closure_partial_application_falls_back () =
     checkCase "fallback" ok "partially applied scoped closure falls back explicitly"
 
 -- | @name closure-immediate-lambda
-export case_closure_immediate_lambda : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_immediate_lambda : () ->{TEnv.testenv} Unit
 case_closure_immediate_lambda () =
   let
     immediate = IrApp Nothing captureLam (IrInt 2)
@@ -816,7 +815,7 @@ case_closure_immediate_lambda () =
     in MkUnit
 
 -- | @name closure-validator-rejects-nonallocating-fact
-export case_closure_validator_rejects_nonallocating_fact : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closure_validator_rejects_nonallocating_fact : () ->{TEnv.testenv} Unit
 case_closure_validator_rejects_nonallocating_fact () =
   let
     nonCapture = IrLam [xCapture] (mkIrLamSpec (Just IrTyInt)) (IrVar xCapture)
@@ -850,7 +849,7 @@ isSummaryMismatchFallback (IrAllocGcFallback IrGcSummaryMismatch) = True
 isSummaryMismatchFallback _ = False
 
 -- | @name alloc-summary-codec
-export case_alloc_summary_codec : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_alloc_summary_codec : () ->{TEnv.testenv} Unit
 case_alloc_summary_codec () =
   let
     summary = Alloc.allocModuleSummary decls [mkPairDef]
@@ -895,7 +894,7 @@ case_alloc_summary_codec () =
     checkCase "roundtrip" ok "allocation summary codec roundtrip preserves fields"
 
 -- | @name alloc-summary-region-param-codec
-export case_alloc_summary_region_param_codec : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_alloc_summary_region_param_codec : () ->{TEnv.testenv} Unit
 case_alloc_summary_region_param_codec () =
   let
     summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] (IrAllocRegionParam 2) Nothing [] [] [] []]
@@ -915,7 +914,7 @@ case_alloc_summary_region_param_codec () =
     checkCase "roundtrip-region-param" ok "allocation summary codec roundtrips region param constraint"
 
 -- | @name cross-package-summary-destination
-export case_cross_package_summary_destination : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_cross_package_summary_destination : () ->{TEnv.testenv} Unit
 case_cross_package_summary_destination () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
@@ -941,7 +940,7 @@ case_cross_package_summary_destination () =
     in MkUnit
 
 -- | @name cross-package-summary-missing
-export case_cross_package_summary_missing : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_cross_package_summary_missing : () ->{TEnv.testenv} Unit
 case_cross_package_summary_missing () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
@@ -966,7 +965,7 @@ case_cross_package_summary_missing () =
     in MkUnit
 
 -- | @name cross-package-summary-mismatch
-export case_cross_package_summary_mismatch : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_cross_package_summary_mismatch : () ->{TEnv.testenv} Unit
 case_cross_package_summary_mismatch () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
@@ -1006,7 +1005,7 @@ validatesOk defs =
     ErrC _ => False
 
 -- | @name region-ref-rules
-export case_region_ref_rules : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_ref_rules : () ->{TEnv.testenv} Unit
 case_region_ref_rules () =
   let
     paramPlace = IrAllocPlaced (IrAllocRegion (IrRegionParam 0)) mkCtor
@@ -1029,7 +1028,7 @@ case_region_ref_rules () =
     in MkUnit
 
 -- | @name cross-package-summary-region-param-out-of-range
-export case_cross_package_summary_region_param_out_of_range : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_cross_package_summary_region_param_out_of_range : () ->{TEnv.testenv} Unit
 case_cross_package_summary_region_param_out_of_range () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
@@ -1073,7 +1072,7 @@ regionCaptureDef =
   }
 
 -- | @name region-summary-from-def-sig
-export case_region_summary_from_def_sig : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_region_summary_from_def_sig : () ->{TEnv.testenv} Unit
 case_region_summary_from_def_sig () =
   let
     summary = Alloc.allocModuleSummary decls [regionCaptureDef]
@@ -1147,7 +1146,7 @@ arrayReadChainBody =
   in IrLet [aChain] make (IrLet [bChain] set body)
 
 -- | @name runtime-array-region
-export case_runtime_array_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_region : () ->{TEnv.testenv} Unit
 case_runtime_array_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, arrayConsumeBody]
@@ -1171,7 +1170,7 @@ case_runtime_array_region () =
     in MkUnit
 
 -- | @name runtime-array-empty-region
-export case_runtime_array_empty_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_empty_region : () ->{TEnv.testenv} Unit
 case_runtime_array_empty_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 2, arrayEmptyConsumeBody]
@@ -1194,7 +1193,7 @@ case_runtime_array_empty_region () =
     in MkUnit
 
 -- | @name runtime-array-read-chain-region
-export case_runtime_array_read_chain_region : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_read_chain_region : () ->{TEnv.testenv} Unit
 case_runtime_array_read_chain_region () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 3, arrayReadChainBody]
@@ -1217,7 +1216,7 @@ case_runtime_array_read_chain_region () =
     in MkUnit
 
 -- | @name runtime-array-escape-falls-back
-export case_runtime_array_escape_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_escape_falls_back : () ->{TEnv.testenv} Unit
 case_runtime_array_escape_falls_back () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [aBinder] arrayMakeExpr (IrVar aBinder)]
@@ -1241,7 +1240,7 @@ case_runtime_array_escape_falls_back () =
     in MkUnit
 
 -- | @name runtime-array-no-scope-falls-back
-export case_runtime_array_no_scope_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_no_scope_falls_back : () ->{TEnv.testenv} Unit
 case_runtime_array_no_scope_falls_back () =
   let
     planned = Alloc.planAllocations decls [mkDef arrayMakeExpr]
@@ -1262,7 +1261,7 @@ case_runtime_array_no_scope_falls_back () =
     in MkUnit
 
 -- | @name runtime-array-validator-rejects-unplanned
-export case_runtime_array_validator_rejects_unplanned : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_array_validator_rejects_unplanned : () ->{TEnv.testenv} Unit
 case_runtime_array_validator_rejects_unplanned () =
   let
     rejMake = case Validate.validateAllocationPlan decls [mkDef arrayMakeExpr] of
@@ -1278,7 +1277,7 @@ case_runtime_array_validator_rejects_unplanned () =
     in MkUnit
 
 -- | @name alloc-summary-array-class
-export case_alloc_summary_array_class : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_alloc_summary_array_class : () ->{TEnv.testenv} Unit
 case_alloc_summary_array_class () =
   let
     summary = Alloc.allocModuleSummary decls [mkDef arrayConsumeBody]
@@ -1320,7 +1319,7 @@ pointPlace defName detail (p :: rest) =
   if p.iapDef == defName && p.iapDetail == detail then Just p.iapPlace else pointPlace defName detail rest
 
 -- | @name record-update-audit
-export case_record_update_audit : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_record_update_audit : () ->{TEnv.testenv} Unit
 case_record_update_audit () =
   let
     update = IrRecUpd@{
@@ -1357,7 +1356,7 @@ case_record_update_audit () =
     in MkUnit
 
 -- | @name runtime-primitive-fallback
-export case_runtime_primitive_fallback : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_primitive_fallback : () ->{TEnv.testenv} Unit
 case_runtime_primitive_fallback () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, primitiveFloatExpr]
@@ -1386,7 +1385,7 @@ case_runtime_primitive_fallback () =
     in MkUnit
 
 -- | @name runtime-primitive-app-fallback
-export case_runtime_primitive_app_fallback : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_runtime_primitive_app_fallback : () ->{TEnv.testenv} Unit
 case_runtime_primitive_app_fallback () =
   let
     appExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtFloatFromInt)) (IrInt 1)
@@ -1411,7 +1410,7 @@ case_runtime_primitive_app_fallback () =
     in MkUnit
 
 -- | @name alloc-summary-runtime-primitive-class
-export case_alloc_summary_runtime_primitive_class : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_alloc_summary_runtime_primitive_class : () ->{TEnv.testenv} Unit
 case_alloc_summary_runtime_primitive_class () =
   let
     summary = Alloc.allocModuleSummary decls [mkDef primitiveFloatExpr]
@@ -1454,7 +1453,7 @@ boundarySampleExpected : List String
 boundarySampleExpected = ["none", "scope:3", "param:1", "caller", "promote:scope:3", "escape:escapes-scope", "fallback:no-scope"]
 
 -- | @name allocation-boundary-audit
-export case_allocation_boundary_audit : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_allocation_boundary_audit : () ->{TEnv.testenv} Unit
 case_allocation_boundary_audit () =
   let
     body = IrLet [pBinder] mkCtor (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })

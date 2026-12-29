@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -206,7 +205,7 @@ contractChecks =
     && metadataOk
 
 -- | @name borrow-contract-diagnostics
-export case_borrow_contract_diagnostics : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_borrow_contract_diagnostics : () ->{TEnv.testenv} Unit
 case_borrow_contract_diagnostics () =
   TEnv.check
     (TExpect.expectTrue

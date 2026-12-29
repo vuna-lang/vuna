@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Check
@@ -47,7 +46,7 @@ isOk (OkC _) = True
 isOk (ErrC _) = False
 
 -- | @name owned-drop-plan
-export case_owned_drop_plan : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_owned_drop_plan : () ->{TEnv.testenv} Unit
 case_owned_drop_plan () =
   let
     mUnused = ownedBinder 1 "m"

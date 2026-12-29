@@ -1,6 +1,5 @@
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Ir.Model
@@ -169,7 +168,7 @@ sameFallback (Layout.IrFallbackCtorField i c r) (Layout.IrFallbackCtorField j d 
 sameFallback _ _ = False
 
 -- | @name primitive-and-pointer
-export case_primitive_pointer : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_primitive_pointer : () ->{TEnv.testenv} Unit
 case_primitive_pointer () =
   let
     decls = ([pointDecl, ageDecl] : List IrTyDecl)
@@ -207,7 +206,7 @@ fallbackReasonsOk varL missingL opaqueL =
     Nothing => False
 
 -- | @name closed-product-layout
-export case_closed_product : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_closed_product : () ->{TEnv.testenv} Unit
 case_closed_product () =
   let
     decls = ([pointDecl, nominalPointDecl] : List IrTyDecl)
@@ -244,7 +243,7 @@ fieldOffsetsOk (f :: rest) =
     _ => f.irFieldName == "x" && f.irFieldIndex == 0 && f.irFieldOffset == 0 && fieldOffsetsOk rest
 
 -- | @name mixed-and-nested-product
-export case_mixed_nested : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_mixed_nested : () ->{TEnv.testenv} Unit
 case_mixed_nested () =
   let
     decls = ([pointDecl, innerDecl, outerDecl, pairDecl] : List IrTyDecl)
@@ -307,7 +306,7 @@ isBoundaryWord e =
     _ => False
 
 -- | @name explicit-fallbacks
-export case_fallbacks : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_fallbacks : () ->{TEnv.testenv} Unit
 case_fallbacks () =
   let
     decls = ([pointDecl, wrapDecl, hasFnDecl, hasBoxDecl, hasOpaqueDecl, emptyDecl, recDecl, variantDecl, enumDecl] : List IrTyDecl)
@@ -376,7 +375,7 @@ ctorKindIs decls ir expected =
     Nothing => False
 
 -- | @name kinds-projection
-export case_kinds : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_kinds : () ->{TEnv.testenv} Unit
 case_kinds () =
   let
     decls = ([pointDecl, ageDecl, variantDecl, enumDecl] : List IrTyDecl)
@@ -394,7 +393,7 @@ case_kinds () =
   in MkUnit
 
 -- | @name borrow-view-layout
-export case_borrow_view : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_borrow_view : () ->{TEnv.testenv} Unit
 case_borrow_view () =
   let
     viewL = Layout.irTyLayoutOf [] (Just (IrTyBorrowView IrTyInt))
@@ -405,7 +404,7 @@ case_borrow_view () =
   in MkUnit
 
 -- | @name geometry-validation
-export case_geometry_validation : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_geometry_validation : () ->{TEnv.testenv} Unit
 case_geometry_validation () =
   let
     badField = Layout.IrFieldLayout "x" 0 4 IrTyInt Layout.IrElemScalar
@@ -415,7 +414,7 @@ case_geometry_validation () =
   in MkUnit
 
 -- | @name flat-sum-layout
-export case_flat_sum : () ->{console, fs, env, clock, EffProcess.process, TEnv.testenv} Unit
+export case_flat_sum : () ->{TEnv.testenv} Unit
 case_flat_sum () =
   let
     decls = ([pointDecl, innerDecl, pairDecl, variantDecl, ptrVariantDecl, recursiveVariantDecl, closureVariantDecl, enumDecl] : List IrTyDecl)
