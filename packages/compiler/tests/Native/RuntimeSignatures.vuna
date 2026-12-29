@@ -4,6 +4,7 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Target.Native.Abi as Abi
 import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Gc as Gc
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Render as Render
 import Compiler.Target.Native.Runtime as Runtime
@@ -42,6 +43,9 @@ runtimeVerifyOk label =
   case findFunc label Runtime.nativeRtFuncs of
     Nothing => False
     Just f => length (Verify.verifyFunc f) == 0
+
+rtFnVerifyOk : Builder.RtFn -> Bool
+rtFnVerifyOk fn = runtimeVerifyOk (Model.codeSymText (Builder.rtFnSym fn))
 
 justKind : Builder.ValKind -> Maybe Builder.ValKind -> Bool
 justKind k (Just x) = x == k
@@ -104,6 +108,79 @@ allocFloatRtFns =
 allRtFns : List Builder.RtFn
 allRtFns = append migratedRtFns (append floatRtFns allocFloatRtFns)
 
+gcRtFns : List Builder.RtFn
+gcRtFns =
+  [
+    Builder.RtInitGc,
+    Builder.RtGcCollect,
+    Builder.RtGcTry,
+    Builder.RtWriteBarrier,
+    Builder.RtGcScanWords,
+    Builder.RtGcScanMutBlocks,
+    Builder.RtSegFind,
+    Builder.RtSegIndexAdd,
+    Builder.RtSegIndexInit,
+    Builder.RtGcGrowMark,
+    Builder.RtGcNowUs,
+    Builder.RtGcNowRealUs,
+    Builder.RtGcLog,
+    Builder.RtGcProbeStart,
+    Builder.RtGcProbeEnd,
+    Builder.RtGcSweep,
+    Builder.RtGcSweepSlow,
+    Builder.RtGcFreePush,
+    Builder.RtGcQuarantinePush,
+    Builder.RtGcQuarantineRelease,
+    Builder.RtGcAppend,
+    Builder.RtGcTrapLine,
+    Builder.RtGcHex,
+    Builder.RtGcTrapBad,
+    Builder.RtGcFreeAudit,
+    Builder.RtGcTrapReport,
+    Builder.RtTrapImpossible,
+    Builder.RtTrapImpossibleAt,
+    Builder.RtTrapCase,
+    Builder.RtTrapUnhandled,
+    Builder.RtTrapArrayOob,
+    Builder.RtTrapArrayOobCodegen,
+    Builder.RtTrapOom,
+    Builder.RtTrapPathLong,
+    Builder.RtTrapRmtreeDeep,
+    Builder.RtTrapMemLimit,
+    Builder.RtTrapMsg,
+    Builder.RtTrapAssert,
+    Builder.RtTrapTodo,
+    Builder.RtAssert,
+    Builder.RtPrimFail,
+    Builder.RtTodo,
+    Builder.RtU64ToDec,
+    Builder.RtEnvLookup,
+    Builder.RtRegionProbeAppend
+  ]
+
+noreturnRtFns : List Builder.RtFn
+noreturnRtFns =
+  [
+    Builder.RtTrapDivZero,
+    Builder.RtGcTrapBad,
+    Builder.RtGcTrapReport,
+    Builder.RtTrapImpossible,
+    Builder.RtTrapImpossibleAt,
+    Builder.RtTrapCase,
+    Builder.RtTrapUnhandled,
+    Builder.RtTrapArrayOob,
+    Builder.RtTrapArrayOobCodegen,
+    Builder.RtTrapOom,
+    Builder.RtTrapPathLong,
+    Builder.RtTrapRmtreeDeep,
+    Builder.RtTrapMemLimit,
+    Builder.RtTrapMsg,
+    Builder.RtTrapAssert,
+    Builder.RtTrapTodo,
+    Builder.RtPrimFail,
+    Builder.RtTodo
+  ]
+
 rtFnAligned : Builder.RtFn -> Bool
 rtFnAligned fn =
   existsRuntime (Model.codeSymText (Builder.rtFnSym fn))
@@ -161,6 +238,26 @@ signedCallState =
     p2 = Builder.assumeReg p1 Model.Rdi Builder.KInt
   in Builder.callSigned p2 Builder.RtAdd Builder.isOk
 
+segFindEnv : Builder.Env
+segFindEnv =
+  Builder.setReg Model.R10 Builder.KInt
+    (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv)
+
+segFindCalledEnv : Builder.Env
+segFindCalledEnv = Builder.applyCall (Builder.rtFnMeta Builder.RtSegFind) segFindEnv
+
+reportArgsEnv : Builder.Env
+reportArgsEnv =
+  Builder.setReg Model.R8 Builder.KInt
+    (Builder.setReg Model.Rcx Builder.KInt
+      (Builder.setReg Model.Rdx Builder.KInt
+        (Builder.setReg Model.Rsi Builder.KInt
+          (Builder.setReg Model.Rdi Builder.KInt Builder.initialEnv))))
+
+reportWrongArgEnv : Builder.Env
+reportWrongArgEnv =
+  Builder.setReg Model.Rsi Builder.KBool reportArgsEnv
+
 -- | @name native-runtime-signatures
 export case_native_runtime_signatures : () ->{TEnv.testenv} Unit
 case_native_runtime_signatures () =
@@ -186,4 +283,24 @@ case_native_runtime_signatures () =
     _ = checkCase "alloc-may-alloc" (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtAllocLeaf) && Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtAllocLeaf)) "alloc_leaf signature carries mayAlloc/maySlow"
     _ = checkCase "float-bin-may-alloc" (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtFloatAdd) && Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtFloatAdd)) "float_add signature carries mayAlloc/maySlow"
     _ = checkCase "float-cmp-leaf" (not (Builder.calleeMayAlloc (Builder.rtFnMeta Builder.RtFloatEq)) && not (Builder.calleeMaySlow (Builder.rtFnMeta Builder.RtFloatEq))) "float_eq signature is leaf"
+    _ = checkCase "gc-table-runtime" (allOk gcRtFns rtFnAligned) "each GC/trap RtFn maps to a defined runtime function that passes Verify"
+    _ = checkCase "gc-table-noalloc" (allOk gcRtFns (\fn => not (Builder.rtFnMayAlloc fn))) "GC/trap signatures do not allocate managed heap"
+    _ = checkCase "gc-noreturn" (allOk noreturnRtFns (\fn => checkIsTrue (Builder.rtFnNoreturn fn))) "trap/report signatures carry noreturn fact"
+    _ = checkCase "gc-assert-return" (not (checkIsTrue (Builder.rtFnNoreturn Builder.RtAssert)) && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtAssert)) && length (Builder.signatureParams (Builder.rtFnSig Builder.RtAssert)) == 3) "assert signature returns Int from three params and is not noreturn"
+    _ = checkCase "gc-sig-report" (length (Builder.signatureParams (Builder.rtFnSig Builder.RtGcTrapReport)) == 5 && justKind Builder.KInt (Builder.calleeResult (Builder.rtFnMeta Builder.RtSegFind)) && length (Builder.signatureParams (Builder.rtFnSig Builder.RtWriteBarrier)) == 1) "GC report/signed call signatures keep params and result facts"
+    _ = checkCase "gc-sig-void"
+      (case Builder.callSigResult (Builder.rtFnSig Builder.RtGcCollect) of
+        Nothing => True
+        Just _ => False)
+      "gc_collect signature has no result value"
+    _ = checkCase "gc-slow" (Builder.rtFnMaySlow Builder.RtGcCollect && Builder.rtFnMaySlow Builder.RtGcTry && Builder.rtFnMaySlow Builder.RtGcSweep && not (Builder.rtFnMaySlow Builder.RtSegFind) && not (Builder.rtFnMaySlow Builder.RtGcAppend)) "GC slow-path facts distinguish leaves from collectors"
+    _ = checkCase "gc-segfind-clobber" (Builder.regKindOf Model.Rdi segFindCalledEnv == Builder.KInt && Builder.regKindOf Model.R10 segFindCalledEnv == Builder.KInt && Builder.regKindOf Model.R8 segFindCalledEnv == Builder.KClobbered && Builder.regKindOf Model.Rax segFindCalledEnv == Builder.KInt) "seg_find preserves rdi/r10 and returns rax"
+    _ = checkCase "gc-segfind-guard" (checkIsTrue (Builder.callSignedGuard Builder.RtSegFind segFindEnv)) "signed call guard accepts seg_find"
+    _ = checkCase "gc-tail-ok" (checkIsTrue (Builder.tailJumpGuard Builder.RtGcTrapReport reportArgsEnv)) "tailJump guard accepts noreturn report with matching args"
+    _ = checkCase "gc-tail-arg-kind" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtGcTrapReport reportWrongArgEnv))) "tailJump guard rejects wrong arg kind"
+    _ = checkCase "gc-tail-noreturn" (not (checkIsTrue (Builder.tailJumpGuard Builder.RtGcCollect Builder.initialEnv))) "tailJump guard rejects non-noreturn target"
+    _ = checkCase "gc-call-noreturn-base" (checkIsTrue (Builder.callNoReturnGuard Builder.RtGcTrapBad Builder.initialEnv) && checkIsTrue (Builder.callNoReturnGuard Builder.RtTrapMsg callEnv)) "callNoReturn guard accepts registered noreturn signatures"
+    _ = checkCase "gc-jccfn-guard" (checkIsTrue (Builder.jccFnGuard Builder.RtGcSweepSlow (Builder.setFlagsState Builder.FlagsValid Builder.initialEnv)) && not (checkIsTrue (Builder.jccFnGuard Builder.RtGcSweepSlow Builder.initialEnv))) "jccFn guard requires valid flags and registered target"
+    _ = checkCase "gc-funcs-verify" (allOk Gc.nativeGcFuncs (\f => length (Verify.verifyFunc f) == 0)) "all migrated GC runtime functions pass Verify"
+    _ = checkCase "trap-funcs-verify" (rtFnVerifyOk Builder.RtTrapAssert && rtFnVerifyOk Builder.RtTrapOom && rtFnVerifyOk Builder.RtTrapImpossibleAt && rtFnVerifyOk Builder.RtTrapMemLimit && rtFnVerifyOk Builder.RtAssert && rtFnVerifyOk Builder.RtPrimFail && rtFnVerifyOk Builder.RtTodo && rtFnVerifyOk Builder.RtGcTrapReport) "migrated trap/assert failure paths pass Verify"
   in MkUnit

@@ -1,0 +1,13 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 第 6 批 tailJump 守卫只接受已登记 noreturn 签名。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (Builder.tailJump
+      (Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt)
+      Builder.RtGcCollect
+      Builder.isOk)

@@ -423,6 +423,96 @@ case_native_builder_migration () =
     _ = checkCase "float-neq-verify" (runtimeVerifyOk "float_neq") "migrated float_neq passes Verify"
     _ = checkCase "float-abs-verify" (runtimeVerifyOk "float_abs") "migrated float_abs passes Verify"
     _ = checkCase "float-sqrt-verify" (runtimeVerifyOk "float_sqrt") "migrated float_sqrt passes Verify"
+    oldGcAppend : Model.NativeFunc
+    oldGcAppend =
+      Abi.rtRawFunc
+        "gc_append"
+        [
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lgc_ap_loop")),
+          Model.IOp (Model.IMovzx Model.Rax (Model.OpMem (Model.PtrRef Model.PRsi (NativeLayout.escapeField Symbol.EscapeTest 0)))),
+          Model.IOp (Model.ITest Model.Rax Model.Rax),
+          Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeTest ".Lgc_ap_done")),
+          Model.IOp (Model.IMovByteRegOp (Model.OpMem (Model.PtrRef Model.PRdi (NativeLayout.escapeField Symbol.EscapeTest 0))) Model.Rax),
+          Model.IOp (Model.IBinReg Model.AluAdd Model.Rdi (Model.OpImm 1)),
+          Model.IOp (Model.IBinReg Model.AluAdd Model.Rsi (Model.OpImm 1)),
+          Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lgc_ap_loop")),
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lgc_ap_done")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi)),
+          Model.IOp Model.IRet
+        ]
+    oldWriteBarrier : Model.NativeFunc
+    oldWriteBarrier =
+      Abi.rtRawFunc
+        "write_barrier"
+        [
+          Model.IOp (Model.ITest Model.Rdi Model.Rdi),
+          Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_done")),
+          Model.IOp (Model.IMov (Model.OpReg Model.R10) (Model.OpMem (Model.PtrRef Model.PRdi NativeLayout.blockHeaderField))),
+          Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpReg Model.R10)),
+          Model.IOp (Model.IBinReg Model.AluAnd Model.R11 (Model.OpImm Abi.nativeOldFlag)),
+          Model.IOp (Model.ITest Model.R11 Model.R11),
+          Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_done")),
+          Model.IOp (Model.IBinReg Model.AluAnd Model.R10 (Model.OpImm (0 - 16))),
+          Model.IOp (Model.IBinReg Model.AluSub Model.Rdi (Model.OpImm Abi.nativeBlockHeaderBytes)),
+          Model.ICall (Abi.nativeRtSym "seg_find"),
+          Model.IOp (Model.ITest Model.Rax Model.Rax),
+          Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_done")),
+          Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IBinReg Model.AluSub Model.R9 (Model.OpReg Model.Rax)),
+          Model.IOp (Model.IBinReg Model.AluSub Model.R9 (Model.OpImm Abi.nativeSegHeaderBytes)),
+          Model.IOp (Model.IBinReg Model.AluShr Model.R9 (Model.OpImm Abi.nativeCardShift)),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IBinReg Model.AluAdd Model.Rcx (Model.OpReg Model.R10)),
+          Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm 1)),
+          Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpReg Model.Rax)),
+          Model.IOp (Model.IBinReg Model.AluSub Model.Rcx (Model.OpImm Abi.nativeSegHeaderBytes)),
+          Model.IOp (Model.IBinReg Model.AluShr Model.Rcx (Model.OpImm Abi.nativeCardShift)),
+          Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.segCardsField))),
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_card")),
+          Model.IOp (Model.IMovByteOp (Model.OpMemX Model.R8 Model.R9 0) 1),
+          Model.IOp (Model.ICmp (Model.OpReg Model.R9) (Model.OpReg Model.Rcx)),
+          Model.IOp (Model.IJcc Model.CondAe (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_done")),
+          Model.IOp (Model.IBinReg Model.AluAdd Model.R9 (Model.OpImm 1)),
+          Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_card")),
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lwb_done")),
+          Model.IOp Model.IRet
+        ]
+    oldTrapAssert : Model.NativeFunc
+    oldTrapAssert =
+      Abi.rtRawFunc
+        "trap_assert"
+        [
+          Model.IOp (Model.IMov (Model.OpReg Model.Rdx) (Model.OpReg Model.Rdi)),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpImm (Model.trapKindCode Model.TrapAssert))),
+          Model.IOp (Model.ILeaData Model.Rsi (Abi.nativeDataSym "trap_site_assert")),
+          Model.IOp (Model.IBinReg Model.AluXor Model.Rcx (Model.OpReg Model.Rcx)),
+          Model.IOp (Model.IBinReg Model.AluXor Model.R8 (Model.OpReg Model.R8)),
+          Model.IOp (Model.IJmpFn (Abi.nativeRtSym "gc_trap_report"))
+        ]
+    oldAssert : Model.NativeFunc
+    oldAssert =
+      Abi.rtFunc
+        "assert"
+        0
+        [
+          Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 0)),
+          Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_assert_fail")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdx)),
+          Model.IOp Model.IRet,
+          Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_assert_fail")),
+          Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rsi)),
+          Model.IOp (Model.IJmpFn (Abi.nativeRtSym "trap_assert"))
+        ]
+    _ = checkCase "gc-append-eq" (runtimeMatches "gc_append" oldGcAppend) "migrated gc_append keeps identical rendered Instr"
+    _ = checkCase "write-barrier-eq" (runtimeMatches "write_barrier" oldWriteBarrier) "migrated write_barrier keeps identical rendered Instr"
+    _ = checkCase "trap-assert-eq" (runtimeMatches "trap_assert" oldTrapAssert) "migrated trap_assert keeps identical rendered Instr"
+    _ = checkCase "assert-eq" (runtimeMatches "assert" oldAssert) "migrated assert keeps identical rendered Instr"
+    _ = checkCase "gc-append-verify" (runtimeVerifyOk "gc_append") "migrated gc_append passes Verify"
+    _ = checkCase "write-barrier-verify" (runtimeVerifyOk "write_barrier") "migrated write_barrier passes Verify"
+    _ = checkCase "gc-collect-verify" (runtimeVerifyOk "gc_collect") "migrated gc_collect passes Verify"
+    _ = checkCase "gc-trap-report-verify" (runtimeVerifyOk "gc_trap_report") "migrated gc_trap_report passes Verify"
+    _ = checkCase "trap-assert-verify" (runtimeVerifyOk "trap_assert") "migrated trap_assert passes Verify"
+    _ = checkCase "assert-verify" (runtimeVerifyOk "assert") "migrated assert passes Verify"
     _ = checkCase "div-eq" (runtimeMatches "div" oldDiv) "migrated div keeps identical rendered Instr"
     _ = checkCase "nat-add-eq" (runtimeMatches "nat_add" oldNatAdd) "migrated nat_add keeps identical rendered Instr"
     _ = checkCase "nat-sub-eq" (runtimeMatches "nat_sub" oldNatSub) "migrated nat_sub keeps identical rendered Instr"
@@ -569,4 +659,83 @@ case_native_builder_control_flow () =
     _ = checkCase "scoped-labels-verify" (length (Verify.verifyFunc labelFn) == 0) "scoped label plan passes Verify"
     _ = checkCase "scoped-block-slot" (sameRendered blockSeq blockWant) "block + scoped slot emits store/load"
     _ = checkCase "scoped-block-verify" (length (Verify.verifyFunc blockFn) == 0) "block scope slot plan passes Verify"
+  in MkUnit
+
+
+-- | @name native-builder-gc-combinators
+export case_native_builder_gc_combinators : () ->{TEnv.testenv} Unit
+case_native_builder_gc_combinators () =
+  let
+    symX = Symbol.exactDataSym "gc_test_sym"
+    ripSeq : List Model.Instr
+    ripSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.movImm p0 Model.R10 3
+          p2 = Builder.leaData p1 Model.Rsi symX
+          p3 = Builder.storeRipWord p2 symX (Model.RegImmReg Model.R10) Builder.isOk
+          p4 = Builder.loadRipWord p3 Model.Rax symX
+          p5 = Builder.storeWord p4 (Model.PtrRef Model.PRdi NativeLayout.segBumpField) (Model.RegImmReg Model.Rax) Builder.isOk
+          p6 = Builder.leaMem p5 Model.Rdx Model.Rdi 8 Builder.isOk
+          p7 = Builder.assumeReg p6 Model.R8 Builder.KInt
+          p8 = Builder.assumeReg p7 Model.R9 Builder.KInt
+          p9 = Builder.storeIndexedByteImm p8 Model.R8 Model.R9 0 1 Builder.isOk
+        in p9)
+    _ = checkCase "gc-rip-seq" (length ripSeq >= 5) "new GC template combinators emit instructions"
+    loadSeq : List Model.Instr
+    loadSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+          p1 = Builder.loadWord p0 Model.Rax (Model.PtrRef Model.PRdi NativeLayout.segBumpField) Builder.isOk
+          p2 = Builder.loadByteZero p1 Model.Rcx (Model.PtrRef Model.PRdi NativeLayout.segEndField) Builder.isOk
+          p3 = Builder.loadIndexedByteZero p2 Model.Rdx Model.Rdi Model.Rdi 0 Builder.isOk
+          p4 = Builder.cmpRegMem p3 Model.Rax (Model.PtrRef Model.PRdi NativeLayout.segBumpField) Builder.isOk
+        in p4)
+    _ = checkCase "gc-load-seq" (length loadSeq == 4) "memory width/lea/load combinators lower to exact instruction count"
+    tailSeq : List Model.Instr
+    tailSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+        in Builder.tailJump p0 Builder.RtTrapMsg Builder.isOk)
+    tailWant : List Model.Instr
+    tailWant = [Model.IOp (Model.IJmpFn (Builder.rtFnSym Builder.RtTrapMsg))]
+    callNrSeq : List Model.Instr
+    callNrSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+        in Builder.callNoReturn p0 Builder.RtTrapMsg Builder.isOk)
+    callNrWant : List Model.Instr
+    callNrWant = [Model.ICall (Builder.rtFnSym Builder.RtTrapMsg)]
+    jccFnSeq : List Model.Instr
+    jccFnSeq =
+      Builder.erase
+        (let
+          p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KBool
+          p1 = Builder.testRegs p0 Model.Rdi Model.Rdi Builder.isOk
+          p2 = Builder.jccFn p1 Model.CondZ Builder.RtGcSweepSlow Builder.isOk
+        in p2)
+    jccFnWant : List Model.Instr
+    jccFnWant =
+      [
+        Model.IOp (Model.ITest Model.Rdi Model.Rdi),
+        Model.IOp (Model.IJccFn Model.CondZ (Builder.rtFnSym Builder.RtGcSweepSlow))
+      ]
+    syscallSeq : List Model.Instr
+    syscallSeq =
+      Builder.erase
+        (let
+          p0 = Builder.movImm Builder.beginPlan Model.Rax 1
+          p1 = Builder.syscall p0
+        in p1)
+    _ = checkCase "gc-tail-jump" (sameRendered tailSeq tailWant) "tailJump emits IJmpFn with RtFn symbol"
+    _ = checkCase "gc-call-noreturn" (sameRendered callNrSeq callNrWant) "callNoReturn emits ICall with RtFn symbol"
+    _ = checkCase "gc-jcc-fn" (sameRendered jccFnSeq jccFnWant) "jccFn emits IJccFn with signature target"
+    _ = checkCase "gc-syscall" (length syscallSeq == 2) "syscall emits one ISyscall after setup"
+    _ = checkCase "gc-combinator-verify"
+      (length (Verify.verifyFunc (Abi.rtFunc "gc_combinator_probe" 0 (append loadSeq syscallSeq))) == 0)
+      "GC combinator plans pass Verify"
   in MkUnit
