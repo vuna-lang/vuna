@@ -79,7 +79,11 @@ targetInput ctx entry =
                 requiredNames =
                   map irDefName
                     (filter (\d => NameSet.member (irDefUnit d) foreignModules) loweredDefs)
-              in OkC (TargetInput lang ctx entry (obsPure "vuna.evidence" (\_ => Evidence.evidenceProgram lang loweredProgram)) summaryList requiredNames)
+                program0 =
+                  normalizeRtLocPathsProgram
+                    (nativeLocNorm ctx entry)
+                    (obsPure "vuna.evidence" (\_ => Evidence.evidenceProgram lang loweredProgram))
+              in OkC (TargetInput lang ctx entry program0 summaryList requiredNames)
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
 export compileBackend : PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
@@ -98,7 +102,7 @@ allocationReport ctx entry =
     ErrC e => ErrC e
     OkC ti =>
       let
-        program0 = normalizeRtLocPathsProgram (nativeLocNorm ti.tiCtx ti.tiEntry) ti.tiProgram
+        program0 = ti.tiProgram
       in case validateTarget "native" program0.irProgUnit of
           ErrC e => ErrC e
           OkC _ =>
@@ -159,15 +163,14 @@ nativeLocNorm ctx entry path =
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
 export runNativeBackend : LangNames -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 runNativeBackend lang ctx entry program printResult outDir debug =
-  runNativeBackendSummaries lang ctx entry program [] [] printResult outDir debug
+  runNativeBackendSummaries lang ctx entry (normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program) [] [] printResult outDir debug
 
+-- | 输入必须是已按位置路径归一的程序（`targetInput` / `runNativeBackend` 负责）。
 runNativeBackendSummaries : LangNames -> PackageContext -> String -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 runNativeBackendSummaries lang ctx entry program summaries required printResult outDir debug =
-  let
-    program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
-  in case validateTarget "native" program0.irProgUnit of
+  case validateTarget "native" program.irProgUnit of
     ErrC e => (ErrC e)
-    OkC _ => emitNativeProgram lang ctx program0 summaries required printResult outDir debug
+    OkC _ => emitNativeProgram lang ctx program summaries required printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。

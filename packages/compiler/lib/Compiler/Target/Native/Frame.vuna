@@ -58,7 +58,8 @@ export record Frame(..) where
   -- | 入口由 ABI 参数寄存器绑定的槽（绑定顺序）。这是发射时已知的事实：`Regs` 的恒等
   --   提升直接读它，不再从产出的指令里反推「第一条标签之前的 bind 前缀」。
   frArgBinds : List (Slot, Reg)
-  -- | 帧会被再次进入（递归 SCC 或函数内有回边）：死槽清零才值得付产物成本。
+  -- | 帧会被再次进入（递归 SCC 或函数内有回边）：死槽清零必做；大帧另由
+  --   `Native.Live.clearMinFrameBytes` 做入口清零。
   frReenter : Bool
   -- | 由栈槽分配器隐式读写、普通指令只通过地址访问的槽：死存储删除与 prologue 清洞
   --   必须保留它们（例如 `STRef` 单元 / `MutDynArray` 栈缓冲）。
