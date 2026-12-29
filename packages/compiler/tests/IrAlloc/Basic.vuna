@@ -20,7 +20,7 @@ pairDecl =
     name = "Pair",
     arity = 0,
     fields = [(0, "a"), (1, "b")],
-    tys = [IrTyInt, IrTyInt]
+    tys = [IrTyInt, IrTyOpaque]
   }
 
 decls : List IrTyDecl
@@ -226,7 +226,7 @@ textDecl =
     name = "TextBox",
     arity = 0,
     fields = [(0, "s")],
-    tys = [IrTyStr]
+    tys = [IrTyOpaque]
   }
 
 textDecls : List IrTyDecl
@@ -888,6 +888,8 @@ case_alloc_summary_codec () =
                      && (case f.iafsAllocClasses of
                            [IrAllocClassConstructor] => True
                            _ => False)
+                     && f.iafsValueLayout /= ""
+                     && contains "product" f.iafsValueLayout
                  _ => False
   in
     checkCase "roundtrip" ok "allocation summary codec roundtrip preserves fields"
@@ -896,7 +898,7 @@ case_alloc_summary_codec () =
 export case_alloc_summary_caller_active_codec : () ->{TEnv.testenv} Unit
 case_alloc_summary_caller_active_codec () =
   let
-    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] IrAllocRegionCallerActive Nothing [] [] [] []]
+    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] IrAllocRegionCallerActive Nothing [] [] [] [] ""]
     decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
     ok =
       case decoded of
@@ -969,7 +971,7 @@ case_cross_package_summary_mismatch () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 2 0 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor]
+    badSummary = IrAllocFunctionSummary "mkPair" 2 0 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor] ""
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -982,6 +984,30 @@ case_cross_package_summary_mismatch () =
       Nothing => False
   in
     checkCase "mismatch-fallback" ok "arity-mismatched summary falls back explicitly"
+
+-- | @name cross-package-layout-summary-mismatch
+export case_cross_package_layout_summary_mismatch : () ->{TEnv.testenv} Unit
+case_cross_package_layout_summary_mismatch () =
+  let
+    callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
+    defs : List IrDef
+    defs = [mkPairDef, mkDef callerBody]
+    good = Alloc.allocModuleSummary decls [mkPairDef]
+    badFunc = case iamsFunctions good of
+      f :: _ => IrAllocFunctionSummary f.iafsName f.iafsRuntimeArity f.iafsRegionArity f.iafsResult f.iafsParamSharing f.iafsRegionConstraint f.iafsResultRegion f.iafsParamRegions f.iafsOutlives f.iafsCaptureRegions f.iafsAllocClasses (f.iafsValueLayout ++ "|changed")
+      _ => IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor] ""
+    summaryTbl = NameIndex.insert "mkPair" badFunc NameIndex.empty
+    planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
+    helper = findDefByName "mkPair" planned
+    place =
+      case helper of
+        Just d => findPlace (irDefBodyParts d).defExpr
+        Nothing => Nothing
+    ok = case place of
+      Just p => isSummaryMismatchFallback p
+      Nothing => False
+  in
+    checkCase "layout-mismatch-fallback" ok "layout summary mismatch falls back explicitly"
 
 mkRegionDef : Int -> Ir -> IrDef
 mkRegionDef regArity expr =
@@ -1027,7 +1053,7 @@ case_cross_package_summary_constraint_mismatch () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionNone Nothing [] [] [] [IrAllocClassConstructor]
+    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionNone Nothing [] [] [] [IrAllocClassConstructor] ""
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -1292,7 +1318,7 @@ case_alloc_summary_array_class () =
 -- 记录更新 / 其他运行时分配原语与分配回退审计报告
 -- ---------------------------------------------------------------
 primitiveFloatExpr : Ir
-primitiveFloatExpr = IrRtApp (RtC RtFloatFromInt) [IrInt 1]
+primitiveFloatExpr = IrRtApp (RtC RtCleanupPush) [IrInt 1]
 
 isRuntimePrimitiveFallback : IrAllocPlace -> Bool
 isRuntimePrimitiveFallback (IrAllocGcFallback IrGcRuntimePrimitive) = True
@@ -1356,7 +1382,7 @@ case_runtime_primitive_fallback () =
     def = mkDef body
     planned = Alloc.planAllocations decls [def]
     points = pointsFor planned
-    place = case pointPlace "f" "floatFromInt" points of
+    place = case pointPlace "f" "prim_cleanupPush" points of
       Just p => isRuntimePrimitiveFallback p
       Nothing => False
     valid = case Validate.validateAllocationPlan decls planned of
@@ -1366,7 +1392,7 @@ case_runtime_primitive_fallback () =
       OkC _ => False
       ErrC _ => True
     report = Alloc.allocReportText decls planned
-    reportLine = Alloc.irAllocPointText (Alloc.IrAllocPoint "f" "Main" IrAllocClassRuntimePrimitive "floatFromInt" (IrAllocGcFallback IrGcRuntimePrimitive))
+    reportLine = Alloc.irAllocPointText (Alloc.IrAllocPoint "f" "Main" IrAllocClassRuntimePrimitive "prim_cleanupPush" (IrAllocGcFallback IrGcRuntimePrimitive))
   in
     let
       _ = checkCase "fallback" place "runtime primitive keeps explicit runtime-primitive GC fallback even in scope"
@@ -1381,12 +1407,12 @@ case_runtime_primitive_fallback () =
 export case_runtime_primitive_app_fallback : () ->{TEnv.testenv} Unit
 case_runtime_primitive_app_fallback () =
   let
-    appExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtFloatFromInt)) (IrInt 1)
+    appExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtCleanupPush)) (IrInt 1)
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, appExpr]
     def = mkDef body
     planned = Alloc.planAllocations decls [def]
     points = pointsFor planned
-    place = case pointPlace "f" "floatFromInt" points of
+    place = case pointPlace "f" "prim_cleanupPush" points of
       Just p => isRuntimePrimitiveFallback p
       Nothing => False
     valid = case Validate.validateAllocationPlan decls planned of
