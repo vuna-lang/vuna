@@ -1,14 +1,14 @@
 -- 精化单元的落盘位置与读写。
 --
--- 物理路径由**包身份 + 模块名**决定：`<包状态>/<内建 Prelude 摘要>/elab/<pkgKey>/<模块名路径>.elab`。
+-- 物理路径由**包身份 + 模块名 + 输入摘要**决定：
+-- `<包状态>/<内建 Prelude 摘要>/elab/<pkgKey>/<模块名路径>/<输入摘要>.elab`。
 -- 命名空间把内建 `Prelude` 不同的编译器代际分开（见 `Compiler.Driver.StoreNs`）。
--- 同一模块只有一个文件（覆盖写），不会因为输入变化无限积累旧世代；删除一个模块的源码后
--- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/compiler.md）。
+-- 输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要）；
+-- 不同编译变体 / 输入版本各自落独立文件，不再互相覆盖。旧版本/已删模块的文件成为孤儿，
+-- 只影响占用，不影响命中与正确性（后续由 artifact 清理处理）。
 --
--- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
--- `elab-unit <版本>@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
--- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份产物
--- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
+-- 文件仍是标准 `Store` framing，codec 写成 `elab-unit <版本>@<输入摘要>`；读侧只读
+-- 有界前缀拿帧头比对 codec，再完整解码校验内容地址。
 --
 -- 编译器身份在帧 **tag**（`vuna-object 1/elab-unit/<身份摘要>`）：同一源码换二进制
 -- （`cache-tag` 变）时输入摘要可以不变，但产物是那个二进制产出的，必须换代。身份只进
@@ -80,9 +80,9 @@ modNameOf m = m.cmName
 export modulePathOf : String -> String
 modulePathOf name = join "/" (splitOnDot name)
 
--- | 精化单元文件路径（目录由调用方给出）。
+-- | 精化单元文件路径（目录由调用方给出；按输入摘要分槽，避免不同变体互相覆盖）。
 export elabUnitPathOf : String -> ClosureMod -> String
-elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}.elab"
+elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}/${m.cmAddr}.elab"
 
 -- 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
 elabUnitBaseDirAction : PackageContext -> ClosureMod ->{fs, env} String
