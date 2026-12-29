@@ -9,14 +9,20 @@ import Base
 import Compiler.Common.EffectCompat
 import Apps.Compiler.Cli
 import Apps.Test.Cli as TestCli
+import Base.Effect
 import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
 
-main : () ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
+-- BOOTSTRAP-TODO(v0.1.1-alpha.16): 旧锚点同项目签名阶段还看不到跨模块行缩写，
+-- 先在入口模块声明本地转发别名；锚点包含行缩写预登记后删除，直接使用 Base.Effect.cli。
+cli : Row
+cli = Base.Effect.cli
+
+main : () ->{cli, EffTty.tty} Int
 main = mainBody
 
 -- | 内部：入口主体。
-mainBody : () ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
+mainBody : () ->{cli, EffTty.tty} Int
 mainBody = \_ =>
   let
     args = effectEntriesToList (selfArgs ())
@@ -24,7 +30,7 @@ mainBody = \_ =>
   in selfExit code
 
 -- | 统一入口分发：`test` 归测试引擎，其余归编译器 CLI。
-runCli : List String ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
+runCli : List String ->{cli, EffTty.tty} Int
 runCli args =
   case args of
     "test" :: rest => TestCli.runTestCli rest

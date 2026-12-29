@@ -1261,7 +1261,7 @@ execWrapperSource sctx sidecar =
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
   in joinList
     ""
-    [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
+    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
 
 -- | 内部：`ExecCase` 字面量。
 execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
@@ -1521,8 +1521,12 @@ caseWrapperImports =
   [
     "Base",
     "Test.Harness",
-    "Base.Effect.Process"
+    "Base.Effect"
   ]
+
+-- | 旧锚点兼容：wrapper 入口的本地转发行别名；锚点支持跨模块行缩写后删除。
+cliAliasSource : String
+cliAliasSource = "cli : Row\ncli = Base.Effect.cli\n"
 
 -- | 内部：module wrapper 的缓存键。
 --
@@ -2237,7 +2241,7 @@ bundleWrapperSource specs =
     entries = bundleEntries 0 specs
   in joinList
     ""
-    [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
 
 -- | bundle wrapper 的别名 import 行。
 bundleImportLines : Int -> List PkgTestSpec -> String
@@ -2279,7 +2283,7 @@ caseWrapperSource spec cases =
     entries = map caseEntry cases
   in joinList
     ""
-    [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\n", cliAliasSource, "\nmain : () ->{cli} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TCaseModule.ModuleCaseSpec -> String
 caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"
