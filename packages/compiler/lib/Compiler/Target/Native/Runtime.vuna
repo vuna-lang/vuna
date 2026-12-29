@@ -2371,7 +2371,7 @@ stRegionPromoteFn =
       (IOp (IMov (OpReg R9) (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))))),
       (IOp (ITest R9 R9)),
       (IOp (IJcc CondNz (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_srp_have_dest"))),
-      (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+      (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
       (IOp (IMov (OpReg R9) (OpMem (PtrRef PRcx NativeLayout.fiberRegionBaseField)))),
       (IOp (ILabel (Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_srp_have_dest"))),
       -- 目标就是源块时无需搬运，但仍更新检查点（内联原地提升）
@@ -2393,7 +2393,7 @@ stRegionPromoteFn =
       (IOp (IMov (OpReg R10) (OpReg R9))),
       (IOp (IBinReg AluAdd R10 (OpReg R11))),
       (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.escapeField Sym.EscapeRuntimeTemplate 0))) (RegImmReg R10))),
-      (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+      (IOp (IMov (OpReg Rcx) (OpRip (nativeExactDataSym fiberCurLabel)))),
       (IOp (IMovMem (OpMem (PtrRef PRcx NativeLayout.fiberRegionTopField)) (RegImmReg R10))),
       (IOp (IMov (OpReg Rax) (OpReg R9))),
       (IOp (IBinReg AluAdd Rax (OpImm 8))),
