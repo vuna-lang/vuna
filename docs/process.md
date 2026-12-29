@@ -20,6 +20,8 @@ scripts/gate.sh stage2-check DIR
 scripts/gate.sh stage2-test DIR
 scripts/gate.sh alloc DIR
 scripts/gate.sh build-perf DIR
+scripts/gate.sh elab-perf DIR STAGE0_JSON STAGE2_JSON
+scripts/gate.sh perf-repro DIR
 
 # 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查 + 零 GC 门禁
 scripts/release/bootstrap.sh bootstrap
@@ -33,10 +35,16 @@ scripts/release/bootstrap.sh bootstrap
   `promote:scope:N`、`copy-sites=1` 且无 `GcFallback`，动态 `rcopy` / `rcopyb` 与 sidecar
   `region_copy_count` / `region_copy_bytes` 一致、稳态 0 GC 且 region 有界；锚点不跑（它用
   的是随包发布的库，测不到本次改动）。
-- 构建性能回退：`build-chain` 在同一次运行里记录 stage1（上一版 release 编译器编译当前源码）
-  与 stage2（本版编译器编译同一份源码）的墙钟 / CPU / 峰值 RSS，比值 `stage2 / stage1`
-  超过 1.20（墙钟或峰值 RSS）硬失败，超过 1.10 警告；Cachix 命中、没有同机对照时跳过对比。
-  源码规模和机器快慢被比值抵消，所以这条就是「相对上一版」的构建回退门槛。
+- 构建与精化性能回退：`build-chain` 在同一次运行里记录 stage1（上一版 release 编译器编译
+  当前源码）与 stage2（本版编译器编译同一份源码）的构建墙钟 / CPU / 峰值 RSS，比值
+  `stage2 / stage1` 超过 1.20（墙钟或峰值 RSS）硬失败，超过 1.10 警告；`stage0-check` /
+  `stage2-check` 顺带记录两边 `elab .` 的墙钟 / CPU / 峰值 RSS，按 `stage2 / stage0` 同阈值
+  判定。Cachix 命中、没有同机计时时跳过对比。源码规模和机器快慢被比值抵消，所以这条就是
+  「相对上一版」的回退门槛。
+- 性能失败本地复现：CI 的性能对比失败后不得直接重跑 CI——stage1 / stage2 已推 Cachix，重跑
+  命中缓存会让 build 对比 `skipped` 而掩盖问题。必须本地用 `scripts/gate.sh perf-repro DIR`
+  复现（`--rebuild` 强制重编 stage1 / stage2，再用空的包状态计时 stage0 / stage2 的
+  `elab .`），确认并修复后才能重跑。
 - 项目内存预算：`budgets.toml` 的 `[memory] limit-mib`（当前 5120）由 devShell、门禁脚本与
   自举链派生导出成 `VUNA_NATIVE_MEM_LIMIT_BYTES` + `VUNA_NATIVE_INHERIT=1`。它是**每进程
   GC 堆**硬上限（live set + 单次分配，不是 RSS）；超限时运行时原地报
@@ -58,11 +66,13 @@ scripts/release/bootstrap.sh bootstrap
 2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），
    不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
 3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与
-   `verify / build-chain` 从第 0 秒并行：stage0 检查全仓，stage0-test 用 stage0 跑
-   `test --all --jobs 4`（`VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经 stage0→stage1→stage2 构建并对比两跳的构建耗时 / 峰值 RSS，
-   同时把 stage1 / stage2 推送到 Cachix。`verify / stage2-check`、`verify / stage2-test` 与
-   `verify / alloc` 在构建完成后并行：用 stage2 检查全仓、跑测试语料与零 GC 门禁。
-   `verify / gate` 聚合全部结果（含构建性能判定），分支规则集只需要这一个必需检查。
+   `verify / build-chain` 从第 0 秒并行：stage0 检查全仓并记录 `elab .` 计时，stage0-test 用
+   stage0 跑 `test --all --jobs 4`（`VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经
+   stage0→stage1→stage2 构建并对比两跳的构建耗时 / 峰值 RSS，同时把 stage1 / stage2 推送到
+   Cachix。`verify / stage2-check`、`verify / stage2-test` 与 `verify / alloc` 在构建完成后
+   并行：用 stage2 检查全仓（记录 `elab .` 计时）、跑测试语料与零 GC 门禁；`verify / elab-perf`
+   对比两边 `elab .` 的墙钟 / 峰值 RSS。`verify / gate` 聚合全部结果（含构建与精化性能判定），
+   分支规则集只需要这一个必需检查。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
    issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或
    `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。

@@ -4,16 +4,22 @@
 # 用法: scripts/gate.sh MODE [ARGS]
 #   local             用 stage0 检查全仓（本地快速门禁，分钟级）
 #   pr                本地完整 PR 门禁（约 10 分钟）：stage0 检查 + stage0 测试 +
-#                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + alloc + 构建性能
-#   stage0-check      用 stage0 检查全仓
+#                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + alloc + 构建/精化性能
+#   stage0-check [TIMING_JSON]
+#                     用 stage0 检查全仓；给了 TIMING_JSON 时记录 elab 计时
 #   stage0-test       用 stage0 跑 test --all
 #   build-chain DIR   依次构建 stage1 / stage2；计时、日志与 store 路径落 DIR；
 #                     stdout 打印 `stage1=<path>` / `stage2=<path>`
 #   stage2-path       只取 stage2 的 store 路径（Cachix 命中时不重编）
-#   stage2-check DIR  用 DIR 的 stage2 检查全仓
+#   stage2-check DIR [TIMING_JSON]
+#                     用 DIR 的 stage2 检查全仓；给了 TIMING_JSON 时记录 elab 计时
 #   stage2-test DIR   用 DIR 的 stage2 跑 test --all
 #   alloc DIR         用 DIR 的 stage2 跑零 GC / 分配回退门禁
 #   build-perf DIR    对比 DIR 里 stage1 / stage2 的构建耗时与峰值 RSS
+#   elab-perf DIR STAGE0_JSON STAGE2_JSON
+#                     对比 stage0 / stage2 的 elab . 耗时与峰值 RSS
+#   perf-repro DIR    本地性能复现：--rebuild 重编 stage1 / stage2，并计时对比
+#                     build 与 elab .（不走 Cachix 缓存跳过）
 #
 # CI（.github/workflows/verify.yml）把 stage0-check、stage0-test、build-chain、
 # stage2-check、stage2-test、alloc 拆成独立 job 并行执行；gate 聚合结果。
@@ -46,13 +52,17 @@ stage2_path() {
   nix build --no-link --print-out-paths .#src-vuna-stage2
 }
 
-build_timed() { # stage attr outdir
-  bash scripts/ci/build-timing.sh run --stage "$1" --attr "$2" --outdir "$3"
+build_timed() { # stage attr outdir [extra-nix-flags...]
+  local stage=$1 attr=$2 outdir=$3
+  shift 3
+  bash scripts/ci/build-timing.sh run --stage "$stage" --attr "$attr" --outdir "$outdir" "$@"
 }
 
-build_chain() { # outdir
-  s1=$(build_timed stage1 .#src-vuna-stage1 "$1")
-  s2=$(build_timed stage2 .#src-vuna-stage2 "$1")
+build_chain() { # outdir [extra-nix-flags...]
+  local outdir=$1
+  shift
+  s1=$(build_timed stage1 .#src-vuna-stage1 "$outdir" "$@")
+  s2=$(build_timed stage2 .#src-vuna-stage2 "$outdir" "$@")
   printf 'stage1=%s\nstage2=%s\n' "$s1" "$s2"
 }
 
@@ -81,17 +91,19 @@ case "$mode" in
   pr)
     chain=$(mktemp -d "${TMPDIR:-/tmp}/vuna-gate-chain.XXXXXX")
     trap 'rm -rf "$chain"' EXIT HUP INT TERM
-    sh scripts/ci/check-stage.sh "$(stage0_dir)"
+    s0=$(stage0_dir)
+    VUNA_PKG_STATE="$chain/elab-stage0-state" sh scripts/ci/check-stage.sh "$s0" "$chain/elab-stage0.json"
     stage0_test
     s2=$(build_chain "$chain" | sed -n 's/^stage2=//p')
     [ -n "$s2" ] || die "构建链没有输出 stage2 路径"
-    sh scripts/ci/check-stage.sh "$s2"
+    VUNA_PKG_STATE="$chain/elab-stage2-state" sh scripts/ci/check-stage.sh "$s2" "$chain/elab-stage2.json"
     stage2_test "$s2"
     sh scripts/ci/check-alloc.sh "$s2/bin/vuna"
     sh scripts/ci/check-build-perf.sh "$chain"
+    sh scripts/ci/check-elab-perf.sh "$chain" "$chain/elab-stage0.json" "$chain/elab-stage2.json"
     ;;
   stage0-check)
-    sh scripts/ci/check-stage.sh "$(stage0_dir)"
+    sh scripts/ci/check-stage.sh "$(stage0_dir)" "${1:-}"
     ;;
   stage0-test)
     stage0_test
@@ -106,7 +118,7 @@ case "$mode" in
     ;;
   stage2-check)
     need_dir "${1:-}"
-    sh scripts/ci/check-stage.sh "$1"
+    sh scripts/ci/check-stage.sh "$1" "${2:-}"
     ;;
   stage2-test)
     need_dir "${1:-}"
@@ -120,7 +132,24 @@ case "$mode" in
     need_dir "${1:-}"
     sh scripts/ci/check-build-perf.sh "$1"
     ;;
+  elab-perf)
+    need_dir "${1:-}"
+    outdir=$1
+    shift
+    sh scripts/ci/check-elab-perf.sh "$outdir" "${1:-}" "${2:-}"
+    ;;
+  perf-repro)
+    need_dir "${1:-}"
+    mkdir -p "$1"
+    s2=$(build_chain "$1" --rebuild | sed -n 's/^stage2=//p')
+    [ -n "$s2" ] || die "构建链没有输出 stage2 路径"
+    s0=$(stage0_dir)
+    VUNA_PKG_STATE="$1/elab-stage0-state" sh scripts/ci/check-stage.sh "$s0" "$1/elab-stage0.json"
+    VUNA_PKG_STATE="$1/elab-stage2-state" sh scripts/ci/check-stage.sh "$s2" "$1/elab-stage2.json"
+    sh scripts/ci/check-build-perf.sh "$1"
+    sh scripts/ci/check-elab-perf.sh "$1" "$1/elab-stage0.json" "$1/elab-stage2.json"
+    ;;
   *)
-    die "usage: scripts/gate.sh local|pr|stage0-check|stage0-test|build-chain DIR|stage2-path|stage2-check DIR|stage2-test DIR|alloc DIR|build-perf DIR"
+    die "usage: scripts/gate.sh local|pr|stage0-check [TIMING_JSON]|stage0-test|build-chain DIR|stage2-path|stage2-check DIR [TIMING_JSON]|stage2-test DIR|alloc DIR|build-perf DIR|elab-perf DIR STAGE0_JSON STAGE2_JSON|perf-repro DIR"
     ;;
 esac
