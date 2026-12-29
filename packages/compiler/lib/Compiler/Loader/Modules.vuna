@@ -18,6 +18,7 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.Lexer
 import Compiler.Frontend.Packages.Pkg
+import Compiler.Frontend.SemanticSource
 
 -- 显式 import 与自动注入的 Prelude（隐式 import）分开保存：
 -- 名字解析与 codegen 拓扑序用 all；模块重导出/include 只认显式 import。
@@ -48,6 +49,9 @@ export record Module(..) where
   moduleFixFactsOf : FixityFacts
   -- | 模块是否声明了实例。接口加载的模块没有源码 decls，unused-import 判定读这个布尔。
   moduleHasInstances : Bool
+  -- | 解析时从源码声明提取的位置锚点（瞬态：只用于写回 `LocationTable` sidecar，
+  -- 接口加载的模块没有源码声明，为空表）。
+  moduleAnchorsOf : List SourceAnchor
 
 -- | 模块名索引：名字 → 模块的 O(1) 查找表。构造子与内部布局不导出；重复模块名以后
 -- 插入者覆盖（与 `NameIndex.insert` 语义一致）。
@@ -111,7 +115,7 @@ export record Project(..) where
   projectEntryFacts : FixityFacts
 
 export moduleAllImportsOf : Module -> List Import
-moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = append is imps
+moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst _anchors) = append is imps
 
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
@@ -698,7 +702,7 @@ export walkNamespaceIndexIn : ModuleIndex -> String -> List String -> Maybe Stri
 walkNamespaceIndexIn tbl m segs = walkNamespaceIndexInFuel (1 + List.length segs) tbl m segs
 
 export moduleExportIndexOfOf : Module -> NameIndex.NameIndex (List ExportEntry)
-moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ _ idx _ _) = idx
+moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ _ idx _ _ _) = idx
 
 walkNamespaceIndexInFuel : Int -> ModuleIndex -> String -> List String -> Maybe String
 walkNamespaceIndexInFuel fuel tbl m segs =
@@ -734,10 +738,10 @@ dropFirst n (x :: rest) = if n <= 0 then (::) x rest else dropFirst (n - 1) rest
 
 export findModule : List Module -> String -> Maybe Module
 findModule [] name = Nothing
-findModule ((Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst) :: rest) name =
+findModule ((Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst anchors) :: rest) name =
   if mname == name then
     Just
-      (Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst)
+      (Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst anchors)
   else
     findModule rest name
 

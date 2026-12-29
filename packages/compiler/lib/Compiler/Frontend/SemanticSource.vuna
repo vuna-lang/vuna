@@ -1,7 +1,7 @@
 -- | 源文件的语义摘要与轻量位置锚点。
 --
--- 语义摘要只编码 AST 的语义面（import / fixity / macro / 声明 / 导出 / 重导出 /
--- opacity），span、注释、空白与文档都不参与；注释或移动行只改变位置锚点的行号。
+-- 语义摘要只编码词法 token 流（去掉注释、空白与位置），不依赖 AST 编码；
+-- span、注释、空白与文档都不参与；注释或移动行只改变位置锚点的行号。
 -- 位置锚点按声明序号稳定编号，供 `LocationTable` sidecar 在源码噪声变化时重定位
 -- `euDefLocs`，不触发精化重算。
 
@@ -12,7 +12,7 @@ import Compiler.Common.Encoding
 import Compiler.Common.Hash
 import Compiler.Common.Loc
 import Compiler.Frontend.Ast
-import Compiler.Frontend.Canonical.Ast as CanonAst
+import Compiler.Frontend.Lexer
 import Compiler.Frontend.Parser
 import Compiler.Loader.ContentAddress
 
@@ -26,49 +26,36 @@ export record SourceFacts(..) where
   sfAnchors : List SourceAnchor
 
 semanticSourceVersion : String
-semanticSourceVersion = "vuna-semantic-source 1"
+semanticSourceVersion = "vuna-semantic-source 2"
 
 -- ---------------------------------------------------------------
--- 语义摘要：SourceFile 的规范编码（不依赖 span / 路径 / 注释）
+-- 语义摘要：token 流的规范编码（不依赖位置 / 注释 / 空白）
 -- ---------------------------------------------------------------
-encSemanticExportItem : ExportItem -> List String -> List String
-encSemanticExportItem (XBare n _) acc = encTag 0 (encStr n acc)
-encSemanticExportItem (XTypeAll n _) acc = encTag 1 (encStr n acc)
-encSemanticExportItem (XTypeSome n members _) acc = encTag 2 (encStr n (encList encStr members acc))
-encSemanticExportItem (XModule n _) acc = encTag 3 (encStr n acc)
-encSemanticExportItem (XNamespace n alias _) acc = encTag 4 (encStr n (encMaybe encStr alias acc))
+encSemanticTok : Tok -> List String -> List String
+encSemanticTok (TIdent s) acc = encTag 0 (encStr s acc)
+encSemanticTok (TKw s) acc = encTag 1 (encStr s acc)
+encSemanticTok (TInt n) acc = encTag 2 (encInt n acc)
+encSemanticTok (TStr s) acc = encTag 3 (encStr s acc)
+encSemanticTok (TTmpl _ parts _) acc = encTag 4 (encList encSemanticTmplPart parts acc)
+encSemanticTok (TSym s) acc = encTag 5 (encStr s acc)
+encSemanticTok TEof acc = encTag 6 acc
+encSemanticTok (TFloat s) acc = encTag 7 (encStr s acc)
 
-encSemanticExportMembers : ExportMembers -> List String -> List String
-encSemanticExportMembers EMNone acc = encTag 0 acc
-encSemanticExportMembers EMAll acc = encTag 1 acc
-encSemanticExportMembers (EMOnly members) acc = encTag 2 (encList encStr members acc)
+encSemanticTmplPart : TmplPart -> List String -> List String
+encSemanticTmplPart (TPText s) acc = encTag 0 (encStr s acc)
+encSemanticTmplPart (TPHole toks) acc = encTag 1 (encList encSemanticPTok toks acc)
 
-encSemanticExportSpec : ExportSpec -> List String -> List String
-encSemanticExportSpec (ESValue n _) acc = encTag 0 (encStr n acc)
-encSemanticExportSpec (ESType n members _) acc = encTag 1 (encStr n (encSemanticExportMembers members acc))
+encSemanticPTok : PTok -> List String -> List String
+encSemanticPTok tok acc = encSemanticTok tok.ptokTok acc
 
-encSemanticOpacity : Opacity -> List String -> List String
-encSemanticOpacity OpacityOpaque acc = encTag 0 acc
-encSemanticOpacity OpacityTransparent acc = encTag 1 acc
-encSemanticOpacity OpacityAbstract acc = encTag 2 acc
-
-encSemanticOpacitySpec : OpacitySpec -> List String -> List String
-encSemanticOpacitySpec (OpacitySpec n kind _) acc = encStr n (encSemanticOpacity kind acc)
-
-encSemanticSource : SourceFile -> List String -> List String
-encSemanticSource sf acc =
-  encList CanonAst.encImport sf.sourceFileImports
-    (encList CanonAst.encFixity sf.sourceFileFixities
-      (encList CanonAst.encMacroDecl sf.sourceFileMacros
-        (CanonAst.encDecls sf.sourceFileDecls
-          (encList encSemanticExportSpec sf.sourceFileExports
-            (encList encSemanticExportItem sf.sourceFileReexports
-              (encList encSemanticOpacitySpec sf.sourceFileOpacity acc))))))
-
-semanticDigestOfFile : SourceFile -> String
-semanticDigestOfFile sf =
-  let encoded = encTop encSemanticSource sf
-  in "sem:${hashHex "${semanticSourceVersion}\n${encoded}"}"
+-- | 只要语义源摘要：扫描路径不解析整棵 AST。
+export semanticDigestOfRaw : String -> String
+semanticDigestOfRaw raw =
+  case lexSource raw of
+    ErrC _ => "raw:${contentAddress raw}"
+    OkC toks =>
+      let encoded = encTop (encList encSemanticPTok) toks
+      in "sem:${hashHex "${semanticSourceVersion}\n${encoded}"}"
 
 -- ---------------------------------------------------------------
 -- 位置锚点
@@ -105,6 +92,11 @@ anchorsOfDecls i (d :: rest) = append (anchorsOfDecl i d) (anchorsOfDecls (i + 1
 anchorsOfFile : SourceFile -> List SourceAnchor
 anchorsOfFile sf = anchorsOfDecls 0 sf.sourceFileDecls
 
+-- | 从已解析的源码声明直接生成位置锚点（模块加载时送入 `ElabUnit` 的瞬态字段，
+-- 写回 sidecar 时无需再次解析源码）。
+export anchorsOfSourceDecls : List Decl -> List SourceAnchor
+anchorsOfSourceDecls decls = anchorsOfDecls 0 decls
+
 -- ---------------------------------------------------------------
 -- 解析入口
 -- ---------------------------------------------------------------
@@ -114,7 +106,7 @@ export analyzeSource : String -> String -> SourceFacts
 analyzeSource path raw =
   case parseSource path raw of
     ErrC _ => SourceFacts ("raw:${contentAddress raw}") []
-    OkC sf => SourceFacts (semanticDigestOfFile sf) (anchorsOfFile sf)
+    OkC sf => SourceFacts (semanticDigestOfRaw raw) (anchorsOfFile sf)
 
 -- | 给定旧行号，选包含它的最小锚点（用于从已精化产物建立 sidecar 锚点）。
 export anchorAtLine : List SourceAnchor -> Int -> Maybe String

@@ -137,3 +137,4 @@ moduleOfIface mi =
     (exportIndexOf (euExportsOf mi))
     emptyFixityFacts
     (length (cachedInsts (euCachedOf mi)) > 0)
+    []
