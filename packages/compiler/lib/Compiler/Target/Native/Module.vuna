@@ -244,6 +244,9 @@ record FGen where
   fgScalarMrefs : IntSet.IntSet
   -- | 含目的地分配的定义集合（模块内函数级摘要，整程序一次计算）。
   fgDestSet : NameSet.NameSet
+  -- | 当前最内层 `st` 作用域的 region 检查点槽地址：提升复制把副本放回外层 region
+  --   并更新该检查点，作用域退出时保留副本。无活跃 region 作用域时为 Nothing。
+  fgRegionCk : Maybe Slot
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -3801,10 +3804,12 @@ genRegionScope fuel st withRegion body =
     ckP = freshSlotCls NClsPtr st1
     ck = firstOf ckP
     st2 = secondOf ckP
-    resP = freshSlotCls NClsPtr st2
+    st2p = pinSlots [ck] st2
+    resP = freshSlotCls NClsPtr st2p
     res = firstOf resP
     st3 = secondOf resP
-  in nbind (genExprAt fuel st3 False body) (
+    bodySt = if withRegion then { st3 | fgRegionCk = Just ck } else st3
+  in nbind (genExprAt fuel bodySt False body) (
       \q =>
         let
           st4 = secondOf q
@@ -3849,7 +3854,8 @@ genRegionScope fuel st withRegion body =
           tailPart = append (storeSlot res) (append leavePart (loadSlot res))
           ins : List Instr
           ins = append enterPart (append (firstOf q) tailPart)
-        in NOk (ins, secondOf lP)
+          outSt = secondOf lP
+        in NOk (ins, { outSt | fgRegionCk = st.fgRegionCk })
     )
 
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：
@@ -4471,7 +4477,7 @@ genLamValue fuel st isTail place bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgFamIdx st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) IntSet.empty [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix 0 IntSet.empty st1.fgDestSet Nothing
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4601,6 +4607,49 @@ tailZero slots payload =
     (\i => (IOp (IMovMem (OpMem (PtrRef PRax (ElemLayout.irWordBytes * i))) (RegImmImm 0))))
     (range slots (classOfPayload payload / ElemLayout.irWordBytes - 1))
 
+-- | 提升复制负载字节数（按对象布局槽数）；只接受规划器认可的构造子。
+promotePayloadBytes : FGen -> Ir -> Maybe Int
+promotePayloadBytes st inner =
+  case inner of
+    IrCtor@{ family, ctor, .. } =>
+      case Layout.irDeclOfIndex family st.fgFamIdx of
+        Just (IrRecordDecl@{ fields, .. }) =>
+          Just (ElemLayout.irWordBytes * ElemLayout.irBoxedRecordWords (listLengthI fields))
+        Just (IrVariantDecl _ _ ctors) =>
+          case Layout.irCtorArityIn ctors ctor of
+            Just n => Just (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords n)
+            Nothing => Nothing
+        _ => Nothing
+    _ => Nothing
+
+-- | 年轻作用域逃逸的 leaf 纯值：先在当前（内层）region 构造，再调用
+--   `st_region_promote` 前向重叠安全复制到外层检查点并更新当前检查点；返回值指向副本。
+genPromoteAlloc : Int -> FGen -> Ir -> NRes (List Instr, FGen)
+genPromoteAlloc fuel st inner =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    case (st.fgRegionCk, inner) of
+      (Just ck, IrCtor@{ family, ctor, args, .. }) =>
+        case promotePayloadBytes st inner of
+          Nothing => internal "promotion copy constructor has no runtime family: ${family}"
+          Just payloadBytes =>
+            nbind (genCtor fuel st (IrAllocRegion (IrRegionLocal 0)) family ctor args) (
+                \q =>
+                  let
+                    copyInstrs : List Instr
+                    copyInstrs =
+                      [
+                        (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+                        (IOp (IMov (OpReg Rsi) (OpImm payloadBytes))),
+                        (IOp (ILeaMem Rdx Rbp (slotOff ck))),
+                        ICall (nativeRtLabel "st_region_promote")
+                      ]
+                  in NOk (append (firstOf q) copyInstrs, secondOf q)
+              )
+      (Nothing, _) => internal "promotion copy allocation requires an active region checkpoint"
+      (_, _) => internal "promotion copy allocation must wrap a constructor"
+
 -- | 分配 `slots` 个 8 字节槽的对象；返回 (分配指令, 对象槽)。
 --   16 / 32 字节类走共享的专用叶子（`alloc16` / `alloc32`）：检查、空闲链与 bump
 --   只发射一次；其余尺寸类仍直接 `alloc_fast`（再落回 `alloc`）。
@@ -4610,7 +4659,10 @@ genPlacedAlloc fuel st isTail place inner =
     internal "native codegen fuel exhausted"
   else
     case inner of
-      IrCtor@{ family, ctor, args, .. } => genCtor fuel st place family ctor args
+      IrCtor@{ family, ctor, args, .. } =>
+        case place of
+          IrAllocPromoteCopy _ => genPromoteAlloc fuel st inner
+          _ => genCtor fuel st place family ctor args
       IrRecUpd@{ base = base, family = fam, fields = fields, .. } =>
         genRecUpdWithPlace fuel st place base fam fields
       IrLam bs _ body => genLamValue fuel st False (Just place) bs body
@@ -4670,6 +4722,7 @@ genPlacedRtAlloc fuel st place sym args =
           flagVal =
             case place of
               IrAllocRegion _ => 1
+              IrAllocPromoteCopy _ => 1
               IrAllocGcFallback _ => 0
               IrAllocStack => 0
         in nbind (genArgs (fuel - 1) st args) (
@@ -4679,23 +4732,27 @@ genPlacedRtAlloc fuel st place sym args =
                in NOk (append pInstrs (callSlotsInstrsWithFlag label flagVal slots), st1)
            )
 
+genRegionAllocWithPlace : FGen -> Int -> (List Instr, Slot, FGen)
+genRegionAllocWithPlace st slots =
+  let
+    slotP = freshSlot st
+    obj = firstOf slotP
+    st1 = secondOf slotP
+    payload = ElemLayout.irWordBytes * slots
+    instrs : List Instr
+    instrs =
+      [
+        (IOp (IMov (OpReg Rdi) (OpImm payload))),
+        ICall (nativeRtLabel "st_region_alloc"),
+        (IOp (IMovMem (OpMem $ slotMem obj) (RegImmReg Rax)))
+      ]
+  in (instrs, obj, st1)
+
 genAllocWithPlace : FGen -> Int -> IrAllocPlace -> (List Instr, Slot, FGen)
 genAllocWithPlace st slots place =
   case place of
-    IrAllocRegion _ =>
-      let
-        slotP = freshSlot st
-        obj = firstOf slotP
-        st1 = secondOf slotP
-        payload = ElemLayout.irWordBytes * slots
-        instrs : List Instr
-        instrs =
-          [
-            (IOp (IMov (OpReg Rdi) (OpImm payload))),
-            ICall (nativeRtLabel "st_region_alloc"),
-            (IOp (IMovMem (OpMem $ slotMem obj) (RegImmReg Rax)))
-          ]
-      in (instrs, obj, st1)
+    IrAllocRegion _ => genRegionAllocWithPlace st slots
+    IrAllocPromoteCopy _ => genRegionAllocWithPlace st slots
     IrAllocStack =>
       let
         slotP = freshSlot st
@@ -5574,6 +5631,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams destSet n
         nameSuffix
         0 IntSet.empty
         destSet
+        Nothing
   in if arity == 0 then
     nbind (genBody (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -5963,7 +6021,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 16"
+    keyVersion = "native-unit-codegen 17"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -6558,7 +6616,7 @@ initNeedsWith facts live =
     (anyFacts (\x => anyMem [nativeRtLabel "shadow_overflow"] (ffRefsOf x)) liveFacts)
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
-    (anyInSet liveSet [nativeRtLabel "st_region_enter", nativeRtLabel "st_region_alloc", nativeRtLabel "st_region_leave"])
+    (anyInSet liveSet [nativeRtLabel "st_region_enter", nativeRtLabel "st_region_alloc", nativeRtLabel "st_region_promote", nativeRtLabel "st_region_leave"])
 
 funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)

@@ -60,6 +60,10 @@ isRegionPlace : IrAllocPlace -> Bool
 isRegionPlace (IrAllocRegion _) = True
 isRegionPlace _ = False
 
+isPromotePlace : IrAllocPlace -> Bool
+isPromotePlace (IrAllocPromoteCopy _) = True
+isPromotePlace _ = False
+
 isEscapesFallback : IrAllocPlace -> Bool
 isEscapesFallback (IrAllocGcFallback IrGcEscapesScope) = True
 isEscapesFallback _ = False
@@ -146,6 +150,141 @@ case_escape_falls_back () =
       _ = checkCase "fallback" ok "escaping scoped record falls back explicitly"
       _ = checkCase "valid" valid "planned escaping IR is valid"
       _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc plannedExpr)) "fallback IR has no region fact"
+    in MkUnit
+
+-- | @name promote-copy-outer-scope
+export case_promote_copy_outer_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_promote_copy_outer_scope () =
+  let
+    inner = IrRtApp (RtM RtIrStScope) [IrInt 8, mkCtor]
+    outerBody = IrLet [pBinder] inner (IrProj@{ base = IrVar pBinder, family = "Pair", field = "a", resTy = Just IrTyInt })
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 7, outerBody]
+    plannedDefs = Alloc.planAllocations decls [mkDef expr]
+    plannedExpr =
+      case plannedDefs of
+        d :: _ => (irDefBodyParts d).defExpr
+        [] => expr
+    place = findPlace plannedExpr
+    ok = case place of
+      Just p => isPromotePlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls plannedDefs of
+      OkC _ => True
+      ErrC _ => False
+    report = Alloc.allocReportText decls plannedDefs
+    summary = Alloc.allocModuleSummary decls plannedDefs
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    hasPromoteClass =
+      case decoded of
+        Nothing => False
+        Just d =>
+          case iamsFunctions d of
+            [f] => containsClass IrAllocClassPromoteCopy f.iafsAllocClasses
+            _ => False
+  in
+    let
+      _ = checkCase "promote-place" ok "escaping leaf record in inner scope is promote-copy into immediate outer scope"
+      _ = checkCase "promote-valid" valid "validator accepts promote-copy placement"
+      _ = checkCase "promote-report" (startsWith "alloc-audit points=1 gc-fallback=0 boundaries=1 copy-sites=1" report && contains "category=promote-copy" report && contains "place=promote-copy(scope:" report && contains "boundary=promote:scope:" report) "audit report registers promote-copy category, place and boundary"
+      _ = checkCase "promote-summary-codec" hasPromoteClass "allocation summary codec preserves promote-copy class"
+    in MkUnit
+
+containsClass : IrAllocClass -> List IrAllocClass -> Bool
+containsClass _ [] = False
+containsClass target (x :: rest) =
+  case (target, x) of
+    (IrAllocClassPromoteCopy, IrAllocClassPromoteCopy) => True
+    _ => containsClass target rest
+
+-- | @name promote-copy-needs-outer-scope
+export case_promote_copy_needs_outer_scope : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_promote_copy_needs_outer_scope () =
+  let
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 7, mkCtor]
+    plannedDefs = Alloc.planAllocations decls [mkDef expr]
+    plannedExpr =
+      case plannedDefs of
+        d :: _ => (irDefBodyParts d).defExpr
+        [] => expr
+    place = findPlace plannedExpr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+    report = Alloc.allocReportText decls plannedDefs
+    valid = case Validate.validateAllocationPlan decls plannedDefs of
+      OkC _ => True
+      ErrC _ => False
+  in
+    let
+      _ = checkCase "fallback" ok "escaping leaf record without outer local scope stays explicit fallback"
+      _ = checkCase "no-copy" (contains "copy-sites=0" report && contains "boundary=escape:escapes-scope" report) "fallback path registers no promotion copy"
+      _ = checkCase "valid" valid "fallback placement remains valid"
+    in MkUnit
+
+textDecl : IrTyDecl
+textDecl =
+  IrRecordDecl@{
+    name = "TextBox",
+    arity = 0,
+    fields = [(0, "s")],
+    tys = [IrTyStr]
+  }
+
+textDecls : List IrTyDecl
+textDecls = [textDecl]
+
+textCtor : Ir
+textCtor = IrCtor@{ family = "TextBox", ctor = "TextBox", tys = Nothing, args = [IrStr "x"] }
+
+-- | @name promote-copy-pointer-field-falls-back
+export case_promote_copy_pointer_field_falls_back : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_promote_copy_pointer_field_falls_back () =
+  let
+    inner = IrRtApp (RtM RtIrStScope) [IrInt 8, textCtor]
+    outerBody = IrLet [pBinder] inner (IrVar pBinder)
+    expr = IrRtApp (RtM RtIrStScope) [IrInt 7, outerBody]
+    plannedDefs = Alloc.planAllocations textDecls [mkDef expr]
+    plannedExpr =
+      case plannedDefs of
+        d :: _ => (irDefBodyParts d).defExpr
+        [] => expr
+    place = findPlace plannedExpr
+    ok = case place of
+      Just p => isEscapesFallback p
+      Nothing => False
+    report = Alloc.allocReportText textDecls plannedDefs
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) textCtor]]
+    rejectBad = case Validate.validateAllocationPlan textDecls [mkDef bad] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "fallback" ok "pointer-carrying constructor does not promote-copy"
+      _ = checkCase "no-copy" (contains "copy-sites=0" report) "pointer field fallback registers no copy site"
+      _ = checkCase "reject-promote-pointer" rejectBad "validator rejects promote-copy on pointer-carrying constructor"
+    in MkUnit
+
+-- | @name promote-copy-validation
+export case_promote_copy_validation : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+case_promote_copy_validation () =
+  let
+    badTarget = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 8)) mkCtor]]
+    badNoOuter = IrRtApp (RtM RtIrStScope) [IrInt 7, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) mkCtor]
+    badNonCtor = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) (IrInt 1)]]
+    rejectTarget = case Validate.validateAllocationPlan decls [mkDef badTarget] of
+      OkC _ => False
+      ErrC _ => True
+    rejectNoOuter = case Validate.validateAllocationPlan decls [mkDef badNoOuter] of
+      OkC _ => False
+      ErrC _ => True
+    rejectNonCtor = case Validate.validateAllocationPlan decls [mkDef badNonCtor] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "reject-target" rejectTarget "promotion copy target must be the immediate outer local scope"
+      _ = checkCase "reject-no-outer" rejectNoOuter "promotion copy requires an enclosing local scope"
+      _ = checkCase "reject-non-ctor" rejectNonCtor "promotion copy must wrap a constructor"
     in MkUnit
 
 -- | @name no-scope-falls-back
@@ -1296,6 +1435,7 @@ boundarySamplePoints =
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionLocal 3)),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionParam 1)),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion IrRegionCaller),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocPromoteCopy (IrRegionLocal 3)),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcEscapesScope),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcNoScope) ]
 
@@ -1306,11 +1446,12 @@ boundarySampleTexts =
       IrAllocRegion (IrRegionLocal 3),
       IrAllocRegion (IrRegionParam 1),
       IrAllocRegion IrRegionCaller,
+      IrAllocPromoteCopy (IrRegionLocal 3),
       IrAllocGcFallback IrGcEscapesScope,
       IrAllocGcFallback IrGcNoScope ]
 
 boundarySampleExpected : List String
-boundarySampleExpected = ["none", "scope:3", "param:1", "caller", "escape:escapes-scope", "fallback:no-scope"]
+boundarySampleExpected = ["none", "scope:3", "param:1", "caller", "promote:scope:3", "escape:escapes-scope", "fallback:no-scope"]
 
 -- | @name allocation-boundary-audit
 export case_allocation_boundary_audit : () ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
@@ -1323,7 +1464,7 @@ case_allocation_boundary_audit () =
   in
     let
       _ = checkCase "boundary-texts" (boundarySampleTexts == boundarySampleExpected) "boundary text derives from placement fact"
-      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 5) "distinct non-stack boundaries count once per key"
-      _ = checkCase "copy-sites" (Alloc.allocCopySiteCount boundarySamplePoints == 0 && contains "copy-sites=0" report) "no copy sites are registered yet"
+      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 6) "distinct non-stack boundaries count once per key"
+      _ = checkCase "copy-sites" (Alloc.allocCopySiteCount boundarySamplePoints == 1 && contains "copy-sites=0" report) "copy sites count promote-copy placement facts; plain scope has none"
       _ = checkCase "report-boundary" (contains "boundaries=1" report && contains "boundary=scope:" report) "audit report carries derived boundary"
     in MkUnit

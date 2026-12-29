@@ -80,6 +80,8 @@ data IrAllocPlaceTag : Type where
   IrAllocPlaceTagStack : IrAllocPlaceTag
   IrAllocPlaceTagRegion : IrAllocPlaceTag
   IrAllocPlaceTagGc : IrAllocPlaceTag
+  -- | 线格式只能尾部追加：提升复制放置排在既有放置之后。
+  IrAllocPlaceTagPromoteCopy : IrAllocPlaceTag
 deriving (Eq, Enumerate)
 
 irAllocPlaceTags : List IrAllocPlaceTag
@@ -132,6 +134,7 @@ data IrAllocClassTag : Type where
   IrAllocClassTagRuntimePrimitive : IrAllocClassTag
   -- | 线格式只能尾部追加：新类别一律排在既有类别之后。
   IrAllocClassTagBorrowMaterialize : IrAllocClassTag
+  IrAllocClassTagPromoteCopy : IrAllocClassTag
 deriving (Eq, Enumerate)
 
 irAllocClassTags : List IrAllocClassTag
@@ -519,6 +522,7 @@ encAllocPlace fuel place acc =
     case place of
       IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
       IrAllocRegion ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (encRegionRef (fuel - 1) ref acc)
+      IrAllocPromoteCopy ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagPromoteCopy (encRegionRef (fuel - 1) ref acc)
       IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
 
 encRegionRef : Int -> IrRegionRef -> List String -> List String
@@ -642,6 +646,8 @@ decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur
 decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
 decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
   B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocRegion ref, c1))
+decAllocPlaceTag IrAllocPlaceTagPromoteCopy fuel c =
+  B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocPromoteCopy ref, c1))
 decAllocPlaceTag IrAllocPlaceTagGc fuel c =
   B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
 
@@ -724,6 +730,7 @@ encAllocClass fuel cls acc =
       IrAllocClassRuntimeArray => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeArray acc
       IrAllocClassRuntimePrimitive => B.encTagAt irAllocClassTags IrAllocClassTagRuntimePrimitive acc
       IrAllocClassBorrowMaterialize => B.encTagAt irAllocClassTags IrAllocClassTagBorrowMaterialize acc
+      IrAllocClassPromoteCopy => B.encTagAt irAllocClassTags IrAllocClassTagPromoteCopy acc
 
 decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
 decAllocClass fuel c =
@@ -740,7 +747,8 @@ decAllocClass fuel c =
             IrAllocClassTagRuntimeString => Just (IrAllocClassRuntimeString, c1)
             IrAllocClassTagRuntimeArray => Just (IrAllocClassRuntimeArray, c1)
             IrAllocClassTagRuntimePrimitive => Just (IrAllocClassRuntimePrimitive, c1)
-            IrAllocClassTagBorrowMaterialize => Just (IrAllocClassBorrowMaterialize, c1))
+            IrAllocClassTagBorrowMaterialize => Just (IrAllocClassBorrowMaterialize, c1)
+            IrAllocClassTagPromoteCopy => Just (IrAllocClassPromoteCopy, c1))
 
 encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
 encAllocFunctionSummary fuel s acc =
