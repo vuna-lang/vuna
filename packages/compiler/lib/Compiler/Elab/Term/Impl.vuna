@@ -1698,6 +1698,10 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                     Nothing => False
                 lang = ecLangOf ec
                 badRegionDom = isRegionValueType ec1 domVal && not implicit
+                oldParams = ecRegionParamLevelsOf ec1
+                isRegionBinder = implicit && isRegionValueType ec1 domVal
+                ecCod0 = if isRegionBinder then ecPutRegionParamLevels ec1 (ctxDepth ctx :: oldParams) else ec1
+                restoreParams = \e2 => if isRegionBinder then ecPutRegionParamLevels e2 oldParams else e2
               in if badRegionDom then
                 tcErr0 sp RegionNotValue
               else if badQty then
@@ -1720,18 +1724,18 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                       rigOfQty False isTypeDom qty
                 in case rowExpr of
                      Nothing =>
-                       Compiler.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ec1 cod) (
+                       Compiler.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ecCod0 cod) (
                            \pc =>
                              case pc of
                                (codTerm, codSort, ec2) =>
                                  if isRegionValueType ec2 (evalCtx lang ctx2 codTerm) then
                                    tcErr0 sp RegionNotValue
                                  else
-                                   OkC (TPi@{ name, implicit, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = codTerm }, VType (levelMax domSort codSort), ec2)
+                                   OkC (TPi@{ name, implicit, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = codTerm }, VType (levelMax domSort codSort), restoreParams ec2)
                          )
                      Just rowE =>
                        if implicit then
-                         Compiler.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx2 ec1 rowE cod) (
+                         Compiler.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx2 ecCod0 rowE cod) (
                              \qr =>
                                case qr of
                                  (rowTerm, ecR) =>
@@ -1746,7 +1750,7 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                                      in if isRegionValueType ec2 (evalCtx lang ctx2 bodyTerm) then
                                                           tcErr0 sp RegionNotValue
                                                         else
-                                                          OkC (TPi@{ name, implicit = True, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = (TPi@{ name = "_", implicit = False, rig = RigOmega, row = rowTerm, dom = unitTerm, cod = bodyTerm }) }, VType (levelMax domSort levelZero), ec2)
+                                                          OkC (TPi@{ name, implicit = True, rig = piRig, row = (emptyRowTermWith lang), dom = domTerm, cod = (TPi@{ name = "_", implicit = False, rig = RigOmega, row = rowTerm, dom = unitTerm, cod = bodyTerm }) }, VType (levelMax domSort levelZero), restoreParams ec2)
                                                  )
                                              else
                                                let expectedSort = showValue (ecLangOf ec) (VType levelZero)
@@ -1755,7 +1759,7 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                      )
                            )
                        else
-                         Compiler.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx2 ec1 rowE cod) (
+                         Compiler.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx2 ecCod0 rowE cod) (
                              \qr =>
                                case qr of
                                  (rowTerm, ecR) =>
@@ -1769,7 +1773,7 @@ inferArrowExprFuel fuel globals ctx ec name implicit qty rowExpr dom cod sp =
                                                      if isRegionValueType ec2 (evalCtx lang ctx2 bodyTerm) then
                                                        tcErr0 sp RegionNotValue
                                                      else
-                                                       OkC (TPi@{ name, implicit = False, rig = piRig, row = (shift 0 (0 - 1) rowTerm), dom = domTerm, cod = bodyTerm }, VType (levelMax domSort levelZero), ec2)
+                                                       OkC (TPi@{ name, implicit = False, rig = piRig, row = (shift 0 (0 - 1) rowTerm), dom = domTerm, cod = bodyTerm }, VType (levelMax domSort levelZero), restoreParams ec2)
                                                  )
                                              else
                                                let expectedSort = showValue (ecLangOf ec) (VType levelZero)
@@ -4087,8 +4091,20 @@ inferEFuelHint fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
+    Compiler.Common.Check.bind (inferEFuelHintRaw fuel globals ctx ec expr expected) (
+        \p =>
+          case p of
+            (term, ty, ec1) =>
+              Compiler.Common.Check.bind (Region.validateRegionType ec1 (exprSpan expr) ty) (\_ => OkC p)
+      )
+
+inferEFuelHintRaw : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Value, Ec)
+inferEFuelHintRaw fuel globals ctx ec expr expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
     case handlerValueOperand expr of
-      Just rewritten => inferEFuelHint (fuel - 1) globals ctx ec rewritten expected
+      Just rewritten => inferEFuelHintRaw (fuel - 1) globals ctx ec rewritten expected
       Nothing =>
         case handleOperand expr of
           -- handle 标记必须先于 EApp 分解拦截（否则标记名会被当普通变量解析）。
@@ -4231,15 +4247,16 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               expected2 = applyClosure (ecLangOf ec) clo v
               slotRes = lambdaSlotResult (ecLangOf ec) row expected2
               oldScopes = ecRegionScopesOf ecDir
+              oldParams = ecRegionParamLevelsOf ecDir
               oldAssumptions = ecRegionAssumptionsOf ecDir
-              isScopeRegion = isRegionDomValue (ecLangOf ecDir) dom && not (regionLevelIn lvl (ecRegionParamLevelsOf ecDir))
-              ecBody = if isScopeRegion then ecPutRegionScopes ecDir (lvl :: oldScopes) else ecDir
+              isRegionBinder = isRegionDomValue (ecLangOf ecDir) dom
+              ecBody = if isRegionBinder then ecPutRegionParamLevels ecDir (lvl :: oldParams) else ecDir
             in Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecBody ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
                     (inner, ec1) =>
                       let
-                        ec1b = ecPutRegionAssumptions (ecPutRegionScopes ec1 oldScopes) oldAssumptions
+                        ec1b = ecPutRegionAssumptions (ecPutRegionScopes (ecPutRegionParamLevels ec1 oldParams) oldScopes) oldAssumptions
                       in OkC (TLam@{ name = pname, rig, slot = (lamTyOfOrigin LamValue (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) slotRes), span = spanEmpty, body = inner }, ec1b)
               )
           else
