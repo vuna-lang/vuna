@@ -18,8 +18,9 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链：检查、精�
 ```
 
 `elab` / `build` 与语言夹具共用这一条链、同一套精化结果；`elab` 只跑精化与代码生成检查并写
-接口缓存，`build` 复用精化结果再做 lower / codegen（`--emit-only` 只产后端文件集）。命令选择
-规则见 [tooling.md](tooling.md)，各阶段实现细节见 [compiler.md](compiler.md)。
+接口缓存，`build` 复用精化结果再做 lower / codegen（`--emit-only` 只产后端文件集）；lowering
+按模块持久化 `ModuleIR`，装配层从模块产物重组程序 IR。命令选择规则见
+[tooling.md](tooling.md)，各阶段实现细节见 [compiler.md](compiler.md)。
 
 ## 包与默认包角色
 

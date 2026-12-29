@@ -70,6 +70,14 @@
   region / outlives / 捕获 region 已从 Core 类型派生）；等运行时 region 身份穿参或调用点实例化
   规则落地后接上分配侧生产者（若决定放弃该方向则删除表示）。（允许版本：`v0.1.1-alpha.16`；
   验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
+- `ModuleIR` 的首版失效键使用模块传递 import 依赖闭包的 CheckedModule 槽地址摘要，
+  lowering 仍经整程序 `LwEnv`（程序级共享表参与构造）消费模块数据；无关模块已不进摘要，
+  但同一 import 闭包内上游内部体改动会使整个闭包 miss（未细到逐模块实际消费事实）。
+  移除条件：把模块 lowering 输入显式化为模块级消费事实（本模块 + 被消费的类型布局 /
+  契约 / 跨包摘要）并改用实际消费事实摘要后，删除 import 闭包近似与整程序 `LwEnv` 依赖
+  （允许版本：`v0.1.1-alpha.16`；验收：改动无关模块 / 依赖内部体时 `ModuleIR` 重算数
+  符合声明输入，冷 / 暖 `--emit-only` 产物逐字节一致，`scripts/gate.sh local` 与
+  `stage0-vuna test packages/compiler` 通过）。
 - `Native.Obligation.runtimeScopeReleaseEscapes` 把运行时模板里的整链释放调用（`fiber_free`
   的 `owned_scope_leave`、`d_handle_inline` abort 的 `owned_scope_leave`）登记为显式 scope
   逃逸口，由 `ObligationReport.orScopeEscapes` 单列；这些 helper 释放调用方拥有的链，不在

@@ -361,6 +361,15 @@ sidecar 并重定位运行时位置行，槽位命中不触发精化重算。直
 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装分发的 prelude 包源码在运行时
 加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有 DT 一条路径。位置路径按路径
 所属包的包目录归一（跨包读取同一模块得到同一相对路径）。
+模块级 lowering 产物 `ModuleIR`（规范化 `IrUnit`）落
+`<状态>/prelude/artifacts/module-ir/<pkgKey>/<模块路径>/<地址>.ir`，只持久化 pre-assembly
+单元，不持久化整程序 `IrProgram`。地址由格式版本、模块的 CheckedModule 槽地址、入口归属
+与传递 import 依赖闭包的 CheckedModule 槽地址决定：无关模块、无关包、注释或行移动不改变
+地址；依赖语义变化只使实际依赖闭包 miss。载荷写入前剥掉定义 span，装配前按当前 `DtDef`
+贴回，因此注释/行移动命中 `ModuleIR` 后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层
+从命中/重算的单元重新做程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本
+不符或损坏按 miss 重算。lowering 输入（datas / defs / globals）按名规范排序，保证全量与
+增量接口装配在冷 / 暖构建下得到逐字节一致的定义顺序与 `.s`。
 `build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
 入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
 wrapper 构建时的其它测试模块）一起解码进内存。
