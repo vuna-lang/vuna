@@ -32,6 +32,7 @@ import Compiler.Ir.Canonical
 import Compiler.Driver.Compile.Semantics
 import Compiler.Driver.Compile.Scan
 import Compiler.Driver.Compile.BuildMeta
+import Compiler.Driver.Compile.IfaceDeps
 import Compiler.Driver.Compile.IfaceStore
 import Compiler.Driver.Compile.UnitMemo
 import Compiler.Driver.Iface
@@ -289,14 +290,21 @@ adhocRootPkgs (root :: rest) =
           e = packageEnvHash (packageContext pkg)
         in (ClosurePkg (packageName pkg) (packageDir pkg) (pkgKeyOf (packageName pkg)) (strFromInt e) :: more)
 
+-- | 模块是否需要隐式 `Prelude` 边（与 `Loader.Load.implicitImports` 同口径：
+-- `Prelude` / `Prelude.Io` / `Prelude.Tuple` / `Prelude.Internal.*` 不注入）。
+needsImplicitPrelude : ClosureMod -> Bool
+needsImplicitPrelude m =
+  if m.cmName == "Prelude" || m.cmName == "Prelude.Io" || m.cmName == "Prelude.Tuple" || m.cmName == "Prelude.Internal" || startsWith "Prelude.Internal." m.cmName then
+    False
+  else
+    not (NameSet.member "Prelude" (NameSet.fromFoldable m.cmImports))
+
 -- 尾接隐式导入（作为**普通图边**）：`Prelude` 永远可见，没有开关；`Base` 必须显式 import。
 -- 写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
 -- | 给闭包模块补 `Prelude` 隐式导入边。
 appendPreludeImport : ClosureMod -> ClosureMod
 appendPreludeImport m =
-  if m.cmName == "Prelude" || NameSet.member "Prelude" (NameSet.fromFoldable m.cmImports) then
-    m
-  else
+  if needsImplicitPrelude m then
     ClosureMod
       m.cmPkg
       m.cmPkgKey
@@ -307,6 +315,8 @@ appendPreludeImport m =
       m.cmKey
       (append m.cmImports ["Prelude"])
       ""
+  else
+    m
 
 isDepModOf : PackageContext -> ClosureMod -> Bool
 isDepModOf ctx m = m.cmPkg /= contextPackageName ctx
@@ -314,36 +324,17 @@ isDepModOf ctx m = m.cmPkg /= contextPackageName ctx
 isSelfModOf : PackageContext -> ClosureMod -> Bool
 isSelfModOf ctx m = m.cmPkg == contextPackageName ctx
 
--- 依赖身份：直接用**依赖的源摘要**（不是已分配地址、也不是排序位置）。
+-- | CheckedModule 的槽地址：格式版本 / 包身份 / 模块名 / 自身源摘要 / 包环境。
 --
--- 这里不能用「按模块名排序逐个赋值、未赋值的依赖取 ext:」：按名字排序时，**无环**的
--- 前向边（依赖名排在依赖方之后，例如 `Base.Check` → `Base.Loc`）也会落在 `ext:` 上。
--- 那样依赖内容变化时依赖方的
--- 输入摘要不变，`ownCleanInfo` 会按旧输入读到陈旧状态（跨 worktree 共享对象库时尤其
--- 容易踩到）。改把每个 import 的 `pkgKey|源摘要` 编进地址：与遍历顺序/图规模无关，
--- 依赖内容一变地址就变。传递变化（依赖的依赖改了导出面）由 `ownCleanInfo` 的
--- 重导出链传播兜住。
-depSrcOf : NameIndex.NameIndex String -> String -> String
-depSrcOf tbl name =
-  case NameIndex.lookup name tbl of
-    Just src => src
-    Nothing => "ext:${name}"
+-- 直接依赖的语义接口摘要**不进槽地址**：它写入载荷 `euDepHashes`，读侧按当前接口表
+-- 逐条校验（见 `Compile.IfaceDeps`）。这样地址只由本模块自己的声明输入决定，可以纯扫描
+-- 算出、不依赖扫描顺序或跨上下文索引，也就不会有固定索引的漂移问题。
+elabUnitKeyOf : ClosureMod -> String
+elabUnitKeyOf m =
+  addrOf ["elab-unit", elabUnitObjectCodec, m.cmPkgKey, m.cmName, m.cmSrc, m.cmPkgEnv]
 
--- | 模块源摘要表（模块名 → `包身份|源摘要`）：地址解析用。
-srcTblOf : List ClosureMod -> NameIndex.NameIndex String
-srcTblOf mods = NameIndex.fromFoldable (map srcPairOf mods)
-
-srcPairOf : ClosureMod -> (String, String)
-srcPairOf m = (modNameOf m, "${m.cmPkgKey}|${m.cmSrc}")
-
--- | 精化单元输入摘要：包身份 / 模块名 / 自身源摘要 / 包环境 / 每个直接依赖的源摘要。
-elabUnitKeyOf : NameIndex.NameIndex String -> ClosureMod -> String
-elabUnitKeyOf srcTbl m =
-  addrOf
-    (append ["elab-unit", elabUnitObjectCodec, m.cmPkgKey, m.cmName, m.cmSrc, m.cmPkgEnv] (map (depSrcOf srcTbl) m.cmImports))
-
-withAddr : NameIndex.NameIndex String -> ClosureMod -> ClosureMod
-withAddr srcTbl m =
+withAddr : ClosureMod -> ClosureMod
+withAddr m =
   ClosureMod
     m.cmPkg
     m.cmPkgKey
@@ -353,16 +344,16 @@ withAddr srcTbl m =
     m.cmSrc
     m.cmKey
     m.cmImports
-    (elabUnitKeyOf srcTbl m)
+    (elabUnitKeyOf m)
 
--- | 整个依赖闭包的模块 + 各自输入摘要（依赖在前，本包在后）。
+-- | 整个依赖闭包的模块 + 各自槽地址（依赖在前，本包在后）。
 export ifaceModsEff : PackageContext ->{fs, clock, env, EffProcess.process} (List ClosureMod)
 ifaceModsEff ctx =
   let
     pkgs = pkgTableEff ctx
   in ifaceModsWithEff ctx pkgs
 
--- | 同一份闭包扫描，但不进入 check 阶段的计时标记：codegen 只需要模块输入摘要
+-- | 同一份闭包扫描，但不进入 check 阶段的计时标记：codegen 只需要模块槽地址
 -- （缓存键），不重复承担 `vuna.iface.compute` 的观测口径。
 export ifaceModsWithoutClockEff : PackageContext ->{fs, env, EffProcess.process} (List ClosureMod)
 ifaceModsWithoutClockEff ctx =
@@ -371,14 +362,11 @@ ifaceModsWithoutClockEff ctx =
     mods0 = closureModsEff ctx pkgs
   in (ifaceModsWithRaw pkgs mods0)
 
--- | 纯投影：给闭包模块补隐式导入边并算输入摘要。与扫描分离，调用方可以复用
+-- | 纯投影：给闭包模块补隐式导入边并算槽地址。与扫描分离，调用方可以复用
 -- 一次原始扫描，按各上下文的 roots / 包表投影（隐式边只看**该上下文**的闭包）。
 ifaceModsWithRaw : List ClosurePkg -> List ClosureMod -> List ClosureMod
 ifaceModsWithRaw _pkgs mods0 =
-  let
-    mods = map appendPreludeImport mods0
-    srcTbl = srcTblOf mods
-  in map (withAddr srcTbl) mods
+  map withAddr (map appendPreludeImport mods0)
 
 -- | 闭包扫描（读源 + 分配地址）的唯一 动作边界：进入 / 退出各打一个零宽度的
 -- `vuna.iface.compute` 标记（动作不能被纯跨度包住）。check 与工具路径都经过这里，
@@ -521,11 +509,13 @@ ifacesForContextEff ctx =
   let
     mods = ifaceModsEff ctx
     states = readElabUnitListInEff ctx mods
-  in (
-        case states of
-          Nothing => Nothing
-          Just xs => Just xs
-      )
+  in case states of
+      Nothing => Nothing
+      Just xs =>
+        let
+          known = closureKnownNames mods
+          accepted = acceptUnits known NameIndex.empty xs
+        in if length accepted == length xs then Just accepted else Nothing
 
 export depModsOf : PackageContext -> List ClosureMod -> List ClosureMod
 depModsOf ctx mods = filter (isDepModOf ctx) mods
@@ -693,21 +683,52 @@ writeAdhocDepIfacesEff memo ctx mods neededDeps checked =
     enabled = ifaceWriteEnabled ()
   in if enabled then writeAdhocPkgs memo ctx checked mods (distinctPkgs neededDeps) else ()
 
--- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。
+-- | 依赖包之间按模块 import 图排序；成环时保持原顺序（错误由加载器/检查报告）。
+adhocPkgOrder : List ClosureMod -> List String -> List String
+adhocPkgOrder allMods pkgs =
+  case topoLayers (\p => p) (adhocPkgDeps allMods) pkgs of
+    ErrC _ => pkgs
+    OkC layers => concatMap (\layer => layer) layers
+
+adhocPkgDeps : List ClosureMod -> String -> List String
+adhocPkgDeps allMods p =
+  let
+    graph = moduleGraphOf allMods
+    mods = filter (modInPkg p) allMods
+    imports = concatMap modImportsOf mods
+    pkgs =
+      mapMaybe
+        (\name =>
+          case lookupModuleGraph name graph of
+            Nothing => Nothing
+            Just m => if m.cmPkg /= p then Just m.cmPkg else Nothing
+        )
+        imports
+  in NameSet.toList (NameSet.fromFoldable pkgs)
+
+-- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。接口摘要表随包累积，
+-- 后续包写 `euDepHashes` 时能拿到前面包的语义接口摘要。
 writeAdhocPkgs : {s : Region} -> STRef s UnitMemo -> PackageContext -> CheckedPackage -> List ClosureMod -> List String ->{fs, clock, env, EffProcess.process, st s} Unit
-writeAdhocPkgs _ _ _ _ [] = ()
-writeAdhocPkgs memo ctx checked allMods (p :: rest) =
+writeAdhocPkgs memo ctx checked allMods pkgs =
+  writeAdhocPkgsGo memo ctx checked allMods (adhocPkgOrder allMods pkgs) NameIndex.empty
+
+writeAdhocPkgsGo : {s : Region} -> STRef s UnitMemo -> PackageContext -> CheckedPackage -> List ClosureMod -> List String -> NameIndex.NameIndex String ->{fs, clock, env, EffProcess.process, st s} Unit
+writeAdhocPkgsGo _ _ _ _ [] _ = ()
+writeAdhocPkgsGo memo ctx checked allMods (p :: rest) tbl =
   let
     pkgMods = filter (modInPkg p) allMods
-    depTbl = map modHashPair (filter (modNotInPkg p) allMods)
+    depTbl = ifacePairsOfIndex tbl
     names =
       map
         moduleNameOf
         (moduleTopoOrder (filter (\m => modulePackageOf m == p) checked.checkedModules))
     sources = mapEff ownInfoOf pkgMods
     units = adhocUnitsOf ctx checked p sources depTbl names [] []
-    _ = writeElabUnitsMemoEff memo ctx pkgMods units
-  in writeAdhocPkgs memo ctx checked allMods rest
+    finalTbl = extendIfaceIndex units tbl
+    known = closureKnownNames allMods
+    finalized = finalizeUnitsForMods known finalTbl pkgMods units
+    _ = writeElabUnitsMemoEff memo ctx pkgMods finalized
+  in writeAdhocPkgsGo memo ctx checked allMods rest finalTbl
 
 -- | 依赖包在 `checked` 里的模块精化单元（按拓扑顺序；找不到源码信息的模块跳过，不写猜测的
 -- 记录——空 `SourceInfo` 会产出对不上的 `miIfaceHash`）。
@@ -799,16 +820,16 @@ buildDepEffAt memo raw fuel ctx p =
                 ErrC _ => False
             )
 
-depPairsOfPkgAt : {s : Region} -> STRef s UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List (ClosureMod, ElabUnit)))
-depPairsOfPkgAt memo raw fuel ctx mods p =
+depPairsOfPkgAt : {s : Region} -> STRef s UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> NameSet.NameSet -> NameIndex.NameIndex String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List (ClosureMod, ElabUnit)))
+depPairsOfPkgAt memo raw fuel ctx mods known baseTbl p =
   let
-    attempt = probeRequired memo ctx mods p
+    attempt = probeRequired memo ctx mods known baseTbl p
   in case attempt of
       Just pairs => (Just pairs)
       Nothing =>
         let
           built = buildDepEffAt memo raw fuel ctx p
-        in if built then probeRequired memo ctx mods p else Nothing
+        in if built then probeRequired memo ctx mods known baseTbl p else Nothing
 
 -- | 依赖包里**有持久接口**的模块：内建模块没有磁盘 root，也不由任何依赖写回，
 -- 读侧（`IfaceStore` 的 `elabUnitHeadersOkEff`）按同一规则跳过。当前包自己导出
@@ -817,15 +838,16 @@ probeableDepMods : PackageContext -> String -> List ClosureMod -> List ClosureMo
 probeableDepMods ctx p mods =
   filter (pkgEq p) mods
 
-probeRequired : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> String ->{fs, env, st s} (Maybe (List (ClosureMod, ElabUnit)))
-probeRequired memo ctx mods p =
+probeRequired : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> NameSet.NameSet -> NameIndex.NameIndex String -> String ->{fs, env, st s} (Maybe (List (ClosureMod, ElabUnit)))
+probeRequired memo ctx mods known baseTbl p =
   let
     usable = probeableDepMods ctx p mods
     pairs = probePairs memo ctx usable
+    accepted = acceptCheckedPairs known baseTbl pairs
   in let
-      present = map (\pair => modNameOf (firstOf pair)) pairs
+      present = map (\pair => modNameOf (firstOf pair)) accepted
       required = map modNameOf (exportedDepModsOf ctx p usable)
-    in (if allNamesIn required present then Just (orderClosurePairs pairs) else Nothing)
+    in (if allNamesIn required present then Just (orderClosurePairs accepted) else Nothing)
 
 goPkgsAt : {s : Region} -> STRef s UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod -> List String -> List (ClosureMod, ElabUnit) ->{fs, clock, env, EffProcess.process, st s} (Maybe (List (ClosureMod, ElabUnit)))
 goPkgsAt _ _ _ _ _ [] acc =
@@ -837,7 +859,9 @@ goPkgsAt _ _ _ _ _ [] acc =
     (Just acc)
 goPkgsAt memo raw fuel ctx mods (p :: rest) acc =
   let
-    pairs = depPairsOfPkgAt memo raw fuel ctx mods p
+    known = closureKnownNames mods
+    baseTbl = ifaceIndexOfUnits (map secondOf acc)
+    pairs = depPairsOfPkgAt memo raw fuel ctx mods known baseTbl p
   in case pairs of
       Nothing => Nothing
       Just ps => goPkgsAt memo raw fuel ctx mods rest (append acc ps)
@@ -874,14 +898,41 @@ rootExportsOf _ [] = Nothing
 rootExportsOf p (r :: rest) = if rootName r == p then r.rootExports else rootExportsOf p rest
 
 -- | 依赖精化单元按固定路径探测并排序；导出面不全 ⇒ Nothing。
+-- | 依赖包按依赖优先顺序扫描：接口校验需要先有上游包的接口摘要表。
+orderedDepPkgNames : PackageContext -> List ClosureMod -> List String
+orderedDepPkgNames ctx mods =
+  let
+    present = distinctPkgs (depModsOf ctx mods)
+    presentSet = NameSet.fromFoldable present
+    declared = filter (\p => NameSet.member p presentSet) (map packageName (depPackageList ctx))
+    declaredSet = NameSet.fromFoldable declared
+    extra = filter (\p => not (NameSet.member p declaredSet)) present
+  in append declared extra
+
 depIfacePairsEffAt : {s : Region} -> STRef s UnitMemo -> List ClosureMod -> Int -> PackageContext -> List ClosureMod ->{fs, clock, env, EffProcess.process, st s} (Maybe (List (ClosureMod, ElabUnit)))
 depIfacePairsEffAt memo raw fuel ctx mods =
-  goPkgsAt memo raw fuel ctx mods (distinctPkgs (depModsOf ctx mods)) []
+  goPkgsAt memo raw fuel ctx mods (orderedDepPkgNames ctx mods) []
 
--- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的形式（与运行时位置表的路径
--- 前缀规则一致）。接口会被别的包读走，存原始路径会让位置表的归一失败。
+-- | 路径所属模块根的包目录：跨包读取接口时按**所属包**归一位置路径，不能按当前上下文
+-- 目录（否则同一依赖模块在自身检查与消费方检查里会得到两套位置字符串）。
+rootPkgDirForPath : List Root -> String -> Maybe String
+rootPkgDirForPath [] _ = Nothing
+rootPkgDirForPath (r :: rest) path =
+  let
+    dir = rootDir r
+  in if path == dir || startsWith "${dir}/" path then Just (rootPkgDir r) else rootPkgDirForPath rest path
+
+-- 写接口时把 `euDefLocs` 的文件路径归一成与 CWD 无关的包相对形式（与运行时位置表的
+-- 路径前缀规则一致）。接口会被别的包读走，存原始路径会让位置表的归一失败。
 export ifaceLocNorm : PackageContext -> String -> String
-ifaceLocNorm ctx = locationPathUnder (map rootDir (contextScanRoots ctx)) (contextDir ctx)
+ifaceLocNorm ctx path =
+  let
+    roots = contextScanRoots ctx
+    pkgDir =
+      case rootPkgDirForPath roots path of
+        Just dir => dir
+        Nothing => contextDir ctx
+  in locationPathUnder (map rootDir roots) pkgDir path
 
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 --
@@ -978,14 +1029,13 @@ summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target =
             r = dtCheckTargetParts ctx target
           in ([], r)
       Just ifaces =>
-          -- `ownCleanInfo` 只需要包上下文；此前这里传 `depElabUnitKeyTable ctx`，那个函数内部
-          -- 会跑一整遍 `ifaceModsEff`（整闭包源扫描 + 地址表），一次 check 要跑 6 次以上——纯死计算。
+          -- 依赖接口已经校验并解码过：直接用它们的语义接口摘要表校验同包干净模块。
           --
           -- 干净模块要按 target 的可见根过滤：摘要闭包按 `contextScanRoots` 扫描（含本包
           -- app 根），但 `TargetModules`（--lib）的 loader 根只有 `contextAllRoots`；预置
           -- app 模块的 state 会让 loader 按名字回源并报 `LD_ModuleNotFound`。
         let
-          clean = ownCleanModulesWithScopedMemo memo ctx mods target
+          clean = ownCleanModulesWithScopedMemo memo ctx mods target ifaces
         in case clean of
             Just clean2 =>
               let
@@ -1014,34 +1064,62 @@ fullCheckTarget memo raw ctx target =
 elabFullRequested : () ->{env} Bool
 elabFullRequested = envVarEnabled EVElabFull
 
--- 模块 → 输入摘要（依赖哈希表与状态重建用）：闭包扫描已经算好。
-export modHashPair : ClosureMod -> (String, String)
-modHashPair m = (m.cmName, m.cmAddr)
-
 joinLines : List String -> String
 joinLines [] = ""
 joinLines (x :: rest) = if rest == ([] : List String) then x else "${x}\n${joinLines rest}"
 
--- 依赖模块的「名字 → 输入摘要」表：写本包接口时给 `euDepHashes` 用。
--- 对象库下依赖的标识就是它的状态输入摘要（与 `elabUnitKeyOf` 的口径一致）。
+-- 依赖模块的「名字 → 语义接口摘要」表：写本包接口 / 工具冷会话给 `euDepHashes` 用。
+-- 槽地址只定位产物；依赖边用 `euIfaceHash`，由 `IfaceDeps` 在读侧校验。
 export depElabUnitKeyTable : PackageContext ->{fs, clock, env, EffProcess.process} (List (String, String))
 depElabUnitKeyTable ctx =
-  let
-    mods = ifaceModsEff ctx
-  in map modHashPair $ depModsOf ctx mods
+  withSTRef disabledUnitMemo (\memo =>
+    let
+      mods = ifaceModsEff ctx
+      depIfaces = readDepIfacesPartialMemoEff memo ctx mods
+    in map (\u => (euNameOf u, euIfaceHashOf u)) depIfaces
+  )
 
--- 包环境指纹（`peEnv`）：本包 manifest 内容 + 依赖**接口身份** + 编译器标签。
--- **不含目录**：目录字符串依赖入口写法（相对/绝对/`.` 分量），把它算进环境会让同一个包
--- 「自己 check」与「被别的包当依赖」得到两套 env、进而两套输入摘要（实测跨包永不命中）。
--- 依赖接口身份来自 `depIdentitiesEff`：注释 / 诊断配置 / opaque 体变化不脏
--- 依赖方；接口或声明面变化会换 env。
+readDepIfacePairsMemoEff : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, st s} (List (String, String))
+readDepIfacePairsMemoEff memo ctx [] = []
+readDepIfacePairsMemoEff memo ctx (m :: rest) =
+  let
+    st = readElabUnitMemoEff memo ctx m
+    more = readDepIfacePairsMemoEff memo ctx rest
+  in case st of
+      Nothing => more
+      Just u => (euNameOf u, euIfaceHashOf u) :: more
+
+finalizeUnitsForMods : NameSet.NameSet -> NameIndex.NameIndex String -> List ClosureMod -> List ElabUnit -> List ElabUnit
+finalizeUnitsForMods known tbl mods units =
+  let
+    graph = moduleGraphOf mods
+  in map
+      (\u =>
+        case lookupModuleGraph (euNameOf u) graph of
+          Nothing => u
+          Just m => finalizeUnitDeps known tbl m u
+      )
+      units
+
+-- 包环境指纹（`peEnv`）：本包 manifest 语义投影 + 依赖包 manifest 语义投影 +
+-- 编译器标签 + release/debug。**不含目录**，也不含依赖源文件闭包：依赖源码 / 注释变化
+-- 由各模块自身的槽地址与接口摘要校验决定，不再把整包拖进环境指纹。
+depPackageSemanticIdentitiesEff : PackageContext ->{fs, env, EffProcess.process} (List (String, String))
+depPackageSemanticIdentitiesEff ctx =
+  let
+    pairs =
+      map
+        (\pkg => (packageName pkg, "manifest:${textHash (manifestSemanticTextOf pkg.packageManifest)}"))
+        (depPackageList ctx)
+  in List.sortBy (\a, b => firstOf a <= firstOf b) pairs
+
 packageEnvHash : PackageContext ->{fs, env, EffProcess.process} Int
 packageEnvHash ctx =
   let
       -- 纯显示配置（[diagnostics]）与取包位置（[registry]）不进语义身份。
       own = textHash (manifestSemanticText ctx.contextPackage)
     in let
-      deps = depIdentitiesEff ctx
+      deps = depPackageSemanticIdentitiesEff ctx
       tag = compilerTagEff ()
       releaseTag = if contextRelease ctx then "release" else "debug"
     in (textHash "${own}|${tag}|${releaseTag}|${joinLines (map pairText deps)}")
@@ -1049,56 +1127,60 @@ packageEnvHash ctx =
 -- ---------------------------------------------------------------
 -- 包内逐模块增量的脏/净判定
 --
--- 两级判据：
---   1. **输入摘要**：`elabUnitKeyOf` 把模块源摘要、`pkgEnv` 与每个直接 import 的源摘要
---      编进地址，「按地址读到接口」⇒ 自身的源与直接依赖的源都没变；
---   2. **重导出链传播**：地址只编直接依赖的**源**摘要，依赖的依赖改了（依赖的导出面
---      随之变化）不会改依赖方地址。对 `export import` 的模块，这会读到陈旧接口
---      （被重导出模块的新导出看不见）——所以按导出条目的**定义处模块**把脏性沿重导出链
---      传播（A→B→Z 逐轮）。普通 import 只影响已缓存的实现体（与旧路径一致地复用），
---      不参与判脏，避免把「叶子模块改动 ⇒ 全体传递依赖重精化」的代价带回来。
+-- 槽地址只编本模块自身输入（源摘要 / 包环境 / 编译器身份），读到产物后还要校验
+-- 载荷 `euDepHashes` 与当前直接依赖接口摘要表一致；依赖链用定点接受（上游先接受，
+-- 下游才能引用它的 `euIfaceHash`）。重导出模块同样按 import 边校验，不再另设脏性传播。
 -- ---------------------------------------------------------------
--- 与 `ownCleanInfo` 同一次读取，同时回报「已有整包接口是否可完整读回」（按模块跳过
--- 的前提）：check/build 的写前校验已经解码过整包接口，写回时复用
--- 这次结果，不必把同样的 65 个模块文件读 + decode 第二遍。
-readOneElabUnit : PackageContext -> ClosureMod ->{fs, env, EffProcess.process} (ClosureMod, Maybe ElabUnit)
-readOneElabUnit ctx m =
-  let
-    ok = elabUnitHeaderMatchesEff ctx m
-  in if ok then
-      let
-        st = readElabUnitOfModEff ctx m
-      in (m, st)
-    else
-      (m, Nothing)
-
 export ownCleanInfo : PackageContext ->{fs, clock, env, EffProcess.process} (Maybe (List ElabUnit))
 ownCleanInfo ctx =
   let
     mods = ifaceModsEff ctx
   in ownCleanInfoWith ctx mods
 
+-- | 读取并按依赖接口摘要校验依赖包接口（不触发构建；缺失的包模块无法通过校验）。
+readDepIfacesPartialMemoEff : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, st s} (List ElabUnit)
+readDepIfacesPartialMemoEff memo ctx mods =
+  let
+    known = closureKnownNames mods
+  in readDepIfacesPkgs memo ctx mods known (orderedDepPkgNames ctx mods) NameIndex.empty []
+
+readDepIfacesPkgs : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> NameSet.NameSet -> List String -> NameIndex.NameIndex String -> List (ClosureMod, ElabUnit) ->{fs, env, st s} (List ElabUnit)
+readDepIfacesPkgs _ _ _ _ [] _ acc = map secondOf acc
+readDepIfacesPkgs memo ctx mods known (p :: rest) tbl acc =
+  let
+    usable = probeableDepMods ctx p mods
+    pairs = probePairs memo ctx usable
+    accepted = acceptCheckedPairs known tbl pairs
+  in readDepIfacesPkgs memo ctx mods known rest (extendIfaceIndex (map secondOf accepted) tbl) (append acc accepted)
+
+ownCleanPairs : List (ClosureMod, Maybe ElabUnit) -> List (ClosureMod, ElabUnit)
+ownCleanPairs [] = []
+ownCleanPairs ((m, found) :: rest) =
+  case found of
+    Nothing => ownCleanPairs rest
+    Just u => (m, u) :: ownCleanPairs rest
+
 -- | 干净模块判定：闭包由调用方传入（摘要路径已经算过一次，别再扫一遍）。
+-- 依赖接口表由调用方提供；候选只有依赖边与当前接口摘要表一致时才复用。
+ownCleanInfoWithDepIfaces : PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env, EffProcess.process} (Maybe (List ElabUnit))
+ownCleanInfoWithDepIfaces ctx mods depIfaces =
+  withSTRef disabledUnitMemo (\memo =>
+    let
+      known = closureKnownNames mods
+      baseTbl = ifaceIndexOfUnits depIfaces
+      reads = mapEff (readOneElabUnitMemo memo ctx) (selfModsOf ctx mods)
+      accepted = acceptCheckedPairs known baseTbl (ownCleanPairs reads)
+      clean = map secondOf accepted
+    in if length clean == 0 then Nothing else Just clean
+  )
+
 ownCleanInfoWith : PackageContext -> List ClosureMod ->{fs, env, EffProcess.process} (Maybe (List ElabUnit))
 ownCleanInfoWith ctx mods =
-  let
-    reads = mapEff (readOneElabUnit ctx) (selfModsOf ctx mods)
-  in let
-      ownNames = map modNameOf (selfModsOf ctx mods)
-      cands = readElabUnits reads
-      -- 接口读不到的模块先算脏（源/依赖变了，或还没写过接口）。
-      candNames = NameSet.fromFoldable (map euNameOf cands)
-      missing = filter (\n => not (NameSet.member n candNames)) ownNames
-      clean = collectClean missing cands
-    in (if length clean == 0 then Nothing else Just clean)
-
--- 候选（同包、接口可读）模块的接口列表。
-readElabUnits : List (ClosureMod, Maybe ElabUnit) -> List ElabUnit
-readElabUnits [] = []
-readElabUnits (p :: rest) =
-  case secondOf p of
-    Nothing => readElabUnits rest
-    Just mi => mi :: readElabUnits rest
+  withSTRef disabledUnitMemo (\memo =>
+    let
+      depIfaces = readDepIfacesPartialMemoEff memo ctx mods
+    in ownCleanInfoWithDepIfaces ctx mods depIfaces
+  )
 
 -- | 带会话 memo 的单模块干净判定读取。
 readOneElabUnitMemo : {s : Region} -> STRef s UnitMemo -> PackageContext -> ClosureMod ->{fs, env, EffProcess.process, st s} (ClosureMod, Maybe ElabUnit)
@@ -1112,51 +1194,16 @@ readOneElabUnitMemo memo ctx m =
     else
       (m, Nothing)
 
--- | 带会话 memo 的干净模块判定。
-ownCleanInfoWithMemo : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod ->{fs, env, EffProcess.process, st s} (Maybe (List ElabUnit))
-ownCleanInfoWithMemo memo ctx mods =
+-- | 带会话 memo 的干净模块判定（依赖接口表由调用方传入）。
+ownCleanInfoWithDepIfacesMemo : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{fs, env, EffProcess.process, st s} (Maybe (List ElabUnit))
+ownCleanInfoWithDepIfacesMemo memo ctx mods depIfaces =
   let
+    known = closureKnownNames mods
+    baseTbl = ifaceIndexOfUnits depIfaces
     reads = mapEff (readOneElabUnitMemo memo ctx) (selfModsOf ctx mods)
-  in let
-      ownNames = map modNameOf (selfModsOf ctx mods)
-      cands = readElabUnits reads
-      candNames = NameSet.fromFoldable (map euNameOf cands)
-      missing = filter (\n => not (NameSet.member n candNames)) ownNames
-      clean = collectClean missing cands
-    in (if length clean == 0 then Nothing else Just clean)
-
--- 候选接口是否重导出了某个脏模块：导出条目的定义处名以 `<mod>.` 开头。
--- `export import` 只拷贝条目，所以链式重导出（A→B→Z）的条目目标仍指向最初的定模块，
--- 用「定义处模块」做脏性传播能一次覆盖直接与间接重导出。
-exportsFromDirty : NameSet.NameSet -> ElabUnit -> Bool
-exportsFromDirty dirty mi = anyExportFrom dirty (euExportsOf mi)
-
-anyExportFrom : NameSet.NameSet -> List ExportEntry -> Bool
-anyExportFrom dirty [] = False
-anyExportFrom dirty (e :: rest) =
-  if fromDirty dirty e.target then True else anyExportFrom dirty rest
-
-fromDirty : NameSet.NameSet -> String -> Bool
-fromDirty dirty target =
-  NameSet.foldl (\acc, d => acc || startsWith "${d}." target) False dirty
-
--- 脏性固定点：接口读不到的同包模块先算脏；重导出了脏模块的也脏（链式重导出逐轮传播）。
--- 只传播「重导出」边：普通 import 只影响已缓存的实现体（与旧路径一致地复用），
--- 这样叶子模块改动不会把全体传递依赖都拖进重精化。
-dirtyFix : Int -> NameSet.NameSet -> List ElabUnit -> NameSet.NameSet
-dirtyFix fuel dirty cands =
-  if fuel <= 0 then
-    dirty
-  else
-    let
-      added = map euNameOf (filter (\mi => not (NameSet.member (euNameOf mi) dirty) && exportsFromDirty dirty mi) cands)
-    in if length added == 0 then dirty else dirtyFix (fuel - 1) (List.foldl (\acc, n => NameSet.insert n acc) dirty added) cands
-
-collectClean : List String -> List ElabUnit -> List ElabUnit
-collectClean dirty0 cands =
-  let
-    dirty = dirtyFix (length cands + 1) (NameSet.fromFoldable dirty0) cands
-  in filter (\mi => not (NameSet.member (euNameOf mi) dirty)) cands
+    accepted = acceptCheckedPairs known baseTbl (ownCleanPairs reads)
+    clean = map secondOf accepted
+  in if length clean == 0 then Nothing else Just clean
 
 -- `filter` 谓词（lambda 参数无类型标注时不能读字段）：模块名是否在名单里。
 modNameIn : NameSet.NameSet -> ClosureMod -> Bool
@@ -1183,9 +1230,9 @@ underTargetRoots roots m = pathUnderRoots roots m.cmPath
 
 -- | 摘要闭包按 `contextScanRoots` 收集，但 `TargetModules` 的可见根不含本包 app：
 -- 干净模块表必须先投影到 target 的根，再交给增量装载。
-ownCleanModulesWithScopedMemo : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> CheckTarget ->{fs, env, EffProcess.process, st s} (Maybe (List ElabUnit))
-ownCleanModulesWithScopedMemo memo ctx mods target =
-  ownCleanInfoWithMemo memo ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
+ownCleanModulesWithScopedMemo : {s : Region} -> STRef s UnitMemo -> PackageContext -> List ClosureMod -> CheckTarget -> List ElabUnit ->{fs, env, EffProcess.process, st s} (Maybe (List ElabUnit))
+ownCleanModulesWithScopedMemo memo ctx mods target depIfaces =
+  ownCleanInfoWithDepIfacesMemo memo ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods) depIfaces
 
 -- 载荷自证开关已移除：热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门。
 export payloadSelfOk : ElabUnit ->{env} Bool
@@ -1270,8 +1317,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
       _ = ensurePkgStateDirAction (contextDir ctx)
     in let
         _ = log! "info" "iface-shadow-start"
-        -- 闭包只算一次：让 `depElabUnitKeyTable` 自己再跑一遍 `ifaceModsEff`（那是「读全部源文件
-        -- + 算地址 + 取 header」的全量扫描）等于把最贵的一步做两遍。
+        -- 闭包只算一次：写侧复用本次检查已经扫描/过滤过的模块集合。
       in let
         t0 = now ()
         mods =
@@ -1279,21 +1325,22 @@ writeIfaceShadowGo memo ctx target checked pre clean =
             Just known => known
             Nothing => ifaceModsEff ctx
         t1 = now ()
-        sources = ownSourceInfos ctx mods
-        t2 = now ()
-      in let
-          depTbl = map modHashPair (depModsOf ctx mods)
-          own = selfModsOf ctx mods
-          cleanNames = NameSet.fromFoldable (map euNameOf clean)
-          -- 完整性判据 = 本次检查目标覆盖的本包模块。
-          required = requiredOwnOf ctx target (map moduleNameOf checked.checkedModules) own
-        in if allNamesIn (map modNameOf required) (map euNameOf clean) then
-            let
-              _ = log! "info" "iface-write=0/${length own} closure=${length own} skip=all-clean"
-              requiredSet = NameSet.fromFoldable (map modNameOf required)
-              kept = filter (\mi => NameSet.member (euNameOf mi) requiredSet) clean
-            in (OkC kept)
-          else case obsCheck "vuna.iface.package" (\_ => elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) checked.checkedSplitMeta) of
+        own = selfModsOf ctx mods
+        cleanNames = NameSet.fromFoldable (map euNameOf clean)
+        -- 完整性判据 = 本次检查目标覆盖的本包模块。
+        required = requiredOwnOf ctx target (map moduleNameOf checked.checkedModules) own
+      in if allNamesIn (map modNameOf required) (map euNameOf clean) then
+          let
+            _ = log! "info" "iface-write=0/${length own} closure=${length own} skip=all-clean"
+            requiredSet = NameSet.fromFoldable (map modNameOf required)
+            kept = filter (\mi => NameSet.member (euNameOf mi) requiredSet) clean
+          in (OkC kept)
+        else
+          let
+            sources = ownSourceInfos ctx mods
+            t2 = now ()
+            depTbl = readDepIfacePairsMemoEff memo ctx (depModsOf ctx mods)
+          in case obsCheck "vuna.iface.package" (\_ => elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) checked.checkedSplitMeta) of
             ErrC e =>
               let
                   _ = log! "debug" "iface-reject=compute iface-skip ${diagText e}"
@@ -1303,8 +1350,13 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                 t3 = now ()
               in let
                   unwritten = missingNamesOf required (map euNameOf modules)
-                  -- 只写脏模块（干净模块的接口已在它的地址上）。
+                  -- 只写脏模块（干净模块的接口已在它的槽位上）。
                   toWrite = filter (\mi => not (NameSet.member (euNameOf mi) cleanNames)) modules
+                  -- 最终接口表：依赖接口摘要 + 本次整包结果；写前用它定型每个模块的
+                  -- `euDepHashes`，保证下次读侧校验与写入的是同一份依赖契约。
+                  finalTbl = extendIfaceIndex modules (NameIndex.fromFoldable depTbl)
+                  known = closureKnownNames mods
+                  finalized = finalizeUnitsForMods known finalTbl own toWrite
                   partialOk = contextIsTest ctx
                   -- **只写完整的导出面**：一次 check 若没覆盖包的某个导出模块（典型：入口没
                   -- import 它，且它不是入口闭包的一部分），就不写接口 —— 否则同一个地址会先后
@@ -1315,10 +1367,10 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                   -- 判据只看导出面：lib 根下**未导出**的模块（只服务本包内部）不参与判据，
                   -- 因此「入口闭包 == 导出面」的包第一遍就写全，不会每轮补跑第二遍。
                   --
-                  -- 测试上下文是例外：它多一个 `<pkg>/tests` 模块根、没有独立的整包导出面
-                  -- 检查来补写；如果也要求一次覆盖全部导出面，test 接口永远写不出去，每个
-                  -- 入口都会退化成完整闭包精化。测试上下文有独立的 `pkgEnv` / 地址命名空间，
-                  -- 与库上下文不会写同一个地址，因此允许按入口闭包部分写入。
+                  -- 测试上下文是例外：它多一个 `<pkg>/tests` 模块根（模块名带 `Tests.` 前缀，
+                  -- 测试依赖也进语义包环境）、没有独立的整包导出面检查来补写；如果也要求一次
+                  -- 覆盖全部导出面，test 接口永远写不出去，每个入口都会退化成完整闭包精化。
+                  -- 因此测试上下文允许按入口闭包部分写入。
                 in if length unwritten > 0 && not partialOk then
                     let
                         _ = log! "debug" "iface-skip partial closure=${length own} required=${length required} covered=${length modules} missing=${join "," unwritten}"
@@ -1330,7 +1382,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                       -- 阶段拆分靠文本行，结构化只报「写发生了」。
                     let
                       _ = obsMarkEff "vuna.iface.write"
-                      n = writeElabUnitsMemoEff memo ctx own toWrite
+                      n = writeElabUnitsMemoEff memo ctx own finalized
                       t4 = now ()
                     in let
                         _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"

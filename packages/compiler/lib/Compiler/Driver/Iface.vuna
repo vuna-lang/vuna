@@ -27,6 +27,7 @@
 
 import Base
 import Compiler.Frontend.Canonical.Ast
+import Compiler.Common.DepHash
 import Compiler.Common.Encoding
 import Compiler.Core.Canonical
 import Compiler.Elab.Canonical
@@ -288,6 +289,26 @@ setDefLocs locs mi =
     locs
     mi.euDocs
 
+-- | 换直接依赖接口摘要表（写侧按最终接口表定型 `euDepHashes`）。
+export setDepHashes : List (String, String) -> ElabUnit -> ElabUnit
+setDepHashes deps mi =
+  ElabUnit
+    mi.euName
+    mi.euPackage
+    mi.euSource
+    mi.euIfaceHash
+    deps
+    mi.euImports
+    mi.euImplicitImports
+    mi.euExports
+    mi.euFixities
+    mi.euMacros
+    mi.euPrepared
+    mi.euCached
+    mi.euAllocSummary
+    mi.euDefLocs
+    mi.euDocs
+
 hasLocName : NameSet.NameSet -> (String, String, Int) -> Bool
 hasLocName names (name, _, _) = NameSet.member name names
 
@@ -341,10 +362,6 @@ digestParts ps = shaText $ strConcatMany $ flatParts ps
 flatParts : List String -> List String
 flatParts [] = []
 flatParts (p :: rest) = append (partOf p) (flatParts rest)
-
--- | 依赖接口不可得时的哨兵（永不失配任何真实哈希）。
-export depMissingHash : String
-depMissingHash = "missing"
 
 -- 哈希前按**语义键文本**规范化顺序（不再用哈希值当排序键）：同一集合在「全量 / 增量」
 -- 两条路径上的列表顺序可能不同（globals 由「干净模块产物 + 本次精化产物」拼接），

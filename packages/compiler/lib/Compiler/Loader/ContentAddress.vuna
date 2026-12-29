@@ -2,7 +2,7 @@
 -- Compiler.Loader.ContentAddress：**唯一摘要规则**的实现。
 --
 -- 落盘路径不直接用摘要：精化单元按**包身份 + 模块名**落在固定路径，输入摘要写进
--- `Store` 帧头 codec（`elab-unit <版本>@<输入摘要>`）；读侧比对帧头 tag / codec 判断
+-- `Store` 帧头 codec（`elab-unit <版本>@<槽地址>`）；读侧比对帧头 tag / codec 判断
 -- 命中，不匹配按 miss 处理。帧头里的内容地址与读侧校验见 `Compiler.Common.Store`。
 --
 -- 本模块提供通用构造器 `addrOf` / `hashHex` 与模块依赖图（header）。各调用方在自己的

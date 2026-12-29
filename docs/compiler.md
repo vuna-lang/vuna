@@ -306,11 +306,17 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 产物校验在 `scripts/release/bootstrap.sh`。默认 devShell 提供上一版钉住的 `stage0-vuna` 与
 工具链；当前源码的 `vuna` 由 `scripts/dev/dev-loop.sh` / `nix build .#src-vuna` 按需构建。
 
-编译器按源文件内容与包环境做增量检查与代码生成；精化产物（`ElabUnit`）默认保存在
-包目录 `.vuna/`，`VUNA_PKG_STATE` 非空时整体重定向，只读包目录回退到用户缓存根；
-落盘布局为 `<状态>/prelude/artifacts/checked-module/<pkgKey>/<模块路径>/<输入摘要>.elab`
-（按输入摘要分槽，不同变体不互相覆盖）。`build` 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装
+编译器按源文件内容与包环境做增量检查与代码生成；精化产物（`CheckedModule` / 持久化
+`ElabUnit`）默认保存在包目录 `.vuna/`，`VUNA_PKG_STATE` 非空时整体重定向，只读包目录
+回退到用户缓存根；落盘布局为
+`<状态>/prelude/artifacts/checked-module/<pkgKey>/<模块路径>/<槽地址>.elab`。槽地址只由
+格式版本、包身份、模块名、自身源摘要与包环境（manifest 语义投影 + 依赖 manifest 语义投影 +
+编译器源码身份 + release/debug）决定；直接依赖不再进路径或包环境，而是把上游
+`euIfaceHash` 写进载荷 `euDepHashes`，读侧按当前接口摘要表逐条校验、上游先接受下游再引用
+（定点）。因此依赖模块的注释 / 位置变化不改接口摘要、不失效依赖方；依赖接口变化时按 miss
+重算并覆盖槽位。`build` 与 `elab` 共用同一份精化 / 接口产物。`Prelude` 模块由随安装
 分发的 prelude 包源码在运行时加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有
-DT 一条路径。`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
+DT 一条路径。位置路径按路径所属包的包目录归一（跨包读取同一模块得到同一相对路径）。
+`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
 入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
 wrapper 构建时的其它测试模块）一起解码进内存。

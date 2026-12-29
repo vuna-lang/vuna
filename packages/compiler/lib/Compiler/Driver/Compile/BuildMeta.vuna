@@ -129,15 +129,12 @@ buildIdForEff ctx =
       compilerTagEff ()
 
 -- ---------------------------------------------------------------
--- 依赖身份：源闭包 + manifest（没有独立的身份对象）
+-- 依赖身份：源闭包 + manifest（编译器闭包身份 / build-id 用）
 -- ---------------------------------------------------------------
--- 依赖模块的接口地址已经把「本包源摘要 + 包环境 + 每个直接 import 的源摘要」编进去；
--- 包环境里的依赖段用依赖根的**源闭包摘要 + manifest 身份摘要**（依赖路径已归一，
--- 见 `manifestIdentityText`），不再读一份预先写入的 `ifaceHash` 快照。地址只由源码与
--- manifest 决定，任何消费者都能现场算。
---
--- 取舍：依赖源码里的注释变化也会换依赖方地址（多一次未命中）；这换来不再维护一套身份/
--- 覆盖记录：精化单元按固定路径落 `<pkg>/.vuna`（域名 `elab-unit`），对象库只留取包对象。
+-- 这里保留依赖根的**源闭包摘要 + manifest 身份摘要**（依赖路径已归一，见
+-- `manifestIdentityText`），供 `buildIdForEff` 计算编译器源码闭包身份。
+-- CheckedModule 的包环境只用 manifest 语义投影（见 `Compile.packageEnvHash`）；
+-- 模块依赖边用上游 `euIfaceHash` 校验（见 `Compile.IfaceDeps`），不依赖本函数的源闭包。
 manifestIdentityOf : Root -> Int ->{fs} (String, String)
 manifestIdentityOf root h =
   let

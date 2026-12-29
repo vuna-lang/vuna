@@ -1,0 +1,41 @@
+-- | 模块直接依赖摘要的纯契约：接口摘要表查找、闭包外占位与 `euDepHashes` 校验。
+--
+-- 不依赖 `ElabUnit` / `ClosureMod` 等上层表示，供 `IfaceDeps` 校验与轻量单测共用。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+
+-- | 写接口时依赖摘要不可得的哨兵（永不失配任何真实摘要）。
+export depMissingHash : String
+depMissingHash = "missing"
+
+-- | 闭包外名字的稳定占位（与旧地址口径一致，不阻塞外部名字）。
+export externalDepHash : String -> String
+externalDepHash name = "ext:${name}"
+
+-- | 某 import 名字在当前接口表里的期望值：闭包内缺失是 `missing`（需要重算），
+-- 闭包外保留 `ext:<name>`。
+export depHashOf : NameSet.NameSet -> NameIndex.NameIndex String -> String -> String
+depHashOf known tbl name =
+  case NameIndex.lookup name tbl of
+    Just h => h
+    Nothing =>
+      if NameSet.member name known then depMissingHash else externalDepHash name
+
+-- | 载荷里的依赖边是否与当前接口表一致：`missing` 永远不可复用；闭包内名字必须
+-- 有当前摘要；闭包外名字只接受 `ext:<name>`。
+export depHashesOk : NameSet.NameSet -> NameIndex.NameIndex String -> List (String, String) -> Bool
+depHashesOk known tbl [] = True
+depHashesOk known tbl ((name, h) :: rest) =
+  if h == depMissingHash then
+    False
+  else
+    case NameIndex.lookup name tbl of
+      Just h2 => h == h2 && depHashesOk known tbl rest
+      Nothing =>
+        if NameSet.member name known then
+          False
+        else
+          h == externalDepHash name && depHashesOk known tbl rest

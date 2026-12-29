@@ -1,0 +1,28 @@
+import Base
+import Base.Data.List
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.DepHash as DepHash
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+known : NameSet.NameSet
+known = NameSet.insert "Dep.A" (NameSet.insert "Dep.B" NameSet.empty)
+
+tbl : NameIndex.NameIndex String
+tbl = NameIndex.insert "Dep.A" "iface-a" NameIndex.empty
+
+-- | @name checked-module-dependency-contract
+export case_checked_dependency_contract : () ->{TEnv.testenv} Unit
+case_checked_dependency_contract () =
+  let
+    _ = checkCase "match" (DepHash.depHashesOk known tbl [("Dep.A", "iface-a")]) "matching interface hash"
+    _ = checkCase "stale-hash" (not (DepHash.depHashesOk known tbl [("Dep.A", "iface-old")])) "changed interface hash must miss"
+    _ = checkCase "known-missing" (not (DepHash.depHashesOk known tbl [("Dep.B", "iface-b")])) "closure module with missing interface must miss"
+    _ = checkCase "missing-sentinel" (not (DepHash.depHashesOk known tbl [("Dep.A", DepHash.depMissingHash)])) "missing sentinel must miss"
+    _ = checkCase "external-ok" (DepHash.depHashesOk known tbl [("Ext.X", "ext:Ext.X")]) "external sentinel stays stable"
+    _ = checkCase "external-bad" (not (DepHash.depHashesOk known tbl [("Ext.X", "ext:Ext.Y")])) "external sentinel name must match"
+  in checkCase "dep-hash-lookup" (DepHash.depHashOf known tbl "Dep.B" == DepHash.depMissingHash && DepHash.depHashOf known tbl "Ext.Y" == "ext:Ext.Y") "dependency hash lookup partitions closure/external"
