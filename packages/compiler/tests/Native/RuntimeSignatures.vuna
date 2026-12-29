@@ -65,7 +65,14 @@ migratedRtFns =
     Builder.RtLeInt,
     Builder.RtGtInt,
     Builder.RtGeInt,
-    Builder.RtNatToInt
+    Builder.RtNatToInt,
+    Builder.RtDiv,
+    Builder.RtNatAdd,
+    Builder.RtNatSub,
+    Builder.RtNatMul,
+    Builder.RtNatDiv,
+    Builder.RtNatFromInt,
+    Builder.RtNatSucc
   ]
 
 rtFnAligned : Builder.RtFn -> Bool
@@ -142,4 +149,8 @@ case_native_runtime_signatures () =
     _ = checkCase "call-result" (Builder.regKindOf Model.Rax calledEnv == Builder.KInt && Builder.regKindOf Model.Rbx calledEnv == Builder.KInt) "signed call writes result and preserves callee-saved"
     _ = checkCase "call-seq" (renderWith signedCallSeq == renderWith signedCallWant) "callSigned emits ICall with the signature symbol and result remains readable"
     _ = checkCase "typed-state" (length (Builder.erase signedCallState) == 1) "callSigned plan type locks the post-call Env"
+    _ = checkCase "trap-runtime" (runtimeVerifyOk (Model.codeSymText (Builder.rtFnSym Builder.RtTrapDivZero))) "trap_divzero runtime function passes Verify"
+    _ = checkCase "trap-noreturn" (checkIsTrue (Builder.rtFnNoreturn Builder.RtTrapDivZero)) "trap_divzero signature is marked noreturn"
+    _ = checkCase "trap-signed-reject" (not (checkIsTrue (Builder.callSignedGuard Builder.RtTrapDivZero callEnv))) "callSigned rejects noreturn runtime function"
+    _ = checkCase "trap-guard-ok" (checkIsTrue (Builder.callNoReturnGuard Builder.RtTrapDivZero callEnv)) "callNoReturn guard accepts noreturn trap call"
   in MkUnit

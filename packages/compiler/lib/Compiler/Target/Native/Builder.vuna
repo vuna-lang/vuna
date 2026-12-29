@@ -12,8 +12,9 @@
 -- 状态事实与现有 `Model` / `Abi` 同源：call 的默认 clobber 集合直接取
 -- `Model.nativeCallerSavedRegs`；寄存器 / 槽值种类、flags 有效位、栈对齐与深度
 -- 由本模块的索引状态 `Env` 显式携带。运行时调用签名表用闭合 `RtFn` 枚举 +
--- `CallSig`（参数值种类、返回值种类、clobber、mayAlloc / maySlow），`callSigned`
--- 在构造期要求签名已登记、栈 16 对齐且参数寄存器种类匹配；`call` 保留显式
+-- `CallSig`（参数值种类、返回值种类、clobber、mayAlloc / maySlow、noreturn），`callSigned`
+-- 在构造期要求签名已登记、非 noreturn、栈 16 对齐且参数寄存器种类匹配；
+-- `callNoReturnJoin` / `retJoin` 建模不返回后的冷路径与汇合标签；`call` 保留显式
 -- `CalleeMeta` 入口给外部目标 / 未迁移路径。状态索引用可结构归约的小数据类型与
 -- `Nat` 编码（不用 `Int` / `String`），谓词返回闭合 `Check` 并由 `So CheckTrue`
 -- 提供唯一证明 `isOk`（`CheckFalse` 无构造子，非法组合构造不出证明）。
@@ -68,6 +69,14 @@ andCheck CheckFalse _ = CheckFalse
 export orCheck : Check -> Check -> Check
 orCheck CheckTrue _ = CheckTrue
 orCheck CheckFalse b = b
+
+export notCheck : Check -> Check
+notCheck CheckTrue = CheckFalse
+notCheck CheckFalse = CheckTrue
+
+flagCheck : Bool -> Check
+flagCheck True = CheckTrue
+flagCheck False = CheckFalse
 
 -- ---------------------------------------------------------------
 -- 寄存器 / 槽值种类、flags、栈与调用元数据
@@ -282,7 +291,7 @@ clobberIn (CallClobbersRegs rs) rk = setManyRegs rs KClobbered rk
 -- | 运行时调用签名：参数值种类（按 `Abi.nativeArgRegs` 顺序绑定到 rdi/rsi/...）、
 --   返回值种类、clobber 集合、是否可能分配 / 进入慢路径。签名不推导 GC 根集合。
 export data CallSig : Type where
-  MkCallSig : @{ mayAlloc : Bool, maySlow : Bool, result : Maybe ValKind, clobber : CallClobber, params : List ValKind } -> CallSig
+  MkCallSig : @{ mayAlloc : Bool, maySlow : Bool, noreturn : Bool, result : Maybe ValKind, clobber : CallClobber, params : List ValKind } -> CallSig
 
 -- | 已登记签名的运行时符号（闭合枚举）；`RtUnregistered` 是显式未登记逃逸值，
 --   `callSigned` 的守卫在构造期拒绝它。名字文本只在 `rtFnName` 的单点映射里出现。
@@ -303,6 +312,14 @@ export data RtFn(..) : Type where
   RtGtInt : RtFn
   RtGeInt : RtFn
   RtNatToInt : RtFn
+  RtDiv : RtFn
+  RtNatAdd : RtFn
+  RtNatSub : RtFn
+  RtNatMul : RtFn
+  RtNatDiv : RtFn
+  RtNatFromInt : RtFn
+  RtNatSucc : RtFn
+  RtTrapDivZero : RtFn
   RtUnregistered : Sym.CodeSym -> RtFn
 
 -- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
@@ -323,6 +340,14 @@ rtFnName RtLeInt = "le_int"
 rtFnName RtGtInt = "gt_int"
 rtFnName RtGeInt = "ge_int"
 rtFnName RtNatToInt = "nat_to_int"
+rtFnName RtDiv = "div"
+rtFnName RtNatAdd = "nat_add"
+rtFnName RtNatSub = "nat_sub"
+rtFnName RtNatMul = "nat_mul"
+rtFnName RtNatDiv = "nat_div"
+rtFnName RtNatFromInt = "nat_from_int"
+rtFnName RtNatSucc = "nat_succ"
+rtFnName RtTrapDivZero = "trap_divzero"
 rtFnName (RtUnregistered sym) = Sym.codeSymText sym
 
 -- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
@@ -337,19 +362,23 @@ rtFnRegistered _ = CheckTrue
 
 emptyCallSig : CallSig
 emptyCallSig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, result = Nothing, clobber = CallClobbersCallerSaved, params = [] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Nothing, clobber = CallClobbersCallerSaved, params = [] }
 
 intBinarySig : CallSig
 intBinarySig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
 
 intUnarySig : CallSig
 intUnarySig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KInt, clobber = CallClobbersCallerSaved, params = [KInt] }
 
 intCompareSig : CallSig
 intCompareSig =
-  MkCallSig@{ mayAlloc = False, maySlow = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = False, result = Just KBool, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
+
+trapDivZeroSig : CallSig
+trapDivZeroSig =
+  MkCallSig@{ mayAlloc = False, maySlow = False, noreturn = True, result = Nothing, clobber = CallClobbersCallerSaved, params = [KInt, KInt] }
 
 -- | 运行时符号 -> 调用签名（按 `RtFn` 穷尽匹配；未登记签名显式落到空签名并拒绝）。
 export rtFnSig : RtFn -> CallSig
@@ -369,7 +398,21 @@ rtFnSig RtLeInt = intCompareSig
 rtFnSig RtGtInt = intCompareSig
 rtFnSig RtGeInt = intCompareSig
 rtFnSig RtNatToInt = intUnarySig
+rtFnSig RtDiv = intBinarySig
+rtFnSig RtNatAdd = intBinarySig
+rtFnSig RtNatSub = intBinarySig
+rtFnSig RtNatMul = intBinarySig
+rtFnSig RtNatDiv = intBinarySig
+rtFnSig RtNatFromInt = intUnarySig
+rtFnSig RtNatSucc = intUnarySig
+rtFnSig RtTrapDivZero = trapDivZeroSig
 rtFnSig (RtUnregistered _) = emptyCallSig
+
+export callSigNoreturn : CallSig -> Check
+callSigNoreturn (MkCallSig@{ noreturn = n, .. }) = flagCheck n
+
+export rtFnNoreturn : RtFn -> Check
+rtFnNoreturn fn = callSigNoreturn (rtFnSig fn)
 
 export signatureParams : CallSig -> List ValKind
 signatureParams (MkCallSig@{ params = ps, .. }) = ps
@@ -395,8 +438,21 @@ callSignedGuard fn e =
   andCheck
     (rtFnRegistered fn)
     (andCheck
-      (stackAligned16 (stackOf e))
-      (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e))
+      (notCheck (rtFnNoreturn fn))
+      (andCheck
+        (stackAligned16 (stackOf e))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
+
+-- | noreturn 调用的构造期守卫：签名已登记、标记 noreturn、栈对齐且参数种类匹配。
+export callNoReturnGuard : RtFn -> Env -> Check
+callNoReturnGuard fn e =
+  andCheck
+    (rtFnRegistered fn)
+    (andCheck
+      (rtFnNoreturn fn)
+      (andCheck
+        (stackAligned16 (stackOf e))
+        (paramsMatchGo Abi.nativeArgRegs (signatureParams (rtFnSig fn)) e)))
 
 -- ---------------------------------------------------------------
 -- Env 的读写与状态转移（类型级函数；同样可在值层直接检查）
@@ -627,6 +683,14 @@ aluRegImm p op dst n _ = emitStep (IOp (IBinReg op dst (OpImm n))) p
 export aluRegReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (op : AluOp) -> (dst : Reg) -> (src : Reg) -> So (andCheck (isReadable (regKindOf dst e1)) (isReadable (regKindOf src e1))) -> Plan e0 (setFlagsState (flagAfterAlu op) (setReg dst KInt e1)) a
 aluRegReg p op dst src _ = emitStep (IOp (IBinReg op dst (OpReg src))) p
 
+-- | `cqo`：读 rax（必须可读），把符号扩展到 rdx（写为 `KInt`），不改 flags。
+export cqo : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (isReadable (regKindOf Rax e1)) -> Plan e0 (setReg Rdx KInt e1) a
+cqo p _ = emitStep (IOp ICqo) p
+
+-- | `idiv src`：读 rax / rdx / src（都必须可读），写 rax / rdx 为 `KInt`，flags 失效。
+export idiv : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (src : Reg) -> So (andCheck (isReadable (regKindOf Rax e1)) (andCheck (isReadable (regKindOf Rdx e1)) (isReadable (regKindOf src e1)))) -> Plan e0 (setFlagsState FlagsDead (setReg Rdx KInt (setReg Rax KInt e1))) a
+idiv p src _ = emitStep (IOp (IDiv src)) p
+
 -- | `mov dst, [ptrbase + field]`：基址必须是指针种类；结果写 `KInt`。
 export loadPtrInt : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (dst : Reg) -> (base : PtrBase) -> (field : FieldRef) -> So (isPtrKind (regKindOf (ptrBaseReg base) e1)) -> Plan e0 (setReg dst KInt e1) a
 loadPtrInt p dst base field _ = emitStep (IOp (IMov (OpReg dst) (OpMem (PtrRef base field)))) p
@@ -753,6 +817,23 @@ export labelHereScoped :
   -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
   -> Plan e0 e1 a
 labelHereScoped _ p l = emitStep (IOp (ILabel (labelOfHandle l))) p
+
+-- | noreturn 调用后立即定义汇合标签：调用路径不返回，标签由其它同状态前驱到达，
+--   因此标签后的索引状态保持调用前 `e1`（不施加 call clobber）。
+export callNoReturnJoin :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (fn : RtFn) -> (l : LabelHandle s)
+  -> So (callNoReturnGuard fn e1) -> Plan e0 e1 a
+callNoReturnJoin _ p fn l _ =
+  emitStep (IOp (ILabel (labelOfHandle l))) (emitStep (ICall (rtFnSym fn)) p)
+
+-- | `ret` 后立即定义汇合标签：ret 路径不返回，标签由其它同状态前驱到达，
+--   因此标签后的索引状态保持 `ret` 前 `e1`。
+export retJoin :
+  {e0 : Env} -> {e1 : Env} -> {a : Type} -> {s : Region} -> {slots : Nat}
+  -> (scope : Scope s slots) -> (p : Plan e0 e1 a) -> (l : LabelHandle s)
+  -> Plan e0 e1 a
+retJoin _ p l = emitStep (IOp (ILabel (labelOfHandle l))) (emitStep (IOp IRet) p)
 
 -- | 在当前作用域内无条件跳转到标签；句柄必须与当前作用域同 `s`。
 export jumpScoped :

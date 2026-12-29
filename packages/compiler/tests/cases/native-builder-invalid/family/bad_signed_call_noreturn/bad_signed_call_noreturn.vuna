@@ -1,0 +1,14 @@
+import Base
+import Base.Data.List
+import Compiler.Target.Native.Builder as Builder
+import Compiler.Target.Native.Model as Model
+
+-- #1844 noreturn 运行时符号不得走普通 callSigned 继续执行。
+bad : List Model.Instr
+bad =
+  Builder.erase
+    (let
+      p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
+      p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
+      p2 = Builder.callSigned p1 Builder.RtTrapDivZero Builder.isOk
+    in p2)

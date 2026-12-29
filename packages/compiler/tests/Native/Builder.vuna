@@ -304,6 +304,62 @@ case_native_builder_migration () =
           Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)),
           Model.IOp Model.IRet
         ]
+    oldDiv : Model.NativeFunc
+    oldDiv =
+      Abi.rtFunc
+        "div"
+        0
+        [(Model.IOp (Model.ITest Model.Rsi Model.Rsi)), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_div_ok"))), Model.ICall (Abi.nativeRtSym "trap_divzero"), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_div_ok"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpImm (-1)))), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_div_go"))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluShl Model.R11 (Model.OpImm 63))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpReg Model.R11))), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_div_go"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_div_go"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp Model.ICqo), (Model.IOp (Model.IDiv Model.Rsi))]
+    oldNatAdd : Model.NativeFunc
+    oldNatAdd =
+      Abi.rtFunc
+        "nat_add"
+        0
+        [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 1))), (Model.IOp (Model.IBinReg Model.AluSub Model.R11 (Model.OpReg Model.Rsi))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.R11))), (Model.IOp (Model.IJcc Model.CondG (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_add_sat"))), (Model.IOp (Model.IBin Model.AluAdd (Model.OpReg Model.Rsi))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_add_sat"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1)))]
+    oldNatSub : Model.NativeFunc
+    oldNatSub =
+      Abi.rtFunc
+        "nat_sub"
+        0
+        [(Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpReg Model.Rsi))), (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_sub_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IBin Model.AluSub (Model.OpReg Model.Rsi))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_sub_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)))]
+    oldNatMul : Model.NativeFunc
+    oldNatMul =
+      Abi.rtFunc
+        "nat_mul"
+        0
+        [(Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 0))), (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_mul_zero"))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rsi) (Model.OpImm 0))), (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_mul_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1))), (Model.IOp Model.ICqo), (Model.IOp (Model.IDiv Model.Rsi)), (Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpReg Model.Rax))), (Model.IOp (Model.IJcc Model.CondG (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_mul_sat"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IBin Model.AluImul (Model.OpReg Model.Rsi))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_mul_sat"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.Rax (Model.OpImm 1))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_mul_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)))]
+    oldNatDiv : Model.NativeFunc
+    oldNatDiv =
+      Abi.rtFunc
+        "nat_div"
+        0
+        [(Model.IOp (Model.ITest Model.Rsi Model.Rsi)), (Model.IOp (Model.IJcc Model.CondNe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_div_ok"))), Model.ICall (Abi.nativeRtSym "trap_divzero"), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_div_ok"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp Model.ICqo), (Model.IOp (Model.IDiv Model.Rsi))]
+    oldNatFromInt : Model.NativeFunc
+    oldNatFromInt =
+      Abi.rtFunc
+        "nat_from_int"
+        0
+        [(Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 0))), (Model.IOp (Model.IJcc Model.CondLe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_from_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_from_zero"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpImm 0)))]
+    oldNatSucc : Model.NativeFunc
+    oldNatSucc =
+      Abi.rtFunc
+        "nat_succ"
+        0
+        [(Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.Rdi))), (Model.IOp (Model.IMov (Model.OpReg Model.R11) (Model.OpImm (0 - 1)))), (Model.IOp (Model.IBinReg Model.AluShr Model.R11 (Model.OpImm 1))), (Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.R11))), (Model.IOp (Model.IJcc Model.CondGe (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_succ_sat"))), (Model.IOp (Model.IBin Model.AluAdd (Model.OpImm 1))), (Model.IOp Model.IRet), (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_nat_succ_sat"))), (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpReg Model.R11)))]
+    _ = checkCase "div-eq" (runtimeMatches "div" oldDiv) "migrated div keeps identical rendered Instr"
+    _ = checkCase "nat-add-eq" (runtimeMatches "nat_add" oldNatAdd) "migrated nat_add keeps identical rendered Instr"
+    _ = checkCase "nat-sub-eq" (runtimeMatches "nat_sub" oldNatSub) "migrated nat_sub keeps identical rendered Instr"
+    _ = checkCase "nat-mul-eq" (runtimeMatches "nat_mul" oldNatMul) "migrated nat_mul keeps identical rendered Instr"
+    _ = checkCase "nat-div-eq" (runtimeMatches "nat_div" oldNatDiv) "migrated nat_div keeps identical rendered Instr"
+    _ = checkCase "nat-from-int-eq" (runtimeMatches "nat_from_int" oldNatFromInt) "migrated nat_from_int keeps identical rendered Instr"
+    _ = checkCase "nat-succ-eq" (runtimeMatches "nat_succ" oldNatSucc) "migrated nat_succ keeps identical rendered Instr"
+    _ = checkCase "div-verify" (runtimeVerifyOk "div") "migrated div passes Verify"
+    _ = checkCase "nat-add-verify" (runtimeVerifyOk "nat_add") "migrated nat_add passes Verify"
+    _ = checkCase "nat-sub-verify" (runtimeVerifyOk "nat_sub") "migrated nat_sub passes Verify"
+    _ = checkCase "nat-mul-verify" (runtimeVerifyOk "nat_mul") "migrated nat_mul passes Verify"
+    _ = checkCase "nat-div-verify" (runtimeVerifyOk "nat_div") "migrated nat_div passes Verify"
+    _ = checkCase "nat-from-int-verify" (runtimeVerifyOk "nat_from_int") "migrated nat_from_int passes Verify"
+    _ = checkCase "nat-succ-verify" (runtimeVerifyOk "nat_succ") "migrated nat_succ passes Verify"
     _ = checkCase "bit-not-eq" (runtimeMatches "bit_not" oldBitNot) "migrated bit_not keeps identical rendered Instr"
     _ = checkCase "nat-to-int-eq" (runtimeMatches "nat_to_int" oldNatToInt) "migrated nat_to_int keeps identical rendered Instr"
     _ = checkCase "str-length-eq" (runtimeMatches "str_length" oldStrLength) "migrated str_length keeps identical rendered Instr"
