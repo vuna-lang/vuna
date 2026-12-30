@@ -8,7 +8,7 @@ name: verify
 #         全量 obs 数据，对比确定性指标（GC / region / owned / artifact / instructions /
 #         编译器计数器）。数据与 Markdown 摘要留在本 job 日志。
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
-#         ModuleIR / ModuleASM 状态；stage1-elab / stage1-test 复用按 stage1 build-id
+#         ModuleIR / ModuleASM 状态；stage1-elab / stage1-test 复用按 stage1 cache-tag
 #         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
 #         分段，恢复取最近前缀，写入 key 含 sha / runid / attempt / job 唯一化。
 #         main 命名空间只由 push main 写入，merge_group 只读；pull_request 额外读写按 PR
@@ -182,8 +182,8 @@ jobs:
         if: github.event_name == 'push'
         id: s1ns
         run: |
-          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
-          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+          cachetag=$(cat "${{ runner.temp }}/stage1/lib/vuna/cache-tag")
+          echo "key=vuna-stage1-v1-${cachetag}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
       - name: Warm stage1 store
         if: github.event_name == 'push'
         env:
@@ -220,8 +220,8 @@ jobs:
       - name: Stage1 cache namespace
         id: s1ns
         run: |
-          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
-          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+          cachetag=$(cat "${{ runner.temp }}/stage1/lib/vuna/cache-tag")
+          echo "key=vuna-stage1-v1-${cachetag}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
       - name: Prepare stage1 state
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
@@ -261,8 +261,8 @@ jobs:
       - name: Stage1 cache namespace
         id: s1ns
         run: |
-          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
-          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+          cachetag=$(cat "${{ runner.temp }}/stage1/lib/vuna/cache-tag")
+          echo "key=vuna-stage1-v1-${cachetag}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
       - name: Prepare stage1 state
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
