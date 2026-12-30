@@ -4,4 +4,4 @@ import Compiler.Target.Native.Model
 import Compiler.Target.Native.Symbol as Symbol
 
 bad : Op
-bad = IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Symbol.EscapeTest 0))) (OpMem (PtrRef PRcx (NativeLayout.escapeField Symbol.EscapeTest 0)))
+bad = IMovMem (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 0))) (OpMem (PtrRef PRcx (NativeLayout.runtimeTemplateField 0)))

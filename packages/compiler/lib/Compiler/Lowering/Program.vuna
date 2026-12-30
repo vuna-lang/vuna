@@ -4469,36 +4469,62 @@ applyEntryInitGuard guard d =
         IrDef@{ name, arity, deps, ty, body, recOk, initGuard = True, span }
   else d
 
--- | 动作入口合成唯一的零参入口壳：`handler 链 main MkUnit`。
--- 壳内全部是普通 IR 应用，handler 顺序保持行顺序（后者在外层）；纯值入口不加壳。
--- 这样 native 入口永远只调用零参目标，`IrEntry.isAction` 不参与调用约定。
+findDefIn : String -> List IrDef -> Maybe IrDef
+findDefIn _ [] = Nothing
+findDefIn n (d :: rest) = if irDefName d == n then Just d else findDefIn n rest
+
+-- | 入口根单元壳：动作入口合成 `handler 链 main MkUnit` 调用；纯值零参入口也合成
+--   独立的零参根定义，避免 `initGuard` / 入口身份污染入口模块的 IR 与产码。
 withEntryShell : LangNames -> List IrDef -> List String -> String -> Maybe IrEntry -> EntryShelled
 withEntryShell ln rawDefs defOrder entryUnit entry =
   case entry of
     Nothing => EntryShelled rawDefs defOrder Nothing
     Just e =>
-      if not (irEntryIsActionOf e) then
-        EntryShelled rawDefs defOrder entry
-      else
-        let
-          handlers = irEntryHandlersOf e
-          mainName = irEntryMainOf e
-          unitVal = IrCtor@{ family = unitTypeName ln, ctor = unitCtorName ln, tys = Nothing, args = [] }
-          actionExpr = foldEntryHandlers handlers (IrGlobal mainName)
-          fullExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) actionExpr unitVal
-          shell =
-            IrDef@{
-              name = mainEntryDefName,
-              arity = 0,
-              deps = irGlobalsOf fullExpr,
-              ty = Just IrTyOpaque,
-              body = IrDefBody [] (Just IrTyOpaque) fullExpr entryUnit emptyDefRegionSig,
-              recOk = False,
-              initGuard = False,
-              span = Nothing
-            }
-          entry2 = IrEntry (irEntryShowOf e) mainEntryDefName True handlers (irEntryRowTagsOf e)
-        in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
+      let
+        mainName = irEntryMainOf e
+      in if mainName == mainEntryDefName then
+           -- Elab 收尾已经合成零参根定义（`MeUnitFn` wrapper），它本身就在入口根单元。
+           EntryShelled rawDefs defOrder entry
+         else if irEntryIsActionOf e then
+           let
+             handlers = irEntryHandlersOf e
+             unitVal = IrCtor@{ family = unitTypeName ln, ctor = unitCtorName ln, tys = Nothing, args = [] }
+             actionExpr = foldEntryHandlers handlers (IrGlobal mainName)
+             fullExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) actionExpr unitVal
+             shell =
+               IrDef@{
+                 name = mainEntryDefName,
+                 arity = 0,
+                 deps = irGlobalsOf fullExpr,
+                 ty = Just IrTyOpaque,
+                 body = IrDefBody [] (Just IrTyOpaque) fullExpr entryRootUnitName emptyDefRegionSig,
+                 recOk = False,
+                 initGuard = False,
+                 span = Nothing
+               }
+             entry2 = IrEntry (irEntryShowOf e) mainEntryDefName True handlers (irEntryRowTagsOf e)
+           in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
+         else
+           case findDefIn mainName rawDefs of
+             Just mdef =>
+               if irDefArity mdef == 0 && irDefUnit mdef /= entryRootUnitName then
+                 let
+                   shell =
+                     IrDef@{
+                       name = mainEntryDefName,
+                       arity = 0,
+                       deps = [mainName],
+                       ty = Just IrTyOpaque,
+                       body = IrDefBody [] (Just IrTyOpaque) (IrGlobal mainName) entryRootUnitName emptyDefRegionSig,
+                       recOk = False,
+                       initGuard = False,
+                       span = Nothing
+                     }
+                   entry2 = IrEntry (irEntryShowOf e) mainEntryDefName False (irEntryHandlersOf e) (irEntryRowTagsOf e)
+                 in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
+               else
+                 EntryShelled rawDefs defOrder entry
+             Nothing => EntryShelled rawDefs defOrder entry
 
 foldEntryHandlers : List String -> Ir -> Ir
 foldEntryHandlers [] expr = expr
@@ -4621,7 +4647,7 @@ lowerEntrySyntheticUnitOf env owners defs =
   if length defs == 0 then
     OkC []
   else
-    let envEntry = lwEnvWithUnit owners.loEntryUnit env
+    let envEntry = lwEnvWithUnit entryRootUnitName env
     in Compiler.Common.Check.bind
         (lowerUnitPrepared envEntry [] defs)
         (\u => OkC ([canonicalizeUnit u] : List IrUnit))

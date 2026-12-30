@@ -1,0 +1,327 @@
+-- | 模块级 lowering 的显式输入事实与失效摘要。
+--
+-- 从整程序 `DtProgram` 中按实际引用闭包切出单个模块 lowering 需要的切片：
+--   * 本模块的 data / def；
+--   * 被本模块直接或传递引用的外部 data 布局、外部定义类型（普通运行时定义只带类型，
+--     不带内部实现体）与外部全局签名；
+--   * 契约名表与字典族等模块 lowering 标量。
+-- 模块 lowering 只用这份切片重建局部 `LwEnv`，`ModuleIR` 地址只摘要这份事实。
+
+import Base
+import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Check
+import Compiler.Common.Hash
+import Compiler.Common.LangItem
+import Compiler.Core.Term
+import Compiler.Driver.Iface as Iface
+import Compiler.Elab.Types
+import Compiler.Ir.Canonical
+import Compiler.Ir.Model
+import Compiler.Lowering.Program
+import Compiler.Loader.ClosureGraph
+
+-- | 单个模块 lowering 的声明输入。
+export record ModuleLowerInput(..) where
+  mliName : String
+  mliPkgKey : String
+  mliOwnDatas : List DtData
+  mliOwnDefs : List DtDef
+  mliExtDatas : List DtData
+  mliExtDefs : List DtDef
+  mliGlobals : List (String, Term)
+  mliDictFams : List String
+  mliVecFlat : Bool
+  mliLang : LangNames
+
+export mliAllDatas : ModuleLowerInput -> List DtData
+mliAllDatas f = append f.mliOwnDatas f.mliExtDatas
+
+export mliAllDefs : ModuleLowerInput -> List DtDef
+mliAllDefs f = append f.mliOwnDefs f.mliExtDefs
+
+-- ---------------------------------------------------------------
+-- 项引用收集（含类型位置与擦除实参）
+-- ---------------------------------------------------------------
+termRefs : Term -> List String
+termRefs t =
+  case t of
+    TVar _ _ _ => []
+    TMeta _ => []
+    TGlobal g => [g]
+    TType _ => []
+    TInt _ => []
+    TNat _ => []
+    TStr _ => []
+    TFloat _ => []
+    TBool _ => []
+    TPi@{ row, dom, cod, .. } => append (termRefs row) (append (termRefs dom) (termRefs cod))
+    TLam@{ slot, body, .. } =>
+      append (maybeRefs slot.lamBinderTy) (append (maybeRefs slot.lamResultTy) (termRefs body))
+    TApp@{ fn = f, arg = a, .. } => append (termRefs f) (termRefs a)
+    TCon c args => c :: termRefsArgs args
+    TCase scrut alts => append (termRefs scrut) (termRefsAlts alts)
+    TProj@{ base, ctor, .. } => ctor :: termRefs base
+    TRecUpd@{ base, ctor, body, .. } => ctor :: append (termRefs base) (termRefs body)
+    TIf c th el => append (termRefs c) (append (termRefs th) (termRefs el))
+    TProjAt base offset fieldTy => append (termRefs base) (append (termRefs offset) (termRefs fieldTy))
+
+maybeRefs : Maybe Term -> List String
+maybeRefs Nothing = []
+maybeRefs (Just t) = termRefs t
+
+termRefsArgs : List (Term, Rig) -> List String
+termRefsArgs [] = []
+termRefsArgs ((a, _) :: rest) = append (termRefs a) (termRefsArgs rest)
+
+termRefsAlts : List CaseAlt -> List String
+termRefsAlts [] = []
+termRefsAlts (alt :: rest) = append [alt.caseAltName] (append (termRefs alt.caseAltBody) (termRefsAlts rest))
+
+ctorRefs : DtCtor -> List String
+ctorRefs c = termRefs c.dtCtorType
+
+dataRefs : DtData -> List String
+dataRefs d =
+  append
+    [dtDataName d]
+    (append
+      (termRefs d.dtDataKind)
+      (concatMap ctorRefs (dtDataCtors d)))
+
+defTypeRefs : DtDef -> List String
+defTypeRefs d =
+  case d of
+    DtDef@{ name, ty, .. } => name :: termRefs ty
+    DtAxiom name ty _ => name :: termRefs ty
+
+defBodyRefs : DtDef -> List String
+defBodyRefs d =
+  case dtDefBody d of
+    Nothing => []
+    Just body => termRefs body
+
+defAllRefs : DtDef -> List String
+defAllRefs d = append (defTypeRefs d) (defBodyRefs d)
+
+-- ---------------------------------------------------------------
+-- 事实闭包
+-- ---------------------------------------------------------------
+insertNames : List String -> NameSet.NameSet -> NameSet.NameSet
+insertNames [] set = set
+insertNames (n :: rest) set = insertNames rest (NameSet.insert n set)
+
+allRefsFromLists : List String -> List String -> List String -> List String -> List String
+allRefsFromLists own d b g =
+  append own (append d (append b g))
+
+dataRefsList : List DtData -> List String
+dataRefsList [] = []
+dataRefsList (d :: rest) = append (dataRefs d) (dataRefsList rest)
+
+defTypeRefsList : List DtDef -> List String
+defTypeRefsList [] = []
+defTypeRefsList (d :: rest) = append (defTypeRefs d) (defTypeRefsList rest)
+
+defBodyRefsList : List DtDef -> List String
+defBodyRefsList [] = []
+defBodyRefsList (d :: rest) = append (defBodyRefs d) (defBodyRefsList rest)
+
+globalRefsList : List (String, Term) -> List String
+globalRefsList [] = []
+globalRefsList ((n, t) :: rest) = append [n] (append (termRefs t) (globalRefsList rest))
+
+lookupSetList : NameSet.NameSet -> List a -> (a -> String) -> List a
+lookupSetList set xs nameOf =
+  filter (\x => NameSet.member (nameOf x) set) xs
+
+filterGlobalsBySet : NameSet.NameSet -> List (String, Term) -> List (String, Term)
+filterGlobalsBySet set xs = filter (\p => NameSet.member (firstOf p) set) xs
+
+classifyDataRef : NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex DtData -> NameIndex.NameIndex DtData -> NameSet.NameSet -> String -> NameSet.NameSet
+classifyDataRef ownDataNames ownDefNames dataTbl ctorTbl acc n =
+  if NameSet.member n ownDataNames || NameSet.member n ownDefNames then acc
+  else if NameSet.member n acc then acc
+  else if NameIndex.member n dataTbl then NameSet.insert n acc
+  else case NameIndex.lookup n ctorTbl of
+         Just d => NameSet.insert (dtDataName d) acc
+         Nothing => acc
+
+classifyDefRef : NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex DtDef -> NameSet.NameSet -> String -> NameSet.NameSet
+classifyDefRef ownDataNames ownDefNames defTbl acc n =
+  if NameSet.member n ownDataNames || NameSet.member n ownDefNames then acc
+  else if NameSet.member n acc then acc
+  else if NameIndex.member n defTbl then NameSet.insert n acc else acc
+
+classifyGlobalRef : NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex Term -> NameSet.NameSet -> String -> NameSet.NameSet
+classifyGlobalRef ownDataNames ownDefNames globTbl acc n =
+  if NameSet.member n ownDataNames || NameSet.member n ownDefNames then acc
+  else if NameSet.member n acc then acc
+  else if NameIndex.member n globTbl then NameSet.insert n acc else acc
+
+-- 一轮闭包：扫描 own + 当前外部闭包引用到的名字，返回新增的外部名字集合。
+oneRound :
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  List DtData ->
+  List DtDef ->
+  List (String, Term) ->
+  NameSet.NameSet ->
+  List DtData ->
+  List DtDef ->
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  (NameSet.NameSet, NameSet.NameSet, NameSet.NameSet)
+oneRound ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG =
+  let
+    dataTbl = NameIndex.fromFoldableLast (map (\d => (dtDataName d, d)) allDatas)
+    defTbl = NameIndex.fromFoldableLast (map (\d => (dtDefName d, d)) allDefs)
+    globTbl = NameIndex.fromFoldableLast allGlobals
+    ctorTbl = NameIndex.fromFoldableLast (concatMap (\d => map (\c => (dtCtorName c, d)) (dtDataCtors d)) allDatas)
+    extDatas = lookupSetList extD allDatas dtDataName
+    extDefs = lookupSetList extF allDefs dtDefName
+    extGlobs = filterGlobalsBySet extG allGlobals
+    refs =
+      allRefsFromLists
+        (dataRefsList ownDatas)
+        (append (defTypeRefsList ownDefs) (defBodyRefsList ownDefs))
+        []
+        []
+    refs2 = append refs
+      (append
+        (dataRefsRefs extDatas)
+        (append (defTypeRefsList extDefs) (append (filteredBodyRefs runtimeNames extDefs) (globalRefsList extGlobs))))
+    nextD = foldl (classifyDataRef ownDataNames ownDefNames dataTbl ctorTbl) extD refs2
+    nextF = foldl (classifyDefRef ownDataNames ownDefNames defTbl) extF refs2
+    nextG = foldl (classifyGlobalRef ownDataNames ownDefNames globTbl) extG refs2
+  in (nextD, nextF, nextG)
+
+dataRefsRefs : List DtData -> List String
+dataRefsRefs xs = concatMap dataRefs xs
+
+filteredBodyRefs : NameSet.NameSet -> List DtDef -> List String
+filteredBodyRefs runtimeNames [] = []
+filteredBodyRefs runtimeNames (d :: rest) =
+  if NameSet.member (dtDefName d) runtimeNames then filteredBodyRefs runtimeNames rest
+  else append (defBodyRefs d) (filteredBodyRefs runtimeNames rest)
+
+fixClosure :
+  Int ->
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  List DtData ->
+  List DtDef ->
+  List (String, Term) ->
+  NameSet.NameSet ->
+  List DtData ->
+  List DtDef ->
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  NameSet.NameSet ->
+  (NameSet.NameSet, NameSet.NameSet, NameSet.NameSet)
+fixClosure fuel ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG =
+  if fuel <= 0 then
+    (extD, extF, extG)
+  else
+    let p = oneRound ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG in
+    case p of
+      (extD2, extF2, extG2) =>
+        if NameSet.toList extD2 == NameSet.toList extD && NameSet.toList extF2 == NameSet.toList extF && NameSet.toList extG2 == NameSet.toList extG then
+          (extD2, extF2, extG2)
+        else
+          fixClosure (fuel - 1) ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD2 extF2 extG2
+
+-- | 从整程序输入切出模块 lowering 的显式输入事实。
+export moduleLowerInputOf :
+  LangNames ->
+  List DtData ->
+  List DtDef ->
+  List (String, Term) ->
+  List String ->
+  String ->
+  List DtData ->
+  List DtDef ->
+  ModuleLowerInput
+moduleLowerInputOf ln allDatas allDefs allGlobals dictFams name ownDatas ownDefs =
+  let
+    frozen = sortDefsBySpanFree ownDefs
+    ownDatasSorted = sortDatas ownDatas
+    runtimeNames = NameSet.fromFoldable (map dtDefName (partitionRuntimeDefs ln allDefs))
+    ownDataNames = NameSet.fromFoldable (map dtDataName ownDatasSorted)
+    ownDefNames = NameSet.fromFoldable (map dtDefName frozen)
+    closure = fixClosure 64 ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatasSorted frozen NameSet.empty NameSet.empty NameSet.empty
+  in case closure of
+       (extD, extF, extG) =>
+         let
+           extDatas = sortDatas (filter (\d => NameSet.member (dtDataName d) extD) allDatas)
+           extDefs = sortDefs (filter (\d => NameSet.member (dtDefName d) extF) allDefs)
+           extGlobals = List.sortBy (\a, b => firstOf a <= firstOf b) (filter (\p => NameSet.member (firstOf p) extG) allGlobals)
+           vecFlat =
+             let marker = backendItemName ln LiVecFlatMarkerName
+             in foldl (\acc, d => acc || dtDataName d == marker) False allDatas
+         in ModuleLowerInput name "" ownDatasSorted frozen extDatas extDefs extGlobals dictFams vecFlat ln
+
+sortDatas : List DtData -> List DtData
+sortDatas xs = List.sortBy (\a, b => dtDataName a <= dtDataName b) xs
+
+sortDefs : List DtDef -> List DtDef
+sortDefs xs = List.sortBy (\a, b => dtDefName a <= dtDefName b) xs
+
+sortDefsBySpanFree : List DtDef -> List DtDef
+sortDefsBySpanFree = sortDefs
+
+-- ---------------------------------------------------------------
+-- 摘要
+-- ---------------------------------------------------------------
+langDigest : LangNames -> String
+langDigest ln =
+  let
+    names =
+      append
+        (map (coreItemName ln) allValues)
+        (append
+          (map (classItemName ln) allValues)
+          (append
+            (map (protocolItemName ln) allValues)
+            (append (map (backendItemName ln) allValues) (map (effectItemName ln) allValues))))
+  in Iface.payloadDigest (join "|" names)
+
+-- | 模块级输入事实摘要：只覆盖本模块 + 被消费的外部类型布局 / 类型签名 / 跨包契约。
+export moduleLowerInputDigest : ModuleLowerInput -> String
+moduleLowerInputDigest facts =
+  let
+    allD = sortDatas (mliAllDatas facts)
+    allF = sortDefs (mliAllDefs facts)
+    ownNames = NameSet.fromFoldable (map dtDefName facts.mliOwnDefs)
+    runtimeAll = NameSet.fromFoldable (map dtDefName (partitionRuntimeDefs facts.mliLang (mliAllDefs facts)))
+    opaqueNames = NameSet.toList (NameSet.fromFoldable (filter (\n => not (NameSet.member n ownNames) && NameSet.member n runtimeAll) (map dtDefName allF)))
+    body =
+      append
+        ["module-ir-facts 1", facts.mliName, facts.mliPkgKey, Iface.hashDatas allD, Iface.hashDefs (NameSet.fromFoldable opaqueNames) allF, Iface.hashGlobals facts.mliGlobals, langDigest facts.mliLang, (if facts.mliVecFlat then "vec-flat=1" else "vec-flat=0")]
+        (List.sortBy (\a, b => a <= b) facts.mliDictFams)
+  in Iface.payloadDigest (join "|" body)
+
+-- ---------------------------------------------------------------
+-- 模块局部 lowering 环境
+-- ---------------------------------------------------------------
+-- | 用显式模块输入构造局部 `LwEnv`，不传入整程序环境。
+export moduleLowerEnvOf : ModuleLowerInput -> Check LwEnv
+moduleLowerEnvOf facts =
+  Compiler.Common.Check.bind
+    (mkLowerEnv facts.mliLang (mliAllDatas facts) (mliAllDefs facts) facts.mliGlobals "" facts.mliDictFams)
+    (\env => OkC { env | lwShared = { env.lwShared | irSharedVecFlat = facts.mliVecFlat } })
+
+-- | 用显式模块输入 lowering 单个模块单元（入口中立 + 规范化）。
+export lowerModuleUnitFromInput : ModuleLowerInput -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
+lowerModuleUnitFromInput facts bucket =
+  case bucket of
+    (name, datas, defs) =>
+      Compiler.Common.Check.bind
+        (moduleLowerEnvOf facts)
+        (\env =>
+          let neutral = lwEnvWithUnit name (lwEnvWithEntryMain "" env)
+          in Compiler.Common.Check.bind
+              (lowerUnitCheckedFrom neutral datas defs)
+              (\u => OkC (name, canonicalizeUnit u)))

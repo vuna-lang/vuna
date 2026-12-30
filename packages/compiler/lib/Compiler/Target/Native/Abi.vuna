@@ -13,8 +13,8 @@
 --   * `String` 值是**指向长度头的指针**：`[ptr]` = 字节数（i64），`[ptr+8 ..]` = 字节；
 --     字符串不可变，所有构造都分配新对象；
 --   * 堆对象前有一个 8 字节块头 `[size | flags]`（见下），指针指向块头之后的 payload；
---   * 堆是段链表（`.bss` 起始段 + `mmap` 新段），空闲块按尺寸类复用（小请求可拆用
---     更大的空闲块），标记-清扫 GC 见 `Compiler.Target.Native.Gc`。
+--   * 堆是段链表（`.bss` 起始段 + `mmap` 新段），空闲块按尺寸类复用，标记-清扫 GC
+--     见 `Compiler.Target.Native.Gc`。
 --
 -- 边界：只 import Base 与 `Native.Model`。
 
@@ -90,7 +90,6 @@ nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 -- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
 export frameSlotOffOf : {k : OpKind} -> Operand k -> Maybe Int
 frameSlotOffOf (OpMem (SlotRef sid)) = Just (slotFrameOff sid)
-frameSlotOffOf (OpMem (RawSlotRef _ sid)) = Just (slotFrameOff sid)
 frameSlotOffOf (OpMem _) = Nothing
 frameSlotOffOf (OpReg _) = Nothing
 frameSlotOffOf (OpImm _) = Nothing
@@ -365,6 +364,11 @@ nativeCafEndLabel = "rt_caf_end"
 -- ---------------------------------------------------------------
 -- 函数框架
 -- ---------------------------------------------------------------
+-- | 清零 `sub rsp, 8` 留下的对齐空洞：保守扫根会扫到这块无主栈字，不写就会把
+--   上一次栈帧遗留的指针当成根。
+export stackAlignHoleZeroInstr : Instr
+stackAlignHoleZeroInstr = IOp (IMovMem (OpMem (PtrRef PRsp NativeLayout.stackAlignHoleField)) (RegImmImm 0))
+
 -- | 固定 prologue：push rbp; mov rbp, rsp; sub rsp, frame; 帧头保留槽置 0。
 --   `frame=0` 只可能出现在不带保留槽的哨兵函数上（入口 `_start`）。
 export nativePrologue : Int -> List Instr
@@ -377,7 +381,7 @@ probeFrameInstrs frame =
   if frame <= 4096 then
     []
   else
-    map (\i => (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.escapeField Sym.EscapeAbiProbe (i * 4096)))) (RegImmImm 0)))) (List.range 0 ((frame + 4095) / 4096))
+    map (\i => (IOp (IMovMem (OpMem (PtrRef PRsp (NativeLayout.stackProbeField (natFromInt i)))) (RegImmImm 0)))) (List.range 0 ((frame + 4095) / 4096))
 
 -- | prologue + 大帧探测 + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
 --   逐帧保守扫根会把它当指针。`holes` 是槽序号（见 `Native.Live.unwrittenSlots`）。
@@ -385,7 +389,7 @@ export nativePrologueOf : Int -> List Nat -> List Instr
 nativePrologueOf frame holes =
   append
     [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
-    (append (if frame == 0 then [] else [(IOp (IBinReg AluSub Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) :: map (\slot => (IOp (IMovMem (OpMem (escapeSlot Sym.EscapePrologueHole slot)) (RegImmImm 0)))) holes)))
+    (append (if frame == 0 then [] else [(IOp (IBinReg AluSub Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) :: map (\slot => (IOp (IMovMem (OpMem (slotRefAt slot)) (RegImmImm 0)))) holes)))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr
@@ -405,7 +409,7 @@ mapRetTo label (i :: rest) =
 export rtFunc : String -> Int -> List Instr -> NativeFunc
 rtFunc name frame body =
   let
-    endLabel = Sym.escapeLabel Sym.EscapeAbiLabel "${nativeRtLabel name}_end"
+    endLabel = Sym.abiLabel "${nativeRtLabel name}_end"
     raw = frame + 8
     actual = (raw + 15) / 16 * 16
   in NativeFunc

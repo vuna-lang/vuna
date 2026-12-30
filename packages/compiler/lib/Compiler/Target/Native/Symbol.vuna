@@ -1,72 +1,60 @@
 -- native 后端的符号与标签分类。
 --
--- `LocalLabel` 只表示函数内控制流标签（由 `newLabel` 或显式逃逸口发出），
+-- `LocalLabel` 只表示函数内控制流标签（由 `newLabel` 或各域命名工厂发出），
 -- `CodeSym` 表示函数 / 运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、
 -- 字符串 / 浮点字面量、`.bss`、闭包对象与跳转表等数据符号。构造子不导出：
--- 命名工厂按类别发出，逃逸口集中在 `escapeLabel` / `escapeField` 并按
--- `EscapeSite` 标注审计面。
+-- 命名工厂按类别发出。
 --
 -- 边界：只 import Base。
 
 import Base
 import Base.Data.List as List
 
--- | 逃逸口审计站点：每个显式绕过命名 / 布局工厂的位置必须归入一个闭合站点，
---   `Native.Verify` 与测试按它核对覆盖范围。
-export data EscapeSite(..) : Type where
-  -- | ABI 大帧探测的页触点偏移。
-  EscapeAbiProbe : EscapeSite
-  -- | ABI 运行时函数的内部结束标签。
-  EscapeAbiLabel : EscapeSite
-  -- | prologue 清洞的裸帧槽。
-  EscapePrologueHole : EscapeSite
-  -- | 手写运行时模板的固定局部标签 / 固定帧槽 / 固定结构字段。
-  EscapeRuntimeTemplate : EscapeSite
-  -- | GC 根扫描 / 段表模板的固定槽。
-  EscapeGcRoot : EscapeSite
-  -- | 日志运行时模板。
-  EscapeLog : EscapeSite
-  -- | 观测运行时模板。
-  EscapeObs : EscapeSite
-  -- | Module 生成器桥接（派生局部标签、显式布局桥接）。
-  EscapeModuleBridge : EscapeSite
-  -- | 指令选择展开的局部标签。
-  EscapeSelect : EscapeSite
-  -- | 寄存器提升改写的局部标签。
-  EscapeRegs : EscapeSite
-  -- | 死槽清零改写的局部帧槽。
-  EscapeLive : EscapeSite
-  -- | 单元测试的探针标签 / 槽。
-  EscapeTest : EscapeSite
-deriving (Eq, Enumerate)
-
 -- ---------------------------------------------------------------
 -- 局部控制流标签
 -- ---------------------------------------------------------------
--- | 函数内控制流标签：构造子不导出。由 `newLabel` 或集中逃逸口发出；逃逸口发出的
---   标签保留审计站点，供 `Verify` / 测试核对。
+-- | 函数内控制流标签：构造子不导出。由 `newLabel` 或各域命名工厂发出。
 export data LocalLabel : Type where
-  MkLocalLabel : Maybe EscapeSite -> String -> LocalLabel
+  MkLocalLabel : String -> LocalLabel
 
 export labelString : LocalLabel -> String
-labelString (MkLocalLabel _ s) = s
-
--- | 标签的逃逸审计站点；`newLabel` 发出的普通标签返回 `Nothing`。
-export labelEscapeSite : LocalLabel -> Maybe EscapeSite
-labelEscapeSite (MkLocalLabel site _) = site
+labelString (MkLocalLabel s) = s
 
 -- | 从当前计数发出一个文件局部标签 `.L<n>` 与新的计数。
 export newLabel : Int -> (LocalLabel, Int)
-newLabel n = (MkLocalLabel Nothing (".L" ++ strFromInt n), n + 1)
+newLabel n = (MkLocalLabel (".L" ++ strFromInt n), n + 1)
 
 -- | 两个标签是否同名。
 export sameLabel : LocalLabel -> LocalLabel -> Bool
 sameLabel a b = labelString a == labelString b
 
--- | 显式逃逸口：手写固定布局 / 运行时模板 / 桥接层发出的局部标签。调用点必须给出
---   `EscapeSite`，不提供无站点版本。
-export escapeLabel : EscapeSite -> String -> LocalLabel
-escapeLabel site s = MkLocalLabel (Just site) s
+-- | 运行时模板族的固定局部标签命名工厂。
+export runtimeTemplateLabel : String -> LocalLabel
+runtimeTemplateLabel s = MkLocalLabel s
+
+-- | GC 运行时模板的固定局部标签命名工厂。
+export gcRootLabel : String -> LocalLabel
+gcRootLabel s = MkLocalLabel s
+
+-- | 日志运行时模板的固定局部标签命名工厂。
+export logLabel : String -> LocalLabel
+logLabel s = MkLocalLabel s
+
+-- | 观测运行时模板的固定局部标签命名工厂。
+export obsLabel : String -> LocalLabel
+obsLabel s = MkLocalLabel s
+
+-- | Module 桥接模板的固定局部标签命名工厂。
+export bridgeLabel : String -> LocalLabel
+bridgeLabel s = MkLocalLabel s
+
+-- | ABI / 函数框架模板的固定局部标签命名工厂。
+export abiLabel : String -> LocalLabel
+abiLabel s = MkLocalLabel s
+
+-- | 寄存器提升派生局部标签的命名工厂。
+export regsLabel : String -> LocalLabel
+regsLabel s = MkLocalLabel s
 
 -- ---------------------------------------------------------------
 -- 代码符号与数据符号

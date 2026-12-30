@@ -10,7 +10,7 @@ bad =
   let
     leaked =
       Builder.withBlockScope (\scope0 =>
-        Builder.bindLabel scope0 (Symbol.escapeLabel Symbol.EscapeTest ".Lleak"))
+        Builder.bindLabel scope0 (Symbol.runtimeTemplateLabel ".Lleak"))
   in
     Builder.withBlockScope (\scope1 =>
       let

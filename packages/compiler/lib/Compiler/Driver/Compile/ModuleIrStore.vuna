@@ -1,9 +1,9 @@
 -- | 模块级 lowering 产物 `ModuleIR`（规范化 `IrUnit`，不含位置 span）的落盘位置与读写。
 --
 -- 路径：`<模块所属包状态>/<namespace>/artifacts/module-ir/<pkgKey>/<模块路径>/<addr>.ir`。
--- 地址由 CheckedModule 槽地址（模块自身语义输入 + 包环境）和其 import 依赖闭包的
--- CheckedModule 槽地址决定：无关模块 / 上游注释或行移动不改变地址；上游语义变化
--- 只让实际依赖闭包里的模块 miss。载荷用 IR codec 的规范编码，写入前去掉定义 span；
+-- 地址由 CheckedModule 槽地址（模块自身语义输入 + 包环境）和模块级 lowering 消费事实
+-- 摘要决定：无关模块 / 上游注释或行移动不改变地址；被消费的外部布局 / 类型签名变化才 miss，
+-- 外部普通运行时定义体变化不失效。载荷用 IR codec 的规范编码，写入前去掉定义 span；
 -- 装配前由当前 CheckedModule / 源码的 `DtDef` span 贴回，避免位置变化触发 lowering。
 
 import Base
@@ -27,7 +27,7 @@ import Compiler.Loader.Modules
 
 -- | ModuleIR 载荷 codec 版本段。
 export moduleIrObjectCodec : String
-moduleIrObjectCodec = "module-ir 2"
+moduleIrObjectCodec = "module-ir 3"
 
 export moduleIrCodecOf : String -> String
 moduleIrCodecOf addr = "${moduleIrObjectCodec}@${addr}"
@@ -38,41 +38,11 @@ moduleIrTagDomain = storeObjectTag SDModuleIR
 export moduleIrTagOf : String -> String
 moduleIrTagOf identity = "${moduleIrTagDomain}/${hashHex identity}"
 
-moduleIrClosureName : ClosureMod -> String
-moduleIrClosureName m = m.cmName
-
-moduleIrClosureImports : ClosureMod -> List String
-moduleIrClosureImports m = m.cmImports
-
-moduleIrDepPairText : (String, String) -> String
-moduleIrDepPairText p = "${firstOf p}=${secondOf p}"
-
-moduleIrDepPairOf : ModuleGraph -> String -> (String, String)
-moduleIrDepPairOf graph n =
-  let
-    addr =
-      case lookupModuleGraph n graph of
-        Just d => d.cmAddr
-        Nothing => "external:${n}"
-  in (n, addr)
-
--- | 模块 `m` 的 import 闭包（传递），排除自身；结果按模块名排序，跨进程稳定。
-export moduleIrDependencyPairs : ModuleGraph -> List ClosureMod -> ClosureMod -> List (String, String)
-moduleIrDependencyPairs graph mods m =
-  let
-    reached = reachableFrom moduleIrClosureName moduleIrClosureImports m.cmImports mods
-    names = List.sortBy (\a, b => a <= b) (NameSet.toList reached)
-    withoutSelf = filter (\n => n /= m.cmName) names
-  in map (moduleIrDepPairOf graph) withoutSelf
-
--- | ModuleIR 输入地址：模块自身 CheckedModule 槽地址 + 依赖闭包摘要；入口不进地址。
-export moduleIrAddressOf : ModuleGraph -> List ClosureMod -> ClosureMod -> String
-moduleIrAddressOf graph mods m =
-  let deps = moduleIrDependencyPairs graph mods m
-  in addrOf
-      (append
-        ["module-ir", moduleIrObjectCodec, m.cmPkgKey, m.cmName, m.cmAddr, "deps"]
-        (map moduleIrDepPairText deps))
+-- | ModuleIR 输入地址：模块自身 CheckedModule 槽地址 + 模块级消费事实摘要；入口不进地址。
+export moduleIrAddressOf : ClosureMod -> String -> String
+moduleIrAddressOf m factsDigest =
+  addrOf
+    ["module-ir", moduleIrObjectCodec, m.cmPkgKey, m.cmName, m.cmAddr, "facts", factsDigest]
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
 moduleIrBaseDirAction : PackageContext -> ClosureMod ->{fs, env} String

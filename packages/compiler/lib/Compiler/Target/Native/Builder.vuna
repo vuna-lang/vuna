@@ -17,8 +17,7 @@
 -- `callNoReturn` / `callNoReturnJoin` / `retJoin` / `tailJump` / `jccFn` 建模不返回调用、
 -- 尾跳转与冷路径汇合标签；`call` 保留显式 `CalleeMeta` 入口给外部目标 / 未迁移路径。
 -- 指令组合子覆盖通用内存宽度（32 位 / 字节 / 索引字节）、RIP / 数据 `lea`、内存算术与比较、
--- 无符号除法 / `bsr` / `rep movsb` / `syscall` 与本地 `jumpAt`；`assumeTemplateState` /
--- `assumeTemplateRegs` 是手写模板片段边界的显式审计逃逸（不发射指令），不用于生成码。
+-- 无符号除法 / `bsr` / `rep movsb` / `syscall` 与本地 `jumpAt`。
 -- 状态索引用可结构归约的小数据类型与 `Nat` 编码（不用 `Int` / `String`），谓词返回闭合
 -- `Check` 并由 `So CheckTrue` 提供唯一证明 `isOk`（`CheckFalse` 无构造子，非法组合构造不出证明）。
 --
@@ -213,7 +212,7 @@ export RegKinds : Type
 RegKinds = List (Nat, ValKind)
 
 -- | 规范全寄存器表的“全部可读”快速判定：16 个条目都必须是可读种类。只用于让
---   `replaceRegs` 归一化后的模板状态在变量寄存器上也能在构造期归约；不满 16 个条目
+--   模板归一化后的寄存器状态在变量寄存器上也能在构造期归约；不满 16 个条目
 --   时返回 `CheckFalse`，回落逐寄存器查询（未初始化 / clobber 仍会被拒绝）。
 allReadableN : Nat -> RegKinds -> Check
 allReadableN Zero _ = CheckTrue
@@ -533,7 +532,6 @@ export data RtFn(..) : Type where
   RtEffectId : RtFn
   RtStrShow : RtFn
   RtAlloc : RtFn
-  RtAllocReuse : RtFn
   RtAllocFast : RtFn
   RtAlloc32 : RtFn
   RtAlloc64 : RtFn
@@ -682,7 +680,6 @@ rtFnName RtStrHash = "str_hash"
 rtFnName RtEffectId = "effect_id"
 rtFnName RtStrShow = "show_str"
 rtFnName RtAlloc = "alloc"
-rtFnName RtAllocReuse = "alloc_reuse"
 rtFnName RtAllocFast = "alloc_fast"
 rtFnName RtAlloc32 = "alloc32"
 rtFnName RtAlloc64 = "alloc64"
@@ -1134,7 +1131,6 @@ rtFnSig3 RtStrHash = strHashSig
 rtFnSig3 RtEffectId = strHashSig
 rtFnSig3 RtStrShow = strShowSig
 rtFnSig3 RtAlloc = allocIntToPtrSig
-rtFnSig3 RtAllocReuse = gcWordUnarySig
 rtFnSig3 RtAllocFast = allocIntToPtrSig
 rtFnSig3 RtAlloc32 = allocIntToPtrSig
 rtFnSig3 RtAlloc64 = allocIntToPtrSig
@@ -1352,12 +1348,10 @@ slotNatOfId sid = finToNat (slotIdFin sid)
 
 slotNatOfMem : MemRef -> Nat
 slotNatOfMem (SlotRef sid) = slotNatOfId sid
-slotNatOfMem (RawSlotRef _ sid) = slotNatOfId sid
 slotNatOfMem _ = Zero
 
 export isSlotMem : MemRef -> Check
 isSlotMem (SlotRef _) = CheckTrue
-isSlotMem (RawSlotRef _ _) = CheckTrue
 isSlotMem _ = CheckFalse
 
 export slotKindOf : MemRef -> Env -> ValKind
@@ -1591,6 +1585,18 @@ emitStep i (MkPlan run v) = MkPlan (\tail => run (i :: tail)) v
 retagPlan : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Plan e0 e1 a -> Plan e0 e2 a
 retagPlan (MkPlan run v) = MkPlan run v
 
+-- | 仅替换寄存器值种类映射（保留 flags / 栈 / 槽状态）。
+export replaceRegs : RegKinds -> Env -> Env
+replaceRegs regs (MkEnv _ kernel clob) = MkEnv regs kernel clob
+
+-- | 仅替换槽值种类表（保留寄存器 / flags / 栈状态）。
+export replaceSlots : List (Nat, ValKind) -> Env -> Env
+replaceSlots slots (MkEnv regs (MkKernel flags stack _) clob) = MkEnv regs (MkKernel flags stack slots) clob
+
+-- | 受控状态重标（不发射指令）：由手写运行时模板的状态收口显式声明目标环境。
+export reindexPlan : {e0 : Env} -> {e1 : Env} -> {e2 : Env} -> {a : Type} -> Plan e0 e1 a -> Plan e0 e2 a
+reindexPlan p = retagPlan p
+
 -- | 状态检查点（不发射指令）：守卫要求当前状态与给定快照在列出的寄存器 / 槽种类、
 --   flags 与栈上一致，然后把类型索引收敛到规范化分量。长模板用小块检查点控制
 --   依赖类型归一化规模，语义状态不变。
@@ -1630,30 +1636,6 @@ seq p build =
 export assumeReg : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> (r : Reg) -> (k : ValKind) -> Plan e0 (setReg r k e1) a
 assumeReg p r k = retagPlan p
 
--- | 手写模板片段边界的状态假设（不发射指令，显式给出审计站点）。只用于按函数族
---   迁移的旧运行时模板在片段之间归一化状态；生成码与结构化控制流路径不使用，
---   移除条件登记在 `TODO.md`。
-export assumeTemplateState :
-  {e0 : Env} -> {e1 : Env} -> {a : Type}
-  -> (site : Sym.EscapeSite) -> (e : Env) -> (p : Plan e0 e1 a) -> Plan e0 e a
-assumeTemplateState _ _ p = retagPlan p
-
--- | 仅替换寄存器值种类映射（保留 flags / 栈 / 槽状态）。
-export replaceRegs : RegKinds -> Env -> Env
-replaceRegs regs (MkEnv _ kernel clob) = MkEnv regs kernel clob
-
--- | 仅替换槽值种类表（保留寄存器 / flags / 栈状态）。
-export replaceSlots : List (Nat, ValKind) -> Env -> Env
-replaceSlots slots (MkEnv regs (MkKernel flags stack _) clob) = MkEnv regs (MkKernel flags stack slots) clob
-
--- | 模板片段边界的寄存器 / 槽归一化假设（不发射指令，保留 flags 与栈状态）。只用于
---   手写运行时模板族迁移；生成码与结构化控制流路径不使用，移除条件登记在 `TODO.md`。
-export assumeTemplateRegs :
-  {e0 : Env} -> {e1 : Env} -> {a : Type}
-  -> (site : Sym.EscapeSite) -> (regs : RegKinds) -> (slots : List (Nat, ValKind))
-  -> (p : Plan e0 e1 a) -> Plan e0 (replaceRegs regs (replaceSlots slots e1)) a
-assumeTemplateRegs _ regs slots p = retagPlan p
-
 -- ---------------------------------------------------------------
 -- 顺序指令组合子
 -- ---------------------------------------------------------------
@@ -1673,7 +1655,6 @@ memLoadGuard m e =
     -- 槽可读性由 `loadSlot` / `slotReadableGuard` 单独检查；通用模板读允许变量槽号，
     -- 避免把槽表查询带进构造期类型归约。
     SlotRef _ => CheckTrue
-    RawSlotRef _ _ => CheckTrue
     HdrRef => CheckTrue
     SavedRbpRef => CheckTrue
     RetAddrRef => CheckTrue
@@ -2071,9 +2052,10 @@ rspSub8Env e = setFlagsState (flagAfterAlu AluSub) (setStackState (flipStackAlig
 export rspAdd8Env : Env -> Env
 rspAdd8Env e = setFlagsState (flagAfterAlu AluAdd) (setStackState (flipStackAlign (stackOf e)) e)
 
--- | `sub rsp, 8`：栈状态必须已知；对齐位翻转，flags 按 ALU 事实更新。
+-- | `sub rsp, 8`：栈状态必须已知；对齐位翻转，flags 按 ALU 事实更新。对齐空洞同时清零，
+--   避免保守 GC 扫到上次调用留下的指针。
 export subRsp8 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (isStackKnown (stackOf e1)) -> Plan e0 (rspSub8Env e1) a
-subRsp8 p _ = emitStep (IOp (IBinReg AluSub Rsp (OpImm 8))) p
+subRsp8 p _ = emitStep stackAlignHoleZeroInstr (emitStep (IOp (IBinReg AluSub Rsp (OpImm 8))) p)
 
 -- | `add rsp, 8`：栈状态必须已知；对齐位翻转，flags 按 ALU 事实更新。
 export addRsp8 : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> So (isStackKnown (stackOf e1)) -> Plan e0 (rspAdd8Env e1) a
@@ -2274,13 +2256,27 @@ emitUnchecked p i = emitStep i p
 --   （类型索引，保证新槽句柄带具体序号）；标签计数只在值层推进。离开
 --   `withBlockScope` 后句柄类型无法逃逸，跨作用域句柄不能与另一作用域的 `Scope`
 --   统一。
-export data Scope (s : Region) (slots : Nat) : Type where
-  MkScope : Int -> Nat -> Scope s slots
+export newtype Scope (s : Region) (slots : Nat) : Type where
+  MkScope : Int -> Scope s slots
+
+-- 作用域状态（标签计数 + 下一槽序号）打包进单个机器字：newtype 不分配包装对象，
+-- 避免 `withSTPure` 回调里的作用域值成为逃逸分配点。
+scopeStateBits : Int
+scopeStateBits = 4294967296
+
+scopePack : Int -> Nat -> Int
+scopePack labelN nextSlot = labelN * scopeStateBits + natToInt nextSlot
+
+scopeLabelN : Int -> Int
+scopeLabelN code = code / scopeStateBits
+
+scopeNextSlot : Int -> Nat
+scopeNextSlot code = natFromInt (code - scopeLabelN code * scopeStateBits)
 
 -- | 打开一个全新词法作用域；回调结果类型 `b` 不能提到 `s`，因此标签 / 槽句柄不可
 --   逃出作用域。
 export withBlockScope : {b : Type} -> ({s : Region} -> Scope s Zero -> b) -> b
-withBlockScope k = withSTPure (\_ => k (MkScope 0 Zero))
+withBlockScope k = withSTPure (\_ => k (MkScope (scopePack 0 Zero)))
 
 -- | 作用域标签句柄（构造子不导出；只由作用域内 `freshLabel` / `bindLabel` 发出）。
 export data LabelHandle (s : Region) : Type where
@@ -2293,9 +2289,9 @@ export data SlotHandle (s : Region) (idx : Nat) : Type where
 
 -- | 在当前作用域发放一个新局部标签（`.L<n>` 连续编号）与推进后的作用域。
 export freshLabel : {s : Region} -> {slots : Nat} -> Scope s slots -> (LabelHandle s, Scope s slots)
-freshLabel (MkScope n nextSlot) =
-  let p = Sym.newLabel n
-  in (MkLabelHandle (firstOf p), MkScope (secondOf p) nextSlot)
+freshLabel (MkScope code) =
+  let p = Sym.newLabel (scopeLabelN code)
+  in (MkLabelHandle (firstOf p), MkScope (scopePack (secondOf p) (scopeNextSlot code)))
 
 -- | 在当前作用域绑定一个已命名局部标签（用于迁移固定运行时模板标签）。
 export bindLabel : {s : Region} -> {slots : Nat} -> Scope s slots -> Sym.LocalLabel -> LabelHandle s
@@ -2303,9 +2299,9 @@ bindLabel _ l = MkLabelHandle l
 
 -- | 在当前作用域发放一个新帧槽句柄（序号 = 当前 `slots`）与推进后的作用域。
 export allocSlot : {s : Region} -> {slots : Nat} -> Scope s slots -> (SlotHandle s slots, Scope s (Succ slots))
-allocSlot (MkScope labelN nextSlot) =
-  let p = freshSlotId nextSlot
-  in (MkSlotHandle (firstOf p), MkScope labelN (secondOf p))
+allocSlot (MkScope code) =
+  let p = freshSlotId (scopeNextSlot code)
+  in (MkSlotHandle (firstOf p), MkScope (scopePack (scopeLabelN code) (secondOf p)))
 
 labelOfHandle : {s : Region} -> LabelHandle s -> Sym.LocalLabel
 labelOfHandle (MkLabelHandle l) = l
@@ -2417,7 +2413,7 @@ block p k =
     MkPlan prun va =>
       withSTPure (\_ =>
         let
-          body = k (MkScope 0 Zero) (startAt MkUnit)
+          body = k (MkScope (scopePack 0 Zero)) (startAt MkUnit)
         in
           case body of
             MkPlan brun _ => MkPlan (\tail => prun (brun tail)) va)

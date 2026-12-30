@@ -2,7 +2,11 @@ import Base
 import Base.Data.List
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Compiler.Common.LangItem as LangItem
+import Compiler.Core.Term
+import Compiler.Driver.Compile.ModuleIrFacts as Facts
 import Compiler.Driver.Compile.ModuleIrStore as Mir
+import Compiler.Elab.Types
 import Compiler.Loader.ClosureGraph
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
@@ -15,46 +19,85 @@ mkMod name imports addr =
 modA : ClosureMod
 modA = mkMod "A" ["B"] "addr-A"
 
-modB : ClosureMod
-modB = mkMod "B" ["C"] "addr-B"
-
-modB2 : ClosureMod
-modB2 = mkMod "B" ["C"] "addr-B2"
-
-modC : ClosureMod
-modC = mkMod "C" [] "addr-C"
-
-modC2 : ClosureMod
-modC2 = mkMod "C" [] "addr-C2"
-
-modX : ClosureMod
-modX = mkMod "X" [] "addr-X"
-
-modX2 : ClosureMod
-modX2 = mkMod "X" [] "addr-X2"
-
-modsBase : List ClosureMod
-modsBase = [modA, modB, modC, modX]
-
-modsDep : List ClosureMod
-modsDep = [modA, modB2, modC, modX]
-
-modsTrans : List ClosureMod
-modsTrans = [modA, modB, modC2, modX]
-
-modsUnrelated : List ClosureMod
-modsUnrelated = [modA, modB, modC, modX2]
+modA2 : ClosureMod
+modA2 = mkMod "A" ["B"] "addr-A2"
 
 -- | @name module-ir-input-address
 export case_module_ir_input_address : () ->{TEnv.testenv} Unit
 case_module_ir_input_address () =
   let
-    base = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA
-    depChanged = Mir.moduleIrAddressOf (moduleGraphOf modsDep) modsDep modA
-    transitiveChanged = Mir.moduleIrAddressOf (moduleGraphOf modsTrans) modsTrans modA
-    unrelatedChanged = Mir.moduleIrAddressOf (moduleGraphOf modsUnrelated) modsUnrelated modA
+    base = Mir.moduleIrAddressOf modA "facts-base"
+    factsChanged = Mir.moduleIrAddressOf modA "facts-other"
+    modChanged = Mir.moduleIrAddressOf modA2 "facts-base"
+    stable = Mir.moduleIrAddressOf (mkMod "A" ["B"] "addr-A") "facts-base"
   in let
-      _ = checkCase "dep-changes" (base /= depChanged) "imported module semantic change must change ModuleIR address"
-      _ = checkCase "transitive-changes" (base /= transitiveChanged) "transitive import closure change must change ModuleIR address"
-      _ = checkCase "unrelated-same" (base == unrelatedChanged) "unrelated module change must not change ModuleIR address"
+      _ = checkCase "facts-change" (base /= factsChanged) "consumed facts change must change ModuleIR address"
+      _ = checkCase "module-change" (base /= modChanged) "module checked address change must change ModuleIR address"
+      _ = checkCase "stable" (base == stable) "same module and facts keep ModuleIR address"
     in checkCase "nonempty" (base /= "") "ModuleIR address is non-empty"
+
+lang : LangNames
+lang = LangItem.neutralLangNames
+
+tyZero : Term
+tyZero = TType levelZero
+
+dataA : DtData
+dataA = DtData "A" [] (DtDataVariants []) tyZero [] False
+
+dataA2 : DtData
+dataA2 = DtData "A" [] (DtDataVariants []) tyZero [] True
+
+extData : DtData
+extData = DtData "Ext" [] (DtDataVariants []) tyZero [] False
+
+extData2 : DtData
+extData2 = DtData "Ext" [] (DtDataVariants []) tyZero [] True
+
+rtDef : Term -> DtDef
+rtDef body = DtDef@{ name = "Mod.rt", ty = TGlobal "Ext", body = body, span = Nothing }
+
+ownDef : Term -> DtDef
+ownDef body = DtDef@{ name = "Mod.own", ty = TGlobal "A", body = body, span = Nothing }
+
+factsBase : ModuleLowerInput
+factsBase =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+
+factsOwnDataChanged : ModuleLowerInput
+factsOwnDataChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA2] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+
+factsExtDataChanged : ModuleLowerInput
+factsExtDataChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData2] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+
+factsRtBodyChanged : ModuleLowerInput
+factsRtBodyChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper2")] [("Ext", TGlobal "A")] [] False lang
+
+factsRtTypeChanged : ModuleLowerInput
+factsRtTypeChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [DtDef@{ name = "Mod.rt", ty = TGlobal "Ext2", body = TGlobal "helper1", span = Nothing }] [("Ext", TGlobal "A")] [] False lang
+
+factsGlobalsChanged : ModuleLowerInput
+factsGlobalsChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A2")] [] False lang
+
+-- | @name module-ir-facts-digest
+export case_module_ir_facts_digest : () ->{TEnv.testenv} Unit
+case_module_ir_facts_digest () =
+  let
+    base = Facts.moduleLowerInputDigest factsBase
+    ownData = Facts.moduleLowerInputDigest factsOwnDataChanged
+    extDataD = Facts.moduleLowerInputDigest factsExtDataChanged
+    rtBody = Facts.moduleLowerInputDigest factsRtBodyChanged
+    rtType = Facts.moduleLowerInputDigest factsRtTypeChanged
+    globalD = Facts.moduleLowerInputDigest factsGlobalsChanged
+  in let
+      _ = checkCase "own-data-changes" (base /= ownData) "own data change must change module facts digest"
+      _ = checkCase "ext-data-changes" (base /= extDataD) "consumed external data change must change module facts digest"
+      _ = checkCase "rt-body-same" (base == rtBody) "unconsumed external runtime body must not change module facts digest"
+      _ = checkCase "rt-type-changes" (base /= rtType) "consumed external type change must change module facts digest"
+      _ = checkCase "globals-change" (base /= globalD) "consumed global type change must change module facts digest"
+    in MkUnit

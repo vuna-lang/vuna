@@ -10,7 +10,7 @@ bad =
   Builder.erase
     (Builder.withBlockScope (\scope0 =>
       let
-        l = Builder.bindLabel scope0 (Symbol.escapeLabel Symbol.EscapeTest ".Lbad")
+        l = Builder.bindLabel scope0 (Symbol.runtimeTemplateLabel ".Lbad")
         p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
         p1 = Builder.assumeReg p0 Model.Rsi Builder.KInt
         p2 = Builder.callNoReturnJoin scope0 p1 Builder.RtAdd l Builder.isOk

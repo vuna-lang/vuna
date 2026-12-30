@@ -5,4 +5,4 @@ import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Symbol as Symbol
 
 bad : List Model.Instr
-bad = Builder.erase (Builder.loadSlot Builder.beginPlan Model.Rax (Model.escapeSlot Symbol.EscapeTest 0) Builder.isOk)
+bad = Builder.erase (Builder.loadSlot Builder.beginPlan Model.Rax (Model.slotRefAt 0) Builder.isOk)

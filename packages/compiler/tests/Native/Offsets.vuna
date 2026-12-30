@@ -22,10 +22,6 @@ noField : Maybe NativeLayout.FieldRef -> Bool
 noField Nothing = True
 noField _ = False
 
-noSite : Maybe Symbol.EscapeSite -> Bool
-noSite Nothing = True
-noSite _ = False
-
 -- | @name native-layout-fields
 export case_native_layout_fields : () ->{TEnv.testenv} Unit
 case_native_layout_fields () =
@@ -79,33 +75,21 @@ case_native_layout_fields () =
         && NativeLayout.handlerOwnedScopeBaseOff == 208
         && NativeLayout.fieldOffsetOf NativeLayout.handlerOwnedScopeBaseField == 208)
       "handler 帧为 inline abort 保留 owned scope 边界字段"
-    _ = checkCase "escape-site"
-      (noSite (NativeLayout.fieldRefEscapeSite NativeLayout.strLengthField)
-        && case NativeLayout.fieldRefEscapeSite (NativeLayout.escapeField Symbol.EscapeTest 24) of
-             Just Symbol.EscapeTest => True
-             _ => False
-        && NativeLayout.fieldOffsetOf (NativeLayout.escapeField Symbol.EscapeTest 24) == 24)
-      "显式布局逃逸口保留审计站点"
+    _ = checkCase "template-field"
+      (NativeLayout.fieldOffsetOf (NativeLayout.runtimeTemplateField 24) == 24
+        && NativeLayout.fieldRefName (NativeLayout.runtimeTemplateField 24) == "runtime.template"
+        && NativeLayout.fieldOffsetOf (NativeLayout.stackProbeField 2) == 8192)
+      "运行时模板字段工厂保留偏移"
   in MkUnit
 
 -- | @name native-escape-bounds
 export case_native_escape_bounds : () ->{TEnv.testenv} Unit
 case_native_escape_bounds () =
   let
-    validFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 0)))] ["M"]
-    badFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 1)))] ["M"]
-    framelessSlotFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IMov (OpReg Rax) (OpMem (escapeSlot Symbol.EscapeTest 0)))] ["M"]
+    validFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (slotRefAt 0)))] ["M"]
+    badFn = NativeFunc (Symbol.funcCodeSym "f") (frameSizeOfBytes 16) [IOp (IMov (OpReg Rax) (OpMem (slotRefAt 1)))] ["M"]
+    framelessSlotFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IMov (OpReg Rax) (OpMem (slotRefAt 0)))] ["M"]
     _ = checkCase "escape-slot-fits" (length (Verify.verifyFunc validFn) == 0) "帧内逃逸槽通过 Verify 帧界检查"
     _ = checkCase "escape-slot-oob" (length (Verify.verifyFunc badFn) > 0) "越界逃逸槽被 Verify 拒绝"
     _ = checkCase "escape-slot-frameless" (length (Verify.verifyFunc framelessSlotFn) > 0) "无帧函数的逃逸槽被 Verify 拒绝"
-    _ = checkCase "escape-slot-site"
-      (case memRefEscapeSite (escapeSlot Symbol.EscapeTest 2) of
-         Just Symbol.EscapeTest => True
-         _ => False)
-      "escapeSlot 保留审计站点"
-    _ = checkCase "escape-slot-site-none"
-      (case memRefEscapeSite HdrRef of
-         Nothing => True
-         _ => False)
-      "非逃逸帧槽不带逃逸站点"
   in MkUnit

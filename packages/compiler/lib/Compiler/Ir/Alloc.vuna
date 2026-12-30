@@ -994,7 +994,6 @@ indicesInRange arity (i :: rest) = i >= 0 && i < arity && indicesInRange arity r
 
 regionConstraintMatches : Int -> IrAllocResultSummary -> IrAllocRegionConstraint -> Bool
 regionConstraintMatches _ IrAllocResultConstructed IrAllocRegionCallerActive = True
-regionConstraintMatches arity IrAllocResultConstructed (IrAllocRegionParam i) = i >= 0 && i < arity
 regionConstraintMatches _ IrAllocResultNotConstructed IrAllocRegionNone = True
 regionConstraintMatches _ _ _ = False
 
@@ -1182,7 +1181,9 @@ planExpr fuel ctx ir =
       IrGlobal _ => ir
       IrRt sym =>
         if irScopedRuntimeAllocSym sym && irRuntimeAllocArity sym == 0 then
-          IrAllocPlaced (firstOf (rtAllocPlace ctx)) (IrRt sym)
+          case allocPlaceMaybe ctx of
+            Just placeP => IrAllocPlaced (firstOf placeP) (IrRt sym)
+            Nothing => IrRt sym
         else
           ir
       IrInt _ => ir
@@ -1201,11 +1202,13 @@ planExpr fuel ctx ir =
         in IrProj@{ base = base2, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>
         let
-          place = firstOf (rtAllocPlace ctx)
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
           base2 = planExpr (fuel - 1) ctx2 base
           fields2 = map (\p => (firstOf p, planExpr (fuel - 1) ctx2 (secondOf p))) fields
-        in IrAllocPlaced place (IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy })
+          upd = IrRecUpd@{ base = base2, family = family, fields = fields2, resTy = resTy }
+        in case allocPlaceMaybe ctx of
+             Just placeP => IrAllocPlaced (firstOf placeP) upd
+             Nothing => upd
       IrRtApp (RtM RtIrStScope) [IrInt sid, body] =>
         let
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs (Just sid) False ctx.pcDest ctx.pcFbOverride
@@ -1214,7 +1217,7 @@ planExpr fuel ctx ir =
                if irCtorPromoteEligible ctx.pcDecls family ctor tys args then
                  let
                    args2 = map (planExpr (fuel - 1) ctx2) args
-                   place = IrAllocPromoteCopy (IrRegionLocal outerSid)
+                   place = IrAllocPromoteCopy outerSid
                  in IrRtApp (RtM RtIrStScope) [IrInt sid, IrAllocPlaced place (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })]
                else
                  IrRtApp (RtM RtIrStScope) [IrInt sid, planExpr (fuel - 1) ctx2 body]
@@ -1240,9 +1243,13 @@ planExpr fuel ctx ir =
         let
           rbs = runtimeBindersOf bs
           lamArities = closureBinderArities rbs (scrutLamArity scrut)
-          used = checkExpr ctx.pcDecls ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs NameSet.empty (insertBinderIds rbs IntSet.empty) lamArities body
-          boundOk = firstOf used && not (secondOf used)
           regionCtx = hasScope ctx.pcScope || ctx.pcDest
+          used =
+            if regionCtx then
+              checkExpr ctx.pcDecls ctx.pcTbl (64 + 8 * irSize body) ctx.pcDestDefs NameSet.empty (insertBinderIds rbs IntSet.empty) lamArities body
+            else
+              (True, False)
+          boundOk = firstOf used && not (secondOf used)
           scrutAllow = boundOk && regionCtx
           ctxScrut = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope scrutAllow ctx.pcDest ctx.pcFbOverride
           ctxBody = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope ctx.pcAllow ctx.pcDest ctx.pcFbOverride
@@ -1252,18 +1259,9 @@ planExpr fuel ctx ir =
           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs Nothing False False ctx.pcFbOverride
           lam = IrLam bs spec (planExpr (fuel - 1) ctx2 body)
         in if irLamAllocatesEnv bs body then
-             let
-               inScope = hasScope ctx.pcScope
-               region = ctx.pcAllow && inScope
-               dest = ctx.pcAllow && not inScope && ctx.pcDest
-               place =
-                 if region then
-                   IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
-                 else if dest then
-                   IrAllocRegion IrRegionCaller
-                 else
-                   IrAllocGcFallback (fallbackReason ctx)
-             in IrAllocPlaced place lam
+             case allocPlaceMaybe ctx of
+               Just placeP => IrAllocPlaced (firstOf placeP) lam
+               Nothing => lam
            else
              lam
       IrApp _ _ _ =>
@@ -1298,34 +1296,45 @@ planPrimitiveRtApp fuel ctx sym args =
     args2 = map (planExpr fuel ctx2) args
   in IrAllocPlaced primitiveFallbackPlace (IrRtApp sym args2)
 
-rtAllocPlace : PlanCtx -> (IrAllocPlace, Bool)
-rtAllocPlace ctx =
+-- | 当前上下文可用的放置事实。`Nothing` 表示作用域内逃逸且没有可证明的放置方式：
+--   规划器不写过渡 GC 回退，留给分配计划校验做稳定编译期拒绝。
+allocPlaceMaybe : PlanCtx -> Maybe (IrAllocPlace, Bool)
+allocPlaceMaybe ctx =
   let
     inScope = hasScope ctx.pcScope
     region = ctx.pcAllow && inScope
     dest = ctx.pcAllow && not inScope && ctx.pcDest
   in if region then
-       (IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope)), True)
+       Just (IrAllocRegion (IrAllocTargetLocal (scopeIdOf ctx.pcScope)), True)
      else if dest then
-       (IrAllocRegion IrRegionCaller, True)
-     else
-       (IrAllocGcFallback (fallbackReason ctx), False)
+       Just (IrAllocRegion IrAllocTargetCaller, True)
+     else case ctx.pcFbOverride of
+       Just reason => Just (IrAllocGcFallback reason, False)
+       Nothing => if inScope then Nothing else Just (IrAllocGcFallback IrGcNoScope, False)
 
 planRtAppAlloc : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
 planRtAppAlloc fuel ctx sym args =
   let
-    placeP = rtAllocPlace ctx
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
-    args2 = map (planExpr fuel ctx2) args
-  in IrAllocPlaced (firstOf placeP) (IrRtApp sym args2)
+    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+  in case allocPlaceMaybe ctx of
+       Just placeP =>
+         let
+           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+           args2 = map (planExpr fuel ctx2) args
+         in IrAllocPlaced (firstOf placeP) (IrRtApp sym args2)
+       Nothing => IrRtApp sym (map (planExpr fuel ctxFallback) args)
 
 planConcatManyAlloc : Int -> PlanCtx -> List Ir -> Ir
 planConcatManyAlloc fuel ctx parts =
   let
-    placeP = rtAllocPlace ctx
-    ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
-    parts2 = map (planExpr fuel ctx2) parts
-  in IrAllocPlaced (firstOf placeP) (IrConcatMany parts2)
+    ctxFallback = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+  in case allocPlaceMaybe ctx of
+       Just placeP =>
+         let
+           ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+           parts2 = map (planExpr fuel ctx2) parts
+         in IrAllocPlaced (firstOf placeP) (IrConcatMany parts2)
+       Nothing => IrConcatMany (map (planExpr fuel ctxFallback) parts)
 
 planAlt : Int -> PlanCtx -> IrAlt -> IrAlt
 planAlt fuel ctx alt =
@@ -1346,12 +1355,6 @@ scopeIdOf : Maybe Int -> Int
 scopeIdOf (Just sid) = sid
 scopeIdOf Nothing = 0
 
-fallbackReason : PlanCtx -> IrAllocFallbackReason
-fallbackReason ctx =
-  case ctx.pcFbOverride of
-    Just reason => reason
-    Nothing => if hasScope ctx.pcScope then IrGcEscapesScope else IrGcNoScope
-
 planCtor : Int -> PlanCtx -> String -> String -> Maybe (List IrTy) -> List Ir -> Ir
 planCtor fuel ctx family ctor tys args =
   if fuel <= 0 then
@@ -1364,19 +1367,18 @@ planCtor fuel ctx family ctor tys args =
          IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (planExpr (fuel - 1) (PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride)) args }
        else
          let
-           inScope = hasScope ctx.pcScope
-           region = ctx.pcAllow && inScope
-           dest = ctx.pcAllow && not inScope && ctx.pcDest
-           place =
-             if region then
-               IrAllocRegion (IrRegionLocal (scopeIdOf ctx.pcScope))
-             else if dest then
-               IrAllocRegion IrRegionCaller
-             else
-               IrAllocGcFallback (fallbackReason ctx)
-           argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (region || dest) ctx.pcDest ctx.pcFbOverride
-           args2 = map (planExpr (fuel - 1) argCtx) args
-         in IrAllocPlaced place (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })
+           ctorIr = IrCtor@{ family = family, ctor = ctor, tys = tys, args = args }
+         in case allocPlaceMaybe ctx of
+              Just placeP =>
+                let
+                  argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+                  args2 = map (planExpr (fuel - 1) argCtx) args
+                in IrAllocPlaced (firstOf placeP) (IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 })
+              Nothing =>
+                let
+                  argCtx = PlanCtx decls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+                  args2 = map (planExpr (fuel - 1) argCtx) args
+                in IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 }
 
 planApp : Int -> PlanCtx -> Ir -> Ir
 planApp fuel ctx ir =
@@ -1409,11 +1411,17 @@ planApp fuel ctx ir =
                 rebuildApp head2 parts2
          IrRt sym =>
            if irScopedRuntimeAllocSym sym && length parts == irRuntimeAllocArity sym then
-             let
-               placeP = rtAllocPlace ctx
-               ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
-               parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
-             in IrAllocPlaced (firstOf placeP) (rebuildApp head parts2)
+             case allocPlaceMaybe ctx of
+               Just placeP =>
+                 let
+                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope (secondOf placeP) ctx.pcDest ctx.pcFbOverride
+                   parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
+                 in IrAllocPlaced (firstOf placeP) (rebuildApp head parts2)
+               Nothing =>
+                 let
+                   ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
+                   parts2 = map (\part => (firstOf part, planExpr (fuel - 1) ctx2 (secondOf part))) parts
+                 in rebuildApp head parts2
            else if irRuntimePrimitiveAllocSym sym then
              let
                ctx2 = PlanCtx ctx.pcDecls ctx.pcTbl ctx.pcDestDefs ctx.pcScope False ctx.pcDest ctx.pcFbOverride
@@ -1463,28 +1471,36 @@ planDefBody decls tbl destDefs dest fbOverride body =
   let ctx = PlanCtx decls tbl destDefs Nothing dest dest fbOverride in
   planExpr (96 + 12 * irSize body) ctx body
 
-planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> IrDef -> IrDef
-planDef decls tbl destDefs recs summaryTbl required (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> IrDef -> IrDef
+planDef decls tbl destDefs recs summaryTbl required fallbackAllowed (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     dest = NameSet.member name destDefs
     status = summaryStatusOfDef decls recs summaryTbl required (IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = body, recOk = recOk, initGuard = initGuard, span = span })
-    fbOverride =
+    fbBase =
       case status of
         SummaryMissing => Just IrGcMissingSummary
         SummaryMismatch => Just IrGcSummaryMismatch
         SummaryOwn => Nothing
         SummaryOk => Nothing
+    -- 入口根单元里的派生克隆 / 不可达的库定义保留显式稳定回退；入口可达的用户模块
+    -- 未覆盖逃逸仍由规划校验拒绝（不写过渡回退）。
+    allowFallback = body.defUnit == entryRootUnitName || NameSet.member name fallbackAllowed
+    fbOverride = if allowFallback then Just IrGcUnsupportedShape else fbBase
     expr = planDefBody decls tbl destDefs dest fbOverride body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
 
-export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
-planAllocationsWithSummaries decls summaryTbl required defs =
+export planAllocationsWithSummariesKeeping : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
+planAllocationsWithSummariesKeeping decls summaryTbl required fallbackAllowed defs =
   let
     defs1 = Scope.expandScopeWrappers defs
     tbl = defTblOf defs1
     recs = recursiveDefNames defs1
     destDefs = NameSet.fromFoldable (computeDestDefs decls summaryTbl required defs1)
-  in map (planDef decls tbl destDefs recs summaryTbl required) defs1
+  in map (planDef decls tbl destDefs recs summaryTbl required fallbackAllowed) defs1
+
+export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
+planAllocationsWithSummaries decls summaryTbl required defs =
+  planAllocationsWithSummariesKeeping decls summaryTbl required NameSet.empty defs
 
 export planAllocations : List IrTyDecl -> List IrDef -> List IrDef
 planAllocations decls defs =
@@ -1510,7 +1526,7 @@ hasDestPlaceFuel fuel ir =
     False
   else
     case ir of
-      IrAllocPlaced (IrAllocRegion IrRegionCaller) _ => True
+      IrAllocPlaced (IrAllocRegion IrAllocTargetCaller) _ => True
       IrAllocPlaced _ inner => hasDestPlaceFuel (fuel - 1) inner
       _ => anyTrue (map (hasDestPlaceFuel (fuel - 1)) (irChildren ir))
 
@@ -1552,7 +1568,6 @@ irAllocClassText IrAllocClassPromoteCopy = "promote-copy"
 
 export irAllocFallbackReasonText : IrAllocFallbackReason -> String
 irAllocFallbackReasonText IrGcNoScope = "no-scope"
-irAllocFallbackReasonText IrGcEscapesScope = "escapes-scope"
 irAllocFallbackReasonText IrGcUnknownCallee = "unknown-callee"
 irAllocFallbackReasonText IrGcUnsupportedShape = "unsupported-shape"
 irAllocFallbackReasonText IrGcMissingSummary = "missing-summary"
@@ -1561,12 +1576,9 @@ irAllocFallbackReasonText IrGcRuntimePrimitive = "runtime-primitive"
 
 export irAllocPlaceText : IrAllocPlace -> String
 irAllocPlaceText IrAllocStack = "stack"
-irAllocPlaceText (IrAllocRegion (IrRegionLocal sid)) = "region(local:${strFromInt sid})"
-irAllocPlaceText (IrAllocRegion (IrRegionParam i)) = "region(param:${strFromInt i})"
-irAllocPlaceText (IrAllocRegion IrRegionCaller) = "region(caller)"
-irAllocPlaceText (IrAllocPromoteCopy (IrRegionLocal sid)) = "promote-copy(scope:${strFromInt sid})"
-irAllocPlaceText (IrAllocPromoteCopy (IrRegionParam i)) = "promote-copy(param:${strFromInt i})"
-irAllocPlaceText (IrAllocPromoteCopy IrRegionCaller) = "promote-copy(caller)"
+irAllocPlaceText (IrAllocRegion (IrAllocTargetLocal sid)) = "region(local:${strFromInt sid})"
+irAllocPlaceText (IrAllocRegion IrAllocTargetCaller) = "region(caller)"
+irAllocPlaceText (IrAllocPromoteCopy sid) = "promote-copy(scope:${strFromInt sid})"
 irAllocPlaceText (IrAllocGcFallback reason) = "gc-fallback(${irAllocFallbackReasonText reason})"
 
 export record IrAllocPoint(..) where
@@ -1589,13 +1601,9 @@ export irAllocBoundaryText : IrAllocPlace -> String
 irAllocBoundaryText place =
   case place of
     IrAllocStack => "none"
-    IrAllocRegion (IrRegionLocal sid) => "scope:${strFromInt sid}"
-    IrAllocRegion (IrRegionParam i) => "param:${strFromInt i}"
-    IrAllocRegion IrRegionCaller => "caller"
-    IrAllocPromoteCopy (IrRegionLocal sid) => "promote:scope:${strFromInt sid}"
-    IrAllocPromoteCopy (IrRegionParam i) => "promote:param:${strFromInt i}"
-    IrAllocPromoteCopy IrRegionCaller => "promote:caller"
-    IrAllocGcFallback IrGcEscapesScope => "escape:${irAllocFallbackReasonText IrGcEscapesScope}"
+    IrAllocRegion (IrAllocTargetLocal sid) => "scope:${strFromInt sid}"
+    IrAllocRegion IrAllocTargetCaller => "caller"
+    IrAllocPromoteCopy sid => "promote:scope:${strFromInt sid}"
     IrAllocGcFallback reason => "fallback:${irAllocFallbackReasonText reason}"
 
 allocPointBoundaryText : IrAllocPoint -> String

@@ -219,7 +219,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
                 arity = 0,
                 deps = irDefDeps d,
                 ty = irDefTy d,
-                body = IrDefBody [] Nothing info.ciBody (irDefUnit d) emptyDefRegionSig,
+                body = IrDefBody [] Nothing info.ciBody entryRootUnitName emptyDefRegionSig,
                 recOk = irDefRecValueOk d,
                 initGuard = irDefInitGuard d,
                 span = irDefSpan d
@@ -752,6 +752,50 @@ firstResidualReason ln (d :: rest) =
       Nothing => "residual effect lowering protocol"
   else
     firstResidualReason ln rest
+
+-- | 整程序 direct 降级结果：保留所有非残留定义（含被不可降级定义传递依赖的定义
+--   一并剔除），用于入口中立的模块级 codegen；残留定义只由入口可达性校验决定报错。
+export record DirectAllDetail(..) where
+  dadDefs : List IrDef
+  dadDropped : List String
+  dadResidual : List String
+
+defBodyRefs : IrDef -> List String
+defBodyRefs d = irGlobalsOf (irDefFullBody d)
+
+anyRefIn : NameSet.NameSet -> List String -> Bool
+anyRefIn _ [] = False
+anyRefIn acc (r :: rest) = if NameSet.member r acc then True else anyRefIn acc rest
+
+unsafeDependentsRound : NameSet.NameSet -> List IrDef -> NameSet.NameSet
+unsafeDependentsRound unsafe defs =
+  foldl
+    (\acc, d =>
+      if anyRefIn acc (defBodyRefs d) then
+        NameSet.insert (irDefName d) acc
+      else acc)
+    unsafe
+    defs
+
+unsafeDependentsFix : Int -> NameSet.NameSet -> List IrDef -> NameSet.NameSet
+unsafeDependentsFix fuel unsafe defs =
+  if fuel <= 0 then unsafe
+  else
+    let next = unsafeDependentsRound unsafe defs
+    in if NameSet.toList next == NameSet.toList unsafe then unsafe else unsafeDependentsFix (fuel - 1) next defs
+
+-- | 对所有定义做 direct 降级并剔除残留下游（确定性，不依赖入口可达集）。
+export lowerAllDetail : LangNames -> List IrDef -> DirectAllDetail
+lowerAllDetail ln defs =
+  let
+    inlined = inlineWrappers ln 16 defs
+    clonePairs = collectClauseClones ln inlined
+    rewritten = rewriteDefs ln clonePairs inlined
+    withClones = append rewritten (map cloneDefOf clonePairs)
+    residual = residualDefNames ln withClones
+    unsafe = unsafeDependentsFix 64 (NameSet.fromFoldable residual) withClones
+    safe = filter (\d => not (NameSet.member (irDefName d) unsafe)) withClones
+  in DirectAllDetail safe (NameSet.toList unsafe) residual
 
 -- | 尝试把可达定义整体降成 direct 效应，并返回逐定义的判定明细。
 export lowerDetail : LangNames -> List String -> List IrDef -> DirectLowerDetail

@@ -7,4 +7,4 @@ export goodOp : Op
 goodOp = ILeaScale@{ dst = Rax, base = Rbx, scale = Scale4, off = 0 }
 
 export goodMem : Op
-goodMem = IMovMem (OpMem (PtrRef PRax (NativeLayout.escapeField Symbol.EscapeTest 0))) (RegImmReg Rcx)
+goodMem = IMovMem (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rcx)

@@ -106,10 +106,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `gc_sweep_slow` / `gc_free_push` / `gc_quarantine_push` / `gc_quarantine_release` / `gc_append` /
   `gc_trap_line` / `gc_hex` / `gc_trap_bad` / `gc_free_audit` / `gc_trap_report` 及 `trap_*` /
   `assert` / `prim_fail` / `todo`）。`CallSig` 覆盖参数 / 结果 / clobber / mayAlloc / maySlow /
-  noreturn 事实；GC 模板片段边界用显式审计的 `assumeTemplateRegs`（`gcKeep`）与
-  `assumeTemplateState`（`gcResetAll` / `gcStart`）归一化构造状态（不发射指令，只服务手写模板迁移）。
-  未迁移的宿主系统调用包装与模板中的固定局部标签 / 裸帧槽 / 固定字段仍保留显式 `emitUnchecked` /
-  `EscapeSite` 逃逸，由 `Verify` 兜底并在 `TODO.md` 登记移除条件。
+  noreturn 事实；GC 模板片段边界经 `Builder.reindexPlan` / `refreshState` 做状态收口（不发射指令）。
+  手写运行时模板的固定局部标签、固定帧槽与固定字段分别由 `Symbol` 的域标签工厂、
+  `Model.slotRefAt` 与 `Native.Layout` 的域字段工厂构造；`Verify` 对所有 `SlotRef` 覆盖帧界并
+  拒绝无帧函数引用帧槽。
 - native 构造器结构化控制流与作用域句柄：`withBlockScope` 绑定全新词法 `Region` 作用域
   `Scope s n`，作用域内发放 `LabelHandle s`（`freshLabel` / `bindLabel`）与带类型级槽序号的
   `SlotHandle s n`（`allocSlot`）；标签/槽组合子（`labelHereScoped` / `jumpScoped` /
@@ -135,9 +135,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   本地作用域配对关闭；非返回尾转移（trap / `restore_handler_loop`）先关闭当前帧或改为
   无帧叶子，再按普通出口义务检查，不设按函数 + 目标登记的豁免。
 - native 封帧前按指令实际引用的槽（含 pinned 栈块，保序保持相邻槽位移）做帧槽压缩，
-  消除寄存器提升 / 死存储留下的未写槽洞，避免保守 GC 在 prologue 为每个洞写 0；互递归
-  堆降级组共享统一填充帧，保留原槽布局不做压缩。GC 段索引使用 16 项直接映射命中缓存
-  加速保守根扫描的段定位。
+  消除寄存器提升 / 死存储留下的未写槽洞；prologue 只清未写洞，复用帧（递归 / 回边）与大帧
+  清全部帧槽（含对齐 padding），避免保守 GC 把栈上遗留的旧指针当根；栈实参与保存寄存器
+  的 8 字节对齐空洞也立即清零。互递归堆降级组共享统一填充帧，保留原槽布局不做压缩。
+  GC 段索引使用 16 项直接映射命中缓存加速保守根扫描的段定位。
 - native 符号按作用域与类别分开：`LocalLabel` 仅作函数内控制流标签，`CodeSym` 表示函数 /
   运行时 / wrapper / 外部代码符号，`DataSym` 表示只读常量、字符串 / 浮点字面量、`.bss` 与闭包等
   数据符号；构造子不导出，只由 `Abi` / `Native.Symbol` 命名工厂或 `newLabel` 发出。`ICall`、
@@ -146,9 +147,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
 - `PtrRef` 的偏移只来自 `Native.Layout.FieldRef`：内置布局常量（字符串、块头、闭包、列表、数组、
   浮点、fiber、handler、segment、GC 诊断、观测槽、scratch、mut / owned header 等）与 `Ir.Layout`
   的 boxed record / variant / elem 查询集中定义，未知字段返回 `Nothing`，不回退到手写偏移；
-  手写运行时模板 / 桥接固定偏移只能经带 `EscapeSite` 的 `escapeField` 逃逸口进入，逃逸站点在
-  `TODO.md` 登记；`escapeLabel` / `escapeSlot` 同样保留 `EscapeSite` 审计站点，`Verify`
-  覆盖逃逸槽帧界并拒绝无帧函数引用帧槽。
+  手写运行时模板 / 桥接固定偏移经 `Native.Layout` 的域字段工厂（`runtimeTemplateField` /
+  `gcRootField` / `logField` / `obsField` / `bridgeField` / `stackProbeField` 等）构造，固定槽经
+  `Model.slotRefAt` 表达为带 `Fin` 界的 `SlotRef`，固定标签经 `Symbol` 的域标签工厂发出，
+  不再保留 `EscapeSite` 逃逸口；`Verify` 统一检查 `SlotRef` 帧界并拒绝无帧函数引用帧槽。
 - native 语义测试在 `packages/compiler/tests/Native/`：`Builder` / `RuntimeSignatures` 校验构造期
   状态谓词、签名 / noreturn / tailJump 守卫与 GC / trap 族旧模板渲染对拍；`RuntimeTable` /
   `CompareSemantics` 校验
@@ -247,8 +249,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   （运行时字段 kind 均为立即数标量 / 纯枚举）标为 `IrAllocPromoteCopy`：值仍在内层 region
   构造，边界处经 `st_region_promote` 前向重叠安全复制进外层 region 并更新当前作用域检查点，
   作用域退出时保留副本；没有外层本地作用域、含指针 / 不确定字段、线性 / owned / 可变句柄 /
-  借用视图或其它逃逸形态保持显式 `GcFallback(escapes-scope)`，不静默复制（过渡项见
-  `TODO.md`）。record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
+  借用视图或其它未覆盖逃逸形态不再产生过渡 GC 回退：用户模块在规划校验阶段明确拒绝，
+  入口根单元里的整程序派生克隆保留显式 `GcFallback(unsupported-shape)`。record 更新
+  同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
   （浮点装箱、可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
   由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入作用域放置协议
   前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置列出。规划后校验器
@@ -260,10 +263,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   生成路径），不在 codegen 重新决定分配。`vuna build --alloc-report` 复用同一规划 / 校验结果
   输出确定性分配报告（按定义逐点列出类别、放置、回退原因与派生 `boundary=`，头部给出总点数、
   GC 回退数、不同边界数与 `copy-sites`），不另建 profile / ledger 文件。`boundary=` 只从放置
-  事实派生：`scope:N` / `param:N` / `caller`（调用方活跃 region，原目的地分配）/
-  `escape:escapes-scope`（未覆盖逃逸的登记回退边界）/ `promote:scope:N`（提升复制目标外层
-  作用域）/ `fallback:<reason>` / `none`；`copy-sites` 按 `IrAllocPromoteCopy` 放置事实计数，
-  未覆盖逃逸仍为显式回退。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
+  事实派生：`scope:N` / `caller`（调用方活跃 region，原目的地分配）/
+  `promote:scope:N`（提升复制目标外层作用域）/ `fallback:<reason>` / `none`；
+  `copy-sites` 按 `IrAllocPromoteCopy` 放置事实计数。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
   行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=` 单 fiber 高水位（跨
   fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数、`rcopy=` / `rcopyb=`
   提升复制累计次数 / 负载字节；同一行尾还有 owned 分配器 `oalloc=` / `ofree=` / `oreuse=`
@@ -273,11 +275,11 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   零 GC / region / owned 夹具（如 `scoped_*` / `scoped_escape` / `owned_reuse_loop`）不设
   独立断言门禁：行为由普通 `vuna test` 覆盖，`gc` / `zero_gc` / `region` / `owned` / `drops`
   读数作为 `bench/run.sh --obs` 的普通确定性指标与其它指标同阈值对比（默认库顶层 CAF 等
-  其他未覆盖路径仍保留显式回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
-  最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
-  作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
-  下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
-  身份，当前尚无分配侧生产者，见 `TODO.md`）。函数级 region / 分配摘要是一个结构化签名：
+  其他未覆盖路径仍保留显式回退原因）。分配事实中的 region 目标使用闭合的结构化表示：
+  `IrAllocTargetLocal`（词法局部作用域，必须是最内层活动 scope）与 `IrAllocTargetCaller`
+  （调用方活跃 region，原目的地分配；只允许出现在无局部作用域的分配点）；函数 region 参数
+  下标仍由签名派生的 `IrDefRegionSig` / 摘要记录（`IrRegionParam i`），但不再作为分配目标
+  表示（运行时 region 索引擦除，当前不承接按参数 region 的分配）。函数级 region / 分配摘要是一个结构化签名：
   region 参数个数、结果分配目的地与结果 home region、参数值共享（`paramSharing`）与参数 region
   关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region 以及分配类别（含 promote-copy）；其中 region
   参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
@@ -306,9 +308,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `[shadowBase, shadowTop)` 活跃区作为根；帧头只存续点与先前帧指针，不写屏障、不分配 GC
   对象），尾调用安全并行拷贝后直接跳转；小的递归定义带原生栈快路径，当前 fiber 原生栈用量
   超过 1 MiB 才切到影子栈体（大定义只留影子栈体），浅层递归不为影子帧付固定开销。这些局部
-  降级仍不依赖运行时栈检查，高阶递归与间接深调用链由统一的可增长栈兜底。GC 堆空闲块按
-  2 的幂尺寸类复用；请求尺寸类为空时从更大的空闲类取块对半拆分复用（补段块起点位图），
-  避免不同编译阶段的对象尺寸分布变化导致 mapped 持续膨胀与 sweep 成本上升。
+  降级仍不依赖运行时栈检查，高阶递归与间接深调用链由统一的可增长栈兜底。
 - **资源限制**：native 产物启动时从 env 读预算，不进 codegen（同一 IR 的产物逐字节确定）：
   `VUNA_NATIVE_MEM_LIMIT_BYTES` 是每进程 GC 堆（live set + 单次分配）上限，缺省 1 GiB 且按
   live 自动抬高，显式设置即固定上限，放不下先强制整堆回收、仍然超出就原地报
@@ -363,17 +363,20 @@ sidecar 并重定位运行时位置行，槽位命中不触发精化重算。直
 `<状态>/prelude/artifacts/module-ir/<pkgKey>/<模块路径>/<地址>.ir`，只持久化 pre-assembly
 单元，不持久化整程序 `IrProgram`。`CheckedModule` 与 `ModuleIR` 的地址入口中立：不含
 入口名、入口文件或入口闭包；入口只属于最上层 Product / 装配根。`ModuleIR` 地址由格式
-版本、模块的 CheckedModule 槽地址与传递 import 依赖闭包的 CheckedModule 槽地址决定：
-无关模块、无关包、注释、行移动或更换 app 入口不改变地址；依赖语义变化只使实际依赖闭包
-miss。入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）不进入模块 `IrUnit`，由
-装配层按当前入口作为独立根单元 lowering；`initGuard` 也在装配阶段施加到最终入口定义。
-`ModuleASM` 的模块产码键同样按闭包收窄：去掉整程序类型/分配摘要，只取 salt、定义闭包
-摘要、闭包实际消费的类型声明与分配摘要以及归一化的定义起始位置；不同 app 入口与全量 /
-增量装配下，同一共享模块的 `.s` artifact（含 key）逐字节一致。入口壳 / 入口收尾合成定义
-仍作为 Product 根单元（不写模块缓存），whole-program native pass 的进一步局部化见
-`TODO.md`。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动
-命中 `ModuleIR` 后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做
-程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
+版本、模块的 CheckedModule 槽地址与模块级 lowering 消费事实摘要决定：消费事实只包含本模块
+data / def 以及被引用闭包里的外部 data 布局、外部 def 类型签名（不含普通运行时定义体）、
+外部 global 签名、契约名与字典族元数据；模块 lowering 用这份事实重建局部 `LwEnv`，不依赖
+整程序 `LwEnv` 或 import 闭包。无关模块、无关包、注释、行移动、更换 app 入口或上游普通
+运行时函数内部体变化不改变地址；被消费的布局 / 类型签名 / 类型级体 / 契约变化才 miss。
+入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）与入口壳不进入任何模块 `IrUnit`，
+由装配层按当前入口作为独立 Product 根单元 lowering；`initGuard` 也在装配阶段施加到根入口
+定义，入口模块自身保持可缓存。native 整程序 direct 降级 / prune 从入口种子可达闭包裁剪，
+只保留入口可达定义；模块 ASM 缓存键只摘要本单元可达闭包的定义摘要（规范化 binder 身份与
+codegen 可见 span）、闭包实际引用的类型声明、实际消费的分配摘要与形成事实，不携带整程序
+`ugFamDigest` / `ugSummaryDigest`；优化派生克隆与入口壳归入口根单元，形参事实按代码单元
+计算。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动命中 `ModuleIR`
+后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做程序级 SCC、
+binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
 `VUNA_IFACE_WRITE_OFF=1`（发布冷自举链的一次性派生）同时跳过 `ModuleIR` 读写与地址闭包
 计算，不把不会再被读取的整模块 IR 落盘或解码。PR 的 stage1 缓存构建不设 `VUNA_ELAB_FULL` /
 `VUNA_IFACE_WRITE_OFF`，复用 `VUNA_PKG_STATE` 中 stage0 稳定身份产出的 ElabUnit / ModuleIR /

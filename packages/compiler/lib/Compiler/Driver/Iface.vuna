@@ -441,7 +441,7 @@ hashDefView names d =
     body = if NameSet.member name names then Nothing else dtDefBody d
   in (name, dtDefType d, body)
 
-hashDefs : NameSet.NameSet -> List DtDef -> String
+export hashDefs : NameSet.NameSet -> List DtDef -> String
 hashDefs names ds =
   payloadDigest $ encTop (encList encDefView) $ sortByText defViewName $ map (hashDefView names) ds
 
@@ -449,7 +449,7 @@ hashOpaque : List String -> String
 hashOpaque names = payloadDigest $ encTop (encList encStr) $ sortByText (\n => n) names
 
 -- 数据族 + 构造子 / effect 元数据 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
-hashDatas : List DtData -> String
+export hashDatas : List DtData -> String
 hashDatas ds = payloadDigest $ encTop (encList encDtData) $ sortByText (\d => dtDataName d) ds
 
 hashEffects : List DtEffect -> String
@@ -466,7 +466,7 @@ hashClasses cs =
 encGlobal : (String, Term) -> List String -> List String
 encGlobal (n, t) acc = encStr n (encTerm t acc)
 
-hashGlobals : List (String, Term) -> String
+export hashGlobals : List (String, Term) -> String
 hashGlobals gs = payloadDigest $ encTop (encList encGlobal) $ sortByText (\p => firstOf p) gs
 
 -- 导出条目：ctor 条目的 `parent`（所属类型）也参与键与编码。
@@ -485,7 +485,7 @@ hashMacros : List MacroDecl -> String
 hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macroName ms
 
 -- 函数级 region / 分配摘要进接口哈希：摘要变化会使依赖方接口失效并换代缓存。
-hashAllocSummary : IrAllocModuleSummary -> String
+export hashAllocSummary : IrAllocModuleSummary -> String
 hashAllocSummary s = payloadDigest (IrCodec.encodeAllocModuleSummary s)
 
 -- 族声明（含 record 字段）：下游从 `euPrepared`/源码声明消费的字段名、顺序、字段

@@ -145,9 +145,9 @@ continuationFrameBody =
   append openFrameBody
     (append
       [
-        Model.IOp (Model.ILeaLocal Model.R11 (Symbol.escapeLabel Symbol.EscapeTest ".Lcont")),
+        Model.IOp (Model.ILeaLocal Model.R11 (Symbol.runtimeTemplateLabel ".Lcont")),
         Model.IOp (Model.IJmpReg Model.R11),
-        Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lcont"))
+        Model.IOp (Model.ILabel (Symbol.runtimeTemplateLabel ".Lcont"))
       ]
       (append closeFrameBody [Model.IOp Model.IRet]))
 
@@ -203,11 +203,11 @@ branchMismatchBody =
   [
     scopeEnter Obligation.ScopeStRegion,
     Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rax)),
-    Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lbranch_close")),
-    Model.IOp (Model.IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Ljoin")),
-    Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lbranch_close")),
+    Model.IOp (Model.IJcc Model.CondE (Symbol.runtimeTemplateLabel ".Lbranch_close")),
+    Model.IOp (Model.IJmp (Symbol.runtimeTemplateLabel ".Ljoin")),
+    Model.IOp (Model.ILabel (Symbol.runtimeTemplateLabel ".Lbranch_close")),
     scopeLeave Obligation.ScopeStRegion,
-    Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ljoin")),
+    Model.IOp (Model.ILabel (Symbol.runtimeTemplateLabel ".Ljoin")),
     Model.IOp Model.IRet
   ]
 
@@ -216,11 +216,11 @@ loopScopeBody =
   append openFrameBody
     (append
       [
-        Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Lloop_scope")),
+        Model.IOp (Model.ILabel (Symbol.runtimeTemplateLabel ".Lloop_scope")),
         scopeEnter Obligation.ScopeStRegion,
         scopeLeave Obligation.ScopeStRegion,
         Model.IOp (Model.ICmp (Model.OpReg Model.Rax) (Model.OpReg Model.Rax)),
-        Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lloop_scope"))
+        Model.IOp (Model.IJcc Model.CondE (Symbol.runtimeTemplateLabel ".Lloop_scope"))
       ]
       (append closeFrameBody [Model.IOp Model.IRet]))
 

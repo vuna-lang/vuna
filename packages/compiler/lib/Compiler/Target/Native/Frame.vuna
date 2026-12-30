@@ -9,7 +9,7 @@
 -- 槽号可以在不重叠的生命周期内复用：`frSlots` 是整帧的高水位上界，`frNext` 是
 -- 当前分配游标；`trimFrame` 在词法作用域结束时把游标回退到作用域起点，后续分配
 -- 复用这些槽号而帧大小不缩。`noteSlotCls` 对复用槽的 kind 做保守合并。
--- 手写 `escapeSlot` 的帧界仍由 `Verify` 兜底。
+-- 手写固定槽 `slotRefAt` 的帧界仍由 `Verify` 兜底。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
@@ -39,6 +39,20 @@ modelSlotId (MkSlot sid) = sid
 -- | 两个句柄是否指同一个槽。
 export sameSlot : Slot -> Slot -> Bool
 sameSlot a b = slotOf a == slotOf b
+
+-- | 按槽序号映射重写句柄（帧槽压缩后保持帧内布局事实同步）。
+export remapSlot : (Int -> Int) -> Slot -> Slot
+remapSlot f s = MkSlot (firstOf (freshSlotId (natFromInt (f (slotOf s)))))
+
+export remapFrameSlots : (Int -> Int) -> Frame -> Frame
+remapFrameSlots f fr =
+  {
+    fr |
+    frKinds = map (\p => (remapSlot f (firstOf p), secondOf p)) fr.frKinds,
+    frSpills = map (\p => (remapSlot f (firstOf p), secondOf p)) fr.frSpills,
+    frArgBinds = map (\p => (remapSlot f (firstOf p), secondOf p)) fr.frArgBinds,
+    frPinned = map (remapSlot f) fr.frPinned
+  }
 
 -- | 一个函数的栈帧布局。
 export record Frame(..) where
