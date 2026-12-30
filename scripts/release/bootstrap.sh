@@ -6,11 +6,15 @@
 # 三跳都是 Nix 派生（`.#src-vuna-stage1/2/3`）：输入是上一跳的 vuna 与当前源码，
 # 全新包状态。发布（`release.yml`）与本地/CI 共用这一份实现。
 #
+# 发布前门禁：断言 stage2 == stage3；用 stage2 检查当前源码、跑 test --all，
+# 并用旧锚点 vs stage2 跑全量 obs 确定性性能对比。
+#
 # OUT 下生成：
 #   vuna/bin/vuna         stage 3 单一二进制（发布产物）
 #   vuna/lib/vuna/        stage 3 的 vuna home 数据与身份（base / prelude 源码与身份文件）
 #   stages.env            stage1 / stage2 / stage3 的 store 路径
 #   chain/                stage1 / stage2 / stage3 的构建日志与计时 JSON（只进日志，不进产物）
+#   bench/                stage2 性能门禁的 obs 报告与判定（只进日志，不进产物）
 set -eu
 
 out=${1:?usage: bootstrap.sh OUT}
@@ -23,6 +27,11 @@ case "$out" in
   /*) ;;
   *) out="$root/$out" ;;
 esac
+
+VUNA_REPO_ROOT="$root"
+export VUNA_REPO_ROOT
+# shellcheck source=../ci/budgets.sh
+. "$root/scripts/ci/budgets.sh"
 
 version=$VUNA_BUILD_VERSION
 say() { printf 'bootstrap: %s\n' "$*" >&2; }
@@ -63,8 +72,15 @@ fi
 
 say "stage2 检查当前源码"
 sh scripts/ci/check-stage.sh "$s2"
-say "stage2 零 GC / 分配回退门禁"
-sh scripts/ci/check-alloc.sh "$s2/bin/vuna"
+
+say "stage2 测试当前源码"
+test_state="$out/test-state"
+rm -rf "$test_state"
+mkdir -p "$test_state"
+VUNA_PKG_STATE="$test_state" "$s2/bin/vuna" test --all --jobs "${VUNA_TEST_JOBS:-4}"
+
+say "stage2 性能门禁（旧锚点 vs stage2 全量 obs）"
+bash scripts/ci/bench-gate.sh "$out/bench" "$anchor_bin" "$s2/bin/vuna"
 
 mkdir -p "$out/vuna/bin" "$out/vuna/lib"
 cp "$s3/bin/vuna" "$out/vuna/bin/vuna"

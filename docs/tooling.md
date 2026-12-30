@@ -23,7 +23,7 @@
 `lib/vuna/default-packages.toml` 映射到实际包目录（默认三件套）；默认提供者与
 `[override.dependencies]` 的整套覆盖规则见 [architecture.md](architecture.md)。
 `[export].modules` 只允许公开模块：模块路径含精确 `Internal` 段的内部模块不得列入。测试上下文
-（`tests/`）不受 `[export].modules` 过滤，可直接导入测试作用域内的 `lib/` 与 `apps/` 内部模块。
+（`tests/`）不受 `[export].modules` 过滤，可直接导入测试作用域内的 `lib/` / `apps/` 内部模块。
 
 ## 开发与调试
 
@@ -53,11 +53,11 @@
 
 ## 测试
 
-类型优先；类型保证不了的用所属包 `tests/` 下的 `vuna test` 单元测试。本地与 PR 都用 stage0
-跑测试：本地用 `nix develop -c stage0-vuna test <包目录>`，PR 的 `verify / stage0-test` 跑
-`test --all`（流程见 [process.md](process.md)）。端到端暂时由自举链覆盖，不设常驻冒烟目录。
-正负语料只作为短期过渡态，放在所属包 `tests/cases/`，仅用于新旧语法兼容、新老编译器兼容、
-bug 修复验证或类型保证落地前的快速修复；写入时必须在 `case.toml`（`#`）或 `.vuna`（`--`）
+类型优先；类型保证不了的用所属包 `tests/` 下的 `vuna test` 单元测试。本地与开发循环用 stage0
+跑测试：本地用 `nix develop -c stage0-vuna test <包目录>`；PR 的 `verify / stage1-test` 用
+stage1 跑 `test --all`（流程见 [process.md](process.md)）。端到端暂时由自举链覆盖，不设常驻
+冒烟目录。正负语料只作为短期过渡态，放在所属包 `tests/cases/`，仅用于新旧语法兼容、新老编译器
+兼容、bug 修复验证或类型保证落地前的快速修复；写入时必须在 `case.toml`（`#`）或 `.vuna`（`--`）
 注释里写明 `CORPUS-TRANSITIONAL purpose=… destination=… remove-when=…`，条件触发时在同一
 改动里改成类型保证或单元测试，或删除。与版本 / 锚点绑定的兼容语料同时登记 `TODO.md`。
 
@@ -69,10 +69,10 @@ sidecar `exec` 观测已删除。
 
 ## 性能
 
-`bench/` 既是手动基准也是 PR 性能门禁的数据生产者：`verify / bench` 在同一 runner / job 内
-并行跑旧 `release-vuna` 与新 stage2 的全量 obs 报告，`scripts/ci/check-bench-perf.sh` 对比
-确定性指标并渲染 Markdown 摘要，`scripts/ci/check-alloc.sh` 消费新 obs 报告并跑静态
-`--alloc-report` 的零 GC / 分配回退检查；不再做跨 runner 计时对比（耗时只留在各 job 日志，
-真实生产耗时由发布基线做同 job A/B）。基准用法、obs 字段与读数口径见
-[bench/README.md](../bench/README.md)；本地同机性能复现用 `scripts/gate.sh perf-repro DIR`，
-流程见 [process.md](process.md)。`nix build .#src-vuna` 构建当前源码的 `vuna`。
+`bench/` 既是手动基准也是 PR / 发布性能门禁的数据生产者：`verify / stage1-perf`（发布前为
+stage2）在同一 runner / job 内并行跑旧 `release-vuna` 与新编译器的全量 obs 报告，
+`scripts/ci/check-bench-perf.sh` 对比确定性指标（含 GC / region / owned 等普通指标）并渲染
+Markdown 摘要；不再做跨 runner 计时对比（耗时只留在各 job 日志，真实生产耗时由发布基线做
+同 job A/B）。基准用法、obs 字段与读数口径见 [bench/README.md](../bench/README.md)。本地用
+`scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` 复现性能门禁。`nix build .#src-vuna` 构建当前
+源码的 `vuna`。

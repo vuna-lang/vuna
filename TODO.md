@@ -24,8 +24,8 @@
   let / cast 间接返回、字段含指针 / 句柄 / 借用视图、运行时字符串 / 数组 / 闭包以及线性 /
   owned / 可变句柄仍保持显式 `GcFallback(escapes-scope)` 或按原语义拒绝，不做隐式复制。移除
   条件：`#1807` / `#1810` 收口前扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：
-  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh`
-  与 `scripts/gate.sh local`）。
+  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local`
+  与 `scripts/gate.sh pr`）。
 - native 侧显式布局逃逸口仍保留：`Native.Symbol.EscapeSite` / `escapeLabel` 与
   `Native.Layout.escapeField` / `Native.Model.escapeSlot` 用于手写运行时模板、ABI 页探测、
   prologue 清洞、GC 根扫描、日志 / 观测模板、Module 桥接与 `Select` / `Regs` / `Live` 派生标签；
