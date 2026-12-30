@@ -60,6 +60,7 @@ compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <
   --alloc-report        输出规划后的分配点 / 放置 / GC 回退原因审计报告，不写产物
   ${prog} clean [DIR]         清理本地中间产物
   ${prog} test [DIR] [--all]  运行测试（见 `${prog} test --help`）
+  ${prog} fmt [--check] [PATH]...        格式化源码（见 `${prog} fmt --help`）
   ${prog} version, --version  显示版本
   ${prog} help, -h
 """

@@ -9,6 +9,7 @@ import Base
 import Compiler.Common.EffectCompat
 import Apps.Compiler.Cli
 import Apps.Test.Cli as TestCli
+import Apps.Fmt.Cli as FmtCli
 import Base.Effect
 import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
@@ -30,4 +31,6 @@ runCli args =
   case args of
     "test" :: rest => TestCli.runTestCli rest
     ["help", "test"] => TestCli.runTestCli ["--help"]
+    "fmt" :: rest => FmtCli.runFmtCli rest
+    ["help", "fmt"] => FmtCli.runFmtCli ["--help"]
     _ => runCompilerCli args
