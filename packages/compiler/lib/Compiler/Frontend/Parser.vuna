@@ -125,6 +125,45 @@ parseSourceDetailed file source =
 
 
 
+-- | 工具级「轻事实」投影：与 `parseSourceDetailed` 同一次词法、同一棵 AST，但**不建无损树**，
+-- 也**不组装 trivia token 流**。
+--
+-- 需要逐条目节点的 span 与表面事实的消费者（格式化 / 注释归属 / 语义标注）用它：节点事实
+-- 在事件流上单趟收集（栈上只留种类、节点 id 与起点 token），表面事实由 parser 直出的四张表
+-- 派生。要按 token 边界切原文、或要整棵树（宏展开、无损还原）的消费者仍走
+-- `parseSourceDetailed`。
+export record SurfaceSource(..) where
+  -- | 语法树（与 `parseSourceDetailed` 同一个 `AstView` 投影）。
+  ssFile : SourceFile
+  -- | 注释表（源码顺序）。
+  ssComments : List Comment
+  -- | 词法 token 流（token 自身的位置与原文边界，不含前置 trivia）。
+  ssRawToks : List PTok
+  -- | `keepAnchor` 选中的条目节点（源码顺序）：节点 id 与 span。
+  ssAnchors : List (Int, Span)
+  -- | 表面事实查询表（括号层数 / 反引号 / section / 模板多行）。
+  ssSurface : SurfaceIndex
+
+-- | 轻事实投影入口。`keepAnchor` 决定哪些节点种类需要 span（其余节点只走栈、不留事实）。
+export parseSurfaceSource : (CstKind -> Bool) -> String -> String -> Check SurfaceSource
+parseSurfaceSource keepAnchor file source =
+  case parseSourceCore EvFull file source of
+    ErrC e => ErrC e
+    OkC c =>
+      let
+        events = eventsOf c.pcFin
+        holes = concatMap secondOf c.pcFin.templateHoles
+        surface =
+          surfaceIndexOfParts
+            (parenEntriesOf c.pcToks events)
+            c.pcFin.backtickShapes
+            c.pcFin.sectionShapes
+            c.pcFin.interpMultis
+            holes
+        walk = surfaceWalk keepAnchor source c.pcToks events
+      in OkC
+        (SurfaceSource (AstView.ofSems walk.swSems) c.pcComments c.pcToks walk.swAnchors surface)
+
 -- | 事件流轻走的产物：顶层节点的语义载荷 + 选中节点的 `(id, span)`。
 record SurfaceWalk where
   swSems : List (Maybe CstSem)
@@ -143,6 +182,10 @@ record SurfFrame where
 --
 -- span 口径与 `nestToTree` 一致：起点 token 的起点 → 末成员 token 的终点（区间为空时取
 -- 起点 token 自身）；结束行列按原文扫一遍该 token，只对 `keep` 节点付这份成本。
+-- | 事件流上的轻走（`surfaceWalkGo` 的入口）。
+surfaceWalk : (CstKind -> Bool) -> String -> List PTok -> List NodeEvent -> SurfaceWalk
+surfaceWalk keep src toks events = surfaceWalkGo keep src toks toks Nothing 0 [] [] [] events
+
 surfaceWalkGo : (CstKind -> Bool) -> String -> List PTok -> List PTok -> Maybe PTok -> Int -> List SurfFrame -> List (Maybe CstSem) -> List (Int, Span) -> List NodeEvent -> SurfaceWalk
 surfaceWalkGo keep src toks live lastTok cursor frames sems anchors [] =
   SurfaceWalk (reverse sems) (reverse anchors)

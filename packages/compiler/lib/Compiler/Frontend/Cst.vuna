@@ -771,6 +771,29 @@ surfaceIndexOfParts parens backticks sections interps holeRoots =
     liveInterps = List.filter (\p => secondOf p) interps
   in SurfaceIndex (IntIndex.fromFoldable parenEntries) backtickEntries sectionEntries liveInterps
 
+-- | 空表面事实表（没有括号 / 反引号 / section / 模板标记）。
+export emptySurfaceIndex : SurfaceIndex
+emptySurfaceIndex = SurfaceIndex IntIndex.empty [] [] []
+
+-- | 表达式节点的括号层数（没有条目 = 0）。
+export parenDepthOfSurface : SurfaceIndex -> Int -> Int
+parenDepthOfSurface ix nid =
+  case IntIndex.lookup nid ix.siParens of
+    Just n => n
+    Nothing => 0
+
+-- | 这一层是不是**反引号写法**的中缀链步。
+export backtickOfSurface : SurfaceIndex -> Int -> Bool
+backtickOfSurface ix nid = lookupBacktick nid ix.siBackticks
+
+-- | 按 span 起点查 section 写法。
+export sectionOfSurface : SurfaceIndex -> Span -> Maybe SectionShape
+sectionOfSurface ix sp = lookupSection (spanStartOffset sp) ix.siSections
+
+-- | 按 span 起点查模板是否 `"""` 形式；没有条目按单行形式。
+export interpMultiOfSurface : SurfaceIndex -> Span -> Bool
+interpMultiOfSurface ix sp = lookupInterp (spanStartOffset sp) ix.siInterps
+
 
 collectLeavesAt : Int -> CstNode -> List CstToken
 collectLeavesAt fuel node =
