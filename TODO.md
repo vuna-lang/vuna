@@ -83,13 +83,13 @@
   （允许版本：`v0.1.1-alpha.16`；验收：改动无关模块 / 依赖内部体时 `ModuleIR` 重算数
   符合声明输入，冷 / 暖 `--emit-only` 产物逐字节一致，`scripts/gate.sh local` 与
   `stage0-vuna test packages/compiler` 通过）。
-- 现有 `NativeUnitCache` / `ModuleASM` 尚未完成入口中立收口：模块 key 仍含整程序
-  `ugFamDigest` / `ugSummaryDigest`，入口合成定义与 `ugNoCache` 仍落在入口模块单元，且
-  whole-program passes 可能携带全局事实。Phase 3 迁移时必须把入口壳 / 入口合成定义作为独立
-  Product 根单元，模块 ASM key 改为依赖闭包实际消费事实，入口模块同样可缓存；不同 app 入口
-  下的同一模块 ASM 必须逐字节一致。（允许版本：`v0.1.1-alpha.16`；验收：切换 app 入口 /
-  入口模块与库模块检查时共享模块 `ModuleASM` 重算数为 0、产物字节一致，`scripts/gate.sh
-  local` 与 `stage0-vuna test packages/compiler` 通过）。
+- `NativeUnitCache` / `ModuleASM` 的模块 key 已去掉整程序 `ugFamDigest` / `ugSummaryDigest`，
+  改为可达定义闭包实际消费的类型声明 / 分配摘要与归一化定义位置；不同 app 入口共享模块的
+  `ModuleASM` 已保持一致。仍保留同进程 whole-program native passes 先对整程序优化再按模块
+  缓存，入口根单元（`Main`）不写模块缓存；后续把 native pass 输入显式化到模块依赖闭包 /
+  Product 根时移除该近似（允许版本：`v0.1.1-alpha.16`；验收：切换 app 入口 / 入口模块与库
+  模块检查时共享模块 `ModuleASM` 重算数为 0、产物字节一致，`scripts/gate.sh local` 与
+  `stage0-vuna test packages/compiler` 通过）。
 
 ## v0.1.1-alpha.13
 

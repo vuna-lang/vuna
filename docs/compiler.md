@@ -368,8 +368,11 @@ sidecar 并重定位运行时位置行，槽位命中不触发精化重算。直
 无关模块、无关包、注释、行移动或更换 app 入口不改变地址；依赖语义变化只使实际依赖闭包
 miss。入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）不进入模块 `IrUnit`，由
 装配层按当前入口作为独立根单元 lowering；`initGuard` 也在装配阶段施加到最终入口定义。
-`ModuleASM` 的入口中立收口随 native 缓存迁移完成（去整程序 `ugFamDigest` /
-`ugSummaryDigest` 与入口模块特判，见 `TODO.md`）。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动
+`ModuleASM` 的模块产码键同样按闭包收窄：去掉整程序类型/分配摘要，只取 salt、定义闭包
+摘要、闭包实际消费的类型声明与分配摘要以及归一化的定义起始位置；不同 app 入口与全量 /
+增量装配下，同一共享模块的 `.s` artifact（含 key）逐字节一致。入口壳 / 入口收尾合成定义
+仍作为 Product 根单元（不写模块缓存），whole-program native pass 的进一步局部化见
+`TODO.md`。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动
 命中 `ModuleIR` 后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做
 程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
 `VUNA_IFACE_WRITE_OFF=1`（一次性对象库 / 自举链派生）同时跳过 `ModuleIR` 读写与地址闭包
