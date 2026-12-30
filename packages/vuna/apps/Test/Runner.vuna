@@ -1188,14 +1188,16 @@ buildShared shared outDir timeout =
 runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String ->{clock, EffProcess.process, TEnv.testenv} Unit
 runTestProcess cache caseDir shared outDir timeout argv =
   let
-    resultsPath = "${caseDir}/inner.tsv"
-    totalPath = "${resultsPath}.total"
+    resultsDir = "${caseDir}/inner-results"
+    resultsPath = "${resultsDir}/"
+    totalPath = "${resultsDir}.total"
     markerPath = "${caseDir}/exit"
     launcherPath = "${caseDir}/run-case.sh"
     helperPath = "${caseDir}/run-capture.sh"
     outPath = "${outDir}/stdout"
     errPath = "${outDir}/stderr"
     argvWithResults = withResultsEnv resultsPath argv
+    _ = TEnv.hostEnsureDir resultsDir
     _ = TEnv.hostWriteFile launcherPath launchScript
     _ = TEnv.hostWriteFile helperPath TEnv.captureHelper
     child =
@@ -1217,7 +1219,7 @@ runTestProcess cache caseDir shared outDir timeout argv =
         TEnv.hostEprint run.procStderr
       else
         MkUnit
-    innerFound = reportInnerResults resultsPath
+    innerFound = reportInnerResults resultsPath totalPath
     _ = TEnv.hostRemoveTree caseDir
     _ = if run.procTimedOut then
       TEnv.check
@@ -1271,7 +1273,7 @@ pollDeadline timeout =
       now = TEnv.hostClockNow ()
     in (now + (timeout + 60) * 1000000)
 
--- | 内部：轮询 inner TSV，转发新行；看到 exit 标记或到达墙钟上限时返回已处理行数。
+-- | 内部：轮询 inner 结果目录，转发新文件；看到 exit 标记或到达墙钟上限时返回已处理行数。
 --
 -- `fuel` 只服务终止性检查（每次轮询减一），实际退出由 exit 标记 / 墙钟决定。
 pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int ->{clock, TEnv.testenv} Int
@@ -1280,9 +1282,8 @@ pollInner cache resultsPath totalPath markerPath deadline fuel seen =
     seen
   else
     let
-      text = TEnv.hostReadFile resultsPath
       total = readInnerTotal totalPath
-      seen2 = forwardInnerFrom cache total seen 1 $ filter (\l => l /= "") $ lines $ fromMaybe "" text
+      seen2 = forwardInnerFiles cache resultsPath total seen (total - seen)
       ended = TEnv.hostFileExists markerPath
       now = TEnv.hostClockNow ()
     in if ended || (deadline > 0 && now >= deadline) then
@@ -1304,16 +1305,31 @@ readInnerTotal path =
         text = TEnv.hostReadFile path
       in fromMaybe 0 $ parseInt $ trim $ fromMaybe "" text
 
--- | 内部：按行号转发未处理过的 inner 行。
-forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String ->{TEnv.testenv} Int
-forwardInnerFrom _ _ seen _ [] = seen
-forwardInnerFrom cache total seen index (line :: rest) =
-  if index <= seen then
-    forwardInnerFrom cache total seen (index + 1) rest
+-- | 内部：按完成序号读取尚未转发的 inner 结果文件。
+forwardInnerFiles : PkgTestCache -> String -> Int -> Int -> Int ->{TEnv.testenv} Int
+forwardInnerFiles cache resultsPath total seen remaining =
+  if remaining <= 0 || seen >= total then
+    seen
   else
     let
-      _ = emitInnerLine cache total index line
-    in forwardInnerFrom cache total index (index + 1) rest
+      next = seen + 1
+      path = "${resultsPath}${strFromInt next}.tsv"
+      exists = TEnv.hostFileExists path
+    in if not exists then
+        seen
+      else
+        let
+          text = fromMaybe "" (TEnv.hostReadFile path)
+          line = firstLineOf text
+          _ = if line == "" then MkUnit else emitInnerLine cache total next line
+        in forwardInnerFiles cache resultsPath total next (remaining - 1)
+
+-- | 内部：取文本第一条非空行。
+firstLineOf : String -> String
+firstLineOf text =
+  case filter (\l => l /= "") (lines text) of
+    line :: _ => line
+    [] => ""
 
 -- | 内部：一条 inner TSV 行 → 实时输出（quiet 只保留失败；json 输出 JSON 记录）。
 emitInnerLine : PkgTestCache -> Int -> Int -> String ->{TEnv.testenv} Unit
@@ -1361,28 +1377,33 @@ withResultsEnv path argv =
 
 -- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；
 -- 失败 case 另加一条带 inner id 的断言，让外层报告能归因到具体 case。
-reportInnerResults : String ->{TEnv.testenv} Bool
-reportInnerResults path =
+reportInnerResults : String -> String ->{TEnv.testenv} Bool
+reportInnerResults resultsPath totalPath =
   let
-    exists = TEnv.hostFileExists path
+    exists = TEnv.hostFileExists totalPath
   in if exists then
       let
-        text = TEnv.hostReadFile path
-      in case text of
-          Nothing => False
-          Just t =>
-            let
-              _ = reportInnerLines $ filter (\line => not (line == "")) $ lines t
-            in True
+        total = readInnerTotal totalPath
+        _ = reportInnerFiles resultsPath 1 total
+      in True
     else
       False
 
-reportInnerLines : List String ->{TEnv.testenv} Unit
-reportInnerLines [] = MkUnit
-reportInnerLines (line :: rest) =
-  let
-    _ = reportInnerLine line
-  in reportInnerLines rest
+reportInnerFiles : String -> Int -> Int ->{TEnv.testenv} Unit
+reportInnerFiles resultsPath index remaining =
+  if remaining <= 0 then
+    MkUnit
+  else
+    let
+      path = "${resultsPath}${strFromInt index}.tsv"
+      exists = TEnv.hostFileExists path
+    in if not exists then
+        MkUnit
+      else
+        let
+          text = fromMaybe "" (TEnv.hostReadFile path)
+          _ = reportInnerLine (firstLineOf text)
+        in reportInnerFiles resultsPath (index + 1) (remaining - 1)
 
 reportInnerLine : String ->{TEnv.testenv} Unit
 reportInnerLine line =
