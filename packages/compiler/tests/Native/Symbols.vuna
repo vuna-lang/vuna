@@ -25,7 +25,7 @@ case_native_symbol_render () =
   let
     leaData = renderWith [IOp (ILeaData Rax (Symbol.dataCodeSym "pool"))]
     leaCode = renderWith [IOp (ILeaCode Rcx (Symbol.funcCodeSym "target"))]
-    leaLocal = renderWith [IOp (ILeaLocal Rdx (Symbol.escapeLabel Symbol.EscapeTest ".Llocal"))]
+    leaLocal = renderWith [IOp (ILeaLocal Rdx (Symbol.runtimeTemplateLabel ".Llocal"))]
     callRt = renderWith [ICall (Symbol.rtCodeSym "add")]
     jmpFn = renderWith [IOp (IJmpFn (Symbol.globalValueCodeSym "main"))]
     jccFn = renderWith [IOp (IJccFn CondE (Symbol.funcCodeSym "fallback"))]
@@ -57,19 +57,18 @@ case_native_symbol_verify () =
     missingCodeErrs = Verify.verifyProgram (programWith [missingCodeFn])
     missingDataFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (ILeaData Rax (Symbol.dataCodeSym "missing"))] ["M"]
     missingDataErrs = Verify.verifyProgram (programWith [missingDataFn])
-    missingLocalFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IJmp (Symbol.escapeLabel Symbol.EscapeTest ".Lmissing"))] ["M"]
+    missingLocalFn = NativeFunc (Symbol.funcCodeSym "f") frameSizeZero [IOp (IJmp (Symbol.runtimeTemplateLabel ".Lmissing"))] ["M"]
     missingLocalErrs = Verify.verifyFunc missingLocalFn
     duplicateLocalFn =
       NativeFunc
         (Symbol.funcCodeSym "f")
         frameSizeZero
         [
-          IOp (ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ldup")),
-          IOp (ILabel (Symbol.escapeLabel Symbol.EscapeTest ".Ldup"))
+          IOp (ILabel (Symbol.runtimeTemplateLabel ".Ldup")),
+          IOp (ILabel (Symbol.runtimeTemplateLabel ".Ldup"))
         ]
         ["M"]
     duplicateLocalErrs = Verify.verifyFunc duplicateLocalFn
-    escapedLabel = Symbol.escapeLabel Symbol.EscapeTest ".Lsite"
     plainLabel = firstOf (Symbol.newLabel 0)
     _ = checkCase "valid-refs" (length okRefs == 0) "同函数代码符号引用通过 Verify"
     _ = checkCase "cross-code-to-data" (length crossCodeErrs > 0) "Verify 拒绝代码符号引用数据定义"
@@ -78,14 +77,10 @@ case_native_symbol_verify () =
     _ = checkCase "missing-data" (length missingDataErrs > 0) "Verify 拒绝未定义运行时数据符号"
     _ = checkCase "missing-local" (length missingLocalErrs > 0) "Verify 拒绝未定义局部标签"
     _ = checkCase "duplicate-local" (length duplicateLocalErrs > 0) "Verify 拒绝重复局部标签"
-    _ = checkCase "label-escape-site"
-      (case Symbol.labelEscapeSite escapedLabel of
-         Just Symbol.EscapeTest => True
-         _ => False)
-      "escapeLabel 保留审计站点"
-    _ = checkCase "label-new-site"
-      (case Symbol.labelEscapeSite plainLabel of
-         Nothing => True
-         _ => False)
-      "newLabel 标签不带逃逸站点"
+    _ = checkCase "label-named-factory"
+      (Symbol.labelString (Symbol.runtimeTemplateLabel ".Lsite") == ".Lsite")
+      "命名工厂保留固定标签文本"
+    _ = checkCase "label-new-length"
+      (Symbol.labelString plainLabel == ".L0")
+      "newLabel 发出文件局部标签"
   in MkUnit

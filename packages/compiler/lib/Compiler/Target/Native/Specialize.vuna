@@ -13,12 +13,14 @@
 -- 边界：只 import Base 与 `Ir.Model` / `Ir.Analysis`；不 import 编译器阶段与任何后端。
 
 import Base
+import Compiler.Common.Hash as Hash
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.IntSet as IntSet
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
+import Compiler.Ir.Canonical as IrCanonical
 import Compiler.Ir.PassTable as PassTable
 import Compiler.Ir.Sym
 import Compiler.Ir.Synthetic as Synthetic
@@ -118,23 +120,15 @@ placeKey : IrAllocPlace -> String
 placeKey place =
   case place of
     IrAllocStack => "S"
-    IrAllocRegion ref =>
-      case ref of
-        IrRegionLocal sid => "R" ++ wrapKey (strFromInt sid)
-        IrRegionParam i => "P" ++ wrapKey (strFromInt i)
-        IrRegionCaller => "C"
-    IrAllocPromoteCopy ref =>
-      case ref of
-        IrRegionLocal sid => "M" ++ wrapKey (strFromInt sid)
-        IrRegionParam i => "Q" ++ wrapKey (strFromInt i)
-        IrRegionCaller => "D"
+    IrAllocRegion (IrAllocTargetLocal sid) => "R" ++ wrapKey (strFromInt sid)
+    IrAllocRegion IrAllocTargetCaller => "C"
+    IrAllocPromoteCopy sid => "M" ++ wrapKey (strFromInt sid)
     IrAllocGcFallback reason => "G" ++ fallbackKey reason
 
 fallbackKey : IrAllocFallbackReason -> String
 fallbackKey reason =
   case reason of
     IrGcNoScope => "n"
-    IrGcEscapesScope => "e"
     IrGcUnknownCallee => "u"
     IrGcUnsupportedShape => "s"
     IrGcMissingSummary => "m"
@@ -461,7 +455,7 @@ dropRuntimeGo pos (b :: rest) =
 
 callKeyAt : Int -> List Ir -> Maybe String
 callKeyAt _ [] = Nothing
-callKeyAt pos (a :: rest) = if pos <= 0 then Just (irKey a) else callKeyAt (pos - 1) rest
+callKeyAt pos (a :: rest) = if pos <= 0 then Just (irKey (IrCanonical.canonicalizeIr a)) else callKeyAt (pos - 1) rest
 
 isEmptyList : List a -> Bool
 isEmptyList [] = True
@@ -485,6 +479,20 @@ record Sp where
   spPerDef : List (String, Int)
   -- | 类型类字典族 canonical 名（显式元数据，不是命名约定）。
   spDictFams : NameSet.NameSet
+  spCurUnit : String
+  spUnitCount : List (String, Int)
+
+irDefUnitCurrent : Sp -> String
+irDefUnitCurrent st = st.spCurUnit
+
+unitCountOf : String -> List (String, Int) -> Int
+unitCountOf _ [] = 0
+unitCountOf u (p :: rest) = if firstOf p == u then secondOf p else unitCountOf u rest
+
+bumpUnitCount : String -> List (String, Int) -> List (String, Int)
+bumpUnitCount u [] = [(u, 1)]
+bumpUnitCount u (p :: rest) =
+  if firstOf p == u then (u, secondOf p + 1) :: rest else p :: bumpUnitCount u rest
 
 perDefOf : String -> List (String, Int) -> Int
 perDefOf _ [] = 0
@@ -579,24 +587,25 @@ specializeCall st name args =
                  Nothing => Nothing
                  Just (pos, bId, arg) =>
                    let
-                     key = name ++ "@" ++ strFromInt pos ++ "@" ++ irKey arg
+                     argKey = irKey (IrCanonical.canonicalizeIr arg)
+                     key = name ++ "@" ++ strFromInt pos ++ "@" ++ argKey
                    in case lookupClone key st.spClones of
                      Just cn => Just (cn, pos, st)
                      Nothing =>
-                       if st.spCount >= cloneBudget || perDefOf (rootNameOf name) st.spPerDef >= perDefBudget then
+                       if st.spCount >= cloneBudget || unitCountOf (irDefUnitCurrent st) st.spUnitCount >= cloneBudget || perDefOf (irDefUnitCurrent st ++ "/" ++ rootNameOf name) st.spPerDef >= perDefBudget then
                          Nothing
                        else
                          let
-                           cn = name ++ "$s" ++ strFromInt st.spNext
+                           cn = name ++ "$s" ++ strSubstring 0 16 (Hash.digestHex (Hash.digestOfString key))
                            body1 = substIr bId arg inner
-                           body2 = rewriteSelf (64 + 8 * irSize body1) name cn pos (irKey arg) body1
+                           body2 = rewriteSelf (64 + 8 * irSize body1) name cn pos argKey body1
                            -- 被特化的形参已经替换进体里：克隆**不再接收**它，
                            -- 调用点也把那个实参丢掉（它是静态函数值，求值无副作用）。
                            cloneBs = dropRuntimeBinderAt pos bs
                            cloneArity = length (runtimeBindersOf bs) - 1
                            cloneDeps = depsWithBody (irDefDeps d) body2
-                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 (irDefUnit d) (irDefBodyParts d).defRegionSig, recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
-                           st1 = { st | spTbl = NameIndex.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
+                           clone = IrDef@{ name = cn, arity = cloneArity, deps = cloneDeps, ty = irDefTy d, body = IrDefBody cloneBs lamTy body2 entryRootUnitName (irDefBodyParts d).defRegionSig, recOk = irDefRecValueOk d, initGuard = irDefInitGuard d, span = irDefSpan d }
+                           st1 = { st | spTbl = NameIndex.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (irDefUnitCurrent st ++ "/" ++ rootNameOf name) st.spPerDef, spUnitCount = bumpUnitCount (irDefUnitCurrent st) st.spUnitCount }
                          in Just (cn, pos, st1)
 
 lookupClone : String -> List (String, String) -> Maybe String
@@ -755,7 +764,8 @@ drain fuel st (d :: rest) =
       IrDef@{ body, .. } =>
         let
           name = irDefName d
-          p = rwIr (64 + 8 * irSize body.defExpr) st body.defExpr
+          st0 = { st | spCurUnit = if irDefUnit d == "" then entryRootUnitName else irDefUnit d }
+          p = rwIr (64 + 8 * irSize body.defExpr) st0 body.defExpr
           st1 = secondOf p
           d2 = replaceDefBody d (firstOf p)
           pending = st1.spPending
@@ -791,18 +801,18 @@ specializeDefs dictFams defs = specializeRounds (NameSet.fromFoldable dictFams) 
 --   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。克隆预算跨轮累计，且按
 --   原始定义（剥掉 `$s*` 后缀）计，嵌套克隆不能绕过每个定义的预算。
 specializeRounds : NameSet.NameSet -> Int -> List IrDef -> List IrDef
-specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] defs
+specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] [] defs
 
-specializeRoundsGo : NameSet.NameSet -> Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
-specializeRoundsGo dictFams n used perDef defs =
+specializeRoundsGo : NameSet.NameSet -> Int -> Int -> List (String, Int) -> List (String, Int) -> List IrDef -> List IrDef
+specializeRoundsGo dictFams n used perDef unitCount defs =
   if n <= 0 then
     defs
   else
     let
       -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞。
-      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef dictFams) defs
+      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef dictFams "" unitCount) defs
       ds = finishSp done
-    in if length ds == length defs then defs else specializeRoundsGo dictFams (n - 1) done.spCount done.spPerDef ds
+    in if length ds == length defs then defs else specializeRoundsGo dictFams (n - 1) done.spCount done.spPerDef done.spUnitCount ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String

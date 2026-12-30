@@ -63,10 +63,6 @@ isPromotePlace : IrAllocPlace -> Bool
 isPromotePlace (IrAllocPromoteCopy _) = True
 isPromotePlace _ = False
 
-isEscapesFallback : IrAllocPlace -> Bool
-isEscapesFallback (IrAllocGcFallback IrGcEscapesScope) = True
-isEscapesFallback _ = False
-
 isNoScopeFallback : IrAllocPlace -> Bool
 isNoScopeFallback (IrAllocGcFallback IrGcNoScope) = True
 isNoScopeFallback _ = False
@@ -126,9 +122,9 @@ findPlaceList (x :: rest) =
     Just p => Just p
     Nothing => findPlaceList rest
 
--- | @name escape-falls-back
-export case_escape_falls_back : () ->{TEnv.testenv} Unit
-case_escape_falls_back () =
+-- | @name escape-rejected
+export case_escape_rejected : () ->{TEnv.testenv} Unit
+case_escape_rejected () =
   let
     body = IrLet [pBinder] mkCtor (IrVar pBinder)
     expr = IrRtApp (RtM RtIrStScope) [IrInt 3, body]
@@ -137,18 +133,13 @@ case_escape_falls_back () =
       d :: _ => d
       [] => mkDef expr
     plannedExpr = (irDefBodyParts def).defExpr
-    place = findPlace plannedExpr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
-    valid = case Validate.validateAllocationPlan decls planned of
-      OkC _ => True
-      ErrC _ => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
   in
     let
-      _ = checkCase "fallback" ok "escaping scoped record falls back explicitly"
-      _ = checkCase "valid" valid "planned escaping IR is valid"
-      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc plannedExpr)) "fallback IR has no region fact"
+      _ = checkCase "rejected" rejected "escaping scoped record is rejected at compile time"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc plannedExpr)) "rejected escape has no region fact"
     in MkUnit
 
 -- | @name promote-copy-outer-scope
@@ -205,19 +196,15 @@ case_promote_copy_needs_outer_scope () =
       case plannedDefs of
         d :: _ => (irDefBodyParts d).defExpr
         [] => expr
-    place = findPlace plannedExpr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
+    rejected = case Validate.validateAllocationPlan decls plannedDefs of
+      OkC _ => False
+      ErrC _ => True
     report = Alloc.allocReportText decls plannedDefs
-    valid = case Validate.validateAllocationPlan decls plannedDefs of
-      OkC _ => True
-      ErrC _ => False
   in
     let
-      _ = checkCase "fallback" ok "escaping leaf record without outer local scope stays explicit fallback"
-      _ = checkCase "no-copy" (contains "copy-sites=0" report && contains "boundary=escape:escapes-scope" report) "fallback path registers no promotion copy"
-      _ = checkCase "valid" valid "fallback placement remains valid"
+      _ = checkCase "rejected" rejected "escaping leaf record without outer local scope is rejected"
+      _ = checkCase "no-copy" (contains "copy-sites=0" report) "rejected escape registers no promotion copy"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc plannedExpr)) "rejected escape has no region fact"
     in MkUnit
 
 textDecl : IrTyDecl
@@ -235,31 +222,26 @@ textDecls = [textDecl]
 textCtor : Ir
 textCtor = IrCtor@{ family = "TextBox", ctor = "TextBox", tys = Nothing, args = [IrStr "x"] }
 
--- | @name promote-copy-pointer-field-falls-back
-export case_promote_copy_pointer_field_falls_back : () ->{TEnv.testenv} Unit
-case_promote_copy_pointer_field_falls_back () =
+-- | @name promote-copy-pointer-field-rejected
+export case_promote_copy_pointer_field_rejected : () ->{TEnv.testenv} Unit
+case_promote_copy_pointer_field_rejected () =
   let
     inner = IrRtApp (RtM RtIrStScope) [IrInt 8, textCtor]
     outerBody = IrLet [pBinder] inner (IrVar pBinder)
     expr = IrRtApp (RtM RtIrStScope) [IrInt 7, outerBody]
     plannedDefs = Alloc.planAllocations textDecls [mkDef expr]
-    plannedExpr =
-      case plannedDefs of
-        d :: _ => (irDefBodyParts d).defExpr
-        [] => expr
-    place = findPlace plannedExpr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
+    rejected = case Validate.validateAllocationPlan textDecls plannedDefs of
+      OkC _ => False
+      ErrC _ => True
     report = Alloc.allocReportText textDecls plannedDefs
-    bad = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) textCtor]]
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy 7) textCtor]]
     rejectBad = case Validate.validateAllocationPlan textDecls [mkDef bad] of
       OkC _ => False
       ErrC _ => True
   in
     let
-      _ = checkCase "fallback" ok "pointer-carrying constructor does not promote-copy"
-      _ = checkCase "no-copy" (contains "copy-sites=0" report) "pointer field fallback registers no copy site"
+      _ = checkCase "rejected" rejected "pointer-carrying escaping constructor is rejected"
+      _ = checkCase "no-copy" (contains "copy-sites=0" report) "pointer field rejection registers no copy site"
       _ = checkCase "reject-promote-pointer" rejectBad "validator rejects promote-copy on pointer-carrying constructor"
     in MkUnit
 
@@ -267,9 +249,9 @@ case_promote_copy_pointer_field_falls_back () =
 export case_promote_copy_validation : () ->{TEnv.testenv} Unit
 case_promote_copy_validation () =
   let
-    badTarget = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 8)) mkCtor]]
-    badNoOuter = IrRtApp (RtM RtIrStScope) [IrInt 7, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) mkCtor]
-    badNonCtor = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy (IrRegionLocal 7)) (IrInt 1)]]
+    badTarget = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy 8) mkCtor]]
+    badNoOuter = IrRtApp (RtM RtIrStScope) [IrInt 7, IrAllocPlaced (IrAllocPromoteCopy 7) mkCtor]
+    badNonCtor = IrRtApp (RtM RtIrStScope) [IrInt 7, IrRtApp (RtM RtIrStScope) [IrInt 8, IrAllocPlaced (IrAllocPromoteCopy 7) (IrInt 1)]]
     rejectTarget = case Validate.validateAllocationPlan decls [mkDef badTarget] of
       OkC _ => False
       ErrC _ => True
@@ -312,11 +294,11 @@ case_no_scope_falls_back () =
 export case_validator_rejects_bad_region : () ->{TEnv.testenv} Unit
 case_validator_rejects_bad_region () =
   let
-    bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion (IrRegionLocal 99)) mkCtor]
+    bad = IrRtApp (RtM RtIrStScope) [IrInt 3, IrAllocPlaced (IrAllocRegion (IrAllocTargetLocal 99)) mkCtor]
     rej = case Validate.validateAllocationPlan decls [mkDef bad] of
       OkC _ => False
       ErrC _ => True
-    noScope = IrAllocPlaced (IrAllocRegion (IrRegionLocal 99)) mkCtor
+    noScope = IrAllocPlaced (IrAllocRegion (IrAllocTargetLocal 99)) mkCtor
     rejNoScope = case Validate.validateAllocationPlan decls [mkDef noScope] of
       OkC _ => False
       ErrC _ => True
@@ -356,7 +338,7 @@ memStrT _ [] = False
 memStrT x (y :: rest) = if x == y then True else memStrT x rest
 
 isDestPlace : IrAllocPlace -> Bool
-isDestPlace (IrAllocRegion IrRegionCaller) = True
+isDestPlace (IrAllocRegion IrAllocTargetCaller) = True
 isDestPlace _ = False
 
 isAnyFallback : IrAllocPlace -> Bool
@@ -497,7 +479,7 @@ placedPairDef =
     arity = 1,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced (IrAllocRegion IrRegionCaller) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "" emptyDefRegionSig,
+    body = IrDefBody [xHelper] (Just (IrTyData "Pair" [])) (IrAllocPlaced (IrAllocRegion IrAllocTargetCaller) (IrCtor@{ family = "Pair", ctor = "Pair", tys = Nothing, args = [IrVar xHelper, IrInt 2] })) "" emptyDefRegionSig,
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -565,9 +547,9 @@ case_runtime_string_region () =
       _ = checkCase "valid" valid "validator accepts planned runtime string allocation"
     in MkUnit
 
--- | @name runtime-string-escape-falls-back
-export case_runtime_string_escape_falls_back : () ->{TEnv.testenv} Unit
-case_runtime_string_escape_falls_back () =
+-- | @name runtime-string-escape-rejected
+export case_runtime_string_escape_rejected : () ->{TEnv.testenv} Unit
+case_runtime_string_escape_rejected () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [sBinder] strConcatExpr (IrVar sBinder)]
     planned = Alloc.planAllocations decls [mkDef body]
@@ -575,18 +557,13 @@ case_runtime_string_escape_falls_back () =
       d :: _ => d
       [] => mkDef body
     expr = (irDefBodyParts def).defExpr
-    place = findPlace expr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
-    valid = case Validate.validateAllocationPlan decls planned of
-      OkC _ => True
-      ErrC _ => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
   in
     let
-      _ = checkCase "fallback" ok "escaping runtime string construction falls back explicitly"
-      _ = checkCase "valid" valid "planned escaping string IR is valid"
-      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "fallback string IR has no region fact"
+      _ = checkCase "rejected" rejected "escaping runtime string construction is rejected at compile time"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "rejected string escape has no region fact"
     in MkUnit
 
 -- | @name runtime-string-no-scope-falls-back
@@ -734,26 +711,21 @@ case_closure_region () =
       _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified closure environment allocation"
     in MkUnit
 
--- | @name closure-escape-falls-back
-export case_closure_escape_falls_back : () ->{TEnv.testenv} Unit
-case_closure_escape_falls_back () =
+-- | @name closure-escape-rejected
+export case_closure_escape_rejected : () ->{TEnv.testenv} Unit
+case_closure_escape_rejected () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 3, IrLet [fClosure] captureLam (IrVar fClosure)]
     def = mkClosureDef "closureEscape" [nCapture] body
     planned = Alloc.planAllocations decls [def]
     expr = plannedExprOf def
-    place = findPlace expr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
-    valid = case Validate.validateAllocationPlan decls planned of
-      OkC _ => True
-      ErrC _ => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
   in
     let
-      _ = checkCase "fallback" ok "escaping scoped closure falls back explicitly"
-      _ = checkCase "valid" valid "planned escaping closure IR is valid"
-      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "fallback closure IR has no region fact"
+      _ = checkCase "rejected" rejected "escaping scoped closure is rejected at compile time"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "rejected closure escape has no region fact"
     in MkUnit
 
 -- | @name closure-no-scope-falls-back
@@ -777,21 +749,19 @@ case_closure_no_scope_falls_back () =
       _ = checkCase "valid" valid "planned unscoped closure IR is valid"
     in MkUnit
 
--- | @name closure-partial-application-falls-back
-export case_closure_partial_application_falls_back : () ->{TEnv.testenv} Unit
-case_closure_partial_application_falls_back () =
+-- | @name closure-partial-application-rejected
+export case_closure_partial_application_rejected : () ->{TEnv.testenv} Unit
+case_closure_partial_application_rejected () =
   let
     partialCall = IrApp Nothing (IrVar fClosure) (IrInt 1)
     body = IrRtApp (RtM RtIrStScope) [IrInt 5, IrLet [fClosure] captureLam2 partialCall]
     def = mkClosureDef "closurePartial" [nCapture] body
     planned = Alloc.planAllocations decls [def]
-    expr = plannedExprOf def
-    place = findPlace expr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
   in
-    checkCase "fallback" ok "partially applied scoped closure falls back explicitly"
+    checkCase "rejected" rejected "partially applied scoped closure is rejected at compile time"
 
 -- | @name closure-immediate-lambda
 export case_closure_immediate_lambda : () ->{TEnv.testenv} Unit
@@ -871,7 +841,6 @@ case_alloc_summary_codec () =
                            _ => False)
                      && (case f.iafsRegionConstraint of
                            IrAllocRegionCallerActive => True
-                           IrAllocRegionParam _ => False
                            IrAllocRegionNone => False)
                      && f.iafsRegionArity == 0
                      && (case f.iafsResultRegion of
@@ -893,11 +862,11 @@ case_alloc_summary_codec () =
   in
     checkCase "roundtrip" ok "allocation summary codec roundtrip preserves fields"
 
--- | @name alloc-summary-region-param-codec
-export case_alloc_summary_region_param_codec : () ->{TEnv.testenv} Unit
-case_alloc_summary_region_param_codec () =
+-- | @name alloc-summary-caller-active-codec
+export case_alloc_summary_caller_active_codec : () ->{TEnv.testenv} Unit
+case_alloc_summary_caller_active_codec () =
   let
-    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] (IrAllocRegionParam 2) Nothing [] [] [] []]
+    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] IrAllocRegionCallerActive Nothing [] [] [] []]
     decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
     ok =
       case decoded of
@@ -906,12 +875,11 @@ case_alloc_summary_region_param_codec () =
           case iamsFunctions d of
             [f] =>
               case f.iafsRegionConstraint of
-                IrAllocRegionParam i => i == 2
-                IrAllocRegionCallerActive => False
+                IrAllocRegionCallerActive => True
                 IrAllocRegionNone => False
             _ => False
   in
-    checkCase "roundtrip-region-param" ok "allocation summary codec roundtrips region param constraint"
+    checkCase "roundtrip-caller-active" ok "allocation summary codec roundtrips caller-active constraint"
 
 -- | @name cross-package-summary-destination
 export case_cross_package_summary_destination : () ->{TEnv.testenv} Unit
@@ -1008,33 +976,28 @@ validatesOk defs =
 export case_region_ref_rules : () ->{TEnv.testenv} Unit
 case_region_ref_rules () =
   let
-    paramPlace = IrAllocPlaced (IrAllocRegion (IrRegionParam 0)) mkCtor
-    paramTooHigh = IrAllocPlaced (IrAllocRegion (IrRegionParam 1)) mkCtor
-    callerPlace = IrAllocPlaced (IrAllocRegion IrRegionCaller) mkCtor
-    paramOk = validatesOk [mkRegionDef 1 paramPlace]
-    paramTooHighRej = not (validatesOk [mkRegionDef 1 paramTooHigh])
-    paramNoArityRej = not (validatesOk [mkRegionDef 0 paramPlace])
-    paramInScopeRej = not (validatesOk [mkRegionDef 1 (IrRtApp (RtM RtIrStScope) [IrInt 1, paramPlace])])
+    callerPlace = IrAllocPlaced (IrAllocRegion IrAllocTargetCaller) mkCtor
+    localPlace = IrAllocPlaced (IrAllocRegion (IrAllocTargetLocal 1)) mkCtor
     callerOk = validatesOk [mkRegionDef 0 callerPlace]
     callerInScopeRej = not (validatesOk [mkRegionDef 0 (IrRtApp (RtM RtIrStScope) [IrInt 1, callerPlace])])
+    localOk = validatesOk [mkRegionDef 0 (IrRtApp (RtM RtIrStScope) [IrInt 1, localPlace])]
+    localMismatchRej = not (validatesOk [mkRegionDef 0 (IrRtApp (RtM RtIrStScope) [IrInt 2, localPlace])])
   in
     let
-      _ = checkCase "param-ok" paramOk "in-range region param fact is accepted outside a scope"
-      _ = checkCase "param-too-high" paramTooHighRej "region param fact beyond region arity is rejected"
-      _ = checkCase "param-no-arity" paramNoArityRej "region param fact without region params is rejected"
-      _ = checkCase "param-in-scope" paramInScopeRej "region param fact inside a local scope is rejected"
       _ = checkCase "caller-ok" callerOk "caller region fact is accepted outside a scope"
       _ = checkCase "caller-in-scope" callerInScopeRej "caller region fact inside a local scope is rejected"
+      _ = checkCase "local-ok" localOk "local region fact must reference the innermost scope"
+      _ = checkCase "local-mismatch" localMismatchRej "local region fact for a non-innermost scope is rejected"
     in MkUnit
 
--- | @name cross-package-summary-region-param-out-of-range
-export case_cross_package_summary_region_param_out_of_range : () ->{TEnv.testenv} Unit
-case_cross_package_summary_region_param_out_of_range () =
+-- | @name cross-package-summary-constraint-mismatch
+export case_cross_package_summary_constraint_mismatch : () ->{TEnv.testenv} Unit
+case_cross_package_summary_constraint_mismatch () =
   let
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] (IrAllocRegionParam 1) Nothing [] [] [] [IrAllocClassConstructor]
+    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionNone Nothing [] [] [] [IrAllocClassConstructor]
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -1048,7 +1011,7 @@ case_cross_package_summary_region_param_out_of_range () =
     valid = validatesOk planned
   in
     let
-      _ = checkCase "region-param-out-of-range" ok "summary region param beyond def region arity falls back explicitly"
+      _ = checkCase "constraint-mismatch" ok "summary with missing destination constraint falls back explicitly"
       _ = checkCase "valid" valid "validator accepts mismatch fallback"
     in MkUnit
 
@@ -1215,9 +1178,9 @@ case_runtime_array_read_chain_region () =
       _ = checkCase "valid" valid "validator accepts planned chained array IR"
     in MkUnit
 
--- | @name runtime-array-escape-falls-back
-export case_runtime_array_escape_falls_back : () ->{TEnv.testenv} Unit
-case_runtime_array_escape_falls_back () =
+-- | @name runtime-array-escape-rejected
+export case_runtime_array_escape_rejected : () ->{TEnv.testenv} Unit
+case_runtime_array_escape_rejected () =
   let
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [aBinder] arrayMakeExpr (IrVar aBinder)]
     planned = Alloc.planAllocations decls [mkDef body]
@@ -1225,18 +1188,13 @@ case_runtime_array_escape_falls_back () =
       d :: _ => d
       [] => mkDef body
     expr = (irDefBodyParts def).defExpr
-    place = findPlace expr
-    ok = case place of
-      Just p => isEscapesFallback p
-      Nothing => False
-    valid = case Validate.validateAllocationPlan decls planned of
-      OkC _ => True
-      ErrC _ => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
   in
     let
-      _ = checkCase "fallback" ok "escaping runtime array construction falls back explicitly"
-      _ = checkCase "valid" valid "planned escaping array IR is valid"
-      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "fallback array IR has no region fact"
+      _ = checkCase "rejected" rejected "escaping runtime array construction is rejected at compile time"
+      _ = checkCase "no-region" (not (Alloc.irHasRegionAlloc expr)) "rejected array escape has no region fact"
     in MkUnit
 
 -- | @name runtime-array-no-scope-falls-back
@@ -1318,9 +1276,9 @@ pointPlace defName detail [] = Nothing
 pointPlace defName detail (p :: rest) =
   if p.iapDef == defName && p.iapDetail == detail then Just p.iapPlace else pointPlace defName detail rest
 
--- | @name record-update-audit
-export case_record_update_audit : () ->{TEnv.testenv} Unit
-case_record_update_audit () =
+-- | @name record-update-escape-rejected
+export case_record_update_escape_rejected : () ->{TEnv.testenv} Unit
+case_record_update_escape_rejected () =
   let
     update = IrRecUpd@{
       base = IrVar pBinder,
@@ -1331,13 +1289,9 @@ case_record_update_audit () =
     body = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCtor update]
     def = mkDef body
     planned = Alloc.planAllocations decls [def]
-    points = pointsFor planned
-    place = case pointPlace "f" "Pair.update" points of
-      Just p => isEscapesFallback p
-      Nothing => False
-    valid = case Validate.validateAllocationPlan decls planned of
-      OkC _ => True
-      ErrC _ => False
+    rejected = case Validate.validateAllocationPlan decls planned of
+      OkC _ => False
+      ErrC _ => True
     rejectRaw = case Validate.validateAllocationPlan decls [def] of
       OkC _ => False
       ErrC _ => True
@@ -1345,14 +1299,12 @@ case_record_update_audit () =
     report = Alloc.allocReportText decls planned
   in
     let
-      _ = checkCase "update-fallback" place "escaping scoped record update keeps an explicit fallback"
-      _ = checkCase "planned-valid" valid "validator accepts planned record update IR"
+      _ = checkCase "rejected" rejected "escaping scoped record update is rejected at compile time"
       _ = checkCase "reject-unplanned-update" rejectRaw "validator rejects unclassified record update"
       _ = checkCase "reject-bare-update" (case Validate.validateAllocationPlan decls [rawUpdateDef] of
           OkC _ => False
           ErrC _ => True) "validator rejects bare record update without fact"
-      _ = checkCase "report-update" (pointNamed "f" "Pair.update" points) "audit report lists record update point"
-      _ = checkCase "report-header" (startsWith "alloc-audit points=2 gc-fallback=2" report) "audit report includes header counts"
+      _ = checkCase "report-header" (startsWith "alloc-audit points=0 gc-fallback=0" report) "rejected record update registers no fallback fact"
     in MkUnit
 
 -- | @name runtime-primitive-fallback
@@ -1431,26 +1383,22 @@ case_alloc_summary_runtime_primitive_class () =
 boundarySamplePoints : List Alloc.IrAllocPoint
 boundarySamplePoints =
   [ Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" IrAllocStack,
-    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionLocal 3)),
-    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrRegionParam 1)),
-    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion IrRegionCaller),
-    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocPromoteCopy (IrRegionLocal 3)),
-    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcEscapesScope),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrAllocTargetLocal 3)),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion IrAllocTargetCaller),
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocPromoteCopy 3),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocGcFallback IrGcNoScope) ]
 
 boundarySampleTexts : List String
 boundarySampleTexts =
   map Alloc.irAllocBoundaryText
     [ IrAllocStack,
-      IrAllocRegion (IrRegionLocal 3),
-      IrAllocRegion (IrRegionParam 1),
-      IrAllocRegion IrRegionCaller,
-      IrAllocPromoteCopy (IrRegionLocal 3),
-      IrAllocGcFallback IrGcEscapesScope,
+      IrAllocRegion (IrAllocTargetLocal 3),
+      IrAllocRegion IrAllocTargetCaller,
+      IrAllocPromoteCopy 3,
       IrAllocGcFallback IrGcNoScope ]
 
 boundarySampleExpected : List String
-boundarySampleExpected = ["none", "scope:3", "param:1", "caller", "promote:scope:3", "escape:escapes-scope", "fallback:no-scope"]
+boundarySampleExpected = ["none", "scope:3", "caller", "promote:scope:3", "fallback:no-scope"]
 
 -- | @name allocation-boundary-audit
 export case_allocation_boundary_audit : () ->{TEnv.testenv} Unit
@@ -1463,7 +1411,7 @@ case_allocation_boundary_audit () =
   in
     let
       _ = checkCase "boundary-texts" (boundarySampleTexts == boundarySampleExpected) "boundary text derives from placement fact"
-      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 6) "distinct non-stack boundaries count once per key"
+      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 4) "distinct non-stack boundaries count once per key"
       _ = checkCase "copy-sites" (Alloc.allocCopySiteCount boundarySamplePoints == 1 && contains "copy-sites=0" report) "copy sites count promote-copy placement facts; plain scope has none"
       _ = checkCase "report-boundary" (contains "boundaries=1" report && contains "boundary=scope:" report) "audit report carries derived boundary"
     in MkUnit

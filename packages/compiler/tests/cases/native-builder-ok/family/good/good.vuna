@@ -14,6 +14,6 @@ goodPlan =
       p2 = Builder.call p1 (Symbol.exactCodeSym "rt_target") (Builder.leafCalleeMeta (Just Builder.KInt)) Builder.isOk
       p3 = Builder.movReg p2 Model.Rcx Model.Rax Builder.isOk
       p4 = Builder.testRegs p3 Model.Rcx Model.Rcx Builder.isOk
-      p5 = Builder.jcc p4 Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Ldone") Builder.isOk
-      p6 = Builder.labelAt p5 (Symbol.escapeLabel Symbol.EscapeTest ".Ldone")
+      p5 = Builder.jcc p4 Model.CondE (Symbol.runtimeTemplateLabel ".Ldone") Builder.isOk
+      p6 = Builder.labelAt p5 (Symbol.runtimeTemplateLabel ".Ldone")
     in p6)

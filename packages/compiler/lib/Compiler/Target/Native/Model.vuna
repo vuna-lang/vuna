@@ -212,14 +212,6 @@ newLabel n = Sym.newLabel n
 export sameLabel : Sym.LocalLabel -> Sym.LocalLabel -> Bool
 sameLabel a b = Sym.sameLabel a b
 
--- | 标签的逃逸审计站点（普通 `newLabel` 标签返回 `Nothing`）。
-export labelEscapeSite : Sym.LocalLabel -> Maybe Sym.EscapeSite
-labelEscapeSite l = Sym.labelEscapeSite l
-
--- | 显式局部标签逃逸口：手写布局 / 桥接层必须给出审计站点。
-export escapeLabel : Sym.EscapeSite -> String -> Sym.LocalLabel
-escapeLabel site s = Sym.escapeLabel site s
-
 -- | 符号文本（渲染 / 表查询的擦除点）。
 export codeSymText : Sym.CodeSym -> String
 codeSymText s = Sym.codeSymText s
@@ -295,9 +287,6 @@ ptrBaseOfReg Rbp = Nothing
 export data MemRef(..) : Type where
   -- | 发射器发出的帧槽句柄：只能由帧布局发出；落到目标函数帧内仍由 `Verify` 检查。
   SlotRef : SlotId -> MemRef
-  -- | 手写固定布局里的裸帧槽（运行时 / 桥接边界）。构造点经 `escapeSlot` 带
-  --   审计站点装入有界槽句柄；实际帧上界由 `Verify` 检查。
-  RawSlotRef : Sym.EscapeSite -> SlotId -> MemRef
   -- | 帧头保留槽 `[rbp-8]`。
   HdrRef : MemRef
   -- | 调用者帧的旧 rbp `[rbp]`。
@@ -309,15 +298,14 @@ export data MemRef(..) : Type where
   -- | 普通指针 + 布局字段引用（堆对象字段、数组元素、宿主缓冲）。
   PtrRef : PtrBase -> FieldRef -> MemRef
 
--- | 手写固定布局的裸槽逃逸口：把非负槽序号装进自带 `Fin` 证明的槽句柄（界 = 序号 + 1）。
---   调用点必须给出 `Sym.EscapeSite`；帧界由 `Verify` 覆盖。
-export escapeSlot : Sym.EscapeSite -> Nat -> MemRef
-escapeSlot site n = RawSlotRef site (MkSlotId (Succ n) (finLast n))
+-- | 固定模板帧槽工厂：把非负槽序号装进自带 `Fin` 证明的槽句柄（界 = 序号 + 1）；
+--   实际帧上界由 `Verify` 检查。
+export slotRefAt : Nat -> MemRef
+slotRefAt n = SlotRef (MkSlotId (Succ n) (finLast n))
 
--- | 内存基址的逃逸审计站点（仅 `escapeSlot` 的裸帧槽有；其余返回 `Nothing`）。
-export memRefEscapeSite : MemRef -> Maybe Sym.EscapeSite
-memRefEscapeSite (RawSlotRef site _) = Just site
-memRefEscapeSite _ = Nothing
+-- | 槽号 -> 固定帧槽引用。
+export slotRefOf : Int -> MemRef
+slotRefOf n = slotRefAt (natFromInt n)
 
 -- ---------------------------------------------------------------
 -- 条件码、算术/浮点操作、比例与 XMM 编号（闭合集合）

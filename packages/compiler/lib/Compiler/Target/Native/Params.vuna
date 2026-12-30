@@ -12,6 +12,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Range
@@ -229,6 +230,49 @@ unionAt name i contribs =
 -- ---------------------------------------------------------------
 factRounds : Int
 factRounds = 6
+
+-- | 按代码单元分组的形参事实：外部调用方的常量实参不进入本单元定义的事实，
+-- 保证同一模块在不同 app 入口下的产物稳定。返回与输入定义同序。
+export paramFactsOfByUnit : List IrDef -> List (List (Int, Int, Int))
+paramFactsOfByUnit defs =
+  let
+    groups =
+      List.foldl
+        (\tbl, d =>
+          let
+            unit = if irDefUnit d == entryRootUnitName || irDefUnit d == "" then entryRootUnitName else irDefUnit d
+            cur : List IrDef
+            cur = case NameIndex.lookup unit tbl of
+                    Just xs => xs
+                    Nothing => []
+          in NameIndex.insert unit (d :: cur) tbl)
+        NameIndex.empty
+        defs
+    factTbl =
+      NameIndex.foldl
+        (\acc, _unit, revDefs =>
+          let
+            ds = reverse revDefs
+            facts = paramFactsOf ds
+          in foldl insertFactPair acc (zipFacts (map irDefName ds) facts))
+        NameIndex.empty
+        groups
+  in map
+       (\d =>
+         case NameIndex.lookup (irDefName d) factTbl of
+           Just fs => fs
+           Nothing => ([] : List (Int, Int, Int)))
+       defs
+
+insertFactPair : NameIndex.NameIndex (List (Int, Int, Int)) -> (String, List (Int, Int, Int)) -> NameIndex.NameIndex (List (Int, Int, Int))
+insertFactPair acc p =
+  case p of
+    (n, fs) => NameIndex.insert n fs acc
+
+zipFacts : List String -> List (List (Int, Int, Int)) -> List (String, List (Int, Int, Int))
+zipFacts [] _ = []
+zipFacts _ [] = []
+zipFacts (n :: ns) (f :: fs) = (n, f) :: zipFacts ns fs
 
 -- | 与定义列表同序的每定义事实表（只含 Int 形参，按参数顺序）。
 export paramFactsOf : List IrDef -> List (List (Int, Int, Int))

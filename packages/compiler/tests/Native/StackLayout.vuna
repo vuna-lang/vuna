@@ -218,7 +218,7 @@ hasHdrZero = hasAt memIsHdrZero
 memIsHole : Int -> Instr -> Bool
 memIsHole slot instr =
   case instr of
-    IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid)) (RegImmImm 0)) =>
+    IOp (IMovMem (OpMem (SlotRef sid)) (RegImmImm 0)) =>
       slotIdOf sid == slot
     _ => False
 
@@ -228,9 +228,10 @@ hasHoleZero slot = hasAt (memIsHole slot)
 probeOffsets : List Instr -> List Int
 probeOffsets [] = []
 probeOffsets ((IOp (IMovMem (OpMem (PtrRef PRsp field)) (RegImmImm 0))) :: rest) =
-  case NativeLayout.fieldRefEscapeSite field of
-    Just Symbol.EscapeAbiProbe => NativeLayout.fieldOffsetOf field :: probeOffsets rest
-    _ => probeOffsets rest
+  if NativeLayout.fieldRefName field == "stack.page-probe" then
+    NativeLayout.fieldOffsetOf field :: probeOffsets rest
+  else
+    probeOffsets rest
 probeOffsets (_ :: rest) = probeOffsets rest
 
 prologue16Ok : Bool
@@ -242,8 +243,8 @@ prologue16Ok =
        (IOp (IMov (OpReg Rbp) (OpReg Rsp))) ::
        (IOp (IBinReg AluSub Rsp (OpImm 16))) ::
        (IOp (IMovMem (OpMem HdrRef) (RegImmImm 0))) ::
-       (IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid0)) (RegImmImm 0))) ::
-       (IOp (IMovMem (OpMem (RawSlotRef Symbol.EscapePrologueHole sid2)) (RegImmImm 0))) :: [] =>
+       (IOp (IMovMem (OpMem (SlotRef sid0)) (RegImmImm 0))) ::
+       (IOp (IMovMem (OpMem (SlotRef sid2)) (RegImmImm 0))) :: [] =>
          slotIdOf sid0 == 0 && slotIdOf sid2 == 2
        _ => False
 
@@ -311,7 +312,8 @@ matchPrologue : List Reg -> Bool -> List Instr -> Bool
 matchPrologue [] odd [] = not odd
 matchPrologue [] odd instrs =
   case instrs of
-    (IOp (IBinReg AluSub Rsp (OpImm 8))) :: [] => odd
+    (IOp (IBinReg AluSub Rsp (OpImm 8))) :: (IOp (IMovMem (OpMem (PtrRef base field)) (RegImmImm 0))) :: [] =>
+      odd && sameBase base PRsp && sameField field NativeLayout.stackAlignHoleField
     _ => False
 matchPrologue (r :: rs) odd instrs =
   case instrs of
@@ -650,7 +652,7 @@ case_native_stack_layout () =
     _ = checkCase "rtfunc-frame" (allOk [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 5001] rtFuncFrameCaseOk) "rtFunc 的帧字节数保持 16 对齐"
     _ = checkCase "rtfunc-shape" rtFuncShapeOk "rtFunc 生成 prologue、单出口标签与 epilogue"
     _ = checkCase "rtfunc-large-probe" rtFuncLargeProbeOk "大帧 rtFunc 在 prologue 中插入页探测"
-    _ = checkCase "regs-prologue" (allOk savedCases prologueShapeOk) "Regs.prologueOf 按顺序 push 保存寄存器，奇数补 8 字节对齐洞"
+    _ = checkCase "regs-prologue" (allOk savedCases prologueShapeOk) "Regs.prologueOf 按顺序 push 保存寄存器，奇数补 8 字节对齐洞并清零"
     _ = checkCase "regs-teardown" (allOk savedCases teardownShapeOk) "Regs.teardownInstrs 先补回对齐洞再逆序 pop"
     _ = checkCase "regs-epilogue" (allOk savedCases epilogueShapeOk) "Regs.epilogueOf 恢复 rsp / rbp、逆序恢复保存寄存器并 ret"
     _ = checkCase "sim-frame-align" (frameSimAllSaved (Abi.nativeFrameBytes 0) && frameSimAllSaved (Abi.nativeFrameBytes 3) && frameSimAllSaved 8192) "抽象栈模拟：各保存寄存器组合在 ICall / ret 处保持 16 字节对齐"

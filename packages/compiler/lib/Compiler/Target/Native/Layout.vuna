@@ -3,7 +3,7 @@
 -- 不重做布局系统：`Ir.Layout` 仍是 record / variant / 内联元素的布局真源，
 -- 这里只把 native 指令消费的字段引用（`FieldRef`）与内置运行时布局常量集中到
 -- 一处，`PtrRef` 只携带 `PtrBase -> FieldRef`，偏移从本模块的单一事实来源派生。
--- 未知字段返回 `Nothing`；显式逃逸口集中在 `escapeField` 并按 `EscapeSite` 标注。
+-- 未知字段返回 `Nothing`；手写模板的固定偏移经本模块的域命名工厂构造。
 --
 -- 边界：只 import Base、`Ir.Layout`、`Native.Pal` 与 `Native.Symbol`；不依赖
 -- `Native.{Model,Abi,Module,Runtime}`。
@@ -279,23 +279,65 @@ scratchBytes = scratchEnvChildOff + 8192
 -- ---------------------------------------------------------------
 -- | 布局字段引用：构造子不导出。名字只作诊断 / 展示，偏移来自布局声明或查询。
 export data FieldRef : Type where
-  MkFieldRef : String -> Int -> Maybe Symbol.EscapeSite -> FieldRef
+  MkFieldRef : String -> Int -> FieldRef
 
 mkField : String -> Int -> FieldRef
-mkField name off = MkFieldRef name off Nothing
+mkField name off = MkFieldRef name off
 
 export fieldRefName : FieldRef -> String
-fieldRefName (MkFieldRef name _ _) = name
+fieldRefName (MkFieldRef name _) = name
 
 export fieldOffsetOf : FieldRef -> Int
-fieldOffsetOf (MkFieldRef _ off _) = off
+fieldOffsetOf (MkFieldRef _ off) = off
 
-export fieldRefEscapeSite : FieldRef -> Maybe Symbol.EscapeSite
-fieldRefEscapeSite (MkFieldRef _ _ site) = site
+-- | 大帧页探测的栈偏移字段（按页序号派生）。
+export stackProbeField : Nat -> FieldRef
+stackProbeField page = mkField "stack.page-probe" (natToInt page * 4096)
 
--- | 显式布局字段逃逸口（运行时 C 结构 / 桥接固定偏移）：必须给出审计站点。
-export escapeField : Symbol.EscapeSite -> Int -> FieldRef
-escapeField site off = MkFieldRef "escape" off (Just site)
+-- | 调用前 / 保存寄存器后 `sub rsp, 8` 留出的对齐空洞（当前 `rsp` 指向它）。
+export stackAlignHoleField : FieldRef
+stackAlignHoleField = mkField "stack.align-hole" 0
+
+-- | 运行时手写模板的固定缓冲 / 对象字段偏移。
+export runtimeTemplateField : Int -> FieldRef
+runtimeTemplateField off = mkField "runtime.template" off
+
+-- | GC 根扫描 / 段表模板的固定字段偏移。
+export gcRootField : Int -> FieldRef
+gcRootField off = mkField "gc.root" off
+
+-- | GC 段索引缓存项字段 `[start][end][seg]`。
+export gcCacheStartField : FieldRef
+gcCacheStartField = mkField "gc.cache.start" 0
+
+export gcCacheEndField : FieldRef
+gcCacheEndField = mkField "gc.cache.end" 8
+
+export gcCacheSegField : FieldRef
+gcCacheSegField = mkField "gc.cache.seg" 16
+
+-- | 日志运行时输出缓冲字段。
+export logField : Int -> FieldRef
+logField off = mkField "log.buffer" off
+
+-- | 观测运行时输出缓冲字段。
+export obsField : Int -> FieldRef
+obsField off = mkField "obs.buffer" off
+
+-- | Module 桥接模板的固定缓冲 / 堆帧字段。
+export bridgeField : Int -> FieldRef
+bridgeField off = mkField "bridge.buffer" off
+
+-- | Module 堆降级帧头字段 `[resume][sp]`。
+export heapFrameResumeField : FieldRef
+heapFrameResumeField = mkField "heap.frame.resume" 0
+
+export heapFrameSpField : FieldRef
+heapFrameSpField = mkField "heap.frame.sp" 8
+
+-- | 入口 `_start` 的 `[rsp]` argc 字段。
+export entryArgcField : FieldRef
+entryArgcField = mkField "entry.argc" 0
 
 -- ---------------------------------------------------------------
 -- 字符串 / 块头 / 闭包 / 列表 / 数组 / 浮点

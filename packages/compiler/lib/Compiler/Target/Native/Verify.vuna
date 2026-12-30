@@ -61,8 +61,7 @@ fitsFrame f off = (off <= 0 - 8 && off >= 0 - frameSizeBytes f.nfFrame) || off >
 
 -- | 一个槽句柄必须落在这个函数的帧内。发射器句柄的 `Fin` 只保证不越出来源帧，
 --   跨帧混用（两个帧的句柄类型相同）仍由这里按目标函数帧大小兜底；无帧函数
---   （`FnLeaf` 等 frameless 路径）不允许引用帧槽，任何 `SlotRef` / `escapeSlot`
---   都越过帧界被拒。
+--   （`FnLeaf` 等 frameless 路径）不允许引用帧槽，任何 `SlotRef` 都越过帧界被拒。
 checkSlotInFrame : NativeFunc -> SlotId -> List String
 checkSlotInFrame f sid =
   if not (fitsFrame f (slotFrameOff sid)) then
@@ -73,7 +72,6 @@ checkSlotInFrame f sid =
 -- | 一个内存基址的帧内 / 实参序号约束。
 checkMemRef : NativeFunc -> MemRef -> List String
 checkMemRef f (SlotRef sid) = checkSlotInFrame f sid
-checkMemRef f (RawSlotRef _ sid) = checkSlotInFrame f sid
 checkMemRef _ (ArgRef _) = []
 checkMemRef _ HdrRef = []
 checkMemRef _ SavedRbpRef = []

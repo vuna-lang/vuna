@@ -66,14 +66,18 @@ hasCall sym = hasAt (\i => case i of
   ICall s => Model.sameCodeSym s sym
   _ => False)
 
-isPaddedCall : Symbol.CodeSym -> Instr -> Instr -> Instr -> Bool
-isPaddedCall sym a b c =
+isPaddedCall : Symbol.CodeSym -> Instr -> Instr -> Instr -> Instr -> Bool
+isPaddedCall sym a b c d =
   case a of
     IOp (IBinReg AluSub Rsp (OpImm 8)) =>
       case b of
-        ICall s =>
+        IOp (IMovMem (OpMem (PtrRef PRsp field)) (RegImmImm 0)) =>
           case c of
-            IOp (IBinReg AluAdd Rsp (OpImm 8)) => Model.sameCodeSym s sym
+            ICall s =>
+              case d of
+                IOp (IBinReg AluAdd Rsp (OpImm 8)) =>
+                  NativeLayout.fieldOffsetOf field == NativeLayout.fieldOffsetOf NativeLayout.stackAlignHoleField && Model.sameCodeSym s sym
+                _ => False
             _ => False
         _ => False
     _ => False
@@ -83,7 +87,7 @@ hasCallPadded sym instrs =
   case instrs of
     a :: rest =>
       (case rest of
-         b :: c :: _ => isPaddedCall sym a b c
+         b :: c :: d :: _ => isPaddedCall sym a b c d
          _ => False)
         || hasCallPadded sym rest
     [] => False

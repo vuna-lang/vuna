@@ -19,6 +19,11 @@ emptyBinders = IntIndex.empty
 export canonicalizeDef : IrDef -> IrDef
 canonicalizeDef d = firstOf (renumberDefFrom 1 d)
 
+-- | 规范化独立表达式里的 binder 身份（从 1 起，按遍历顺序）。闭合表达式可用于
+-- 跨入口稳定的结构指纹；自由变量保持原样。
+export canonicalizeIr : Ir -> Ir
+canonicalizeIr ir = firstOf (canonIr 1 emptyBinders ir)
+
 -- | 从给定编号开始重编号一个定义，返回新定义与下一个可用编号。
 --
 -- 模块级装配按程序顺序把各定义的编号空间串起来（`assembleProgramOf`），

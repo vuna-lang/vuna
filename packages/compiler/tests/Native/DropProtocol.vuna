@@ -80,7 +80,7 @@ mkFunc : String -> List Model.Instr -> Model.NativeFunc
 mkFunc label body = Model.NativeFunc (Symbol.exactCodeSym label) Model.frameSizeZero body ["Synthetic"]
 
 localLabel : String -> Symbol.LocalLabel
-localLabel name = Symbol.escapeLabel Symbol.EscapeTest name
+localLabel name = Symbol.runtimeTemplateLabel name
 
 synthSpec : DropProtocol.DropSite -> String -> DropProtocol.DropPath -> List DropProtocol.DropHookReq -> DropProtocol.DropSiteSpec
 synthSpec site func path hooks =

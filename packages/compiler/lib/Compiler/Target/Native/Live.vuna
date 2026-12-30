@@ -382,7 +382,7 @@ isPtrCls NClsStatic = False
 isPtrCls _ = True
 
 clearSlot : Int -> Instr
-clearSlot off = (IOp (IMovMem (OpMem (escapeSlot Sym.EscapeLive (nativeSlotFromOff off))) (RegImmImm 0)))
+clearSlot off = (IOp (IMovMem (OpMem (slotRefAt (nativeSlotFromOff off))) (RegImmImm 0)))
 
 teardownOrRet : Instr -> Bool
 teardownOrRet (IOp IRet) = True
@@ -437,10 +437,10 @@ emitClears ((i, died) :: rest) =
     clears = ((if staticSkip then [] else map clearSlot keep) : List Instr)
   in i :: append clears (emitClears rest)
 
--- | 大帧阈值（字节）：超过它的帧（即便不是递归 / 循环帧）也做入口死槽清零。
+-- | 大帧阈值（字节）：超过它的帧（即便不是递归 / 循环帧）也做入口清零。
 --   编译器的大帧会把整份 IR / 文本列表留在栈槽里跨过深层分配点；小帧只多活一次调用，
 --   不值得为每个小函数付清零指令。
-clearMinFrameBytes : Int
+export clearMinFrameBytes : Int
 clearMinFrameBytes = 128
 
 -- | 把每个块的后继列表转成前驱表（块序号 -> 前驱块序号列表）。
@@ -534,7 +534,6 @@ instrUsedSlotIndices i =
 
 memRefSlotIndices : MemRef -> List Int
 memRefSlotIndices (SlotRef sid) = [slotIdOf sid]
-memRefSlotIndices (RawSlotRef _ sid) = [slotIdOf sid]
 memRefSlotIndices _ = []
 
 frameAddrSlotIndices : Instr -> List Int
@@ -601,7 +600,6 @@ mapOperandSlots _ (OpRip l) = OpRip l
 
 mapMemRefSlots : IntIndex.IntIndex Int -> MemRef -> MemRef
 mapMemRefSlots m (SlotRef sid) = SlotRef (mapSlotId m sid)
-mapMemRefSlots m (RawSlotRef site sid) = RawSlotRef site (mapSlotId m sid)
 mapMemRefSlots _ ref = ref
 
 mapSlotId : IntIndex.IntIndex Int -> SlotId -> SlotId
@@ -629,7 +627,10 @@ compactSlots f body =
     m = slotIndexMap used
     n = length used
     body2 = map (mapInstrSlots m) body
-    f2 = { f | frSlots = natFromInt n, frNext = natFromInt n }
+    remapSlotIdx = \old => case IntIndex.lookup old m of
+      Just new => new
+      Nothing => old
+    f2 = { (remapFrameSlots remapSlotIdx f) | frSlots = natFromInt n, frNext = natFromInt n }
   in (f2, body2)
 
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。

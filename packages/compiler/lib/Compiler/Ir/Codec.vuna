@@ -90,7 +90,6 @@ irAllocPlaceTags = allValues
 
 data IrAllocFallbackTag : Type where
   IrAllocGcTagNoScope : IrAllocFallbackTag
-  IrAllocGcTagEscapes : IrAllocFallbackTag
   IrAllocGcTagUnknown : IrAllocFallbackTag
   IrAllocGcTagUnsupported : IrAllocFallbackTag
   IrAllocGcTagMissingSummary : IrAllocFallbackTag
@@ -110,6 +109,14 @@ deriving (Eq, Enumerate)
 irRegionRefTags : List IrRegionRefTag
 irRegionRefTags = allValues
 
+data IrAllocTargetTag : Type where
+  IrAllocTargetTagLocal : IrAllocTargetTag
+  IrAllocTargetTagCaller : IrAllocTargetTag
+deriving (Eq, Enumerate)
+
+irAllocTargetTags : List IrAllocTargetTag
+irAllocTargetTags = allValues
+
 data IrAllocResultTag : Type where
   IrAllocResultTagConstructed : IrAllocResultTag
   IrAllocResultTagNotConstructed : IrAllocResultTag
@@ -121,7 +128,6 @@ irAllocResultTags = allValues
 data IrAllocRegionConstraintTag : Type where
   IrAllocRegionConstraintTagNone : IrAllocRegionConstraintTag
   IrAllocRegionConstraintTagCallerActive : IrAllocRegionConstraintTag
-  IrAllocRegionConstraintTagParam : IrAllocRegionConstraintTag
 deriving (Eq, Enumerate)
 
 irAllocRegionConstraintTags : List IrAllocRegionConstraintTag
@@ -524,9 +530,31 @@ encAllocPlace fuel place acc =
   else
     case place of
       IrAllocStack => B.encTagAt irAllocPlaceTags IrAllocPlaceTagStack acc
-      IrAllocRegion ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (encRegionRef (fuel - 1) ref acc)
-      IrAllocPromoteCopy ref => B.encTagAt irAllocPlaceTags IrAllocPlaceTagPromoteCopy (encRegionRef (fuel - 1) ref acc)
+      IrAllocRegion target => B.encTagAt irAllocPlaceTags IrAllocPlaceTagRegion (encAllocTarget (fuel - 1) target acc)
+      IrAllocPromoteCopy sid => B.encTagAt irAllocPlaceTags IrAllocPlaceTagPromoteCopy (B.encInt sid acc)
       IrAllocGcFallback reason => B.encTagAt irAllocPlaceTags IrAllocPlaceTagGc (encAllocFallback (fuel - 1) reason acc)
+
+encAllocTarget : Int -> IrAllocRegionTarget -> List String -> List String
+encAllocTarget fuel target acc =
+  if fuel <= 0 then
+    acc
+  else
+    case target of
+      IrAllocTargetLocal sid => B.encTagAt irAllocTargetTags IrAllocTargetTagLocal (B.encInt sid acc)
+      IrAllocTargetCaller => B.encTagAt irAllocTargetTags IrAllocTargetTagCaller acc
+
+decAllocTarget : Int -> B.Cur -> Maybe (IrAllocRegionTarget, B.Cur)
+decAllocTarget fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irAllocTargetTags tag of
+        Nothing => Nothing
+        Just ttag =>
+          case ttag of
+            IrAllocTargetTagLocal => B.thenPair (B.decInt (fuel - 1) c1) (\sid, c2 => Just (IrAllocTargetLocal sid, c2))
+            IrAllocTargetTagCaller => Just (IrAllocTargetCaller, c1))
 
 encRegionRef : Int -> IrRegionRef -> List String -> List String
 encRegionRef fuel ref acc =
@@ -559,7 +587,6 @@ encAllocFallback fuel reason acc =
   else
     case reason of
       IrGcNoScope => B.encTagAt irAllocFallbackTags IrAllocGcTagNoScope acc
-      IrGcEscapesScope => B.encTagAt irAllocFallbackTags IrAllocGcTagEscapes acc
       IrGcUnknownCallee => B.encTagAt irAllocFallbackTags IrAllocGcTagUnknown acc
       IrGcUnsupportedShape => B.encTagAt irAllocFallbackTags IrAllocGcTagUnsupported acc
       IrGcMissingSummary => B.encTagAt irAllocFallbackTags IrAllocGcTagMissingSummary acc
@@ -648,9 +675,9 @@ decAllocPlace fuel c =
 decAllocPlaceTag : IrAllocPlaceTag -> Int -> B.Cur -> Maybe (IrAllocPlace, B.Cur)
 decAllocPlaceTag IrAllocPlaceTagStack _ c = Just (IrAllocStack, c)
 decAllocPlaceTag IrAllocPlaceTagRegion fuel c =
-  B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocRegion ref, c1))
+  B.thenPair (decAllocTarget fuel c) (\target, c1 => Just (IrAllocRegion target, c1))
 decAllocPlaceTag IrAllocPlaceTagPromoteCopy fuel c =
-  B.thenPair (decRegionRef fuel c) (\ref, c1 => Just (IrAllocPromoteCopy ref, c1))
+  B.thenPair (B.decInt (fuel - 1) c) (\sid, c2 => Just (IrAllocPromoteCopy sid, c2))
 decAllocPlaceTag IrAllocPlaceTagGc fuel c =
   B.thenPair (decAllocFallback fuel c) (\reason, c1 => Just (IrAllocGcFallback reason, c1))
 
@@ -665,7 +692,6 @@ decAllocFallback fuel c =
 
 decAllocFallbackTag : IrAllocFallbackTag -> Int -> B.Cur -> Maybe (IrAllocFallbackReason, B.Cur)
 decAllocFallbackTag IrAllocGcTagNoScope _ c = Just (IrGcNoScope, c)
-decAllocFallbackTag IrAllocGcTagEscapes _ c = Just (IrGcEscapesScope, c)
 decAllocFallbackTag IrAllocGcTagUnknown _ c = Just (IrGcUnknownCallee, c)
 decAllocFallbackTag IrAllocGcTagUnsupported _ c = Just (IrGcUnsupportedShape, c)
 decAllocFallbackTag IrAllocGcTagMissingSummary _ c = Just (IrGcMissingSummary, c)
@@ -705,7 +731,6 @@ encRegionConstraint fuel constraint acc =
     case constraint of
       IrAllocRegionNone => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagNone acc
       IrAllocRegionCallerActive => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagCallerActive acc
-      IrAllocRegionParam i => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagParam (B.encInt i acc)
 
 decRegionConstraint : Int -> B.Cur -> Maybe (IrAllocRegionConstraint, B.Cur)
 decRegionConstraint fuel c =
@@ -718,8 +743,7 @@ decRegionConstraint fuel c =
         Just rtag =>
           case rtag of
             IrAllocRegionConstraintTagNone => Just (IrAllocRegionNone, c1)
-            IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1)
-            IrAllocRegionConstraintTagParam => B.thenPair (B.decInt (fuel - 1) c1) (\i, c2 => Just (IrAllocRegionParam i, c2)))
+            IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1))
 
 encAllocClass : Int -> IrAllocClass -> List String -> List String
 encAllocClass fuel cls acc =

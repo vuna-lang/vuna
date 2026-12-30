@@ -4,6 +4,7 @@
 
 import Base
 import Base.Data.List as List
+import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 
@@ -46,8 +47,8 @@ wrapperDefOf d =
         _ => Nothing
     _ => Nothing
 
-wrapperTblOf : List IrDef -> List (String, ScopeWrapper)
-wrapperTblOf defs = mapSomeDef defs
+wrapperTblOf : List IrDef -> NameIndex.NameIndex ScopeWrapper
+wrapperTblOf defs = NameIndex.fromFoldable (mapSomeDef defs)
 
 mapSomeDef : List IrDef -> List (String, ScopeWrapper)
 mapSomeDef [] = []
@@ -56,10 +57,8 @@ mapSomeDef (d :: rest) =
     Nothing => mapSomeDef rest
     Just w => (irDefName d, w) :: mapSomeDef rest
 
-lookupWrapper : String -> List (String, ScopeWrapper) -> Maybe ScopeWrapper
-lookupWrapper _ [] = Nothing
-lookupWrapper name ((n, w) :: rest) =
-  if n == name then Just w else lookupWrapper name rest
+lookupWrapper : String -> NameIndex.NameIndex ScopeWrapper -> Maybe ScopeWrapper
+lookupWrapper = NameIndex.lookup
 
 -- | 调用点展开 `st` 作用域包装，并为每个调用点分配新鲜作用域标记 id。
 export expandScopeWrappers : List IrDef -> List IrDef
@@ -69,7 +68,7 @@ expandScopeWrappers defs =
     p = expandDefs wrappers 0 defs
   in firstOf p
 
-expandDefs : List (String, ScopeWrapper) -> Int -> List IrDef -> (List IrDef, Int)
+expandDefs : NameIndex.NameIndex ScopeWrapper -> Int -> List IrDef -> (List IrDef, Int)
 expandDefs _ next [] = ([], next)
 expandDefs wrappers next (d :: rest) =
   let
@@ -77,14 +76,14 @@ expandDefs wrappers next (d :: rest) =
     pr = expandDefs wrappers (secondOf pd) rest
   in (firstOf pd :: firstOf pr, secondOf pr)
 
-expandDef : List (String, ScopeWrapper) -> Int -> IrDef -> (IrDef, Int)
+expandDef : NameIndex.NameIndex ScopeWrapper -> Int -> IrDef -> (IrDef, Int)
 expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
     d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
   in (d, secondOf p)
 
-expandIr : Int -> List (String, ScopeWrapper) -> Int -> Ir -> (Ir, Int)
+expandIr : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> Ir -> (Ir, Int)
 expandIr fuel wrappers next ir =
   if fuel <= 0 then
     (ir, next)
@@ -164,7 +163,7 @@ expandIr fuel wrappers next ir =
       IrConcatMany parts =>
         let p = expandList (fuel - 1) wrappers next parts in (IrConcatMany (firstOf p), secondOf p)
 
-expandList : Int -> List (String, ScopeWrapper) -> Int -> List Ir -> (List Ir, Int)
+expandList : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List Ir -> (List Ir, Int)
 expandList _ _ next [] = ([], next)
 expandList fuel wrappers next (x :: rest) =
   let
@@ -172,7 +171,7 @@ expandList fuel wrappers next (x :: rest) =
     pr = expandList fuel wrappers (secondOf px) rest
   in (firstOf px :: firstOf pr, secondOf pr)
 
-expandFields : Int -> List (String, ScopeWrapper) -> Int -> List (String, Ir) -> (List (String, Ir), Int)
+expandFields : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List (String, Ir) -> (List (String, Ir), Int)
 expandFields _ _ next [] = ([], next)
 expandFields fuel wrappers next (p :: rest) =
   let
@@ -180,7 +179,7 @@ expandFields fuel wrappers next (p :: rest) =
     pr = expandFields fuel wrappers (secondOf pv) rest
   in ((firstOf p, firstOf pv) :: firstOf pr, secondOf pr)
 
-expandAlts : Int -> List (String, ScopeWrapper) -> Int -> List IrAlt -> (List IrAlt, Int)
+expandAlts : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List IrAlt -> (List IrAlt, Int)
 expandAlts _ _ next [] = ([], next)
 expandAlts fuel wrappers next (a :: rest) =
   let
@@ -188,12 +187,12 @@ expandAlts fuel wrappers next (a :: rest) =
     pr = expandAlts fuel wrappers (secondOf pa) rest
   in (firstOf pa :: firstOf pr, secondOf pr)
 
-expandAlt : Int -> List (String, ScopeWrapper) -> Int -> IrAlt -> (IrAlt, Int)
+expandAlt : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> IrAlt -> (IrAlt, Int)
 expandAlt fuel wrappers next alt =
   let p = expandIr (fuel - 1) wrappers next alt.irAltBody
   in (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p), secondOf p)
 
-expandAltM : Int -> List (String, ScopeWrapper) -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
+expandAltM : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
 expandAltM _ _ next Nothing = (Nothing, next)
 expandAltM fuel wrappers next (Just alt) =
   let p = expandAlt fuel wrappers next alt in (Just (firstOf p), secondOf p)

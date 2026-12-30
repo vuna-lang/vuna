@@ -823,7 +823,7 @@ checkPlace : Int -> List Int -> IrAllocPlace -> Check Int
 checkPlace regArity scopes place =
   case place of
     IrAllocStack => OkC 0
-    IrAllocRegion (IrRegionLocal sid) =>
+    IrAllocRegion (IrAllocTargetLocal sid) =>
       case scopes of
         [] => icInternal "allocation region fact appears outside any scope"
         active :: _ =>
@@ -831,18 +831,11 @@ checkPlace regArity scopes place =
             OkC 0
           else
             icInternal "allocation region fact does not reference the innermost enclosing scope"
-    IrAllocRegion (IrRegionParam i) =>
-      if i < 0 || i >= regArity then
-        icInternal "region parameter allocation fact index is out of range"
-      else
-        case scopes of
-          [] => OkC 0
-          _ => icInternal "region parameter allocation fact must not appear inside a local scope"
-    IrAllocRegion IrRegionCaller =>
+    IrAllocRegion IrAllocTargetCaller =>
       case scopes of
         [] => OkC 0
         _ => icInternal "caller region allocation fact must not appear inside a local scope"
-    IrAllocPromoteCopy (IrRegionLocal outer) =>
+    IrAllocPromoteCopy outer =>
       case scopes of
         inner :: parent :: _ =>
           if inner /= parent && outer == parent then
@@ -850,7 +843,6 @@ checkPlace regArity scopes place =
           else
             icInternal "promotion copy allocation fact must target the immediate outer local scope"
         _ => icInternal "promotion copy allocation fact requires an enclosing local scope"
-    IrAllocPromoteCopy _ => icInternal "promotion copy allocation fact must target a local scope"
     IrAllocGcFallback _ => OkC 0
 
 -- ---------------------------------------------------------------

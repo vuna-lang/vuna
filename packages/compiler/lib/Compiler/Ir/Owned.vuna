@@ -143,11 +143,13 @@ envAdd : IrBinder -> List IrBinder -> List IrBinder
 envAdd b env = if envHasId (binderIdOf b) env then env else b :: env
 
 envUsedIn : List IrBinder -> Ir -> List IrBinder
+envUsedIn [] _ = []
 envUsedIn env ir =
   let used = usedIdsOf ir
   in filter (\b => IntSet.member (binderIdOf b) used) env
 
 envUsedInList : List IrBinder -> List Ir -> List IrBinder
+envUsedInList [] _ = []
 envUsedInList env irs =
   let used = usedIdsList irs
   in filter (\b => IntSet.member (binderIdOf b) used) env
@@ -219,20 +221,24 @@ planExpr : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
 planExpr ctx fuel env later ir =
   if fuel <= 0 then
     PlanRes ir env False
-  else
-    let
-      used = usedIdsOf ir
-      live = filter (\b => IntSet.member (binderIdOf b) later) env
-      dying = filter (\b => not (IntSet.member (binderIdOf b) later)) env
-      unused = filter (\b => not (IntSet.member (binderIdOf b) used)) dying
-      usedDying = filter (\b => IntSet.member (binderIdOf b) used) dying
-      envCore = append live usedDying
-      core = planCore ctx (fuel - 1) envCore later ir
-      residual = filter (\b => envHasId (binderIdOf b) core.prEnv) usedDying
-      envOut = filter (\b => not (envHasId (binderIdOf b) residual)) core.prEnv
-      expr1 = wrapAfter residual IrOwnedDropLastUse core.prIr
-      expr2 = wrapBefore unused IrOwnedDropUnused expr1
-    in PlanRes expr2 envOut core.prOwned
+  else case env of
+    [] =>
+      let core = planCore ctx (fuel - 1) env later ir
+      in PlanRes core.prIr core.prEnv core.prOwned
+    _ =>
+      let
+        used = usedIdsOf ir
+        live = filter (\b => IntSet.member (binderIdOf b) later) env
+        dying = filter (\b => not (IntSet.member (binderIdOf b) later)) env
+        unused = filter (\b => not (IntSet.member (binderIdOf b) used)) dying
+        usedDying = filter (\b => IntSet.member (binderIdOf b) used) dying
+        envCore = append live usedDying
+        core = planCore ctx (fuel - 1) envCore later ir
+        residual = filter (\b => envHasId (binderIdOf b) core.prEnv) usedDying
+        envOut = filter (\b => not (envHasId (binderIdOf b) residual)) core.prEnv
+        expr1 = wrapAfter residual IrOwnedDropLastUse core.prIr
+        expr2 = wrapBefore unused IrOwnedDropUnused expr1
+      in PlanRes expr2 envOut core.prOwned
 
 planCore : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
 planCore ctx fuel env later ir =

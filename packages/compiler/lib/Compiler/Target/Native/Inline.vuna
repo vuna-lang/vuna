@@ -690,7 +690,7 @@ inlineReps next (b :: brest) (a :: arest) inner =
       case b.irBinderTy of
         Just ty => Just ty
         Nothing => Just IrTyOpaque
-    fresh = IrBinder next2 (IrBUser ("inline" ++ strFromInt next2)) False freshTy
+    fresh = IrBinder next2 (IrBUser "inline") False freshTy
     bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
   in if uses == 0 then
     if pureCond a then ((b.irBinderId, a) :: subs, lets, next2) else bindFresh

@@ -9,7 +9,7 @@ bad : List Model.Instr
 bad =
   Builder.withBlockScope (\outerScope =>
     let
-      outerL = Builder.bindLabel outerScope (Symbol.escapeLabel Symbol.EscapeTest ".Lout")
+      outerL = Builder.bindLabel outerScope (Symbol.runtimeTemplateLabel ".Lout")
       p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
       p1 = Builder.testRegs p0 Model.Rdi Model.Rdi Builder.isOk
       inner =

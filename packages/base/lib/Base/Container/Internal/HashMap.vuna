@@ -345,17 +345,24 @@ _insertBucketEntriesLast buckets mask ((key, value) :: rest) =
     added = _bucketAddLast key value buckets mask
   in (if added then 1 else 0) + _insertBucketEntriesLast buckets mask rest
 
+_bucketsCount : {k : Type} -> {v : Type} -> Array (List (k, v)) -> Int
+_bucketsCount buckets =
+  Base.Container.Internal.ArrayOps.foldr (\bucket, acc => Base.Data.List.length bucket + acc) 0 buckets
+
+-- 回调只返回冻结后的不可变 Array；HashMap 构造放在 st 作用域外，
+-- 避免作用域内的带指针构造子逃逸。
 _fromListBucketsFirst : Eq k, Hashable k => List (k, v) -> HashMap k v
 _fromListBucketsFirst entries =
   let
     n = natToInt (length entries)
     cap = _bucketCapOf n
     mask = cap - 1
-  in MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
+    frozen = MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
        let
          _ = _fillBuckets buckets cap
-         count = _insertBucketEntriesFirst buckets mask entries
-       in HashMapBuckets (_bucketsFreeze buckets) mask count)
+         _ = _insertBucketEntriesFirst buckets mask entries
+       in _bucketsFreeze buckets)
+  in HashMapBuckets frozen mask (_bucketsCount frozen)
 
 _fromListBucketsLast : Eq k, Hashable k => List (k, v) -> HashMap k v
 _fromListBucketsLast entries =
@@ -363,11 +370,12 @@ _fromListBucketsLast entries =
     n = natToInt (length entries)
     cap = _bucketCapOf n
     mask = cap - 1
-  in MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
+    frozen = MutDynArray.withMutDynArrayCapacityPure (natFromInt cap) (\buckets =>
        let
          _ = _fillBuckets buckets cap
-         count = _insertBucketEntriesLast buckets mask entries
-       in HashMapBuckets (_bucketsFreeze buckets) mask count)
+         _ = _insertBucketEntriesLast buckets mask entries
+       in _bucketsFreeze buckets)
+  in HashMapBuckets frozen mask (_bucketsCount frozen)
 
 -- | 内部：桶表 → 条目列表（仅在更新桶表时转回持久 HAMT）。
 _bucketsEntries : Array (List (k, v)) -> List (k, v)

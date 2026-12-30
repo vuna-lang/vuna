@@ -252,7 +252,6 @@ irLamSpecSetTy spec ty = IrLamSpec ty
 -- 分配规划产生、native 代码生成消费；不在消费点重新推断。
 export data IrAllocFallbackReason(..) : Type where
   IrGcNoScope : IrAllocFallbackReason
-  IrGcEscapesScope : IrAllocFallbackReason
   IrGcUnknownCallee : IrAllocFallbackReason
   IrGcUnsupportedShape : IrAllocFallbackReason
   IrGcMissingSummary : IrAllocFallbackReason
@@ -262,15 +261,14 @@ export data IrAllocFallbackReason(..) : Type where
 
 export data IrAllocPlace(..) : Type where
   IrAllocStack : IrAllocPlace
-  -- | region 分配：词法局部作用域（`IrRegionLocal`）、函数 region 参数
-  --   （`IrRegionParam`）或调用方活跃 region（`IrRegionCaller`）。调用方活跃 region
-  --   即目的地分配：只允许出现在所有调用点都在作用域内且结果不逃出该作用域的
-  --   模块内被调函数里。
-  IrAllocRegion : IrRegionRef -> IrAllocPlace
+  -- | region 分配：当前词法局部作用域或调用方活跃 region。调用方活跃 region 即目的地分配：
+  --   只允许出现在所有调用点都在作用域内且结果不逃出该作用域的模块内被调函数里。
+  IrAllocRegion : IrAllocRegionTarget -> IrAllocPlace
   -- | 年轻作用域逃逸到直接外层本地作用域的 leaf 无指针不可变纯值：值先在年轻
   --   作用域构造，随后经前向重叠安全复制提升到目标外层 region，并计入复制边界。
-  --   目标必须是当前作用域的直接外层本地作用域；没有外层作用域时仍写显式回退。
-  IrAllocPromoteCopy : IrRegionRef -> IrAllocPlace
+  --   目标必须是当前作用域的直接外层本地作用域（scope id）；未覆盖的逃逸形态在
+  --   规划校验阶段明确拒绝，不再产生过渡 GC 回退。
+  IrAllocPromoteCopy : Int -> IrAllocPlace
   IrAllocGcFallback : IrAllocFallbackReason -> IrAllocPlace
 
 export irAllocPlaceIsRegion : IrAllocPlace -> Bool
@@ -285,14 +283,21 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 8
+allocSummaryVersion = 9
 
 -- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
--- 局部 scope 只出现在函数体内分配事实；摘要只携带参数 / 调用方引用。
+-- 用于签名派生的 region 图与摘要元数据；分配事实只消费下方的显式 region 目标。
 export data IrRegionRef(..) : Type where
   IrRegionLocal : Int -> IrRegionRef
   IrRegionParam : Int -> IrRegionRef
   IrRegionCaller : IrRegionRef
+deriving (Eq)
+
+-- | 分配事实的 region 目标：当前词法作用域或调用方活跃 region。
+-- 函数 region 参数索引在运行时擦除，当前不承接按参数 region 的分配。
+export data IrAllocRegionTarget(..) : Type where
+  IrAllocTargetLocal : Int -> IrAllocRegionTarget
+  IrAllocTargetCaller : IrAllocRegionTarget
 deriving (Eq)
 
 -- | 定义签名派生的 region 图：Lowering 从 Core 定义类型一次派生的单一来源。
@@ -377,7 +382,6 @@ export data IrAllocResultSummary(..) : Type where
 export data IrAllocRegionConstraint(..) : Type where
   IrAllocRegionNone : IrAllocRegionConstraint
   IrAllocRegionCallerActive : IrAllocRegionConstraint
-  IrAllocRegionParam : Int -> IrAllocRegionConstraint
 
 export data IrAllocClass(..) : Type where
   IrAllocClassConstructor : IrAllocClass
@@ -399,7 +403,7 @@ export record IrAllocFunctionSummary(..) where
   iafsResult : IrAllocResultSummary
   -- | 返回结果构造表达式可能直接引用的运行时参数下标（升序）。
   iafsParamSharing : List Int
-  -- | 结果分配目的地：无 / 调用方 active / 第 i 个 region 参数。
+  -- | 结果分配目的地：无 / 调用方 active。
   iafsRegionConstraint : IrAllocRegionConstraint
   -- | 结果值的 home region（签名携带；与分配目的地分开）。
   iafsResultRegion : Maybe IrRegionRef
@@ -730,6 +734,11 @@ irDefInitGuard (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
 
 export irDefSpan : IrDef -> Maybe Span
 irDefSpan (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = span
+
+-- | native 入口壳与入口合成定义的独立 Product 根单元（不写模块 ModuleIR / ModuleASM，
+--   入口模块自身仍可缓存）。
+export entryRootUnitName : String
+entryRootUnitName = "__vuna_entry"
 
 -- | 分组：SCC 序 + 该组是否需要 `let rec`。
 export record IrGroup(..) where

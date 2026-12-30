@@ -9,8 +9,8 @@ bad : List Model.Instr
 bad =
   Builder.withBlockScope (\scope0 =>
     let
-      loopL = Builder.bindLabel scope0 (Symbol.escapeLabel Symbol.EscapeTest ".Lloop")
-      doneL = Builder.bindLabel scope0 (Symbol.escapeLabel Symbol.EscapeTest ".Ldone")
+      loopL = Builder.bindLabel scope0 (Symbol.runtimeTemplateLabel ".Lloop")
+      doneL = Builder.bindLabel scope0 (Symbol.runtimeTemplateLabel ".Ldone")
       p0 = Builder.assumeReg Builder.beginPlan Model.Rdi Builder.KInt
       p1 = Builder.movImm p0 Model.Rax 0
       p2 =
