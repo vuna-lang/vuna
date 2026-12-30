@@ -1,0 +1,32 @@
+-- 当前语法补充：显式参数、命名字段构造子、列表与条目字面量。
+newtype  Box ( a : Type ) : Type where
+  MkBox:a->Box a
+
+data Pair ( a : Type ) ( b : Type ) : Type where
+  MkPair : @{left:a,right:b}->Pair a b
+
+data Flag = On | Off
+
+emptyEntries : List (String, Int)
+emptyEntries=[:]
+
+entries : List (String, Int)
+entries=[ "a"=>1 ,"b"=>2]
+
+mk : Int -> Int -> Pair Int Int
+mk x y = MkPair@{left=x,right=y}
+
+getLeft : Pair Int Int -> Int
+getLeft p =
+  case p of
+    MkPair@{left,..}=>left
+
+nums : List Int
+nums=[1,2,3]
+
+handlerValue : Int -> Int
+handlerValue =
+  handler
+    return x->x
+    fun print s->1
+    final ctl stop->2

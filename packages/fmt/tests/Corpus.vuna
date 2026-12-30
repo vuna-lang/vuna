@@ -1,0 +1,121 @@
+-- | fmt 语料回归：golden / 幂等 / 行宽 / 全语料可解析性。
+import Base
+import Base.Data.List
+import Compiler.Common.EffectCompat
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Test.Case as TCase
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Fmt
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+-- | @name fmt/corpus-golden
+export case_fmt_golden : TCase.TestFn
+case_fmt_golden () =
+  let
+    env = TEnv.askEnv ()
+    dir = "${env.envRepo}/packages/fmt/tests/corpus/golden"
+    names = filter (\n => endsWith ".vuna" n) (dirFiles dir)
+    _ = checkGoldens dir names
+  in MkUnit
+
+-- | @name fmt/corpus-idempotent
+export case_fmt_idempotent : TCase.TestFn
+case_fmt_idempotent () =
+  let
+    env = TEnv.askEnv ()
+    base = "${env.envRepo}/packages/fmt/tests/corpus"
+    runNames = filter (\n => endsWith ".vuna" n) (dirFiles "${base}/run")
+    typedNames = filter (\n => endsWith ".vuna" n) (dirFiles "${base}/typed")
+    _ = checkIdempotent "${base}/run" runNames
+    _ = checkIdempotent "${base}/typed" typedNames
+  in MkUnit
+
+-- | 内部：目录第一层条目名（目录不存在给空列表）。
+dirFiles : String ->{fs} (List String)
+dirFiles dir =
+  if fileExists dir && isDirectory dir then effectEntriesToList (readDir dir) else ([] : List String)
+
+-- | 内部：golden 与幂等。
+checkGoldens : String -> List String ->{TEnv.testenv} Unit
+checkGoldens _ [] = MkUnit
+checkGoldens dir (name :: rest) =
+  let
+    srcPath = "${dir}/${name}"
+    expPath = "${dir}/${stripSuffix ".vuna" name}.fmt"
+    srcR = TEnv.hostReadFile srcPath
+    expR = TEnv.hostReadFile expPath
+  in case srcR of
+      Nothing =>
+        let
+          _ = checkCase "read ${name}" False "missing input fixture"
+        in checkGoldens dir rest
+      Just src =>
+        case expR of
+          Nothing =>
+            let
+              _ = checkCase "read ${name}" False "missing expected fixture"
+            in checkGoldens dir rest
+          Just expected =>
+            case formatSourceWith src of
+              ErrC e =>
+                let
+                  _ = checkCase "format ${name}" False (diagText e)
+                in checkGoldens dir rest
+              OkC formatted =>
+                let
+                  _ = checkCase "golden ${name}" (formatted == expected) "formatted output differs from .fmt"
+                  _ = checkCase "idempotent ${name}" (case formatSourceWith formatted of
+                                                        OkC again => again == formatted
+                                                        ErrC _ => False) "second format changed output"
+                  bad = firstLongLine (split "\n" expected : List String)
+                in let
+                    _ = checkCase "width ${name}" (bad == "") "line over 100 bytes: ${bad}"
+                  in checkGoldens dir rest
+
+-- | 内部：全语料可格式化且幂等。
+checkIdempotent : String -> List String ->{TEnv.testenv} Unit
+checkIdempotent _ [] = MkUnit
+checkIdempotent dir (name :: rest) =
+  let
+    srcR = TEnv.hostReadFile "${dir}/${name}"
+  in case srcR of
+      Nothing =>
+        let
+          _ = checkCase "read ${name}" False "missing fixture"
+        in checkIdempotent dir rest
+      Just src =>
+        case formatSourceWith src of
+          ErrC e =>
+            let
+              _ = checkCase "format ${name}" False (diagText e)
+            in checkIdempotent dir rest
+          OkC formatted =>
+            let
+              againOk =
+                case formatSourceWith formatted of
+                  OkC again => again == formatted
+                  ErrC _ => False
+            in let
+                _ = checkCase "idempotent ${name}" againOk "second format changed output"
+              in checkIdempotent dir rest
+
+-- | 内部：去掉后缀。
+stripSuffix : String -> String -> String
+stripSuffix suffix text =
+  if endsWith suffix text then
+    substring (natFromInt 0) (natFromInt (strLength text - strLength suffix)) text
+  else
+    text
+
+-- | 内部：第一行超宽代码（没有给空串）。
+firstLongLine : List String -> String
+firstLongLine [] = ""
+firstLongLine (line :: rest) =
+  if natToInt (byteLength line) > 100 then
+    if contains "\"" line || startsWith "--" (trim line) then firstLongLine rest else line
+  else
+    firstLongLine rest
