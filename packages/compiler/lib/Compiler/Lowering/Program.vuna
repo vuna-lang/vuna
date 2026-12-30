@@ -260,12 +260,17 @@ boxGenericElemArg env binders term ir =
         Nothing => annotRunTyOf env binders term
   in case tyM of
        Just ty =>
-         if isOpaqueRuntimeTy ty then ir else IrCast (Just ty) (Just IrTyOpaque) ir
+         if runtimeNeedsFlatBox ty then IrCast (Just ty) (Just IrTyOpaque) ir else ir
        Nothing => ir
 
-isOpaqueRuntimeTy : IrTy -> Bool
-isOpaqueRuntimeTy IrTyOpaque = True
-isOpaqueRuntimeTy _ = False
+-- | 只有命名的 record / data 族可能采用 flat 内联表示，跨泛型边界才需要
+--   箱化 / 解箱；标量、指针、闭包、数组与未知类型都是单字表示，不插多余转换
+--   （多余 cast 会阻断内联与直接调用选择）。
+runtimeNeedsFlatBox : IrTy -> Bool
+runtimeNeedsFlatBox ty =
+  case ty of
+    IrTyData _ _ => True
+    _ => False
 
 arrayBuiltinValuePos : IrRtContractSym -> Int -> Bool
 arrayBuiltinValuePos RtArrayMake i = i == 1
@@ -918,11 +923,12 @@ lowerAppFallbackFuel fuel env st binders f a _rig sp =
                               Nothing => IrTyOpaque
                           wrapArrayGet = \app =>
                             case irHeadRtSym irF of
-                              -- 运行时 `arrayGet` 在泛型元素边界返回规范箱化树；直接具体调用点
-                              -- 的静态结果是具体 flat 时，在此显式解箱回 flat。
+                              -- 运行时 `arrayGet` 在泛型元素边界返回规范箱化树；只有饱和调用
+                              -- 且静态结果是可能采用 flat 表示的 record / data 族时，才显式解箱。
                               Just (RtC RtArrayGet) =>
-                                if isOpaqueRuntimeTy resultTy then app
-                                else IrCast (Just IrTyOpaque) (Just resultTy) app
+                                if runtimeNeedsFlatBox resultTy then
+                                  IrCast (Just IrTyOpaque) (Just resultTy) app
+                                else app
                               _ => app
                         in if env.lwShared.irSharedVecFlat then
                           case irHeadRtSym irF of

@@ -752,7 +752,71 @@ annotHeadTy fuel dflt env binders g args =
             Nothing => Nothing
             Just tys => Just (IrTyData g tys)
         else
-          dflt
+          case findIntrinsic g of
+            Just i => annotIntrinsicResult fuel dflt env (intrinsicSignature i) args
+            Nothing => dflt
+
+-- | 内建原语（运算符 `+` / `/` / 比较等）的静态结果类型：按内建签名逐个消费实参。
+annotIntrinsicResult : Int -> Maybe IrTy -> LwEnv -> BuiltinTy -> List Term -> Maybe IrTy
+annotIntrinsicResult fuel dflt env sig args =
+  if fuel <= 0 then
+    dflt
+  else
+    case args of
+      [] => builtinTyToIr 64 env sig
+      _ :: rest =>
+        case sig of
+          IArrow@{ cod, .. } => annotIntrinsicResult (fuel - 1) dflt env cod rest
+          _ => dflt
+
+builtinTyToIr : Int -> LwEnv -> BuiltinTy -> Maybe IrTy
+builtinTyToIr fuel env ty =
+  if fuel <= 0 then
+    Just IrTyOpaque
+  else
+    case ty of
+      IInt => Just IrTyInt
+      IStr => Just IrTyStr
+      IBool => Just IrTyBool
+      IFloat => Just IrTyFloat
+      INat => Just IrTyInt
+      IUnit =>
+        let fam = unitTypeName (lwLangOf env)
+        in if NameIndex.member fam env.lwDataTbl then Just (IrTyData fam []) else Just IrTyOpaque
+      IList elem =>
+        let fam = listFamilyName (lwLangOf env)
+        in if NameIndex.member fam env.lwDataTbl then
+             case builtinTyToIr (fuel - 1) env elem of
+               Nothing => Just IrTyOpaque
+               Just e => Just (IrTyData fam [e])
+           else Just IrTyOpaque
+      IArray elem =>
+        case builtinTyToIr (fuel - 1) env elem of
+          Nothing => Just IrTyOpaque
+          Just e => Just (IrTyArray e)
+      ICell elem =>
+        case builtinTyToIr (fuel - 1) env elem of
+          Nothing => Just IrTyOpaque
+          Just e => Just (IrTyRef e)
+      IBorrowView elem =>
+        case builtinTyToIr (fuel - 1) env elem of
+          Nothing => Just IrTyOpaque
+          Just e => Just (IrTyBorrowView e)
+      IMut elem =>
+        case builtinTyToIr (fuel - 1) env elem of
+          Nothing => Just IrTyOpaque
+          Just e => Just (IrTyMut e)
+      IMDynArray _ => Just (IrTyRef IrTyOpaque)
+      IGlobal g =>
+        if NameIndex.member g env.lwDataTbl then Just (IrTyData g []) else Just IrTyOpaque
+      IVar _ => Just IrTyOpaque
+      IVec _ _ => Just IrTyOpaque
+      ITy => Just IrTyOpaque
+      IRow => Just IrTyOpaque
+      IRegion => Just IrTyOpaque
+      IIoResult _ => Just IrTyOpaque
+      IIoRead => Just IrTyOpaque
+      IArrow@{ .. } => Just IrTyOpaque
 
 -- 项层结构记录类型注解：从行项（可经过行缩写 / 内部行拼接）抽字段并递归注解字段类型。
 -- 无法静态展开成闭行时退回 `dflt`（`annotTyOfTotal` 的 dflt 是 Opaque）。
