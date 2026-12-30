@@ -165,6 +165,7 @@ jobs:
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
         run: |
+          chmod +x "${{ runner.temp }}/stage1/bin/vuna"
           mkdir -p "$VUNA_PKG_STATE"
           sh scripts/gate.sh stage1-elab "${{ runner.temp }}/stage1"
 
@@ -182,7 +183,9 @@ jobs:
           name: stage1
           path: ${{ runner.temp }}/stage1
       - name: stage1 test
-        run: sh scripts/gate.sh stage1-test "${{ runner.temp }}/stage1"
+        run: |
+          chmod +x "${{ runner.temp }}/stage1/bin/vuna"
+          sh scripts/gate.sh stage1-test "${{ runner.temp }}/stage1"
 
   stage1_perf:
     name: verify / stage1-perf
@@ -208,6 +211,7 @@ jobs:
           OLD_VUNA: ${{ steps.compilers.outputs.old }}/bin/vuna
           NEW_VUNA: ${{ steps.compilers.outputs.new }}/bin/vuna
         run: |
+          chmod +x "$NEW_VUNA"
           nix develop -c sh scripts/gate.sh bench "$RUNNER_TEMP/bench" "$OLD_VUNA" "$NEW_VUNA"
 
   gate:
