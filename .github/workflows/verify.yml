@@ -8,9 +8,10 @@ name: verify
 #         全量 obs 数据，对比确定性指标（GC / region / owned / artifact / instructions /
 #         编译器计数器）。数据与 Markdown 摘要留在本 job 日志。
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
-#         ModuleIR / ModuleASM 状态；按 anchor / platform / kind 分段，恢复取最近前缀，
-#         写入 key 含 sha / runid / attempt / job 唯一化。共享缓存只由 push main 写入，
-#         PR / merge_group 只读，避免不可信分支污染。
+#         ModuleIR / ModuleASM 状态；stage1-elab / stage1-test 复用按 stage1 build-id
+#         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
+#         分段，恢复取最近前缀，写入 key 含 sha / runid / attempt / job 唯一化。共享缓存
+#         只由 push main 写入，PR / merge_group 只读，避免不可信分支污染。
 # 不做跨 runner 计时对比；build 的计时只留在各自 job 日志备查。
 # 最后的 gate 聚合全部必需检查并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
@@ -147,6 +148,31 @@ jobs:
           name: stage1
           path: ${{ runner.temp }}/stage1
           retention-days: 1
+      - name: Stage1 cache namespace
+        if: github.event_name == 'push'
+        id: s1ns
+        run: |
+          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
+          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+      - name: Warm stage1 store
+        if: github.event_name == 'push'
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
+          STAGE1_OUT: ${{ runner.temp }}/stage1
+        run: |
+          mkdir -p "$VUNA_PKG_STATE"
+          sh scripts/gate.sh stage1-elab "$STAGE1_OUT"
+      - name: Save stage1 cache
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
+          key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
 
   stage1_elab:
     name: verify / stage1-elab
@@ -161,12 +187,32 @@ jobs:
         with:
           name: stage1
           path: ${{ runner.temp }}/stage1
+      - name: Stage1 cache namespace
+        id: s1ns
+        run: |
+          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
+          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+      - name: Prepare stage1 state
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
+        run: mkdir -p "$VUNA_PKG_STATE"
+      - name: Restore stage1 cache
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
+          key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+          restore-keys: |
+            ${{ steps.s1ns.outputs.key }}-elab-
       - name: stage1 elab
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
         run: |
           chmod +x "${{ runner.temp }}/stage1/bin/vuna"
-          mkdir -p "$VUNA_PKG_STATE"
           sh scripts/gate.sh stage1-elab "${{ runner.temp }}/stage1"
 
   stage1_test:
@@ -182,7 +228,30 @@ jobs:
         with:
           name: stage1
           path: ${{ runner.temp }}/stage1
+      - name: Stage1 cache namespace
+        id: s1ns
+        run: |
+          buildid=$(cat "${{ runner.temp }}/stage1/lib/vuna/build-id")
+          echo "key=vuna-stage1-v1-${buildid}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+      - name: Prepare stage1 state
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
+        run: mkdir -p "$VUNA_PKG_STATE"
+      - name: Restore stage1 cache
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
+          key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+          restore-keys: |
+            ${{ steps.s1ns.outputs.key }}-elab-
       - name: stage1 test
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
         run: |
           chmod +x "${{ runner.temp }}/stage1/bin/vuna"
           sh scripts/gate.sh stage1-test "${{ runner.temp }}/stage1"
