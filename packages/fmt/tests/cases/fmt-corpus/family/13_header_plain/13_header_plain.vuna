@@ -1,0 +1,3 @@
+-- fmt: ignore
+plain : Int
+plain = 1

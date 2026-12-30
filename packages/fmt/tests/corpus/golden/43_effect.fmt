@@ -1,3 +1,0 @@
-export effect console
-  fun print : String -> Nat
-  fun now : Int
