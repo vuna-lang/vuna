@@ -41,8 +41,9 @@ scripts/release/bootstrap.sh bootstrap
   `live_bytes` 均未回退时不计回归（live 降低导致比值上升不是内存回退）。墙钟 / CPU / RSS / `gc_time_us` 不作判定项，只留在
   JSON / job 日志 / 报告参考区；真实生产耗时由发布基线在同 job 内做旧/新二进制 A/B。旧锚点
   不能编译当前 bench 用例或任一用例 `run_ok=false` 都会直接失败，不静默跳过。
-- 计时数据只留在各自 job 日志：构建阶段记录耗时与峰值 RSS。**不做跨 runner 计时对比**，
-  也不把耗时比较作为 CI 门禁。
+- 计时数据只留在各自 job 日志：构建阶段记录耗时与峰值 RSS，`build-stage1` / `check-stage`
+  用 `VUNA_LOG=info` 与 CompilerObs trace 汇总 span 耗时与 counter（cache hit / direct defs
+  等）。**不做跨 runner 计时对比**，也不把耗时比较作为 CI 门禁。
 - 性能失败本地复现：`verify / stage1-perf` 失败不得靠重跑 CI 掩盖——确定性指标与指令数在
   同一 runner 上可重复。先本地用 `bench/run.sh --obs` 对比旧/新编译器，或改 allocator / GC /
   一次性对象库路径后用 `scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` 自查，确认并修复后
