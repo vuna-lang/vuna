@@ -125,9 +125,14 @@ rewrite recs (IrApp _ f arg) =
   case stripTransparentCast f of
     IrLam bs rt body => rewriteBeta bs rt body arg
     _ => Nothing
-rewrite recs (IrCase@{ scrut = IrCtor@{ family = fam, ctor, args, .. }, alts, .. }) = rewriteKnownCase fam ctor args alts
-rewrite recs (IrProj@{ base = IrCtor@{ family = fam, args, .. }, family = projFam, field, .. }) =
-  rewriteKnownProj recs fam projFam field args
+rewrite recs (IrCase@{ scrut, alts, .. }) =
+  case stripTransparentCast scrut of
+    IrCtor@{ family = fam, ctor, args, .. } => rewriteKnownCase fam ctor args alts
+    _ => Nothing
+rewrite recs (IrProj@{ base, family = projFam, field, .. }) =
+  case stripTransparentCast base of
+    IrCtor@{ family = fam, args, .. } => rewriteKnownProj recs fam projFam field args
+    _ => Nothing
 rewrite recs (IrLet bs scrut body) =
   case aliasLetOf bs body of
     Just _ => Just scrut
@@ -148,7 +153,6 @@ rewrite recs (IrBool _) = Nothing
 rewrite recs (IrFloatLit _) = Nothing
 rewrite recs (IrCtor@{ .. }) = Nothing
 rewrite recs (IrAllocPlaced _ _) = Nothing
-rewrite recs (IrProj@{ .. }) = Nothing
 rewrite recs (IrRecUpd@{ .. }) = Nothing
 -- | 字面量路由键：`effectId "Foo"` → 常量（与 lowering 的派发 id 同一算法）。
 rewrite recs (IrRtApp (RtC RtEffectId) [IrStr s]) = Just (IrInt (dispatchIdOf s))
@@ -156,7 +160,6 @@ rewrite recs (IrRtApp _ _) = Nothing
 rewrite recs (IrCast _ _ _) = Nothing
 rewrite recs (IrLam _ _ _) = Nothing
 rewrite recs (IrIf _ _ _) = Nothing
-rewrite recs (IrCase@{ .. }) = Nothing
 rewrite recs (IrNatCase@{ .. }) = Nothing
 rewrite recs (IrConcatMany _) = Nothing
 
@@ -190,7 +193,18 @@ rewriteBeta (b :: rest) rt body arg =
     Nothing
 
 betaOk : IrBinder -> Ir -> Ir -> Bool
-betaOk b arg body = isTrivial arg || (isTotal arg && usesBinder b body <= 1)
+betaOk b arg body =
+  isTrivial arg
+    || (isTotal arg && usesBinder b body <= 1)
+    || (isTotal arg && ctorArgOnly b arg body)
+
+-- | β 代入构造子实参的放宽条件：构造子实参全平凡，且体里对 binder 的每处使用
+--   都能被已知构造子投影 / case 折叠（不会把分配复制多次）。
+ctorArgOnly : IrBinder -> Ir -> Ir -> Bool
+ctorArgOnly b arg body =
+  case arg of
+    IrCtor@{ args, .. } => allTrivialList args && ctorProjOnlyUses b body
+    _ => False
 
 isEmpty : List a -> Bool
 isEmpty [] = True
@@ -289,7 +303,21 @@ ctorProjOnlyUses b (IrProj@{ base, .. }) =
   case base of
     IrVar x => if sameBinderId b x then True else ctorProjOnlyUses b base
     _ => ctorProjOnlyUses b base
+ctorProjOnlyUses b (IrCase@{ scrut, alts, .. }) =
+  let
+    scrutOk =
+      case scrut of
+        -- 已知 binder 作 scrut 时，代入构造子后会被 `rewriteKnownCase` 折叠。
+        IrVar _ => True
+        _ => ctorProjOnlyUses b scrut
+    altsOk = allAltBodiesOk b alts
+  in scrutOk && altsOk
 ctorProjOnlyUses b ir = ctorProjOnlyUsesList b (irChildren ir)
+
+allAltBodiesOk : IrBinder -> List IrAlt -> Bool
+allAltBodiesOk _ [] = True
+allAltBodiesOk b (alt :: rest) =
+  ctorProjOnlyUses b alt.irAltBody && allAltBodiesOk b rest
 
 ctorProjOnlyUsesList : IrBinder -> List Ir -> Bool
 ctorProjOnlyUsesList _ [] = True
@@ -299,7 +327,7 @@ rewriteCtorLet : List IrBinder -> Ir -> Ir -> Maybe Ir
 rewriteCtorLet bs scrut body =
   case keptBinders bs of
     [b] =>
-      case scrut of
+      case stripTransparentCast scrut of
         IrCtor@{ args, .. } =>
           if allTrivialList args && ctorProjOnlyUses b body then Just (subst b scrut body) else Nothing
         _ => Nothing

@@ -459,8 +459,9 @@ data AllocSite : Type where
   StDynSite : Int -> AllocSite
 
 allocSiteOf : Ir -> Maybe AllocSite
-allocSiteOf ir =
-  case ir of
+allocSiteOf ir0 =
+  let ir = stripScopeCast ir0
+  in case ir of
     IrRtApp (RtC RtPrimMrefNewSt) [init] => Just (StMrefSite init)
     IrApp _ _ _ =>
       let

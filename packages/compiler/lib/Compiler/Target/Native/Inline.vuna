@@ -194,7 +194,7 @@ rwGo fuel defs ir st =
                 in rw
                   (fuel - 1)
                   defs
-                  (castInlineResult st.inlDefs callResTy betaRaw)
+                  (castInlineResult st.inlDefs (inlineResTy callResTy rt.irLamResultTy) betaRaw)
                   st2
           else
             rwApp (fuel - 1) defs appTy (IrLam bs rt inner1) args (secondOf pb)
@@ -440,7 +440,7 @@ tryInline _defs callResTy name args st =
                       (subs, lets, next2) =>
                         let
                           bodyRaw = wrapInlineLets lets $ inlineBody subs innerF
-                          body2 = castInlineResult st.inlDefs callResTy bodyRaw
+                          body2 = castInlineResult st.inlDefs (inlineResTy callResTy body.defResultTy) bodyRaw
                           st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
                         in Just (body2, st2)
           _ => Nothing
@@ -672,61 +672,25 @@ trivialArg (IrInt _) = True
 trivialArg (IrStr _) = True
 trivialArg (IrBool _) = True
 trivialArg (IrFloatLit _) = True
+trivialArg (IrCast _ _ inner) = trivialArg inner
 trivialArg _ = False
 
 -- | 类型表示相同（忽略效应行）则无需插入转换。
 irTySame : IrTy -> IrTy -> Bool
 irTySame a b =
+  -- 单字表示（标量 / 指针 / 闭包 / 数组 / 泛型擦除值）在机器层完全相同；
+  -- 需要表示转换的只有 record / data 族与箱化 / 不透明表示之间（以及不同
+  -- 数据族实例之间）。逐层比较非 Data 的内部实参会给 Ref/Array/闭包等插入
+  -- 无意义 cast，阻断后续内联与直接调用。data 族仍按族名与实参结构比较。
   case a of
-    IrTyVar i => case b of
-      IrTyVar j => i == j
-      _ => False
-    IrTyInt =>
+    IrTyData f xs =>
       case b of
-        IrTyInt => True
+        IrTyData g ys => f == g && irTyListSame xs ys
         _ => False
-    IrTyStr =>
+    _ =>
       case b of
-        IrTyStr => True
-        _ => False
-    IrTyBool =>
-      case b of
-        IrTyBool => True
-        _ => False
-    IrTyFloat =>
-      case b of
-        IrTyFloat => True
-        _ => False
-    IrTyOpaque =>
-      case b of
-        IrTyOpaque => True
-        _ => False
-    IrTyBoxed =>
-      case b of
-        IrTyBoxed => True
-        _ => False
-    IrTyArray x =>
-      case b of
-        IrTyArray y => irTySame x y
-        _ => False
-    IrTyRef x =>
-      case b of
-        IrTyRef y => irTySame x y
-        _ => False
-    IrTyMut x =>
-      case b of
-        IrTyMut y => irTySame x y
-        _ => False
-    IrTyBorrowView x =>
-      case b of
-        IrTyBorrowView y => irTySame x y
-        _ => False
-    IrTyData f xs => case b of
-      IrTyData g ys => f == g && irTyListSame xs ys
-      _ => False
-    IrTyArrow _ d1 c1 => case b of
-      IrTyArrow _ d2 c2 => irTySame d1 d2 && irTySame c1 c2
-      _ => False
+        IrTyData _ _ => False
+        _ => True
 
 irTyListSame : List IrTy -> List IrTy -> Bool
 irTyListSame [] [] = True
@@ -820,6 +784,19 @@ castArgToBinder tbl b a =
       Just ty => ty
       Nothing => IrTyOpaque
   in castRep fromTy toTy a
+
+-- | 内联结果类型：调用点应用注记缺失 / Opaque 时取被调定义声明的结果类型，
+--   避免把已知具体结果（如 runtime `IoResult String`）误装箱回 Opaque。
+inlineResTy : Maybe IrTy -> Maybe IrTy -> Maybe IrTy
+inlineResTy callResTy defResTy =
+  case callResTy of
+    Just ty =>
+      if irTyIsOpaque ty then
+        case defResTy of
+          Just dt => if irTyIsOpaque dt then callResTy else defResTy
+          Nothing => callResTy
+      else callResTy
+    Nothing => defResTy
 
 -- | 内联体的结果表示要回到调用点表达式的静态类型。
 castInlineResult : NameIndex.NameIndex IrDef -> Maybe IrTy -> Ir -> Ir
