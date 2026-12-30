@@ -60,6 +60,7 @@ in
         fi
         chmod 0755 "$out/bin/vuna"
         ${home.copyIdentity "unpack" "build-id"}
+        ${home.copyIdentity "unpack" "cache-tag"}
         ${home.copyIdentity "unpack" "build-version"}
         mkdir -p "$out/lib/vuna/packages"
         printf 'layout = 1\n' > "$out/lib/vuna/layout"
@@ -75,6 +76,5 @@ in
         if [ -f unpack/lib/vuna/default-packages.toml ]; then
           cp unpack/lib/vuna/default-packages.toml "$out/lib/vuna/default-packages.toml"
         fi
-        sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
       '';
 }

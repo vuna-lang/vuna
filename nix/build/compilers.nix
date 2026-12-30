@@ -44,14 +44,24 @@ let
     bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
     [ -n "$bin" ] || { echo "vuna: build produced no binary" >&2; exit 1; }
     cp "$bin" "$out/bin/vuna"
-    buildid=$(find "$TMPDIR/native" -type f -name build-id | head -n 1)
     ${home.installData {
       base = baseSrc;
       prelude = preludeSrc;
       test = testSrc;
     }}
-    if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
-    sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
+    if [ -f "${compiler}/lib/vuna/build-id" ]; then
+      cp "${compiler}/lib/vuna/build-id" "$out/lib/vuna/build-id"
+    elif [ -f "$TMPDIR/native/build-id" ]; then
+      cp "$TMPDIR/native/build-id" "$out/lib/vuna/build-id"
+    fi
+    ids=$("$out/bin/vuna" build --identity-only packages/vuna)
+    buildid=$(printf '%s\n' "$ids" | sed -n 's/^build-id=//p' | head -n 1)
+    cachetag=$(printf '%s\n' "$ids" | sed -n 's/^cache-tag=//p' | head -n 1)
+    [ -n "$buildid" ] || { echo "vuna: identity-only 没有输出 build-id" >&2; exit 1; }
+    [ -n "$cachetag" ] || { echo "vuna: identity-only 没有输出 cache-tag" >&2; exit 1; }
+    rm -f "$out/lib/vuna/build-id" "$out/lib/vuna/cache-tag"
+    printf '%s\n' "$buildid" > "$out/lib/vuna/build-id"
+    printf '%s\n' "$cachetag" > "$out/lib/vuna/cache-tag"
   '';
 
   src-vuna-compiled = mkStage {
@@ -110,14 +120,24 @@ let
         bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
         [ -n "$bin" ] || { echo "stage: build produced no binary" >&2; exit 1; }
         cp "$bin" "$out/bin/vuna"
-        buildid=$(find "$TMPDIR/stage" -type f -name build-id | head -n 1)
-        if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
-        sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
         ${home.installData {
           base = baseSrc;
           prelude = preludeSrc;
           test = testSrc;
         }}
+        if [ -f "${prev}/lib/vuna/build-id" ]; then
+          cp "${prev}/lib/vuna/build-id" "$out/lib/vuna/build-id"
+        elif [ -f "$TMPDIR/stage/build-id" ]; then
+          cp "$TMPDIR/stage/build-id" "$out/lib/vuna/build-id"
+        fi
+        ids=$("$out/bin/vuna" build --identity-only packages/vuna)
+        buildid=$(printf '%s\n' "$ids" | sed -n 's/^build-id=//p' | head -n 1)
+        cachetag=$(printf '%s\n' "$ids" | sed -n 's/^cache-tag=//p' | head -n 1)
+        [ -n "$buildid" ] || { echo "stage: identity-only 没有输出 build-id" >&2; exit 1; }
+        [ -n "$cachetag" ] || { echo "stage: identity-only 没有输出 cache-tag" >&2; exit 1; }
+        rm -f "$out/lib/vuna/build-id" "$out/lib/vuna/cache-tag"
+        printf '%s\n' "$buildid" > "$out/lib/vuna/build-id"
+        printf '%s\n' "$cachetag" > "$out/lib/vuna/cache-tag"
       '';
     };
 
