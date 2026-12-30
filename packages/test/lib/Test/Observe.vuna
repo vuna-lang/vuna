@@ -51,50 +51,50 @@ observationOfValue value = { emptyObservation | obsValue = Just value }
 
 -- | 一段已完成的观测与它的期望：执行侧跑完后只剩判定。
 --
--- `Observe` 描述「要跑什么」，`Stage` 描述「已经跑完看到什么、要断言什么」。两者的期望
+-- `Observation` 描述「要跑什么」，`Step` 描述「已经跑完看到什么、要断言什么」。两者的期望
 -- 都经 `checkAllObservation` 变成 `Expectation`，断言只有一条路径。
-export record Stage where
+export record Step where
   -- | 失败信息前缀（空 = 用 `Expect` 自带的标签）。
-  stageLabel : String
+  stepLabel : String
   -- | 观测结果。
-  stageObservation : Observation
+  stepObservation : Observation
   -- | 这段观测的期望。
-  stageExpect : List Expect
+  stepExpect : List Expect
   -- | 失败时追加到 hint 的提示（另起一行；空 = 无）。
-  stageHint : String
+  stepHint : String
 
--- | 无名 stage。
-export stageOf : Observation -> List Expect -> Stage
-stageOf obs expects = Stage "" obs expects ""
+-- | 无名 step。
+export stepOf : Observation -> List Expect -> Step
+stepOf obs expects = Step "" obs expects ""
 
--- | 命名 stage：失败断言带 `label:` 前缀。
-export namedStage : String -> Observation -> List Expect -> Stage
-namedStage label obs expects = Stage label obs expects ""
+-- | 命名 step：失败断言带 `label:` 前缀。
+export namedStep : String -> Observation -> List Expect -> Step
+namedStep label obs expects = Step label obs expects ""
 
--- | 给 stage 的失败断言追加提示。
-export withStageHint : String -> Stage -> Stage
-withStageHint hint st = { st | stageHint = hint }
+-- | 给 step 的失败断言追加提示。
+export withStepHint : String -> Step -> Step
+withStepHint hint st = { st | stepHint = hint }
 
 -- | 一段执行的断言（保持顺序）。
-export stageExpectations : Stage -> List Expectation
-stageExpectations st =
-  map (decorateStage st) (checkAllObservation st.stageObservation st.stageExpect)
+export stepExpectations : Step -> List Expectation
+stepExpectations st =
+  map (decorateStep st) (checkAllObservation st.stepObservation st.stepExpect)
 
--- | 多段执行的断言（按 stage 顺序拼接）。
-export stagesExpectations : List Stage -> List Expectation
-stagesExpectations [] = []
-stagesExpectations (st :: rest) = append (stageExpectations st) (stagesExpectations rest)
+-- | 多段执行的断言（按 step 顺序拼接）。
+export stepsExpectations : List Step -> List Expectation
+stepsExpectations [] = []
+stepsExpectations (st :: rest) = append (stepExpectations st) (stepsExpectations rest)
 
 -- | 内部：给断言加名字前缀与失败提示。
-decorateStage : Stage -> Expectation -> Expectation
-decorateStage st e =
+decorateStep : Step -> Expectation -> Expectation
+decorateStep st e =
   let
     renamed =
-      if st.stageLabel == "" then
+      if st.stepLabel == "" then
         e
       else
-        renameExpectation "${st.stageLabel}: ${expectationNameOf e}" e
-  in if st.stageHint == "" then renamed else appendHint "\n${st.stageHint}" renamed
+        renameExpectation "${st.stepLabel}: ${expectationNameOf e}" e
+  in if st.stepHint == "" then renamed else appendHint "\n${st.stepHint}" renamed
 
 -- | 去掉 `vuna run` 前导的构建进度行（生成的 `build.sh` 会打印 `compile` / `built` 等）。
 -- 只剥离开头连续匹配的行；程序自己的输出从第一条不匹配的行开始。

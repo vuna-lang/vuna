@@ -34,7 +34,7 @@ expectationsOf : VEnv.Env -> String -> String -> Maybe String -> Check (List Dia
 expectationsOf _ _ _ Nothing r =
   let
     obs = Judge.observationOfCheck r
-  in (TObserve.stageExpectations (TObserve.namedStage "elab" obs [TExpect.EExit 0]))
+  in (TObserve.stepExpectations (TObserve.namedStep "elab" obs [TExpect.EExit 0]))
 expectationsOf env _ _ (Just path) r =
   if endsWith ".diag.json" path then
     expectationsDiag env path r
@@ -50,7 +50,7 @@ expectationsDiag env path r =
     obs = Judge.observationOfCheck r
     expects =
       ((if errExpected then [TExpect.EExitNonZero] else [TExpect.EExit 0]) : List TExpect.Expect)
-    stages = TObserve.stageExpectations (TObserve.namedStage "elab" obs expects)
+    stages = TObserve.stepExpectations (TObserve.namedStep "elab" obs expects)
   in (append stages (Diag.keyExpectations env path expectedR r))
 
 -- | 内部：文本片段期望（任意非 `.diag.json` 期望文件，如 `*.includes`）。
@@ -65,7 +65,7 @@ expectationsIncludes path r =
       case fragments of
         [] => ([TExpect.EExit 0] : List TExpect.Expect)
         _ => TExpect.EExitNonZero :: map TExpect.EContains fragments
-  in (TObserve.stageExpectations (TObserve.namedStage "elab" obs expects))
+  in (TObserve.stepExpectations (TObserve.namedStep "elab" obs expects))
 
 -- | 内部：去掉空行（已 trim）。
 nonEmptyLines : List String -> List String
