@@ -127,7 +127,7 @@ runProjectMixedOn sink opts env p =
   runProjectWithOn sink opts env p
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
-runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult -> Bool ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
+runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult -> Bool ->{cli | r} (List CaseResult)
 runCasesWithOn _ _ _ [] _ acc _ = (reverse acc)
 runCasesWithOn sink opts env (c :: rest) done acc failed =
   if opts.optsFailFast && failed then
@@ -151,11 +151,11 @@ exitCode opts results =
 
 -- | 执行 case 体：在标准效应行里安装 `testenv` handler（收集器经 `STRef` 原地累加），
 -- 返回最终 bundle。
-runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} BodyResult
+runBodyWith : Env -> ( () ->{cli, testenv} Unit ) ->{cli} BodyResult
 runBodyWith env body = withSTRef emptyOpen (\ref => runBodyWithAt ref env body)
 
 -- | 内部：在打开的收集器单元作用域里安装 `testenv` handler。
-runBodyWithAt : {s : Region} -> STRef s BundleOpen -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} BodyResult
+runBodyWithAt : {s : Region} -> STRef s BundleOpen -> Env -> ( () ->{cli, testenv} Unit ) ->{cli, st s} BodyResult
 runBodyWithAt ref env body =
   let
     wrapped : () ->{cli, testenv, st s} Unit
