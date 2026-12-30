@@ -69,8 +69,10 @@ sidecar `exec` 观测已删除。
 
 ## 性能
 
-`bench/` 运行器保留为手动基准，不参与门禁；基准用法与读数口径见 [bench/README.md](../bench/README.md)，
-其中 t5 长期循环夹具经 `scripts/ci/check-alloc.sh` 接入门禁的零 GC / 静态回退检查。
-构建耗时 / 峰值 RSS 的相对回退由门禁的 `scripts/gate.sh build-perf` 判定（自举链两跳的比值，
-阈值与口径见 [process.md](process.md)）。发布后的性能基线流程见 [process.md](process.md)。
-`nix build .#src-vuna` 构建当前源码的 `vuna`。
+`bench/` 既是手动基准也是 PR 性能门禁的数据生产者：`verify / bench` 在同一 runner / job 内
+并行跑旧 `release-vuna` 与新 stage2 的全量 obs 报告，`scripts/ci/check-bench-perf.sh` 对比
+确定性指标并渲染 Markdown 摘要，`scripts/ci/check-alloc.sh` 消费新 obs 报告并跑静态
+`--alloc-report` 的零 GC / 分配回退检查；不再做跨 runner 计时对比（耗时只留在各 job 日志，
+真实生产耗时由发布基线做同 job A/B）。基准用法、obs 字段与读数口径见
+[bench/README.md](../bench/README.md)；本地同机性能复现用 `scripts/gate.sh perf-repro DIR`，
+流程见 [process.md](process.md)。`nix build .#src-vuna` 构建当前源码的 `vuna`。

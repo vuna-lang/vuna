@@ -2,12 +2,12 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施                 | 测什么                                                                                                                                    | 入口                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、codegen 计数（不统计 `.s` 文本）                                                            | `nix develop -c bash bench/bootstrap.sh`     |
-| `bench/run.sh`       | **生产趟**：每个 tier 示例的最终二进制大小、编译器构建 wall/CPU/RSS、程序运行 wall/CPU/RSS（native，可选 C 对照）；`--obs` 是独立的观测趟 | `nix develop -c bash bench/run.sh [--obs]`   |
-| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                         | `bash bench/compiler.sh`                     |
-| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                             | `bash bench/native.sh`（需 `result-native`） |
+| 设施                 | 测什么                                                                                                                                                                                               | 入口                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、codegen 计数（不统计 `.s` 文本）                                                                                                                       | `nix develop -c bash bench/bootstrap.sh`     |
+| `bench/run.sh`       | **生产趟**：每个 tier 示例的最终二进制大小、编译器构建 wall/CPU/RSS、程序运行 wall/CPU/RSS（native，可选 C 对照）；`--obs` 是独立的观测趟（counter / GC / region / owned / artifact / instructions） | `nix develop -c bash bench/run.sh [--obs]`   |
+| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                                                                                    | `bash bench/compiler.sh`                     |
+| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                                                                                        | `bash bench/native.sh`（需 `result-native`） |
 
 ## 口径
 
@@ -22,16 +22,23 @@
   不统计 `.s` 文本。
 - **观测趟（`--obs`）**：同一 stage2、独立空 store 重新构建，打开 `VUNA_OBS`（默认 level 2，
   `--obs-level` 可调）收集编译器 `ph:"C"` counter 次数；程序另用 `VUNA_NATIVE_GC_LOG=1`
-  单独跑一次，收 GC 分配/回收次数。观测 JSON 的 `benchmarks.<name>.native` 包含
-  `compiler.counters`、`gc`（`alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
-  `gc_time_us` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `startup` / `steady`；
-  不可得写 `null`）、`zero_gc`（`status` + 稳态分配/回收字段）以及 `region`（`alloc_bytes` /
-  `live_bytes` / `peak_bytes` / `freed_bytes` / `enters` / `copy_count` / `copy_bytes`，来自
-  `gcend` 行尾的 `ralloc=` / `rlive=` / `rpeak=` / `rfreed=` / `renter=` / `rcopy=` /
-  `rcopyb=`；`gcend` 另带 owned 分配器 `oalloc=` / `ofree=` / `oreuse=` 供 `check-alloc.sh`
-  断言按需释放与复用，以及运行时 drop 计数 `dropclean=` / `dropowned=` / `droprelease=`；不可得
-  写 `null`）；顶层 `summary.zero_gc`
-  给出总数统计。观测趟不产时间/RSS 基线，不参与生产阈值。
+  单独跑一次，收 GC 分配/回收次数，再用 `perf stat -e instructions:u` 单独干净跑一次收
+  动态用户态指令数（依赖 perf_event 权限与可用 PMU；GitHub hosted runner 不提供可用
+  PMU/perf_event，不可用时 `instructions` 记 `null` 并写 `instructions_note`，PR 门禁用
+  静态 `artifact.instructions` 等确定性指标兜底，双方都有读数时动态指令数自动参与硬判定）。
+  观测 JSON 的
+  `benchmarks.<name>.native` 包含 `compiler.counters`、`gc`（`alloc_bytes` /
+  `alloc_bytes_per_op` / `collections_*` / `gc_time_us` / `live_bytes` / `top_heap_bytes` /
+  `mapped_bytes` / `cards_max` / `segs_max` / `objs_max` / `span_max` / `startup` /
+  `steady`；不可得写 `null`）、`zero_gc`（`status` + 稳态分配/回收字段）、`region`
+  （`alloc_bytes` / `live_bytes` / `peak_bytes` / `freed_bytes` / `enters` / `copy_count` /
+  `copy_bytes`，来自 `gcend` 行尾的 `ralloc=` / `rlive=` / `rpeak=` / `rfreed=` /
+  `renter=` / `rcopy=` / `rcopyb=`）、`owned`（`alloc_count` / `free_count` /
+  `reuse_count`，来自 `oalloc=` / `ofree=` / `oreuse=`）、`drops`（`cleanup_count` /
+  `owned_count` / `release_count`，来自 `dropclean=` / `dropowned=` / `droprelease=`）、
+  `artifact`（`binary_bytes` / `text_bytes` / `instructions` 静态反汇编条数）、
+  `instructions` / `instructions_per_op`；顶层 `summary.zero_gc` 给出总数统计。观测趟不产墙钟/RSS 基线；
+  这些时间读数不参与 PR 判定，真实生产耗时由发布基线在同 job A/B 中对比。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
   侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
@@ -112,14 +119,23 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 
 ## 读数与基线
 
-- 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs（生产趟）+ obs（观测趟，
-  native），把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
-  `readings-<version>-obs.json`（含每个用例的 `native.zero_gc` 与 `summary.zero_gc`，
-  不再单独上传 zero-gc 资产），以及记录发布物/编译器 sha256 与资产摘要的
-  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要
-  （顶部只列 >10% 的回退 / 改善（稳态分配另有 4096 B 绝对下限）与零 GC 状态切换，完整数据
-  与口径说明折叠在 `<details>` 中）。旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的
-  `gc` 派生并上传独立的 zero-gc 资产。
+- **PR 性能门禁（`verify / bench`，必需）**：`scripts/ci/bench-gate.sh` 在同一 runner / job
+  内并行跑旧 `release-vuna` 与新 stage2 的全量 `bench/run.sh --obs`（各自独立空 store），
+  然后 `scripts/ci/check-alloc.sh` 消费新 obs 报告并跑静态 `--alloc-report` 断言，
+  `scripts/ci/check-bench-perf.sh` 对比确定性指标（GC / region / owned / drops / artifact /
+  静态与动态指令数 / 编译器计数，方向表见脚本）按 warn >10% / fail >20% 判定并渲染 Markdown
+  到 job 日志与 step summary。不做跨 runner 计时对比；墙钟 / CPU / RSS / `gc_time_us`
+  只作参考留在数据与日志中。旧锚点无法编译新 bench 用例或 `run_ok=false` 直接失败，
+  不静默跳过；动态指令数在双方都有 `perf` 读数时参与硬判定，缺失时由静态指令数兜底。
+- 读数**不进仓库**：发布创建后 `release.yml` 的 `baseline` job 在同一 workflow 内跑
+  programs（生产趟）+ obs（观测趟，native），把当版读数挂成 Release 资产：
+  `readings-<version>-programs.json`、`readings-<version>-obs.json`（含每个用例的
+  `native.zero_gc` 与 `summary.zero_gc`，不再单独上传 zero-gc 资产），以及记录发布物/
+  编译器 sha256 与资产摘要的 `readings-<version>-manifest.json`；同时在 Release 说明与
+  job step summary 中渲染「性能基线」Markdown 摘要（顶部只列 >10% 的回退 / 改善（稳态分配
+  另有 4096 B 绝对下限）与零 GC 状态切换，完整数据与口径说明折叠在 `<details>` 中）。
+  旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的 `gc` 派生并上传独立的
+  zero-gc 资产。
   回归对比的参照是「按发布时间最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。每版另外上传 `bench-binaries-<version>.tar.zst`，下一版

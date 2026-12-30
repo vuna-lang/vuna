@@ -9,17 +9,18 @@
 # 本地：stage0 检查全仓（分钟级）
 scripts/gate.sh local
 
-# 本地完整 PR 门禁（约 10 分钟；等价 CI 的 stage2 链路）
+# 本地完整 PR 门禁（约 10-15 分钟；等价 CI 的 stage2 + bench 链路）
 scripts/gate.sh pr
 
 # 单阶段动作（CI 同样执行）
-scripts/gate.sh stage0-check
+scripts/gate.sh stage0-check [TIMING_JSON]
 scripts/gate.sh stage0-test
 scripts/gate.sh build-chain DIR
-scripts/gate.sh stage2-check DIR
+scripts/gate.sh stage2-check DIR [TIMING_JSON]
 scripts/gate.sh stage2-test DIR
-scripts/gate.sh alloc DIR
-scripts/gate.sh gc-fast DIR
+scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA
+
+# 本地性能复现（同机计时对比，不进 CI 门禁）
 scripts/gate.sh build-perf DIR
 scripts/gate.sh elab-perf DIR STAGE0_JSON STAGE2_JSON
 scripts/gate.sh perf-repro DIR
@@ -29,29 +30,37 @@ scripts/release/bootstrap.sh bootstrap
 ```
 
 - 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
-- 零 GC 长期循环夹具门禁（`scripts/ci/check-alloc.sh`）是独立阶段，只在 stage2 上跑一次：
-  夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、无逃逸边界，稳态 0 GC 分配 / 0 回收，且
-  region 退出保留归零、复位有释放、峰值不超过 sidecar `region_peak_max`（默认 64 KiB）、
-  提升复制读数 `rcopy=0` / `rcopyb=0`；提升复制夹具 `scoped_escape` 检查静态恰一个
-  `promote:scope:N`、`copy-sites=1` 且无 `GcFallback`，动态 `rcopy` / `rcopyb` 与 sidecar
-  `region_copy_count` / `region_copy_bytes` 一致、稳态 0 GC 且 region 有界；锚点不跑（它用
-  的是随包发布的库，测不到本次改动）。
-- 构建与精化性能回退：`build-chain` 在同一次运行里记录 stage1（上一版 release 编译器编译
-  当前源码）与 stage2（本版编译器编译同一份源码）的构建墙钟 / CPU / 峰值 RSS，比值
-  `stage2 / stage1` 超过 1.10 警告；`stage0-check` / `stage2-check` 顺带记录两边 `elab .`
-  的墙钟 / CPU / 峰值 RSS，按 `stage2 / stage0` 同阈值判定。CI 只做单次被动采样，超阈值
-  仅警告（`--fail 0`），不额外重复运行或插桩；硬失败判定放在本地 `perf-repro`。Cachix
-  命中、没有同机计时时跳过对比。
-- 快速 GC / 分配器检查：`scripts/gate.sh gc-fast DIR`（约 1 秒，用 DIR 的 stage2 编译器）
-  编译并运行固定小夹具 `bench/programs/t5/gc_size_churn`，只看 GC 日志的 peak mapped/live：
-  编译进程和生成程序都要求 mapped/live 分别不超过 4x / 12x（旧精确尺寸类复用在夹具上
-  会超过 5x / 17x），且在 `VUNA_IFACE_WRITE_OFF=1` 下不得落 ModuleIR 产物。CI 在独立的
-  `verify / perf` job 中执行；改 allocator / GC / 一次性对象库路径时可先用它快速自查，
-  不必等完整性能复现。
-- 性能失败本地复现：CI 的性能对比失败后不得直接重跑 CI——stage1 / stage2 已推 Cachix，重跑
-  命中缓存会让 build 对比 `skipped` 而掩盖问题。必须本地用 `scripts/gate.sh perf-repro DIR`
-  复现（`--rebuild` 强制重编 stage1 / stage2，再用空的包状态计时 stage0 / stage2 的
-  `elab .`），确认并修复后才能重跑。
+- 零 GC / 分配回退门禁（`scripts/ci/check-alloc.sh`）已并入 `verify / bench`，只在 stage2 上
+  跑一次（发布自举链也调用同一脚本）：静态用 `--alloc-report` 确认夹具路径 `GcFallback`
+  为 0、`copy-sites=0`、无逃逸边界；动态消费 `bench/run.sh --obs` 的新观测报告，确认稳态
+  0 GC 分配 / 0 回收，region 退出保留归零、复位有释放、峰值不超过 sidecar `region_peak_max`
+  （默认 64 KiB）、提升复制读数 `rcopy=0` / `rcopyb=0`；提升复制夹具 `scoped_escape` 检查静态
+  恰一个 `promote:scope:N`、`copy-sites=1` 且无 `GcFallback`，动态 `rcopy` / `rcopyb` 与
+  sidecar `region_copy_count` / `region_copy_bytes` 一致、稳态 0 GC 且 region 有界；owned 夹具
+  `owned_reuse_loop` 检查静态 last-use drop 事实、动态稳态 0 GC、每次分配都有释放且空闲链
+  持续复用。省略 `OBS_JSON` 时脚本只为夹具自动生成一份观测报告。锚点不跑（它用的是随包
+  发布的库，测不到本次改动）。
+- 计时数据只留在各自 job 日志：`build-chain` 同 job 记录 stage1 / stage2 两跳构建耗时与
+  峰值 RSS；`stage0-check` / `stage2-check` 记录各自 `elab .` 计时。**不做跨 runner 计时
+  对比**，也不把耗时比较作为 CI 门禁；需要同机复现时本地跑
+  `scripts/gate.sh perf-repro DIR`（`--rebuild` 强制重编 stage1 / stage2），再用
+  `build-perf` / `elab-perf` 看同机比值。
+- Bench 回归判定：`bench/run.sh` 只负责生产数据；`verify / bench` 在同一 runner 同一 job 内
+  并行跑旧 `release-vuna` 与新 stage2 的**全量 obs**（`bench/run.sh --obs`，各自独立空
+  store），再由 `scripts/ci/check-bench-perf.sh` 对比确定性指标并按 warn >10% / fail >20%
+  判定：GC mapped / live / mapped-per-live / alloc / 回收次数 / steady、region、owned /
+  drops、artifact 二进制 / `.text` 字节 / 静态反汇编指令数、动态指令数 `instructions`
+  （`perf stat -e instructions:u`；GitHub hosted runner 不提供可用 PMU/perf_event，即使
+  放开 sysctl 也失败，缺失时不阻断，由 `artifact.instructions` 兜底；双方都有读数时自动
+  作为硬指标）以及编译器 `ph:"C"` 工作计数（`hit` / `clean` / `kept` / `reuse_count`
+  越大越好，其余越小越好）。墙钟 / CPU / RSS / `gc_time_us` 不作判定项，只留在 JSON /
+  job 日志 / 报告参考区；真实生产耗时由发布基线在同 job 内做旧/新二进制 A/B。旧锚点不能
+  编译当前 bench 用例或任一用例 `run_ok=false` 都会直接失败，不静默跳过。
+- 性能失败本地复现：`verify / bench` 失败不得靠重跑 CI 掩盖——确定性指标与指令数在同一
+  runner 上可重复。先本地用 `bench/run.sh --obs` 对比旧/新编译器，或改 allocator / GC /
+  一次性对象库路径后用 `scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` / 定向
+  `check-alloc.sh` 自查；计时类问题用 `scripts/gate.sh perf-repro DIR` 同机复现，确认并
+  修复后才能重跑。
 - 项目内存预算：`budgets.toml` 的 `[memory] limit-mib`（当前 5120）由 devShell、门禁脚本与
   自举链派生导出成 `VUNA_NATIVE_MEM_LIMIT_BYTES` + `VUNA_NATIVE_INHERIT=1`。它是**每进程
   GC 堆**硬上限（live set + 单次分配，不是 RSS）；超限时运行时原地报
@@ -72,17 +81,19 @@ scripts/release/bootstrap.sh bootstrap
 1. 在副 worktree 内从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交（主工作区只读）。
 2. 改动后先自行验证目标行为：本地开发循环用 stage0 做快速验证（`nix develop -c stage0-vuna test <包目录>`），
    不用 stage1 验证；收尾再跑本地门禁 `scripts/gate.sh local`（stage0 检查全仓）。
-3. 按 `vuna-pr` 技能开 PR；CI 的 `verify / stage0`、`verify / stage0-test` 与
-   `verify / build-chain` 从第 0 秒并行：stage0 检查全仓并记录 `elab .` 计时，stage0-test 用
-   stage0 跑 `test --all --jobs 4`（`VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经
-   stage0→stage1→stage2 构建并记录两跳的构建耗时 / 峰值 RSS，同时把 stage1 / stage2 推送到
-   Cachix。`verify / stage2-check`、`verify / stage2-test` 与 `verify / alloc` 在构建完成后
-   并行：用 stage2 检查全仓（记录 `elab .` 计时）、跑测试语料与零 GC 门禁。性能判定放在
-   独立的非必需 job `verify / perf`（build-perf / gc-fast / elab-perf，失败只标红本 job）；
-   `verify / gate` 只聚合必需正确性检查，分支规则集只需要这一个必需检查，性能失败不阻塞合并。
+3. 按 `vuna-pr` 技能开 PR；CI 分成**正确性**与**性能**两条并列的腿，两类检查都必须：
+   `verify / stage0`、`verify / stage0-test` 与 `verify / build-chain` 从第 0 秒并行：
+   stage0 检查全仓并记录 `elab .` 计时（只进本 job 日志），stage0-test 用 stage0 跑
+   `test --all --jobs 4`（`VUNA_TEST_JOBS` 可覆盖 worker 数），build-chain 经
+   stage0→stage1→stage2 构建、记录两跳构建耗时并把 stage1 / stage2 推送到 Cachix。
+   `verify / stage2-check`、`verify / stage2-test` 与 `verify / bench` 在构建完成后并行：
+   前两者用 stage2 检查全仓与跑测试语料；`verify / bench` 在同一 runner 上并行跑旧
+   `release-vuna` 与新 stage2 的全量 obs，判定确定性性能指标并跑零 GC / 分配回退门禁。
+   `verify / gate` 聚合全部必需检查（含 `verify / bench`），分支规则集只需要这一个必需
+   检查；不做跨 runner 计时对比，计时的绝对值只留在各 job 日志。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
-   issue、不设标签/性能阈值门禁；关联 issue 时 PR 正文必须用 `Closes #N`（完整完成）或
-   `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
+   issue、不新增标签或额外阈值配置（性能门禁固定 warn>10% / fail>20% 口径）；关联 issue 时
+   PR 正文必须用 `Closes #N`（完整完成）或 `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
 
 提交信息：`type(scope): 中文描述`，一次提交只做一件事。分支名用 `feat/`、`fix/`、`docs/`、
 `chore/`、`refactor/`、`test/`。`pre-commit` 可用 `git config core.hooksPath .githooks` 启用
@@ -100,13 +111,14 @@ scripts/release/bootstrap.sh bootstrap
    ruleset bypass 的用户 PAT）调用 `scripts/release/pin-bootstrap.sh`，只提交 `bootstrap.lock`
    直推 `main`，不再另开 PR。anchor 失败时 workflow 标红；重新触发 `release.yml` 会在
    Release 已存在时跳到只补跑 anchor。
-4. 创建 Release 时上传 `release-published` marker；`perf-baseline.yml` 由 `workflow_run`
-   异步触发（也可以在 Actions 里 `workflow_dispatch` 补历史版本/重跑）：下载该版本发布物，
+4. `release.yml` 的 `baseline` job 在发布 job 完成后同一 workflow 内运行（也可
+   `workflow_dispatch` 勾选 `force_baseline` 补历史版本/重跑）：下载该版本发布物，
    用发布物里的 `vuna`（stage3 == stage2）跑 programs（生产趟）与 obs（观测趟，native），
    对比按发布时间最近一个带基线的历史 Release，把 `readings-<version>-programs.json` /
    `readings-<version>-obs.json` / `bench-binaries-<version>.tar.zst` /
    `readings-<version>-manifest.json` 挂成 Release 资产，
-   并更新 Release 说明里的「性能基线」段（含 native「零 GC 进度」的稳态分配与状态变化对比）。
+   并把「性能基线」Markdown 摘要写入 Release 说明与 job step summary（含 native「零 GC
+   进度」的稳态分配与状态变化对比）；不再有单独的 `perf-baseline.yml` workflow。
    性能对比只用同 job A/B：上一版存档的 native bench 二进制与本版二进制在同一 runner
    上交错采样，用例源码哈希一致才比较，不调用旧编译器；benchmark 不要求提供手写 C 程序，
    CPU/RSS 相对 C 的 ratio 只是 JSON 中可选的参考属性，不参与基线对比、汇总或排序。
@@ -120,9 +132,10 @@ scripts/release/bootstrap.sh bootstrap
    零 GC 状态切换，新增基准单列为「新增」不算跳过；稳态分配同时给出持平/增加/减少项数、合计与
    最大单项。完整数据按用例一行折叠在 `<details>` 中（产物、CPU/RSS A/B、零 GC/稳态分配），
    口径说明单独折叠；绝对耗时留在 JSON 资产。
-   基线失败不影响已发布 Release；基线任务不占用发布时长。仓库关闭了 immutable releases 以支持
-   发布后补挂资产；已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release
-   `perf-baselines`，这些版本的 Release 说明仍会更新并链接到该存储。
+   基线 job 失败不会撤销已创建的 Release（但会让本次 workflow 标红）；基线任务在发布 job
+   之后运行，不占用发布构建时长。仓库关闭了 immutable releases 以支持发布后补挂资产；
+   已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release `perf-baselines`，
+   这些版本的 Release 说明仍会更新并链接到该存储。
 
 ## 质量策略
 

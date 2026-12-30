@@ -266,8 +266,9 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   未覆盖逃逸仍为显式回退。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
   行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=` 单 fiber 高水位（跨
   fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数、`rcopy=` / `rcopyb=`
-  提升复制累计次数 / 负载字节；同一行尾还有 drop 观测 `dropclean=` / `dropowned=` /
-  `droprelease=`），由 `bench/run.sh --obs` 汇总成 `native.region`；统计只在
+  提升复制累计次数 / 负载字节；同一行尾还有 owned 分配器 `oalloc=` / `ofree=` / `oreuse=`
+  与 drop 观测 `dropclean=` / `dropowned=` / `droprelease=`），由 `bench/run.sh --obs`
+  分别汇总成 `native.region` / `native.owned` / `native.drops`；统计只在
   运行时 `.bss` 计数器上累加，不参与分配决策、不进 codegen，也不计入 GC `live` 或内存预算。
   零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸
   边界为 0、稳态 0 GC 分配 / 0 回收，以及 `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界、
