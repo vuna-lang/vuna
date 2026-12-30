@@ -3,7 +3,7 @@
 #
 # 与 `nix/build/compilers.nix` 的 chainStage 保持着同一套产物布局，但直接在仓库根构建，
 # 并把包状态留在 `VUNA_PKG_STATE` 指定的位置，方便 CI 跨 job / PR 复用 stage0 的
-# ElabUnit / ModuleIR / ModuleASM 产物（缓存键由 stage0 的 cache-tag / build-id 与源码
+# ElabUnit / ModuleIR / ModuleASM 产物（缓存键由编译器源码身份 / 缓存行为身份与源码
 # 语义摘要决定；构建路径跨 CI 运行保持稳定，避免嵌套在源码位置里的绝对路径漂移）。
 # 不要设置 `VUNA_ELAB_FULL` / `VUNA_IFACE_WRITE_OFF`，否则增量缓存会失效。
 #
@@ -102,10 +102,11 @@ mkdir -p "$out/bin" "$out/lib/vuna/packages"
 cp "$bin" "$out/bin/vuna"
 chmod 0755 "$out/bin/vuna"
 buildid=$(find "$work/out" -type f -name build-id | head -n 1)
-if [ -n "$buildid" ]; then
+if [ -f "$anchor/lib/vuna/build-id" ]; then
+  cp "$anchor/lib/vuna/build-id" "$out/lib/vuna/build-id"
+elif [ -n "$buildid" ]; then
   cp "$buildid" "$out/lib/vuna/build-id"
 fi
-sha256sum "$out/bin/vuna" | cut -d' ' -f1 >"$out/lib/vuna/cache-tag"
 printf 'layout = 1\n' >"$out/lib/vuna/layout"
 for pkg in prelude base test; do
   mkdir -p "$out/lib/vuna/packages/$pkg"
@@ -121,5 +122,24 @@ prelude = "lib/vuna/packages/prelude"
 base = "lib/vuna/packages/base"
 test = "lib/vuna/packages/test"
 EOF
+# 旧锚点写出的 build-id 是锚点身份；让新 stage1 自身按源码闭包重算 build-id 与
+# cache-tag（builder 身份取自刚复制到 `$out/lib/vuna/build-id` 的锚点身份）。
+ids_rc=0
+ids=$("$out/bin/vuna" build --identity-only packages/vuna) || ids_rc=$?
+if [ "$ids_rc" -ne 0 ]; then
+  summarize_obs
+  echo "build-stage1: 身份计算失败（exit $ids_rc）" >&2
+  exit "$ids_rc"
+fi
+stage_bid=$(printf '%s\n' "$ids" | sed -n 's/^build-id=//p' | head -n 1)
+stage_cid=$(printf '%s\n' "$ids" | sed -n 's/^cache-tag=//p' | head -n 1)
+if [ -z "$stage_bid" ] || [ -z "$stage_cid" ]; then
+  summarize_obs
+  echo "build-stage1: identity-only 没有输出 build-id / cache-tag" >&2
+  exit 1
+fi
+rm -f "$out/lib/vuna/build-id" "$out/lib/vuna/cache-tag"
+printf '%s\n' "$stage_bid" >"$out/lib/vuna/build-id"
+printf '%s\n' "$stage_cid" >"$out/lib/vuna/cache-tag"
 summarize_obs
 printf '%s\n' "stage1=$out"
