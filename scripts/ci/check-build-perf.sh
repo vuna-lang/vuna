@@ -10,7 +10,7 @@
 # 读 CHAIN_DIR/stage1.json、stage2.json（scripts/ci/build-timing.sh 写），
 # 写 CHAIN_DIR/build-perf.json；设了 GITHUB_STEP_SUMMARY 时追加同一段摘要。
 # 退出码：0 = ok/warn/skipped，1 = 超过硬失败阈值，2 = 用法或输入错误。
-# `--fail 0` 关闭硬失败（CI 单次被动样本只告警，硬判定放本地 perf-repro）。
+# 只用于本地同机复现（`scripts/gate.sh perf-repro` / `build-perf`）；CI 不做跨 runner 计时对比。
 set -eu
 
 dir=${1:-}
@@ -90,7 +90,7 @@ if ! is_built "$dir/stage1.json" || ! is_built "$dir/stage2.json"; then
   printf '%s\n' "$line"
   printf '\n%s\n' "$line" | emit_summary
   printf '{"schema":1,"status":"skipped"}\n' >"$dir/build-perf.json"
-  echo "build-perf: Cachix 命中时重跑 CI 仍会 skipped；性能回退请在本地用 scripts/gate.sh perf-repro DIR 复现。" >&2
+  echo "build-perf: skipped（没有同机计时）；需要复现请用 scripts/gate.sh perf-repro DIR 强制重编。" >&2
   exit 0
 fi
 
@@ -172,7 +172,7 @@ printf '{"schema":1,"status":"%s","stage1":{"wall_s":%s,"cpu_s":%s,"rss_kb":%s},
 case "$status" in
   fail)
     printf 'build-perf: fail（%s；阈值 warn>%s%% fail>%s%%）\n' "$detail" "$warn_pct" "$fail_pct" >&2
-    echo "build-perf: 不要直接重跑 CI（缓存命中会 skip 对比）；本地复现: scripts/gate.sh perf-repro DIR" >&2
+    echo "build-perf: 本地复现: scripts/gate.sh perf-repro DIR" >&2
     exit 1
     ;;
   warn)

@@ -14,6 +14,7 @@
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
 # 本脚本只把回归写进摘要（按同 job A/B、产物字节与稳态分配口径），不因 bench 失败退出（发布已不可回滚）。
+# 摘要同时写入 Release 说明与 job 的 GITHUB_STEP_SUMMARY（Markdown 渲染）。
 set -euo pipefail
 
 VERSION=""
@@ -945,6 +946,12 @@ jq -n \
 
 echo "== 性能基线摘要 =="
 cat "$summary"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    printf '\n'
+    cat "$summary"
+  } >>"$GITHUB_STEP_SUMMARY"
+fi
 
 echo "== 上传 $assets_release 基线资产 ==" >&2
 upload_assets=("$out_programs" "$out_obs")

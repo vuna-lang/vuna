@@ -3,10 +3,11 @@
 #
 # 用法: scripts/gate.sh MODE [ARGS]
 #   local             用 stage0 检查全仓（本地快速门禁，分钟级）
-#   pr                本地完整 PR 门禁（约 10 分钟）：stage0 检查 + stage0 测试 +
-#                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + alloc + 构建/精化性能
+#   pr                本地完整 PR 门禁（约 10-15 分钟）：stage0 检查 + stage0 测试 +
+#                     stage1/stage2 构建 + stage2 检查 + stage2 测试 + bench
+#                     （旧/新全量 obs 对比 + 零 GC / 分配回退门禁）
 #   stage0-check [TIMING_JSON]
-#                     用 stage0 检查全仓；给了 TIMING_JSON 时记录 elab 计时
+#                     用 stage0 检查全仓；给了 TIMING_JSON 时记录 elab 计时（只进本 job 日志）
 #   stage0-test       用 stage0 跑 test --all
 #   build-chain DIR   依次构建 stage1 / stage2；计时、日志与 store 路径落 DIR；
 #                     stdout 打印 `stage1=<path>` / `stage2=<path>`
@@ -14,16 +15,18 @@
 #   stage2-check DIR [TIMING_JSON]
 #                     用 DIR 的 stage2 检查全仓；给了 TIMING_JSON 时记录 elab 计时
 #   stage2-test DIR   用 DIR 的 stage2 跑 test --all
-#   alloc DIR         用 DIR 的 stage2 跑零 GC / 分配回退门禁
-#   gc-fast DIR       用 DIR 的编译器跑快速 GC / 分配器健康检查（约 1 秒）
-#   build-perf DIR    对比 DIR 里 stage1 / stage2 的构建耗时与峰值 RSS
+#   bench DIR OLD_VUNA NEW_VUNA
+#                     同 CI verify / bench：同一 runner 并行跑旧/新全量 obs，
+#                     跑零 GC / 分配回退门禁并对比确定性指标
+#   build-perf DIR    对比 DIR 里 stage1 / stage2 的构建耗时与峰值 RSS（本地复现）
 #   elab-perf DIR STAGE0_JSON STAGE2_JSON
-#                     对比 stage0 / stage2 的 elab . 耗时与峰值 RSS
+#                     对比 stage0 / stage2 的 elab . 耗时与峰值 RSS（本地复现）
 #   perf-repro DIR    本地性能复现：--rebuild 重编 stage1 / stage2，并计时对比
 #                     build 与 elab .（不走 Cachix 缓存跳过）
 #
-# CI（.github/workflows/verify.yml）把 stage0-check、stage0-test、build-chain、
-# stage2-check、stage2-test、alloc 拆成独立 job 并行执行；gate 聚合结果。
+# CI（.github/workflows/verify.yml）把正确性（stage0-check、stage0-test、build-chain，
+# 以及构建完成后的 stage2-check、stage2-test）与性能（bench）拆成独立 job 执行；
+# gate 聚合全部必需检查。不做跨 runner 计时对比。
 set -eu
 
 mode=${1:-}
@@ -99,9 +102,7 @@ case "$mode" in
     [ -n "$s2" ] || die "构建链没有输出 stage2 路径"
     VUNA_PKG_STATE="$chain/elab-stage2-state" sh scripts/ci/check-stage.sh "$s2" "$chain/elab-stage2.json"
     stage2_test "$s2"
-    sh scripts/ci/check-alloc.sh "$s2/bin/vuna"
-    sh scripts/ci/check-build-perf.sh "$chain"
-    sh scripts/ci/check-elab-perf.sh "$chain" "$chain/elab-stage0.json" "$chain/elab-stage2.json"
+    bash scripts/ci/bench-gate.sh "$chain/bench" "$s0/bin/vuna" "$s2/bin/vuna"
     ;;
   stage0-check)
     sh scripts/ci/check-stage.sh "$(stage0_dir)" "${1:-}"
@@ -125,13 +126,13 @@ case "$mode" in
     need_dir "${1:-}"
     stage2_test "$1"
     ;;
-  alloc)
+  bench)
     need_dir "${1:-}"
-    sh scripts/ci/check-alloc.sh "$1/bin/vuna"
-    ;;
-  gc-fast)
-    need_dir "${1:-}"
-    sh scripts/ci/check-gc-fast.sh "$1"
+    outdir=$1
+    old_bin=${2:-}
+    new_bin=${3:-}
+    [ -n "$old_bin" ] && [ -n "$new_bin" ] || die "bench 需要 OUTDIR OLD_VUNA NEW_VUNA"
+    bash scripts/ci/bench-gate.sh "$outdir" "$old_bin" "$new_bin"
     ;;
   build-perf)
     need_dir "${1:-}"
@@ -160,6 +161,6 @@ case "$mode" in
     sh scripts/ci/check-elab-perf.sh "$1" "$1/elab-stage0.json" "$1/elab-stage2.json"
     ;;
   *)
-    die "usage: scripts/gate.sh local|pr|stage0-check [TIMING_JSON]|stage0-test|build-chain DIR|stage2-path|stage2-check DIR [TIMING_JSON]|stage2-test DIR|alloc DIR|gc-fast DIR|build-perf DIR|elab-perf DIR STAGE0_JSON STAGE2_JSON|perf-repro DIR"
+    die "usage: scripts/gate.sh local|pr|stage0-check [TIMING_JSON]|stage0-test|build-chain DIR|stage2-path|stage2-check DIR [TIMING_JSON]|stage2-test DIR|bench DIR OLD_VUNA NEW_VUNA|build-perf DIR|elab-perf DIR STAGE0_JSON STAGE2_JSON|perf-repro DIR"
     ;;
 esac

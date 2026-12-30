@@ -696,10 +696,14 @@ declare -A MED CPU RSS WALLVALS CPUVALS \
   DEFAULT_STACK SKIP CASE_TIMEOUT \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
+  GCU_CARDS GCU_SEGS GCU_OBJS GCU_SPAN \
   GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
   GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
   GCU_REGION_ALLOC GCU_REGION_LIVE GCU_REGION_PEAK GCU_REGION_FREED GCU_REGION_ENTERS \
   GCU_REGION_COPY_COUNT GCU_REGION_COPY_BYTES \
+  GCU_OWNED_ALLOC GCU_OWNED_FREE GCU_OWNED_REUSE \
+  GCU_DROP_CLEANUP GCU_DROP_OWNED GCU_DROP_RELEASE \
+  OBS_BIN_BYTES OBS_TEXT_BYTES OBS_TEXT_INSNS OBS_INSTR OBS_INSTR_OP OBS_INSTR_NOTE \
   ART_BYTES ART_LINES SAMPLE_LOG \
   BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
@@ -786,8 +790,9 @@ gc_measure() { # name target
   ops=$(bench_meta "$name" ops 0)
   case $target in
     native)
-      local agg alloc cmin cfull gc_time live mapped
+      local agg alloc cmin cfull gc_time live mapped cards segs objs span
       local stline enline stot etot sn en sgc egc sm st
+      local ral rlv rpk rfr ren rcp rcb oal ofr ore dcl dow dro
       agg=$(grep ' gc n=' "$log" | awk '
         {
           seen = 1
@@ -796,6 +801,10 @@ gc_measure() { # name target
             k = kv[1]; v = kv[2] + 0
             if (k == "live" && v > maxlive) maxlive = v
             if (k == "mapped" && v > maxmapped) maxmapped = v
+            if (k == "cards" && v > maxcards) maxcards = v
+            if (k == "segs" && v > maxsegs) maxsegs = v
+            if (k == "objs" && v > maxobjs) maxobjs = v
+            if (k == "span" && v > maxspan) maxspan = v
             if (k == "alloc") sumalloc += v
             if (k == "gcus") gcus = v
             if (k == "gen" && kv[2] == "minor") minor++
@@ -804,13 +813,17 @@ gc_measure() { # name target
         }
         END {
           if (!seen) { printf "NA" }
-          else { printf "%d %d %d %d %d %d", sumalloc, minor, full, gcus, maxlive, maxmapped }
+          else {
+            printf "%d %d %d %d %d %d %d %d %d %d",
+              sumalloc, minor, full, gcus, maxlive, maxmapped,
+              maxcards, maxsegs, maxobjs, maxspan
+          }
         }
       ' || true)
       stline=$(grep ' gcstart ' "$log" | tail -n 1 || true)
       enline=$(grep ' gcend ' "$log" | tail -n 1 || true)
       if [ "$agg" != "NA" ]; then
-        read -r alloc cmin cfull gc_time live mapped <<<"$agg"
+        read -r alloc cmin cfull gc_time live mapped cards segs objs span <<<"$agg"
         GCU_ALLOC[$key]=$alloc
         GCU_COLL_MINOR[$key]=$cmin
         GCU_COLL_FULL[$key]=$cfull
@@ -818,6 +831,10 @@ gc_measure() { # name target
         GCU_LIVE[$key]=$live
         GCU_TOP[$key]=$mapped
         GCU_MAPPED[$key]=$mapped
+        GCU_CARDS[$key]=$cards
+        GCU_SEGS[$key]=$segs
+        GCU_OBJS[$key]=$objs
+        GCU_SPAN[$key]=$span
       fi
       # 没有 gcstart/gcend 说明本产物没有打开 GC 诊断（或没有堆）；保持字段未设，
       # JSON 写 null，不把「没测量到」当成 0 分配。
@@ -849,7 +866,7 @@ gc_measure() { # name target
         read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
       fi
       # region 生命周期读数：退出快照的累计分配 / 当前保留 / 单 fiber 高水位 / 复位释放 /
-      # 进入次数 / 提升复制次数与负载字节。
+      # 进入次数 / 提升复制次数与负载字节；gcend 同带 owned 计数与 drop 计数。
       if [ -n "$enline" ]; then
         ral=$(printf '%s' "$enline" | sed -n 's/.* ralloc=\([0-9][0-9]*\).*/\1/p')
         rlv=$(printf '%s' "$enline" | sed -n 's/.* rlive=\([0-9][0-9]*\).*/\1/p')
@@ -866,6 +883,22 @@ gc_measure() { # name target
           GCU_REGION_ENTERS[$key]=$ren
           GCU_REGION_COPY_COUNT[$key]=$rcp
           GCU_REGION_COPY_BYTES[$key]=$rcb
+        fi
+        oal=$(printf '%s' "$enline" | sed -n 's/.* oalloc=\([0-9][0-9]*\).*/\1/p')
+        ofr=$(printf '%s' "$enline" | sed -n 's/.* ofree=\([0-9][0-9]*\).*/\1/p')
+        ore=$(printf '%s' "$enline" | sed -n 's/.* oreuse=\([0-9][0-9]*\).*/\1/p')
+        if [ -n "$oal" ] && [ -n "$ofr" ] && [ -n "$ore" ]; then
+          GCU_OWNED_ALLOC[$key]=$oal
+          GCU_OWNED_FREE[$key]=$ofr
+          GCU_OWNED_REUSE[$key]=$ore
+        fi
+        dcl=$(printf '%s' "$enline" | sed -n 's/.* dropclean=\([0-9][0-9]*\).*/\1/p')
+        dow=$(printf '%s' "$enline" | sed -n 's/.* dropowned=\([0-9][0-9]*\).*/\1/p')
+        dro=$(printf '%s' "$enline" | sed -n 's/.* droprelease=\([0-9][0-9]*\).*/\1/p')
+        if [ -n "$dcl" ] && [ -n "$dow" ] && [ -n "$dro" ]; then
+          GCU_DROP_CLEANUP[$key]=$dcl
+          GCU_DROP_OWNED[$key]=$dow
+          GCU_DROP_RELEASE[$key]=$dro
         fi
       fi
       ;;
@@ -1140,7 +1173,7 @@ run_bench() { # name
 
 emit_gc_object() { # name target
   local gkey="$1:$2"
-  printf '{ "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
+  printf '{ "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "cards_max": %s, "segs_max": %s, "objs_max": %s, "span_max": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
     "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
     "$(json_or_null "${GCU_ALLOC_OP[$gkey]:-}")" \
     "$(json_or_null "${GCU_COLL_MINOR[$gkey]:-}")" \
@@ -1151,6 +1184,10 @@ emit_gc_object() { # name target
     "$(json_or_null "${GCU_TOP[$gkey]:-}")" \
     "$(json_or_null "${GCU_MAPPED[$gkey]:-}")" \
     "$(json_or_null "${GCU_MEM[$gkey]:-}")" \
+    "$(json_or_null "${GCU_CARDS[$gkey]:-}")" \
+    "$(json_or_null "${GCU_SEGS[$gkey]:-}")" \
+    "$(json_or_null "${GCU_OBJS[$gkey]:-}")" \
+    "$(json_or_null "${GCU_SPAN[$gkey]:-}")" \
     "$(json_or_null "${GCU_STARTUP_ALLOC[$gkey]:-}")" \
     "$(json_or_null "${GCU_STEADY_ALLOC[$gkey]:-}")" \
     "$(json_or_null "${GCU_STEADY_ALLOC_OP[$gkey]:-}")" \
@@ -1170,6 +1207,94 @@ emit_region_object() { # name target
     "$(json_or_null "${GCU_REGION_ENTERS[$rkey]:-}")" \
     "$(json_or_null "${GCU_REGION_COPY_COUNT[$rkey]:-}")" \
     "$(json_or_null "${GCU_REGION_COPY_BYTES[$rkey]:-}")"
+}
+
+emit_owned_object() { # name target
+  local okey="$1:$2"
+  printf '{ "alloc_count": %s, "free_count": %s, "reuse_count": %s }' \
+    "$(json_or_null "${GCU_OWNED_ALLOC[$okey]:-}")" \
+    "$(json_or_null "${GCU_OWNED_FREE[$okey]:-}")" \
+    "$(json_or_null "${GCU_OWNED_REUSE[$okey]:-}")"
+}
+
+emit_drops_object() { # name target
+  local dkey="$1:$2"
+  printf '{ "cleanup_count": %s, "owned_count": %s, "release_count": %s }' \
+    "$(json_or_null "${GCU_DROP_CLEANUP[$dkey]:-}")" \
+    "$(json_or_null "${GCU_DROP_OWNED[$dkey]:-}")" \
+    "$(json_or_null "${GCU_DROP_RELEASE[$dkey]:-}")"
+}
+
+# 观测趟的产物静态读数：最终二进制字节、ELF `.text` 字节与反汇编指令条数
+# （跨机器确定可比；`.text` 指令条数是动态指令数不可用时的确定性静态兜底）。
+obs_measure_artifact() { # name dir
+  local name=$1 dir=$2 bin text insns
+  bin=$(vuna_binary_path "$dir")
+  [ -f "$bin" ] || return 0
+  OBS_BIN_BYTES[$name]=$(wc -c <"$bin" | tr -d ' ')
+  if command -v size >/dev/null 2>&1; then
+    text=$(size -A "$bin" 2>/dev/null | awk '$1 == ".text" { print $2; exit }')
+    [ -n "$text" ] && OBS_TEXT_BYTES[$name]=$text
+  fi
+  if command -v objdump >/dev/null 2>&1; then
+    insns=$(objdump -d --no-show-raw-insn "$bin" 2>/dev/null |
+      awk '/^[[:space:]]+[0-9a-f]+:/ { n++ } END { if (n > 0) print n }')
+    [ -n "$insns" ] && OBS_TEXT_INSNS[$name]=$insns
+  fi
+}
+
+# 观测趟的动态指令数：单独一次干净运行（不打开 GC 日志 / OBS），用
+# `perf stat -e instructions:u` 计用户态指令数。注意：依赖 perf_event 权限与可用 PMU；
+# GitHub hosted runner 的虚拟机不提供可用的 perf_event/PMU（即使放开 sysctl 也失败），
+# 因此 producer 在不可用时记录 null 并在 job 日志说明；PR 门禁只在双方都有读数时把它
+# 作为硬指标，缺失时由 artifact.instructions（静态反汇编指令数）与编译器工作计数等
+# 确定性指标兜底（见 scripts/ci/check-bench-perf.sh）。
+obs_measure_instructions() { # name dir golden
+  local name=$1 dir=$2 golden=$3
+  local prog=$dir/prog statfile=$dir.instructions.stat out=$dir.instructions.out err=$dir.instructions.err
+  local rc=0 num="" ops
+  if ! command -v perf >/dev/null 2>&1; then
+    OBS_INSTR_NOTE[$name]="perf not found"
+    note "  instructions unavailable (perf not found)"
+    return 0
+  fi
+  if command -v timeout >/dev/null 2>&1; then
+    env -u VUNA_OBS -u VUNA_OBS_FILE -u VUNA_NATIVE_GC_LOG \
+      timeout -s TERM -k 2 "${VUNA_OBS_TIMEOUT_SECS:-300}" \
+      perf stat -x, -e instructions:u -o "$statfile" -- "$prog" \
+      >"$out" 2>"$err" || rc=$?
+  else
+    env -u VUNA_OBS -u VUNA_OBS_FILE -u VUNA_NATIVE_GC_LOG \
+      perf stat -x, -e instructions:u -o "$statfile" -- "$prog" \
+      >"$out" 2>"$err" || rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    local reason=""
+    reason=$(head -n 1 "$err" 2>/dev/null | tr '\t\r\n' '   ' || true)
+    if [ -z "$reason" ] && [ -f "$statfile" ]; then
+      reason=$(head -n 1 "$statfile" 2>/dev/null | tr '\t\r\n' '   ' || true)
+    fi
+    OBS_INSTR_NOTE[$name]="perf exit $rc${reason:+: $reason}"
+    note "  instructions unavailable (perf exit $rc${reason:+: $reason})"
+    return 0
+  fi
+  if [ "$(cat "$out")" != "$golden" ]; then
+    OBS_INSTR_NOTE[$name]="output mismatch"
+    note "  instructions run output mismatch"
+    return 0
+  fi
+  num=$(awk -F, '/instructions/ { gsub(/[^0-9]/, "", $1); if ($1 != "") { print $1; exit } }' "$statfile" 2>/dev/null || true)
+  if [ -z "$num" ]; then
+    OBS_INSTR_NOTE[$name]="cannot parse perf output"
+    note "  instructions unavailable (cannot parse perf output)"
+    return 0
+  fi
+  OBS_INSTR[$name]=$num
+  ops=$(bench_meta "$name" ops 0)
+  if [ "$ops" -gt 0 ] 2>/dev/null; then
+    OBS_INSTR_OP[$name]=$(awk -v n="$num" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
+  fi
+  note "  instructions=$num"
 }
 
 run_obs_bench() { # name
@@ -1199,6 +1324,7 @@ run_obs_bench() { # name
     OBS_COUNTERS["$name"]='{}'
   else
     OBS_SKIP["$name"]=""
+    obs_measure_artifact "$name" "$dir"
     if [ -s "$dir/obs.jsonl" ]; then
       local counters
       if counters=$(jq -s 'map(select(.ph == "C")) | group_by(.name) | map({key: .[0].name, value: (map(.args.value) | add)}) | from_entries' "$dir/obs.jsonl" 2>"$dir/obs.jq.log"); then
@@ -1223,6 +1349,7 @@ run_obs_bench() { # name
     else
       SAMPLE_LOG["$name:native"]=$glog
       gc_measure "$name" native
+      obs_measure_instructions "$name" "$dir" "$golden"
     fi
   fi
   unset VUNA_OBS VUNA_OBS_FILE
@@ -1235,7 +1362,14 @@ run_obs_bench() { # name
   local cj=${OBS_COUNTERS["$name"]:-}
   [ -n "$cj" ] || cj='{}'
   ncounters=$(printf '%s' "$cj" | jq 'length' 2>/dev/null || printf '0')
-  note "  counters=$ncounters gc=$([ "${OBS_OK[$name]}" = true ] && printf ok || printf "${OBS_SKIP[$name]:-failed}")"
+  local ginstr=${OBS_INSTR[$name]:-n/a}
+  note "  counters=$ncounters gc=$([ "${OBS_OK[$name]}" = true ] && printf ok || printf "${OBS_SKIP[$name]:-failed}") instructions=$ginstr"
+  # 观测趟每个用例用独立空 store；成功后立即清掉产物/store，避免全量并行 old/new
+  # 时临时盘累积。失败用例保留日志到 WORK 清理为止。
+  rm -rf "$dir.store"
+  if [ -z "${OBS_SKIP[$name]:-}" ]; then
+    rm -rf "$dir"
+  fi
 }
 
 obs_zero_gc_status() { # name:target
@@ -1264,7 +1398,8 @@ emit_obs_json() {
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "obs_level": %s,\n' "$OBS_LEVEL"
   printf '    "target": "native",\n'
-  printf '    "store_mode": "isolated-per-case"\n'
+  printf '    "store_mode": "isolated-per-case",\n'
+  printf '    "instructions_method": "perf stat -e instructions:u（单独干净运行）"\n'
   printf '  },\n'
   printf '  "benchmarks": {\n'
   for name in "${OBS_ORDER[@]}"; do
@@ -1288,6 +1423,20 @@ emit_obs_json() {
       "$zstatus" "$zalloc" "$zallocop" "$zminor" "$zfull"
     printf ', "region": '
     emit_region_object "$name" native
+    printf ', "owned": '
+    emit_owned_object "$name" native
+    printf ', "drops": '
+    emit_drops_object "$name" native
+    printf ', "artifact": { "binary_bytes": %s, "text_bytes": %s, "instructions": %s }' \
+      "$(json_or_null "${OBS_BIN_BYTES[$name]:-}")" \
+      "$(json_or_null "${OBS_TEXT_BYTES[$name]:-}")" \
+      "$(json_or_null "${OBS_TEXT_INSNS[$name]:-}")"
+    printf ', "instructions": %s, "instructions_per_op": %s' \
+      "$(json_or_null "${OBS_INSTR[$name]:-}")" \
+      "$(json_or_null "${OBS_INSTR_OP[$name]:-}")"
+    if [ -n "${OBS_INSTR_NOTE[$name]:-}" ]; then
+      printf ', "instructions_note": "%s"' "$(json_escape "${OBS_INSTR_NOTE[$name]}")"
+    fi
     zg_total=$((zg_total + 1))
     case $zstatus in
       zero-gc) zg_zero=$((zg_zero + 1)) ;;
