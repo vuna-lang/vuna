@@ -336,7 +336,7 @@ scanOne idx instr =
         [DropHookHit DropRunCleanup target idx]
       else if target == nativeRtLabel "cleanups_unwind_to" then
         [DropHookHit DropUnwindCleanupToBase target idx]
-      else if target == nativeRtLabel "owned_scope_leave" then
+      else if target == nativeRtLabel "owned_scope_release_chain" then
         [DropHookHit DropReleaseOwnedScope target idx]
       else if target == nativeRtLabel "st_region_leave" then
         [DropHookHit DropLeaveRegion target idx]
@@ -497,7 +497,7 @@ runtimeDropSpecs =
       (DropPathLabel ".Ldhi_aborted")
       [
         dropRequireTarget DropUnwindCleanupToBase (nativeRtLabel "cleanups_unwind_to"),
-        dropRequireTarget DropReleaseOwnedScope (nativeRtLabel "owned_scope_leave")
+        dropRequireTarget DropReleaseOwnedScope (nativeRtLabel "owned_scope_release_chain")
       ]
       "栈内 inline handler abort：回退本层 cleanup 并释放本层登记的 owned scope",
     DropSiteSpec
@@ -542,7 +542,7 @@ runtimeDropSpecs =
       DropPathStart
       [
         dropRequireTarget DropRunCleanup (nativeRtLabel "cleanups_unwind"),
-        dropRequireTarget DropReleaseOwnedScope (nativeRtLabel "owned_scope_leave"),
+        dropRequireTarget DropReleaseOwnedScope (nativeRtLabel "owned_scope_release_chain"),
         dropRequire DropLeaveRegion,
         dropRequire DropFreeFiber
       ]

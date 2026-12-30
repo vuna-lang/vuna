@@ -572,6 +572,7 @@ export data RtFn(..) : Type where
   RtCleanupsUnwindTo : RtFn
   RtApply : RtFn
   RtOwnedScopeLeave : RtFn
+  RtOwnedScopeReleaseChain : RtFn
   RtUnregistered : Sym.CodeSym -> RtFn
 
 -- | 运行时符号名（ABI 展示映射；调用点不自行拼名字）。
@@ -720,6 +721,7 @@ rtFnName RtCleanupsUnwind = "cleanups_unwind"
 rtFnName RtCleanupsUnwindTo = "cleanups_unwind_to"
 rtFnName RtApply = "apply"
 rtFnName RtOwnedScopeLeave = "owned_scope_leave"
+rtFnName RtOwnedScopeReleaseChain = "owned_scope_release_chain"
 rtFnName (RtUnregistered sym) = Sym.codeSymText sym
 
 -- | 运行时符号（与 `CodeSym` 对齐；未登记逃逸值沿用调用点给定的符号）。
@@ -1174,6 +1176,7 @@ rtFnSig4 RtCleanupsUnwind = cleanupsUnwindSig
 rtFnSig4 RtCleanupsUnwindTo = cleanupsUnwindToSig
 rtFnSig4 RtApply = applySig
 rtFnSig4 RtOwnedScopeLeave = ownedScopeLeaveSig
+rtFnSig4 RtOwnedScopeReleaseChain = ownedScopeLeaveSig
 rtFnSig4 (RtUnregistered _) = emptyCallSig
 rtFnSig4 _ = emptyCallSig
 

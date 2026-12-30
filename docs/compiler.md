@@ -130,10 +130,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `Native.Verify.verifyFunc` / `verifyProgram`，每次 native 构建经 `Module.verifyOutcome`
   执行，违反映射为 `NativeInternal`；生成码的 `st` 作用域按 region 外 / owned 内进入并
   逆序无条件退出，保证作用域标记在每条路径上配对。`FnLeaf` / `FnSyscall` 作为显式逃逸口在
-  `ObligationReport.orEscapes` 单独列出（不静默豁免）；运行时模板里整链释放调用方作用域的
-  调用（当前为 `owned_scope_leave`）按函数与标记登记在 `ScopeEscape` / `orScopeEscapes`；
-  非返回尾转移（trap / `restore_handler_loop`）先关闭当前帧或改为无帧叶子，再按普通出口
-  义务检查，不设按函数 + 目标登记的豁免。
+  `ObligationReport.orEscapes` 单独列出（不静默豁免）；运行时模板归还调用方拥有的作用域链
+  经独立释放工厂 `owned_scope_release_chain`（无帧叶子尾跳到 `owned_scope_leave`），不是
+  本地作用域配对关闭；非返回尾转移（trap / `restore_handler_loop`）先关闭当前帧或改为
+  无帧叶子，再按普通出口义务检查，不设按函数 + 目标登记的豁免。
 - native 封帧前按指令实际引用的槽（含 pinned 栈块，保序保持相邻槽位移）做帧槽压缩，
   消除寄存器提升 / 死存储留下的未写槽洞，避免保守 GC 在 prologue 为每个洞写 0；互递归
   堆降级组共享统一填充帧，保留原槽布局不做压缩。GC 段索引使用 16 项直接映射命中缓存

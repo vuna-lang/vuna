@@ -46,7 +46,7 @@ cleanupUnwindTo : Model.Instr
 cleanupUnwindTo = Model.ICall (Abi.nativeRtSym "cleanups_unwind_to")
 
 ownedLeave : Model.Instr
-ownedLeave = Model.ICall (Abi.nativeRtSym "owned_scope_leave")
+ownedLeave = Model.ICall (Abi.nativeRtSym "owned_scope_release_chain")
 
 fiberFree : Model.Instr
 fiberFree = Model.ICall (Abi.nativeRtSym "fiber_free")
@@ -105,7 +105,7 @@ inlineAbortHooks : List DropProtocol.DropHookReq
 inlineAbortHooks =
   [
     DropProtocol.dropRequireTarget DropProtocol.DropUnwindCleanupToBase (Abi.nativeRtLabel "cleanups_unwind_to"),
-    DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_leave")
+    DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_release_chain")
   ]
 
 inlineAbortSpec : DropProtocol.DropSiteSpec
@@ -120,7 +120,7 @@ fixedFreeSpec =
     DropProtocol.DropPathStart
     [
       DropProtocol.dropRequireTarget DropProtocol.DropRunCleanup (Abi.nativeRtLabel "cleanups_unwind"),
-      DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_leave"),
+      DropProtocol.dropRequireTarget DropProtocol.DropReleaseOwnedScope (Abi.nativeRtLabel "owned_scope_release_chain"),
       DropProtocol.dropRequire DropProtocol.DropLeaveRegion,
       DropProtocol.dropRequire DropProtocol.DropFreeFiber
     ]
