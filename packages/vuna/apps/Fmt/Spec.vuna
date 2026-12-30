@@ -14,5 +14,5 @@ commands =
       "格式化源码"
       "vuna fmt [--check] [PATH]..."
       [boolFlag "check" "只报告需要重排的文件，不改盘"]
-      ["PATH 可为文件或目录；省略时格式化 workspace 内各包的 lib/、apps/ 与 tests/。"]
+      ["PATH 可为文件或目录；省略时递归格式化 workspace/包根下全部 .vuna（含 bench 与全部测试夹具）。文件头注释 `-- fmt: ignore` 可跳过单文件。"]
   ]

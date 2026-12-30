@@ -72,24 +72,26 @@ export data SkipRole(..) : Type where
   SRIndex : SkipRole
   -- | 清理遍历：不跟进构建产物与本地状态，但**不**跳过夹具目录。
   SRClean : SkipRole
+  -- | 全仓格式化扫描：跳过生成物 / 缓存 / 临时目录，但包含测试夹具与语料。
+  SRFmt : SkipRole
 deriving (Eq)
 
 -- | 某目录名在哪些角色下被跳过（穷尽匹配：新增名字会在这里失败）。
 skipDirRoles : SkipDir -> List SkipRole
-skipDirRoles SKGit = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKLocal = [SRPackage, SRGenerated, SRIndex]
-skipDirRoles SKOutput = [SRPackage, SRGenerated, SRIndex]
-skipDirRoles SKVuna = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKVunaBuild = [SRGenerated]
-skipDirRoles SKDirenv = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKNodeModules = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKVscode = [SRGenerated, SRIndex, SRClean]
-skipDirRoles SKDshPlugins = [SRGenerated, SRIndex, SRClean]
-skipDirRoles SKScratch = [SRPackage, SRGenerated, SRIndex, SRClean]
-skipDirRoles SKResult = [SRPackage, SRGenerated, SRIndex, SRClean]
+skipDirRoles SKGit = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKLocal = [SRPackage, SRGenerated, SRIndex, SRFmt]
+skipDirRoles SKOutput = [SRPackage, SRGenerated, SRIndex, SRFmt]
+skipDirRoles SKVuna = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKVunaBuild = [SRGenerated, SRFmt]
+skipDirRoles SKDirenv = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKNodeModules = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKVscode = [SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKDshPlugins = [SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKScratch = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
+skipDirRoles SKResult = [SRPackage, SRGenerated, SRIndex, SRClean, SRFmt]
 skipDirRoles SKCorpus = [SRPackage, SRGenerated]
 skipDirRoles SKCases = [SRGenerated, SRIndex]
-skipDirRoles SKCaseTmp = [SRPackage, SRGenerated, SRIndex]
+skipDirRoles SKCaseTmp = [SRPackage, SRGenerated, SRIndex, SRFmt]
 
 
 -- | 按条目名判定是否跳过（某个角色下）。遍历每遇到一个目录条目都调用，逐项比较该名字
