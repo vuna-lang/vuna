@@ -249,6 +249,41 @@ arrayLayoutSymOf RtArrayInsertAt = RtPrimArrayInsertAtLayout
 arrayLayoutSymOf RtArrayFromList = RtPrimArrayFromListLayout
 arrayLayoutSymOf sym = sym
 
+-- | 运行时通用元素参数在 IR 边界是规范箱化树：直接调用点若是具体 flat 值，需要
+--   在传入前装箱；泛型 wrapper 内的 Opaque / 类型变量实参保持原样（无表示转换）。
+boxGenericElemArg : LwEnv -> List IrBinder -> Term -> Ir -> Ir
+boxGenericElemArg env binders term ir =
+  let
+    tyM =
+      case irStaticTyOf ir of
+        Just ty => Just ty
+        Nothing => annotRunTyOf env binders term
+  in case tyM of
+       Just ty =>
+         if isOpaqueRuntimeTy ty then ir else IrCast (Just ty) (Just IrTyOpaque) ir
+       Nothing => ir
+
+isOpaqueRuntimeTy : IrTy -> Bool
+isOpaqueRuntimeTy IrTyOpaque = True
+isOpaqueRuntimeTy _ = False
+
+arrayBuiltinValuePos : IrRtContractSym -> Int -> Bool
+arrayBuiltinValuePos RtArrayMake i = i == 1
+arrayBuiltinValuePos RtArraySet i = i == 2
+arrayBuiltinValuePos RtArrayInsertAt i = i == 2
+arrayBuiltinValuePos _ _ = False
+
+boxArrayBuiltinArgs : LwEnv -> List IrBinder -> IrRtContractSym -> Int -> List Term -> List Ir -> List Ir
+boxArrayBuiltinArgs env binders sym i terms irs =
+  case terms of
+    [] => irs
+    t :: ts =>
+      case irs of
+        [] => []
+        ir :: rest =>
+          let ir2 = if arrayBuiltinValuePos sym i then boxGenericElemArg env binders t ir else ir
+          in ir2 :: boxArrayBuiltinArgs env binders sym (i + 1) ts rest
+
 lowerArrayBuiltin : Int -> LwEnv -> LwSt -> List IrBinder -> (IrRtContractSym, List Term) -> Span -> Check (Ir, LwSt)
 lowerArrayBuiltin fuel env st binders call sp =
   case call of
@@ -257,7 +292,8 @@ lowerArrayBuiltin fuel env st binders call sp =
           \p =>
             let
               nsym = RtC (arrayLayoutSymOf oldSym)
-              ir = IrRtApp nsym (append (firstOf p) [IrInt 0])
+              args = boxArrayBuiltinArgs env binders oldSym 0 rargs (firstOf p)
+              ir = IrRtApp nsym (append args [IrInt 0])
             in Compiler.Common.Check.bind (lowerBridgeGuard env nsym ir) (
                 \guarded => OkC (wrapRtLocIfRaises sp nsym guarded, secondOf p)
               )
@@ -876,6 +912,18 @@ lowerAppFallbackFuel fuel env st binders f a _rig sp =
                                           Nothing => IrTyOpaque)
                                 in Just (IrTyArrow emptyIrRow argTy argTy, argTy)
                               _ => plainTy
+                          resultTy =
+                            case appTy of
+                              Just (_, cod) => cod
+                              Nothing => IrTyOpaque
+                          wrapArrayGet = \app =>
+                            case irHeadRtSym irF of
+                              -- 运行时 `arrayGet` 在泛型元素边界返回规范箱化树；直接具体调用点
+                              -- 的静态结果是具体 flat 时，在此显式解箱回 flat。
+                              Just (RtC RtArrayGet) =>
+                                if isOpaqueRuntimeTy resultTy then app
+                                else IrCast (Just IrTyOpaque) (Just resultTy) app
+                              _ => app
                         in if env.lwShared.irSharedVecFlat then
                           case irHeadRtSym irF of
                             -- `Vec` 的平坦表示转换是恒等：表示层已经统一成数组，直接消除包装。
@@ -884,11 +932,11 @@ lowerAppFallbackFuel fuel env st binders f a _rig sp =
                             _ =>
                               let
                                 app = IrApp appTy irF irA
-                              in OkC (wrapAppLocIfRaises sp irF app, st2)
+                              in OkC (wrapArrayGet (wrapAppLocIfRaises sp irF app), st2)
                         else
                           let
                             app = IrApp appTy irF irA
-                          in OkC (wrapAppLocIfRaises sp irF app, st2)
+                          in OkC (wrapArrayGet (wrapAppLocIfRaises sp irF app), st2)
                 )
       )
 
@@ -2051,10 +2099,11 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
                                                      \pbody =>
                                                        let
                                                          bodyIr = firstOf pbody
-                                                         pRes = freshIrBinder (secondOf pbody) "__borrowResult" IrTyOpaque
+                                                         resultTy = borrowResultTyOf env binders body bodyIr
+                                                         pRes = freshIrBinder (secondOf pbody) "__borrowResult" resultTy
                                                          resB = firstOf pRes
                                                          st5 = secondOf pRes
-                                                       in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                                                       in Compiler.Common.Check.bind (borrowResultIr env mutTy resultTy (IrVar mB) (IrVar resB)) (
                                                             \pc =>
                                                               OkC
                                                                 (IrLet [mB] mIr
@@ -2195,9 +2244,12 @@ borrowReadIr decls elemTy bIr =
   case elemTy of
     Nothing => borrowMaterialize bIr
     Just ty =>
-      case mutDescTreeOfElem 128 (Layout.irFlatLayoutOfTy decls (Just ty)) of
-        Just MutDescWord => borrowWordRead bIr
-        _ => borrowMaterialize bIr
+      let
+        raw =
+          case mutDescTreeOfElem 128 (Layout.irFlatLayoutOfTy decls (Just ty)) of
+            Just MutDescWord => borrowWordRead bIr
+            _ => borrowMaterialize bIr
+      in IrCast (Just ty) (Just ty) raw
 
 -- | word 根借用读：`mut_peek_word` 非消费读 payload 首字，不分配、不释放 owner。
 --   `Just MutDescWord` 保证 `Mut.new` 对该元素走 owned block（不可静态物化时才回落 boxed），
@@ -2616,15 +2668,26 @@ wrapContainerBorrow stRes hB hIr idxB idxIr tempB viewB loadCall postCall bodyEx
               (IrLet [resB] bodyExpr (IrLet [] postCall (IrVar resB))))))
   in (result, stOut)
 
-borrowResultIr : LwEnv -> IrTy -> Ir -> Ir -> Check Ir
-borrowResultIr env ownerTy ownerIr resultIr =
+borrowResultIr : LwEnv -> IrTy -> IrTy -> Ir -> Ir -> Check Ir
+borrowResultIr env ownerTy resultTy ownerIr resultIr =
   let family = borrowedTypeName (lwLangOf env)
   in case NameIndex.lookup family env.lwCtors of
        Nothing => icInternal "missing Borrowed record constructor"
        Just (fam, _) =>
          let runtimeFamily = recordRuntimeFamilyOf env fam
              ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else family
-         in OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = Just [ownerTy, IrTyOpaque], args = [ownerIr, resultIr] })
+         in OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = Just [ownerTy, resultTy], args = [ownerIr, resultIr] })
+
+-- | `Borrowed` 的 value 字段必须携带回调结果的静态类型；否则 `Borrowed a Point`
+--   按具体 flat 几何解构而构造端按不透明回退布局装箱，表示会错位。
+borrowResultTyOf : LwEnv -> List IrBinder -> Term -> Ir -> IrTy
+borrowResultTyOf env binders bodyTerm bodyIr =
+  case irResultTyOf bodyIr of
+    Just ty => ty
+    Nothing =>
+      case annotRunTyOf env binders bodyTerm of
+        Just ty => ty
+        Nothing => IrTyOpaque
 
 lowerBorrowScope : Int -> LwEnv -> LwSt -> List IrBinder -> BorrowScopeCall -> Check (Maybe (Ir, LwSt))
 lowerBorrowScope fuel env st binders call =
@@ -2660,10 +2723,11 @@ lowerBorrowScope fuel env st binders call =
                                    let
                                      bodyIr = firstOf pbody
                                      st5 = secondOf pbody
-                                     pRes = freshIrBinder st5 "__borrowResult" IrTyOpaque
+                                     resultTy = borrowResultTyOf env bodyBinders (secondOf parts) bodyIr
+                                     pRes = freshIrBinder st5 "__borrowResult" resultTy
                                      resB = firstOf pRes
                                      st6 = secondOf pRes
-                                   in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                                   in Compiler.Common.Check.bind (borrowResultIr env mutTy resultTy (IrVar mB) (IrVar resB)) (
                                        \pc =>
                                          OkC
                                            (Just
@@ -2681,11 +2745,12 @@ lowerBorrowScope fuel env st binders call =
                        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st2 binders call.bscBody) (
                            \pf =>
                              let
-                               pRes = freshIrBinder (secondOf pf) "__borrowResult" IrTyOpaque
+                               applied = Synthetic.applyAllIr (firstOf pf) [IrVar mB]
+                               resultTy = borrowResultTyOf env binders call.bscBody applied
+                               pRes = freshIrBinder (secondOf pf) "__borrowResult" resultTy
                                resB = firstOf pRes
                                st3 = secondOf pRes
-                               applied = Synthetic.applyAllIr (firstOf pf) [IrVar mB]
-                             in Compiler.Common.Check.bind (borrowResultIr env mutTy (IrVar mB) (IrVar resB)) (
+                             in Compiler.Common.Check.bind (borrowResultIr env mutTy resultTy (IrVar mB) (IrVar resB)) (
                                  \pc =>
                                    OkC (Just (IrLet [mB] mIr (IrLet [resB] applied pc), st3))
                                )
@@ -3883,8 +3948,8 @@ lowerMutCaseAlts fuel env decls rootTy bodyBinders viewB mB st alts acc =
                     )
                 )
 
-lowerMutUpdateCaseBody : Int -> LwEnv -> LwSt -> List IrTyDecl -> IrTy -> List IrBinder -> IrBinder -> IrBinder -> Maybe IrTy -> Term -> List CaseAlt -> Check (Ir, LwSt)
-lowerMutUpdateCaseBody fuel env st decls elemTy bodyBinders viewB mB mutTy scrut alts =
+lowerMutUpdateCaseBody : Int -> LwEnv -> LwSt -> List IrTyDecl -> IrTy -> List IrBinder -> IrBinder -> IrBinder -> Ir -> Maybe IrTy -> Term -> List CaseAlt -> Check (Ir, LwSt)
+lowerMutUpdateCaseBody fuel env st decls elemTy bodyBinders viewB mB viewScrut mutTy scrut alts =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -3903,7 +3968,7 @@ lowerMutUpdateCaseBody fuel env st decls elemTy bodyBinders viewB mB mutTy scrut
                    (IrCase@{
                       scrutTy = Just rootTy,
                       resTy = Just (maybeOpaqueTy mutTy),
-                      scrut = IrVar viewB,
+                      scrut = viewScrut,
                       alts = altsIr
                     }, st1)
                )
@@ -3967,7 +4032,14 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm tyArg =
                                    envView = lwEnvWithMutView (Just (MutViewCtx mBinder viewBinder decls elemTy)) env
                                  in case mutUpdateCaseParts (secondOf parts) of
                                       Just cp =>
-                                        Compiler.Common.Check.bind
+                                        let
+                                          viewCall = mutViewCall decls elemTy mBinder
+                                          viewAlias =
+                                            case viewCall of
+                                              IrVar _ => True
+                                              _ => False
+                                          viewScrut = if viewAlias then IrVar mBinder else IrVar viewBinder
+                                        in Compiler.Common.Check.bind
                                           (lowerMutUpdateCaseBody
                                             (fuel - 1)
                                             envView
@@ -3977,6 +4049,7 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm tyArg =
                                             bodyBinders
                                             viewBinder
                                             mBinder
+                                            viewScrut
                                             mutTy
                                             (firstOf cp)
                                             (secondOf cp))
@@ -3984,11 +4057,11 @@ lowerMutUpdateFuel fuel env st outer mTerm fTerm tyArg =
                                             let
                                               bodyIr = firstOf pi
                                               st5 = secondOf pi
+                                              innerIr =
+                                                if viewAlias then bodyIr
+                                                else IrLet [viewBinder] viewCall bodyIr
                                             in OkC
-                                              (IrLet
-                                                [mBinder]
-                                                mIr
-                                                (IrLet [viewBinder] (mutViewCall decls elemTy mBinder) bodyIr), st5)
+                                              (IrLet [mBinder] mIr innerIr, st5)
                                           )
                                       Nothing =>
                                         Compiler.Common.Check.bind
