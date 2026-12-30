@@ -10,8 +10,11 @@ name: verify
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
 #         ModuleIR / ModuleASM 状态；stage1-elab / stage1-test 复用按 stage1 build-id
 #         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
-#         分段，恢复取最近前缀，写入 key 含 sha / runid / attempt / job 唯一化。共享缓存
-#         只由 push main 写入，PR / merge_group 只读，避免不可信分支污染。
+#         分段，恢复取最近前缀，写入 key 含 sha / runid / attempt / job 唯一化。
+#         main 命名空间只由 push main 写入，merge_group 只读；pull_request 额外读写按 PR
+#         编号隔离的 `-pr-<number>-` 命名空间（restore 先 PR 前缀、再回退 main 前缀，
+#         main 的 restore 前缀匹配不到 PR key），避免不可信分支污染 main。elab 快照在
+#         stage0-elab 与 build-stage1 都保存，ir / asm 只在 build-stage1 保存。
 # 不做跨 runner 计时对比；build 的计时只留在各自 job 日志备查。
 # 最后的 gate 聚合全部必需检查并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
@@ -41,7 +44,14 @@ jobs:
         id: ns
         run: |
           anchor=$(sha256sum bootstrap.lock | cut -d' ' -f1)
-          echo "key=vuna-stage0-v1-${anchor}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+          base="vuna-stage0-v1-${anchor}-${{ runner.os }}-${{ runner.arch }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            key="${base}-pr-${{ github.event.pull_request.number }}"
+          else
+            key="$base"
+          fi
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - name: Prepare stage0 state
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage0-state
@@ -61,12 +71,13 @@ jobs:
           key: ${{ steps.ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.ns.outputs.key }}-elab-
+            ${{ steps.ns.outputs.base }}-elab-
       - name: stage0 elab
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage0-state
         run: sh scripts/gate.sh stage0-elab
       - name: Save stage0 elab cache
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
@@ -86,7 +97,14 @@ jobs:
         id: ns
         run: |
           anchor=$(sha256sum bootstrap.lock | cut -d' ' -f1)
-          echo "key=vuna-stage0-v1-${anchor}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+          base="vuna-stage0-v1-${anchor}-${{ runner.os }}-${{ runner.arch }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            key="${base}-pr-${{ github.event.pull_request.number }}"
+          else
+            key="$base"
+          fi
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - name: Prepare stage0 state
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage0-state
@@ -106,6 +124,7 @@ jobs:
           key: ${{ steps.ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.ns.outputs.key }}-elab-
+            ${{ steps.ns.outputs.base }}-elab-
       - name: Restore stage0 ir cache
         continue-on-error: true
         uses: actions/cache/restore@v4
@@ -114,6 +133,7 @@ jobs:
           key: ${{ steps.ns.outputs.key }}-ir-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.ns.outputs.key }}-ir-
+            ${{ steps.ns.outputs.base }}-ir-
       - name: Restore stage0 asm cache
         continue-on-error: true
         uses: actions/cache/restore@v4
@@ -122,20 +142,30 @@ jobs:
           key: ${{ steps.ns.outputs.key }}-asm-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.ns.outputs.key }}-asm-
+            ${{ steps.ns.outputs.base }}-asm-
       - name: Build stage1
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage0-state
           STAGE1_OUT: ${{ runner.temp }}/stage1
         run: sh scripts/gate.sh build-stage1 "$STAGE1_OUT"
+      - name: Save stage0 elab cache
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/stage0-state/prelude/artifacts/checked-module
+            ${{ runner.temp }}/stage0-state/prelude/artifacts/location-table
+          key: ${{ steps.ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - name: Save stage0 ir cache
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/stage0-state/prelude/artifacts/module-ir
           key: ${{ steps.ns.outputs.key }}-ir-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - name: Save stage0 asm cache
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
