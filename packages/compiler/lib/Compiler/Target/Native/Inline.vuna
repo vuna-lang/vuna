@@ -186,7 +186,7 @@ rwGo fuel defs ir st =
             pb = rw (fuel - 1) defs inner st
             inner1 = firstOf pb
           in if length (runtimeBindersOf bs) == length args && scalarOnly inner1 && irSize inner1 <= scalarInlineSize then
-            case inlineReps st.inlNext (runtimeBindersOf bs) args inner1 of
+            case inlineReps st.inlDefs st.inlNext (runtimeBindersOf bs) args inner1 of
               (subs, lets, next2) =>
                 let
                   st2 = { (secondOf pb) | inlNext = next2 }
@@ -194,7 +194,7 @@ rwGo fuel defs ir st =
                 in rw
                   (fuel - 1)
                   defs
-                  (castInlineResult callResTy betaRaw)
+                  (castInlineResult st.inlDefs callResTy betaRaw)
                   st2
           else
             rwApp (fuel - 1) defs appTy (IrLam bs rt inner1) args (secondOf pb)
@@ -436,11 +436,11 @@ tryInline _defs callResTy name args st =
                    freshBody = freshenIr st.inlNext [] inner
                    innerF = firstOf freshBody
                    nextF = secondOf freshBody
-                 in case inlineReps nextF rbs args innerF of
+                 in case inlineReps st.inlDefs nextF rbs args innerF of
                       (subs, lets, next2) =>
                         let
                           bodyRaw = wrapInlineLets lets $ inlineBody subs innerF
-                          body2 = castInlineResult callResTy bodyRaw
+                          body2 = castInlineResult st.inlDefs callResTy bodyRaw
                           st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
                         in Just (body2, st2)
           _ => Nothing
@@ -738,11 +738,82 @@ castRep : IrTy -> IrTy -> Ir -> Ir
 castRep from to inner =
   if irTySame from to then inner else IrCast (Just from) (Just to) inner
 
--- | 内联代入的实参要先经过与普通调用点实参相同的表示转换，才能交给被调体的 binder。
-castArgToBinder : IrBinder -> Ir -> Ir
-castArgToBinder b a =
+-- | 内联点拿不到 FGen 的类型缓存，但能从定义表恢复全局 / 应用表达式的静态类型。
+--   否则 `IrGlobal` 等节点会被当成 Opaque，向 flat binder 代入时误插 unbox。
+inlineStaticTyHead : NameIndex.NameIndex IrDef -> Int -> Ir -> Maybe IrTy
+inlineStaticTyHead tbl fuel head =
+  if fuel <= 0 then
+    irStaticTyOf head
+  else
+    case head of
+      IrGlobal name =>
+        case NameIndex.lookup name tbl of
+          Just d =>
+            if irDefArity d == 0 then
+              case (irDefBodyParts d).defResultTy of
+                Just ty => Just ty
+                Nothing => irDefTy d
+            else
+              irDefTy d
+          Nothing => Nothing
+      IrVar _ => irStaticTyOf head
+      IrApp _ _ _ => inlineStaticTyOf tbl (fuel - 1) head
+      IrLet _ _ body => inlineStaticTyOf tbl (fuel - 1) body
+      IrAllocPlaced _ inner => inlineStaticTyOf tbl (fuel - 1) inner
+      _ => irStaticTyOf head
+
+inlinePeelApp : Int -> IrTy -> List Ir -> Maybe IrTy
+inlinePeelApp fuel ty args =
+  if fuel <= 0 then
+    Nothing
+  else
+    case args of
+      [] => Just ty
+      _ :: rest =>
+        case irTyApplyResult ty of
+          Just cod => inlinePeelApp (fuel - 1) cod rest
+          Nothing => Nothing
+
+inlineStaticTyOf : NameIndex.NameIndex IrDef -> Int -> Ir -> Maybe IrTy
+inlineStaticTyOf tbl fuel ir =
+  if fuel <= 0 then
+    irStaticTyOf ir
+  else
+    case ir of
+      IrGlobal name => inlineStaticTyHead tbl (fuel - 1) ir
+      IrApp appTy _ _ =>
+        case appTy of
+          Just (_, cod) =>
+            if irTyIsOpaque cod then
+              inlineRecoverAppTy tbl (fuel - 1) ir
+            else
+              Just cod
+          Nothing => inlineRecoverAppTy tbl (fuel - 1) ir
+      IrCast _ _ inner =>
+        case irStaticTyOf ir of
+          Just ty => if irTyIsOpaque ty then inlineStaticTyOf tbl (fuel - 1) inner else Just ty
+          Nothing => inlineStaticTyOf tbl (fuel - 1) inner
+      IrLet _ _ body => inlineStaticTyOf tbl (fuel - 1) body
+      IrAllocPlaced _ inner => inlineStaticTyOf tbl (fuel - 1) inner
+      _ => irStaticTyOf ir
+
+irTyIsOpaque : IrTy -> Bool
+irTyIsOpaque IrTyOpaque = True
+irTyIsOpaque _ = False
+
+inlineRecoverAppTy : NameIndex.NameIndex IrDef -> Int -> Ir -> Maybe IrTy
+inlineRecoverAppTy tbl fuel ir =
   let
-    fromTy = case irStaticTyOf a of
+    p = Analysis.flattenApp ir
+  in case inlineStaticTyHead tbl (fuel - 1) (firstOf p) of
+       Just fn => inlinePeelApp (fuel - 1) fn (secondOf p)
+       Nothing => Nothing
+
+-- | 内联代入的实参要先经过与普通调用点实参相同的表示转换，才能交给被调体的 binder。
+castArgToBinder : NameIndex.NameIndex IrDef -> IrBinder -> Ir -> Ir
+castArgToBinder tbl b a =
+  let
+    fromTy = case inlineStaticTyOf tbl 64 a of
       Just ty => ty
       Nothing => IrTyOpaque
     toTy = case b.irBinderTy of
@@ -751,10 +822,10 @@ castArgToBinder b a =
   in castRep fromTy toTy a
 
 -- | 内联体的结果表示要回到调用点表达式的静态类型。
-castInlineResult : Maybe IrTy -> Ir -> Ir
-castInlineResult callResTy body =
+castInlineResult : NameIndex.NameIndex IrDef -> Maybe IrTy -> Ir -> Ir
+castInlineResult tbl callResTy body =
   let
-    fromTy = case irStaticTyOf body of
+    fromTy = case inlineStaticTyOf tbl 64 body of
       Just ty => ty
       Nothing => IrTyOpaque
     toTy = case callResTy of
@@ -770,28 +841,23 @@ castInlineResult callResTy body =
 --
 -- `let` 用**新的** binder：被调函数的 binder id 在多个内联点复用会让下游
 -- （CSE / native 槽分配）把两个值当成同一个，第二个实参覆盖第一个。
-inlineReps : Int -> List IrBinder -> List Ir -> Ir -> (List (Int, Ir), List (IrBinder, Ir), Int)
-inlineReps next [] _ _ = ([], [], next)
-inlineReps next _ [] _ = ([], [], next)
+inlineReps : NameIndex.NameIndex IrDef -> Int -> List IrBinder -> List Ir -> Ir -> (List (Int, Ir), List (IrBinder, Ir), Int)
+inlineReps tbl next [] _ _ = ([], [], next)
+inlineReps tbl next _ [] _ = ([], [], next)
 -- 未使用的形参：实参的**求值**不能省（CBV）。只有纯实参才能整条丢掉；带调用 /
 -- 分配 / obs 的实参必须留一个 `let` 让它照常求值（gh#857：`let _ = obsMark …`
 -- 曾被这条 β 归约整条删掉）。
-inlineReps next (b :: brest) (a :: arest) inner =
+inlineReps tbl next (b :: brest) (a :: arest) inner =
   let
-    (subs, lets, next2) = inlineReps next brest arest inner
+    (subs, lets, next2) = inlineReps tbl next brest arest inner
     uses = countBinderUses b.irBinderId inner
-    aC = castArgToBinder b a
+    aC = castArgToBinder tbl b a
     freshTy =
       case b.irBinderTy of
         Just ty => Just ty
         Nothing => Just IrTyOpaque
-<<<<<<< HEAD
     fresh = IrBinder next2 (IrBUser "inline") False freshTy
-    bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
-=======
-    fresh = IrBinder next2 (IrBUser ("inline" ++ strFromInt next2)) False freshTy
     bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, aC) :: lets, next2 + 1)
->>>>>>> 07fcedaf6 (fix(native): 保留应用类型注记并转换内联表示边界)
   in if uses == 0 then
     if pureCond a then ((b.irBinderId, aC) :: subs, lets, next2) else bindFresh
   else if trivialArg aC || uses <= 1 || duplicateLambda aC uses then
@@ -1144,11 +1210,11 @@ tryTailInline arities _current name callResTy args st =
              else if hasLam inner then
                Nothing
              else
-               case inlineReps st.tiNext rbs args inner of
+               case inlineReps st.tiTbl st.tiNext rbs args inner of
                  (subs, lets, next2) =>
                    let
                      bodyRaw = wrapInlineLets lets $ inlineBody subs inner
-                     body2 = castInlineResult callResTy bodyRaw
+                     body2 = castInlineResult st.tiTbl callResTy bodyRaw
                      st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True, tiNext = next2 }
                    in Just (body2, st2)
 
