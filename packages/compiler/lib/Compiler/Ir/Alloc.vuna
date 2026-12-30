@@ -1308,9 +1308,13 @@ allocPlaceMaybe ctx =
        Just (IrAllocRegion (IrAllocTargetLocal (scopeIdOf ctx.pcScope)), True)
      else if dest then
        Just (IrAllocRegion IrAllocTargetCaller, True)
-     else case ctx.pcFbOverride of
-       Just reason => Just (IrAllocGcFallback reason, False)
-       Nothing => if inScope then Nothing else Just (IrAllocGcFallback IrGcNoScope, False)
+     else Just (IrAllocGcFallback (fallbackReason ctx), False)
+
+fallbackReason : PlanCtx -> IrAllocFallbackReason
+fallbackReason ctx =
+  case ctx.pcFbOverride of
+    Just reason => reason
+    Nothing => if hasScope ctx.pcScope then IrGcEscapesScope else IrGcNoScope
 
 planRtAppAlloc : Int -> PlanCtx -> IrRtSym -> List Ir -> Ir
 planRtAppAlloc fuel ctx sym args =
@@ -1568,6 +1572,7 @@ irAllocClassText IrAllocClassPromoteCopy = "promote-copy"
 
 export irAllocFallbackReasonText : IrAllocFallbackReason -> String
 irAllocFallbackReasonText IrGcNoScope = "no-scope"
+irAllocFallbackReasonText IrGcEscapesScope = "escapes-scope"
 irAllocFallbackReasonText IrGcUnknownCallee = "unknown-callee"
 irAllocFallbackReasonText IrGcUnsupportedShape = "unsupported-shape"
 irAllocFallbackReasonText IrGcMissingSummary = "missing-summary"
@@ -1604,6 +1609,7 @@ irAllocBoundaryText place =
     IrAllocRegion (IrAllocTargetLocal sid) => "scope:${strFromInt sid}"
     IrAllocRegion IrAllocTargetCaller => "caller"
     IrAllocPromoteCopy sid => "promote:scope:${strFromInt sid}"
+    IrAllocGcFallback IrGcEscapesScope => "escape:${irAllocFallbackReasonText IrGcEscapesScope}"
     IrAllocGcFallback reason => "fallback:${irAllocFallbackReasonText reason}"
 
 allocPointBoundaryText : IrAllocPoint -> String

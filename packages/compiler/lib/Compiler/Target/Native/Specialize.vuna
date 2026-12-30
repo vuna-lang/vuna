@@ -129,6 +129,7 @@ fallbackKey : IrAllocFallbackReason -> String
 fallbackKey reason =
   case reason of
     IrGcNoScope => "n"
+    IrGcEscapesScope => "e"
     IrGcUnknownCallee => "u"
     IrGcUnsupportedShape => "s"
     IrGcMissingSummary => "m"
@@ -801,18 +802,18 @@ specializeDefs dictFams defs = specializeRounds (NameSet.fromFoldable dictFams) 
 --   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。克隆预算跨轮累计，且按
 --   原始定义（剥掉 `$s*` 后缀）计，嵌套克隆不能绕过每个定义的预算。
 specializeRounds : NameSet.NameSet -> Int -> List IrDef -> List IrDef
-specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] [] defs
+specializeRounds dictFams n defs = specializeRoundsGo dictFams n 0 [] [] [] defs
 
-specializeRoundsGo : NameSet.NameSet -> Int -> Int -> List (String, Int) -> List (String, Int) -> List IrDef -> List IrDef
-specializeRoundsGo dictFams n used perDef unitCount defs =
+specializeRoundsGo : NameSet.NameSet -> Int -> Int -> List (String, Int) -> List (String, Int) -> List (String, String) -> List IrDef -> List IrDef
+specializeRoundsGo dictFams n used perDef unitCount clones defs =
   if n <= 0 then
     defs
   else
     let
-      -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞。
-      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef dictFams "" unitCount) defs
+      -- 克隆名由调用点键派生，跨轮复用同一张 key → clone 表，避免重复生成同名克隆。
+      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] clones (length defs) used perDef dictFams "" unitCount) defs
       ds = finishSp done
-    in if length ds == length defs then defs else specializeRoundsGo dictFams (n - 1) done.spCount done.spPerDef done.spUnitCount ds
+    in if length ds == length defs then defs else specializeRoundsGo dictFams (n - 1) done.spCount done.spPerDef done.spUnitCount done.spClones ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String

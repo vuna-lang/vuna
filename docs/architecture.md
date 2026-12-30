@@ -23,7 +23,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链：检查、精�
 `ModuleASM` 按模块依赖闭包 / 消费事实定址，不把入口或整程序类型/摘要混入共享模块产物：
 同一共享模块在不同入口、不同 app 或 elab / build / LSP 下复用同一份产物；入口壳、入口收尾
 合成定义与优化派生克隆只属于最上层 Product / 装配根（独立根单元，不写模块缓存），
-whole-program native pass 以全部模块定义作为入口中立根集合。命令选择规则见
+whole-program native pass 从入口种子可达闭包裁剪（进一步模块化近似见 `TODO.md`）。命令选择规则见
 [tooling.md](tooling.md)，各阶段实现细节见 [compiler.md](compiler.md)。
 
 ## 包与默认包角色

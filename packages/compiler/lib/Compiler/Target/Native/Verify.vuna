@@ -33,10 +33,15 @@ elemReg r (x :: rest) = sameReg r x || elemReg r rest
 -- ---------------------------------------------------------------
 -- | 一个函数的全部结构违反（空 = 通过）。
 export verifyFunc : NativeFunc -> List String
-verifyFunc f =
+verifyFunc f = verifyFuncWith (NameSet.empty) f
+
+-- | 程序级校验时，堆降级互递归组会跨函数跳到同模块的 `vuna_heap_loop_*` 局部标签；
+--   `extraLabels` 收入同模块其它函数的局部标签，组内跳转因此可验证且仍要求标签存在。
+verifyFuncWith : NameSet.NameSet -> NativeFunc -> List String
+verifyFuncWith extraLabels f =
   append
     (verifySlots f)
-    (append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ append (verifyExits f) (verifyObligations f))
+    (append (verifyCalleeSaved f) $ append (verifyLocalLabelsWith extraLabels f) $ append (verifyExits f) (verifyObligations f))
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
@@ -162,14 +167,14 @@ labelOf ((IOp (ILabel l))) = Just (labelString l)
 labelOf _ = Nothing
 
 -- | 局部标签：不得重号，跳转目标必须存在。
-verifyLocalLabels : NativeFunc -> List String
-verifyLocalLabels f =
+verifyLocalLabelsWith : NameSet.NameSet -> NativeFunc -> List String
+verifyLocalLabelsWith extraLabels f =
   let
     labels = mapMaybe labelOf f.nfBody
     labelSet = NameSet.fromFoldable labels
     dups = duplicates labels
     refs = concatMap localRefs f.nfBody
-    missing = filter (\l => not (NameSet.member l labelSet)) refs
+    missing = filter (\l => not (NameSet.member l labelSet) && not (NameSet.member l extraLabels)) refs
   in append
     (map (\l => funcErr f ("局部标签重复定义 `" ++ l ++ "`")) dups)
     (map (\l => funcErr f ("跳转到未定义的局部标签 `" ++ l ++ "`")) missing)
@@ -234,7 +239,38 @@ export verifyProgram : NativeProgram -> List String
 verifyProgram p =
   concatMap
     (\x => x)
-    [uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyCacheShape p, verifyRefs p]
+    [uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), verifyAllFuncs p, verifyCacheShape p, verifyRefs p]
+
+funcModuleName : NativeFunc -> String
+funcModuleName f = join "." f.nfModule
+
+funcLocalLabels : NativeFunc -> NameSet.NameSet
+funcLocalLabels f = NameSet.fromFoldable (mapMaybe labelOf f.nfBody)
+
+putModuleLabels : String -> NameSet.NameSet -> List (String, NameSet.NameSet) -> List (String, NameSet.NameSet)
+putModuleLabels key labels [] = [(key, labels)]
+putModuleLabels key labels ((k, ls) :: rest) =
+  if k == key then (k, NameSet.append ls labels) :: rest else (k, ls) :: putModuleLabels key labels rest
+
+moduleLabelsOf : String -> List (String, NameSet.NameSet) -> NameSet.NameSet
+moduleLabelsOf _ [] = NameSet.empty
+moduleLabelsOf key ((k, ls) :: rest) = if k == key then ls else moduleLabelsOf key rest
+
+moduleLabelsTbl : List NativeFunc -> List (String, NameSet.NameSet)
+moduleLabelsTbl funcs =
+  foldl
+    (\acc, f => putModuleLabels (funcModuleName f) (funcLocalLabels f) acc)
+    ([] : List (String, NameSet.NameSet))
+    funcs
+
+-- | 同模块跨函数局部标签（堆降级组的循环头）对模块内全部函数可见。
+verifyAllFuncs : NativeProgram -> List String
+verifyAllFuncs p =
+  let
+    tbl = moduleLabelsTbl p.npFuncs
+  in concatMap
+       (\f => verifyFuncWith (moduleLabelsOf (funcModuleName f) tbl) f)
+       p.npFuncs
 
 -- | 模块缓存形态：已渲染单元（文本非空，缓存命中或本次提前渲染）与本次发射的函数严格不相交，
 --   key 不重复。
