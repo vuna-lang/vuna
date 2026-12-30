@@ -493,9 +493,8 @@ case_native_builder_migration () =
         ]
     oldAssert : Model.NativeFunc
     oldAssert =
-      Abi.rtFunc
+      Abi.rtRawFunc
         "assert"
-        0
         [
           Model.IOp (Model.ICmp (Model.OpReg Model.Rdi) (Model.OpImm 0)),
           Model.IOp (Model.IJcc Model.CondE (Symbol.escapeLabel Symbol.EscapeTest ".Lrt_assert_fail")),
@@ -1745,7 +1744,7 @@ oldFiberFreeFn =
       (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.fiberOwnedScopeHeadField)) (Model.RegImmReg Model.Rdx))),
       (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lff_owned_call"))),
       (Model.IOp (Model.IBinReg Model.AluXor Model.Rdi (Model.OpReg Model.Rdi))),
-      Model.ICall (Abi.nativeRtSym "owned_scope_leave"),
+      Model.ICall (Abi.nativeRtSym "owned_scope_release_chain"),
       (Model.IOp (Model.IMov (Model.OpReg Model.R9) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 1)))),
       (Model.IOp (Model.ITest Model.R9 Model.R9)),
       (Model.IOp (Model.IJcc Model.CondZ (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Lff_no_owned"))),
@@ -2399,7 +2398,7 @@ oldDHandleInlineFn =
       Model.ICall (Abi.nativeRtSym "cleanups_unwind_to"),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.escapeSlot Symbol.EscapeRuntimeTemplate 6)))),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpMem (Model.PtrRef Model.PRcx NativeLayout.handlerOwnedScopeBaseField)))),
-      Model.ICall (Abi.nativeRtSym "owned_scope_leave"),
+      Model.ICall (Abi.nativeRtSym "owned_scope_release_chain"),
       (Model.IOp (Model.IMov (Model.OpReg Model.R8) (Model.OpRip (Abi.nativeExactDataSym "rt_drop_release_count")))),
       (Model.IOp (Model.IBinReg Model.AluAdd Model.R8 (Model.OpImm 1))),
       (Model.IOp (Model.IMovMem (Model.OpRip (Abi.nativeExactDataSym "rt_drop_release_count")) (Model.RegImmReg Model.R8))),
@@ -2493,6 +2492,8 @@ oldDPerformFn =
       (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpImm 3))),
       (Model.IOp (Model.IMovMem (Model.OpMem (Model.PtrRef Model.PRdx NativeLayout.handlerStatusField)) (Model.RegImmReg Model.Rcx))),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rdx))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rsp) (Model.OpReg Model.Rbp))),
+      (Model.IOp (Model.IPop Model.Rbp)),
       (Model.IOp (Model.IJmpFn (Abi.nativeRtSym "restore_handler_loop"))),
       (Model.IOp (Model.ILabel (Symbol.escapeLabel Symbol.EscapeRuntimeTemplate ".Ldp_ret")))
     ]

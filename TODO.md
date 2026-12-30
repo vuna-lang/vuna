@@ -85,12 +85,6 @@
   下的同一模块 ASM 必须逐字节一致。（允许版本：`v0.1.1-alpha.16`；验收：切换 app 入口 /
   入口模块与库模块检查时共享模块 `ModuleASM` 重算数为 0、产物字节一致，`scripts/gate.sh
   local` 与 `stage0-vuna test packages/compiler` 通过）。
-- `Native.Obligation.runtimeScopeReleaseEscapes` 把运行时模板里的整链释放调用（`fiber_free`
-  的 `owned_scope_leave`、`d_handle_inline` abort 的 `owned_scope_leave`）登记为显式 scope
-  逃逸口，由 `ObligationReport.orScopeEscapes` 单列；这些 helper 释放调用方拥有的链，不在
-  本地打开作用域，因此不参与本地 enter/leave 配对。移除条件：`#1816` 词法 scope 句柄或
-  运行时模板结构化释放工厂接管这些整链释放后删除逃逸口与登记（允许版本：
-  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
 
 ## v0.1.1-alpha.13
 

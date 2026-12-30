@@ -308,7 +308,8 @@ migratedFiberRtFns =
     Builder.RtGcCollect,
     Builder.RtTrapImpossibleAt,
     Builder.RtGcTrapReport,
-    Builder.RtOwnedScopeLeave
+    Builder.RtOwnedScopeLeave,
+    Builder.RtOwnedScopeReleaseChain
   ]
 
 leafFiberRtFns : List Builder.RtFn

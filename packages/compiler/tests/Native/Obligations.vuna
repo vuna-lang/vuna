@@ -341,15 +341,6 @@ allEscapeKindsOk (e :: rest) =
         Model.FnFramed => False
   in ok && allEscapeKindsOk rest
 
-scopeEscapeOk : Obligation.ScopeEscape -> Bool
-scopeEscapeOk e =
-  e.seMarker == Obligation.ScopeOwnedScope
-    && (e.seFunc == Abi.nativeRtLabel "fiber_free" || e.seFunc == Abi.nativeRtLabel "d_handle_inline")
-
-allScopeEscapesOk : List Obligation.ScopeEscape -> Bool
-allScopeEscapesOk [] = True
-allScopeEscapesOk (e :: rest) = scopeEscapeOk e && allScopeEscapesOk rest
-
 -- | @name native-obligations-runtime
 export case_native_obligations_runtime : () ->{TEnv.testenv} Unit
 case_native_obligations_runtime () =
@@ -357,11 +348,8 @@ case_native_obligations_runtime () =
     runtimeReport = Obligation.checkFuncs Runtime.nativeRtFuncs
     runtimeDiags = runtimeReport.orDiags
     runtimeEscapes = runtimeReport.orEscapes
-    scopeEscapes = runtimeReport.orScopeEscapes
     _ = checkCase "runtime-escapes-count" (length runtimeEscapes == countEscapes Runtime.nativeRtFuncs) "every FnLeaf/FnSyscall runtime function is listed as escape"
     _ = checkCase "runtime-escapes-kinds" (allEscapeKindsOk runtimeEscapes) "runtime escapes only use FnLeaf/FnSyscall"
-    _ = checkCase "runtime-scope-escapes-count" (length scopeEscapes == 2) "runtime whole-chain scope releases are listed as explicit scope escapes"
-    _ = checkCase "runtime-scope-escapes-shape" (allScopeEscapesOk scopeEscapes) "only registered runtime scope release calls are escaped"
     _ = checkCase "runtime-no-remaining-gaps" (length runtimeDiags == 0) "runtime templates satisfy every frame and scope obligation"
   in MkUnit
 
