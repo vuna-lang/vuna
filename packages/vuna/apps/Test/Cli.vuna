@@ -276,7 +276,7 @@ worstRc acc [] = acc
 worstRc acc (code :: rest) = worstRc (if code /= 0 then code else acc) rest
 
 -- | 内部：包 / workspace 的统一入口。
-runCombined : Parsed -> Int -> Int -> List Package -> String ->{fs, console, clock, env, EffProcess.process} Int
+runCombined : Parsed -> Int -> Int -> List Package -> String ->{cli} Int
 runCombined parsed jobs timeout pkgs root =
   let
     workerRc = processWorkers parsed jobs
@@ -285,7 +285,7 @@ runCombined parsed jobs timeout pkgs root =
       Nothing => runCombinedHere parsed jobs timeout pkgs root
 
 -- | 内部：单进程执行（选择 / 分片 / 报告都在本进程内）。
-runCombinedHere : Parsed -> Int -> Int -> List Package -> String ->{fs, console, clock, env, EffProcess.process} Int
+runCombinedHere : Parsed -> Int -> Int -> List Package -> String ->{cli} Int
 runCombinedHere parsed jobs timeout pkgs root =
   case testShardOf parsed of
     ErrC e => toolError (diagText e)
@@ -303,7 +303,7 @@ runCombinedHere parsed jobs timeout pkgs root =
               OkC rc => rc
 
 -- | 内部：跑包内测试阶段。
-runPkgTests : Parsed -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package ->{fs, console, clock, env, EffProcess.process} (Check Int)
+runPkgTests : Parsed -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package ->{cli} (Check Int)
 runPkgTests parsed timeout shard names root pkgs =
   let
     pkgTimeout = testTimeoutSecs timeout

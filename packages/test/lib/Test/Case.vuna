@@ -5,7 +5,6 @@
 
 import Base
 import Base.Data.List
-import Base.Effect.Process as EffProcess
 import Test.Env
 
 -- | 旧锚点 wrapper 的隔离级别 ABI 壳（引擎不消费）。
@@ -46,7 +45,7 @@ export data CaseState(..) : Type where
 
 -- | 模块 case 的 body 类型：`case_*` 声明的类型。
 export TestFn : Type
-TestFn = () ->{console, fs, env, clock, EffProcess.process, testenv} Unit
+TestFn = () ->{cli, testenv} Unit
 
 -- | 一个测试用例。
 export record Case where
