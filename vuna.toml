@@ -1,11 +1,12 @@
 # vuna 仓库自身是 workspace 根：只有 [workspace] 与工具配置，没有 [package]。
-# 成员固定为五个包：四个库与一个统一入口应用。
+# 成员固定为六个包：五个库与一个统一入口应用。
 [workspace]
 version = "0.1.1-alpha.17"
 members = [
   "packages/prelude",
   "packages/base",
   "packages/compiler",
+  "packages/fmt",
   "packages/test",
   "packages/vuna",
 ]

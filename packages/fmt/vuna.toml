@@ -1,0 +1,10 @@
+# fmt：vuna 源码格式化器库（纯变换；CLI 在 packages/vuna/apps/Fmt）。
+[package]
+name = "fmt"
+
+[dependencies]
+compiler = "../compiler"
+
+# 跨包可见面：只导出格式化门面；子模块是包内实现。
+[export]
+modules = ["Fmt"]
