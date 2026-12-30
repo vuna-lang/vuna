@@ -313,16 +313,44 @@ planCore ctx fuel env later ir =
       IrLam bs spec body =>
         planLam ctx fuel env later bs spec body
 
+-- | 非 owned binder 的初始化值若只是 owned 变量的透明别名（可带表示 cast，
+--   如 `Borrow` / `BorrowMut` 视图别名），它借用同一 owned block，不转移所有权，
+--   也不在 owned 环境登记该别名。
+ownedAliasId : OwnCtx -> Ir -> Maybe Int
+ownedAliasId ctx scrut =
+  case scrut of
+    IrVar src => if isOwnedBinder ctx src then Just (binderIdOf src) else Nothing
+    IrCast _ _ inner => ownedAliasId ctx inner
+    _ => Nothing
+
+borrowAliasLet : OwnCtx -> List IrBinder -> List IrBinder -> Ir -> Bool
+borrowAliasLet ctx env rbs scrut =
+  case rbs of
+    [b] =>
+      if isOwnedBinder ctx b then
+        False
+      else
+        case ownedAliasId ctx scrut of
+          Just id => envHasId id env
+          Nothing => False
+    _ => False
+
 planLet : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> PlanRes
 planLet ctx fuel env later bs scrut body =
   let
     rbs = filter notErasedBinder bs
-    bodyUsed = envUsedIn env body
-    laterScrut = IntSet.union later (envIdsSet bodyUsed)
-    rs = planExpr ctx (fuel - 1) env laterScrut scrut
+    alias = borrowAliasLet ctx env rbs scrut
+    rs =
+      if alias then
+        PlanRes scrut env False
+      else
+        let
+          bodyUsed = envUsedIn env body
+          laterScrut = IntSet.union later (envIdsSet bodyUsed)
+        in planExpr ctx (fuel - 1) env laterScrut scrut
     added =
       case (rbs, rs.prOwned) of
-        (b :: [], True) => envAdd b rs.prEnv
+        (b :: [], True) => if isOwnedBinder ctx b then envAdd b rs.prEnv else rs.prEnv
         (_, _) => rs.prEnv
     rb = planExpr ctx (fuel - 1) added later body
     body0 =
@@ -353,13 +381,24 @@ subtractEnv : List IrBinder -> List IrBinder -> List IrBinder
 subtractEnv env removeList =
   filter (\b => not (envHasId (binderIdOf b) removeList)) env
 
+-- | case  scrutinee 若就是 owned 句柄本身（例如 `Mut.update` 的 sum 视图），
+--   分支只读取 tag / 字段而不消费句柄；句柄仍供分支体原样返回或原地写入。
+caseScrutBorrowsOwned : OwnCtx -> List IrBinder -> Ir -> Bool
+caseScrutBorrowsOwned ctx env scrut =
+  case scrut of
+    IrVar b => isOwnedBinder ctx b && envHasId (binderIdOf b) env
+    _ => False
+
 planCase : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> PlanRes
 planCase ctx fuel env later scrutTy resTy scrut alts =
   let
     altBodies = map irAltBodyOf alts
     altUsed = envUsedInList env altBodies
     laterScrut = IntSet.union later (envIdsSet altUsed)
-    rs = planExpr ctx (fuel - 1) env laterScrut scrut
+    borrowScrut = caseScrutBorrowsOwned ctx env scrut
+    rs =
+      if borrowScrut then PlanRes scrut env False
+      else planExpr ctx (fuel - 1) env laterScrut scrut
     planned = planAltsWithFlags ctx (fuel - 1) rs.prEnv later alts
     altsOut = map firstOf planned
     anyOwned = anyFlag (map secondOf planned)
@@ -787,9 +826,17 @@ checkCase ctx fuel avail scrutTy resTy scrut alts =
   if fuel <= 0 then
     icInternal "owned plan validation fuel exhausted"
   else
-    Compiler.Common.Check.bind (checkImmediateCaseScrut ctx (fuel - 1) avail scrut) (
-      \a => checkAlts ctx (fuel - 1) a alts
-    )
+    let
+      borrowScrut =
+        case scrut of
+          IrVar b => isOwnedBinder ctx b && IntSet.member (binderIdOf b) avail
+          _ => False
+    in if borrowScrut then
+         checkAlts ctx (fuel - 1) avail alts
+       else
+         Compiler.Common.Check.bind (checkImmediateCaseScrut ctx (fuel - 1) avail scrut) (
+           \a => checkAlts ctx (fuel - 1) a alts
+         )
 
 checkNatCase : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Check (IntSet.IntSet, Bool)
 checkNatCase ctx fuel avail scrut fresh zero succ catch =
@@ -847,24 +894,35 @@ checkLetWith allowCtorOwned ctx fuel avail bs scrut body =
        else
          case rbs of
            b :: [] =>
-             Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
-               \ss =>
-                 if secondOf ss then
-                   let entry = IntSet.insert (binderIdOf b) (firstOf ss)
-                   in Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) entry body) (
-                        \sb =>
-                          if IntSet.member (binderIdOf b) (firstOf sb) then
-                            icInternal "owned let binder ${binderText b} is still live at scope exit"
-                          else
-                            OkC (firstOf sb, secondOf sb)
-                      )
-                 else if isOwnedBinder ctx b then
-                   icInternal "owned let binder is not initialized from an owned value"
-                 else
-                   Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) (firstOf ss) body) (
-                     \sb => OkC (firstOf sb, secondOf sb)
-                   )
-             )
+             let
+               alias =
+                 not (isOwnedBinder ctx b) &&
+                   case ownedAliasId ctx scrut of
+                     Just id => IntSet.member id avail
+                     Nothing => False
+             in if alias then
+                  Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) avail body) (
+                    \sb => OkC (firstOf sb, secondOf sb)
+                  )
+                else
+                  Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+                    \ss =>
+                      if secondOf ss then
+                        let entry = IntSet.insert (binderIdOf b) (firstOf ss)
+                        in Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) entry body) (
+                             \sb =>
+                               if IntSet.member (binderIdOf b) (firstOf sb) then
+                                 icInternal "owned let binder ${binderText b} is still live at scope exit"
+                               else
+                                 OkC (firstOf sb, secondOf sb)
+                           )
+                      else if isOwnedBinder ctx b then
+                        icInternal "owned let binder is not initialized from an owned value"
+                      else
+                        Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) (firstOf ss) body) (
+                          \sb => OkC (firstOf sb, secondOf sb)
+                        )
+                  )
            _ => icInternal "let binds more than one binder carrying owned value"
 
 checkLet : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
