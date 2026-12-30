@@ -6128,6 +6128,138 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 -- ---------------------------------------------------------------
 -- 模块产码缓存
 -- ---------------------------------------------------------------
+-- | 类型声明 / IR 节点里出现的运行时族名（仅用于把模块 codegen key 收窄到实际消费的类型，
+-- 不再让无关模块的类型声明失效共享模块 ASM）。
+irTyRefs : IrTy -> List String
+irTyRefs (IrTyVar _) = []
+irTyRefs IrTyInt = []
+irTyRefs IrTyStr = []
+irTyRefs IrTyBool = []
+irTyRefs IrTyFloat = []
+irTyRefs IrTyOpaque = []
+irTyRefs IrTyBoxed = []
+irTyRefs (IrTyArray a) = irTyRefs a
+irTyRefs (IrTyRef a) = irTyRefs a
+irTyRefs (IrTyMut a) = irTyRefs a
+irTyRefs (IrTyBorrowView a) = irTyRefs a
+irTyRefs (IrTyData f args) = f :: concatMap irTyRefs args
+irTyRefs (IrTyArrow _ d c) = append (irTyRefs d) (irTyRefs c)
+
+irTyRefsM : Maybe IrTy -> List String
+irTyRefsM Nothing = []
+irTyRefsM (Just t) = irTyRefs t
+
+irBinderRefs : IrBinder -> List String
+irBinderRefs b = irTyRefsM b.irBinderTy
+
+irAltRefs : IrAlt -> List String
+irAltRefs alt = concatMap irBinderRefs alt.irAltBinders
+
+irNodeRefs : Int -> Ir -> List String
+irNodeRefs fuel ir =
+  if fuel <= 0 then
+    []
+  else
+   let
+    own =
+      case ir of
+        IrVar b => irBinderRefs b
+        IrGlobal _ => []
+        IrCtor@{ family, tys, .. } =>
+          case tys of
+            Nothing => [family]
+            Just ts => family :: concatMap irTyRefs ts
+        IrAllocPlaced _ _ => []
+        IrProj@{ family, resTy, .. } => family :: irTyRefsM resTy
+        IrRecUpd@{ family, resTy, .. } => family :: irTyRefsM resTy
+        IrRt _ => []
+        IrRtApp _ _ => []
+        IrCast from to _ => append (irTyRefsM from) (irTyRefsM to)
+        IrInt _ => []
+        IrStr _ => []
+        IrBool _ => []
+        IrFloatLit _ => []
+        IrLet bs _ _ => concatMap irBinderRefs bs
+        IrLam bs spec _ => append (concatMap irBinderRefs bs) (irTyRefsM spec.irLamResultTy)
+        IrApp appTy _ _ =>
+          case appTy of
+            Nothing => []
+            Just (a, b) => append (irTyRefs a) (irTyRefs b)
+        IrIf _ _ _ => []
+        IrCase@{ scrutTy, resTy, alts, .. } =>
+          append (irTyRefsM scrutTy) (append (irTyRefsM resTy) (concatMap irAltRefs alts))
+        IrNatCase@{ zero, succ, catch, .. } =>
+          concatMap irAltRefs (appendMaybeAlts zero succ catch)
+        IrConcatMany _ => []
+   in append own (concatMap (irNodeRefs (fuel - 1)) (irChildren ir))
+
+appendMaybeAlts : Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> List IrAlt
+appendMaybeAlts a b c =
+  append (maybeAltList a) (append (maybeAltList b) (maybeAltList c))
+
+maybeAltList : Maybe IrAlt -> List IrAlt
+maybeAltList Nothing = []
+maybeAltList (Just a) = [a]
+
+defTypeRefs : IrDef -> List String
+defTypeRefs d =
+  let
+    body = irDefBodyParts d
+  in append
+      (irTyRefsM (irDefTy d))
+      (append
+        (concatMap irBinderRefs body.defParams)
+        (append (irTyRefsM body.defResultTy) (irNodeRefs (64 + 8 * irSize body.defExpr) body.defExpr)))
+
+declTypeRefs : IrTyDecl -> List String
+declTypeRefs (IrVariantDecl _ _ ctors) =
+  concatMap (\p => concatMap irTyRefs (secondOf p)) ctors
+declTypeRefs (IrRecordDecl@{ tys, .. }) = concatMap irTyRefs tys
+declTypeRefs (IrUnboxedDecl _ _ ty) = irTyRefs ty
+
+declRefCount : List IrTyDecl -> Int
+declRefCount decls = foldl (\acc, d => acc + length (declTypeRefs d)) 0 decls
+
+collectTypeClosure : Int -> Layout.IrDeclIndex -> NameSet.NameSet -> List String -> NameSet.NameSet
+collectTypeClosure fuel declIdx seen names =
+  if fuel <= 0 then
+    seen
+  else
+    case names of
+      [] => seen
+      n :: rest =>
+        if NameSet.member n seen then
+          collectTypeClosure (fuel - 1) declIdx seen rest
+        else
+          case Layout.irDeclOfIndex n declIdx of
+            Nothing => collectTypeClosure (fuel - 1) declIdx (NameSet.insert n seen) rest
+            Just d => collectTypeClosure (fuel - 1) declIdx (NameSet.insert n seen) (append (declTypeRefs d) rest)
+
+moduleTypeDigestOf : UnitGenCtx -> List String -> String
+moduleTypeDigestOf ctx refs =
+  let
+    initialSeen = NameSet.fromFoldable refs
+    seen = collectTypeClosure (1 + length refs + declRefCount ctx.ugFams) ctx.ugFamIdx initialSeen refs
+    names = List.sortBy (\a, b => a <= b) (NameSet.toList seen)
+    decls = mapMaybeDecl ctx.ugFamIdx names
+  in digestHex (digestOfString (encodeUnit (IrUnit decls [] False [] Nothing)))
+
+mapMaybeDecl : Layout.IrDeclIndex -> List String -> List IrTyDecl
+mapMaybeDecl _ [] = []
+mapMaybeDecl idx (n :: rest) =
+  case Layout.irDeclOfIndex n idx of
+    Nothing => mapMaybeDecl idx rest
+    Just d => d :: mapMaybeDecl idx rest
+
+closureSummaryDigest : UnitGenCtx -> List String -> String
+closureSummaryDigest ctx names =
+  let
+    pairs = foldl (\acc, n =>
+      case NameIndex.lookup n ctx.ugSummaryTbl of
+        Nothing => acc
+        Just s => (n, s) :: (acc : List (String, IrAllocFunctionSummary))) ([] : List (String, IrAllocFunctionSummary)) names
+  in summaryDigestOf (reverse pairs)
+
 -- | 一个模块的 codegen 输入键：salt（编译器身份 / 优化级）+ 模块自身定义 + 可达定义闭包
 -- + 形参事实 + 类型声明 + 影响 codegen 的全局旗标。
 --
@@ -6139,7 +6271,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams destSet l
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 20"
+    keyVersion = "native-unit-codegen 21"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugReachTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -6148,19 +6280,33 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
     factsText = join "" (concatMap (\pf => map factText pf) ownFacts)
     flags = append allocFlags recFlags
     flagText = join "" (map (\x => x ++ ",") flags)
+    typeRefs = concatMap (\n =>
+      case NameIndex.lookup n ctx.ugDefTbl of
+        Nothing => []
+        Just d => defTypeRefs d) closureNames
+    famDigest = moduleTypeDigestOf ctx typeRefs
+    summaryDigest = closureSummaryDigest ctx closureNames
   in
     let
-      parts = ([keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText, "|", ctx.ugSummaryDigest] : List String)
+      parts = ([keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", famDigest, "|", factsText, "|", flagText, "|", summaryDigest] : List String)
     in digestHex (digestOfString (join "" parts))
+
+-- | 定义位置对 codegen 可见的字段只有 (文件, 起始行, 起始列)：源码 span 的结束位置 /
+-- 字节偏移在接口恢复后不可得，且不参与 `.s` 输出；键里统一归一化，保证冷/暖与跨入口
+-- 同一模块的产码键一致。
+normalizeDefKeySpan : IrDef -> IrDef
+normalizeDefKeySpan d =
+  case irDefSpan d of
+    Nothing => d
+    Just sp =>
+      case d of
+        IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span } =>
+          IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span = Just (Span (spanFile sp) (spanStartLine sp) (spanStartCol sp) (spanStartLine sp) (spanStartCol sp) 0 0) }
 
 -- | 一个定义的摘要（键里只留定长摘要，不拼整段编码文本）。
 defDigestOf : IrDef -> String
 defDigestOf d =
-  digestHex $ digestOfString $ encodeUnit $ IrUnit [] [IrGroup False [d]] False [] Nothing
-
--- | 类型声明表的摘要：整程序一次，逐单元复用。
-famsDigestOf : List IrTyDecl -> String
-famsDigestOf fams = digestHex $ digestOfString $ encodeUnit $ IrUnit fams [] False [] Nothing
+  digestHex $ digestOfString $ encodeUnit $ IrUnit [] [IrGroup False [normalizeDefKeySpan d]] False [] Nothing
 
 summaryFuncName : IrAllocFunctionSummary -> String
 summaryFuncName s = s.iafsName
@@ -6245,16 +6391,16 @@ record UnitGenCtx where
   ugFamEnv : FamEnv
   -- | 调试构建：发射 `ILoc` 位置标记。
   ugDebug : Bool
-  -- | 类型声明表的摘要（整程序一次）。
-  ugFamDigest : String
+  -- | 类型声明索引（整程序建一次；逐模块按实际消费类型算摘要）。
+  ugFamIdx : Layout.IrDeclIndex
   -- | 定义名 → 摘要（整程序一次）。
   ugDefDigest : NameIndex.NameIndex String
   -- | 可达闭包展开的预算上界（种子数 + 依赖边数）。
   ugDepBudget : Int
   -- | 含目的地分配的定义集合（整程序一次计算）。
   ugDestSet : NameSet.NameSet
-  -- | 跨包分配摘要的规范摘要（进入模块产码缓存键）。
-  ugSummaryDigest : String
+  -- | 跨包分配摘要表（逐模块按可达闭包过滤后进入产码缓存键）。
+  ugSummaryTbl : NameIndex.NameIndex IrAllocFunctionSummary
 
 -- | 按模块取缓存或生成：命中直接复用 `.s` 文本 / 闭包 / runtime 片段；miss 调
 -- `genDefs`，可提前渲染的模块立即转成 `.s` 文本并释放函数指令树，同时返回写回记录。
@@ -7946,7 +8092,7 @@ record NativePrepared where
   npreShow : EntryShow
   npreTyDecls : List IrTyDecl
   npreListFam : Maybe IrListFam
-  npreSummaryDigest : String
+  npreSummaries : List (String, IrAllocFunctionSummary)
 
 data NativePrepareResult : Type where
   NativePreparedReady : NativePrepared -> NativePrepareResult
@@ -8087,7 +8233,22 @@ prepareNativeProgram ln fullChecks printResult dump summaries required program =
                                        show
                                        unit0.irUnitTyDecls
                                        (irProgSharedOf program).irSharedListFam
-                                       (summaryDigestOf summaries))
+                                       summaries)
+
+summaryFunctionsOf : IrAllocModuleSummary -> List IrAllocFunctionSummary
+summaryFunctionsOf (IrAllocModuleSummary _ fs) = fs
+
+-- | 模块 key 的规范摘要表：本地可由最终 IR 重算的摘要优先，避免全量/增量路径因
+-- 外部摘要表携带与否得到不同 key；外部摘要只补本地 IR 不存在的函数。
+moduleSummaryTblOf : List IrTyDecl -> List IrDef -> List (String, IrAllocFunctionSummary) -> NameIndex.NameIndex IrAllocFunctionSummary
+moduleSummaryTblOf tyDecls finalDefs summaries =
+  let
+    stored = map (\p => (summaryFuncName (secondOf p), secondOf p)) summaries
+    localFns = summaryFunctionsOf (Alloc.allocModuleSummary tyDecls finalDefs)
+    local = map (\s => (summaryFuncName s, s)) localFns
+    storedTbl = NameIndex.fromFoldableLast stored
+    localTbl = NameIndex.fromFoldableLast local
+  in NameIndex.foldl (\acc, n, s => NameIndex.insert n s acc) storedTbl localTbl
 
 -- | 代码生成阶段：只持有最终 IR 与摘要，不再引用准备阶段的旧快照。
 finishNativeProgram : LangNames -> String -> List (String, NativeUnitCache) -> NativePrepared -> Bool -> NativeBuildResult
@@ -8105,15 +8266,16 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     listFam = p.npreListFam
     recNamesAll = p.npreRecNames
     pfacts = p.nprePfacts
-    summaryDigest = p.npreSummaryDigest
+    summaries = p.npreSummaries
     auditLines = order.nosAuditLines
   in NativeBuildOutcome (
       let
         defDigestTbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, defDigestOf d)) finalDefs)
-        famDigest = famsDigestOf tyDecls
+        famIdx = Layout.irDeclIndexOf tyDecls
         depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
         famEnv = famEnvOf (vecTypeName ln) tyDecls
-        unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls famEnv debug famDigest defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryDigest
+        summaryTbl = moduleSummaryTblOf tyDecls finalDefs summaries
+        unitCtx = UnitGenCtx cacheSalt cachedUnits (NameSet.insert (if mainUnit == "" then "Main" else mainUnit) NameSet.empty) (defTblOf finalDefs) (Analysis.defIndexOf finalDefs) (defIdxOf finalDefs) (NameSet.fromFoldable recNamesAll) finalDefs pools fpools (NameSet.fromFoldable allocs) tyDecls famEnv debug famIdx defDigestTbl depBudget (Alloc.destinationDefNameSet finalDefs) summaryTbl
       in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
         NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
         NOk q =>
