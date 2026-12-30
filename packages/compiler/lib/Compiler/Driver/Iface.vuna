@@ -762,6 +762,13 @@ cleanElabUnitOf (m :: rest) name = if euNameOf m == name then Just m else cleanE
 -- ---------------------------------------------------------------
 -- 函数级 region / 分配摘要：从同一 lowering 产物派生并按模块切分
 -- ---------------------------------------------------------------
+summaryEntrySyntheticNames : List (String, ArtifactOwner) -> List String
+summaryEntrySyntheticNames [] = []
+summaryEntrySyntheticNames ((n, o) :: rest) =
+  case o of
+    OwnerEntrySynthetic _ => n :: summaryEntrySyntheticNames rest
+    _ => summaryEntrySyntheticNames rest
+
 summaryLowerOwnersOf : SplitMeta -> DtProgram -> LowerOwners
 summaryLowerOwnersOf meta prog =
   LowerOwners
@@ -769,6 +776,7 @@ summaryLowerOwnersOf meta prog =
     meta.smDataOwners
     meta.smEntryOwner
     (map (\c => dictTypeName (dtClassName c)) prog.dtProgClasses)
+    (summaryEntrySyntheticNames prog.dtProgArtifactOwners)
 
 summaryArtifactOwnerPairs : List (String, ArtifactOwner) -> List (String, String)
 summaryArtifactOwnerPairs [] = []
@@ -801,10 +809,11 @@ allocSummaryMapOfProgram prog meta moduleNames =
           unit = irprog.irProgUnit
           decls = unit.irUnitTyDecls
           defs = concatMap irGroupDefs unit.irUnitGroups
+          entryNames = NameSet.fromFoldable (summaryEntrySyntheticNames prog.dtProgArtifactOwners)
         in OkC
           (map
             (\modName =>
-              let modDefs = filter (\d => irDefUnit d == modName) defs in
+              let modDefs = filter (\d => irDefUnit d == modName && not (NameSet.member (irDefName d) entryNames)) defs in
               (modName, Alloc.allocModuleSummary decls modDefs))
             moduleNames)))
 

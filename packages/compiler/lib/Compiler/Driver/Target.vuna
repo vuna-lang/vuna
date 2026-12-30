@@ -129,6 +129,7 @@ lowerOwnersOf meta prog =
     meta.smDataOwners
     meta.smEntryOwner
     (map (\c => dictTypeName (dtClassName c)) prog.dtProgClasses)
+    (entrySyntheticNamesOf prog.dtProgArtifactOwners)
 
 artifactOwnerPairs : List (String, ArtifactOwner) -> List (String, String)
 artifactOwnerPairs [] = []
@@ -137,6 +138,13 @@ artifactOwnerPairs ((n, o) :: rest) =
     OwnerModule m => (n, m) :: artifactOwnerPairs rest
     OwnerEntrySynthetic m => (n, m) :: artifactOwnerPairs rest
     OwnerCompilerBuiltin => artifactOwnerPairs rest
+
+entrySyntheticNamesOf : List (String, ArtifactOwner) -> List String
+entrySyntheticNamesOf [] = []
+entrySyntheticNamesOf ((n, o) :: rest) =
+  case o of
+    OwnerEntrySynthetic _ => n :: entrySyntheticNamesOf rest
+    _ => entrySyntheticNamesOf rest
 
 -- | 规范化 lowering 输入顺序：全量源码路径与增量接口装配的 `DtProgram` 拼接顺序
 -- 不同（干净模块来自缓存、脏模块来自本次精化）；按声明名排序后两条路径得到同一份
@@ -169,16 +177,9 @@ lowerProgramForCodegenEff ln ctx entryMain datas defs globals owners =
         else
           lowerModulesProgramCachedEff ctx envFull owners
 
-defsContainName : String -> List DtDef -> Bool
-defsContainName _ [] = False
-defsContainName n (d :: rest) = dtDefName d == n || defsContainName n rest
-
-entryInputFor : String -> List DtDef -> String
-entryInputFor entryMain defs =
-  if entryMain /= "" && defsContainName entryMain defs then entryMain else ""
-
 -- | 带 ModuleIR 缓存的模块级 lowering：模块命中直接复用规范化 `IrUnit`（按当前
--- `DtDef` 贴回 span），miss 才调 `lowerModuleUnitOf` 并写 artifact。
+-- `DtDef` 贴回 span），miss 才调 `lowerModuleUnitOf` 并写 artifact。模块 lowering 用
+-- 入口清空的 env，入口收尾合成定义走独立根单元，保证 ModuleIR 入口中立。
 lowerModulesProgramCachedEff : PackageContext -> LwEnv -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
 lowerModulesProgramCachedEff ctx env owners =
   let
@@ -197,17 +198,20 @@ lowerModulesProgramCachedEff ctx env owners =
                   (units, hits, misses) =>
                     let
                       _ = log! "info" "module-ir hits=${strFromInt hits} miss=${strFromInt misses} total=${strFromInt (length buckets)}"
-                    in case lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs of
+                    in case lowerEntrySyntheticUnitOf env owners (entrySyntheticDefsOf owners env.lwDefs) of
                         ErrC e => ErrC e
-                        OkC entry =>
-                          assembleProgramOf
-                            (lwLangOf env)
-                            (lwEnvShared env)
-                            (map dtDefName env.lwDefs)
-                            (map dtDataName env.lwDatas)
-                            owners.loEntryUnit
-                            units
-                            entry
+                        OkC entryUnits =>
+                          case lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs of
+                            ErrC e => ErrC e
+                            OkC entry =>
+                              assembleProgramOf
+                                (lwLangOf env)
+                                (lwEnvShared env)
+                                (map dtDefName env.lwDefs)
+                                (map dtDataName env.lwDatas)
+                                owners.loEntryUnit
+                                (append units entryUnits)
+                                entry
 
 lowerBucketsWithModuleIrEff :
   PackageContext ->
@@ -222,20 +226,21 @@ lowerBucketsWithModuleIrEff :
   {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
 lowerBucketsWithModuleIrEff _ _ _ _ _ [] acc hits misses = OkC (reverse acc, hits, misses)
 lowerBucketsWithModuleIrEff ctx env owners mods graph buckets acc hits misses =
-  case buckets of
+  let envNeutral = lwEnvWithEntryMain "" env
+  in case buckets of
     [] => OkC (reverse acc, hits, misses)
     bucket :: rest =>
       case bucket of
         (name, datas, defs) =>
           case lookupModuleGraph name graph of
             Nothing =>
-              case lowerModuleUnitOf env bucket of
+              case lowerModuleUnitOf envNeutral bucket of
                 ErrC e => ErrC e
                 OkC lowered =>
                   lowerBucketsWithModuleIrEff ctx env owners mods graph rest (secondOf lowered :: acc) hits (misses + 1)
             Just m =>
               let
-                addr = moduleIrAddressOf graph mods m (entryInputFor env.lwEntryMain defs)
+                addr = moduleIrAddressOf graph mods m
               in case readModuleIrEff ctx m addr of
                   Just cachedUnit =>
                     let restored = restoreUnitSpans defs cachedUnit
@@ -262,7 +267,7 @@ lowerBucketMissEff :
   Int ->
   {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
 lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses =
-  case lowerModuleUnitOf env bucket of
+  case lowerModuleUnitOf (lwEnvWithEntryMain "" env) bucket of
     ErrC e => ErrC e
     OkC lowered =>
       let
