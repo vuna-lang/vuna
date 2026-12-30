@@ -748,9 +748,15 @@ checkCase ctx fuel avail scrutTy resTy scrut alts =
   if fuel <= 0 then
     icInternal "owned plan validation fuel exhausted"
   else
-    Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
-      \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
-    )
+    case scrut of
+      IrCtor@{ args, .. } =>
+        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+          \a => checkAlts ctx (fuel - 1) a alts
+        )
+      _ =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+          \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
+        )
 
 checkNatCase : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Check (IntSet.IntSet, Bool)
 checkNatCase ctx fuel avail scrut fresh zero succ catch =
@@ -972,6 +978,24 @@ checkApp ctx fuel avail ir =
                )
              _ => icInternal "expected application node in owned plan validation"
 
+-- | 构造器实参里不得携带 owned Mut 句柄；唯一例外是 `IrCase` 的直接 scrutinee，
+--   那表示立即模式解构并把 owner 转移到分支 binder（`checkCase` 直接校验实参表）。
+checkCtorArgs : OwnCtx -> Int -> IntSet.IntSet -> List Ir -> Check IntSet.IntSet
+checkCtorArgs ctx fuel avail args =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case args of
+      [] => OkC avail
+      arg :: rest =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail arg) (
+          \s =>
+            if secondOf s then
+              icInternal "constructor carries owned Mut handle without immediate destructuring"
+            else
+              checkCtorArgs ctx (fuel - 1) (firstOf s) rest
+        )
+
 checkExpr : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check (IntSet.IntSet, Bool)
 checkExpr ctx fuel avail ir =
   if fuel <= 0 then
@@ -1012,7 +1036,7 @@ checkExpr ctx fuel avail ir =
           )
         )
       IrCtor@{ args, .. } =>
-        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
+        Compiler.Common.Check.bind (checkCtorArgs ctx (fuel - 1) avail args) (
           \a => OkC (a, False)
         )
       IrConcatMany parts =>

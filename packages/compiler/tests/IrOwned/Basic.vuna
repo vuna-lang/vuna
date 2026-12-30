@@ -97,4 +97,13 @@ case_owned_drop_plan () =
       _ = checkCase "missing-drop-rejected" rawRejected "validator rejects an owned binder without release fact"
       _ = checkCase "duplicate-drop-rejected" doubleRejected "validator rejects duplicate release facts"
       _ = checkCase "use-after-drop-rejected" afterRejected "validator rejects use of a released owned binder"
+
+      mCtor = ownedBinder 7 "m"
+      ctorBody = IrCtor@{ family = "Box", ctor = "Box", tys = Nothing, args = [IrVar mCtor] }
+      ctorDef = mkDef "ctor" [mCtor] ctorBody
+      ctorPlanned = planOne ctorDef
+      ctorRejected = not (isOk (Owned.validateOwnedPlan decls [ctorPlanned]))
+    in
+    let
+      _ = checkCase "constructor-owned-rejected" ctorRejected "validator rejects owned Mut handle packed into a constructor without immediate destructuring"
     in MkUnit

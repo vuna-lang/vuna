@@ -66,8 +66,8 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   临时 owner block 由 `mut_discard` / `mut_field_store_free` / `dyn_elem_store_free` 当即释放，
   不进入最后使用计划。
 - 校验器保证每个被跟踪的 owned 句柄在各路径上恰有一次消费 / 释放 / 返回，释放事实目标与
-  位置合法，拒绝缺释放、重复释放与释放后使用；捕获 owned 句柄的 lambda 直接拒绝。经普通
-  record / data 聚合构造器跨函数传出 owned 句柄的形状尚未规划，登记在 [TODO.md](../TODO.md)。
+  位置合法，拒绝缺释放、重复释放与释放后使用；捕获 owned 句柄的 lambda 直接拒绝；经普通
+  record / data 聚合构造器携带 owned 句柄且未立即模式解构的 IR 形状也由校验器显式拒绝。
 
 ## 非 GC 边界
 
