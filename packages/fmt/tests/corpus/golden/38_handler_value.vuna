@@ -1,0 +1,21 @@
+-- `handler` 一等值与 `handle` 块：多子句、return 与 ctl 子句。
+mock : Int -> Int
+mock =
+  handler
+    return x -> x
+    fun print s -> 1
+    fun eprint s -> 2
+
+recover : Int -> Int
+recover =
+  handler
+    return x -> x
+    ctl abort msg k -> 0
+
+f : Int
+f =
+  handle (pure 1) {
+    return x -> x
+    fun print s -> 3
+    ctl abort msg k -> 0
+  }

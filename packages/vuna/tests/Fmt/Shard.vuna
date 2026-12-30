@@ -1,0 +1,150 @@
+-- | fmt 分片与 CLI 输出回归。
+import Base
+import Base.Data.List
+import Test.Case as TCase
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Apps.Fmt.Cli
+
+check : TExpect.Expectation ->{TEnv.testenv} Unit
+check e = TEnv.check e
+
+-- | @name fmt/shard-partition
+export case_fmt_shard_partition : TCase.TestFn
+case_fmt_shard_partition () =
+  let
+    _ = check (TExpect.expectTrue "partition-shards" partitionOk "")
+  in MkUnit
+
+-- | @name fmt/shard-argv-budget
+export case_fmt_shard_argv_budget : TCase.TestFn
+case_fmt_shard_argv_budget () =
+  let
+    pathBytes = argvPathBytes [(1000000, "a.vuna"), (1, "bb.vuna")]
+    fixed = fixedShardArgvBytes False "vuna"
+    checked = fixedShardArgvBytes True "vuna"
+    _ = check (TExpect.expectEq "path-bytes" "15" (strFromInt pathBytes))
+    _ = check (TExpect.expectEq "fixed-argv" "26" (strFromInt fixed))
+    _ = check (TExpect.expectEq "fixed-argv-check" "34" (strFromInt checked))
+  in MkUnit
+
+-- | 内部：分片切分的不变式。
+partitionOk : Bool
+partitionOk =
+  let
+    flat = sizedUniform 624 100
+    blocks = partitionShards 12 flat
+    lengths = map (\block => natToInt (length block)) blocks
+    few = partitionShards 8 (sizedUniform 5 100)
+    one = partitionShards 1 (sizedUniform 10 100)
+    none = partitionShards 12 []
+    conditions =
+      ([
+        length blocks == 12,
+        concatPaths blocks == map pathOf flat,
+        noEmpty blocks,
+        foldl maxOf 0 lengths - foldl minOf 1000 lengths <= 1,
+        length few == 5,
+        concatPaths few == map pathOf (sizedUniform 5 100),
+        noEmpty few,
+        length one == 1,
+        concatPaths one == map pathOf (sizedUniform 10 100),
+        length none == 0
+      ] : List Bool)
+  in allTrue conditions
+
+allTrue : List Bool -> Bool
+allTrue [] = True
+allTrue (c :: rest) = c && allTrue rest
+
+maxOf : Int -> Int -> Int
+maxOf a b = if a > b then a else b
+
+minOf : Int -> Int -> Int
+minOf a b = if a < b then a else b
+
+sizedUniform : Int -> Int -> List (Int, String)
+sizedUniform n bytes = map (\i => (bytes, "f${strFromInt i}.vuna")) (range 0 n)
+
+pathOf : (Int, String) -> String
+pathOf item = secondOf item
+
+concatPaths : List (List String) -> List String
+concatPaths [] = []
+concatPaths (block :: rest) = append block (concatPaths rest)
+
+noEmpty : List (List String) -> Bool
+noEmpty blocks = length (filter (\block => length block == 0) blocks) == 0
+
+-- | @name fmt/shard-output-equivalent
+export case_fmt_shard_output : TCase.TestFn
+case_fmt_shard_output () =
+  let
+    env = TEnv.askEnv ()
+    root = "${env.envTmp}/fmt-shard"
+    _ = TEnv.hostRemoveTree root
+    _ = TEnv.hostEnsureDir root
+    dir = "${root}/tree"
+    _ = TEnv.hostEnsureDir dir
+    _ = writeTree dir
+    vuna = fromMaybe "vuna" (TEnv.hostGetEnv "VUNA")
+    seqCheck = runProc ["env", "VUNA_FMT_SHARDS=0", vuna, "fmt", "--check", dir] root "${root}/seq-check-out"
+    parCheck = runProc ["env", "-u", "VUNA_FMT_SHARDS", vuna, "fmt", "--check", dir] root "${root}/par-check-out"
+    _ = check (TExpect.expectExit "seq-check-exit" 1 seqCheck.procExit)
+    _ = check (TExpect.expectExit "par-check-exit" 1 parCheck.procExit)
+    _ = check (TExpect.expectEq "check-stdout" seqCheck.procStdout parCheck.procStdout)
+    _ = writeTree dir
+    seqWrite = runProc ["env", "VUNA_FMT_SHARDS=0", vuna, "fmt", dir] root "${root}/seq-write-out"
+    afterSeq = snapshotTree dir
+    _ = writeTree dir
+    parWrite = runProc ["env", "-u", "VUNA_FMT_SHARDS", vuna, "fmt", dir] root "${root}/par-write-out"
+    afterPar = snapshotTree dir
+    _ = check (TExpect.expectExit "seq-write-exit" 1 seqWrite.procExit)
+    _ = check (TExpect.expectExit "par-write-exit" 1 parWrite.procExit)
+    _ = check (TExpect.expectEq "write-stdout" seqWrite.procStdout parWrite.procStdout)
+    _ = check (TExpect.expectEq "write-tree" afterSeq afterPar)
+  in MkUnit
+
+runProc : List String -> String -> String ->{TEnv.testenv} TEnv.ProcResult
+runProc argv cwd outDir =
+  let
+    _ = TEnv.hostEnsureDir outDir
+  in TEnv.hostRun (TEnv.ProcRequest argv cwd 0 False outDir Nothing)
+
+-- | 内部：造 70 个文件——60 已规范、8 会改动、2 解析错误（≥ fmtShardMinFiles）。
+writeTree : String -> {TEnv.testenv} Unit
+writeTree dir = writeSamples dir 0 70
+
+writeSamples : String -> Int -> Int ->{TEnv.testenv} Unit
+writeSamples dir i n =
+  if n <= 0 then
+    MkUnit
+  else
+    let
+      _ = TEnv.hostWriteFile "${dir}/S${strFromInt i}.vuna" (sampleSource i)
+    in writeSamples dir (i + 1) (n - 1)
+
+sampleSource : Int -> String
+sampleSource i =
+  if i >= 68 then
+    "main = (((\n"
+  else if i >= 60 then
+    "main:Int\nmain   =   ${strFromInt i}\n"
+  else
+    "main : Int\nmain = ${strFromInt i}\n"
+
+-- | 内部：整棵树的内容快照（按文件名顺序拼接）。
+snapshotTree : String -> {TEnv.testenv} String
+snapshotTree dir =
+  let
+    names = map (\i => "S${strFromInt i}.vuna") (range 0 70)
+    snapshots = readSnapshots dir names
+  in join "\n==" snapshots
+
+readSnapshots : String -> List String -> {TEnv.testenv} (List String)
+readSnapshots dir [] = []
+readSnapshots dir (name :: rest) =
+  let
+    text = fromMaybe "" (TEnv.hostReadFile "${dir}/${name}")
+    more = readSnapshots dir rest
+  in text :: more
