@@ -10,6 +10,7 @@
 # 读 CHAIN_DIR/stage1.json、stage2.json（scripts/ci/build-timing.sh 写），
 # 写 CHAIN_DIR/build-perf.json；设了 GITHUB_STEP_SUMMARY 时追加同一段摘要。
 # 退出码：0 = ok/warn/skipped，1 = 超过硬失败阈值，2 = 用法或输入错误。
+# `--fail 0` 关闭硬失败（CI 单次被动样本只告警，硬判定放本地 perf-repro）。
 set -eu
 
 dir=${1:-}
@@ -126,7 +127,8 @@ warn_ratio=$(awk -v p="$warn_pct" 'BEGIN { printf "%.6f", 1 + p / 100 }')
 fail_ratio=$(awk -v p="$fail_pct" 'BEGIN { printf "%.6f", 1 + p / 100 }')
 
 status=ok
-if gt "$wall_ratio" "$fail_ratio" || gt "$rss_ratio" "$fail_ratio"; then
+fail_on=$(awk -v p="$fail_pct" 'BEGIN { print (p > 0) ? "1" : "0" }')
+if [ "$fail_on" = 1 ] && { gt "$wall_ratio" "$fail_ratio" || gt "$rss_ratio" "$fail_ratio"; }; then
   status=fail
 elif gt "$wall_ratio" "$warn_ratio" || gt "$cpu_ratio" "$warn_ratio" || gt "$rss_ratio" "$warn_ratio"; then
   status=warn
@@ -144,8 +146,13 @@ emit_markdown() {
   printf '| 比值（stage2 / stage1） | %sx (%s) | %sx (%s) | %sx (%s) |\n' \
     "$wall_ratio" "$wall_pct" "$cpu_ratio" "$cpu_pct" "$rss_ratio" "$rss_pct"
   echo
-  printf '判定：`%s`（警告 >%s%%，硬失败 >%s%%；墙钟或峰值 RSS 超硬失败阈值即失败）。\n' \
-    "$status" "$warn_pct" "$fail_pct"
+  if [ "$fail_on" = 1 ]; then
+    printf '判定：`%s`（警告 >%s%%，硬失败 >%s%%；墙钟或峰值 RSS 超硬失败阈值即失败）。\n' \
+      "$status" "$warn_pct" "$fail_pct"
+  else
+    printf '判定：`%s`（警告 >%s%%，硬失败已关闭；单次被动样本只记录，硬判定用本地 perf-repro）。\n' \
+      "$status" "$warn_pct"
+  fi
 }
 
 detail=$(printf 'wall %s→%s (%s) | cpu %ss→%ss (%s) | rss %s→%s (%s)' \

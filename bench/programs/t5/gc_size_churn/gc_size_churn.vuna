@@ -1,0 +1,27 @@
+-- 跨尺寸类分配器压力：先反复分配/丢弃 32 KiB 数组块，再分配/丢弃大量小 List 单元。
+-- 只按精确尺寸类复用空闲块时，大块空闲堆与小块活跃堆同时占 mapped；从更大空闲类拆分
+-- 复用应把 mapped/live 压在可复用范围内。输出为固定工作量校验和。
+-- ops = 大数组填充字节（4000 × 4096 Int）+ 小 List 单元（40000 × 100）。
+
+import Base
+import Base.Data.List as List
+import Base.Container.Array as Array
+
+big : Int -> Int -> Int
+big i acc =
+  if i <= 0 then acc
+  else
+    let
+      a = Array.make (fromIntClamp 4096) i
+    in big (i - 1) (acc + Array.get a (fromIntClamp 2048) + natToInt (Array.length a))
+
+small : Int -> Int -> Int
+small i acc =
+  if i <= 0 then acc
+  else
+    let
+      xs = range 0 100
+    in small (i - 1) (acc + List.length xs)
+
+main : Int
+main = big 4000 0 + small 40000 0

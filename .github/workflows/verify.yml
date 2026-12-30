@@ -9,6 +9,7 @@ name: verify
 #                记录 elab . 计时）
 #   stage2-test  用 stage2 跑包内测试（真正要发布的二进制跑测试语料）
 #   alloc        用 stage2 跑零 GC / 分配回退门禁
+#   --           build-chain 在自举完成后顺带跑 gc-fast（约 1 秒）
 #   elab-perf    对比 stage0 / stage2 的 elab . 墙钟 / CPU / 峰值 RSS
 # 前三类互不依赖；stage2-check / stage2-test / alloc 在构建完成后并行。最后的 gate 聚合
 # 结果并保留分支规则集的必需检查上下文 `verify / gate`。
@@ -89,11 +90,13 @@ jobs:
         continue-on-error: true
         run: |
           rc=0
-          sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain" || rc=$?
+          sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain" --fail 0 || rc=$?
           if [ -f "$RUNNER_TEMP/chain/build-perf-detail.txt" ]; then
             echo "detail=$(cat "$RUNNER_TEMP/chain/build-perf-detail.txt")" >> "$GITHUB_OUTPUT"
           fi
           exit "$rc"
+      - name: Fast GC check
+        run: sh scripts/gate.sh gc-fast "${{ steps.chain.outputs.stage2 }}"
 
   stage2_check:
     name: verify / stage2-check
@@ -166,7 +169,7 @@ jobs:
           printf '%s\n' "$STAGE2_TIMING" > "$RUNNER_TEMP/elab-stage2.json"
           rc=0
           sh scripts/gate.sh elab-perf "$RUNNER_TEMP/elab-perf" \
-            "$RUNNER_TEMP/elab-stage0.json" "$RUNNER_TEMP/elab-stage2.json" || rc=$?
+            "$RUNNER_TEMP/elab-stage0.json" "$RUNNER_TEMP/elab-stage2.json" --fail 0 || rc=$?
           if [ -f "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt" ]; then
             echo "detail=$(cat "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt")" >> "$GITHUB_OUTPUT"
           fi
