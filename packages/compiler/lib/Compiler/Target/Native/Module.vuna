@@ -1042,7 +1042,7 @@ freshHelperGen st owner =
     fgLams = ([] : List NativeFunc),
     fgOwner = owner,
     fgSelfLabel = "",
-    fgSelfLoop = Sym.escapeLabel Sym.EscapeModuleBridge "",
+    fgSelfLoop = Sym.bridgeLabel "",
     fgSelfParams = ([] : List Slot),
     fgSelfBinds = ([] : List IrBinder),
     fgRanges = ([] : List (Int, Int, Int)),
@@ -5434,7 +5434,7 @@ genExprCore fuel st isTail ir =
       IrAllocPlaced place inner => genPlacedAlloc (fuel - 1) st isTail place inner
       IrProj@{ base, family, field, resTy } => genProj (fuel - 1) st base family field resTy
       IrRecUpd@{ base, family, fields, resTy } => genRecUpd (fuel - 1) st base family fields resTy
-      IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
+      IrCase@{ scrutTy = caseTy, resTy, scrut, alts } => genCase (fuel - 1) st isTail caseTy resTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
       -- `st` 作用域标记只做分配分析的词法边界，运行时恒等；作用域结束时回收
       -- 作用域内分配的栈临时槽，供后续同层作用域复用。栈作用域活跃期间禁尾调用；
@@ -6750,9 +6750,52 @@ lookupFieldIr name (p :: rest) =
 -- ---------------------------------------------------------------
 -- 通用 case
 -- ---------------------------------------------------------------
+-- | 分支体结果到 case 结果类型槽的表示转换：分支实际产出与 `resTy` 的 flat/fallback
+--   不一致时，在分支出口补 box/unbox，保证汇合值与 `IrCase.resTy` 的静态类型一致。
+armNeedsCoerce : FGen -> Maybe IrTy -> Ir -> Bool
+armNeedsCoerce st resTy body =
+  case flatLayoutOfTy st resTy of
+    Just _ =>
+      case flatLayoutOfIr st body of
+        Just _ => False
+        Nothing => True
+    Nothing =>
+      case flatLayoutOfIr st body of
+        Just _ => True
+        Nothing => False
+
+coerceArmResult : FGen -> Maybe IrTy -> Ir -> List Instr -> (List Instr, FGen)
+coerceArmResult st resTy body ins =
+  case flatLayoutOfTy st resTy of
+    Just targetLayout =>
+      case flatLayoutOfIr st body of
+        Just _ => (ins, st)
+        Nothing =>
+          let u = unboxBoxedFromRax st targetLayout
+          in (append ins (firstOf u), secondOf u)
+    Nothing =>
+      case flatLayoutOfIr st body of
+        Just layout =>
+          let b = boxFlatFromRaxForTarget st layout resTy
+          in (append ins (firstOf b), secondOf b)
+        Nothing => (ins, st)
+
+genArmBody : Int -> FGen -> Bool -> Maybe IrTy -> Ir -> NRes (List Instr, FGen)
+genArmBody fuel st isTail resTy body =
+  let
+    need = armNeedsCoerce st resTy body
+    bodyTail = isTail && not need
+  in nbind (genExprAt fuel st bodyTail body) (
+      \q =>
+        let c =
+              if need then coerceArmResult (secondOf q) resTy body (firstOf q)
+              else ((firstOf q, secondOf q) : (List Instr, FGen))
+        in NOk c
+    )
+
 -- | 变体按 tag 分派（线性 compare 链）；record 没有 tag，直接按字段序绑定。
-genCase : Int -> FGen -> Bool -> Maybe IrTy -> Ir -> List IrAlt -> NRes (List Instr, FGen)
-genCase fuel st isTail caseTy scrut alts =
+genCase : Int -> FGen -> Bool -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> NRes (List Instr, FGen)
+genCase fuel st isTail caseTy resTy scrut alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -6770,24 +6813,24 @@ genCase fuel st isTail caseTy scrut alts =
                     Nothing => caseTy
             scP = freshSlotCls (clsOfTy st effCaseTy) (secondOf p)
             sc = firstOf scP
-          in nbind (genCaseAlts (fuel - 1) (secondOf scP) isTail effCaseTy sc alts) (\q => NOk (cat [firstOf p, setLocal sc, firstOf q], secondOf q))
+          in nbind (genCaseAlts (fuel - 1) (secondOf scP) isTail effCaseTy resTy sc alts) (\q => NOk (cat [firstOf p, setLocal sc, firstOf q], secondOf q))
       )
 
-genCaseAlts : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> List IrAlt -> NRes (List Instr, FGen)
-genCaseAlts fuel st isTail caseTy sc alts =
+genCaseAlts : Int -> FGen -> Bool -> Maybe IrTy -> Maybe IrTy -> Slot -> List IrAlt -> NRes (List Instr, FGen)
+genCaseAlts fuel st isTail caseTy resTy sc alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case flatLayoutOfTy st caseTy of
-      Just layout => genFlatCaseAlts fuel st isTail layout sc alts
+      Just layout => genFlatCaseAlts fuel st isTail resTy layout sc alts
       Nothing =>
         case caseFamilyOf caseTy alts of
-          Nothing => genDefault fuel st isTail sc Nothing alts
+          Nothing => genDefault fuel st isTail resTy sc Nothing alts
           Just family =>
             case Layout.irDeclOfIndex family st.fgFamIdx of
               Nothing => internal "unknown data family in native codegen: ${family}"
-              Just (IrVariantDecl _ _ ctors) => genVariantAlts fuel st isTail sc ctors alts
-              Just (IrRecordDecl@{ .. }) => genRecordAlts fuel st isTail sc alts
+              Just (IrVariantDecl _ _ ctors) => genVariantAlts fuel st isTail resTy sc ctors alts
+              Just (IrRecordDecl@{ .. }) => genRecordAlts fuel st isTail resTy sc alts
               _ => internal "case on an unboxed family is not supported yet"
 
 caseFamilyOf : Maybe IrTy -> List IrAlt -> Maybe String
@@ -6827,33 +6870,33 @@ trapCaseAt st sc tagSlot =
             ) [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem sc))), ICall (nativeRtSym "trap_case")]
         )
 
-genDefault : Int -> FGen -> Bool -> Slot -> Maybe Slot -> List IrAlt -> NRes (List Instr, FGen)
-genDefault fuel st isTail sc tagSlot alts =
+genDefault : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Maybe Slot -> List IrAlt -> NRes (List Instr, FGen)
+genDefault fuel st isTail resTy sc tagSlot alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case findCatchAll alts of
       Nothing => NOk (trapCaseAt st sc tagSlot, st)
-      Just alt => genArm fuel st isTail sc alt
+      Just alt => genArm fuel st isTail resTy sc alt
 
-genArm : Int -> FGen -> Bool -> Slot -> IrAlt -> NRes (List Instr, FGen)
-genArm fuel st isTail sc alt =
+genArm : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> IrAlt -> NRes (List Instr, FGen)
+genArm fuel st isTail resTy sc alt =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case runtimeBinders (irAltBindersOf alt) of
-      [] => genExprAt (fuel - 1) st isTail (irAltBodyOf alt)
+      [] => genArmBody (fuel - 1) st isTail resTy (irAltBodyOf alt)
       [b] =>
         let
           slotP = freshSlot st
           slot = firstOf slotP
-        in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
+        in nbind (genArmBody (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail resTy (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
       _ => internal "case arm has more than one runtime binder"
 
 -- | 变体分派：纯枚举立即数直接读 slot；其余从对象头取 tag。
 --   稠密 tag（≥4 个显式臂、0 起、跨度 ≤ 2×臂数+2）走跳转表，其余退回线性比较链。
-genVariantAlts : Int -> FGen -> Bool -> Slot -> List (String, List IrTy) -> List IrAlt -> NRes (List Instr, FGen)
-genVariantAlts fuel st isTail sc ctors alts =
+genVariantAlts : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> List (String, List IrTy) -> List IrAlt -> NRes (List Instr, FGen)
+genVariantAlts fuel st isTail resTy sc ctors alts =
   let
     -- tag 提到链外一次，之后每个分支只发 `cmp qword ptr [tag-slot], imm`：臂体可能
     -- 改写所有 caller-saved 寄存器，不能把 tag 留在寄存器里。tag 是标量，槽不参与 GC。
@@ -6869,11 +6912,11 @@ genVariantAlts fuel st isTail sc ctors alts =
   in case variantDenseArms ctors alts of
     Just arms =>
       nbind
-        (genVariantSwitch fuel (secondOf tagP) isTail sc tagSlot arms alts)
+        (genVariantSwitch fuel (secondOf tagP) isTail resTy sc tagSlot arms alts)
         (\q => NOk (append setup (firstOf q), secondOf q))
     Nothing =>
       nbind
-        (genVariantAltsGo fuel (secondOf tagP) isTail sc tagSlot ctors alts alts)
+        (genVariantAltsGo fuel (secondOf tagP) isTail resTy sc tagSlot ctors alts alts)
         (\q => NOk (append setup (firstOf q), secondOf q))
 
 -- | 提取稠密跳转表可用的显式 tag 臂（跳过 catch-all / 重复 tag）。
@@ -6907,8 +6950,8 @@ collectVariantArms ctors (alt :: rest) seen =
           else
             (tag, alt) :: collectVariantArms ctors rest (IntSet.insert tag seen)
 
-genVariantSwitch : Int -> FGen -> Bool -> Slot -> Slot -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
-genVariantSwitch fuel st isTail sc tagSlot arms all =
+genVariantSwitch : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Slot -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
+genVariantSwitch fuel st isTail resTy sc tagSlot arms all =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -6933,9 +6976,9 @@ genVariantSwitch fuel st isTail sc tagSlot arms all =
             (IOp (ILabel tableL))
           ]
           (tableEntries span tagLabels fbL tableL)
-    in nbind (genVariantSwitchArms (fuel - 1) (secondOf lp) isTail sc endL arms tagLabels) (
+    in nbind (genVariantSwitchArms (fuel - 1) (secondOf lp) isTail resTy sc endL arms tagLabels) (
         \ap =>
-          nbind (genDefault (fuel - 1) (secondOf ap) isTail sc (Just tagSlot) all) (
+          nbind (genDefault (fuel - 1) (secondOf ap) isTail resTy sc (Just tagSlot) all) (
               \fp =>
                 let
                   body = append dispatch $ append (firstOf ap) $ append [(IOp (ILabel fbL))] $ append (firstOf fp) [(IOp (ILabel endL))]
@@ -6943,8 +6986,8 @@ genVariantSwitch fuel st isTail sc tagSlot arms all =
             )
       )
 
-genVariantSwitchArms : Int -> FGen -> Bool -> Slot -> LocalLabel -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
-genVariantSwitchArms fuel st isTail sc endL arms tagLabels =
+genVariantSwitchArms : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
+genVariantSwitchArms fuel st isTail resTy sc endL arms tagLabels =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -6954,25 +6997,25 @@ genVariantSwitchArms fuel st isTail sc endL arms tagLabels =
         case lookupTagLabel k tagLabels of
           Nothing => internal "variant switch arm label missing"
           Just l =>
-            nbind (genVariantArm (fuel - 1) st isTail sc alt) (
+            nbind (genVariantArm (fuel - 1) st isTail resTy sc alt) (
                 \p =>
-                  nbind (genVariantSwitchArms (fuel - 1) (secondOf p) isTail sc endL rest tagLabels) (
+                  nbind (genVariantSwitchArms (fuel - 1) (secondOf p) isTail resTy sc endL rest tagLabels) (
                       \q =>
                         NOk
                           (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)
                     )
               )
 
-genVariantAltsGo : Int -> FGen -> Bool -> Slot -> Slot -> List (String, List IrTy) -> List IrAlt -> List IrAlt -> NRes (List Instr, FGen)
-genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
+genVariantAltsGo : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Slot -> List (String, List IrTy) -> List IrAlt -> List IrAlt -> NRes (List Instr, FGen)
+genVariantAltsGo fuel st isTail resTy sc tagSlot ctors alts all =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case alts of
-      [] => genDefault (fuel - 1) st isTail sc (Just tagSlot) all
+      [] => genDefault (fuel - 1) st isTail resTy sc (Just tagSlot) all
       alt :: rest =>
         case irAltCtorOf alt of
-          Nothing => genVariantAltsGo (fuel - 1) st isTail sc tagSlot ctors rest all
+          Nothing => genVariantAltsGo (fuel - 1) st isTail resTy sc tagSlot ctors rest all
           Just (_, ctor) =>
             case Layout.irCtorTagIn ctors ctor of
               Nothing => internal "unknown constructor in native codegen: ${ctor}"
@@ -6982,17 +7025,17 @@ genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
                   lNext = firstOf lNextP
                   lEndP = freshLabel (secondOf lNextP)
                   lEnd = firstOf lEndP
-                in nbind (genVariantArm (fuel - 1) (secondOf lEndP) isTail sc alt) (\a => nbind (genVariantAltsGo (fuel - 1) (secondOf a) isTail sc tagSlot ctors rest all) (\r => NOk (cat [[(IOp (ICmpMem (OpMem $ slotMem tagSlot) (RegImmImm tag))), (IOp (IJcc CondNe lNext))], firstOf a, [(IOp (IJmp lEnd)), (IOp (ILabel lNext))], firstOf r, [(IOp (ILabel lEnd))]], secondOf r)))
+                in nbind (genVariantArm (fuel - 1) (secondOf lEndP) isTail resTy sc alt) (\a => nbind (genVariantAltsGo (fuel - 1) (secondOf a) isTail resTy sc tagSlot ctors rest all) (\r => NOk (cat [[(IOp (ICmpMem (OpMem $ slotMem tagSlot) (RegImmImm tag))), (IOp (IJcc CondNe lNext))], firstOf a, [(IOp (IJmp lEnd)), (IOp (ILabel lNext))], firstOf r, [(IOp (ILabel lEnd))]], secondOf r)))
 
 -- | 变体分支：按 keep 形状绑定字段（tag 占 index 0），再求值分支体。
-genVariantArm : Int -> FGen -> Bool -> Slot -> IrAlt -> NRes (List Instr, FGen)
-genVariantArm fuel st isTail sc alt =
+genVariantArm : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> IrAlt -> NRes (List Instr, FGen)
+genVariantArm fuel st isTail resTy sc alt =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     nbind
       (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedVariantFieldsStart $ runtimeBinders $ irAltBindersOf alt)
-      (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+      (\bp => nbind (genArmBody (fuel - 1) (secondOf bp) isTail resTy (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 bindFields : Ir -> FGen -> Slot -> Int -> List IrBinder -> NRes (List Instr, FGen)
 bindFields _ st _ _ [] = NOk ([], st)
@@ -7019,17 +7062,17 @@ bindFields body st sc off (b :: rest) =
         (\q => NOk (cat [getObjField sc (fieldAtWord off), setLocal slot, firstOf q], secondOf q))
 
 -- | record 分支只有一个（按字段序绑定）；catch-all 兜底。
-genRecordAlts : Int -> FGen -> Bool -> Slot -> List IrAlt -> NRes (List Instr, FGen)
-genRecordAlts fuel st isTail sc alts =
+genRecordAlts : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> List IrAlt -> NRes (List Instr, FGen)
+genRecordAlts fuel st isTail resTy sc alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case alts of
-      [] => genDefault (fuel - 1) st isTail sc Nothing []
+      [] => genDefault (fuel - 1) st isTail resTy sc Nothing []
       alt :: _rest =>
         case irAltCtorOf alt of
-          Nothing => genDefault (fuel - 1) st isTail sc Nothing alts
-          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+          Nothing => genDefault (fuel - 1) st isTail resTy sc Nothing alts
+          Just _ => nbind (bindFields (irAltBodyOf alt) st sc ElemLayout.irBoxedRecordFieldsStart $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genArmBody (fuel - 1) (secondOf bp) isTail resTy (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 bindFlatFields : Ir -> FGen -> Slot -> IrElemLayout -> Int -> List IrFieldLayout -> List IrBinder -> NRes (List Instr, FGen)
 bindFlatFields _ st _ _ _ [] _ = NOk ([], st)
@@ -7092,19 +7135,19 @@ bindFlatFields body st sc fieldElem baseOff (f :: frest) (b :: brest) =
              \q => NOk (append ins (firstOf q), secondOf q)
            )
 
-bindFlatArmBody : Int -> FGen -> Bool -> Slot -> IrElemLayout -> List IrFieldLayout -> Int -> IrAlt -> NRes (List Instr, FGen)
-bindFlatArmBody fuel st isTail sc layout fields baseOff alt =
+bindFlatArmBody : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> IrElemLayout -> List IrFieldLayout -> Int -> IrAlt -> NRes (List Instr, FGen)
+bindFlatArmBody fuel st isTail resTy sc layout fields baseOff alt =
   let bs = runtimeBinders (irAltBindersOf alt)
   in nbind
        (bindFlatFields (irAltBodyOf alt) st sc layout baseOff fields bs)
        (\bp =>
-         nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (
+         nbind (genArmBody (fuel - 1) (secondOf bp) isTail resTy (irAltBodyOf alt)) (
              \q => NOk (append ([(IOp (IMov (OpReg R9) (OpMem $ slotMem sc)))] : List Instr) (append (firstOf bp) (firstOf q)), restoreBinderScope (secondOf q) st.fgSlots)
            )
        )
 
-genFlatDefault : Int -> FGen -> Bool -> Slot -> Maybe Slot -> IrElemLayout -> List IrAlt -> NRes (List Instr, FGen)
-genFlatDefault fuel st isTail sc tagSlot layout alts =
+genFlatDefault : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Maybe Slot -> IrElemLayout -> List IrAlt -> NRes (List Instr, FGen)
+genFlatDefault fuel st isTail resTy sc tagSlot layout alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -7113,7 +7156,7 @@ genFlatDefault fuel st isTail sc tagSlot layout alts =
       Just alt =>
         let bs = runtimeBinders (irAltBindersOf alt) in
         case bs of
-          [] => genExprAt (fuel - 1) st isTail (irAltBodyOf alt)
+          [] => genArmBody (fuel - 1) st isTail resTy (irAltBodyOf alt)
           [b] =>
             let
               (base, st1) = allocFlatBlock (flatWordsOfElem layout) st
@@ -7125,40 +7168,40 @@ genFlatDefault fuel st isTail sc tagSlot layout alts =
                 ]
                 (firstOf cp)
               st2 = pushBinderCls b base NClsPtr (secondOf cp)
-            in nbind (genExprAt (fuel - 1) st2 isTail (irAltBodyOf alt)) (
+            in nbind (genArmBody (fuel - 1) st2 isTail resTy (irAltBodyOf alt)) (
                 \q => NOk (append ins0 (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)
               )
           _ => internal "flat case catch-all has more than one runtime binder"
 
-genFlatRecordAlts : Int -> FGen -> Bool -> IrElemLayout -> Slot -> List IrAlt -> NRes (List Instr, FGen)
-genFlatRecordAlts fuel st isTail layout sc alts =
+genFlatRecordAlts : Int -> FGen -> Bool -> Maybe IrTy -> IrElemLayout -> Slot -> List IrAlt -> NRes (List Instr, FGen)
+genFlatRecordAlts fuel st isTail resTy layout sc alts =
   case layout of
     IrElemInline prod =>
       case alts of
-        [] => genFlatDefault (fuel - 1) st isTail sc Nothing layout []
+        [] => genFlatDefault (fuel - 1) st isTail resTy sc Nothing layout []
         alt :: _rest =>
           case irAltCtorOf alt of
-            Nothing => genFlatDefault (fuel - 1) st isTail sc Nothing layout alts
-            Just _ => bindFlatArmBody (fuel - 1) st isTail sc layout prod.irProductFields 0 alt
+            Nothing => genFlatDefault (fuel - 1) st isTail resTy sc Nothing layout alts
+            Just _ => bindFlatArmBody (fuel - 1) st isTail resTy sc layout prod.irProductFields 0 alt
     _ => internal "flat record case requires inline product layout"
 
 flatCtorByAltName : IrSumLayout -> String -> Maybe IrCtorLayout
 flatCtorByAltName sumL name = findSumCtor sumL.irSumCtors name
 
-genFlatVariantArm : Int -> FGen -> Bool -> Slot -> IrSumLayout -> IrAlt -> NRes (List Instr, FGen)
-genFlatVariantArm fuel st isTail sc sumL alt =
+genFlatVariantArm : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> IrSumLayout -> IrAlt -> NRes (List Instr, FGen)
+genFlatVariantArm fuel st isTail resTy sc sumL alt =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case irAltCtorOf alt of
-      Nothing => genFlatDefault (fuel - 1) st isTail sc Nothing (IrElemSum sumL) [alt]
+      Nothing => genFlatDefault (fuel - 1) st isTail resTy sc Nothing (IrElemSum sumL) [alt]
       Just (_, ctor) =>
         case flatCtorByAltName sumL ctor of
           Nothing => internal "unknown flat constructor in case arm: ${ctor}"
-          Just c => bindFlatArmBody (fuel - 1) st isTail sc (IrElemSum sumL) c.irCtorPayload.irProductFields sumL.irSumPayloadOffset alt
+          Just c => bindFlatArmBody (fuel - 1) st isTail resTy sc (IrElemSum sumL) c.irCtorPayload.irProductFields sumL.irSumPayloadOffset alt
 
-genFlatVariantSwitch : Int -> FGen -> Bool -> Slot -> Slot -> IrSumLayout -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
-genFlatVariantSwitch fuel st isTail sc tagSlot sumL arms all =
+genFlatVariantSwitch : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Slot -> IrSumLayout -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
+genFlatVariantSwitch fuel st isTail resTy sc tagSlot sumL arms all =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -7183,17 +7226,17 @@ genFlatVariantSwitch fuel st isTail sc tagSlot sumL arms all =
             (IOp (ILabel tableL))
           ]
           (tableEntries span tagLabels fbL tableL)
-    in nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf lp) isTail sc endL sumL arms tagLabels) (
+    in nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf lp) isTail resTy sc endL sumL arms tagLabels) (
         \ap =>
-          nbind (genFlatDefault (fuel - 1) (secondOf ap) isTail sc (Just tagSlot) (IrElemSum sumL) all) (
+          nbind (genFlatDefault (fuel - 1) (secondOf ap) isTail resTy sc (Just tagSlot) (IrElemSum sumL) all) (
               \fp =>
                 let body = append dispatch $ append (firstOf ap) $ append [(IOp (ILabel fbL))] $ append (firstOf fp) [(IOp (ILabel endL))]
                 in NOk (body, secondOf fp)
             )
       )
 
-genFlatVariantSwitchArms : Int -> FGen -> Bool -> Slot -> LocalLabel -> IrSumLayout -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
-genFlatVariantSwitchArms fuel st isTail sc endL sumL arms tagLabels =
+genFlatVariantSwitchArms : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> IrSumLayout -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
+genFlatVariantSwitchArms fuel st isTail resTy sc endL sumL arms tagLabels =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -7203,23 +7246,23 @@ genFlatVariantSwitchArms fuel st isTail sc endL sumL arms tagLabels =
         case lookupTagLabel k tagLabels of
           Nothing => internal "flat variant switch arm label missing"
           Just l =>
-            nbind (genFlatVariantArm (fuel - 1) st isTail sc sumL alt) (
+            nbind (genFlatVariantArm (fuel - 1) st isTail resTy sc sumL alt) (
                 \p =>
-                  nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf p) isTail sc endL sumL rest tagLabels) (
+                  nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf p) isTail resTy sc endL sumL rest tagLabels) (
                       \q => NOk (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)
                     )
               )
 
-genFlatVariantAltsGo : Int -> FGen -> Bool -> Slot -> Slot -> IrSumLayout -> List IrAlt -> List IrAlt -> NRes (List Instr, FGen)
-genFlatVariantAltsGo fuel st isTail sc tagSlot sumL alts all =
+genFlatVariantAltsGo : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> Slot -> IrSumLayout -> List IrAlt -> List IrAlt -> NRes (List Instr, FGen)
+genFlatVariantAltsGo fuel st isTail resTy sc tagSlot sumL alts all =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case alts of
-      [] => genFlatDefault (fuel - 1) st isTail sc (Just tagSlot) (IrElemSum sumL) all
+      [] => genFlatDefault (fuel - 1) st isTail resTy sc (Just tagSlot) (IrElemSum sumL) all
       alt :: rest =>
         case irAltCtorOf alt of
-          Nothing => genFlatVariantAltsGo (fuel - 1) st isTail sc tagSlot sumL rest all
+          Nothing => genFlatVariantAltsGo (fuel - 1) st isTail resTy sc tagSlot sumL rest all
           Just (_, ctor) =>
             case flatCtorByAltName sumL ctor of
               Nothing => internal "unknown flat constructor in case: ${ctor}"
@@ -7229,8 +7272,8 @@ genFlatVariantAltsGo fuel st isTail sc tagSlot sumL alts all =
                   lNext = firstOf lNextP
                   lEndP = freshLabel (secondOf lNextP)
                   lEnd = firstOf lEndP
-                in nbind (genFlatVariantArm (fuel - 1) (secondOf lEndP) isTail sc sumL alt) (
-                     \a => nbind (genFlatVariantAltsGo (fuel - 1) (secondOf a) isTail sc tagSlot sumL rest all) (
+                in nbind (genFlatVariantArm (fuel - 1) (secondOf lEndP) isTail resTy sc sumL alt) (
+                     \a => nbind (genFlatVariantAltsGo (fuel - 1) (secondOf a) isTail resTy sc tagSlot sumL rest all) (
                        \r =>
                          NOk
                            (cat
@@ -7267,8 +7310,8 @@ collectFlatVariantArms sumL (alt :: rest) seen =
           if IntSet.member c.irCtorTag seen then collectFlatVariantArms sumL rest seen
           else (c.irCtorTag, alt) :: collectFlatVariantArms sumL rest (IntSet.insert c.irCtorTag seen)
 
-genFlatVariantAlts : Int -> FGen -> Bool -> Slot -> IrSumLayout -> List IrAlt -> NRes (List Instr, FGen)
-genFlatVariantAlts fuel st isTail sc sumL alts =
+genFlatVariantAlts : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> IrSumLayout -> List IrAlt -> NRes (List Instr, FGen)
+genFlatVariantAlts fuel st isTail resTy sc sumL alts =
   let
     tagP = freshSlotCls NClsScalar st
     tagSlot = firstOf tagP
@@ -7280,22 +7323,22 @@ genFlatVariantAlts fuel st isTail sc sumL alts =
           (storeSlot tagSlot))
   in case flatVariantDenseArms sumL alts of
        Just arms =>
-         nbind (genFlatVariantSwitch fuel (secondOf tagP) isTail sc tagSlot sumL arms alts) (
+         nbind (genFlatVariantSwitch fuel (secondOf tagP) isTail resTy sc tagSlot sumL arms alts) (
              \q => NOk (append setup (firstOf q), secondOf q)
            )
        Nothing =>
-         nbind (genFlatVariantAltsGo fuel (secondOf tagP) isTail sc tagSlot sumL alts alts) (
+         nbind (genFlatVariantAltsGo fuel (secondOf tagP) isTail resTy sc tagSlot sumL alts alts) (
              \q => NOk (append setup (firstOf q), secondOf q)
            )
 
-genFlatCaseAlts : Int -> FGen -> Bool -> IrElemLayout -> Slot -> List IrAlt -> NRes (List Instr, FGen)
-genFlatCaseAlts fuel st isTail layout sc alts =
+genFlatCaseAlts : Int -> FGen -> Bool -> Maybe IrTy -> IrElemLayout -> Slot -> List IrAlt -> NRes (List Instr, FGen)
+genFlatCaseAlts fuel st isTail resTy layout sc alts =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case layout of
-      IrElemInline _ => genFlatRecordAlts fuel st isTail layout sc alts
-      IrElemSum sumL => genFlatVariantAlts fuel st isTail sc sumL alts
+      IrElemInline _ => genFlatRecordAlts fuel st isTail resTy layout sc alts
+      IrElemSum sumL => genFlatVariantAlts fuel st isTail resTy sc sumL alts
       _ => internal "flat case requires inline product or sum layout"
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Slot -> Maybe Slot -> NRes (List Instr, FGen)
