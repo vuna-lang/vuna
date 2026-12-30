@@ -49,14 +49,12 @@ modsUnrelated = [modA, modB, modC, modX2]
 export case_module_ir_input_address : () ->{TEnv.testenv} Unit
 case_module_ir_input_address () =
   let
-    base = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA ""
-    depChanged = Mir.moduleIrAddressOf (moduleGraphOf modsDep) modsDep modA ""
-    transitiveChanged = Mir.moduleIrAddressOf (moduleGraphOf modsTrans) modsTrans modA ""
-    unrelatedChanged = Mir.moduleIrAddressOf (moduleGraphOf modsUnrelated) modsUnrelated modA ""
-    entryChanged = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA "A.main"
+    base = Mir.moduleIrAddressOf (moduleGraphOf modsBase) modsBase modA
+    depChanged = Mir.moduleIrAddressOf (moduleGraphOf modsDep) modsDep modA
+    transitiveChanged = Mir.moduleIrAddressOf (moduleGraphOf modsTrans) modsTrans modA
+    unrelatedChanged = Mir.moduleIrAddressOf (moduleGraphOf modsUnrelated) modsUnrelated modA
   in let
       _ = checkCase "dep-changes" (base /= depChanged) "imported module semantic change must change ModuleIR address"
       _ = checkCase "transitive-changes" (base /= transitiveChanged) "transitive import closure change must change ModuleIR address"
       _ = checkCase "unrelated-same" (base == unrelatedChanged) "unrelated module change must not change ModuleIR address"
-      _ = checkCase "entry-changes" (base /= entryChanged) "entry ownership must participate in ModuleIR address"
     in checkCase "nonempty" (base /= "") "ModuleIR address is non-empty"

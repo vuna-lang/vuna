@@ -4382,9 +4382,11 @@ lowerModulesOf env units =
 -- | 单个模块的 lowering：单元名进 `lwUnit`，结果按定义规范化。
 export lowerModuleUnitOf : LwEnv -> (String, List DtData, List DtDef) -> Check (String, IrUnit)
 lowerModuleUnitOf env (name, datas, defs) =
-  Compiler.Common.Check.bind
-    (lowerUnitCheckedFrom (lwEnvWithUnit name env) datas defs)
-    (\u => OkC (name, canonicalizeUnit u))
+  -- 模块 IR 必须入口中立：入口名只影响装配层的 initGuard，不进模块 lowering。
+  let neutral = lwEnvWithUnit name (lwEnvWithEntryMain "" env)
+  in Compiler.Common.Check.bind
+      (lowerUnitCheckedFrom neutral datas defs)
+      (\u => OkC (name, canonicalizeUnit u))
 
 -- | 从当前 `DtDef` 取回定义 span 贴到模块 `IrUnit`（持久化产物剥掉 span 后装配前调用）。
 export restoreUnitSpans : List DtDef -> IrUnit -> IrUnit
@@ -4424,12 +4426,14 @@ assembleProgramOf ln shared defOrder dataOrder entryUnit units entry =
     rawDefs = shelled.esDefs
     defOrder2 = shelled.esOrder
     entry2 = shelled.esEntry
+    guardName = entryGuardName entry
     rawDecls = concatMap unitDeclsOf units
     defTbl = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) rawDefs)
     declTbl = NameIndex.fromFoldableLast (map (\d => (tyDeclNameOf d, d)) rawDecls)
   in Compiler.Common.Check.bind (orderedDefsOf defOrder2 defTbl) (
-      \allDefs =>
-        Compiler.Common.Check.bind (orderedDeclsOf dataOrder declTbl) (
+      \allDefs0 =>
+        let allDefs = map (applyEntryInitGuard guardName) allDefs0
+        in Compiler.Common.Check.bind (orderedDeclsOf dataOrder declTbl) (
             \allDecls =>
               let
                 defTbl2 = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) allDefs)
@@ -4451,6 +4455,19 @@ record EntryShelled where
   esDefs : List IrDef
   esOrder : List String
   esEntry : Maybe IrEntry
+
+entryGuardName : Maybe IrEntry -> String
+entryGuardName Nothing = ""
+entryGuardName (Just e) = irEntryMainOf e
+
+-- | 入口零参目标的 initGuard 只属于装配后的程序，不属于入口中立的模块 IR。
+applyEntryInitGuard : String -> IrDef -> IrDef
+applyEntryInitGuard guard d =
+  if guard /= "" && irDefName d == guard && irDefArity d == 0 then
+    case d of
+      IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span } =>
+        IrDef@{ name, arity, deps, ty, body, recOk, initGuard = True, span }
+  else d
 
 -- | 动作入口合成唯一的零参入口壳：`handler 链 main MkUnit`。
 -- 壳内全部是普通 IR 应用，handler 顺序保持行顺序（后者在外层）；纯值入口不加壳。
@@ -4589,25 +4606,50 @@ export record LowerOwners(..) where
   loEntryUnit : String
   -- | 类型类字典族 canonical 名（来自 Elab 类声明）；下游判定字典身份用集合，不猜前缀。
   loDictFams : List String
+  -- | 入口收尾合成定义名（`@vuna@main_entry` / `@vuna@main_show` 等）：不属于任何模块 IR，
+  -- 由装配层作为独立根单元 lowering，保证模块 IR 入口中立。
+  loEntryDefs : List String
 
--- | 程序级装配（模块级）：程序检查 + 各模块 lowering + 入口 + 装配。
+export entrySyntheticDefsOf : LowerOwners -> List DtDef -> List DtDef
+entrySyntheticDefsOf owners defs =
+  let set = NameSet.fromFoldable owners.loEntryDefs
+  in filter (\d => NameSet.member (dtDefName d) set) defs
+
+-- | 入口收尾合成定义的根单元：不写模块 IR、每次装配按当前入口重算。
+export lowerEntrySyntheticUnitOf : LwEnv -> LowerOwners -> List DtDef -> Check (List IrUnit)
+lowerEntrySyntheticUnitOf env owners defs =
+  if length defs == 0 then
+    OkC []
+  else
+    let envEntry = lwEnvWithUnit owners.loEntryUnit env
+    in Compiler.Common.Check.bind
+        (lowerUnitPrepared envEntry [] defs)
+        (\u => OkC ([canonicalizeUnit u] : List IrUnit))
+
+-- | 程序级装配（模块级）：程序检查 + 各模块 lowering + 入口根单元 + 装配。
 export lowerModulesProgramOf : LwEnv -> LowerOwners -> Check IrProgram
 lowerModulesProgramOf env owners =
   Compiler.Common.Check.bind
     (moduleBucketsOf owners env.lwDatas env.lwDefs)
     (\buckets =>
       Compiler.Common.Check.bind
-        (lowerModulesOf env buckets)
+        (lowerModulesOf (lwEnvWithEntryMain "" env) buckets)
         (\lowered =>
           Compiler.Common.Check.bind
-            (lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs)
-            (\entry =>
-              assembleProgramOf (lwLangOf env) (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) owners.loEntryUnit (map secondOf lowered) entry)))
+            (lowerEntrySyntheticUnitOf env owners (entrySyntheticDefsOf owners env.lwDefs))
+            (\entryUnits =>
+              Compiler.Common.Check.bind
+                (lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs)
+                (\entry =>
+                  assembleProgramOf (lwLangOf env) (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) owners.loEntryUnit (append (map secondOf lowered) entryUnits) entry))))
 
--- | 按显式归属表把运行时定义 / 数据族分成模块单元。缺失归属是内部不变量断裂，不做前缀兜底。
+-- | 按显式归属表把运行时定义 / 数据族分成模块单元。入口收尾合成定义走独立的入口根单元，
+-- 不混进任何模块单元（模块 IR 必须入口中立）。缺失归属是内部不变量断裂，不做前缀兜底。
 export moduleBucketsOf : LowerOwners -> List DtData -> List DtDef -> Check (List (String, List DtData, List DtDef))
-moduleBucketsOf owners datas defs =
+moduleBucketsOf owners datas defsAll =
   let
+    entrySet = NameSet.fromFoldable owners.loEntryDefs
+    defs = filter (\d => not (NameSet.member (dtDefName d) entrySet)) defsAll
     defTbl = ownerTblOf owners.loDefOwners
     dataTbl = ownerTblOf owners.loDataOwners
     defNames = map dtDefName defs

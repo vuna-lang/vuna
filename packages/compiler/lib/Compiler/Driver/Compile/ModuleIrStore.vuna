@@ -27,7 +27,7 @@ import Compiler.Loader.Modules
 
 -- | ModuleIR 载荷 codec 版本段。
 export moduleIrObjectCodec : String
-moduleIrObjectCodec = "module-ir 1"
+moduleIrObjectCodec = "module-ir 2"
 
 export moduleIrCodecOf : String -> String
 moduleIrCodecOf addr = "${moduleIrObjectCodec}@${addr}"
@@ -65,13 +65,13 @@ moduleIrDependencyPairs graph mods m =
     withoutSelf = filter (\n => n /= m.cmName) names
   in map (moduleIrDepPairOf graph) withoutSelf
 
--- | ModuleIR 输入地址：模块自身 CheckedModule 槽地址 + 入口归属 + 依赖闭包摘要。
-export moduleIrAddressOf : ModuleGraph -> List ClosureMod -> ClosureMod -> String -> String
-moduleIrAddressOf graph mods m entryInput =
+-- | ModuleIR 输入地址：模块自身 CheckedModule 槽地址 + 依赖闭包摘要；入口不进地址。
+export moduleIrAddressOf : ModuleGraph -> List ClosureMod -> ClosureMod -> String
+moduleIrAddressOf graph mods m =
   let deps = moduleIrDependencyPairs graph mods m
   in addrOf
       (append
-        ["module-ir", moduleIrObjectCodec, m.cmPkgKey, m.cmName, m.cmAddr, entryInput, "deps"]
+        ["module-ir", moduleIrObjectCodec, m.cmPkgKey, m.cmName, m.cmAddr, "deps"]
         (map moduleIrDepPairText deps))
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
