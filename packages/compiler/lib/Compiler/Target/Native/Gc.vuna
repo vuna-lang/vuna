@@ -3189,6 +3189,102 @@ gcTrapReportFn : NativeFunc
 gcTrapReportFn =
   rtFunc (Builder.rtFnName Builder.RtGcTrapReport) 1160 (Builder.erase (gcTrapReportFrag gcStart))
 
+-- | 从比请求尺寸更大的空闲尺寸类里取一块并对半拆开，返回满足请求类的块头地址；
+--   找不到更大的空闲块返回 0。拆分出的另一半按尺寸类插回空闲链并补段块起点位图。
+--   只处理 16 B..64 MiB 的普通尺寸类；超大块仍走 `rt_huge_free`。
+allocReuseFrag : (GcPlan -> GcPlan)
+allocReuseFrag p =
+  let
+    f0 = NativeLayout.gcRootField 0
+    searchL = gcLabel ".Lar_search"
+    foundL = gcLabel ".Lar_found"
+    loopL = gcLabel ".Lar_loop"
+    doneL = gcLabel ".Lar_done"
+    noneL = gcLabel ".Lar_none"
+    retL = gcLabel ".Lar_ret"
+    p1 = gcKeep (Builder.storeWord p (gcSlot 0) (RegImmReg Rdi) Builder.isOk)
+    p2 = gcKeep (Builder.leaData p1 R10 (nativeExactDataSym nativeFreeTableLabel))
+    p3 = gcKeep (Builder.movReg p2 R9 Rdi Builder.isOk)
+    p4 = gcKeep (Builder.aluRegImm p3 AluAdd R9 1 Builder.isOk)
+    p5 = gcKeep (Builder.labelAt p4 searchL)
+    p6 = gcKeep (Builder.cmpRegImm p5 R9 nativeClassCount Builder.isOk)
+    p7 = gcKeep (Builder.jcc p6 CondAe noneL Builder.isOk)
+    p8 = gcKeep (Builder.movReg p7 R11 R9 Builder.isOk)
+    p9 = gcKeep (Builder.aluRegImm p8 AluShl R11 3 Builder.isOk)
+    p10 = gcKeep (Builder.aluRegReg p9 AluAdd R11 R10 Builder.isOk)
+    p11 = gcKeep (Builder.loadWord p10 Rax (PtrRef PR11 NativeLayout.freeTableCellField) Builder.isOk)
+    p12 = gcKeep (Builder.testRegs p11 Rax Rax Builder.isOk)
+    p13 = gcKeep (Builder.jcc p12 CondNz foundL Builder.isOk)
+    p14 = gcKeep (Builder.aluRegImm p13 AluAdd R9 1 Builder.isOk)
+    p15 = gcKeep (Builder.jumpAt p14 searchL)
+    p16 = gcKeep (Builder.labelAt p15 foundL)
+    p17 = gcKeep (Builder.loadWord p16 Rdx (PtrRef PRax NativeLayout.blockHeaderNextField) Builder.isOk)
+    p18 = gcKeep (Builder.storeWord p17 (PtrRef PR11 NativeLayout.freeTableCellField) (RegImmReg Rdx) Builder.isOk)
+    p19 = gcKeep (Builder.storeWord p18 (gcSlot 1) (RegImmReg Rax) Builder.isOk)
+    p20 = gcKeep (Builder.storeWord p19 (gcSlot 3) (RegImmReg R9) Builder.isOk)
+    p21 = gcKeep (Builder.movReg p20 Rdi Rax Builder.isOk)
+    p22 = gcKeep (Builder.callSigned p21 Builder.RtSegFind Builder.isOk)
+    p23 = gcKeep (Builder.storeWord p22 (gcSlot 2) (RegImmReg Rax) Builder.isOk)
+    p24 = gcKeep (Builder.loadWord p23 Rax (gcSlot 1) Builder.isOk)
+    p25 = gcKeep (Builder.loadWord p24 R11 (PtrRef PRax NativeLayout.blockHeaderSelfField) Builder.isOk)
+    p26 = gcKeep (Builder.aluRegImm p25 AluAnd R11 (0 - 16) Builder.isOk)
+    p27 = gcKeep (Builder.storeWord p26 (gcSlot 4) (RegImmReg R11) Builder.isOk)
+    p28 = gcKeep (Builder.labelAt p27 loopL)
+    p29 = gcKeep (Builder.loadWord p28 R9 (gcSlot 3) Builder.isOk)
+    p30 = gcKeep (Builder.loadWord p29 R8 (gcSlot 0) Builder.isOk)
+    p31 = gcKeep (Builder.cmpRegs p30 R9 R8 Builder.isOk)
+    p32 = gcKeep (Builder.jcc p31 CondBe doneL Builder.isOk)
+    p33 = gcKeep (Builder.loadWord p32 R11 (gcSlot 4) Builder.isOk)
+    p34 = gcKeep (Builder.aluRegImm p33 AluShr R11 1 Builder.isOk)
+    p35 = gcKeep (Builder.storeWord p34 (gcSlot 4) (RegImmReg R11) Builder.isOk)
+    p36 = gcKeep (Builder.aluRegImm p35 AluSub R9 1 Builder.isOk)
+    p37 = gcKeep (Builder.storeWord p36 (gcSlot 3) (RegImmReg R9) Builder.isOk)
+    p38 = gcKeep (Builder.loadWord p37 Rax (gcSlot 1) Builder.isOk)
+    p39 = gcKeep (Builder.movReg p38 Rdx Rax Builder.isOk)
+    p40 = gcKeep (Builder.aluRegReg p39 AluAdd Rdx R11 Builder.isOk)
+    p41 = gcKeep (Builder.movReg p40 Rcx R11 Builder.isOk)
+    p42 = gcKeep (Builder.aluRegImm p41 AluOr Rcx nativeFreeFlag Builder.isOk)
+    p43 = gcKeep (Builder.storeWord p42 (PtrRef PRdx NativeLayout.blockHeaderSelfField) (RegImmReg Rcx) Builder.isOk)
+    p44 = gcKeep (Builder.leaData p43 Rsi (nativeExactDataSym nativeFreeTableLabel))
+    p45 = gcKeep (Builder.movReg p44 Rcx R9 Builder.isOk)
+    p46 = gcKeep (Builder.aluRegImm p45 AluShl Rcx 3 Builder.isOk)
+    p47 = gcKeep (Builder.aluRegReg p46 AluAdd Rsi Rcx Builder.isOk)
+    p48 = gcKeep (Builder.loadWord p47 Rcx (PtrRef PRsi NativeLayout.freeTableCellField) Builder.isOk)
+    p49 = gcKeep (Builder.storeWord p48 (PtrRef PRdx NativeLayout.blockHeaderNextField) (RegImmReg Rcx) Builder.isOk)
+    p50 = gcKeep (Builder.storeWord p49 (PtrRef PRsi NativeLayout.freeTableCellField) (RegImmReg Rdx) Builder.isOk)
+    p51 = gcKeep (Builder.loadWord p50 R10 (gcSlot 2) Builder.isOk)
+    p52 = gcKeep (Builder.movReg p51 R8 Rdx Builder.isOk)
+    p53 = gcKeep (Builder.aluRegReg p52 AluSub R8 R10 Builder.isOk)
+    p54 = gcKeep (Builder.aluRegImm p53 AluSub R8 nativeSegHeaderBytes Builder.isOk)
+    p55 = gcKeep (Builder.aluRegImm p54 AluShr R8 4 Builder.isOk)
+    p56 = gcKeep (Builder.movReg p55 Rdi R8 Builder.isOk)
+    p57 = gcKeep (Builder.aluRegImm p56 AluAnd Rdi 63 Builder.isOk)
+    p58 = gcKeep (Builder.aluRegImm p57 AluShr R8 6 Builder.isOk)
+    p59 = gcKeep (Builder.aluRegImm p58 AluShl R8 3 Builder.isOk)
+    p60 = gcKeep (Builder.loadPtrFieldInt p59 Rsi PR10 NativeLayout.segBlockBitsField Builder.isOk)
+    p61 = gcKeep (Builder.aluRegReg p60 AluAdd Rsi R8 Builder.isOk)
+    p62 = gcKeep (Builder.loadWord p61 R8 (PtrRef PRsi f0) Builder.isOk)
+    p63 = gcKeep (Builder.movReg p62 Rcx Rdi Builder.isOk)
+    p64 = gcKeep (Builder.movImm p63 Rdi 1)
+    p65 = gcKeep (Builder.aluRegReg p64 AluShl Rdi Rcx Builder.isOk)
+    p66 = gcKeep (Builder.aluRegReg p65 AluOr R8 Rdi Builder.isOk)
+    p67 = gcKeep (Builder.storeWord p66 (PtrRef PRsi f0) (RegImmReg R8) Builder.isOk)
+    p68 = gcKeep (Builder.jumpAt p67 loopL)
+    p69 = gcKeep (Builder.labelAt p68 doneL)
+    p70 = gcKeep (Builder.loadWord p69 Rax (gcSlot 1) Builder.isOk)
+    p71 = gcKeep (Builder.loadWord p70 R11 (gcSlot 4) Builder.isOk)
+    p72 = gcKeep (Builder.storeWord p71 (PtrRef PRax NativeLayout.blockHeaderSelfField) (RegImmReg R11) Builder.isOk)
+    p73 = gcKeep (Builder.jumpAt p72 retL)
+    p74 = gcKeep (Builder.labelAt p73 noneL)
+    p75 = gcKeep (Builder.aluRegReg p74 AluXor Rax Rax Builder.isOk)
+    p76 = gcKeep (Builder.labelAt p75 retL)
+    p77 = gcResetAll (Builder.ret p76)
+  in gcResetAll p77
+
+allocReuseFn : NativeFunc
+allocReuseFn =
+  rtFunc (Builder.rtFnName Builder.RtAllocReuse) 64 (Builder.erase (allocReuseFrag gcStart))
+
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
   [
@@ -3217,5 +3313,6 @@ nativeGcFuncs =
     gcHexFn,
     gcTrapBadFn,
     gcFreeAuditFn,
-    gcTrapReportFn
+    gcTrapReportFn,
+    allocReuseFn
   ]

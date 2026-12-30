@@ -532,6 +532,7 @@ export data RtFn(..) : Type where
   RtEffectId : RtFn
   RtStrShow : RtFn
   RtAlloc : RtFn
+  RtAllocReuse : RtFn
   RtAllocFast : RtFn
   RtAlloc32 : RtFn
   RtAlloc64 : RtFn
@@ -680,6 +681,7 @@ rtFnName RtStrHash = "str_hash"
 rtFnName RtEffectId = "effect_id"
 rtFnName RtStrShow = "show_str"
 rtFnName RtAlloc = "alloc"
+rtFnName RtAllocReuse = "alloc_reuse"
 rtFnName RtAllocFast = "alloc_fast"
 rtFnName RtAlloc32 = "alloc32"
 rtFnName RtAlloc64 = "alloc64"
@@ -1131,6 +1133,7 @@ rtFnSig3 RtStrHash = strHashSig
 rtFnSig3 RtEffectId = strHashSig
 rtFnSig3 RtStrShow = strShowSig
 rtFnSig3 RtAlloc = allocIntToPtrSig
+rtFnSig3 RtAllocReuse = gcWordUnarySig
 rtFnSig3 RtAllocFast = allocIntToPtrSig
 rtFnSig3 RtAlloc32 = allocIntToPtrSig
 rtFnSig3 RtAlloc64 = allocIntToPtrSig

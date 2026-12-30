@@ -20,6 +20,21 @@
   `v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举
   固定点通过）。
 
+- 跨 region 提升复制首版只覆盖“当前 `st` 作用域体直接为叶无指针不可变构造子（字段运行时 kind
+  是立即数标量 / 纯枚举）且存在直接外层本地作用域”的形状；无外层本地作用域、作用域体经
+  let / cast 间接返回、字段含指针 / 句柄 / 借用视图、运行时字符串 / 数组 / 闭包以及线性 /
+  owned / 可变句柄仍保持显式 `GcFallback(escapes-scope)` 或按原语义拒绝，不做隐式复制。移除
+  条件：`#1807` / `#1810` 收口前扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：
+  `v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、`scripts/gate.sh local`
+  与 `scripts/gate.sh pr`）。
+- `NativeUnitCache` / `ModuleASM` 的模块 key 已收窄到本单元可达闭包的定义摘要、实际消费类型
+  声明 / 分配摘要与形参事实，不再携带整程序 `ugFamDigest` / `ugSummaryDigest`；但同进程
+  whole-program native passes 仍从当前入口种子可达闭包裁剪并先对整程序优化再按模块缓存，
+  同一共享模块在不同入口下保留定义集可能不同，入口根单元不写模块缓存。后续把 native pass
+  输入显式化到模块依赖闭包 / Product 根时移除该近似并恢复跨入口共享模块缓存一致性（允许版本：
+  `v0.1.1-alpha.16`；验收：切换 app 入口 / 入口模块与库模块检查时共享模块 `ModuleASM` 重算数
+  为 0、产物字节一致，`scripts/gate.sh local` 与 `stage0-vuna test packages/compiler` 通过）。
+
 ## v0.1.1-alpha.13
 
 - `Base.Container.Borrow` / `MutArray` / `MutDynArray` / `Arena` 的 Borrow 契约定义仍保留

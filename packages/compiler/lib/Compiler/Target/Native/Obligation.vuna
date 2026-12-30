@@ -559,7 +559,13 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
     (IOp (IJmp l)) =>
       case NameIndex.lookup (labelString l) labels of
         Just j => BlockResult d0 [(j, st)]
-        Nothing => BlockResult (append d0 (exitDiags checkFrame st)) []
+        Nothing =>
+          -- 堆降级互递归组共享同一活动帧，跨函数尾跳到同组 `vuna_heap_loop_*`
+          -- 是帧内续转，不按退出本函数检查关帧；标签存在性由 `Verify` 校验。
+          if startsWith "vuna_heap_loop_" (labelString l) then
+            BlockResult d0 []
+          else
+            BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmpFn _target)) =>
       BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmpReg _)) =>

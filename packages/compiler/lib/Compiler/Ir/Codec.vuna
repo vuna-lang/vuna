@@ -90,6 +90,7 @@ irAllocPlaceTags = allValues
 
 data IrAllocFallbackTag : Type where
   IrAllocGcTagNoScope : IrAllocFallbackTag
+  IrAllocGcTagEscapes : IrAllocFallbackTag
   IrAllocGcTagUnknown : IrAllocFallbackTag
   IrAllocGcTagUnsupported : IrAllocFallbackTag
   IrAllocGcTagMissingSummary : IrAllocFallbackTag
@@ -587,6 +588,7 @@ encAllocFallback fuel reason acc =
   else
     case reason of
       IrGcNoScope => B.encTagAt irAllocFallbackTags IrAllocGcTagNoScope acc
+      IrGcEscapesScope => B.encTagAt irAllocFallbackTags IrAllocGcTagEscapes acc
       IrGcUnknownCallee => B.encTagAt irAllocFallbackTags IrAllocGcTagUnknown acc
       IrGcUnsupportedShape => B.encTagAt irAllocFallbackTags IrAllocGcTagUnsupported acc
       IrGcMissingSummary => B.encTagAt irAllocFallbackTags IrAllocGcTagMissingSummary acc
@@ -692,6 +694,7 @@ decAllocFallback fuel c =
 
 decAllocFallbackTag : IrAllocFallbackTag -> Int -> B.Cur -> Maybe (IrAllocFallbackReason, B.Cur)
 decAllocFallbackTag IrAllocGcTagNoScope _ c = Just (IrGcNoScope, c)
+decAllocFallbackTag IrAllocGcTagEscapes _ c = Just (IrGcEscapesScope, c)
 decAllocFallbackTag IrAllocGcTagUnknown _ c = Just (IrGcUnknownCallee, c)
 decAllocFallbackTag IrAllocGcTagUnsupported _ c = Just (IrGcUnsupportedShape, c)
 decAllocFallbackTag IrAllocGcTagMissingSummary _ c = Just (IrGcMissingSummary, c)

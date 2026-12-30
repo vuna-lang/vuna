@@ -249,9 +249,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   （运行时字段 kind 均为立即数标量 / 纯枚举）标为 `IrAllocPromoteCopy`：值仍在内层 region
   构造，边界处经 `st_region_promote` 前向重叠安全复制进外层 region 并更新当前作用域检查点，
   作用域退出时保留副本；没有外层本地作用域、含指针 / 不确定字段、线性 / owned / 可变句柄 /
-  借用视图或其它未覆盖逃逸形态不再产生过渡 GC 回退：用户模块在规划校验阶段明确拒绝，
-  入口根单元里的整程序派生克隆保留显式 `GcFallback(unsupported-shape)`。record 更新
-  同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
+  借用视图或其它逃逸形态保持显式 `GcFallback(escapes-scope)`，不静默复制（过渡项见
+  `TODO.md`）。record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
   （浮点装箱、可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
   由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入作用域放置协议
   前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置列出。规划后校验器
@@ -264,7 +263,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   输出确定性分配报告（按定义逐点列出类别、放置、回退原因与派生 `boundary=`，头部给出总点数、
   GC 回退数、不同边界数与 `copy-sites`），不另建 profile / ledger 文件。`boundary=` 只从放置
   事实派生：`scope:N` / `caller`（调用方活跃 region，原目的地分配）/
-  `promote:scope:N`（提升复制目标外层作用域）/ `fallback:<reason>` / `none`；
+  `escape:escapes-scope`（未覆盖逃逸的登记回退边界）/ `promote:scope:N`（提升复制目标外层作用域）/ `fallback:<reason>` / `none`；
   `copy-sites` 按 `IrAllocPromoteCopy` 放置事实计数。region 生命周期读数走 native 运行时诊断（`gcstart` / `gcend`
   行尾 `rlive=` 当前 fiber 保留、`ralloc=` 累计 region 分配、`rpeak=` 单 fiber 高水位（跨
   fiber 取最大）、`rfreed=` 复位累计释放、`renter=` 进入作用域次数、`rcopy=` / `rcopyb=`

@@ -7044,15 +7044,14 @@ startFunc ln show mainName mainUnit cafs needs =
       append
         [ICall (nativeRtSym "init_runtime_state")]
         (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtSym "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtSym "init_io_scratch")] else []))
-    -- 只读 GC 计数器；放在运行时初始化之后、CAF / 入口求值之前，量的是用户入口期间的分配
-    -- （纯值 main 的入口壳是 CAF，必须在 probe 之后求值）。
+    -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = ((if needs.inHeap || needs.inRegion || needs.inOwned then [ICall (nativeRtSym "gc_probe_start")] else []) : List Instr)
     gcProbeEndInstrs = ((if needs.inHeap || needs.inRegion || needs.inOwned then [ICall (nativeRtSym "gc_probe_end")] else []) : List Instr)
     allocFastSetup = ((if needs.inHeap then allocFastSetupInstrs else []) : List Instr)
     callMain =
       append
         (append [(IOp (IBinReg AluAnd Rsp (OpImm (0 - 16)))), (IOp (IMovMem (OpRip (nativeExactDataSym nativeStackTopLabel)) (RegImmReg Rsp)))] runtimeInitInstrs)
-        (append gcProbeStartInstrs $ append cafInit [ICall (nativeFuncSym mainName)])
+        (append cafInit $ append gcProbeStartInstrs [ICall (nativeFuncSym mainName)])
     printer =
       ((case show of
         EntryShowNone => []

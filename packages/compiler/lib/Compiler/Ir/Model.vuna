@@ -252,6 +252,7 @@ irLamSpecSetTy spec ty = IrLamSpec ty
 -- 分配规划产生、native 代码生成消费；不在消费点重新推断。
 export data IrAllocFallbackReason(..) : Type where
   IrGcNoScope : IrAllocFallbackReason
+  IrGcEscapesScope : IrAllocFallbackReason
   IrGcUnknownCallee : IrAllocFallbackReason
   IrGcUnsupportedShape : IrAllocFallbackReason
   IrGcMissingSummary : IrAllocFallbackReason

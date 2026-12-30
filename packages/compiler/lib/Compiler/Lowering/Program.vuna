@@ -4469,10 +4469,6 @@ applyEntryInitGuard guard d =
         IrDef@{ name, arity, deps, ty, body, recOk, initGuard = True, span }
   else d
 
-findDefIn : String -> List IrDef -> Maybe IrDef
-findDefIn _ [] = Nothing
-findDefIn n (d :: rest) = if irDefName d == n then Just d else findDefIn n rest
-
 -- | 入口根单元壳：动作入口合成 `handler 链 main MkUnit` 调用；纯值零参入口也合成
 --   独立的零参根定义，避免 `initGuard` / 入口身份污染入口模块的 IR 与产码。
 withEntryShell : LangNames -> List IrDef -> List String -> String -> Maybe IrEntry -> EntryShelled
@@ -4505,26 +4501,7 @@ withEntryShell ln rawDefs defOrder entryUnit entry =
              entry2 = IrEntry (irEntryShowOf e) mainEntryDefName True handlers (irEntryRowTagsOf e)
            in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
          else
-           case findDefIn mainName rawDefs of
-             Just mdef =>
-               if irDefArity mdef == 0 && irDefUnit mdef /= entryRootUnitName then
-                 let
-                   shell =
-                     IrDef@{
-                       name = mainEntryDefName,
-                       arity = 0,
-                       deps = [mainName],
-                       ty = Just IrTyOpaque,
-                       body = IrDefBody [] (Just IrTyOpaque) (IrGlobal mainName) entryRootUnitName emptyDefRegionSig,
-                       recOk = False,
-                       initGuard = False,
-                       span = Nothing
-                     }
-                   entry2 = IrEntry (irEntryShowOf e) mainEntryDefName False (irEntryHandlersOf e) (irEntryRowTagsOf e)
-                 in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
-               else
-                 EntryShelled rawDefs defOrder entry
-             Nothing => EntryShelled rawDefs defOrder entry
+           EntryShelled rawDefs defOrder entry
 
 foldEntryHandlers : List String -> Ir -> Ir
 foldEntryHandlers [] expr = expr
