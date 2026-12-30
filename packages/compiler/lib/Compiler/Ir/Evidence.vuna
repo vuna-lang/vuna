@@ -25,6 +25,8 @@ import Compiler.Ir.Synthetic
 import Compiler.Common.Intrinsics
 import qualified Compiler.Common.NameSet as NameSet
 import qualified Compiler.Common.IntSet as IntSet
+import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.IntIndex as IntIndex
 import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
@@ -2866,52 +2868,84 @@ allDigitsFrom s i fuel =
     let c = strAt s i
     in if c >= 48 && c <= 57 then allDigitsFrom s (i + 1) (fuel - 1) else False
 
-isEvCloneOf : String -> String -> Bool
-isEvCloneOf base cloneName =
-  let prefix = base ++ "@ev"
-      lp = strLength prefix
-  in startsWith prefix cloneName && allDigitsFrom cloneName lp (strLength cloneName - lp + 1)
+cloneMarkerAt : String -> Int -> Int -> Bool
+cloneMarkerAt s i n =
+  i + 3 <= n
+    && strAt s i == 64
+    && strAt s (i + 1) == 101
+    && strAt s (i + 2) == 118
 
+cloneTargetFrom : NameSet.NameSet -> String -> Int -> Int -> Int -> Maybe String
+cloneTargetFrom names cloneName fuel i n =
+  if fuel <= 0 || i + 3 > n then
+    Nothing
+  else if cloneMarkerAt cloneName i n && allDigitsFrom cloneName (i + 3) (n - i - 2) then
+    let base = strSubstring 0 i cloneName
+    in if NameSet.member base names then Just base else cloneTargetFrom names cloneName (fuel - 1) (i + 1) n
+  else
+    cloneTargetFrom names cloneName (fuel - 1) (i + 1) n
+
+-- | 由 clone 名 `base@ev` / `base@ev2` 直接解析回原定义名，不再遍历全部定义名。
 cloneTargetOf : NameSet.NameSet -> String -> Maybe String
 cloneTargetOf names cloneName =
-  NameSet.foldl
-    (\acc, n =>
-      case acc of
-        Just _ => acc
-        Nothing => if isEvCloneOf n cloneName then Just n else Nothing)
-    Nothing
-    names
+  let n = strLength cloneName
+  in cloneTargetFrom names cloneName n 0 n
 
-collectDefsByName : List IrDef -> List String -> List IrDef
-collectDefsByName defs [] = []
-collectDefsByName defs (n :: rest) =
-  case findDef n defs of
-    Nothing => collectDefsByName defs rest
-    Just d => d :: collectDefsByName defs rest
+collectDefsByNameIdx : NameIndex.NameIndex IrDef -> List String -> List IrDef
+collectDefsByNameIdx _ [] = []
+collectDefsByNameIdx tbl (n :: rest) =
+  case NameIndex.lookup n tbl of
+    Nothing => collectDefsByNameIdx tbl rest
+    Just d => d :: collectDefsByNameIdx tbl rest
 
-clonesForGroup : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
-clonesForGroup origNames members clones =
-  case clones of
-    [] => []
-    c :: rest =>
-      case cloneTargetOf origNames (irDefName c) of
-        Just target =>
-          if NameSet.member target members then c :: clonesForGroup origNames members rest else clonesForGroup origNames members rest
-        Nothing => clonesForGroup origNames members rest
-
-rebuildGroup : NameSet.NameSet -> List IrDef -> List IrDef -> IrGroup -> IrGroup
-rebuildGroup origNames newDefs clones g =
+rebuildGroupAt : NameIndex.NameIndex IrDef -> IntIndex.IntIndex (List IrDef) -> Int -> IrGroup -> IrGroup
+rebuildGroupAt newDefsIdx cloneBuckets gIdx g =
   let
     members = map irDefName g.irGroupDefs
-    originals = collectDefsByName newDefs members
-    extra = clonesForGroup origNames (NameSet.fromFoldable members) clones
+    originals = collectDefsByNameIdx newDefsIdx members
+    extra = reverse (fromMaybe [] (IntIndex.lookup gIdx cloneBuckets))
   in IrGroup g.irGroupIsRec (append originals extra)
+
+rebuildGroupsGo : NameIndex.NameIndex IrDef -> IntIndex.IntIndex (List IrDef) -> Int -> List IrGroup -> List IrGroup
+rebuildGroupsGo _ _ _ [] = []
+rebuildGroupsGo newDefsIdx cloneBuckets i (g :: rest) =
+  rebuildGroupAt newDefsIdx cloneBuckets i g :: rebuildGroupsGo newDefsIdx cloneBuckets (i + 1) rest
+
+indexGroupsFrom : Int -> List IrGroup -> List (Int, IrGroup) -> List (Int, IrGroup)
+indexGroupsFrom _ [] acc = acc
+indexGroupsFrom i (g :: rest) acc = indexGroupsFrom (i + 1) rest ((i, g) :: acc)
+
+groupMemberPairs : (Int, IrGroup) -> List (String, Int)
+groupMemberPairs p =
+  case p of
+    (i, g) => map (\n => (n, i)) (map irDefName g.irGroupDefs)
+
+memberGroupTbl : List IrGroup -> NameIndex.NameIndex Int
+memberGroupTbl groups =
+  NameIndex.fromFoldableLast (concatMap groupMemberPairs (indexGroupsFrom 0 groups []))
+
+cloneBucketsOf : NameSet.NameSet -> NameIndex.NameIndex Int -> List IrDef -> IntIndex.IntIndex (List IrDef)
+cloneBucketsOf origNames memberGroup clones =
+  foldl
+    (\buckets, c =>
+      case cloneTargetOf origNames (irDefName c) of
+        Nothing => buckets
+        Just target =>
+          case NameIndex.lookup target memberGroup of
+            Nothing => buckets
+            Just gi =>
+              let old = fromMaybe ([] : List IrDef) (IntIndex.lookup gi buckets)
+              in IntIndex.insert gi (c :: old) buckets)
+    IntIndex.empty
+    clones
 
 rebuildGroups : NameSet.NameSet -> List IrDef -> List IrDef -> List IrGroup -> List IrGroup
 rebuildGroups origNames newDefs clones groups =
-  case groups of
-    [] => []
-    g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
+  let
+    newDefsIdx = NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) newDefs)
+    memberGroup = memberGroupTbl groups
+    cloneBuckets = cloneBucketsOf origNames memberGroup clones
+  in rebuildGroupsGo newDefsIdx cloneBuckets 0 groups
 
 -- | 对整个单元跑切片并保持原 SCC 分组；clone 放到目标定义所在组。
 -- 动作入口的 handler 安装与 Unit 应用已经在零参入口壳中物化为普通 IR 调用，

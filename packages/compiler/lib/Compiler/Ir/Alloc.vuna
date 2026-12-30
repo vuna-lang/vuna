@@ -1111,17 +1111,21 @@ collectCallerSafety decls tbl destSet refs (name :: rest) checked =
         checked2 = foldl (\acc, r => checkCallerRef decls tbl destSet r acc) checked rs
       in collectCallerSafety decls tbl destSet refs rest checked2
 
-computeDestDefs : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List String
-computeDestDefs decls summaryTbl required defs =
+statusOfTbl : NameIndex.NameIndex SummaryStatus -> String -> SummaryStatus
+statusOfTbl tbl name =
+  case NameIndex.lookup name tbl of
+    Just status => status
+    Nothing => SummaryOwn
+
+computeDestDefs : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> List IrDef -> List String
+computeDestDefs decls summaryTbl tbl recs statusTbl defs =
   let
-    tbl = defTblOf defs
-    recs = recursiveDefNames defs
     direct =
       filter
         (\d =>
           let
             name = irDefName d
-            status = summaryStatusOfDef decls recs summaryTbl required d
+            status = statusOfTbl statusTbl name
             summaryAllowed =
               case status of
                 SummaryOk =>
@@ -1475,11 +1479,11 @@ planDefBody decls tbl destDefs dest fbOverride body =
   let ctx = PlanCtx decls tbl destDefs Nothing dest dest fbOverride in
   planExpr (96 + 12 * irSize body) ctx body
 
-planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameSet.NameSet -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> IrDef -> IrDef
-planDef decls tbl destDefs recs summaryTbl required fallbackAllowed (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+planDef : List IrTyDecl -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> NameIndex.NameIndex SummaryStatus -> NameSet.NameSet -> IrDef -> IrDef
+planDef decls tbl destDefs statusTbl fallbackAllowed (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     dest = NameSet.member name destDefs
-    status = summaryStatusOfDef decls recs summaryTbl required (IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = body, recOk = recOk, initGuard = initGuard, span = span })
+    status = statusOfTbl statusTbl name
     fbBase =
       case status of
         SummaryMissing => Just IrGcMissingSummary
@@ -1495,12 +1499,19 @@ planDef decls tbl destDefs recs summaryTbl required fallbackAllowed (IrDef@{ nam
 
 export planAllocationsWithSummariesKeeping : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsWithSummariesKeeping decls summaryTbl required fallbackAllowed defs =
+  planAllocationsPrepared decls summaryTbl required fallbackAllowed (Scope.expandScopeWrappers defs)
+
+-- | 已由 native pass `NpStScope` 展开作用域包装后的分配规划入口：不再重复展开。
+export planAllocationsPrepared : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> NameSet.NameSet -> List IrDef -> List IrDef
+planAllocationsPrepared decls summaryTbl required fallbackAllowed defs =
   let
-    defs1 = Scope.expandScopeWrappers defs
-    tbl = defTblOf defs1
-    recs = recursiveDefNames defs1
-    destDefs = NameSet.fromFoldable (computeDestDefs decls summaryTbl required defs1)
-  in map (planDef decls tbl destDefs recs summaryTbl required fallbackAllowed) defs1
+    tbl = defTblOf defs
+    recs = recursiveDefNames defs
+    statusTbl =
+      NameIndex.fromFoldableLast
+        (map (\d => (irDefName d, summaryStatusOfDef decls recs summaryTbl required d)) defs)
+    destDefs = NameSet.fromFoldable (computeDestDefs decls summaryTbl tbl recs statusTbl defs)
+  in map (planDef decls tbl destDefs statusTbl fallbackAllowed) defs
 
 export planAllocationsWithSummaries : List IrTyDecl -> NameIndex.NameIndex IrAllocFunctionSummary -> NameSet.NameSet -> List IrDef -> List IrDef
 planAllocationsWithSummaries decls summaryTbl required defs =
