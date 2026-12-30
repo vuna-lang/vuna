@@ -131,7 +131,7 @@ caseDirKey s =
     parts = (split "/" s : List String)
   in join "_" parts
 
--- | 读运行目录；suite 根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
+-- | 读运行目录；仓库根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
 readRunEnv : String ->{env} Env
 readRunEnv caseKey =
   let

@@ -22,6 +22,7 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.Lock as Lock
 import Apps.Test.App.CaseModule as TCaseModule
 import Apps.Test.App.Discovery as Discovery
+import Apps.Test.App.Family as TFamily
 import Test.Stage as TStage
 import Base.Data.List
 import Base.Effect.Process as EffProcess
@@ -368,7 +369,9 @@ packageInventoryOf pkg =
       let
         artifacts = Discovery.discoverArtifacts "${packageDir pkg}/tests"
         lines = inventoryArtifacts pkg "${packageDir pkg}/tests" artifacts
-      in (OkC lines)
+      in case TFamily.parsePackageFamilies "${packageDir pkg}/vuna.toml" of
+          ErrC e => (ErrC e)
+          OkC fp => OkC (append lines (TFamily.inventoryLines fp))
 
 -- | 内部：逐个产物产出 inventory 行（family manifest 不算单 case）。
 inventoryArtifacts : Package -> String -> List Discovery.TestArtifact ->{fs} (List String)
@@ -437,7 +440,7 @@ printResultSummary driver results =
     _ = print "${line}\n"
   in MkUnit
 
--- | 内部：把 base 接口预热进包测试的对象库（与 suite 的接口预热同口径）。
+-- | 内部：把 base 接口预热进包测试的对象库（供进程内 / 子进程 case 共用）。
 --
 -- 没有这一步，每个模块 case wrapper 子进程都要自己从源码装载 base；缓存命中用例也会
 -- 全部显示 stale。
@@ -611,7 +614,7 @@ lastSegment (x :: rest) = lastSegment rest
 -- ---------------------------------------------------------------
 -- 物化
 -- ---------------------------------------------------------------
--- | 内部：把一组 module case 物化成来源（一个包只建一次上下文）。
+-- | 内部：把一组 module case 与 family 夹具物化成来源（一个包只建一次上下文）。
 materializePackage : PkgTestOpts -> Package -> List PkgTestSpec ->{fs, Prelude.env, EffProcess.process, clock} (Check TSource.Source)
 materializePackage opts pkg specs =
   let
@@ -622,31 +625,71 @@ materializePackage opts pkg specs =
     bootstrap = readToolEnvVar TEVStage0
     buildJobs = readToolEnvVar TEVBuildJobs
     dev = readToolEnvVar TEVDev
-  in if isEmptyList specs then
-      OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) []
+    familyR = familyCasesOf opts pkg
+  in case familyR of
+      ErrC e => (ErrC e)
+      OkC familyCases =>
+        if isEmptyList specs then
+          OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) familyCases
+        else
+          let
+            ctxR = packageTestContext pkg
+          in case ctxR of
+              ErrC e => (ErrC e)
+              OkC ctx =>
+                let
+                  inputs = splitInputsOf ctx
+                  root = cacheRoot opts pkg
+                  fp = cacheTagFingerprintEff ()
+                  manifestKey = manifestKey ctx
+                  ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
+                  cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
+                  bundleSpecs = filter specReady specs
+                  bundle =
+                    if opts.pkgBundle && length bundleSpecs > 1 then
+                      let
+                        wrapper = bundleWrapperSource bundleSpecs
+                      in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
+                    else
+                      Nothing
+                  moduleCases = moduleCasesOf cache ctx inputs specs bundle
+                in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) (append familyCases moduleCases)
+
+-- | 内部：一个包的 family 夹具 case；无 tests/ 或无 family manifest 时为空。
+familyCasesOf : PkgTestOpts -> Package ->{fs} (Check (List TCase.Case))
+familyCasesOf opts pkg =
+  let
+    testsDir = "${packageDir pkg}/tests"
+    hasTest = pathExistsDir testsDir
+  in if not hasTest then
+      (OkC [])
     else
-      let
-        ctxR = packageTestContext pkg
-      in case ctxR of
-          ErrC e => (ErrC e)
-          OkC ctx =>
-            let
-              inputs = splitInputsOf ctx
-              root = cacheRoot opts pkg
-              fp = cacheTagFingerprintEff ()
-              manifestKey = manifestKey ctx
-              ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-              cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
-              bundleSpecs = filter specReady specs
-              bundle =
-                if opts.pkgBundle && length bundleSpecs > 1 then
-                  let
-                    wrapper = bundleWrapperSource bundleSpecs
-                  in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
-                else
-                  Nothing
-              moduleCases = moduleCasesOf cache ctx inputs specs bundle
-            in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) moduleCases
+      case TFamily.parsePackageFamilies "${packageDir pkg}/vuna.toml" of
+        ErrC e => (ErrC e)
+        OkC fp =>
+          let
+            cases = map (capCaseTimeout opts.pkgTimeout) (TFamily.discoverCases fp)
+          in OkC (filter (familySelected opts.pkgNames) cases)
+
+-- | 内部：`--names-file` 对 family case 精确匹配（`Nothing` = 不限制）。
+familySelected : Maybe (List String) -> TCase.Case -> Bool
+familySelected Nothing _ = True
+familySelected (Just names) c = memNameLocal c.caseName names
+
+-- | 内部：字符串是否在列表里。
+memNameLocal : String -> List String -> Bool
+memNameLocal _ [] = False
+memNameLocal x (y :: rest) = if x == y then True else memNameLocal x rest
+
+-- | 内部：CLI `--timeout` 只能压低 case 预算。
+capCaseTimeout : Int -> TCase.Case -> TCase.Case
+capCaseTimeout secs c =
+  if secs <= 0 then
+    c
+  else
+    let
+      current = c.caseMeta.metaTimeoutSecs
+    in if current <= 0 || secs < current then TCase.withTimeout secs c else c
 
 -- | 内部：列表是否为空。
 isEmptyList : List a -> Bool
@@ -657,7 +700,7 @@ isEmptyList _ = False
 vunaOf : String -> String
 vunaOf exe = if contains "/" exe then "${CliArgs.parentOf exe}/vuna" else exe
 
--- | 内部：包内测试构建缓存根；与 suite 默认同一份 `.local/test-cache`。
+-- | 内部：包内测试构建缓存根（缺省 `<项目根>/.local/test-cache`）。
 cacheRoot : PkgTestOpts -> Package ->{fs, Prelude.env} String
 cacheRoot opts pkg =
   let
@@ -952,7 +995,7 @@ sleepMicros micros =
     _ = sleepMicrosIn micros
   in MkUnit
 
--- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
+-- | 内部：缓存锁的副作用原语。
 buildLockOps : Lock.LockOps [fs, clock, EffProcess.process, TEnv.testenv]
 buildLockOps = Lock.MkLockOps@{ mkDir = (\p => makeDirExclusive p), sleep = (\n => sleepMicros n), remove = (\p => TEnv.hostRemoveTree p), ensure = (\p => TEnv.hostEnsureDir p) }
 

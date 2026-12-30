@@ -13,8 +13,8 @@
 -- 精化器的 `TC_UnknownConstructorInCase` 误报。因此改用普通记录 `CheckSample` /
 -- `EvalSample`，`Check` 的构造与解构只发生在 [Apps.Test.App.InProc]。
 --
--- 会话本身是 `runSuite` 用 `withSTRef` 分配的句柄，作为普通值传给进程内
--- 探针：状态跨 case 复用、生命周期与一次 `runSuite` 相同；句柄携带作用域 `s`，
+-- 会话本身由测试运行器用 `withSTRef` 分配的句柄，作为普通值传给进程内
+-- 探针：状态跨 case 复用、生命周期与一次测试 run 相同；句柄携带作用域 `s`，
 -- 读写要求行里有精确的 `st s` 标记。
 
 import Base.Data.List

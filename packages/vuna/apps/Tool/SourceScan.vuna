@@ -108,7 +108,7 @@ pathExistsFile path = fileExists path
 -- ---------------------------------------------------------------
 -- 诊断码 → 示例夹具（`explain`/`gen-errors` 共用；生成物不参与门禁）
 -- ---------------------------------------------------------------
--- | 内部：各包的 suite cases 目录（相对仓库根）。
+-- | 内部：各包的测试 cases 目录（相对仓库根）。
 caseDirs : List String
 caseDirs =
   [
@@ -123,7 +123,7 @@ exampleDirs =
     (append caseDirs (map (\d => "../${d}") caseDirs))
     (append (map (\d => "../../${d}") caseDirs) (append (map (\d => "../../../${d}") caseDirs) ["tests/cases", "cases", "../tests/cases"]))
 
--- | 在包 suite 的 cases（及 cwd 下的 `cases`）找第一个包含该码的
+-- | 在包测试的 cases（及 cwd 下的 `cases`）找第一个包含该码的
 -- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
 export exampleOf : String ->{fs} (Maybe String)
 exampleOf code =
