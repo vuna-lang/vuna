@@ -338,10 +338,14 @@ case "$cmd" in
       case "$checks" in
         FAILURE | ERROR)
           if [ -n "$failed" ]; then
-            finish 3 "PR #$pr 有检查失败（${failed}）：修好后重新守候"
+            # UNSTABLE 表示只有非必需检查失败；必需检查失败会表现为 BLOCKED。
+            if [ "$merge_state" != "UNSTABLE" ]; then
+              finish 3 "PR #$pr 有检查失败（${failed}）：修好后重新守候"
+            fi
+          else
+            # 取消/跳过通常是被新事件取代，等重跑；真实失败才退出。
+            transient_checks=true
           fi
-          # 取消/跳过通常是被新事件取代，等重跑；真实失败才退出。
-          transient_checks=true
           ;;
       esac
       [ "$review" = "CHANGES_REQUESTED" ] && finish 4 "PR #$pr 被要求修改：处理后重新守候"

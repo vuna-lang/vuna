@@ -22,7 +22,7 @@ case "$compiler" in
   /*) ;;
   *) compiler="$(pwd)/$compiler" ;;
 esac
-if [ -x "$compiler" ]; then
+if [ -f "$compiler" ] && [ -x "$compiler" ]; then
   vuna=$compiler
 else
   vuna=$compiler/bin/vuna

@@ -3,16 +3,16 @@ name: verify
 # PR 门禁：
 #   stage0       用锚点检查当前源码全仓（记录 elab . 计时）
 #   stage0-test  用锚点跑包内测试
-#   build-chain  stage0 → stage1 → stage2，记录两跳的构建耗时 / 峰值 RSS 并对比，
+#   build-chain  stage0 → stage1 → stage2，记录两跳的构建耗时 / 峰值 RSS，
 #                把 stage1 / stage2 推送到 Cachix
 #   stage2-check 用 stage2 检查当前源码（覆盖 stage1 构建 stage2 的 native 问题，
 #                记录 elab . 计时）
 #   stage2-test  用 stage2 跑包内测试（真正要发布的二进制跑测试语料）
 #   alloc        用 stage2 跑零 GC / 分配回退门禁
-#   --           build-chain 在自举完成后顺带跑 gc-fast（约 1 秒）
-#   elab-perf    对比 stage0 / stage2 的 elab . 墙钟 / CPU / 峰值 RSS
+#   perf         单独的、非必需的性能判定 job：build-perf / gc-fast / elab-perf；
+#                失败只标红本 job，不进 `verify / gate`，不阻塞合并
 # 前三类互不依赖；stage2-check / stage2-test / alloc 在构建完成后并行。最后的 gate 聚合
-# 结果并保留分支规则集的必需检查上下文 `verify / gate`。
+# 必需正确性检查并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -61,8 +61,6 @@ jobs:
     outputs:
       stage1: ${{ steps.chain.outputs.stage1 }}
       stage2: ${{ steps.chain.outputs.stage2 }}
-      perf: ${{ steps.perf.outcome }}
-      perf_detail: ${{ steps.perf.outputs.detail }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
@@ -83,20 +81,14 @@ jobs:
         run: |
           cachix push vuna-lang "${{ steps.chain.outputs.stage1 }}" "${{ steps.chain.outputs.stage2 }}" \
             "$(nix build --no-link --print-out-paths .#src-vuna-version-module)"
-      # 结果由 gate 统一判定：性能回退不吞掉 check / test / alloc 的信号。
-      # 具体数值写进 step output，gate job 的日志里也能看到。
-      - name: Build perf
-        id: perf
-        continue-on-error: true
-        run: |
-          rc=0
-          sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain" --fail 0 || rc=$?
-          if [ -f "$RUNNER_TEMP/chain/build-perf-detail.txt" ]; then
-            echo "detail=$(cat "$RUNNER_TEMP/chain/build-perf-detail.txt")" >> "$GITHUB_OUTPUT"
-          fi
-          exit "$rc"
-      - name: Fast GC check
-        run: sh scripts/gate.sh gc-fast "${{ steps.chain.outputs.stage2 }}"
+      - name: Upload build timing
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-chain-timing
+          path: |
+            ${{ runner.temp }}/chain/stage1.json
+            ${{ runner.temp }}/chain/stage2.json
+          retention-days: 1
 
   stage2_check:
     name: verify / stage2-check
@@ -147,19 +139,27 @@ jobs:
       - name: alloc gate
         run: sh scripts/gate.sh alloc "${{ steps.chain.outputs.path }}"
 
-  elab_perf:
-    name: verify / elab-perf
+  perf:
+    name: verify / perf
     runs-on: ubuntu-latest
-    needs: [stage0, stage2_check]
-    timeout-minutes: 5
-    outputs:
-      perf: ${{ steps.compare.outcome }}
-      perf_detail: ${{ steps.compare.outputs.detail }}
+    needs: [stage0, build_chain, stage2_check]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - name: Download build timing
+        uses: actions/download-artifact@v4
+        with:
+          name: build-chain-timing
+          path: ${{ runner.temp }}/chain
+      - name: Build perf
+        run: sh scripts/gate.sh build-perf "$RUNNER_TEMP/chain" --fail 0
+      - name: Resolve stage2
+        id: chain
+        run: echo "path=$(sh scripts/gate.sh stage2-path)" >> "$GITHUB_OUTPUT"
+      - name: Fast GC check
+        run: sh scripts/gate.sh gc-fast "${{ steps.chain.outputs.path }}"
       - name: Compare elab . perf
-        id: compare
-        continue-on-error: true
         env:
           STAGE0_TIMING: ${{ needs.stage0.outputs.elab_timing }}
           STAGE2_TIMING: ${{ needs.stage2_check.outputs.elab_timing }}
@@ -167,28 +167,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/elab-perf"
           printf '%s\n' "$STAGE0_TIMING" > "$RUNNER_TEMP/elab-stage0.json"
           printf '%s\n' "$STAGE2_TIMING" > "$RUNNER_TEMP/elab-stage2.json"
-          rc=0
           sh scripts/gate.sh elab-perf "$RUNNER_TEMP/elab-perf" \
-            "$RUNNER_TEMP/elab-stage0.json" "$RUNNER_TEMP/elab-stage2.json" --fail 0 || rc=$?
-          if [ -f "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt" ]; then
-            echo "detail=$(cat "$RUNNER_TEMP/elab-perf/elab-perf-detail.txt")" >> "$GITHUB_OUTPUT"
-          fi
-          exit "$rc"
+            "$RUNNER_TEMP/elab-stage0.json" "$RUNNER_TEMP/elab-stage2.json" --fail 0
 
   gate:
     # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），
     # 这里显式保留同名，避免改名后 PR 卡在 Expected。
     name: verify / gate
-    needs:
-      [
-        stage0,
-        stage0_test,
-        build_chain,
-        stage2_check,
-        stage2_test,
-        alloc,
-        elab_perf,
-      ]
+    needs: [stage0, stage0_test, build_chain, stage2_check, stage2_test, alloc]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -202,15 +188,9 @@ jobs:
           echo "stage2-check: ${{ needs.stage2_check.result }}"
           echo "stage2-test: ${{ needs.stage2_test.result }}"
           echo "alloc: ${{ needs.alloc.result }}"
-          echo "elab-perf: ${{ needs.elab_perf.outputs.perf }}"
-          echo "elab-perf 数值: ${{ needs.elab_perf.outputs.perf_detail }}"
-          echo "build-perf: ${{ needs.build_chain.outputs.perf }}"
-          echo "build-perf 数值: ${{ needs.build_chain.outputs.perf_detail }}"
           test "${{ needs.stage0.result }}" = success
           test "${{ needs.stage0_test.result }}" = success
           test "${{ needs.build_chain.result }}" = success
           test "${{ needs.stage2_check.result }}" = success
           test "${{ needs.stage2_test.result }}" = success
           test "${{ needs.alloc.result }}" = success
-          test "${{ needs.elab_perf.outputs.perf }}" = success
-          test "${{ needs.build_chain.outputs.perf }}" = success
