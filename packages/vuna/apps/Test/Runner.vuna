@@ -492,13 +492,13 @@ makeEnv root pkgs =
     store = readEnvVar EVPkgState
     now = now ()
     tmp = "${baseDir}/vuna-test-case-${strFromInt now}"
-    pkgDir =
+    repo =
       case pkgs of
-        p :: _ => packageDir p
+        p :: _ => projectRootEff (packageDir p)
         [] => root
-    basePath = "${CliArgs.parentOf (CliArgs.parentOf (CliArgs.parentOf pkgDir))}/packages/base"
+    basePath = "${repo}/packages/base"
     storePath = if store == "" then "${tmp}/store" else store
-  in (TEnv.mkEnv tmp storePath basePath pkgDir)
+  in (TEnv.mkEnv tmp storePath basePath repo)
 
 -- | 内部：两个微秒时间戳之间的毫秒数。
 msBetween : Int -> Int -> Int
