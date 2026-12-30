@@ -114,7 +114,7 @@ runProjectWith opts env p = runProjectWithOn (\_, _ => MkUnit) opts env p
 -- | 同 `runProjectWith`，每条结果产生后回调（`done` 从 1 开始，含 fail-fast 的 skip）。
 export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> EngineOpts -> Env -> CaseSet ->{cli | r} (List CaseResult)
 runProjectWithOn sink opts env p =
-  runCasesWithOn sink opts env (casesOf (selectProject opts p)) 1 []
+  runCasesWithOn sink opts env (casesOf (selectProject opts p)) 1 [] False
 
 -- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
 export runProjectMixed : EngineOpts -> Env -> CaseSet ->{cli} (List CaseResult)
@@ -126,24 +126,20 @@ runProjectMixedOn sink opts env p =
   runProjectWithOn sink opts env p
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
-runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{cli | r} (List CaseResult)
-runCasesWithOn _ _ _ [] _ acc = (reverse acc)
-runCasesWithOn sink opts env (c :: rest) done acc =
-  if opts.optsFailFast && anyFailedResult acc then
+runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult -> Bool ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
+runCasesWithOn _ _ _ [] _ acc _ = (reverse acc)
+runCasesWithOn sink opts env (c :: rest) done acc failed =
+  if opts.optsFailFast && failed then
     let
       skipped = CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0
       notified = sink done skipped
-    in runCasesWithOn sink opts env rest (done + 1) (skipped :: acc)
+    in runCasesWithOn sink opts env rest (done + 1) (skipped :: acc) failed
   else
     let
       r = runCaseWith env c
       notified = sink done r
-    in runCasesWithOn sink opts env rest (done + 1) (r :: acc)
-
--- | 内部：已收集结果里是否有失败。
-anyFailedResult : List CaseResult -> Bool
-anyFailedResult [] = False
-anyFailedResult (r :: rest) = if isFailure (statusOfResult r) then True else anyFailedResult rest
+      nextFailed = failed || isFailure (statusOfResult r)
+    in runCasesWithOn sink opts env rest (done + 1) (r :: acc) nextFailed
 
 -- | 退出码：失败（以及 `--strict-skips` 下的 skip）非零。
 export exitCode : EngineOpts -> List CaseResult -> Int
@@ -152,51 +148,46 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：在标准效应行里安装 `testenv` handler（bundle 经 `STRef` 原地累加），
+-- | 执行 case 体：在标准效应行里安装 `testenv` handler（收集器经 `STRef` 原地累加），
 -- 返回最终 bundle。
-runBodyWith : Env -> ( () ->{cli, testenv} Unit ) ->{cli} Bundle
-runBodyWith env body = withSTRef emptyBundle (\ref => runBodyWithAt ref env body)
+runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
+runBodyWith env body = withSTRef emptyOpen (\ref => runBodyWithAt ref env body)
 
--- | 内部：在打开的 bundle 单元作用域里安装 `testenv` handler。
-runBodyWithAt : {s : Region} -> STRef s Bundle -> Env -> ( () ->{cli, testenv} Unit ) ->{cli, st s} Bundle
+-- | 内部：在打开的收集器单元作用域里安装 `testenv` handler。
+runBodyWithAt : {s : Region} -> STRef s BundleOpen -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
 runBodyWithAt ref env body =
   let
     wrapped : () ->{cli, testenv, st s} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
-        return u -> read ref
+        return u -> finishBundle (read ref)
         ctl askEnv c -> c env
         ctl testEmit kind payload c ->
           let
-            b = read ref
-            written = write ref (addEvent kind payload b)
+            written = write ref (recordEvent kind payload (read ref))
           in c 0
         ctl testCheck e c ->
           let
-            b = read ref
-            written = write ref (addExpectation e b)
+            written = write ref (recordExpectation e (read ref))
           in c 0
         ctl testHardFail f c ->
           let
-            b = read ref
-            written = write ref (addFailure f b)
-          in read ref
+            written = write ref (recordFailure f (read ref))
+          in finishBundle (read ref)
         ctl testSkip why c ->
           let
-            b = read ref
-            written = write ref ({ b | bundleSkip = Just why })
-          in read ref
+            written = write ref (recordSkip why (read ref))
+          in finishBundle (read ref)
         ctl testExitCase code c ->
           let
-            b = read ref
             written =
               write
                 ref
-                (addExpectation
+                (recordExpectation
                   (expectTrue "exit" False "case exited with code ${strFromInt code}")
-                  (addEvent "exit" (strFromInt code) b))
-          in read ref
+                  (recordEvent "exit" (strFromInt code) (read ref)))
+          in finishBundle (read ref)
         ctl hostReadFile path c ->
           let
             exists = fileExists path
