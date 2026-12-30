@@ -8,7 +8,7 @@
 #   * 生产趟（默认）：每个 tier 的 vuna 示例按发布口径构建并运行，只收时间/空间指标：
 #     最终二进制字节、编译器构建 wall/CPU/峰值 RSS（外部工具链单列）、生成程序运行
 #     wall/CPU/峰值 RSS；不统计 `.s` 文本，也不在计时样本里打开 GC 诊断。
-#   * 观测趟（`--obs`）：同一编译器、独立空 store 重新构建，开 `VUNA_OBS`
+#   * 观测趟（`--obs`）：同一编译器、同一模块 store 重新构建，开 `VUNA_OBS`
 #     收编译器 counter 次数（`ph:"C"`，不含时间字段），并单独跑一次程序收 GC 分配/
 #     回收次数；输出独立报告，不参与生产基线的阈值。
 #
@@ -60,7 +60,7 @@ SAVE_BINARIES_DIR=""
 AB_DIR=""
 OBS_LEVEL=${VUNA_OBS_LEVEL:-2}
 TARGETS="native"
-STORE_MODE=isolated
+STORE_MODE=shared
 # 运行超时：每个 case 用参照实现（手写 C；没有 C 时用第一个被测后端）的实测时间推导，
 # 0 = 不限。`timeout_x` 的缺省按 tier 给（见 tier_timeout_x）。
 RUN_TIMEOUT_MS=0
@@ -85,8 +85,8 @@ options:
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
   --obs                  观测趟：原生 counter 次数 + 程序 GC 分配/回收（独立 JSON 报告）
   --obs-level N          `--obs` 的 VUNA_OBS 级别（默认 2）
-  --isolate-store        每次运行用 $WORK/store 的独立空对象库（默认；避免复用旧编译器产物）
-  --shared-store         复用调用方的 VUNA_PKG_STATE（快，但跨编译器改动会读到旧产物）
+  --isolate-store        可选：用 $WORK/store 隔离本次 run 的对象库（默认共享）
+  --shared-store         复用调用方 / 正常开发循环的模块 store（默认）
   --timeout-x N          golden 校验超时 = N × 参照实现耗时（默认按 tier：t5/t6/t10 为 5，其余 3）
   --timeout-min-ms N     超时下限（默认 1000）
   --timeout-max-ms N     超时上限（默认 30000）
@@ -466,8 +466,8 @@ WORK=$(mktemp -d "$TMPROOT/vuna-perf.XXXXXX" 2>/dev/null) || die "cannot create 
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
 
-# 对象库：默认每次运行用独立空 store。热 store 里可能留着**旧编译器**生成的模块接口，
-# 跨编译器改动后会被误用，读数不可比。要快速迭代可以显式 --shared-store。
+# 对象库：默认沿用调用方的 VUNA_PKG_STATE / 编译器包内 `.vuna`，与开发循环同一份
+# 模块缓存；只有显式 --isolate-store 才隔离到本次 run 的临时 store。
 if [ "$STORE_MODE" = isolated ]; then
   export VUNA_PKG_STATE="$WORK/store"
 fi
@@ -1309,11 +1309,8 @@ run_obs_bench() { # name
   [ -n "$csrc" ] && csrcs=("${bdir}/$csrc")
   local dir=$WORK/obs-$name
   mkdir -p "$dir"
-  local saved_pkg=${VUNA_PKG_STATE:-}
   local saved_obs=${VUNA_OBS-}
   local saved_obs_file=${VUNA_OBS_FILE-}
-  export VUNA_PKG_STATE="$dir.store"
-  rm -rf "$VUNA_PKG_STATE"
   export VUNA_OBS="$OBS_LEVEL"
   export VUNA_OBS_FILE="$dir/obs.jsonl"
   note "== $name (obs) =="
@@ -1354,7 +1351,6 @@ run_obs_bench() { # name
   unset VUNA_OBS VUNA_OBS_FILE
   [ -n "$saved_obs" ] && export VUNA_OBS="$saved_obs"
   [ -n "$saved_obs_file" ] && export VUNA_OBS_FILE="$saved_obs_file"
-  if [ -n "$saved_pkg" ]; then export VUNA_PKG_STATE="$saved_pkg"; else unset VUNA_PKG_STATE; fi
   if [ -z "${OBS_SKIP["$name"]:-}" ]; then OBS_OK["$name"]=true; else OBS_OK["$name"]=false; fi
   OBS_ORDER+=("$name")
   local ncounters
@@ -1363,9 +1359,6 @@ run_obs_bench() { # name
   ncounters=$(printf '%s' "$cj" | jq 'length' 2>/dev/null || printf '0')
   local ginstr=${OBS_INSTR[$name]:-n/a}
   note "  counters=$ncounters gc=$([ "${OBS_OK[$name]}" = true ] && printf ok || printf "${OBS_SKIP[$name]:-failed}") instructions=$ginstr"
-  # 观测趟每个用例用独立空 store；成功后立即清掉产物/store，避免全量并行 old/new
-  # 时临时盘累积。失败用例保留日志到 WORK 清理为止。
-  rm -rf "$dir.store"
   if [ -z "${OBS_SKIP[$name]:-}" ]; then
     rm -rf "$dir"
   fi
@@ -1397,7 +1390,7 @@ emit_obs_json() {
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "obs_level": %s,\n' "$OBS_LEVEL"
   printf '    "target": "native",\n'
-  printf '    "store_mode": "isolated-per-case",\n'
+  printf '    "store_mode": "%s",\n' "$STORE_MODE"
   printf '    "instructions_method": "perf stat -e instructions:u（单独干净运行）"\n'
   printf '  },\n'
   printf '  "benchmarks": {\n'

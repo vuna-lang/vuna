@@ -30,13 +30,15 @@ scripts/release/bootstrap.sh bootstrap
   确定性指标，与其它指标走同一套对比阈值；不再有静态 `--alloc-report` 断言门禁。
 - Bench 回归判定：`bench/run.sh` 只负责生产数据；`verify / stage1-perf`（发布前为 stage2）
   在同一 runner 同一 job 内并行跑旧 `release-vuna` 与新编译器的**全量 obs**
-  （`bench/run.sh --obs`，各自独立空 store），再由 `scripts/ci/check-bench-perf.sh` 对比
+  （`bench/run.sh --obs --isolate-store`，各自独立空 store；本地默认复用开发循环的模块
+  store），再由 `scripts/ci/check-bench-perf.sh` 对比
   确定性指标并按 warn >10% / fail >20% 判定：GC mapped / live / mapped-per-live / alloc /
   回收次数 / steady、region、owned / drops、artifact 二进制 / `.text` 字节 / 静态反汇编指令数、
   动态指令数 `instructions`（`perf stat -e instructions:u`；GitHub hosted runner 不提供可用
   PMU/perf_event，即使放开 sysctl 也失败，缺失时不阻断，由 `artifact.instructions` 兜底；
   双方都有读数时自动作为硬指标）以及编译器 `ph:"C"` 工作计数（`hit` / `clean` / `kept` /
-  `reuse_count` 越大越好，其余越小越好）。墙钟 / CPU / RSS / `gc_time_us` 不作判定项，只留在
+  `reuse_count` 越大越好，其余越小越好）；派生比值 `mapped_per_live` 在 `mapped_bytes` 与
+  `live_bytes` 均未回退时不计回归（live 降低导致比值上升不是内存回退）。墙钟 / CPU / RSS / `gc_time_us` 不作判定项，只留在
   JSON / job 日志 / 报告参考区；真实生产耗时由发布基线在同 job 内做旧/新二进制 A/B。旧锚点
   不能编译当前 bench 用例或任一用例 `run_ok=false` 都会直接失败，不静默跳过。
 - 计时数据只留在各自 job 日志：构建阶段记录耗时与峰值 RSS。**不做跨 runner 计时对比**，
@@ -75,11 +77,11 @@ scripts/release/bootstrap.sh bootstrap
    `verify / stage0-elab` 与 `verify / build-stage1` 从第 0 秒并行：前者用锚点 `elab .` 检查
    当前源码全仓，后者用锚点构建当前源码的 stage1（复用 stage0 状态缓存）。构建完成后
    `verify / stage1-elab`（stage1 检查全仓）、`verify / stage1-test`（stage1 跑
-   `test --all --jobs 4`，`VUNA_TEST_JOBS` 可覆盖 worker 数）与 `verify / stage1-perf`
-   （旧 `release-vuna` vs stage1 全量 obs 确定性指标对比）并行。
+   `test --all`：每包一个 bundle 测试进程内串行跑 module cases，复用 stage1 状态缓存）与
+   `verify / stage1-perf`（旧 `release-vuna` vs stage1 全量 obs 确定性指标对比）并行。
    `verify / gate` 聚合全部必需检查（含 `verify / stage1-perf`），分支规则集只需要这一个必需
    检查；不做跨 runner 计时对比，计时的绝对值只留在各 job 日志。PR 不构建也不验证 stage2；
-   `push main` 只运行 `stage0-elab` / `build-stage1` 预热共享状态缓存。
+   `push main` 只运行 `stage0-elab` / `build-stage1`，并在构建后预热 stage1-elab 状态缓存。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
    issue、不新增标签或额外阈值配置（性能门禁固定 warn>10% / fail>20% 口径）；关联 issue 时
    PR 正文必须用 `Closes #N`（完整完成）或 `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。

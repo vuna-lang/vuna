@@ -1,8 +1,8 @@
--- | 模块 case 的执行入口：wrapper 只 import 模块 case并调用本函数。
+-- | 模块 case 的执行入口：wrapper 只 import 模块 case 并调用本函数。
 --
 -- 运行目录与选择条件都从环境读（`TMPDIR` / `VUNA_PKG_STATE` / `VUNA_SUITE_ROOT` /
--- `VUNA_CASE_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件
--- 解耦，缓存二进制可以跨 run、跨 `--filter` / `--case` 复用。
+-- `VUNA_CASE_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件解耦，
+-- 缓存二进制可以跨 run / `--only` / `--case` 复用。
 
 import Base
 import Base.Data.List
@@ -14,11 +14,10 @@ import Test.Expect
 import Test.Project
 import Test.Report
 
--- | 跑一个 模块 case。
+-- | 旧锚点 module wrapper 兼容入口：跑一个模块 case（新 runner 只生成整包 bundle）。
 --
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
--- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
--- 全部 case。
+-- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级过滤能命中模块内全部 case。
 export runCaseModule : String -> String -> List Case ->{cli} String
 runCaseModule caseKey casePrefix cases =
   let
@@ -58,24 +57,72 @@ runCaseModule caseKey casePrefix cases =
                 _ = selfExit 1
               in ""
 
--- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
+-- | 跑 bundle 里的全部模块：一个进程内串行执行所有条目，不再按模块 `exec`。
+--
+-- 旧锚点 Runner 仍会带 `VUNA_CASE_MODULE` 选单个模块，这里保留该兼容分支；新 Runner
+-- 清空该环境变量，走单进程全集路径。
 export runCaseBundle : List (String, String, List Case) ->{cli} String
 runCaseBundle entries =
   let
     which = readTestEnvVar TEVCaseModule
-  in case bundleEntryOf which entries of
-      Just (key, prefix, cases) => runCaseModule key prefix cases
-      Nothing =>
-        let
-          _ = eprint ("unknown bundle module: ${which}\n")
-          _ = selfExit 2
-        in ""
+  in if which == "" then
+      runBundleAll entries
+    else
+      case bundleEntryOf which entries of
+        Just (key, prefix, cases) => runCaseModule key prefix cases
+        Nothing =>
+          let
+            _ = eprint ("unknown bundle module: ${which}\n")
+            _ = selfExit 2
+          in ""
 
--- | 按模块 id 查 bundle 条目。
+-- | 新 Runner 的唯一 bundle 执行路径：全部模块在同一个进程内串行执行。
+runBundleAll : List (String, String, List Case) ->{cli} String
+runBundleAll entries =
+  let
+    env = readRunEnv "bundle"
+    filters = envLines TEVCaseFilters
+    caseFilters = envLines TEVCaseCases
+    failFast = envFlag TEVCaseFailFast
+    strictSkips = envFlag TEVCaseStrictSkips
+    caseMode = not (listEmpty caseFilters)
+    innerFilters = if caseMode then caseFilters else filters
+    opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
+    project = CaseSet "bundle" (bundleCases entries)
+    selected = (selectProject opts project).projectCases
+    effective =
+      if caseMode then
+        opts
+      else if listEmpty selected && not (listEmpty filters) then
+        { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips }
+      else opts
+  in if caseMode && listEmpty selected then
+        let
+          _ = eprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
+        in ""
+      else
+        let
+          total = natToInt (length (selectProject effective project).projectCases)
+          _ = prepareInnerResults total
+          results = runProjectMixedOn (\done, r => innerSink done r) effective env project
+        in if exitCode effective results == 0 then
+            ""
+          else
+            let
+              _ = eprint (renderPretty results ++ "\n")
+              _ = selfExit 1
+            in ""
+
+-- | 按模块 id 查 bundle 条目（旧锚点兼容）。
 bundleEntryOf : String -> List (String, String, List Case) -> Maybe (String, String, List Case)
 bundleEntryOf _ [] = Nothing
 bundleEntryOf which ((key, prefix, cases) :: rest) =
   if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
+
+bundleCases : List (String, String, List Case) -> List Case
+bundleCases [] = []
+bundleCases ((_, prefix, cases) :: rest) =
+  append (namespaceCases prefix cases) (bundleCases rest)
 
 -- | `--explain`：按顺序列 inner case。
 printInnerCases : String -> List Case ->{console} Unit
@@ -151,7 +198,7 @@ readRunEnv caseKey =
     repoEnv = readTestEnvVar TEVSuiteRoot
     tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
     tmp = "${tmpRoot}/case-${caseKey}"
-    store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
+    store = storeEnv
     repo = if repoEnv == "" then "." else repoEnv
     baseDir = if repo == "." then "packages/base" else "${repo}/packages/base"
   in (mkEnv tmp store baseDir repo)

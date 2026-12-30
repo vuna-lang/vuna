@@ -111,7 +111,7 @@ applyShard Nothing p = p
 applyShard (Just pair) p =
   { p | projectCases = shard (firstOf pair) (secondOf pair) p.projectCases }
 
--- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
+-- | 标准效果行的执行（进程内顺序）。
 export runIO : {r : Row} -> Env -> Driver ->{cli | r} (List CaseResult)
 runIO env d = runIOWith (\_, _ => MkUnit) env d
 
