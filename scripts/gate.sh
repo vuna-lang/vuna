@@ -15,6 +15,7 @@
 #                     用 DIR 的 stage2 检查全仓；给了 TIMING_JSON 时记录 elab 计时
 #   stage2-test DIR   用 DIR 的 stage2 跑 test --all
 #   alloc DIR         用 DIR 的 stage2 跑零 GC / 分配回退门禁
+#   gc-fast DIR       用 DIR 的编译器跑快速 GC / 分配器健康检查（约 1 秒）
 #   build-perf DIR    对比 DIR 里 stage1 / stage2 的构建耗时与峰值 RSS
 #   elab-perf DIR STAGE0_JSON STAGE2_JSON
 #                     对比 stage0 / stage2 的 elab . 耗时与峰值 RSS
@@ -128,15 +129,24 @@ case "$mode" in
     need_dir "${1:-}"
     sh scripts/ci/check-alloc.sh "$1/bin/vuna"
     ;;
+  gc-fast)
+    need_dir "${1:-}"
+    sh scripts/ci/check-gc-fast.sh "$1"
+    ;;
   build-perf)
     need_dir "${1:-}"
-    sh scripts/ci/check-build-perf.sh "$1"
+    dir=$1
+    shift
+    sh scripts/ci/check-build-perf.sh "$dir" "$@"
     ;;
   elab-perf)
     need_dir "${1:-}"
     outdir=$1
     shift
-    sh scripts/ci/check-elab-perf.sh "$outdir" "${1:-}" "${2:-}"
+    stage0_json=${1:-}
+    stage2_json=${2:-}
+    shift 2 || true
+    sh scripts/ci/check-elab-perf.sh "$outdir" "$stage0_json" "$stage2_json" "$@"
     ;;
   perf-repro)
     need_dir "${1:-}"
@@ -150,6 +160,6 @@ case "$mode" in
     sh scripts/ci/check-elab-perf.sh "$1" "$1/elab-stage0.json" "$1/elab-stage2.json"
     ;;
   *)
-    die "usage: scripts/gate.sh local|pr|stage0-check [TIMING_JSON]|stage0-test|build-chain DIR|stage2-path|stage2-check DIR [TIMING_JSON]|stage2-test DIR|alloc DIR|build-perf DIR|elab-perf DIR STAGE0_JSON STAGE2_JSON|perf-repro DIR"
+    die "usage: scripts/gate.sh local|pr|stage0-check [TIMING_JSON]|stage0-test|build-chain DIR|stage2-path|stage2-check DIR [TIMING_JSON]|stage2-test DIR|alloc DIR|gc-fast DIR|build-perf DIR|elab-perf DIR STAGE0_JSON STAGE2_JSON|perf-repro DIR"
     ;;
 esac
