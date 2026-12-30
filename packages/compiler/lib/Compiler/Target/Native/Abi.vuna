@@ -13,8 +13,8 @@
 --   * `String` 值是**指向长度头的指针**：`[ptr]` = 字节数（i64），`[ptr+8 ..]` = 字节；
 --     字符串不可变，所有构造都分配新对象；
 --   * 堆对象前有一个 8 字节块头 `[size | flags]`（见下），指针指向块头之后的 payload；
---   * 堆是段链表（`.bss` 起始段 + `mmap` 新段），空闲块按尺寸类复用，标记-清扫 GC
---     见 `Compiler.Target.Native.Gc`。
+--   * 堆是段链表（`.bss` 起始段 + `mmap` 新段），空闲块按尺寸类复用（小请求可拆用
+--     更大的空闲块），标记-清扫 GC 见 `Compiler.Target.Native.Gc`。
 --
 -- 边界：只 import Base 与 `Native.Model`。
 
