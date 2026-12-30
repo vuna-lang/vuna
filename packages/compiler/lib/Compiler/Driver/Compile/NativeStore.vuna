@@ -51,8 +51,8 @@ nativeWriteBaseDirAction ctx m =
     Just root => ensurePkgStateDirAction (rootPkgDir root)
     Nothing => ensurePkgStateDirAction (contextDir ctx)
 
--- | native 产物的变体地址：编译器二进制身份 + target + debug。普通/调试构建与不同编译器
--- 产出的同模块 `.s` 分槽存放，不互相覆盖。
+-- | native 产物的变体地址：编译器缓存行为身份（`cache-tag`）+ target + debug。普通/调试
+-- 构建与不同缓存身份的编译器产出的同模块 `.s` 分槽存放，不互相覆盖。
 export nativeUnitVariantOf : Bool ->{fs, env} String
 nativeUnitVariantOf debug =
   let

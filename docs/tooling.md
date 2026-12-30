@@ -5,7 +5,9 @@
 - `vuna`：唯一入口（单二进制）。命令：
   - 编译器：`elab`（精化 / 检查，写接口缓存）/ `build`（复用精化缓存，lower + codegen +
     链接；`--emit-only` 只产后端文件与 `build.sh`；`--alloc-report` 只输出规划后的分配点 /
-    放置 / GC 回退原因审计报告）/ `clean`（清理本地中间产物状态目录）/ `version` / `help`
+    放置 / GC 回退原因审计报告；`--identity-only DIR` 只输出该包将要写入的 `build-id` /
+    `cache-tag`，供打包脚本回写身份，不构建）/ `clean`（清理本地中间产物状态目录）/
+    `version` / `help`
   - 测试：`test`
   - 格式化：`fmt [--check] [PATH]...`（默认递归扫描 workspace/包根下全部 `.vuna`，包含 `bench/`
     与全部测试夹具，跳过生成物 / 缓存目录；显式 PATH 可为文件或目录；文件头连续注释块中出现

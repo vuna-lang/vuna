@@ -49,7 +49,7 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <dir>)
-  ${prog} build [--release] [--debug] [--out DIR] [--app NAME] [--emit-only] [--alloc-report] (<file.vuna> | [DIR])
+  ${prog} build [--release] [--debug] [--out DIR] [--app NAME] [--emit-only] [--alloc-report] [--identity-only] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            构建时选择 app（匹配 app 名或产物名）
   --fix                 应用可安全自动修复的 warning suggestion
@@ -58,6 +58,7 @@ compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <
   --out DIR             构建产物目录
   --emit-only           只产后端文件与 build.sh，不链接 / 汇编
   --alloc-report        输出规划后的分配点 / 放置 / GC 回退原因审计报告，不写产物
+  --identity-only       只输出构建的 build-id / cache-tag，不精化、不发射、不链接
   ${prog} clean [DIR]         清理本地中间产物
   ${prog} test [DIR] [--all]  运行测试（见 `${prog} test --help`）
   ${prog} fmt [--check] [PATH]...        格式化源码（见 `${prog} fmt --help`）
@@ -2202,6 +2203,7 @@ buildParse : String -> Bool -> Bool -> Maybe String -> Maybe String -> Maybe Str
 buildParse prog emitOnly printResult out dir pkg entry args o =
   case args of
     [] => buildRun emitOnly printResult (defaultDir dir) out pkg entry o
+    "--identity-only" :: rest => identityOnlyArgs prog rest o
     "--alloc-report" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markAllocReport o)
     "--emit-only" :: rest => buildParse prog True printResult out dir pkg entry rest o
     "--no-link" :: rest => buildParse prog True printResult out dir pkg entry rest o
@@ -2300,6 +2302,34 @@ allocReportEntry ctx entry o =
       let
         _ = print (firstOf p)
       in (0, o)
+
+-- | `build --identity-only DIR`：只计算构建包将要写入的 `build-id` / `cache-tag`。
+-- 打包脚本用新建出的二进制回写自身身份，避免继续沿用旧锚点写的身份文件。
+identityOnlyArgs : String -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+identityOnlyArgs prog args o =
+  case args of
+    [] => withOpts o (\_ => usageErr prog)
+    "--release" :: rest => identityOnlyArgs prog rest (markRelease o)
+    [dir] => if startsWith "-" dir then withOpts o (\_ => removedFlag prog dir) else identityOnlyRun prog dir o
+    _ => withOpts o (\_ => usageErr prog)
+
+identityOnlyRun : String -> String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
+identityOnlyRun _prog dir o =
+  let
+    pkgR = loadPackage dir
+  in case pkgR of
+      ErrC e => printDiag o e
+      OkC pkg =>
+        let
+          ctxR = appContextEff o.optRelease pkg
+        in case ctxR of
+            ErrC e => printDiag o e
+            OkC ctx =>
+              let
+                bid = buildIdForEff ctx
+                cid = cacheTagForEff ctx
+                _ = print "build-id=${bid}\ncache-tag=${cid}\n"
+              in (0, o)
 
 -- | 单文件构建（原 `compile` 的入口面）：产物名固定 `prog`，输出到 `--out`（缺省 `.output`）。
 buildFileRun : Bool -> Bool -> String -> Maybe String -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
@@ -2471,8 +2501,10 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
               files = firstOf p
               scriptBytes = nativeBuildScript name files o.optDebug
             in let
-              bid = buildIdForEff (packageContext pkg)
+              bid = buildIdForEff ctx
+              cid = cacheTagForEff ctx
               _ = writeFile "${outDir}/build-id" "${bid}\n"
+              _ = writeFile "${outDir}/cache-tag" "${cid}\n"
               _ = writeFile scriptPath scriptBytes
               code =
                 if noCompile then

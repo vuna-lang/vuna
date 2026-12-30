@@ -1245,7 +1245,7 @@ payloadSelfOk _m = True
 -- `<包状态>/prelude/artifacts/checked-module/<pkgKey>/<模块>/<输入摘要>.elab`（依赖侧的状态加载与失效判定读它）；
 -- 写失败/归属缺口只打 note（不影响 check 结果），缺口存在时**不写**（避免依赖方拿到不完整状态）。
 -- | 精化输入摘要的环境段用**编译器源码身份**（`build-id`，`compilerTagEff`）；帧 tag 另带
--- 二进制 `cache-tag` 作为安全门。
+-- 缓存行为身份 `cache-tag`（源码身份 + 构建者源码身份）作为安全门。
 -- | iface 与源码同布局：`<包目录>/lib/.../X.vuna` → 同目录 `X.iface`。
 -- | 本包模块的 `SourceInfo`：源摘要直接取闭包扫描时算好的 `cmSrc`（同一个
 -- `contentAddress`），这里只补 mtime / size，不再重读源文件。

@@ -1,21 +1,22 @@
--- | 编译器身份：构建期烘焙的内容常量（`build-id`）与缓存 tag 的唯一来源。
--- 编译器缓存键里的「编译器身份」段。
+-- | 编译器身份：两个**语义**身份的唯一来源。
 --
--- `check` 缓存、build 视图、iface 分桶与 `pkgEnv` 都要求同一段身份，
--- 消费方分布在 `Driver.Compile` / `Loader.Flatten`。这里只有一个实现，
--- 任何新增缓存都必须用它。
+-- 1. `build-id`（编译器源码身份）：
+--    * 编译器包（含 `Compiler.Driver.Compile.BuildMeta` 标记模块）的 `build-id` =
+--      该包源闭包 + 其依赖身份摘要 + `buildIdSchema`（`compilerIdOf`）；
+--    * 不是编译器包（也没有依赖编译器包）的产物继承构建它的编译器源码身份；
+--    * 只随编译器包与其依赖的源码 / manifest 变化，不随 CLI / test-runner 改动、
+--      构建目录、stage 或重建变化。
 --
--- 口径：**身份属于编译器闭包，不属于打包它的 CLI**。
---   * 编译器包（本包模块含 `Compiler.Driver.Compile.BuildMeta` 这类入口标记）的 `build-id` =
---     本包源闭包 + 依赖身份摘要 + `buildIdSchema` 的摘要（`compilerIdOf`）；
---     `vuna build` 把它写进产物目录；发布自举产物时 `build-id` 随 `bin/vuna` 一起打包。
---   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
+-- 2. `cache-tag`（缓存行为身份）：
+--    * `cacheIdOf buildId builderBuildId`：同时绑定被构建编译器的源身份与构建它的
+--      编译器源身份；旋转窗口内同一份源码由不同锚点编译出的二进制因此不共缓存，
+--      而 CLI / test-runner 改动不改变它；
+--    * 用作 ElabUnit / LocationTable / ModuleIR / ModuleASM 帧 tag、native 变体路径、
+--      `build-meta.compiler`、test bundle 指纹与 CI stage1 cache key。
+--    * 不使用整份二进制内容哈希：字节不是语义身份。
 --
--- 运行时读取顺序：vuna home 的 `lib/vuna/build-id` 或构建产物根的 `build-id` →
--- 路径 + 大小 + mtime 兜底（未安装的临时产物；保守，但换目录/重建就会换代）。
---
--- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
--- 产物字节不进身份。
+-- 运行时读取顺序：vuna home 的 `lib/vuna/<name>` 或构建产物根的 `<name>` →
+-- `build-id` 缺失时回退路径 + 大小 + mtime（未安装的临时产物）。
 
 import Base
 import Base.Data.List as List
@@ -31,7 +32,11 @@ buildIdFileName = "build-id"
 
 -- | 身份摘要的 schema（结构变化必须 bump；旧身份自然失配）。
 export buildIdSchema : String
-buildIdSchema = "compiler-id 3"
+buildIdSchema = "compiler-id 4"
+
+-- | 缓存行为身份的 schema。
+export cacheIdSchema : String
+cacheIdSchema = "compiler-cache 1"
 
 -- | 编译器闭包的内容身份：本包源闭包（模块名 → 内容哈希，按名排序）+ 依赖身份摘要。
 --
@@ -40,6 +45,15 @@ export compilerIdOf : List (String, Int) -> String -> String
 compilerIdOf own depsDigest =
   addrOf
     (buildIdSchema :: depsDigest :: map sourceFrag (sortBy (\a, b => firstOf a <= firstOf b) own))
+
+-- | 缓存行为身份：编译器源码身份 + 构建它的编译器源码身份。
+--
+-- stage1（旧锚点构建）与 stage2 / stage3（当前源码构建）源码身份相同但构建者身份
+-- 不同，因此缓存帧隔离；同一 stage 内只改 CLI / test-runner 时两者都不变，编译缓存
+-- 继续命中。纯函数，运行时就绪与打包脚本共用。
+export cacheIdOf : String -> String -> String
+cacheIdOf sourceId builderBuildId =
+  addrOf [cacheIdSchema, sourceId, builderBuildId]
 
 sourceFrag : (String, Int) -> String
 sourceFrag p = "${firstOf p}=${strFromInt (secondOf p)}"
@@ -70,11 +84,11 @@ compilerTagEff =
             Nothing => vunaVersion
             Just size => "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
 
--- | 缓存命名空间 tag：编译器**二进制**身份（安装时由 nix 写入 `cache-tag`）。
+-- | 缓存命名空间 tag：编译器**缓存行为**身份（构建时按 `cacheIdOf` 写入 `cache-tag`）。
 --
 -- 与 `build-id`（源码闭包身份）分开：同一份源码闭包可能由不同锚点编译出行为不同的
--- 二进制（旋转窗口内），缓存键必须区分它们；否则会把旧二进制写的接口摘要当成本二进制的
--- 结果。缺失时回退 `compilerTagEff`（开发构建 / 旧安装）。
+-- 二进制（旋转窗口内），`cache-tag` 通过构建者源码身份区分它们；但不随打包它的 CLI /
+-- test-runner 改动变化。缺失时回退 `cacheIdOf 源身份 源身份`（临时产物）。
 export cacheTagEff : () ->{fs, env} String
 cacheTagEff =
   let
@@ -82,7 +96,10 @@ cacheTagEff =
     found = readNamedNear exe cacheTagFileName
   in case found of
       Just t => t
-      Nothing => compilerTagEff ()
+      Nothing =>
+        let
+          sourceId = compilerTagEff ()
+        in cacheIdOf sourceId sourceId
 
 -- | 缓存 tag 文件名。
 cacheTagFileName : String
@@ -126,8 +143,8 @@ compilerFingerprintEff =
     tag = compilerTagEff ()
   in (textHashOf tag)
 
--- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
--- 行为可能不同的两个编译器二进制。落盘产物 / 测试二进制缓存一律用它。
+-- | 缓存命名空间指纹：用**缓存行为**身份（`cache-tag`）派生。落盘产物 / 测试二进制
+-- 缓存一律用它。
 export cacheTagFingerprintEff : () ->{fs, env} Int
 cacheTagFingerprintEff =
   let

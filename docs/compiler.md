@@ -347,6 +347,11 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 回退到用户缓存根；落盘布局为
 `<状态>/prelude/artifacts/checked-module/<pkgKey>/<模块路径>/<槽地址>.elab`，位置/文档
 sidecar 为 `<状态>/prelude/artifacts/location-table/<pkgKey>/<模块路径>/<原始源摘要>.loc`。
+编译器身份分两层：`build-id` 是编译器包源闭包 + 依赖身份的源码身份（不含 CLI / test-runner，
+跨目录 / 阶段稳定）；`cache-tag = hash(build-id, 构建它的编译器源码身份)` 是缓存行为身份，
+用于帧 tag、native 变体路径、`build-meta.compiler`、test bundle 指纹与 CI stage1 缓存键，
+不再使用整份二进制哈希。打包脚本在 stage1 产出后通过 `vuna build --identity-only` 用新二进制
+自身计算并回写身份文件。
 槽地址只由格式版本、包身份、模块名、语义源摘要与包环境（manifest 语义投影 + 依赖 manifest
 语义投影 + 编译器源码身份 + release/debug）决定。语义源摘要只编码 token 语义流，不含
 注释 / 空白 / span / docs / 路径；位置 sidecar 帧头记录语义摘要与语义锚点，载荷保留定义的
