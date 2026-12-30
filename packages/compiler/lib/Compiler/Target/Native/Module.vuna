@@ -776,7 +776,9 @@ flatLayoutOfElem : IrElemLayout -> Maybe IrElemLayout
 flatLayoutOfElem elem =
   case elem of
     IrElemInline _ => Just elem
-    IrElemSum _ => Just elem
+    -- 纯枚举（全 nullary）元素布局是单字立即数 tag，不是 flat 块指针；
+    -- 不能走 flat 聚合的拷贝 / 装箱 / sret 路径。
+    IrElemSum _ => if ElemLayout.irElemWordRepr elem then Nothing else Just elem
     _ => Nothing
 
 elemLayoutOfTy : FGen -> Maybe IrTy -> IrElemLayout
@@ -986,27 +988,6 @@ boxFlatPayloadSlotIf st src arg =
     Just layout => boxFlatSlot st src layout
     Nothing => ([], st)
 
-boxFlatFromRax : FGen -> IrElemLayout -> (List Instr, FGen)
-boxFlatFromRax st layout =
-  let
-    saveP = freshSlotCls NClsPtr st
-    saveSlot = firstOf saveP
-    st1 = secondOf saveP
-    alloc = genAlloc st1 (flatWordsOfElem layout)
-    obj = secondOf3 alloc
-    copy = copyFlatRsiRdi (thirdOf3 alloc) layout
-    ins =
-      append
-        [(IOp (IMovMem (OpMem $ slotMem saveSlot) (RegImmReg Rax)))]
-        (append (firstOf3 alloc)
-          (append
-            [
-              (IOp (IMov (OpReg Rsi) (OpMem $ slotMem saveSlot))),
-              (IOp (IMov (OpReg Rdi) (OpMem $ slotMem obj)))
-            ]
-            (append (firstOf copy) [(IOp (IMov (OpReg Rax) (OpReg Rdi)))])))
-  in (ins, secondOf copy)
-
 -- ---------------------------------------------------------------
 -- flat ⇄ 箱化回退聚合表示转换
 --
@@ -1114,25 +1095,90 @@ boxedTreeFieldsFromFlat fuel st src flatBase dst boxBase (f :: rest) =
       tail = boxedTreeFieldsFromFlat fuel (secondOf r) src flatBase dst (boxBase + ElemLayout.irWordBytes) rest
   in (append (firstOf r) (firstOf tail), secondOf tail)
 
-boxSumDispatchToBoxed : List IrCtorLayout -> List LocalLabel -> Slot -> List Instr
-boxSumDispatchToBoxed [] _ _ = []
-boxSumDispatchToBoxed _ [] _ = []
-boxSumDispatchToBoxed (c :: rest) (l :: ls) tagSlot =
+-- | 构造子字段搬运形状键：字段 offset 与是否嵌套 flat 相同则箱化/解箱搬运指令相同。
+--   用于把多构造子 switch 压缩为按形状分组的少数分支（同形构造子共享一条臂）。
+fieldCopyKey : IrFieldLayout -> String
+fieldCopyKey f =
+  case flatLayoutOfElem f.irFieldElem of
+    Just nested => "n${strFromInt f.irFieldOffset}:${layoutHelperKey nested}"
+    Nothing => "w${strFromInt f.irFieldOffset}"
+
+ctorCopyKey : IrCtorLayout -> String
+ctorCopyKey c = join "|" (map fieldCopyKey c.irCtorPayload.irProductFields)
+
+record CtorCopyGroup where
+  cgKey : String
+  cgRep : IrCtorLayout
+  cgTags : List Int
+
+insertCtorCopyGroup : CtorCopyGroup -> List CtorCopyGroup -> List CtorCopyGroup
+insertCtorCopyGroup g [] = [g]
+insertCtorCopyGroup g (x :: rest) =
+  if x.cgKey == g.cgKey then
+    { x | cgTags = append x.cgTags g.cgTags } :: rest
+  else x :: insertCtorCopyGroup g rest
+
+groupKeyNonEmpty : CtorCopyGroup -> Bool
+groupKeyNonEmpty g = g.cgKey /= ""
+
+groupCtorsByCopy : List IrCtorLayout -> List CtorCopyGroup
+groupCtorsByCopy [] = []
+groupCtorsByCopy (c :: rest) =
+  let
+    k = ctorCopyKey c
+    g = CtorCopyGroup k c [c.irCtorTag]
+  in insertCtorCopyGroup g (groupCtorsByCopy rest)
+
+dispatchGroupTags : List Int -> LocalLabel -> Slot -> List Instr
+dispatchGroupTags [] _ _ = []
+dispatchGroupTags (t :: rest) l tagSlot =
   append
     ([
-      (IOp (ICmpMem (OpMem $ slotMem tagSlot) (RegImmImm c.irCtorTag))),
+      (IOp (ICmpMem (OpMem $ slotMem tagSlot) (RegImmImm t))),
       (IOp (IJcc CondE l))
     ] : List Instr)
-    (boxSumDispatchToBoxed rest ls tagSlot)
+    (dispatchGroupTags rest l tagSlot)
 
-boxFlatTreeSumArms : Int -> FGen -> Slot -> Slot -> IrSumLayout -> List IrCtorLayout -> List LocalLabel -> LocalLabel -> (List Instr, FGen)
-boxFlatTreeSumArms _ st _ _ _ [] _ _ = ([], st)
-boxFlatTreeSumArms _ st _ _ _ _ [] _ = ([], st)
-boxFlatTreeSumArms fuel st src obj sumL (c :: rest) (l :: ls) doneL =
+boxGroupDispatch : List CtorCopyGroup -> List LocalLabel -> Slot -> List Instr
+boxGroupDispatch [] _ _ = []
+boxGroupDispatch _ [] _ = []
+boxGroupDispatch (g :: rest) (l :: ls) tagSlot =
+  append (dispatchGroupTags g.cgTags l tagSlot) (boxGroupDispatch rest ls tagSlot)
+
+boxGroupArms : Int -> FGen -> Slot -> Slot -> IrSumLayout -> List CtorCopyGroup -> List LocalLabel -> LocalLabel -> (List Instr, FGen)
+boxGroupArms _ st _ _ _ [] _ _ = ([], st)
+boxGroupArms _ st _ _ _ _ [] _ = ([], st)
+boxGroupArms fuel st src obj sumL (g :: rest) (l :: ls) doneL =
   let
-    fields = boxedTreeFieldsFromFlat fuel st src sumL.irSumPayloadOffset obj ElemLayout.irBoxedVariantFieldsStart c.irCtorPayload.irProductFields
-    tail = boxFlatTreeSumArms fuel (secondOf fields) src obj sumL rest ls doneL
+    fields = boxedTreeFieldsFromFlat fuel st src sumL.irSumPayloadOffset obj ElemLayout.irBoxedVariantFieldsStart g.cgRep.irCtorPayload.irProductFields
+    tail = boxGroupArms fuel (secondOf fields) src obj sumL rest ls doneL
   in (append [(IOp (ILabel l))] (append (firstOf fields) (append [(IOp (IJmp doneL))] (firstOf tail))), secondOf tail)
+
+-- | 多构造子箱化：按字段搬运形状分组。只有一个形状组时无需 tag switch；
+--   其余情况只对非空形状组比较 tag，空字段构造子走默认路径。
+boxFlatTreeSumBody : Int -> FGen -> Slot -> Slot -> IrSumLayout -> Slot -> List CtorCopyGroup -> (List Instr, FGen)
+boxFlatTreeSumBody fuel st src obj sumL tagSlot groups =
+  case groups of
+    [] => ([], st)
+    [g] =>
+      if g.cgKey == "" then
+        ([], st)
+      else
+        boxedTreeFieldsFromFlat fuel st src sumL.irSumPayloadOffset obj ElemLayout.irBoxedVariantFieldsStart g.cgRep.irCtorPayload.irProductFields
+    _ =>
+      let nonEmpty = filter groupKeyNonEmpty groups in
+      if listLengthI nonEmpty == 0 then
+        ([], st)
+      else
+        let
+          lp = allocLabels (listLengthI nonEmpty + 1) st
+          labels = firstOf lp
+          doneL = nth (listLengthI nonEmpty) labels
+          armLabels = take (listLengthI nonEmpty) labels
+          st1 = secondOf lp
+          dispatch = boxGroupDispatch nonEmpty armLabels tagSlot
+          arms = boxGroupArms fuel st1 src obj sumL nonEmpty armLabels doneL
+        in (append dispatch (append [(IOp (IJmp doneL))] (append (firstOf arms) [(IOp (ILabel doneL))])), secondOf arms)
 
 -- | helper 体内的顶层装箱逻辑（字段递归通过 helper 调用）。
 boxFlatTreeInlineTop : Int -> FGen -> Slot -> IrElemLayout -> (List Instr, FGen)
@@ -1159,17 +1205,11 @@ boxFlatTreeInlineTop fuel st src elem =
       IrElemSum s =>
         let
           ctors = s.irSumCtors
-          nC = listLengthI ctors
           alloc = genAlloc st (1 + maxFieldCountOfCtors ctors)
           allocIns = firstOf3 alloc
           obj = secondOf3 alloc
           st1 = thirdOf3 alloc
-          lp = allocLabels (nC + 1) st1
-          labels = firstOf lp
-          doneL = nth nC labels
-          armLabels = take nC labels
-          st2 = secondOf lp
-          tagP = freshSlotCls NClsScalar st2
+          tagP = freshSlotCls NClsScalar st1
           tagSlot = firstOf tagP
           st3 = secondOf tagP
           tagLoad =
@@ -1180,15 +1220,14 @@ boxFlatTreeInlineTop fuel st src elem =
               (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))),
               (IOp (IMovMem (OpMemOff Rdx ElemLayout.irBoxedVariantTagOffset) (RegImmReg Rax)))
             ] : List Instr)
-          dispatch = append (boxSumDispatchToBoxed ctors armLabels tagSlot) [(IOp (IJmp doneL))]
-          arms = boxFlatTreeSumArms (fuel - 1) st3 src obj s ctors armLabels doneL
-          st4 = secondOf arms
+          groups = groupCtorsByCopy ctors
+          bodyP = boxFlatTreeSumBody (fuel - 1) st3 src obj s tagSlot groups
           store =
             ([
               (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
               (IOp (IMovMem (OpMem $ slotMem src) (RegImmReg Rax)))
             ] : List Instr)
-        in (append allocIns (append tagLoad (append dispatch (append (firstOf arms) (append [(IOp (ILabel doneL))] store)))), st4)
+        in (append allocIns (append tagLoad (append (firstOf bodyP) store)), secondOf bodyP)
       _ => ([], st)
 
 genBoxHelperFunc : Int -> FGen -> String -> IrElemLayout -> (NativeFunc, FGen)
@@ -1302,25 +1341,38 @@ unboxTreeFieldsToFlatPtr fuel st src boxBase destPtr flatBase (f :: rest) =
       tail = unboxTreeFieldsToFlatPtr fuel (secondOf r) src (boxBase + ElemLayout.irWordBytes) destPtr flatBase rest
   in (append (firstOf r) (firstOf tail), secondOf tail)
 
-unboxSumDispatchFromBoxed : List IrCtorLayout -> List LocalLabel -> Slot -> List Instr
-unboxSumDispatchFromBoxed [] _ _ = []
-unboxSumDispatchFromBoxed _ [] _ = []
-unboxSumDispatchFromBoxed (c :: rest) (l :: ls) tagSlot =
-  append
-    ([
-      (IOp (ICmpMem (OpMem $ slotMem tagSlot) (RegImmImm c.irCtorTag))),
-      (IOp (IJcc CondE l))
-    ] : List Instr)
-    (unboxSumDispatchFromBoxed rest ls tagSlot)
-
-unboxTreeSumArmsPtr : Int -> FGen -> Slot -> Slot -> IrSumLayout -> List IrCtorLayout -> List LocalLabel -> LocalLabel -> (List Instr, FGen)
-unboxTreeSumArmsPtr _ st _ _ _ [] _ _ = ([], st)
-unboxTreeSumArmsPtr _ st _ _ _ _ [] _ = ([], st)
-unboxTreeSumArmsPtr fuel st src destPtr sumL (c :: rest) (l :: ls) doneL =
+unboxGroupArms : Int -> FGen -> Slot -> Slot -> IrSumLayout -> List CtorCopyGroup -> List LocalLabel -> LocalLabel -> (List Instr, FGen)
+unboxGroupArms _ st _ _ _ [] _ _ = ([], st)
+unboxGroupArms _ st _ _ _ _ [] _ = ([], st)
+unboxGroupArms fuel st src destPtr sumL (g :: rest) (l :: ls) doneL =
   let
-    fields = unboxTreeFieldsToFlatPtr fuel st src ElemLayout.irBoxedVariantFieldsStart destPtr sumL.irSumPayloadOffset c.irCtorPayload.irProductFields
-    tail = unboxTreeSumArmsPtr fuel (secondOf fields) src destPtr sumL rest ls doneL
+    fields = unboxTreeFieldsToFlatPtr fuel st src ElemLayout.irBoxedVariantFieldsStart destPtr sumL.irSumPayloadOffset g.cgRep.irCtorPayload.irProductFields
+    tail = unboxGroupArms fuel (secondOf fields) src destPtr sumL rest ls doneL
   in (append [(IOp (ILabel l))] (append (firstOf fields) (append [(IOp (IJmp doneL))] (firstOf tail))), secondOf tail)
+
+unboxTreeSumBody : Int -> FGen -> Slot -> Slot -> IrSumLayout -> Slot -> List CtorCopyGroup -> (List Instr, FGen)
+unboxTreeSumBody fuel st src destPtr sumL tagSlot groups =
+  case groups of
+    [] => ([], st)
+    [g] =>
+      if g.cgKey == "" then
+        ([], st)
+      else
+        unboxTreeFieldsToFlatPtr fuel st src ElemLayout.irBoxedVariantFieldsStart destPtr sumL.irSumPayloadOffset g.cgRep.irCtorPayload.irProductFields
+    _ =>
+      let nonEmpty = filter groupKeyNonEmpty groups in
+      if listLengthI nonEmpty == 0 then
+        ([], st)
+      else
+        let
+          lp = allocLabels (listLengthI nonEmpty + 1) st
+          labels = firstOf lp
+          doneL = nth (listLengthI nonEmpty) labels
+          armLabels = take (listLengthI nonEmpty) labels
+          st1 = secondOf lp
+          dispatch = boxGroupDispatch nonEmpty armLabels tagSlot
+          arms = unboxGroupArms fuel st1 src destPtr sumL nonEmpty armLabels doneL
+        in (append dispatch (append [(IOp (IJmp doneL))] (append (firstOf arms) [(IOp (ILabel doneL))])), secondOf arms)
 
 unboxTreeIntoPtrInline : Int -> FGen -> Slot -> IrElemLayout -> Slot -> (List Instr, FGen)
 unboxTreeIntoPtrInline fuel st src elem destPtr =
@@ -1333,15 +1385,10 @@ unboxTreeIntoPtrInline fuel st src elem destPtr =
       IrElemSum s =>
         let
           ctors = s.irSumCtors
-          nC = listLengthI ctors
+          groups = groupCtorsByCopy ctors
           tagP = freshSlotCls NClsScalar st
           tagSlot = firstOf tagP
           st1 = secondOf tagP
-          lp = allocLabels (nC + 1) st1
-          labels = firstOf lp
-          doneL = nth nC labels
-          armLabels = take nC labels
-          st2 = secondOf lp
           tagLoad =
             ([
               (IOp (IMov (OpReg Rdx) (OpMem $ slotMem src))),
@@ -1350,9 +1397,8 @@ unboxTreeIntoPtrInline fuel st src elem destPtr =
               (IOp (IMov (OpReg Rdx) (OpMem $ slotMem destPtr))),
               (IOp (IMovMem (OpMemOff Rdx s.irSumTagOffset) (RegImmReg Rax)))
             ] : List Instr)
-          dispatch = append (unboxSumDispatchFromBoxed ctors armLabels tagSlot) [(IOp (IJmp doneL))]
-          arms = unboxTreeSumArmsPtr (fuel - 1) st2 src destPtr s ctors armLabels doneL
-        in (append tagLoad (append dispatch (append (firstOf arms) [(IOp (ILabel doneL))])), secondOf arms)
+          bodyP = unboxTreeSumBody (fuel - 1) st1 src destPtr s tagSlot groups
+        in (append tagLoad (firstOf bodyP), secondOf bodyP)
       _ => ([], st)
 
 zeroPtrWords : FGen -> Slot -> Int -> (List Instr, FGen)
@@ -1626,7 +1672,7 @@ finishFlatReturn st layout sret =
     lHeap = nth 0 labels
     lDone = nth 1 labels
     cp = copyFlatRsiRdi (secondOf lp) layout
-    box = boxFlatFromRax (secondOf cp) layout
+    box = boxFlatTreeFromRax 96 (secondOf cp) layout
     ins =
       append
         [
@@ -10149,7 +10195,7 @@ runNativePass shared unit seeds NpLsr st =
 runNativePass shared unit seeds NpInline st =
   let
     r = PassTable.passSpan nativeInline (\_ => Inline.inlineDefs st.nsRecNames st.nsDefs)
-  in { st | nsDefs = firstOf r }
+  in { st | nsDefs = firstOf r, nsChanged = st.nsChanged || secondOf r }
 runNativePass shared unit seeds NpDevirt st =
   let
     r = PassTable.passSpan nativeDevirt (\_ => Devirt.devirtualizeDefs (NameSet.fromFoldable st.nsDictFams) shared st.nsDefs)
@@ -10157,7 +10203,7 @@ runNativePass shared unit seeds NpDevirt st =
 runNativePass shared unit seeds NpInlineAgain st =
   let
     r = PassTable.passSpan nativeInlineAgain (\_ => Inline.inlineDefs st.nsRecNames st.nsDefs)
-  in { st | nsDefs = firstOf r, nsChanged = secondOf r }
+  in { st | nsDefs = firstOf r, nsChanged = st.nsChanged || secondOf r }
 runNativePass shared unit seeds NpLetFloat st =
   { st | nsDefs = PassTable.passSpan nativeLetFloat (\_ => Inline.floatDefs st.nsDefs) }
 runNativePass shared unit seeds NpCse st =

@@ -57,7 +57,8 @@ flatValueLayout : Layout.IrElemLayout -> Bool
 flatValueLayout layout =
   case layout of
     Layout.IrElemInline _ => True
-    Layout.IrElemSum _ => True
+    -- 全 nullary 的纯枚举是单字立即数 tag，与标量同表示，不走 flat 聚合路径。
+    Layout.IrElemSum _ => not (Layout.irElemWordRepr layout)
     _ => False
 
 -- | 单个运行时类型的布局事实（供规划热路径 O(1) 复用；由 `Ir.Layout` 的同一份
