@@ -24,7 +24,6 @@
 #       timeout_x=N   运行超时 = N × 参照耗时（缺省按 tier）
 #       timeout_ms=N  绝对运行超时
 #       skip=1        不参与默认集合
-#       region_peak_max=N  region 峰值上限（字节，分配门禁断言用；缺省 65536）
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
 #     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。

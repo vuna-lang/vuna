@@ -157,7 +157,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   保存恢复、`rt_stack_grow` 增长 / 上限与 `fiber_switch` 上下文切换结构。测试只作测试 oracle，
   不进入生产或运行时；GC 相关断言为过渡项，随 #1716 / #1810 移除 GC 时同步清理。可信基边界：
   不形式证明完整 x86-64、汇编器、链接器与内核语义，不覆盖全部指令集；运行时行为由这些结构契约
-  与自举链 / 零 GC 门禁共同保障。
+  与自举链 / 普通测试与 bench 指标共同保障。
 
 ## 效应 lowering
 
@@ -270,12 +270,10 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   与 drop 观测 `dropclean=` / `dropowned=` / `droprelease=`），由 `bench/run.sh --obs`
   分别汇总成 `native.region` / `native.owned` / `native.drops`；统计只在
   运行时 `.bss` 计数器上累加，不参与分配决策、不进 codegen，也不计入 GC `live` 或内存预算。
-  零 GC 长期循环夹具在门禁中同时检查夹具路径静态 `GcFallback` 为 0、`copy-sites=0`、逃逸
-  边界为 0、稳态 0 GC 分配 / 0 回收，以及 `rlive=0` / `rfreed>0` / `renter>0` / `rpeak` 有界、
-  `rcopy=0` / `rcopyb=0`；提升复制夹具（`scoped_escape`）静态要求恰一个 `promote:scope:N`
-  边界、`copy-sites=1` 且无 `GcFallback`，动态要求 `rcopy` / `rcopyb` 与 sidecar
-  `region_copy_count` / `region_copy_bytes` 一致、稳态 0 GC 且 region 有界（默认库顶层 CAF
-  等其他未覆盖路径仍保留显式回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
+  零 GC / region / owned 夹具（如 `scoped_*` / `scoped_escape` / `owned_reuse_loop`）不设
+  独立断言门禁：行为由普通 `vuna test` 覆盖，`gc` / `zero_gc` / `region` / `owned` / `drops`
+  读数作为 `bench/run.sh --obs` 的普通确定性指标与其它指标同阈值对比（默认库顶层 CAF 等
+  其他未覆盖路径仍保留显式回退原因）。 分配事实中的 region 引用使用闭合的结构化表示：`IrRegionLocal`（词法局部作用域，必须是
   最内层活动 scope）、`IrRegionCaller`（调用方活跃 region，原目的地分配；只允许出现在无局部
   作用域的分配点）与 `IrRegionParam i`（函数签名里第 i 个 `Region` 索引参数，擦除后运行时不可见，
   下标由定义体的 `defRegionSig.drsArity` 给出并以范围校验；按参数 region 分配需要运行时 region
@@ -330,16 +328,17 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
   → stage2（.#src-vuna-stage2） → stage3（.#src-vuna-stage3）
 ```
 
-- stage0：锚点，检查当前源码全仓并跑包内测试（本地快速验证与 PR 门禁）。
-- stage1：stage0 编译当前源码得到的 `vuna`。
-- stage2 / stage3：stage1 / stage2 依次编译同一份源码；PR 门禁构建到 stage2，并用 stage2
-  检查当前源码全仓、跑包内测试语料与零 GC 门禁；发布判据 `stage2 == stage3` 且 stage2 检查
-  当前源码通过。
+- stage0：锚点，检查当前源码全仓（本地快速验证与 PR 的 `stage0-elab`）。
+- stage1：stage0 编译当前源码得到的 `vuna`；PR 门禁复用 stage0 状态缓存构建 stage1，再用
+  stage1 检查当前源码全仓、跑包内测试语料并与旧锚点做全量 obs 性能对比。
+- stage2 / stage3：stage1 / stage2 依次编译同一份源码；发布判据 `stage2 == stage3`，发布时
+  用 stage2 检查当前源码、跑 `test --all` 并通过旧锚点 vs stage2 的全量 obs 性能门禁。
 
 自举时每一跳的编译器都用当前仓库的编译器源码与三个默认库源码（构建目录携带根 manifest，
 按 workspace override 解析默认包）重新编译，产物再装入当前仓库的三个库源码。锚点必须能编译
-当前源码（含当前默认库）；判据是 `stage2 == stage3`，发布时 stage2 还必须 `elab .` 通过。发布
-产物只包含 `vuna` 二进制与 vuna home 数据（Prelude/Base/Test 源码与身份文件），不含 `.s`。
+当前源码（含当前默认库）；判据是 `stage2 == stage3`，发布时 stage2 还必须通过 elab / test /
+性能门禁。发布产物只包含 `vuna` 二进制与 vuna home 数据（Prelude/Base/Test 源码与身份文件），
+不含 `.s`。
 锚点只由 `scripts/release/pin-bootstrap.sh` 更新。构建派生在 `nix/build/compilers.nix`；链与
 产物校验在 `scripts/release/bootstrap.sh`。默认 devShell 提供上一版钉住的 `stage0-vuna` 与
 工具链；当前源码的 `vuna` 由 `scripts/dev/dev-loop.sh` / `nix build .#src-vuna` 按需构建。
@@ -375,8 +374,11 @@ miss。入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）不�
 `TODO.md`。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动
 命中 `ModuleIR` 后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做
 程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
-`VUNA_IFACE_WRITE_OFF=1`（一次性对象库 / 自举链派生）同时跳过 `ModuleIR` 读写与地址闭包
-计算，不把不会再被读取的整模块 IR 落盘或解码。lowering 输入（datas / defs / globals）按名
+`VUNA_IFACE_WRITE_OFF=1`（发布冷自举链的一次性派生）同时跳过 `ModuleIR` 读写与地址闭包
+计算，不把不会再被读取的整模块 IR 落盘或解码。PR 的 stage1 缓存构建不设 `VUNA_ELAB_FULL` /
+`VUNA_IFACE_WRITE_OFF`，复用 `VUNA_PKG_STATE` 中 stage0 稳定身份产出的 ElabUnit / ModuleIR /
+ModuleASM；CI 按锚点、平台、产物种类分段缓存，恢复旧状态只会产生可定位但失配的旧槽位。
+lowering 输入（datas / defs / globals）按名
 规范排序，保证全量与增量接口装配在冷 / 暖构建下得到逐字节一致的定义顺序与 `.s`。
 `build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
 入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试

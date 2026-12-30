@@ -11,7 +11,7 @@
 # stdout: 该阶段的 store 路径（供调用方拼 GITHUB_OUTPUT 或继续使用）。
 # 产物: OUTDIR/NAME.log / OUTDIR/NAME.path / OUTDIR/NAME.json
 #   NAME.json 的 built=false 表示派生在 Cachix 命中、本机没有构建，也就没有本机计时；
-#   scripts/ci/check-build-perf.sh 据此跳过对比。
+#   计时只留在日志 / JSON 备查，不做门禁对比。
 set -euo pipefail
 
 usage() {
@@ -23,7 +23,7 @@ options:
   --attr ATTR    要构建的 flake 属性（例如 .#src-vuna-stage1）
   --outdir DIR   日志、路径与计时 JSON 的输出目录
   --impure       透传 `nix build --impure`（发版构建版本串需要）
-  --rebuild      透传 `nix build --rebuild`（本地性能复现强制重编，绕过 Cachix 命中）
+  --rebuild      透传 `nix build --rebuild`（强制重编，绕过 Cachix 命中）
   -h, --help     显示帮助
 EOF
 }

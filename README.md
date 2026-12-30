@@ -14,7 +14,7 @@ nix develop                              # 开发 shell：stage0-vuna + native c
 nix develop -c stage0-vuna test <包目录> # 本地快速验证：stage0 跑包内测试
 nix run .# -- --version                  # 默认 package 是 bootstrap.lock 钉住的 stage0 vuna
 scripts/gate.sh local                    # 本地门禁：stage0 检查整个仓库
-scripts/gate.sh pr                       # 完整 PR 门禁：自举到 stage2 + 检查 / 测试 / 零 GC / 构建性能
+scripts/gate.sh pr                       # 完整 PR 门禁：构建并验证 stage1（检查 / 测试 / 性能）
 ```
 
 门禁、验证纪律与质量策略见 [docs/process.md](docs/process.md)。

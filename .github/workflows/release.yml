@@ -1,9 +1,10 @@
 name: release
 
 # 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
-# stage2 检查当前源码通过，然后打包产物并创建 tag / Release。发布后 anchor job 自动把
-# bootstrap.lock 直推到这一版，不再另开 PR；baseline job 在同一 workflow 内运行性能与零 GC
-# 基线，把读数挂成 Release 资产并把 Markdown 摘要写进 Release 说明与 job summary。
+# stage2 检查当前源码、跑 test --all 并通过旧锚点 vs stage2 的全量 obs 性能门禁，然后打包产物
+# 并创建 tag / Release。发布后 anchor job 自动把 bootstrap.lock 直推到这一版，不再另开 PR；
+# baseline job 在同一 workflow 内运行性能与零 GC 基线，把读数挂成 Release 资产并把 Markdown
+# 摘要写进 Release 说明与 job summary。
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +23,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
@@ -67,7 +68,7 @@ jobs:
             echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 自举链与 stage2 检查
+      - name: 自举链与 stage2 检查/测试/性能
         if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release

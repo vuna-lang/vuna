@@ -17,7 +17,8 @@
 - **两个对照列 × 三个指标**：`native` 总是测量；`c_ref` 仅在存在 `<name>.c` 且未关闭时测量。
   候选后端的 `vs_c` 比值（墙钟 / CPU / RSS）只是可选的参考属性，记录在 JSON 中，
   不参与发布基线对比、汇总或排序。
-- **编译器固定 stage2、构建口径与发布链一致**（编译器只有一个 pass 链，无级别旋钮）。
+- **编译器固定 stage2（发布/基线口径；PR 性能门禁使用 stage1）、构建口径与发布链一致**
+  （编译器只有一个 pass 链，无级别旋钮）。
   生产趟的计时样本不打开任何 GC/Obs 诊断；最终二进制大小只记 `prog`，
   不统计 `.s` 文本。
 - **观测趟（`--obs`）**：同一 stage2、独立空 store 重新构建，打开 `VUNA_OBS`（默认 level 2，
@@ -119,14 +120,15 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 
 ## 读数与基线
 
-- **PR 性能门禁（`verify / bench`，必需）**：`scripts/ci/bench-gate.sh` 在同一 runner / job
-  内并行跑旧 `release-vuna` 与新 stage2 的全量 `bench/run.sh --obs`（各自独立空 store），
-  然后 `scripts/ci/check-alloc.sh` 消费新 obs 报告并跑静态 `--alloc-report` 断言，
+- **性能门禁（PR 为 `verify / stage1-perf`，发布前为 stage2，必需）**：
+  `scripts/ci/bench-gate.sh` 在同一 runner / job 内并行跑旧 `release-vuna` 与新编译器（PR 为
+  stage1、发布为 stage2）的全量 `bench/run.sh --obs`（各自独立空 store），再由
   `scripts/ci/check-bench-perf.sh` 对比确定性指标（GC / region / owned / drops / artifact /
   静态与动态指令数 / 编译器计数，方向表见脚本）按 warn >10% / fail >20% 判定并渲染 Markdown
-  到 job 日志与 step summary。不做跨 runner 计时对比；墙钟 / CPU / RSS / `gc_time_us`
-  只作参考留在数据与日志中。旧锚点无法编译新 bench 用例或 `run_ok=false` 直接失败，
-  不静默跳过；动态指令数在双方都有 `perf` 读数时参与硬判定，缺失时由静态指令数兜底。
+  到 job 日志与 step summary。分配 / 零 GC / region / owned 没有独立断言脚本，都是这套普通
+  指标对比的一部分。不做跨 runner 计时对比；墙钟 / CPU / RSS / `gc_time_us` 只作参考留在
+  数据与日志中。旧锚点无法编译新 bench 用例或 `run_ok=false` 直接失败，不静默跳过；动态指令数
+  在双方都有 `perf` 读数时参与硬判定，缺失时由静态指令数兜底。
 - 读数**不进仓库**：发布创建后 `release.yml` 的 `baseline` job 在同一 workflow 内跑
   programs（生产趟）+ obs（观测趟，native），把当版读数挂成 Release 资产：
   `readings-<version>-programs.json`、`readings-<version>-obs.json`（含每个用例的

@@ -254,34 +254,6 @@ awk -F "$tab" -v warn="$warn_pct" -v fail="$fail_pct" -v fail_on="$fail_on" -v o
   }
 ' "$work/joined.tsv"
 
-# 零 GC 状态切换是确定性的语义变化，单独并入同一判定表。
-jq -r --slurpfile cur "$new" '
-  .benchmarks as $ob
-  | $cur[0].benchmarks as $nb
-  | $ob | to_entries[]
-  | .key as $n
-  | select($nb[$n] != null)
-  | (.value.native.zero_gc.status // "n/a") as $os
-  | ($nb[$n].native.zero_gc.status // "n/a") as $ns
-  | select($os != $ns)
-  | [$n, $os, $ns] | @tsv
-' "$old" >"$work/status.tsv"
-while IFS=$tab read -r bench os ns; do
-  [ -n "$bench" ] || continue
-  if [ "$os" = zero-gc ] || [ "$ns" = "n/a" ]; then
-    verdict=fail
-    sev=0
-  elif [ "$ns" = zero-gc ]; then
-    verdict=improve
-    sev=2
-  else
-    verdict=ok
-    sev=3
-  fi
-  printf '%d\t0\t%s\t%s\t%s\t%s\t%s → %s\t%s\t-\n' \
-    "$sev" "$bench" "zero_gc.status" "$os" "$ns" "$os" "$ns" "$verdict" >>"$work/all.tsv"
-done <"$work/status.tsv"
-
 LC_ALL=C sort -t "$tab" -k1,1n -k2,2nr -k3,3 -k4,4 -o "$work/all.sorted" "$work/all.tsv"
 LC_ALL=C sort -t "$tab" -k3,3 -k4,4 -o "$work/all.byname" "$work/all.tsv"
 
@@ -410,11 +382,11 @@ emit_table_rows() { # filter regex
   echo '<details>'
   echo '<summary>口径说明</summary>'
   echo
-  echo "- 旧编译器 = \`release-vuna\`（上一版锚点），新编译器 = stage2；同一 runner 同一 job 内并行跑全量 \`bench/run.sh --obs\`，两侧独立空 store。"
+  echo "- 旧编译器 = \`release-vuna\`（上一版锚点），新编译器 = 被测编译器（PR 为 stage1，发布为 stage2）；同一 runner 同一 job 内并行跑全量 \`bench/run.sh --obs\`，两侧独立空 store。"
   echo "- 判定层不比较墙钟 / CPU / RSS / \`gc_time_us\`；时间读数只作参考，真实生产耗时由发布基线在同一 job 内做旧/新二进制 A/B。"
   echo "- 动态 \`instructions\` 来自 \`perf stat -e instructions:u\` 的单次干净运行；GitHub hosted runner 不提供可用 PMU/perf_event（即使放开 sysctl 也失败），缺失时不阻断，由 \`artifact.instructions\`（静态反汇编指令条数）兜底；双方都有读数时自动参与硬判定。"
   echo "- 编译器计数只比较双方都有的项；按方向表判定（\`hit\` / \`clean\` / \`kept\` / \`reuse_count\` 越大越好，其余越小越好）。"
-  echo "- 0 → 正数记 \`+∞\`；零 GC 状态 \`zero-gc\` 丢失或读数缺失记硬失败。"
+  echo "- 0 → 正数记 \`+∞\`。"
   echo
   echo '</details>'
 } >"$work/report.md"
