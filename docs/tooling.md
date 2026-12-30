@@ -7,8 +7,9 @@
     链接；`--emit-only` 只产后端文件与 `build.sh`；`--alloc-report` 只输出规划后的分配点 /
     放置 / GC 回退原因审计报告）/ `clean`（清理本地中间产物状态目录）/ `version` / `help`
   - 测试：`test`
-  - 格式化：`fmt [--check] [PATH]...`（默认扫描 workspace 各包的 `lib/` / `apps/` / `tests/`；
-    显式 PATH 可为文件或目录；`--check` 只报告差异并以 1 退出；`VUNA_FMT_SHARDS` 控制进程分片）
+  - 格式化：`fmt [--check] [PATH]...`（默认递归扫描 workspace/包根下全部 `.vuna`，包含 `bench/`
+    与全部测试夹具，跳过生成物 / 缓存目录；显式 PATH 可为文件或目录；文件头连续注释块中出现
+    `-- fmt: ignore` 时跳过该文件；`--check` 只报告差异并以 1 退出；`VUNA_FMT_SHARDS` 控制进程分片）
   - 命令与 flag 以 `vuna help` 与用法文本为准。
 - 环境变量：编译器与 native 运行时的键只在 `Compiler.Common.EnvVar` 闭合登记，工具 / 测试协议键
   在各自工具层登记；新增变量不自动进入子进程继承面。
@@ -66,8 +67,9 @@ stage1 跑 `test --all`（流程见 [process.md](process.md)）。端到端暂�
 family manifest 位于 `tests/cases/<family>/case.toml`，只声明 `[case].name` 与
 `[family].executor` / `entry` / `expected` 模板；成员是 `family/<member>/` 目录，`${case_name}`
 按成员目录名展开。`elab` executor 在进程内检查源码，正例省略 `expected`，负例用
-`expected` 模板指向文本片段清单（一行一个必须出现在诊断输出中的片段）；旧阶段旗标、元信息与
-sidecar `exec` 观测已删除。
+`expected` 模板指向文本片段清单（一行一个必须出现在诊断输出中的片段）；`fmt` executor 在
+进程内格式化源码，断言幂等与 100 字节行宽，并在提供 `expected` 时逐字比对规范输出。旧阶段
+旗标、元信息与 sidecar `exec` 观测已删除。
 
 ## 性能
 

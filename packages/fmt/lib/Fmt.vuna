@@ -26,6 +26,28 @@ import Fmt.Doc
 import Fmt.Util
 import Compiler.Common.CompilerObs as Obs
 
+-- | 文件头忽略指令的规范行：文件开头连续注释块中出现这一行时，`vuna fmt` 跳过该文件。
+export fmtIgnoreDirective : String
+fmtIgnoreDirective = "-- fmt: ignore"
+
+-- | 源码是否带文件头忽略指令（开头连续的行注释/空行里出现 `-- fmt: ignore`）。
+export isFmtIgnoredSource : String -> Bool
+isFmtIgnoredSource source = scanHeader (split "\n" source : List String)
+
+scanHeader : List String -> Bool
+scanHeader [] = False
+scanHeader (line :: rest) =
+  let
+    t = trim line
+  in if t == "" then
+    scanHeader rest
+  else if t == fmtIgnoreDirective then
+    True
+  else if startsWith "--" t then
+    scanHeader rest
+  else
+    False
+
 -- | 格式化一段源码：解析（一次词法同时给出 AST、注释与条目锚点），最后组装成一份
 -- `Doc` 渲染。任何一步失败都是 `Err`，调用方据此拒绝写盘。
 --

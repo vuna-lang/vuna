@@ -1,0 +1,42 @@
+-- | `vuna fmt` 默认扫描范围与文件头忽略指令回归。
+import Base
+import Base.Data.List
+import Test.Case as TCase
+import Test.Env as TEnv
+import Test.Expect as TExpect
+
+check : TExpect.Expectation ->{TEnv.testenv} Unit
+check e = TEnv.check e
+
+-- | @name fmt/scan-all-and-ignore
+export case_fmt_scan_all_and_ignore : TCase.TestFn
+case_fmt_scan_all_and_ignore () =
+  let
+    env = TEnv.askEnv ()
+    root = "${env.envTmp}/fmt-scan"
+    _ = TEnv.hostRemoveTree root
+    _ = TEnv.hostEnsureDir root
+    _ = TEnv.hostWriteFile "${root}/vuna.toml" "[workspace]\nversion = \"0.0.0\"\nmembers = []\n"
+    _ = TEnv.hostEnsureDir "${root}/bench"
+    _ = TEnv.hostWriteFile "${root}/bench/prog.vuna" "main:Int\nmain=1\n"
+    _ = TEnv.hostEnsureDir "${root}/tests/cases/family/case"
+    _ = TEnv.hostWriteFile "${root}/tests/cases/family/case/case.vuna" "f:Int\nf=1\n"
+    _ = TEnv.hostWriteFile "${root}/tests/cases/negative.vuna" "-- fmt: ignore\nmain = (((\n"
+    vuna = fromMaybe "vuna" (TEnv.hostGetEnv "VUNA")
+    run = runProc [vuna, "fmt"] root "${root}/out-write"
+    _ = check (TExpect.expectExit "write-exit" 0 run.procExit)
+    _ = check (TExpect.expectEq "bench-formatted" "main : Int\nmain = 1\n" (readTextOf "${root}/bench/prog.vuna"))
+    _ = check (TExpect.expectEq "case-formatted" "f : Int\nf = 1\n" (readTextOf "${root}/tests/cases/family/case/case.vuna"))
+    _ = check (TExpect.expectEq "ignored-unchanged" "-- fmt: ignore\nmain = (((\n" (readTextOf "${root}/tests/cases/negative.vuna"))
+    checkRun = runProc [vuna, "fmt", "--check"] root "${root}/out-check"
+    _ = check (TExpect.expectExit "check-exit" 0 checkRun.procExit)
+  in MkUnit
+
+runProc : List String -> String -> String ->{TEnv.testenv} TEnv.ProcResult
+runProc argv cwd outDir =
+  let
+    _ = TEnv.hostEnsureDir outDir
+  in TEnv.hostRun (TEnv.ProcRequest argv cwd 0 False outDir Nothing)
+
+readTextOf : String ->{TEnv.testenv} String
+readTextOf path = fromMaybe "" (TEnv.hostReadFile path)

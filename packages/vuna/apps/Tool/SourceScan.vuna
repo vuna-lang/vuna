@@ -32,6 +32,15 @@ export collectVunaFiles : String ->{fs} (List String)
 collectVunaFiles dir =
   collectFilesEff skipGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
 
+-- | 全仓格式化扫描：跳过生成物 / 缓存 / 临时目录，但包含 `tests/cases` / `corpus` 等夹具。
+export skipFmtGenerated : String -> Bool
+skipFmtGenerated name = skipDirIn SRFmt name
+
+-- | 递归收集目录下所有 `.vuna` 文件（全仓 fmt 口径；包含 bench 与全部测试夹具）。
+export collectFmtVunaFiles : String ->{fs} (List String)
+collectFmtVunaFiles dir =
+  collectFilesEff skipFmtGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
+
 -- | `elab` 目录扫描：同 `collectVunaFiles`，再剪掉含 `case.toml` 的夹具子树（夹具大量故意非法）。
 export collectElabVunaFiles : String ->{fs} (List String)
 collectElabVunaFiles dir =

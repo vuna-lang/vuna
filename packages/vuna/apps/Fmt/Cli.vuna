@@ -62,8 +62,8 @@ fmtArgs rest =
     ErrC e => toolError (diagText e)
     OkC parsed => fmtRun (hasInternalShard rest) (flagSet parsed "check") parsed.positionals
 
--- | 内部：无参时格式化 workspace 内各包的 `lib/` / `apps/` / `tests/`；有参时先整体判存在，
--- 再逐个展开目录（文件原样进入列表）。
+-- | 内部：无参时格式化 workspace/包根下的全部 `.vuna`（含 bench 与全部测试夹具）；有参时
+-- 先整体判存在，再逐个展开目录（文件原样进入列表）。
 fmtRun : Bool -> Bool -> List String ->{cli} Int
 fmtRun internal check [] =
   case fmtDefaultTargets 0 of
@@ -71,7 +71,7 @@ fmtRun internal check [] =
     OkC paths =>
       let
         expanded = expandPaths paths
-        deduped = dedupePaths (filter fmtScanKeep expanded)
+        deduped = dedupePaths expanded
       in fmtRunTargets internal check deduped
 fmtRun internal check paths =
   case firstMissingPath paths of
@@ -79,7 +79,7 @@ fmtRun internal check paths =
     Nothing =>
       let
         expanded = expandPaths paths
-        targets = dedupePaths (filter fmtScanKeep expanded)
+        targets = dedupePaths expanded
       in fmtRunTargets internal check targets
 
 -- | 内部：子进程标记——父进程起分片时加在子进程 argv 上。
@@ -120,11 +120,8 @@ firstMissingPath [] = Nothing
 firstMissingPath (path :: rest) =
   if fileExists path then firstMissingPath rest else Just path
 
--- | 内部：默认扫描（无参）跳过 `tests/fixtures/` 与 `tests/cases/`。
-fmtScanKeep : String -> Bool
-fmtScanKeep path = not (contains "/tests/fixtures/" path || contains "/tests/cases/" path)
-
--- | 内部：省略 PATH 时的默认目标——workspace 内所有包的 lib/apps/tests。
+-- | 内部：省略 PATH 时的默认目标——workspace/包根下全部 `.vuna`（跳过生成物与缓存目录，
+-- 包含 bench 与全部测试夹具；单文件可用文件头 `-- fmt: ignore` 显式跳过）。
 fmtDefaultTargets : Int ->{fs, env} (Check (List String))
 fmtDefaultTargets _ =
   case findManifestDirMaybe "." of
@@ -133,26 +130,11 @@ fmtDefaultTargets _ =
         cwd = getCwd ()
       in (err "not inside a vuna workspace (no vuna.toml found from ${cwd}); pass PATH explicitly")
     Just dir =>
-      case workspacePackages dir of
-        ErrC e => ErrC e
-        OkC pkgs =>
-          let
-            targets = existingTargets (concatMap packageTargets pkgs) []
-          in if length targets == 0 then
-              (err "no vuna sources found in workspace at ${dir} (looked for lib/, apps/, tests/ under each package); pass PATH explicitly")
-            else OkC targets
-
--- | 内部：一个包的三个源码目录候选（不判存在）。
-packageTargets : Package -> List String
-packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/apps", "${packageDir pkg}/tests"]
-
--- | 内部：过滤出真实存在的目录（文件与缺失项都丢掉）。
-existingTargets : List String -> List String ->{fs} (List String)
-existingTargets [] acc = reverse acc
-existingTargets (path :: rest) acc =
-  let
-    exists = pathExistsDir path
-  in if exists then existingTargets rest (path :: acc) else existingTargets rest acc
+      let
+        targets = collectFmtVunaFiles dir
+      in if length targets == 0 then
+          (err "no vuna sources found in workspace at ${dir}; pass PATH explicitly")
+        else OkC targets
 
 -- | 内部：逐个展开位置参数（目录展开成其中的 `.vuna` 文件）。
 expandPaths : List String ->{fs} (List String)
@@ -169,8 +151,7 @@ expandPath path =
   let
     isDir = pathExistsDir path
   in if isDir then
-      let files = collectVunaFiles path
-      in filter fmtScanKeep files
+      collectFmtVunaFiles path
     else [path]
 
 -- | 内部：保序去重。
@@ -419,17 +400,20 @@ fmtOne check path =
   case readText path of
     ErrC e => FmtFailed (diagText e)
     OkC original =>
-      case formatSourceWith original of
-        ErrC e => FmtFailed "${path}: ${diagText e}"
-        OkC formatted =>
-          if formatted == original then
-            FmtSame path
-          else if check then
-            FmtChanged path
-          else
-            let
-              _ = writeFileAtomic path formatted
-            in FmtChanged path
+      if isFmtIgnoredSource original then
+        FmtSame path
+      else
+        case formatSourceWith original of
+          ErrC e => FmtFailed "${path}: ${diagText e}"
+          OkC formatted =>
+            if formatted == original then
+              FmtSame path
+            else if check then
+              FmtChanged path
+            else
+              let
+                _ = writeFileAtomic path formatted
+              in FmtChanged path
 
 -- | 内部：顺序处理一批文件并报告；返回（改写数, 失败数）。
 fmtBatch : Bool -> List String -> Int -> Int ->{fs, console} (Int, Int)
