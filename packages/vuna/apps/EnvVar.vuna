@@ -11,6 +11,7 @@ export data ToolEnvVar(..) : Type where
   TECompiler : ToolEnvVar
   TEVStage0 : ToolEnvVar
   TEVBuildJobs : ToolEnvVar
+  TEVFmtShards : ToolEnvVar
   TEVDev : ToolEnvVar
   TEVSuiteRoot : ToolEnvVar
   TEVTestRoot : ToolEnvVar
@@ -27,6 +28,7 @@ toolEnvName TEVVuna = "VUNA"
 toolEnvName TECompiler = "VUNA_COMPILER"
 toolEnvName TEVStage0 = "VUNA_STAGE0"
 toolEnvName TEVBuildJobs = "VUNA_BUILD_JOBS"
+toolEnvName TEVFmtShards = "VUNA_FMT_SHARDS"
 toolEnvName TEVDev = "VUNA_DEV"
 toolEnvName TEVSuiteRoot = "VUNA_SUITE_ROOT"
 toolEnvName TEVTestRoot = "VUNA_TEST_ROOT"

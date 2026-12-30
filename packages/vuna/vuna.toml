@@ -6,3 +6,4 @@ name = "vuna"
 
 [app-dependencies]
 compiler = "../compiler"
+fmt = "../fmt"
