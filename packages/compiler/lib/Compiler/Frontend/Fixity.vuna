@@ -36,6 +36,8 @@ export tableOf : FixityFacts -> List FixityDecl -> FixityTable
 tableOf facts ds = FixityTable True ds facts
 
 -- Fmt 用：不替换别名（打印时保留源码里的运算符写法）；section 与反引号保留原形。
+export tableOfKeepOps : FixityFacts -> List FixityDecl -> FixityTable
+tableOfKeepOps facts ds = FixityTable False ds facts
 
 -- 从树现取事实（工具侧：树就在手上）。
 
