@@ -33,11 +33,9 @@
 -- 为既有 `LocalLabel` + `ILabel` / `IJmp` / `IJcc` 指令；未迁移路径仍可使用底层
 -- `labelAt` / `jcc`，产物由 `Verify` 兜底检查标签唯一 / 存在与槽界。
 --
--- 与 `ScopeToken` / `Obligation` 的关系：`ScopeToken` 负责线性 token 的恰好一次
--- 消费，`Obligation` 在产出的 `List Instr` 上检查帧 / callee-saved / 作用域配对
--- 义务；本模块不复制第二套义务机制，只跟踪构造期数据流状态（值种类 / flags /
--- 栈对齐深度 / call clobber）。callee-saved 保存配对仍由 `Obligation` / 后续
--- 作用域句柄议题收口；`ScopeToken` 可在后续整合为 builder 的线性义务外壳。
+-- 与 `Obligation` 的关系：帧 / callee-saved / 作用域配对义务由 `Obligation` 在产出的
+-- `List Instr` 上检查；本模块不复制第二套义务机制，只跟踪构造期数据流状态（值种类 /
+-- flags / 栈对齐深度 / call clobber）。
 --
 -- 边界：只 import Base、`Base.Data.List`、`Base.Effect.St` 与 `Native.{Abi,Layout,Model,Symbol}`；
 -- 不 import Runtime / Module / Verify / Obligation。
@@ -2243,6 +2241,19 @@ export tailJumpSigned :
   -> (p : Plan e0 e1 a) -> (fn : RtFn) -> So (tailJumpSignedGuard fn e1)
   -> Plan e0 (havocEnv e1) a
 tailJumpSigned p fn _ = emitStep (IOp (IJmpFn (rtFnSym fn))) p
+
+-- | 有帧函数在非返回尾跳转前关闭当前帧（`mov rsp, rbp; pop rbp; jmp sym`）：
+--   目标按正常调用入口栈看到返回地址，出口义务检查不再需要帧未关闭豁免。
+export tailJumpClosingFrame :
+  {e0 : Env} -> {e1 : Env} -> {a : Type}
+  -> (p : Plan e0 e1 a) -> (fn : RtFn) -> So (tailJumpSignedGuard fn e1)
+  -> Plan e0 (havocEnv e1) a
+tailJumpClosingFrame p fn _ =
+  emitStep
+    (IOp (IJmpFn (rtFnSym fn)))
+    (emitStep
+      (IOp (IPop Rbp))
+      (emitStep (IOp (IMov (OpReg Rsp) (OpReg Rbp))) p))
 
 -- | `ret`：结束当前路径并进入保守 havoc 状态（无后继流；调用方后续只能经标签进入新块）。
 export ret : {e0 : Env} -> {e1 : Env} -> {a : Type} -> (p : Plan e0 e1 a) -> Plan e0 (havocEnv e1) a

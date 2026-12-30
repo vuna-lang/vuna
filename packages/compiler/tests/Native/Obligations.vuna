@@ -341,18 +341,6 @@ allEscapeKindsOk (e :: rest) =
         Model.FnFramed => False
   in ok && allEscapeKindsOk rest
 
--- | 登记的非返回尾转移逃逸口形状：函数 + 目标 + 闭合类别一一对应。
-tailEscapeOk : Obligation.TailEscape -> Bool
-tailEscapeOk e =
-  (e.teFunc == Abi.nativeRtLabel "assert" && e.teTarget == Abi.nativeRtLabel "trap_assert" && e.teKind == Obligation.TailEscapeTrap)
-    || (e.teFunc == Abi.nativeRtLabel "prim_fail" && e.teTarget == Abi.nativeRtLabel "trap_msg" && e.teKind == Obligation.TailEscapeTrap)
-    || (e.teFunc == Abi.nativeRtLabel "todo" && e.teTarget == Abi.nativeRtLabel "trap_todo" && e.teKind == Obligation.TailEscapeTrap)
-    || (e.teFunc == Abi.nativeRtLabel "d_perform" && e.teTarget == Abi.nativeRtLabel "restore_handler_loop" && e.teKind == Obligation.TailEscapeHandlerRestore)
-
-allTailEscapesOk : List Obligation.TailEscape -> Bool
-allTailEscapesOk [] = True
-allTailEscapesOk (e :: rest) = tailEscapeOk e && allTailEscapesOk rest
-
 scopeEscapeOk : Obligation.ScopeEscape -> Bool
 scopeEscapeOk e =
   e.seMarker == Obligation.ScopeOwnedScope
@@ -370,13 +358,10 @@ case_native_obligations_runtime () =
     runtimeDiags = runtimeReport.orDiags
     runtimeEscapes = runtimeReport.orEscapes
     scopeEscapes = runtimeReport.orScopeEscapes
-    tailEscapes = runtimeReport.orTailEscapes
     _ = checkCase "runtime-escapes-count" (length runtimeEscapes == countEscapes Runtime.nativeRtFuncs) "every FnLeaf/FnSyscall runtime function is listed as escape"
     _ = checkCase "runtime-escapes-kinds" (allEscapeKindsOk runtimeEscapes) "runtime escapes only use FnLeaf/FnSyscall"
     _ = checkCase "runtime-scope-escapes-count" (length scopeEscapes == 2) "runtime whole-chain scope releases are listed as explicit scope escapes"
     _ = checkCase "runtime-scope-escapes-shape" (allScopeEscapesOk scopeEscapes) "only registered runtime scope release calls are escaped"
-    _ = checkCase "runtime-tail-escapes-count" (length tailEscapes == 4) "four registered runtime non-returning tail transfers are listed"
-    _ = checkCase "runtime-tail-escapes-shape" (allTailEscapesOk tailEscapes) "only registered runtime noreturn tail escapes are exempt"
     _ = checkCase "runtime-no-remaining-gaps" (length runtimeDiags == 0) "runtime templates satisfy every frame and scope obligation"
   in MkUnit
 
@@ -384,20 +369,16 @@ tailTrapBody : List Model.Instr
 tailTrapBody =
   append openFrameBody [Model.IOp (Model.IJmpFn (Symbol.exactCodeSym "rt_trap_assert"))]
 
--- | @name native-obligations-tail-escapes
-export case_native_obligations_tail_escapes : () ->{TEnv.testenv} Unit
-case_native_obligations_tail_escapes () =
+-- | @name native-obligations-tail-transfer
+export case_native_obligations_tail_transfer : () ->{TEnv.testenv} Unit
+case_native_obligations_tail_transfer () =
   let
-    registeredFn = mkFramed (Abi.nativeRtLabel "assert") tailTrapBody
-    unregisteredFn = mkFramed "probe" tailTrapBody
-    registeredDiags = Obligation.checkFunc registeredFn
-    unregisteredDiags = Obligation.checkFunc unregisteredFn
-    escapes = Obligation.tailEscapesOf registeredFn
-    report = Obligation.checkFuncs [registeredFn]
-    _ = checkCase "tail-registered-passes" (length registeredDiags == 0) "registered noreturn tail transfer is an explicit escape"
-    _ = checkCase "tail-unregistered-rejected" (hasKind Obligation.OblMissingFrameClose unregisteredDiags) "unregistered tail transfer still reports missing frame close"
-    _ = checkCase "tail-escape-recorded" (length escapes == 1 && allTailEscapesOk escapes) "registered tail escape is listed with its closed kind"
-    _ = checkCase "tail-escape-report" (length report.orDiags == 0 && length report.orTailEscapes == 1) "report carries the tail escape separately from diagnostics"
+    closedFn = mkFramed (Abi.nativeRtLabel "assert") (append openFrameBody (append closeFrameBody [Model.IOp (Model.IJmpFn (Symbol.exactCodeSym "rt_trap_assert"))]))
+    unclosedFn = mkFramed "probe" tailTrapBody
+    closedDiags = Obligation.checkFunc closedFn
+    unclosedDiags = Obligation.checkFunc unclosedFn
+    _ = checkCase "tail-closed-passes" (length closedDiags == 0) "closed-frame noreturn tail transfer passes without exemption"
+    _ = checkCase "tail-unclosed-rejected" (hasKind Obligation.OblMissingFrameClose unclosedDiags) "unclosed tail transfer reports missing frame close"
   in MkUnit
 
 programWith : List Model.NativeFunc -> Model.NativeProgram

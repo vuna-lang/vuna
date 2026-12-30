@@ -70,7 +70,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   已 clobber 值、flags 失效后使用、未对齐 call 等非法组合，`emitUnchecked` 是单条指令显式逃逸口并
   保守 havoc 状态，产物仍由 `Verify` 检查。默认 call clobber 集合直接取
   `Model.nativeCallerSavedRegs`，callee 元数据只保留 mayAlloc / maySlow / 结果 / clobber，不推导 GC
-  根集合；callee-saved 保存/恢复与作用域配对仍由 `Native.Obligation` / `Native.ScopeToken` 检查
+  根集合；callee-saved 保存/恢复与作用域配对仍由 `Native.Obligation` 检查
   （不造第二套义务机制）。运行时调用签名表是 `Native.Builder` 的闭合 `RtFn` 枚举 + `CallSig`
   （参数值种类、返回种类、clobber、mayAlloc / maySlow、noreturn），`rtFnSym` / `rtFnName` /
   `rtFnSig` 把符号与签名集中对齐；`callSigned` 构造期要求签名已登记、非 noreturn、栈 16 对齐且
@@ -132,13 +132,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   逆序无条件退出，保证作用域标记在每条路径上配对。`FnLeaf` / `FnSyscall` 作为显式逃逸口在
   `ObligationReport.orEscapes` 单独列出（不静默豁免）；运行时模板里整链释放调用方作用域的
   调用（当前为 `owned_scope_leave`）按函数与标记登记在 `ScopeEscape` / `orScopeEscapes`；
-  4 条非返回尾转移（`rt_assert` / `rt_prim_fail` / `rt_todo` / `rt_d_perform` 跳到 trap /
-  `restore_handler_loop`）按「函数 + 目标」登记在 `TailEscape` / `orTailEscapes`
-  （`TailEscapeTrap` / `TailEscapeHandlerRestore`），未登记尾转移仍按出口义务拒绝；登记与
-  移除条件见 `TODO.md`。`Native.ScopeToken` 以构造子不导出的 `linear record` + `Region`
-  作用域封装帧 / 保存恢复 / 作用域构造 token，底层仍只包 `List Instr`；线性类型保证 token
-  恰好消费一次，保存恢复顺序与作用域标记语义由同一 `Obligation` 检查器在产出指令上检查
-  （不另造持久 IR 或第二套机制）。
+  非返回尾转移（trap / `restore_handler_loop`）先关闭当前帧或改为无帧叶子，再按普通出口
+  义务检查，不设按函数 + 目标登记的豁免。
 - native 封帧前按指令实际引用的槽（含 pinned 栈块，保序保持相邻槽位移）做帧槽压缩，
   消除寄存器提升 / 死存储留下的未写槽洞，避免保守 GC 在 prologue 为每个洞写 0；互递归
   堆降级组共享统一填充帧，保留原槽布局不做压缩。GC 段索引使用 16 项直接映射命中缓存
