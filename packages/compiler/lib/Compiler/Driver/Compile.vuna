@@ -1297,7 +1297,7 @@ requiredOwnOf ctx target checkedNames own =
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
-ifaceWriteEnabled : () ->{env} Bool
+export ifaceWriteEnabled : () ->{env} Bool
 ifaceWriteEnabled = not (envVarEnabled EVIfaceWriteOff)
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。

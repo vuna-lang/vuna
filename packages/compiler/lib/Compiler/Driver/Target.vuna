@@ -183,7 +183,8 @@ lowerProgramForCodegenEff ln ctx entryMain datas defs globals owners =
 lowerModulesProgramCachedEff : PackageContext -> LwEnv -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
 lowerModulesProgramCachedEff ctx env owners =
   let
-    mods = ifaceModsWithoutClockEff ctx
+    cacheEnabled = ifaceWriteEnabled ()
+    mods = if cacheEnabled then ifaceModsWithoutClockEff ctx else ([] : List ClosureMod)
     graph = moduleGraphOf mods
   in case moduleBucketsOf owners env.lwDatas env.lwDefs of
       ErrC e => ErrC e
@@ -191,7 +192,7 @@ lowerModulesProgramCachedEff ctx env owners =
         case checkProgramOf env of
           ErrC e => ErrC e
           OkC _ =>
-            case lowerBucketsWithModuleIrEff ctx env owners mods graph buckets [] 0 0 of
+            case lowerBucketsWithModuleIrEff cacheEnabled ctx env owners mods graph buckets [] 0 0 of
               ErrC e => ErrC e
               OkC q =>
                 case q of
@@ -214,6 +215,7 @@ lowerModulesProgramCachedEff ctx env owners =
                                 entry
 
 lowerBucketsWithModuleIrEff :
+  Bool ->
   PackageContext ->
   LwEnv ->
   LowerOwners ->
@@ -224,35 +226,55 @@ lowerBucketsWithModuleIrEff :
   Int ->
   Int ->
   {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
-lowerBucketsWithModuleIrEff _ _ _ _ _ [] acc hits misses = OkC (reverse acc, hits, misses)
-lowerBucketsWithModuleIrEff ctx env owners mods graph buckets acc hits misses =
+lowerBucketsWithModuleIrEff _ _ _ _ _ _ [] acc hits misses = OkC (reverse acc, hits, misses)
+lowerBucketsWithModuleIrEff cacheEnabled ctx env owners mods graph buckets acc hits misses =
   let envNeutral = lwEnvWithEntryMain "" env
   in case buckets of
     [] => OkC (reverse acc, hits, misses)
     bucket :: rest =>
       case bucket of
         (name, datas, defs) =>
-          case lookupModuleGraph name graph of
-            Nothing =>
-              case lowerModuleUnitOf envNeutral bucket of
-                ErrC e => ErrC e
-                OkC lowered =>
-                  lowerBucketsWithModuleIrEff ctx env owners mods graph rest (secondOf lowered :: acc) hits (misses + 1)
-            Just m =>
-              let
-                addr = moduleIrAddressOf graph mods m
-              in case readModuleIrEff ctx m addr of
-                  Just cachedUnit =>
-                    let restored = restoreUnitSpans defs cachedUnit
-                    in case validateUnit (lwEnvShared env) restored of
-                        OkC _ =>
-                          lowerBucketsWithModuleIrEff ctx env owners mods graph rest (restored :: acc) (hits + 1) misses
-                        ErrC _ =>
-                          lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses
-                  Nothing =>
-                    lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses
+          if not cacheEnabled then
+            lowerBucketDirectEff cacheEnabled ctx env owners mods graph bucket rest acc hits misses
+          else
+            case lookupModuleGraph name graph of
+              Nothing =>
+                lowerBucketDirectEff cacheEnabled ctx env owners mods graph bucket rest acc hits misses
+              Just m =>
+                let
+                  addr = moduleIrAddressOf graph mods m
+                in case readModuleIrEff ctx m addr of
+                    Just cachedUnit =>
+                      let restored = restoreUnitSpans defs cachedUnit
+                      in case validateUnit (lwEnvShared env) restored of
+                          OkC _ =>
+                            lowerBucketsWithModuleIrEff cacheEnabled ctx env owners mods graph rest (restored :: acc) (hits + 1) misses
+                          ErrC _ =>
+                            lowerBucketMissEff cacheEnabled ctx env owners mods graph bucket m addr rest acc hits misses
+                    Nothing =>
+                      lowerBucketMissEff cacheEnabled ctx env owners mods graph bucket m addr rest acc hits misses
+
+lowerBucketDirectEff :
+  Bool ->
+  PackageContext ->
+  LwEnv ->
+  LowerOwners ->
+  List ClosureMod ->
+  ModuleGraph ->
+  (String, List DtData, List DtDef) ->
+  List (String, List DtData, List DtDef) ->
+  List IrUnit ->
+  Int ->
+  Int ->
+  {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
+lowerBucketDirectEff cacheEnabled ctx env owners mods graph bucket rest acc hits misses =
+  case lowerModuleUnitOf (lwEnvWithEntryMain "" env) bucket of
+    ErrC e => ErrC e
+    OkC lowered =>
+      lowerBucketsWithModuleIrEff cacheEnabled ctx env owners mods graph rest (secondOf lowered :: acc) hits (misses + 1)
 
 lowerBucketMissEff :
+  Bool ->
   PackageContext ->
   LwEnv ->
   LowerOwners ->
@@ -266,14 +288,14 @@ lowerBucketMissEff :
   Int ->
   Int ->
   {fs, env, EffProcess.process} (Check (List IrUnit, Int, Int))
-lowerBucketMissEff ctx env owners mods graph bucket m addr rest acc hits misses =
+lowerBucketMissEff cacheEnabled ctx env owners mods graph bucket m addr rest acc hits misses =
   case lowerModuleUnitOf (lwEnvWithEntryMain "" env) bucket of
     ErrC e => ErrC e
     OkC lowered =>
       let
         unit = secondOf lowered
-        _ = writeModuleIrEff ctx m addr unit
-      in lowerBucketsWithModuleIrEff ctx env owners mods graph rest (unit :: acc) hits (misses + 1)
+        _ = if cacheEnabled then writeModuleIrEff ctx m addr unit else 0
+      in lowerBucketsWithModuleIrEff cacheEnabled ctx env owners mods graph rest (unit :: acc) hits (misses + 1)
 
 -- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。

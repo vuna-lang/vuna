@@ -376,8 +376,9 @@ miss。入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）不�
 `ugSummaryDigest` 与入口模块特判，见 `TODO.md`）。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动
 命中 `ModuleIR` 后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做
 程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
-lowering 输入（datas / defs / globals）按名规范排序，保证全量与增量接口装配在冷 / 暖构建下
-得到逐字节一致的定义顺序与 `.s`。
+`VUNA_IFACE_WRITE_OFF=1`（一次性对象库 / 自举链派生）同时跳过 `ModuleIR` 读写与地址闭包
+计算，不把不会再被读取的整模块 IR 落盘或解码。lowering 输入（datas / defs / globals）按名
+规范排序，保证全量与增量接口装配在冷 / 暖构建下得到逐字节一致的定义顺序与 `.s`。
 `build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
 入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
 wrapper 构建时的其它测试模块）一起解码进内存。
