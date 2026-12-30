@@ -13,6 +13,7 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.Discovery as Discovery
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.ElabExecutor as ElabExecutor
+import Apps.Test.App.FmtExecutor as FmtExecutor
 import Apps.Test.Inventory as TInventory
 import Test.Case as TCase
 
@@ -20,14 +21,18 @@ import Test.Case as TCase
 export data FamilyExecutor(..) : Type where
   -- | 进程内 elab 检查 `ElabExecutor`。
   ExecutorElab : FamilyExecutor
+  -- | 进程内格式化比较 `FmtExecutor`。
+  ExecutorFmt : FamilyExecutor
 
 -- | 执行器的配置文本。
 export familyExecutorName : FamilyExecutor -> String
 familyExecutorName ExecutorElab = "elab"
+familyExecutorName ExecutorFmt = "fmt"
 
 -- | 解析执行器配置文本。
 parseFamilyExecutor : String -> Maybe FamilyExecutor
 parseFamilyExecutor "elab" = Just ExecutorElab
+parseFamilyExecutor "fmt" = Just ExecutorFmt
 parseFamilyExecutor _ = Nothing
 
 -- | 一个 family：成员目录 + 执行器 + 源码 / 期望文件模板。
@@ -413,7 +418,11 @@ memberCase fp family name source expected =
     id = "${family.familyOwner}/${family.familyName}/${name}"
     env = VEnv.mkEnv fp.fpRepoRoot fp.fpTestRoot "${fp.fpRepoRoot}/packages/base"
     body : TCase.TestFn
-    body = \_ => ElabExecutor.runElabCase env family.familyTimeout id source expected
+    body =
+      \_ =>
+        case family.familyExecutor of
+          ExecutorElab => ElabExecutor.runElabCase env family.familyTimeout id source expected
+          ExecutorFmt => FmtExecutor.runFmtCase env family.familyTimeout id source expected
   in TCase.mkCase id family.familyTimeout TCase.Ready body
 
 -- | 内部：family 级错误的占位 case。
