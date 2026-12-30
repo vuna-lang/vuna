@@ -2226,12 +2226,12 @@ mutZeroCapFn =
       (IOp (IMov (OpReg Rax) (OpReg Rdi)))
     ]
 
--- | 外部值 → inline 布局：root kind 0（word）直接写标量 / 指针字；product / sum
+-- | concrete flat 外部值 → inline 布局（Lowering 已确定具体 flat 布局）：root kind 0（word）直接写标量 / 指针字；product / sum
 --   的外部值现在是指向 flat layout 字节块的指针，按描述符 flat_size 整块复制。
-mutBoxToInlineFn : NativeFunc
-mutBoxToInlineFn =
+mutBoxFlatToInlineFn : NativeFunc
+mutBoxFlatToInlineFn =
   rtFunc
-    "mut_box_to_inline"
+    "mut_box_flat_to_inline"
     32
     [
       (IOp (IMovMem (OpMem (slotRefAt 0)) (RegImmReg Rdi))),
@@ -2252,12 +2252,12 @@ mutBoxToInlineFn =
       (IOp (IRet))
     ]
 
--- | inline 布局 → 外部值：root kind 0（word）返回标量 / 指针字；product / sum 在 GC 堆
+-- | inline 布局 → concrete flat 外部值（Lowering 已确定具体 flat 布局）：root kind 0（word）返回标量 / 指针字；product / sum 在 GC 堆
 --   分配 flat payload 并整块复制 inline 字节（尾部按尺寸类清零），外部表示保持 flat 指针。
-mutInlineToBoxedFn : NativeFunc
-mutInlineToBoxedFn =
+mutInlineToFlatFn : NativeFunc
+mutInlineToFlatFn =
   rtFunc
-    "mut_inline_to_boxed"
+    "mut_inline_to_flat"
     64
     [
       (IOp (IMovMem (OpMem (slotRefAt 0)) (RegImmReg Rdi))),
@@ -2283,6 +2283,270 @@ mutInlineToBoxedFn =
       (IOp (IRet))
     ]
 
+-- | 泛型外部值（规范箱化树）→ inline 布局。
+mutBoxToInlineFn : NativeFunc
+mutBoxToInlineFn =
+  rtFunc
+    "mut_box_to_inline"
+    128
+    [
+      (IOp (IMovMem (OpMem (slotRefAt 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (slotRefAt 1)) (RegImmReg Rsi))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rdx))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc CondNz (Sym.runtimeTemplateLabel ".Lmut_box_not_word"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (slotRefAt 2)))),
+      (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rax))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_not_word"))),
+      (IOp (ICmp (OpReg Rax) (OpImm 1))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_box_product"))),
+      (IOp (ICmp (OpReg Rax) (OpImm 2))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_box_sum"))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_product"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 32))),
+      (IOp (IMovMem (OpMem (slotRefAt 5)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IMovMem (OpMem (slotRefAt 4)) (RegImmReg Rax))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_p_loop"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (ICmp (OpReg Rax) (OpMem (slotRefAt 4)))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_box_done"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 5)))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluImul R9 (OpImm 24))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IBinReg AluShl R11 (OpImm 3))),
+      (IOp (IBinReg AluAdd R10 (OpReg R11))),
+      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IMov (OpReg R11) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IBinReg AluAdd R11 (OpReg Rdx))),
+      (IOp (IMov (OpReg Rsi) (OpReg R11))),
+      (IOp (IMov (OpReg Rdx) (OpMem (slotRefAt 2)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R9))),
+      ICall (nativeRtSym "mut_box_to_inline"),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_box_p_loop"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_sum"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IMovMem (OpMem (slotRefAt 7)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdx) (OpMem (slotRefAt 2)))),
+      (IOp (IMovMem (OpMem (PtrRef PRdx (NativeLayout.runtimeTemplateField 0))) (RegImmReg R10))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_sum_find"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (ICmp (OpReg Rax) (OpReg Rcx))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_box_done"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd R8 (OpImm 32))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluShl R9 (OpImm 4))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 7)))),
+      (IOp (ICmp (OpReg R10) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_box_sum_found"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_box_sum_find"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_sum_found"))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IMov (OpReg R11) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd R11 (OpReg R10))),
+      (IOp (IMovMem (OpMem (slotRefAt 5)) (RegImmReg R11))),
+      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR11 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IMovMem (OpMem (slotRefAt 4)) (RegImmReg R10))),
+      (IOp (IBinReg AluAdd R11 (OpImm 8))),
+      (IOp (IMovMem (OpMem (slotRefAt 5)) (RegImmReg R11))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_s_loop"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (ICmp (OpReg Rax) (OpMem (slotRefAt 4)))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_box_done"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 5)))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluImul R9 (OpImm 24))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IBinReg AluShl R11 (OpImm 3))),
+      (IOp (IBinReg AluAdd R10 (OpReg R11))),
+      (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IMov (OpReg R11) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IBinReg AluAdd R11 (OpReg Rdx))),
+      (IOp (IMov (OpReg Rsi) (OpReg R11))),
+      (IOp (IMov (OpReg Rdx) (OpMem (slotRefAt 2)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IBinReg AluAdd Rdx (OpReg R9))),
+      ICall (nativeRtSym "mut_box_to_inline"),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_box_s_loop"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_box_done"))),
+      (IOp (IRet))
+    ]
+
+mutInlineToBoxedFn : NativeFunc
+mutInlineToBoxedFn =
+  rtFunc
+    "mut_inline_to_boxed"
+    128
+    [
+      (IOp (IMovMem (OpMem (slotRefAt 0)) (RegImmReg Rdi))),
+      (IOp (IMovMem (OpMem (slotRefAt 1)) (RegImmReg Rsi))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (ITest Rax Rax)),
+      (IOp (IJcc CondNz (Sym.runtimeTemplateLabel ".Lmut_ibox_not_word"))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_not_word"))),
+      (IOp (ICmp (OpReg Rax) (OpImm 1))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_ibox_product"))),
+      (IOp (ICmp (OpReg Rax) (OpImm 2))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_ibox_sum"))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_product"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rcx))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
+      (IOp (IBinReg AluShl Rdi (OpImm 3))),
+      ICall (nativeRtSym "alloc_any"),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      ICall (nativeRtSym "mut_zero_cap"),
+      (IOp (IMovMem (OpMem (slotRefAt 5)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 32))),
+      (IOp (IMovMem (OpMem (slotRefAt 4)) (RegImmReg Rax))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_p_loop"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (ICmp (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_ibox_p_done"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 4)))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluImul R9 (OpImm 24))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMovMem (OpMem (slotRefAt 7)) (RegImmReg R8))),
+      (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IBinReg AluAdd Rdi (OpReg R9))),
+      (IOp (IMov (OpReg Rsi) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IBinReg AluAdd Rsi (OpReg R9))),
+      ICall (nativeRtSym "mut_inline_to_boxed"),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 7)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IBinReg AluShl R9 (OpImm 3))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 5)))),
+      (IOp (IBinReg AluAdd R10 (OpReg R9))),
+      (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_ibox_p_loop"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_p_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 5)))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_sum"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IMovMem (OpMem (slotRefAt 6)) (RegImmReg Rcx))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_find"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (ICmp (OpReg Rax) (OpReg Rcx))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_missing"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd R8 (OpImm 32))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluShl R9 (OpImm 4))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 6)))),
+      (IOp (ICmp (OpReg R10) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IJcc CondE (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_found"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_find"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_missing"))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IRet)),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_sum_found"))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 1)))),
+      (IOp (IBinReg AluAdd R10 (OpReg R9))),
+      (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rcx))),
+      (IOp (IBinReg AluAdd R10 (OpImm 8))),
+      (IOp (IMovMem (OpMem (slotRefAt 4)) (RegImmReg R10))),
+      (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
+      (IOp (IBinReg AluAdd Rdi (OpImm 1))),
+      (IOp (IBinReg AluShl Rdi (OpImm 3))),
+      ICall (nativeRtSym "alloc_any"),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      ICall (nativeRtSym "mut_zero_cap"),
+      (IOp (IMovMem (OpMem (slotRefAt 5)) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rcx) (OpMem (slotRefAt 6)))),
+      (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rcx))),
+      (IOp (IBinReg AluXor Rax (OpReg Rax))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_s_loop"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (ICmp (OpReg Rax) (OpMem (slotRefAt 3)))),
+      (IOp (IJcc CondAe (Sym.runtimeTemplateLabel ".Lmut_ibox_s_done"))),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 4)))),
+      (IOp (IMov (OpReg R9) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluImul R9 (OpImm 24))),
+      (IOp (IBinReg AluAdd R8 (OpReg R9))),
+      (IOp (IMovMem (OpMem (slotRefAt 7)) (RegImmReg R8))),
+      (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 0))))),
+      (IOp (IBinReg AluAdd Rdi (OpReg R9))),
+      (IOp (IMov (OpReg Rsi) (OpMem (slotRefAt 1)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 16))))),
+      (IOp (IBinReg AluAdd Rsi (OpReg R9))),
+      ICall (nativeRtSym "mut_inline_to_boxed"),
+      (IOp (IMov (OpReg R8) (OpMem (slotRefAt 7)))),
+      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 (NativeLayout.runtimeTemplateField 8))))),
+      (IOp (IBinReg AluShl R9 (OpImm 3))),
+      (IOp (IBinReg AluAdd R9 (OpImm 8))),
+      (IOp (IMov (OpReg R10) (OpMem (slotRefAt 5)))),
+      (IOp (IBinReg AluAdd R10 (OpReg R9))),
+      (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
+      (IOp (IBinReg AluAdd Rax (OpImm 1))),
+      (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
+      (IOp (IJmp (Sym.runtimeTemplateLabel ".Lmut_ibox_s_loop"))),
+      (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_ibox_s_done"))),
+      (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 5)))),
+      (IOp (IRet))
+    ]
 -- | 新具体布局 `Mut.new`：`rdi` = 源值（标量/指针字或 flat layout 指针），
 --   `rsi` = 描述符头地址。分配 owned block 后按布局树把源值搬进 flat inline 布局。
 mutNewOwnedFn : NativeFunc
@@ -2303,7 +2567,7 @@ mutNewOwnedFn =
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
       (IOp (IMov (OpReg Rsi) (OpReg R10))),
       (IOp (IMov (OpReg Rdx) (OpMem (slotRefAt 2)))),
-      ICall (nativeRtSym "mut_box_to_inline"),
+      ICall (nativeRtSym "mut_box_flat_to_inline"),
       (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2))))
     ]
 
@@ -2339,7 +2603,7 @@ mutReadFn =
       (IOp (IBinReg AluAdd R11 (OpReg Rcx))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
       (IOp (IMov (OpReg Rsi) (OpReg R11))),
-      ICall (nativeRtSym "mut_inline_to_boxed"),
+      ICall (nativeRtSym "mut_inline_to_flat"),
       (IOp (IMovMem (OpMem (slotRefAt 3)) (RegImmReg Rax))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
       ICall (nativeRtSym "mut_free"),
@@ -2369,7 +2633,7 @@ mutReadCopyFn =
       (IOp (IBinReg AluAdd R11 (OpReg Rcx))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
       (IOp (IMov (OpReg Rsi) (OpReg R11))),
-      ICall (nativeRtSym "mut_inline_to_boxed"),
+      ICall (nativeRtSym "mut_inline_to_flat"),
       (IOp (IRet)),
       (IOp (ILabel (Sym.runtimeTemplateLabel ".Lmut_rc_boxed"))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 0)))),
@@ -3163,7 +3427,7 @@ dynNewLayoutFillFn =
       (IOp (IBinReg AluAdd Rdx (OpReg R10))),
       (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 1)))),
       (IOp (IMov (OpReg Rsi) (OpMem (slotRefAt 6)))),
-      ICall (nativeRtSym "mut_box_to_inline"),
+      ICall (nativeRtSym "mut_box_flat_to_inline"),
       (IOp (IMov (OpReg R10) (OpMem (slotRefAt 7)))),
       (IOp (IBinReg AluAdd R10 (OpImm 1))),
       (IOp (IMovMem (OpMem (slotRefAt 7)) (RegImmReg R10))),
@@ -8026,7 +8290,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf Builder.RtStrLt CondL, strCompareFnOf Builder.RtStrLe CondLe, strCompareFnOf Builder.RtStrGt CondG, strCompareFnOf Builder.RtStrGe CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetLayoutFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, ownedScopeReleaseChainFn, mutZeroCapFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
+    [intBinaryFn Builder.RtAdd AluAdd, intBinaryFn Builder.RtSub AluSub, intBinaryFn Builder.RtMul AluImul, divFn, intBinaryFn Builder.RtBitAnd AluAnd, intBinaryFn Builder.RtBitOr AluOr, intBinaryFn Builder.RtBitXor AluXor, bitNotFn, bitShlFn, bitShrFn, intCompareFor CmpEq, intCompareFor CmpNeq, intCompareFor CmpLt, intCompareFor CmpLe, intCompareFor CmpGt, intCompareFor CmpGe, natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, strCopyDataFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf Builder.RtStrLt CondL, strCompareFnOf Builder.RtStrLe CondLe, strCompareFnOf Builder.RtStrGt CondG, strCompareFnOf Builder.RtStrGe CondGe, strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocClassFn 64 2, allocLeafFn, allocScopedFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, ioReadLineFn, ioReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, isDirRawFn, readFileRawFn, readFileRangeRawFn, writeFileRawFn, writeFileAtomicRawFn, makeDirRawFn, makeDirExclusiveRawFn, removeFileRawFn, renameRawFn, symlinkRawFn, removeTreeFn, removeTreeRawFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayDescResolveFn, arrayAllocDescFn, arrayElemStoreFn, arrayElemLoadFn, arrayEmptyLayoutFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetLayoutFn, arrayInsertAtLayoutFn, arrayRemoveAtFn, arrayMakeLayoutFn, arrayCopyFn, arrayGetFieldLayoutFn, stRegionEnterFn, stRegionLeaveFn, stRegionAllocFn, stRegionPromoteFn, regionLiveBytesFn, regionProbeAppendFn, dynNewFn, dynNewLayoutFn, dynNewLayoutFillFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, dynElemLoadFn, dynElemStoreFreeFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, mutAllocFn, mutAllocRawFn, mutFreeFn, mutFreeSizedFn, ownedScopeEnterFn, ownedScopeLeaveFn, ownedScopeReleaseChainFn, mutZeroCapFn, mutBoxFlatToInlineFn, mutInlineToFlatFn, mutBoxToInlineFn, mutInlineToBoxedFn, mutNewFn, mutNewOwnedFn, mutReadFn, mutReadCopyFn, mutPeekWordFn, mutSetWordFn, mutDiscardFn, mutFieldLoadFn, mutFieldStoreFreeFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn Builder.RtFloatAdd FloatAdd, floatBinFn Builder.RtFloatSub FloatSub, floatBinFn Builder.RtFloatMul FloatMul, floatBinFn Builder.RtFloatDiv FloatDiv, floatCmpFor CmpEq, floatCmpFor CmpNeq, floatCmpFor CmpLt, floatCmpFor CmpLe, floatCmpFor CmpGt, floatCmpFor CmpGe, floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initIoScratchFn, stackGrowFn, shadowStackInitFn, shadowOverflowFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
