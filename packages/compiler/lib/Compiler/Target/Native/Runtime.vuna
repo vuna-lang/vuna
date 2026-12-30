@@ -5059,13 +5059,12 @@ trapTodoFn =
 -- | `assert cond msg x`（rdi=cond 0/1、rsi=msg、rdx=x）→ 成功返回 x；失败跳 trap_assert。
 assertFn : NativeFunc
 assertFn =
-  rtFunc
+  rtRawFunc
     (Builder.rtFnName Builder.RtAssert)
-    0
     (Builder.erase
       (let
         failL = Sym.escapeLabel Sym.EscapeRuntimeTemplate ".Lrt_assert_fail"
-        p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+        p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
         p1 = Builder.assumeReg p0 Rsi Builder.KInt
         p2 = Builder.assumeReg p1 Rdx Builder.KInt
         p3 = Builder.cmpRegImm p2 Rdi 0 Builder.isOk
@@ -5075,30 +5074,28 @@ assertFn =
         p7 = Builder.labelAt p6 failL
         p8 = Builder.assumeReg p7 Rsi Builder.KInt
         p9 = Builder.movReg p8 Rdi Rsi Builder.isOk
-        p9b = Builder.assumeStack p9 Builder.stackZero16
+        p9b = Builder.assumeRawEntryStack p9
         p10 = Builder.tailJump p9b Builder.RtTrapAssert Builder.isOk
       in p10))
 
 -- | `prim_fail msg`：直接把 msg 交给 `trap_msg`。
 primFailFn : NativeFunc
 primFailFn =
-  rtFunc
+  rtRawFunc
     (Builder.rtFnName Builder.RtPrimFail)
-    0
     (Builder.erase
       (let
-        p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+        p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
       in Builder.tailJump p0 Builder.RtTrapMsg Builder.isOk))
 
 -- | `todo msg`：直接把 msg 交给 `trap_todo`。
 todoFn : NativeFunc
 todoFn =
-  rtFunc
+  rtRawFunc
     (Builder.rtFnName Builder.RtTodo)
-    0
     (Builder.erase
       (let
-        p0 = Builder.assumeReg Builder.beginPlan Rdi Builder.KInt
+        p0 = Builder.assumeReg Builder.rawBeginPlan Rdi Builder.KInt
       in Builder.tailJump p0 Builder.RtTrapTodo Builder.isOk))
 
 -- ---------------------------------------------------------------
@@ -8044,7 +8041,7 @@ dPerformFn =
           p84 = Builder.movImm p83 Rcx (handlerStatusAborted)
           p85 = Builder.storePtrWord p84 PRdx (NativeLayout.handlerStatusField) (RegImmReg Rcx) Builder.isOk
           p86 = Builder.movRegWord p85 Rdi Rdx Builder.isOk
-          p87 = Builder.tailJumpSigned p86 Builder.RtRestoreHandlerLoop Builder.isOk
+          p87 = Builder.tailJumpClosingFrame p86 Builder.RtRestoreHandlerLoop Builder.isOk
           p88 = Builder.labelHereScoped scope0 p87 lbl7
         in p88)))
 
