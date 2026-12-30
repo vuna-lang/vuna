@@ -77,7 +77,7 @@ say "stage2 测试当前源码"
 test_state="$out/test-state"
 rm -rf "$test_state"
 mkdir -p "$test_state"
-VUNA_PKG_STATE="$test_state" "$s2/bin/vuna" test --all --jobs "${VUNA_TEST_JOBS:-4}"
+VUNA_PKG_STATE="$test_state" "$s2/bin/vuna" test --all
 
 say "stage2 性能门禁（旧锚点 vs stage2 全量 obs）"
 bash scripts/ci/bench-gate.sh "$out/bench" "$anchor_bin" "$s2/bin/vuna"

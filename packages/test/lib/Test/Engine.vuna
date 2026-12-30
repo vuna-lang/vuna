@@ -2,7 +2,7 @@
 --
 -- 执行口径：case 体的 `testenv` 由 handler 解释（环境快照 + bundle 累加），宿主操作
 -- 直接在标准效应行中执行。耗时来自标准 clock 效应，
--- 超时按「跑完后判预算」的协作式语义处理（硬超时与崩溃隔离属于执行层）。
+-- 超时按「跑完后判预算」的协作式语义处理（硬超时只包在整包 / 外部执行层）。
 -- 结果按输入顺序返回，失败在结果里聚合。
 
 import Base
@@ -117,7 +117,7 @@ export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{cli | r} Unit) -> E
 runProjectWithOn sink opts env p =
   runCasesWithOn sink opts env (casesOf (selectProject opts p)) 1 [] False
 
--- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
+-- | 顺序执行选中的 case。
 export runProjectMixed : EngineOpts -> Env -> CaseSet ->{cli} (List CaseResult)
 runProjectMixed opts env p = runProjectMixedOn (\_, _ => MkUnit) opts env p
 

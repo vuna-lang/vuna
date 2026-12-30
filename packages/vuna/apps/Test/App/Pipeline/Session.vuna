@@ -1,4 +1,4 @@
--- | 测试 runner 的进程内精化会话（每个 worker 进程一个）。
+-- | 测试 runner 的进程内精化会话（每个测试进程一个）。
 --
 -- 进程内 check / interp 若每次都全量精化整棵 base 闭包，每个 case 都要付重复工作
 -- （instheads + bodies + instbodies）。本模块把依赖包（base）的模块接口缓存进会话，

@@ -46,9 +46,11 @@ echo "bench-gate: old=$old_bin new=$new_bin out=$outdir" >&2
 
 old_rc=0
 new_rc=0
-(TMPDIR="$old_tmp" bash bench/run.sh --obs --compiler "$old_bin" --json "$old_json" 2>&1 | tee "$old_log") &
+# 旧/新编译器并行对比：各用一份本次 run 的隔离模块 store，保证 counter 读数确定且可比。
+# 日常 bench/run.sh 默认仍复用开发循环的模块 store。
+(TMPDIR="$old_tmp" bash bench/run.sh --obs --isolate-store --compiler "$old_bin" --json "$old_json" 2>&1 | tee "$old_log") &
 old_pid=$!
-(TMPDIR="$new_tmp" bash bench/run.sh --obs --compiler "$new_bin" --json "$new_json" 2>&1 | tee "$new_log") &
+(TMPDIR="$new_tmp" bash bench/run.sh --obs --isolate-store --compiler "$new_bin" --json "$new_json" 2>&1 | tee "$new_log") &
 new_pid=$!
 wait "$old_pid" || old_rc=$?
 wait "$new_pid" || new_rc=$?

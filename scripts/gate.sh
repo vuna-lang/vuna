@@ -38,12 +38,8 @@ stage0_dir() {
   nix build -L --no-link --print-out-paths .#release-vuna
 }
 
-test_jobs() {
-  printf '%s\n' "${VUNA_TEST_JOBS:-4}"
-}
-
 vuna_test() { # dir
-  nix develop -c "$1/bin/vuna" test --all --jobs "$(test_jobs)"
+  nix develop -c "$1/bin/vuna" test --all
 }
 
 stage_elab() { # dir

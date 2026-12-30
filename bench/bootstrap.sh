@@ -361,7 +361,7 @@ FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 TESTS=skipped
 TESTS_SUMMARY=""
 if [ "$WITH_TESTS" = 1 ]; then
-  if VUNA=$SELF_BIN "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
+  if VUNA=$SELF_BIN "$SELF_BIN" test --all >"$WORK/tests.log" 2>&1; then
     TESTS=ok
   else
     TESTS=fail

@@ -204,7 +204,7 @@ storeWriteIfChangedEff tag codec path payload =
 
 -- | 建目录（幂等）。
 --
--- 并发注意：`vuna test --jobs N` / 并行 workspace check 会有多个进程同时建同一个缓存目录。
+-- 并发注意：并行 workspace check / 多个 `vuna` 进程可能同时建同一个缓存目录。
 -- 宿主 `MakeDir` 幂等（已存在返回 0），所以逐级递归创建不会因 EEXIST 失败；existence
 -- 检查只用于快速短路。
 storeEnsureDirFuel : Int -> String ->{fs, EffProcess.process} Int

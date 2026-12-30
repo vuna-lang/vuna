@@ -1,7 +1,7 @@
 -- | `vuna test`：参数面、目录 / workspace 展开与退出码。
 --
 -- 执行器在 `Apps.Test.Runner`（包内模块 case 与 family 夹具统一走同一批 `Test.Case`）；
--- 本模块只做参数解析、并行 worker 编排与退出码合并。
+-- 本模块只做参数解析、目录 / workspace 展开与退出码合并。
 
 import Base
 import Compiler.Common.EffectCompat
@@ -57,55 +57,16 @@ testArgs rest =
   case parseTableArgs "vuna" commands ["test"] rest of
     ErrC e => toolError (diagText e)
     OkC parsed =>
-      case testJobsOf parsed of
+      case testTimeoutOf parsed of
         ErrC e => toolError (diagText e)
-        OkC jobs0 =>
-          let
-            jobs = resolveAutoJobs parsed jobs0
-          in case testTimeoutOf parsed of
-            ErrC e => toolError (diagText e)
-            OkC timeout =>
-              if flagSet parsed "all" then
-                allTests parsed jobs timeout
-              else
-                case parsed.positionals of
-                  [] => testRun parsed jobs timeout "."
-                  [dir] => testRun parsed jobs timeout dir
-                  _ => usageErrorIn commands (renderOverview commands) ["test"]
-
--- | 内部：`--jobs auto` 在入口解析成实际 worker 数（1..8）；显式数字 / 缺省原样返回。
--- 必须在切 worker 之前解析：进程级 worker 数只看正数，不能把 -1 当「无并行」。
-resolveAutoJobs : Parsed -> Int ->{fs, clock, env, EffProcess.process} Int
-resolveAutoJobs parsed jobs =
-  if jobs == 0 - 1 then
-    minWorkerCount (detectJobsAuto ())
-  else
-    jobs
-
-minWorkerCount : Int -> Int
-minWorkerCount n = if n < 1 then 1 else if n > 8 then 8 else n
-
-detectJobsAuto : () ->{fs, clock, env, EffProcess.process} Int
-detectJobsAuto () =
-  let
-    rawTmp = getEnv "TMPDIR"
-    tmp = if rawTmp == "" then "/tmp" else rawTmp
-    out = "${tmp}/vuna-jobs-probe-${strFromInt (now ())}"
-    _ = EffProcess.childRunIn "/" (argvFromList ["sh", "-c", "nproc > \"$1\"", "sh", out])
-    text = if fileExists out then readFile out else ""
-    _ = EffProcess.childRunIn "/" (argvFromList ["rm", "-f", out])
-  in fromMaybe 1 (parseInt (trim text))
-
--- | 内部：`--jobs N|auto`——缺省 1；`auto` = -1，入口按机器核数解析成 1..8 worker。
-testJobsOf : Parsed -> Check Int
-testJobsOf parsed =
-  case flagValue parsed "jobs" of
-    Nothing => OkC 1
-    Just "auto" => OkC (0 - 1)
-    Just text =>
-      case parsePositiveInt text of
-        Nothing => err "--jobs requires a positive integer (>= 1) or `auto`, got `${text}`"
-        Just n => OkC n
+        OkC timeout =>
+          if flagSet parsed "all" then
+            allTests parsed timeout
+          else
+            case parsed.positionals of
+              [] => testRun parsed timeout "."
+              [dir] => testRun parsed timeout dir
+              _ => usageErrorIn commands (renderOverview commands) ["test"]
 
 -- | 内部：`--timeout SECS`（0 = 未给出）。
 testTimeoutOf : Parsed -> Check Int
@@ -140,7 +101,6 @@ testOptsOf parsed timeout shard names =
     (flagSet parsed "explain")
     names
     (flagSet parsed "inventory")
-    (flagSet parsed "pkg-bundle")
     (flagSet parsed "quiet")
     (testFormatJson parsed)
 
@@ -165,8 +125,8 @@ testTimeoutSecs flagValueSecs =
   if flagValueSecs > 0 then flagValueSecs else 120
 
 -- | 内部：在一个目录上运行测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
-testRun : Parsed -> Int -> Int -> String ->{cli} Int
-testRun parsed jobs timeout dir =
+testRun : Parsed -> Int -> String ->{cli} Int
+testRun parsed timeout dir =
   let
     dirR = requireDirectory dir
   in case dirR of
@@ -181,112 +141,32 @@ testRun parsed jobs timeout dir =
                 Just pkg =>
                   let
                     hasTest = pathExistsDir "${packageDir pkg}/tests"
-                  in if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed jobs timeout (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/tests"
+                  in if hasTest || List.length workspace.workspaceMembers > 0 then runCombined parsed timeout (pkg :: workspace.workspaceMembers) dir else toolError "test directory not found: ${packageDir pkg}/tests"
                 Nothing =>
                   case workspace.workspaceMembers of
                     [] => toolFailure "workspace has no packages"
-                    pkgs => runCombined parsed jobs timeout pkgs dir
+                    pkgs => runCombined parsed timeout pkgs dir
 
 -- ---------------------------------------------------------------
 -- `--all`：workspace 成员
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
-allTests : Parsed -> Int -> Int ->{cli} Int
-allTests parsed jobs timeout =
+allTests : Parsed -> Int ->{cli} Int
+allTests parsed timeout =
   let
     pkgsR = workspacePackages "."
   in case pkgsR of
       ErrC e => toolFailure (diagText e)
-      OkC pkgs => runCombined parsed jobs timeout pkgs "."
-
--- | 内部：`--jobs N` 的进程 worker；不适用时给 `Nothing`（走单进程）。
---
--- 进程内不启线程，并行只在进程级：每个 worker 重跑同一条命令加 `--shard i/N --jobs 1`，
--- 选择 / 分片 / 报告都由 worker 自己做，
--- 父进程只收退出码。`--jobs auto` 的 worker 数封顶 8（每个 worker 一份编译器堆）。
---
--- 报告口径或语义需要单进程时不切 worker：`--json`（JSONL 会交织、summary 重复）、
--- `--list` / `--inventory` / `--explain`（不执行）、`--fail-fast`（跨 worker 的顺序没有
--- 意义），以及调用方自己给了 `--shard`。
-processWorkers : Parsed -> Int ->{EffProcess.process, env, fs} (Maybe Int)
-processWorkers parsed jobs =
-  if not (workersApply parsed jobs) then
-      Nothing
-  else
-      let
-        args = effectEntriesToList (EffProcess.selfArgs ())
-        n = workerCount parsed jobs
-        cacheBase = fromMaybe ".local/test-cache" (flagValue parsed "cache-dir")
-        pids = mapEff (\i => spawnWorker args cacheBase i n) (range 0 n)
-        codes = mapEff EffProcess.childWait pids
-      in Just $ worstRc 0 codes
-
--- | 内部：worker 数。未显式给数字（缺省 / `auto`）时封顶 8：每个 worker 一份编译器堆。
-workerCount : Parsed -> Int -> Int
-workerCount parsed jobs = if explicitJobs parsed then jobs else if jobs > 8 then 8 else jobs
-
--- | 内部：调用方给了数字 `--jobs N`（而不是缺省 / `auto`）。
-explicitJobs : Parsed -> Bool
-explicitJobs parsed =
-  case flagValue parsed "jobs" of
-    Just "auto" => False
-    Just _ => True
-    Nothing => False
-
--- | 内部：本口径能否切 worker。
-workersApply : Parsed -> Int -> Bool
-workersApply parsed jobs =
-  jobs
-    > 1
-    && not (flagSet parsed "help")
-    && not
-      (anyFlag parsed ["list", "inventory", "explain", "fail-fast"] || testFormatJson parsed)
-    && case flagValue parsed "shard" of
-      Nothing => True
-      Just _ => False
-
--- | 内部：任一名单里的开关出现过。
-anyFlag : Parsed -> List String -> Bool
-anyFlag parsed [] = False
-anyFlag parsed (name :: rest) = if flagSet parsed name then True else anyFlag parsed rest
-
--- | 内部：起一个 worker 并返回句柄；`--jobs` 由父进程决定，worker 串行跑自己那份。
---
--- 构建桶按「模块集」分，同一份 base + 一个入口模块的夹具共用一个桶、由桶内 `.lock`
--- 串行化；多个 worker 共用 cache 根时它们全在等同一把锁（实测 4 worker 与 1 worker
--- 墙钟相同）。所以每个 worker 有自己的 cache 根：base 各编一次，之后逐 run 复用。
---
--- `spawn_exec` 用 `proc_self_exe` 做 execve 的路径、把列表原样当子进程的 argv，所以列表里
--- 不能再塞可执行文件（多一个位置参数会让子进程报 usage 并退出 0）。
-spawnWorker : List String -> String -> Int -> Int ->{EffProcess.process} Int
-spawnWorker args cacheBase i n =
-  EffProcess.childSpawn
-    (argvFromList (append (append (dropReplacedFlags args) ["--cache-dir", "${cacheBase}/worker-${strFromInt i}"]) ["--shard", "${strFromInt i}/${strFromInt n}", "--jobs", "1"]))
-
--- | 内部：去掉调用方的 `--jobs` / `--cache-dir`（worker 用固定值）。
-dropReplacedFlags : List String -> List String
-dropReplacedFlags [] = []
-dropReplacedFlags ("--jobs" :: _ :: rest) = dropReplacedFlags rest
-dropReplacedFlags ("--cache-dir" :: _ :: rest) = dropReplacedFlags rest
-dropReplacedFlags (arg :: rest) = arg :: dropReplacedFlags rest
-
--- | 内部：多个 worker 的退出码里取第一个非零。
-worstRc : Int -> List Int -> Int
-worstRc acc [] = acc
-worstRc acc (code :: rest) = worstRc (if code /= 0 then code else acc) rest
+      OkC pkgs => runCombined parsed timeout pkgs "."
 
 -- | 内部：包 / workspace 的统一入口。
-runCombined : Parsed -> Int -> Int -> List Package -> String ->{cli} Int
-runCombined parsed jobs timeout pkgs root =
-  let
-    workerRc = processWorkers parsed jobs
-  in case workerRc of
-      Just rc => rc
-      Nothing => runCombinedHere parsed jobs timeout pkgs root
+runCombined : Parsed -> Int -> List Package -> String ->{cli} Int
+runCombined parsed timeout pkgs root =
+  runCombinedHere parsed timeout pkgs root
 
 -- | 内部：单进程执行（选择 / 分片 / 报告都在本进程内）。
-runCombinedHere : Parsed -> Int -> Int -> List Package -> String ->{cli} Int
-runCombinedHere parsed jobs timeout pkgs root =
+runCombinedHere : Parsed -> Int -> List Package -> String ->{cli} Int
+runCombinedHere parsed timeout pkgs root =
   case testShardOf parsed of
     ErrC e => toolError (diagText e)
     OkC shard =>
