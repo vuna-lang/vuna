@@ -36,6 +36,7 @@ scripts/gate.sh pr                       # 完整 PR 门禁：构建并验证 st
 packages/prelude/    Prelude 隐式内建模块
 packages/base/       标准库
 packages/compiler/   编译器库
+packages/fmt/        源码格式化器库
 packages/test/       测试夹具库
 packages/vuna/       单一 vuna 入口应用
 bench/               手动性能基准
@@ -46,8 +47,9 @@ scripts/             门禁、发布与开发脚本
 nix/                 flake 构建图
 ```
 
-`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`Prelude`、`Base`、`Test`
-三个默认包随编译器安装分发到 vuna home（细则见 [docs/architecture.md](docs/architecture.md)）。
+`vuna` 是单一可执行入口，编译器命令与 `vuna test` / `vuna fmt` 都在其中；`Prelude`、`Base`、
+`Test` 三个默认包随编译器安装分发到 vuna home（细则见
+[docs/architecture.md](docs/architecture.md)）。
 
 ## 许可
 

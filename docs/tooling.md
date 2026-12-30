@@ -7,6 +7,8 @@
     链接；`--emit-only` 只产后端文件与 `build.sh`；`--alloc-report` 只输出规划后的分配点 /
     放置 / GC 回退原因审计报告）/ `clean`（清理本地中间产物状态目录）/ `version` / `help`
   - 测试：`test`
+  - 格式化：`fmt [--check] [PATH]...`（默认扫描 workspace 各包的 `lib/` / `apps/` / `tests/`；
+    显式 PATH 可为文件或目录；`--check` 只报告差异并以 1 退出；`VUNA_FMT_SHARDS` 控制进程分片）
   - 命令与 flag 以 `vuna help` 与用法文本为准。
 - 环境变量：编译器与 native 运行时的键只在 `Compiler.Common.EnvVar` 闭合登记，工具 / 测试协议键
   在各自工具层登记；新增变量不自动进入子进程继承面。
