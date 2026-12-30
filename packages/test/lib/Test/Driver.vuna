@@ -207,7 +207,7 @@ reportResults d results = map (allowReport d.driverOpts.driverAllowFail) results
 allowReport : List String -> CaseResult -> CaseResult
 allowReport allowIds r =
   if isFailure (statusOf r) && anyIdMatches allowIds r.resultName then
-    { r | resultStatus = Skipped }
+    { r | resultStatus = Skipped "allow-fail" }
   else
     r
 
