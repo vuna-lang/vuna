@@ -160,80 +160,123 @@ classifyGlobalRef ownDataNames ownDefNames globTbl acc n =
   else if NameSet.member n acc then acc
   else if NameIndex.member n globTbl then NameSet.insert n acc else acc
 
--- 一轮闭包：扫描 own + 当前外部闭包引用到的名字，返回新增的外部名字集合。
-oneRound :
-  NameSet.NameSet ->
-  NameSet.NameSet ->
-  List DtData ->
-  List DtDef ->
-  List (String, Term) ->
-  NameSet.NameSet ->
-  List DtData ->
-  List DtDef ->
-  NameSet.NameSet ->
-  NameSet.NameSet ->
-  NameSet.NameSet ->
-  (NameSet.NameSet, NameSet.NameSet, NameSet.NameSet)
-oneRound ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG =
+-- | 模块 lowering 事实查表索引：整程序一次构建，供全部模块的闭包切片复用。
+export record ModuleFactsIndex where
+  mfiDataTbl : NameIndex.NameIndex DtData
+  mfiDefTbl : NameIndex.NameIndex DtDef
+  mfiGlobTbl : NameIndex.NameIndex Term
+  mfiCtorTbl : NameIndex.NameIndex DtData
+  mfiRuntimeNames : NameSet.NameSet
+  mfiVecFlat : Bool
+  mfiLang : LangNames
+
+export moduleFactsIndexOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> ModuleFactsIndex
+moduleFactsIndexOf ln allDatas allDefs allGlobals =
   let
     dataTbl = NameIndex.fromFoldableLast (map (\d => (dtDataName d, d)) allDatas)
     defTbl = NameIndex.fromFoldableLast (map (\d => (dtDefName d, d)) allDefs)
     globTbl = NameIndex.fromFoldableLast allGlobals
     ctorTbl = NameIndex.fromFoldableLast (concatMap (\d => map (\c => (dtCtorName c, d)) (dtDataCtors d)) allDatas)
-    extDatas = lookupSetList extD allDatas dtDataName
-    extDefs = lookupSetList extF allDefs dtDefName
-    extGlobs = filterGlobalsBySet extG allGlobals
-    refs =
-      allRefsFromLists
-        (dataRefsList ownDatas)
-        (append (defTypeRefsList ownDefs) (defBodyRefsList ownDefs))
-        []
-        []
-    refs2 = append refs
-      (append
-        (dataRefsRefs extDatas)
-        (append (defTypeRefsList extDefs) (append (filteredBodyRefs runtimeNames extDefs) (globalRefsList extGlobs))))
-    nextD = foldl (classifyDataRef ownDataNames ownDefNames dataTbl ctorTbl) extD refs2
-    nextF = foldl (classifyDefRef ownDataNames ownDefNames defTbl) extF refs2
-    nextG = foldl (classifyGlobalRef ownDataNames ownDefNames globTbl) extG refs2
-  in (nextD, nextF, nextG)
+    runtimeNames = NameSet.fromFoldable (map dtDefName (partitionRuntimeDefs ln allDefs))
+    marker = backendItemName ln LiVecFlatMarkerName
+    vecFlat = foldl (\acc, d => acc || dtDataName d == marker) False allDatas
+  in ModuleFactsIndex dataTbl defTbl globTbl ctorTbl runtimeNames vecFlat ln
 
-dataRefsRefs : List DtData -> List String
-dataRefsRefs xs = concatMap dataRefs xs
+collectDatas : NameIndex.NameIndex DtData -> List String -> List DtData
+collectDatas _ [] = []
+collectDatas tbl (n :: rest) =
+  case NameIndex.lookup n tbl of
+    Just d => d :: collectDatas tbl rest
+    Nothing => collectDatas tbl rest
 
-filteredBodyRefs : NameSet.NameSet -> List DtDef -> List String
-filteredBodyRefs runtimeNames [] = []
-filteredBodyRefs runtimeNames (d :: rest) =
-  if NameSet.member (dtDefName d) runtimeNames then filteredBodyRefs runtimeNames rest
-  else append (defBodyRefs d) (filteredBodyRefs runtimeNames rest)
+collectDefs : NameIndex.NameIndex DtDef -> List String -> List DtDef
+collectDefs _ [] = []
+collectDefs tbl (n :: rest) =
+  case NameIndex.lookup n tbl of
+    Just d => d :: collectDefs tbl rest
+    Nothing => collectDefs tbl rest
 
-fixClosure :
+collectGlobals : NameIndex.NameIndex Term -> List String -> List (String, Term)
+collectGlobals _ [] = []
+collectGlobals tbl (n :: rest) =
+  case NameIndex.lookup n tbl of
+    Just t => (n, t) :: collectGlobals tbl rest
+    Nothing => collectGlobals tbl rest
+
+-- | 单遍 worklist 闭包：每个名字最多分类一次，不再每轮重建整程序查表。
+closureLoop :
+  ModuleFactsIndex ->
   Int ->
   NameSet.NameSet ->
   NameSet.NameSet ->
-  List DtData ->
-  List DtDef ->
-  List (String, Term) ->
-  NameSet.NameSet ->
-  List DtData ->
-  List DtDef ->
   NameSet.NameSet ->
   NameSet.NameSet ->
   NameSet.NameSet ->
+  NameSet.NameSet ->
+  List String ->
   (NameSet.NameSet, NameSet.NameSet, NameSet.NameSet)
-fixClosure fuel ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG =
-  if fuel <= 0 then
-    (extD, extF, extG)
-  else
-    let p = oneRound ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD extF extG in
-    case p of
-      (extD2, extF2, extG2) =>
-        if NameSet.toList extD2 == NameSet.toList extD && NameSet.toList extF2 == NameSet.toList extF && NameSet.toList extG2 == NameSet.toList extG then
-          (extD2, extF2, extG2)
-        else
-          fixClosure (fuel - 1) ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatas ownDefs extD2 extF2 extG2
+closureLoop idx fuel ownDataNames ownDefNames seen extD extF extG pending =
+  if fuel <= 0 then (extD, extF, extG)
+  else case pending of
+    [] => (extD, extF, extG)
+    n :: rest =>
+      if NameSet.member n seen then
+        closureLoop idx (fuel - 1) ownDataNames ownDefNames seen extD extF extG rest
+      else if NameSet.member n ownDataNames || NameSet.member n ownDefNames then
+        closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) extD extF extG rest
+      else
+        case NameIndex.lookup n idx.mfiDataTbl of
+          Just d =>
+            closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) (NameSet.insert n extD) extF extG (append (dataRefs d) rest)
+          Nothing =>
+            case NameIndex.lookup n idx.mfiCtorTbl of
+              Just d =>
+                let dn = dtDataName d in
+                if NameSet.member dn seen || NameSet.member dn extD || NameSet.member dn ownDataNames || NameSet.member dn ownDefNames then
+                  closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) extD extF extG rest
+                else
+                  closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert dn (NameSet.insert n seen)) (NameSet.insert dn extD) extF extG (append (dataRefs d) rest)
+              Nothing =>
+                case NameIndex.lookup n idx.mfiDefTbl of
+                  Just d =>
+                    let
+                      refs = append (defTypeRefs d) (if NameSet.member n idx.mfiRuntimeNames then [] else defBodyRefs d)
+                    in closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) extD (NameSet.insert n extF) extG (append refs rest)
+                  Nothing =>
+                    case NameIndex.lookup n idx.mfiGlobTbl of
+                      Just t =>
+                        closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) extD extF (NameSet.insert n extG) (append (termRefs t) rest)
+                      Nothing =>
+                        closureLoop idx (fuel - 1) ownDataNames ownDefNames (NameSet.insert n seen) extD extF extG rest
 
--- | 从整程序输入切出模块 lowering 的显式输入事实。
+-- | 从整程序输入切出模块 lowering 的显式输入事实（复用整程序索引）。
+export moduleLowerInputOfIndex :
+  ModuleFactsIndex ->
+  List String ->
+  String ->
+  List DtData ->
+  List DtDef ->
+  ModuleLowerInput
+moduleLowerInputOfIndex idx dictFams name ownDatas ownDefs =
+  let
+    frozen = sortDefsBySpanFree ownDefs
+    ownDatasSorted = sortDatas ownDatas
+    ownDataNames = NameSet.fromFoldable (map dtDataName ownDatasSorted)
+    ownDefNames = NameSet.fromFoldable (map dtDefName frozen)
+    ownRefs =
+      append
+        (dataRefsList ownDatasSorted)
+        (append (defTypeRefsList frozen) (defBodyRefsList frozen))
+    closure = closureLoop idx 1000000 ownDataNames ownDefNames NameSet.empty NameSet.empty NameSet.empty NameSet.empty ownRefs
+  in case closure of
+       (extD, extF, extG) =>
+         let
+           extDatas = sortDatas (collectDatas idx.mfiDataTbl (NameSet.toList extD))
+           extDefs = sortDefs (collectDefs idx.mfiDefTbl (NameSet.toList extF))
+           extGlobals = List.sortBy (\a, b => firstOf a <= firstOf b) (collectGlobals idx.mfiGlobTbl (NameSet.toList extG))
+         in ModuleLowerInput name "" ownDatasSorted frozen extDatas extDefs extGlobals dictFams idx.mfiVecFlat idx.mfiLang
+
+-- | 兼容入口：单模块临时构建索引（调用方多模块时应先用 `moduleFactsIndexOf`）。
 export moduleLowerInputOf :
   LangNames ->
   List DtData ->
@@ -245,23 +288,7 @@ export moduleLowerInputOf :
   List DtDef ->
   ModuleLowerInput
 moduleLowerInputOf ln allDatas allDefs allGlobals dictFams name ownDatas ownDefs =
-  let
-    frozen = sortDefsBySpanFree ownDefs
-    ownDatasSorted = sortDatas ownDatas
-    runtimeNames = NameSet.fromFoldable (map dtDefName (partitionRuntimeDefs ln allDefs))
-    ownDataNames = NameSet.fromFoldable (map dtDataName ownDatasSorted)
-    ownDefNames = NameSet.fromFoldable (map dtDefName frozen)
-    closure = fixClosure 64 ownDataNames ownDefNames allDatas allDefs allGlobals runtimeNames ownDatasSorted frozen NameSet.empty NameSet.empty NameSet.empty
-  in case closure of
-       (extD, extF, extG) =>
-         let
-           extDatas = sortDatas (filter (\d => NameSet.member (dtDataName d) extD) allDatas)
-           extDefs = sortDefs (filter (\d => NameSet.member (dtDefName d) extF) allDefs)
-           extGlobals = List.sortBy (\a, b => firstOf a <= firstOf b) (filter (\p => NameSet.member (firstOf p) extG) allGlobals)
-           vecFlat =
-             let marker = backendItemName ln LiVecFlatMarkerName
-             in foldl (\acc, d => acc || dtDataName d == marker) False allDatas
-         in ModuleLowerInput name "" ownDatasSorted frozen extDatas extDefs extGlobals dictFams vecFlat ln
+  moduleLowerInputOfIndex (moduleFactsIndexOf ln allDatas allDefs allGlobals) dictFams name ownDatas ownDefs
 
 sortDatas : List DtData -> List DtData
 sortDatas xs = List.sortBy (\a, b => dtDataName a <= dtDataName b) xs
