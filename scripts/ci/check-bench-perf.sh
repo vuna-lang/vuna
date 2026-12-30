@@ -211,8 +211,29 @@ comm -13 "$work/old.keys" "$work/new.keys" | while IFS= read -r bench; do
 done
 
 : >"$work/all.tsv"
+# 派生比值 mapped/live 在分子分母都未回退时可能因子分母改善而变大（live 降低导致比值上升），
+# 这类变化不是内存回退，判定时按 0 处理；mapped_bytes / live_bytes 本身仍独立判定。
+awk -F "$tab" '
+  FNR == NR { old[$1 FS $2] = $3; next }
+  { new[$1 FS $2] = $3 }
+  END {
+    for (key in new) {
+      split(key, a, FS)
+      b = a[1]; m = a[2]
+      if (m == "gc.mapped_per_live") {
+        km = b FS "gc.mapped_bytes"; kl = b FS "gc.live_bytes"
+        if ((km in old) && (km in new) && (kl in old) && (kl in new) &&
+            (new[km] + 0 <= old[km] + 0) && (new[kl] + 0 <= old[kl] + 0))
+          print b
+      }
+    }
+  }
+' "$work/old.metrics.tsv" "$work/new.metrics.tsv" | LC_ALL=C sort -u >"$work/ratio_ok.tsv"
 fail_on=$(awk -v p="$fail_pct" 'BEGIN { print (p > 0) ? "1" : "0" }')
-awk -F "$tab" -v warn="$warn_pct" -v fail="$fail_pct" -v fail_on="$fail_on" -v out="$work/all.tsv" '
+awk -F "$tab" -v warn="$warn_pct" -v fail="$fail_pct" -v fail_on="$fail_on" -v out="$work/all.tsv" -v ratio_ok="$work/ratio_ok.tsv" '
+  BEGIN {
+    while ((getline line < ratio_ok) > 0) ratio_ok_benches[line] = 1
+  }
   function direction(metric) {
     if (metric ~ /(^|\.)(hit|hits|clean|reuse_count|kept)$/) return "high"
     return "low"
@@ -240,6 +261,7 @@ awk -F "$tab" -v warn="$warn_pct" -v fail="$fail_pct" -v fail_on="$fail_on" -v o
       worse = (d == "high") ? -raw : raw
       ch = sprintf("%+.1f%%", raw)
     }
+    if (metric == "gc.mapped_per_live" && (bench in ratio_ok_benches) && worse > 0) worse = 0
     verdict = "ok"
     if (fail_on == 1 && worse > fail) verdict = "fail"
     else if (worse > warn) verdict = "warn"
