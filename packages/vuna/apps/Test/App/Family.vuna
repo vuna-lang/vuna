@@ -1,102 +1,20 @@
--- | 测试配置（包 manifest 的 `[test]` 默认值 + `tests/` 下的 family manifest）的模型、校验与
--- case discovery。
+-- | family 夹具：`tests/cases/<family>/case.toml` 的解析与发现。
 --
 -- family manifest 只声明执行器与模板；成员是 `family/<member>/` 目录，源码与期望文件路径
--- 由 `${case_name}` 模板展开。元信息（tags / areas / matrix / kind）与阶段旗标不再属于
--- family 配置面。
+-- 由 `${case_name}` 模板展开。发现结果直接是普通 `Test.Case`，由统一测试引擎执行。
 
 import Base
 import Compiler.Common.EffectCompat
 import Base.Data.List
 import Compiler.Common.Check
-import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Frontend.Toml
 import Apps.Tool.Cli.Args as CliArgs
 import Apps.Tool.SourceScan
-import Apps.Test.App.Pipeline.Session
-import Test.Case as TCase
-import Test.Env as TEnv
-import Test.Stage as TStage
 import Apps.Test.App.Discovery as Discovery
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.ElabExecutor as ElabExecutor
-import Apps.Tool.Changed.Trace as ChangedTrace
-import Base.Effect.St
-
--- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
--- -1 表示显式 `auto`（强制探测全部可用核）。
-export record SuiteOpts(..) where
-  -- | 并行 job 数（`--jobs`；0 = 未给出，用 `[test].jobs` 再回落自动探测；-1 = 显式 `auto`）。
-  suiteJobs : Int
-  -- | `--list`：只列 case，不执行。
-  suiteListOnly : Bool
-  -- | `--verbose`：结果行尾追加耗时。
-  suiteVerbose : Bool
-  -- | `--fail-fast`：首个失败即停止（并行时只在出错的 worker 内停止剩余 case）。
-  suiteFailFast : Bool
-  -- | `--json`：逐条 JSONL + 末尾 `kind=summary` 记录。
-  suiteJSON : Bool
-  -- | `--only`：按 owner / family / case 名前缀过滤（可重复）。
-  suiteOnly : List String
-  -- | `--filter`：对 case 名 / tag 做子串过滤（可重复，多值 OR）。
-  suiteFilter : List String
-  -- | `--timeout` 的解析值（0 = 未给出）；> 0 时作为每个 case 预算的上限。
-  suiteTimeout : Int
-  -- | `Just (i, n)`：把选中的 case 按发现顺序切成 `n` 份，只跑第 `i` 份。
-  suiteShard : Maybe (Int, Int)
-  -- | `--quiet`：pretty 的逐条行只保留失败与汇总。
-  suiteQuiet : Bool
-  -- | `--last-failed`：只跑上次失败的 case。
-  suiteLastFailed : Bool
-  -- | `--changed`：只跑与给定 revision 有差异的输入相关 case。
-  suiteChanged : Maybe String
-  -- | 结果缓存与构建桶的根（`--cache-dir`）。
-  suiteCacheDir : Maybe String
-  -- | `--watch`：检测到变化后整轮重跑 suite。
-  suiteWatch : Bool
-  -- | `--timings`：打印最慢 10 个 case 的耗时。
-  suiteTimings : Bool
-  -- | `--strict-skips`：跳过的 case 计入失败。
-  suiteStrictSkips : Bool
-  -- | `--audit`：做 suite 覆盖审计而不是跑 case。
-  suiteAudit : Bool
-  -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
-  suiteNames : Maybe (List String)
-  -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
-  suiteInventory : Bool
-  -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
-  suiteRepeat : Int
-  -- | `--explain`：只输出 case 的输入、动作序列与断言来源，不执行。
-  suiteExplain : Bool
-  -- | `--changed-scope`：`--changed` 的传播口径。
-  suiteChangedScope : String
-
--- | 默认运行选项：全跑、串行、无过滤。
-export defaultSuiteOpts : SuiteOpts
-defaultSuiteOpts =
-  SuiteOpts
-    0
-    False
-    False
-    False
-    False
-    []
-    []
-    0
-    Nothing
-    False
-    False
-    Nothing
-    Nothing
-    False
-    False
-    False
-    False
-    Nothing
-    False
-    1
-    False
-    "closure"
+import Apps.Test.Inventory as TInventory
+import Test.Case as TCase
 
 -- | family 的执行器（闭合集合；配置文本只作 ABI 映射）。
 export data FamilyExecutor(..) : Type where
@@ -118,7 +36,7 @@ export record Family(..) where
   familyName : String
   -- | 该 family 的归属（包派生的 owner，case 名的第一段）。
   familyOwner : String
-  -- | 夹具目录（相对 suite root，例如 `tests/cases/<family>/family`）。
+  -- | 夹具目录（相对包根，例如 `tests/cases/<family>/family`）。
   familyDir : String
   -- | 执行器。
   familyExecutor : FamilyExecutor
@@ -126,66 +44,24 @@ export record Family(..) where
   familyEntry : String
   -- | 成员期望文件模板，支持 `${case_name}`；`Nothing` 表示期望检查通过。
   familyExpected : Maybe String
-  -- | case 超时秒数（缺省取 suite 默认）。
+  -- | case 超时秒数（缺省取包默认）。
   familyTimeout : Int
 
--- | suite 全局配置与解析出的 family 列表。
-export record Suite(..) where
-  -- | suite 名。
-  suiteName : String
+-- | 一个包的 family 夹具配置与解析结果。
+export record FamilyPackage where
   -- | 归属（包名 / 目录派生）：case 名的第一段。
-  suiteOwner : String
-  -- | suite 的根（包 manifest 所在目录；family `dir` 相对它）。
-  suiteRoot : String
-  -- | test 根（`<pkg>/tests`）：fixture 路径与诊断投影的基准。
-  suiteTestRoot : String
+  fpOwner : String
+  -- | 包根目录（family `dir` 相对它）。
+  fpRoot : String
+  -- | test 根（`<pkg>/tests`）：夹具路径与诊断投影的基准。
+  fpTestRoot : String
   -- | 仓库根（向上找到含 `[workspace]` 的 `vuna.toml`）。
-  suiteRepoRoot : String
-  -- | 默认并行数（`[test].jobs`，0 = auto）。
-  suiteDefaultJobs : Int
-  -- | family 未设置时的默认超时秒数（`[test].timeout`，缺省 300）。
-  suiteDefaultTimeout : Int
+  fpRepoRoot : String
+  -- | family 未设置时的默认超时秒数。
+  fpDefaultTimeout : Int
   -- | 解析出的 family（按首次出现顺序）。
-  suiteFamilies : List Family
+  fpFamilies : List Family
 
--- | 一个可执行的用例：运行必要信息 + 可由 `Env` 物化的 `Test.Case` body。
-export record Case (s : Region) (..) where
-  -- | 用例 id（`<owner>/<family>/<相对路径>`）。
-  caseName : String
-  -- | 超时秒数。
-  caseTimeout : Int
-  -- | 发现失败 / 可执行。
-  caseState : TCase.CaseState
-  -- | 该 case 认领的输入路径（绝对路径；audit / changed 用）。
-  caseInputs : List String
-  -- | case 的 body：在运行的会话作用域 `s` 里执行。
-  caseBodyOf : VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit
-  -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
-  caseExplain : List String
-  -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
-  caseStages : List TStage.Stage
-
--- | 普通 case 构造器。
-export mkCase : {s : Region} -> String -> Int -> List String -> (VEnv.Env -> STRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.testenv, st s} Unit) -> Case s
-mkCase id timeout inputs body =
-  Case id timeout TCase.Ready inputs body [] []
-
--- | 换 `--explain` 计划。
-export withExplain : {s : Region} -> List String -> Case s -> Case s
-withExplain lines c = { c | caseExplain = lines }
-
--- | 设置声明阶段。
-export withStages : {s : Region} -> List TStage.Stage -> Case s -> Case s
-withStages stages c = { c | caseStages = stages }
-
--- | 发现失败 case。
-export brokenCase : {s : Region} -> String -> Int -> String -> Case s
-brokenCase id timeout msg =
-  Case id timeout (TCase.Broken msg) [] (\_, _ => MkUnit) [msg] []
-
--- ---------------------------------------------------------------
--- TOML 读取
--- ---------------------------------------------------------------
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : String ->{fs} (Check String)
 readTextFile path =
@@ -201,9 +77,9 @@ readTextFile path =
     else
       (err "no such file: ${path}")
 
--- | 内部：包 manifest 的父目录就是 `suiteRoot`。
-suiteFileRoot : String -> String
-suiteFileRoot path = CliArgs.parentOf path
+-- | 内部：包 manifest 的父目录就是包根。
+packageFileRoot : String -> String
+packageFileRoot path = CliArgs.parentOf path
 
 -- | 内部：从 test 根向上找仓库根（含 `[workspace]` 的 `vuna.toml`）；找不到时退回起点。
 findRepoRoot : String ->{fs} String
@@ -266,10 +142,6 @@ getInt section key entries =
     Just (TInt n) => OkC (Just n)
     Just _ => err (fieldErr section key "expected an integer")
 
--- | 内部：字符串字段的缺省解包（缺失才用默认值）。
-strOr : String -> Maybe String -> String
-strOr d m = fromMaybe d m
-
 -- | 内部：整数字段的缺省解包。
 intOr : Int -> Maybe Int -> Int
 intOr d m = fromMaybe d m
@@ -308,9 +180,9 @@ validateManifestEntries file (e :: rest) =
       else err "${file}: [family.policy] unknown key `${e.tomlEntryKey}`"
     _ => err "${file}: unknown section [${joinDots e.tomlEntrySection}]"
 
--- | 解析一个 family manifest；`dirRel` 是 manifest 目录相对 suite 根的路径。
-parseManifestFamily : Suite -> String -> List TomlEntry -> Check Family
-parseManifestFamily suite dirRel entries =
+-- | 解析一个 family manifest；`dirRel` 是 manifest 目录相对包根的路径。
+parseManifestFamily : FamilyPackage -> String -> List TomlEntry -> Check Family
+parseManifestFamily fp dirRel entries =
   let
     file = "${dirRel}/case.toml"
   in case validateManifestEntries file entries of
@@ -350,26 +222,26 @@ parseManifestFamily suite dirRel entries =
                                                   timeout =
                                                     case policyTimeout of
                                                       Just t => t
-                                                      Nothing => intOr suite.suiteDefaultTimeout familyTimeout
-                                                in OkC (Family name suite.suiteOwner "${dirRel}/family" executor entryTemplate expectedOpt timeout)
+                                                      Nothing => intOr fp.fpDefaultTimeout familyTimeout
+                                                in OkC (Family name fp.fpOwner "${dirRel}/family" executor entryTemplate expectedOpt timeout)
 
--- | 发现 `tests/` 下的 family manifest。
-appendManifestFamilies : Suite ->{fs} (Check Suite)
-appendManifestFamilies suite =
+-- | 内部：发现 `tests/` 下的 family manifest。
+appendManifestFamilies : FamilyPackage ->{fs} (Check FamilyPackage)
+appendManifestFamilies fp =
   let
-    exists = pathExistsDir suite.suiteTestRoot
+    exists = pathExistsDir fp.fpTestRoot
   in if not exists then
-      (OkC suite)
+      (OkC fp)
     else
       let
-        artifacts = Discovery.discoverArtifacts suite.suiteTestRoot
+        artifacts = Discovery.discoverArtifacts fp.fpTestRoot
         dirs = manifestDirsOf artifacts
-        found = loadManifests suite dirs [] []
+        found = loadManifests fp dirs [] []
       in case found of
           ErrC e => ErrC e
-          OkC families => OkC { suite | suiteFamilies = append suite.suiteFamilies families }
+          OkC families => OkC { fp | fpFamilies = append fp.fpFamilies families }
 
--- | manifest 目录相对 suiteRoot 的路径（`tests/<rel>`）。
+-- | manifest 目录相对包根的路径（`tests/<rel>`）。
 manifestDirsOf : List Discovery.TestArtifact -> List String
 manifestDirsOf [] = []
 manifestDirsOf (artifact :: rest) =
@@ -379,28 +251,28 @@ manifestDirsOf (artifact :: rest) =
     Discovery.TaModule _ => manifestDirsOf rest
 
 -- | 逐个 manifest 读配置；没有 `[family]` 的目录跳过。
-loadManifests : Suite -> List String -> List Family -> List String ->{fs} (Check (List Family))
+loadManifests : FamilyPackage -> List String -> List Family -> List String ->{fs} (Check (List Family))
 loadManifests _ [] acc _ = OkC $ reverse acc
-loadManifests suite (dirRel :: rest) acc problems =
+loadManifests fp (dirRel :: rest) acc problems =
   let
-    file = "${suite.suiteRoot}/${dirRel}/case.toml"
+    file = "${fp.fpRoot}/${dirRel}/case.toml"
     text = readFile file
   in case parseTomlAt file text of
       ErrC e => (ErrC e)
       OkC entries =>
         if not (hasFamilySection entries) then
-          loadManifests suite rest acc problems
+          loadManifests fp rest acc problems
         else
-          case parseManifestFamily suite dirRel entries of
+          case parseManifestFamily fp dirRel entries of
             ErrC e => (ErrC e)
-            OkC family => loadManifests suite rest (family :: acc) problems
+            OkC family => loadManifests fp rest (family :: acc) problems
 
 -- ---------------------------------------------------------------
--- 包 suite 解析
+-- 包 family 解析
 -- ---------------------------------------------------------------
--- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 suite。
-export parsePackageTestFile : String ->{fs, env} (Check Suite)
-parsePackageTestFile path =
+-- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 family 配置。
+export parsePackageFamilies : String ->{fs} (Check FamilyPackage)
+parsePackageFamilies path =
   let
     contents = readTextFile path
   in case contents of
@@ -410,50 +282,41 @@ parsePackageTestFile path =
           ErrC e => ErrC e
           OkC entries =>
             let
-              dir = suiteFileRoot path
+              dir = packageFileRoot path
               found = findRepoRoot dir
               repoRoot = if found == "/" || found == "" then dir else found
-              defaults = workspaceTestDefaults repoRoot
-            in case buildSuite path dir repoRoot defaults entries of
+              defaultTimeout = workspaceTestTimeout repoRoot
+            in case buildPackage path dir repoRoot defaultTimeout entries of
                 ErrC e => ErrC e
-                OkC suite => appendManifestFamilies suite
+                OkC fp => appendManifestFamilies fp
 
-workspaceTestDefaults : String ->{fs} (Int, Int)
-workspaceTestDefaults root =
+workspaceTestTimeout : String ->{fs} Int
+workspaceTestTimeout root =
   let
     exists = pathExistsFile "${root}/vuna.toml"
   in if not exists then
-      (0, 300)
+      300
     else
       let
         text = readFile "${root}/vuna.toml"
       in case parseTomlAt "${root}/vuna.toml" text of
-          ErrC _ => (0, 300)
+          ErrC _ => 300
           OkC entries =>
-            case getInt ["test"] "jobs" entries of
-              OkC jobsOpt =>
-                case getInt ["test"] "timeout" entries of
-                  OkC timeoutOpt => (intOr 0 jobsOpt, intOr 300 timeoutOpt)
-                  _ => (intOr 0 jobsOpt, 300)
-              _ => (0, 300)
+            case getInt ["test"] "timeout" entries of
+              OkC timeoutOpt => intOr 300 timeoutOpt
+              _ => 300
 
-buildSuite : String -> String -> String -> (Int, Int) -> List TomlEntry -> Check Suite
-buildSuite path dir repoRoot defaults entries =
+buildPackage : String -> String -> String -> Int -> List TomlEntry -> Check FamilyPackage
+buildPackage _path dir repoRoot defaultTimeout entries =
   let
     owner =
       case getStr ["package"] "name" entries of
         OkC (Just "vuna") => baseNameOf dir
         OkC (Just name) => stripVunaPrefix name
         _ => baseNameOf dir
-    jobs = intOr (firstOf defaults) (case getInt ["test"] "jobs" entries of
-      OkC v => v
-      _ => Nothing)
-    timeout = intOr (secondOf defaults) (case getInt ["test"] "timeout" entries of
-      OkC v => v
-      _ => Nothing)
   in case checkTestEntries entries of
       ErrC e => ErrC e
-      OkC _ => OkC (Suite (runtimeNameOf owner) owner dir "${dir}/tests" repoRoot jobs timeout [])
+      OkC _ => OkC (FamilyPackage owner dir "${dir}/tests" repoRoot defaultTimeout [])
 
 -- | 内部：`[test]` 只接受 name / owner / jobs / timeout；family 配置必须在 manifest 文件。
 checkTestEntries : List TomlEntry -> Check Unit
@@ -479,10 +342,6 @@ stripVunaPrefix name =
   else
     name
 
-runtimeNameOf : String -> String
-runtimeNameOf owner =
-  if owner == "compiler" then "compiler" else if startsWith "vuna-" owner then owner else "vuna-${owner}"
-
 baseNameOf : String -> String
 baseNameOf path = lastSegment $ filter (\part => part /= "") $ split "/" path
 
@@ -492,43 +351,42 @@ lastSegment [x] = x
 lastSegment (x :: rest) = lastSegment rest
 
 -- ---------------------------------------------------------------
--- discovery
+-- case 发现
 -- ---------------------------------------------------------------
--- | 展开全部 family。
-export discoverCases : {s : Region} -> Suite ->{fs} (List (Case s))
-discoverCases suite = discoverFamilies suite suite.suiteFamilies
+-- | 发现 package 下的全部 family 成员 case。
+export discoverCases : FamilyPackage ->{fs} (List TCase.Case)
+discoverCases fp = discoverFamilies fp fp.fpFamilies
 
-discoverFamilies : {s : Region} -> Suite -> List Family ->{fs} (List (Case s))
+discoverFamilies : FamilyPackage -> List Family ->{fs} (List TCase.Case)
 discoverFamilies _ [] = []
-discoverFamilies suite (family :: rest) =
+discoverFamilies fp (family :: rest) =
   let
-    here = discoverFamily suite family
-    more = discoverFamilies suite rest
-  in (append here more)
+    here = discoverFamily fp family
+    more = discoverFamilies fp rest
+  in append here more
 
-discoverFamily : {s : Region} -> Suite -> Family ->{fs} (List (Case s))
-discoverFamily suite family =
+discoverFamily : FamilyPackage -> Family ->{fs} (List TCase.Case)
+discoverFamily fp family =
   let
-    dir = "${suite.suiteRoot}/${family.familyDir}"
-  in let
+    dir = "${fp.fpRoot}/${family.familyDir}"
     exists = pathExistsDir dir
   in if not exists then
       [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
         names = effectEntriesToList (readDir dir)
-      in concatMembers suite family dir names
+      in concatMembers fp family dir names
 
-concatMembers : {s : Region} -> Suite -> Family -> String -> List String ->{fs} (List (Case s))
+concatMembers : FamilyPackage -> Family -> String -> List String ->{fs} (List TCase.Case)
 concatMembers _ _ _ [] = []
-concatMembers suite family dir (name :: rest) =
+concatMembers fp family dir (name :: rest) =
   let
-    here = oneMember suite family dir name
-    more = concatMembers suite family dir rest
-  in (append here more)
+    here = oneMember fp family dir name
+    more = concatMembers fp family dir rest
+  in append here more
 
-oneMember : {s : Region} -> Suite -> Family -> String -> String ->{fs} (List (Case s))
-oneMember suite family dir name =
+oneMember : FamilyPackage -> Family -> String -> String ->{fs} (List TCase.Case)
+oneMember fp family dir name =
   let
     caseDir = "${dir}/${name}"
     entryPath = "${caseDir}/${substCaseName name family.familyEntry}"
@@ -537,59 +395,98 @@ oneMember suite family dir name =
     isFile = if isDir then pathExistsFile entryPath else False
   in if isDir && isFile then
       case family.familyExpected of
-        Nothing => [memberCase suite family name entryPath Nothing]
+        Nothing => [memberCase fp family name entryPath Nothing]
         Just template =>
           let
             path = "${caseDir}/${substCaseName name template}"
             exists = pathExistsFile path
           in if exists then
-              [memberCase suite family name entryPath (Just path)]
+              [memberCase fp family name entryPath (Just path)]
             else
               [brokenFamilyCase family "expected file not found: ${path}"]
     else
       []
 
-memberCase : {s : Region} -> Suite -> Family -> String -> String -> Maybe String -> Case s
-memberCase _ family name source expected =
+memberCase : FamilyPackage -> Family -> String -> String -> Maybe String -> TCase.Case
+memberCase fp family name source expected =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
-    inputs =
-      case expected of
-        Nothing => ([source] : List String)
-        Just path => ([source, path] : List String)
-    explains =
-      case expected of
-        Nothing => (["elab ${source}"] : List String)
-        Just path => (["elab ${source}", "expect ${path}"] : List String)
-    body : VEnv.Env -> STRef s Session ->{cli, TEnv.testenv, st s} Unit
-    body = \env, _ => ElabExecutor.runElabCase env family.familyTimeout id source expected
-  in withCaseDirInput
-    $ withStages [TStage.StageCheck]
-    $ withExplain explains
-    $ mkCase id family.familyTimeout inputs body
+    env = VEnv.mkEnv fp.fpRepoRoot fp.fpTestRoot "${fp.fpRepoRoot}/packages/base"
+    body : TCase.TestFn
+    body = \_ => ElabExecutor.runElabCase env family.familyTimeout id source expected
+  in TCase.mkCase id family.familyTimeout TCase.Ready body
 
 -- | 内部：family 级错误的占位 case。
-brokenFamilyCase : {s : Region} -> Family -> String -> Case s
+brokenFamilyCase : Family -> String -> TCase.Case
 brokenFamilyCase family msg =
-  brokenCase
+  TCase.mkCase
     "${family.familyOwner}/${family.familyName}/__missing__"
     family.familyTimeout
-    msg
+    (TCase.Broken msg)
+    (\_ => MkUnit)
 
--- | 内部：把夹具所在目录也登记为输入。
-withCaseDirInput : {s : Region} -> Case s -> Case s
-withCaseDirInput c =
-  case firstVunaInput c.caseInputs of
-    Nothing => c
-    Just src => { c | caseInputs = NameSet.toList (NameSet.fromFoldableLast (ChangedTrace.dirOfPath src :: c.caseInputs)) }
+-- | family 夹具的 inventory 行（不执行 case）。
+export inventoryLines : FamilyPackage ->{fs} (List String)
+inventoryLines fp = concatFamilyLines fp fp.fpFamilies
 
--- | case 的源码入口：输入里的第一个 `.vuna` 文件。
-export caseSourceOf : {s : Region} -> Case s -> Maybe String
-caseSourceOf c = firstVunaInput c.caseInputs
+concatFamilyLines : FamilyPackage -> List Family ->{fs} (List String)
+concatFamilyLines _ [] = []
+concatFamilyLines fp (family :: rest) =
+  let
+    here = familyInventoryLines fp family
+    more = concatFamilyLines fp rest
+  in append here more
 
-firstVunaInput : List String -> Maybe String
-firstVunaInput [] = Nothing
-firstVunaInput (p :: rest) = if endsWith ".vuna" p then Just p else firstVunaInput rest
+familyInventoryLines : FamilyPackage -> Family ->{fs} (List String)
+familyInventoryLines fp family =
+  let
+    dir = "${fp.fpRoot}/${family.familyDir}"
+    exists = pathExistsDir dir
+  in if not exists then
+      [familyInventoryLine family "__missing__" []]
+    else
+      let
+        names = effectEntriesToList (readDir dir)
+      in concatMemberInventory fp family dir names
+
+concatMemberInventory : FamilyPackage -> Family -> String -> List String ->{fs} (List String)
+concatMemberInventory _ _ _ [] = []
+concatMemberInventory fp family dir (name :: rest) =
+  let
+    here = memberInventory fp family dir name
+    more = concatMemberInventory fp family dir rest
+  in append here more
+
+memberInventory : FamilyPackage -> Family -> String -> String ->{fs} (List String)
+memberInventory fp family dir name =
+  let
+    caseDir = "${dir}/${name}"
+    entryPath = "${caseDir}/${substCaseName name family.familyEntry}"
+  in let
+    isDir = pathExistsDir caseDir
+    isFile = if isDir then pathExistsFile entryPath else False
+  in if isDir && isFile then
+      case family.familyExpected of
+        Nothing => [familyInventoryLine family name [entryPath]]
+        Just template =>
+          let
+            path = "${caseDir}/${substCaseName name template}"
+            exists = pathExistsFile path
+          in if exists then
+              [familyInventoryLine family name [entryPath, path]]
+            else
+              [familyInventoryLine family "__missing__" []]
+    else
+      []
+
+familyInventoryLine : Family -> String -> List String -> String
+familyInventoryLine family name inputs =
+  TInventory.inventoryJson
+    "family"
+    "${family.familyOwner}/${family.familyName}/${name}"
+    family.familyName
+    ["check"]
+    inputs
 
 -- | family 模板里的 `${case_name}` 替换成成员目录名。
 substCaseName : String -> String -> String
@@ -597,9 +494,3 @@ substCaseName name text =
   let
     parts = (split "\${case_name}" text : List String)
   in join name parts
-
-firstOf : (a, b) -> a
-firstOf (a, _) = a
-
-secondOf : (a, b) -> b
-secondOf (_, b) = b

@@ -127,7 +127,7 @@ visit dir rel moduleOk fuel name =
       else
         []
 
--- | 内部：`cases/` 是 suite case 的共享包上下文，不是嵌套夹具包。
+-- | 内部：`cases/` 是 family case 的共享包上下文，不是嵌套夹具包。
 isCasesContext : String -> Bool
 isCasesContext rel = rel == "cases" || endsWith "/cases" rel
 

@@ -44,6 +44,10 @@ export data CaseState(..) : Type where
   -- | 发现失败（缺期望文件、矛盾组合等），携带原因。
   Broken : String -> CaseState
 
+-- | 模块 case 的 body 类型：`case_*` 声明的类型。
+export TestFn : Type
+TestFn = () ->{console, fs, env, clock, EffProcess.process, testenv} Unit
+
 -- | 一个测试用例。
 export record Case where
   -- | 全局唯一的 case 名（`<owner>/<family>/<name>`）。
@@ -68,7 +72,3 @@ withTimeout secs c =
 -- | 换终态来源。
 export withState : CaseState -> Case -> Case
 withState state c = { c | caseState = state }
-
--- | 模块 case 的 body 类型：`case_*` 声明的类型。
-export TestFn : Type
-TestFn = () ->{cli, testenv} Unit

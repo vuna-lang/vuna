@@ -1,6 +1,6 @@
--- | 产品测试 inventory 的 JSONL 行：suite case 与包内 case 共用一个形状。
+-- | 测试 inventory 的 JSONL 行：family 夹具与模块 case 共用一个形状。
 --
--- 只做渲染，不发现、不选择；消费方是 `Vuna.Dev.Verify.Inventory`。
+-- 只做渲染，不发现、不选择。
 
 import Base
 import Base.Data.List
