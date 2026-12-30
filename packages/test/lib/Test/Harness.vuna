@@ -49,7 +49,7 @@ runCaseModule caseKey casePrefix cases =
           let
             total = natToInt (length (selectProject effective project).projectCases)
             _ = prepareInnerResults total
-            results = runProjectMixedOn (\_, r => innerSink r) effective env project
+            results = runProjectMixedOn (\done, r => innerSink done r) effective env project
           in if exitCode effective results == 0 then
               ""
             else
@@ -92,26 +92,37 @@ printInnerCase prefix c =
     _ = print "  inner: ${prefix}::${c.caseName}\n"
   in MkUnit
 
--- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
+-- | 初始化 inner 结果目录与总数文件（外层据此渲染 `done/total`）。
 prepareInnerResults : Int ->{fs, env} Unit
 prepareInnerResults total =
   let
-    path = readTestEnvVar TEVCaseResults
-  in if path == "" then
+    raw = readTestEnvVar TEVCaseResults
+  in if raw == "" then
       MkUnit
+    else if endsWith "/" raw then
+      let
+        dir = substring 0 (natFromInt (strLength raw - 1)) raw
+        _ = makeDir dir
+        _ = writeFileAtomic "${dir}.total" "${strFromInt total}\n"
+      in MkUnit
     else
       let
-        _ = writeFileAtomic path ""
-        _ = writeFileAtomic "${path}.total" "${strFromInt total}\n"
+        _ = writeFileAtomic raw ""
+        _ = writeFileAtomic "${raw}.total" "${strFromInt total}\n"
       in MkUnit
 
--- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
-innerSink : CaseResult ->{fs, env | r} Unit
-innerSink r =
+-- | 每完成一条 inner case 写独立结果文件（`id<TAB>status<TAB>ms`），供外层实时转发；
+-- 旧锚点仍传单文件路径，保持旧的整文件重写协议。
+innerSink : Int -> CaseResult ->{fs, env | r} Unit
+innerSink done r =
   let
     path = readTestEnvVar TEVCaseResults
   in if path == "" then
       MkUnit
+    else if endsWith "/" path then
+      let
+        _ = writeFileAtomic "${path}${strFromInt done}.tsv" (innerResultLine r)
+      in MkUnit
     else
       let
         exists = fileExists path
