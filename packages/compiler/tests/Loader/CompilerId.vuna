@@ -1,0 +1,28 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Loader.CompilerId as CompilerId
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+-- | @name compiler-identity-contract
+export case_compiler_identity_contract : () ->{TEnv.testenv} Unit
+case_compiler_identity_contract () =
+  let
+    ownA = CompilerId.compilerIdOf [("A", 1), ("B", 2)] "deps-1"
+    ownB = CompilerId.compilerIdOf [("B", 2), ("A", 1)] "deps-1"
+    deps2 = CompilerId.compilerIdOf [("A", 1), ("B", 2)] "deps-2"
+    own2 = CompilerId.compilerIdOf [("A", 1), ("B", 3)] "deps-1"
+    cache1 = CompilerId.cacheIdOf ownA ownA
+    cache2 = CompilerId.cacheIdOf ownA deps2
+    cache3 = CompilerId.cacheIdOf deps2 ownA
+    _ = checkCase "build-id-order-stable" (ownA == ownB) "compilerIdOf must sort own sources"
+    _ = checkCase "build-id-deps-sensitive" (ownA /= deps2) "dependency identity must affect compiler-id"
+    _ = checkCase "build-id-own-sensitive" (ownA /= own2) "own source closure must affect compiler-id"
+    _ = checkCase "cache-id-deterministic" (cache1 == CompilerId.cacheIdOf ownA ownA) "cacheIdOf must be deterministic"
+    _ = checkCase "cache-id-builder-sensitive" (cache1 /= cache2) "builder compiler source identity must affect cache-tag"
+    _ = checkCase "cache-id-source-sensitive" (cache1 /= CompilerId.cacheIdOf deps2 deps2) "source identity must affect cache-tag"
+    _ = checkCase "cache-id-asymmetric" (cache2 /= cache3) "source and builder identities must not be interchangeable"
+  in checkCase "compiler-id-nonempty" (ownA /= "" && cache1 /= "") "identity strings must be non-empty"

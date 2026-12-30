@@ -12,9 +12,10 @@
 -- 文件仍是标准 `Store` framing，codec 写成 `elab-unit <版本>@<槽地址>`；读侧只读
 -- 有界前缀拿帧头比对 codec，再完整解码校验内容地址与模块身份。
 --
--- 编译器身份在帧 **tag**（`vuna-object 1/elab-unit/<身份摘要>`）：同一源码换二进制
--- （`cache-tag` 变）时槽地址可以不变，但产物是那个二进制产出的，必须换代。身份只进
--- 命中键、不进载荷：`cmAddr` 不掺身份；依赖边 `euDepHashes` 存上游语义接口摘要。
+-- 编译器身份在帧 **tag**（`vuna-object 1/elab-unit/<身份摘要>`）：槽地址使用源码身份
+-- （`build-id`），帧 tag 使用缓存行为身份（`cache-tag`，源码身份 + 构建者源码身份）；
+-- 同一源码由不同构建者产出时槽地址可以不变，但帧 tag 必须换代。身份只进
+-- 命中键、不进载荷：`cmAddr` 不掺缓存行为身份；依赖边 `euDepHashes` 存上游语义接口摘要。
 --
 -- 位置 / 文档不写进精化载荷：`LocationTable` sidecar 按原始源摘要分槽、帧头带语义摘要
 -- 与语义锚点，注释/行移动只更新 sidecar 并重定位 `euDefLocs`；载荷只保存语义状态。
@@ -71,7 +72,7 @@ elabUnitIdentityOf identity = hashHex identity
 -- | 当前编译器身份的帧 tag：`vuna-object 1/elab-unit/<身份摘要>`。
 --
 -- 身份进 tag 而不是 codec（槽地址）：槽地址仍只由本模块源码级输入决定（`cmAddr`
--- 不掺二进制身份，见 docs/compiler.md）；但读侧比对 tag + codec，
+-- 不掺缓存行为身份，见 docs/compiler.md）；但读侧比对 tag + codec，
 -- 换编译器（`cache-tag` 变）时 tag 不符 ⇒ miss，`--explain` 也能据此报
 -- `stale:compiler-identity`。
 export elabUnitTagOf : String -> String

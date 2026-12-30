@@ -6,16 +6,16 @@
 --
 -- 两条不变量（都有回归）：
 --   1. **不记绝对路径、不记时间戳**：模块名由模块根相对路径推导，跨机器 / 跨目录稳定；
---   2. **编译器身份按源闭包定，不按二进制定**：本包含 `compilerClosureModule` 的包按源闭包
---      定址（与谁构建它无关），其余包继承构建者身份。所以改 `lib/` 不换缓存、改 `compiler/`
---      才换；同源跨目录、重建同源也一致。
+--   2. **编译器身份按源闭包定，不按二进制定**：构建图中含 `compilerClosureModule` 的
+--      编译器包（即使它是当前入口包的依赖，例如统一入口 `packages/vuna` 依赖
+--      `packages/compiler`）按该包源闭包 + 其依赖身份定址，与构建目录 / 阶段无关；
+--      不依赖编译器源码的包继承构建者身份。改 CLI / test-runner 不改身份。
 
 import Base
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
 import Compiler.Common.Walk
-import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.CompilerId
@@ -33,7 +33,7 @@ import Compiler.Frontend.Manifest
 -- （模块名由模块根相对路径推导，跨机器稳定）；不记录绝对路径/时间戳。
 -- `build` 链接成功后写；`build --emit-only` 不写（构建快照只认落盘产物）。
 metaSchema : Int
-metaSchema = 9
+metaSchema = 10
 
 metaFileName : String
 metaFileName = "build-meta.json"
@@ -79,7 +79,7 @@ entrySource entry =
     content = readFile entry
   in ("<entry>", textHash content)
 
--- 本包自己的模块根（依赖根由 `depIdentitiesEff` 的接口身份负责，不进源闭包）。
+-- 本包自己的模块根（依赖根由 `depIdentitiesEff` / 编译器闭包身份负责，不进本包源闭包）。
 ownRootsOf : PackageContext -> List Root
 ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextScanRoots ctx)
 
@@ -116,29 +116,71 @@ dependencyHashes ctx =
 compilerClosureModule : String
 compilerClosureModule = "Compiler.Driver.Compile.BuildMeta"
 
--- | 构建产物要写进 `build-id` 的身份。
+-- | 在构建上下文的全部根（含 `[app-dependencies]`）里定位含标记模块的编译器根。
+findCompilerRootIn : List Root ->{fs} Maybe Root
+findCompilerRootIn [] = Nothing
+findCompilerRootIn (root :: rest) =
+  case rootModulePath root compilerClosureModule of
+    Nothing => findCompilerRootIn rest
+    Just path => if fileExists path then Just root else findCompilerRootIn rest
+
+-- | 在依赖包里按包名查找（编译器源码在依赖图中，而不是当前入口包的 own roots）。
+findPackageIn : String -> List Package -> Maybe Package
+findPackageIn _ [] = Nothing
+findPackageIn name (pkg :: rest) =
+  if packageName pkg == name then Just pkg
+  else case findPackageIn name (packageDependencies pkg) of
+    Just found => Just found
+    Nothing => findPackageIn name rest
+
+contextPackagesOf : PackageContext -> List Package
+contextPackagesOf ctx =
+  case contextPackageOf ctx of
+    Nothing => []
+    Just pkg => [pkg]
+
+-- | 编译器包的源码身份：编译器包自己的 lib 源闭包 + 它的依赖身份摘要。
+--
+-- 以依赖图里的编译器包节点为准，不包含打包它的 CLI / test-runner 等其他根。
+compilerSourceIdEff : PackageContext ->{fs, env, EffProcess.process} (Maybe String)
+compilerSourceIdEff ctx =
+  case findCompilerRootIn (contextAllRoots ctx) of
+    Nothing => Nothing
+    Just root =>
+      case findPackageIn (rootName root) (contextPackagesOf ctx) of
+        Nothing => Nothing
+        Just pkg =>
+          case packageRoots pkg of
+            [] => Nothing
+            ownRoot :: depRoots =>
+              let
+                own = rootSources ownRoot
+                deps = List.sortBy (\a, b => firstOf a <= firstOf b) (mapEff depRootIdentityEff depRoots)
+              in Just (compilerIdOf own (depIdentitiesHash deps))
+
+-- | 构建产物要写进 `build-id` 的编译器源码身份。
 export buildIdForEff : PackageContext ->{fs, env, EffProcess.process} String
 buildIdForEff ctx =
-  let
-    own = concatMapEff rootSources (ownRootsOf ctx)
-  in if NameSet.member compilerClosureModule (NameSet.fromFoldable (map firstOf own)) then
-      let
-        deps = depIdentitiesEff ctx
-      in compilerIdOf own $ depIdentitiesHash deps
-    else
-      compilerTagEff ()
+  case compilerSourceIdEff ctx of
+    Just id => id
+    Nothing => compilerTagEff ()
+
+-- | 产物要写进 `cache-tag` 的缓存行为身份：编译器源码身份 + 构建它的编译器源码身份。
+export cacheTagForEff : PackageContext ->{fs, env, EffProcess.process} String
+cacheTagForEff ctx =
+  cacheIdOf (buildIdForEff ctx) (compilerTagEff ())
 
 -- ---------------------------------------------------------------
 -- 依赖身份：源闭包 + manifest（编译器闭包身份 / build-id 用）
 -- ---------------------------------------------------------------
 -- 这里保留依赖根的**源闭包摘要 + manifest 身份摘要**（依赖路径已归一，见
--- `manifestIdentityText`），供 `buildIdForEff` 计算编译器源码闭包身份。
+-- `manifestIdentityText`），供编译器源码闭包身份与构建 meta 的依赖段复用。
 -- CheckedModule 的包环境只用 manifest 语义投影（见 `Compile.packageEnvHash`）；
 -- 模块依赖边用上游 `euIfaceHash` 校验（见 `Compile.IfaceDeps`），不依赖本函数的源闭包。
 manifestIdentityOf : Root -> Int ->{fs} (String, String)
 manifestIdentityOf root h =
   let
-      tomlPath = "${rootDir root}/vuna.toml"
+      tomlPath = "${rootPkgDir root}/vuna.toml"
     in let
       exists = fileExists tomlPath
       toml = if exists then readFile tomlPath else ""
@@ -179,7 +221,9 @@ depIdentitiesEff ctx =
     _ :: deps => mapEff depRootIdentityEff deps
 
 export depIdentitiesHash : List (String, String) -> String
-depIdentitiesHash pairs = addrOf ("dep-identities" :: map pairText pairs)
+depIdentitiesHash pairs =
+  let ordered = List.sortBy (\a, b => firstOf a <= firstOf b) pairs
+  in addrOf ("dep-identities" :: map pairText ordered)
 
 -- 名字-值对的行内渲染：`包环境指纹` 与 `依赖身份摘要` 共用同一份（不要各写一套）。
 export pairText : (String, String) -> String
@@ -193,9 +237,9 @@ joinJsonList [] = ""
 joinJsonList [x] = x
 joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 
--- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
--- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
--- 摘要与 JSON 都不依赖宿主目录枚举顺序。
+-- `compiler` 段是运行编译器的**缓存行为身份**（`cache-tag`）：编译器源码或构建它的
+-- 编译器不同必须换 meta，CLI / test-runner 改动不换。`sources` / `dependencies` 已按名
+-- 排序，摘要与 JSON 都不依赖宿主目录枚举顺序。
 export buildMetaText : PackageContext -> String -> Bool -> Bool ->{fs, env} String
 buildMetaText ctx entry linked debug =
   let
