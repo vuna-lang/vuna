@@ -100,9 +100,8 @@ scanRootEff mode pe root state tag _acc =
 -- 只做 token 语义摘要并落一份不带锚点的轻 sidecar（精化写回再用模块解析时已有的
 -- 锚点补全，不再二次解析源码）。
 semanticSourceDigestEff : String -> String -> ClosurePkg -> String -> String -> String ->{fs, env} String
-semanticSourceDigestEff state tag pe name p raw =
+semanticSourceDigestEff state tag pe name rawHash raw =
   let
-    rawHash = contentAddress raw
     known = locationTableSemanticFromStateTagEff state pe.peKey name rawHash tag
   in case known of
       Just sem => sem
@@ -133,7 +132,7 @@ scanModEff mode pe root state tag p =
             ((case parsed of
               ErrC _ => []
               OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports) : List String)
-          sem = semanticSourceDigestEff state tag pe name p raw
+          sem = semanticSourceDigestEff state tag pe name src raw
         in (ClosureMod pe.peName pe.peKey pe.peEnv name p src sem key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
