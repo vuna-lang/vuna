@@ -743,20 +743,37 @@ checkAlts ctx fuel avail alts =
               (\_ => OkC (firstOf s, secondOf s))
         )
 
+checkImmediateCaseScrut : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check IntSet.IntSet
+checkImmediateCaseScrut ctx fuel avail scrut =
+  if fuel <= 0 then
+    icInternal "owned plan validation fuel exhausted"
+  else
+    case scrut of
+      IrCtor@{ args, .. } => checkExprs ctx (fuel - 1) avail args
+      IrAllocPlaced _ inner => checkImmediateCaseScrut ctx (fuel - 1) avail inner
+      IrCast _ _ inner => checkImmediateCaseScrut ctx (fuel - 1) avail inner
+      IrRtApp (RtC RtIrAt) [file, line, col, inner] =>
+        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail [file, line, col]) (
+          \a => checkImmediateCaseScrut ctx (fuel - 1) a inner
+        )
+      IrLet bs scrutBody body =>
+        let
+          p = checkLetWith True ctx fuel avail bs scrutBody body
+        in Compiler.Common.Check.bind p (\s => OkC (firstOf s))
+      _ =>
+        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
+          \ss => OkC (firstOf ss)
+        )
+
+
 checkCase : OwnCtx -> Int -> IntSet.IntSet -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> Check (IntSet.IntSet, Bool)
 checkCase ctx fuel avail scrutTy resTy scrut alts =
   if fuel <= 0 then
     icInternal "owned plan validation fuel exhausted"
   else
-    case scrut of
-      IrCtor@{ args, .. } =>
-        Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail args) (
-          \a => checkAlts ctx (fuel - 1) a alts
-        )
-      _ =>
-        Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
-          \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
-        )
+    Compiler.Common.Check.bind (checkImmediateCaseScrut ctx (fuel - 1) avail scrut) (
+      \a => checkAlts ctx (fuel - 1) a alts
+    )
 
 checkNatCase : OwnCtx -> Int -> IntSet.IntSet -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Check (IntSet.IntSet, Bool)
 checkNatCase ctx fuel avail scrut fresh zero succ catch =
@@ -768,8 +785,17 @@ checkNatCase ctx fuel avail scrut fresh zero succ catch =
          \ss => checkAlts ctx (fuel - 1) (firstOf ss) alts
        )
 
-checkLet : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
-checkLet ctx fuel avail bs scrut body =
+checkExprAfterLet : Bool -> OwnCtx -> Int -> IntSet.IntSet -> Ir -> Check (IntSet.IntSet, Bool)
+checkExprAfterLet allowCtorOwned ctx fuel avail body =
+  if allowCtorOwned then
+    Compiler.Common.Check.bind (checkImmediateCaseScrut ctx fuel avail body) (
+      \a => OkC (a, False)
+    )
+  else
+    checkExpr ctx fuel avail body
+
+checkLetWith : Bool -> OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
+checkLetWith allowCtorOwned ctx fuel avail bs scrut body =
   if fuel <= 0 then
     icInternal "owned plan validation fuel exhausted"
   else
@@ -781,14 +807,14 @@ checkLet ctx fuel avail bs scrut body =
                if not (IntSet.member (binderIdOf b) avail) then
                  icInternal "discarded owned variable was already released"
                else
-                 checkExpr ctx (fuel - 1) avail body
+                 checkExprAfterLet allowCtorOwned ctx (fuel - 1) avail body
              else
                Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) avail scrut) (
                  \ss =>
                    if secondOf ss then
                      icInternal "owned let statement result is discarded without release"
                    else
-                     Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                     Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) (firstOf ss) body) (
                        \sb => OkC (firstOf sb, secondOf sb)
                      )
                )
@@ -798,7 +824,7 @@ checkLet ctx fuel avail bs scrut body =
                  if secondOf ss then
                    icInternal "owned let statement result is discarded without release"
                  else
-                   Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                   Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) (firstOf ss) body) (
                      \sb => OkC (firstOf sb, secondOf sb)
                    )
              )
@@ -809,7 +835,7 @@ checkLet ctx fuel avail bs scrut body =
                \ss =>
                  if secondOf ss then
                    let entry = IntSet.insert (binderIdOf b) (firstOf ss)
-                   in Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) entry body) (
+                   in Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) entry body) (
                         \sb =>
                           if IntSet.member (binderIdOf b) (firstOf sb) then
                             icInternal "owned let binder ${binderText b} is still live at scope exit"
@@ -819,11 +845,15 @@ checkLet ctx fuel avail bs scrut body =
                  else if isOwnedBinder ctx b then
                    icInternal "owned let binder is not initialized from an owned value"
                  else
-                   Compiler.Common.Check.bind (checkExpr ctx (fuel - 1) (firstOf ss) body) (
+                   Compiler.Common.Check.bind (checkExprAfterLet allowCtorOwned ctx (fuel - 1) (firstOf ss) body) (
                      \sb => OkC (firstOf sb, secondOf sb)
                    )
              )
            _ => icInternal "let binds more than one binder carrying owned value"
+
+checkLet : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Ir -> Check (IntSet.IntSet, Bool)
+checkLet ctx fuel avail bs scrut body =
+  checkLetWith False ctx fuel avail bs scrut body
 
 checkLam : OwnCtx -> Int -> IntSet.IntSet -> List IrBinder -> Ir -> Check (IntSet.IntSet, Bool)
 checkLam ctx fuel outerAvail bs body =
