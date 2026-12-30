@@ -28,14 +28,15 @@ whole-program native pass 从入口种子可达闭包裁剪（进一步模块化
 
 ## 包与默认包角色
 
-仓库只有五个包：
+仓库有六个包：
 
 - `packages/prelude/`：语言隐式内建模块 `Prelude`，随编译器安装分发并作为隐式内建层加载。
 - `packages/base/`：标准库 `Base.*`，随编译器安装分发并作为显式 import 的标准库。
 - `packages/compiler/`：前端、加载器、精化、降级、native 后端、编译器 API 与驱动。
+- `packages/fmt/`：源码格式化器库 `Fmt`（解析表面事实 → 规范打印），只依赖 compiler。
 - `packages/test/`：测试夹具库 `Test.*`，随编译器安装分发并隐式注入。
-- `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在 `apps/` 下，
-  通过 `[app-dependencies]` 组合 compiler。
+- `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` / `fmt` 命令的实现都在
+  `apps/` 下，通过 `[app-dependencies]` 组合 compiler 与 fmt（依赖方向 `vuna → fmt → compiler`）。
 
 `Prelude`、`Base`、`Test` 是三个默认包角色（`prelude` / `base` / `test`）：默认提供者由 vuna home
 的 `lib/vuna/default-packages.toml` 映射到 `lib/vuna/packages/{prelude,base,test}`，依赖拓扑固定为
@@ -47,8 +48,8 @@ whole-program native pass 从入口种子可达闭包裁剪（进一步模块化
 
 ## 统一入口
 
-只有一个可执行文件 `vuna`：编译器命令（`elab` / `build` / `help` / `version`）与 `test`
-同进程分发，由 `Apps.Main` 直接路由到各自实现。`Prelude` / `Base` / `Test` 源码分别随安装
+只有一个可执行文件 `vuna`：编译器命令（`elab` / `build` / `help` / `version`）与 `test` /
+`fmt` 同进程分发，由 `Apps.Main` 直接路由到各自实现。`Prelude` / `Base` / `Test` 源码分别随安装
 分发到 vuna home 的 `lib/vuna/packages/{prelude,base,test}`，默认映射与 override 见上节。
 编译器与工具运行时从源码加载它们，不再内嵌精化产物；发布产物只有 `vuna` 与 vuna home，不含 `.s`
 （自举与发布链见 [compiler.md](compiler.md) 与 [process.md](process.md)）。
