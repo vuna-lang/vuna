@@ -14,8 +14,8 @@ export data Status(..) : Type where
   Passed : Status
   -- | 至少一条断言失败。
   Failed : Status
-  -- | 环境不满足或显式跳过。
-  Skipped : Status
+  -- | 环境不满足或显式跳过；携带原因。
+  Skipped : String -> Status
 
 -- | 一个 case 的结果。
 export record CaseResult where
@@ -41,7 +41,7 @@ export record Summary where
 export statusText : Status -> String
 statusText Passed = "pass"
 statusText Failed = "fail"
-statusText Skipped = "skip"
+statusText (Skipped _) = "skip"
 
 -- | 状态词是否是失败。
 export isFailure : Status -> Bool
@@ -50,25 +50,21 @@ isFailure _ = False
 
 -- | 状态词是否是跳过。
 export isSkip : Status -> Bool
-isSkip Skipped = True
+isSkip (Skipped _) = True
 isSkip _ = False
 
--- | 汇总一组结果。
+-- | 汇总一组结果（单次遍历）。
 export summarize : List CaseResult -> Summary
-summarize results =
-  Summary (natToInt (length results)) (countStatus Failed results) (countStatus Skipped results)
+summarize results = countResults 0 0 0 results
 
--- | 内部：某个终态的 case 数。
-countStatus : Status -> List CaseResult -> Int
-countStatus status results =
-  natToInt $ length $ filter (\r => sameStatus status (statusOf r)) results
-
--- | 内部：两个终态是否相同。
-sameStatus : Status -> Status -> Bool
-sameStatus Passed Passed = True
-sameStatus Failed Failed = True
-sameStatus Skipped Skipped = True
-sameStatus _ _ = False
+-- | 内部：逐个结果累积总数 / 失败数 / 跳过数。
+countResults : Int -> Int -> Int -> List CaseResult -> Summary
+countResults total failed skipped [] = Summary total failed skipped
+countResults total failed skipped (r :: rest) =
+  case r.resultStatus of
+    Passed => countResults (total + 1) failed skipped rest
+    Failed => countResults (total + 1) (failed + 1) skipped rest
+    Skipped _ => countResults (total + 1) failed (skipped + 1) rest
 
 -- | 一行状态文本：`<status> <id> (<ms>ms)`。
 export renderLine : CaseResult -> String
@@ -230,7 +226,7 @@ renderTestCase r =
   in case r.resultStatus of
     Passed =>
       "  <testcase name=\"${xmlEscape (resultNameOf r)}\" time=\"${strFromInt (resultMsOf r)}\"/>"
-    Skipped =>
+    Skipped _ =>
       "  <testcase name=\"${xmlEscape (resultNameOf r)}\" time=\"${strFromInt (resultMsOf r)}\"><skipped/></testcase>"
     Failed =>
       let

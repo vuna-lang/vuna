@@ -69,7 +69,7 @@ runCaseWith env c =
   case c.caseState of
     Broken msg =>
       (CaseResult c.caseName Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
-    Skipped why => (CaseResult c.caseName Skipped (addEvent "skip" why emptyBundle) 0)
+    Skipped why => (CaseResult c.caseName (Skipped why) emptyBundle 0)
     Ready => runReadyWith env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走标准 clock 效应。
@@ -77,10 +77,11 @@ runReadyWith : Env -> Case ->{cli} CaseResult
 runReadyWith env c =
   let
     start = now ()
-    bundle = runBodyWith env c.caseBody
+    body = runBodyWith env c.caseBody
+    bundle = body.bodyBundle
     end = now ()
-  in case bundle.bundleSkip of
-      Just why => (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
+  in case body.bodySkip of
+      Just why => (CaseResult c.caseName (Skipped why) bundle ((end - start) / 1000))
       Nothing => applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
 
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
@@ -131,7 +132,7 @@ runCasesWithOn _ _ _ [] _ acc _ = (reverse acc)
 runCasesWithOn sink opts env (c :: rest) done acc failed =
   if opts.optsFailFast && failed then
     let
-      skipped = CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0
+      skipped = CaseResult c.caseName (Skipped "fail-fast") emptyBundle 0
       notified = sink done skipped
     in runCasesWithOn sink opts env rest (done + 1) (skipped :: acc) failed
   else
@@ -150,18 +151,18 @@ exitCode opts results =
 
 -- | 执行 case 体：在标准效应行里安装 `testenv` handler（收集器经 `STRef` 原地累加），
 -- 返回最终 bundle。
-runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
+runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} BodyResult
 runBodyWith env body = withSTRef emptyOpen (\ref => runBodyWithAt ref env body)
 
 -- | 内部：在打开的收集器单元作用域里安装 `testenv` handler。
-runBodyWithAt : {s : Region} -> STRef s BundleOpen -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
+runBodyWithAt : {s : Region} -> STRef s BundleOpen -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, testenv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} BodyResult
 runBodyWithAt ref env body =
   let
     wrapped : () ->{cli, testenv, st s} Unit
     wrapped = \_ => body ()
   in
       handle wrapped {
-        return u -> finishBundle (read ref)
+        return u -> finishBody (read ref)
         ctl askEnv c -> c env
         ctl testEmit kind payload c ->
           let
@@ -174,11 +175,11 @@ runBodyWithAt ref env body =
         ctl testHardFail f c ->
           let
             written = write ref (recordFailure f (read ref))
-          in finishBundle (read ref)
+          in finishBody (read ref)
         ctl testSkip why c ->
           let
             written = write ref (recordSkip why (read ref))
-          in finishBundle (read ref)
+          in finishBody (read ref)
         ctl testExitCase code c ->
           let
             written =
@@ -187,7 +188,7 @@ runBodyWithAt ref env body =
                 (recordExpectation
                   (expectTrue "exit" False "case exited with code ${strFromInt code}")
                   (recordEvent "exit" (strFromInt code) (read ref)))
-          in finishBundle (read ref)
+          in finishBody (read ref)
         ctl hostReadFile path c ->
           let
             exists = fileExists path
