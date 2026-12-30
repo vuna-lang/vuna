@@ -25,12 +25,15 @@ import qualified Compiler.Common.NameIndex as NameIndex
 -- ---------------------------------------------------------------
 -- owned 类型识别
 -- ---------------------------------------------------------------
-lookupUnboxedTy : List IrTyDecl -> String -> Maybe IrTy
-lookupUnboxedTy [] _ = Nothing
-lookupUnboxedTy (d :: rest) fam =
+unboxedEntryOf : IrTyDecl -> Maybe (String, IrTy)
+unboxedEntryOf d =
   case d of
-    IrUnboxedDecl name _ fieldTy => if name == fam then Just fieldTy else lookupUnboxedTy rest fam
-    _ => lookupUnboxedTy rest fam
+    IrUnboxedDecl name _ fieldTy => Just (name, fieldTy)
+    _ => Nothing
+
+unboxedTblOf : List IrTyDecl -> NameIndex.NameIndex IrTy
+unboxedTblOf decls =
+  NameIndex.fromFoldable (mapMaybe unboxedEntryOf decls)
 
 resolveOwnedTy : Int -> OwnCtx -> IrTy -> Bool
 resolveOwnedTy fuel ctx ty =
@@ -40,7 +43,7 @@ resolveOwnedTy fuel ctx ty =
     case ty of
       IrTyMut _ => True
       IrTyData fam args =>
-        case lookupUnboxedTy ctx.ocDecls fam of
+        case NameIndex.lookup fam ctx.ocUnboxed of
           Just fieldTy => resolveOwnedTy (fuel - 1) ctx (irTySubstVars args fieldTy)
           Nothing => False
       _ => False
@@ -59,10 +62,11 @@ isOwnedBinder ctx b =
 record OwnCtx where
   ocDecls : List IrTyDecl
   ocDefTys : NameIndex.NameIndex (Maybe IrTy)
+  ocUnboxed : NameIndex.NameIndex IrTy
 
 ctxOf : List IrTyDecl -> List IrDef -> OwnCtx
 ctxOf decls0 defs =
-  OwnCtx decls0 (NameIndex.fromFoldableLast (map (\d => (irDefName d, irDefTy d)) defs))
+  OwnCtx decls0 (NameIndex.fromFoldableLast (map (\d => (irDefName d, irDefTy d)) defs)) (unboxedTblOf decls0)
 
 defTyOf : OwnCtx -> String -> Maybe IrTy
 defTyOf ctx name =
@@ -85,50 +89,50 @@ notErasedBinder b = not b.irBinderErased
 -- ---------------------------------------------------------------
 -- 使用 / 环境小工具
 -- ---------------------------------------------------------------
-usedIdsOf : Ir -> IntSet.IntSet
-usedIdsOf ir =
-  case ir of
-    IrVar b => IntSet.insert (binderIdOf b) IntSet.empty
-    IrCtor@{ args, .. } => usedIdsList args
-    IrAllocPlaced _ inner => usedIdsOf inner
-    IrProj@{ base, .. } => usedIdsOf base
-    IrRecUpd@{ base, fields, .. } =>
-      IntSet.union (usedIdsOf base) (usedIdsFields fields)
-    IrRtApp _ args => usedIdsList args
-    IrCast _ _ inner => usedIdsOf inner
-    IrLet _ scrut body => IntSet.union (usedIdsOf scrut) (usedIdsOf body)
-    IrLam _ _ body => usedIdsOf body
-    IrApp _ f a => IntSet.union (usedIdsOf f) (usedIdsOf a)
-    IrIf c t e =>
-      IntSet.union (usedIdsOf c) (IntSet.union (usedIdsOf t) (usedIdsOf e))
-    IrCase@{ scrut, alts, .. } =>
-      IntSet.union (usedIdsOf scrut) (usedIdsAltList alts)
-    IrNatCase@{ scrut, zero, succ, catch, .. } =>
-      IntSet.union (usedIdsOf scrut)
-        (usedIdsAltList (append (maybeAltList zero) (append (maybeAltList succ) (maybeAltList catch))))
-    IrConcatMany parts => usedIdsList parts
-    IrGlobal _ => IntSet.empty
-    IrRt _ => IntSet.empty
-    IrInt _ => IntSet.empty
-    IrStr _ => IntSet.empty
-    IrBool _ => IntSet.empty
-    IrFloatLit _ => IntSet.empty
+usedIdsAmongList : IntSet.IntSet -> List Ir -> IntSet.IntSet
+usedIdsAmongList target xs = foldl (\acc, x => IntSet.union acc (usedIdsAmong target x)) IntSet.empty xs
 
-usedIdsList : List Ir -> IntSet.IntSet
-usedIdsList [] = IntSet.empty
-usedIdsList (x :: rest) = IntSet.union (usedIdsOf x) (usedIdsList rest)
+usedIdsAmongFields : IntSet.IntSet -> List (String, Ir) -> IntSet.IntSet
+usedIdsAmongFields target fields =
+  foldl (\acc, p => IntSet.union acc (usedIdsAmong target (secondOf p))) IntSet.empty fields
 
-usedIdsFields : List (String, Ir) -> IntSet.IntSet
-usedIdsFields [] = IntSet.empty
-usedIdsFields (p :: rest) = IntSet.union (usedIdsOf (secondOf p)) (usedIdsFields rest)
-
-usedIdsAltList : List IrAlt -> IntSet.IntSet
-usedIdsAltList [] = IntSet.empty
-usedIdsAltList (alt :: rest) = IntSet.union (usedIdsOf alt.irAltBody) (usedIdsAltList rest)
+usedIdsAmongAlts : IntSet.IntSet -> List IrAlt -> IntSet.IntSet
+usedIdsAmongAlts target alts =
+  foldl (\acc, alt => IntSet.union acc (usedIdsAmong target (irAltBodyOf alt))) IntSet.empty alts
 
 maybeAltList : Maybe IrAlt -> List IrAlt
 maybeAltList Nothing = []
 maybeAltList (Just a) = [a]
+
+-- | 只收集 target 集合内的 binder id：Owned 规划只关心当前环境中的 owned binder，
+--   不再为每个子树节点分配完整的 used-id 集合。
+usedIdsAmong : IntSet.IntSet -> Ir -> IntSet.IntSet
+usedIdsAmong target ir =
+  if IntSet.size target <= 0 then
+    IntSet.empty
+  else
+    case ir of
+      IrVar b =>
+        if IntSet.member (binderIdOf b) target then IntSet.insert (binderIdOf b) IntSet.empty else IntSet.empty
+      IrCtor@{ args, .. } => usedIdsAmongList target args
+      IrAllocPlaced _ inner => usedIdsAmong target inner
+      IrProj@{ base, .. } => usedIdsAmong target base
+      IrRecUpd@{ base, fields, .. } =>
+        IntSet.union (usedIdsAmong target base) (usedIdsAmongFields target fields)
+      IrRtApp _ args => usedIdsAmongList target args
+      IrCast _ _ inner => usedIdsAmong target inner
+      IrLet _ scrut body => IntSet.union (usedIdsAmong target scrut) (usedIdsAmong target body)
+      IrLam _ _ body => usedIdsAmong target body
+      IrApp _ f a => IntSet.union (usedIdsAmong target f) (usedIdsAmong target a)
+      IrIf c t e =>
+        IntSet.union (usedIdsAmong target c) (IntSet.union (usedIdsAmong target t) (usedIdsAmong target e))
+      IrCase@{ scrut, alts, .. } =>
+        IntSet.union (usedIdsAmong target scrut) (usedIdsAmongAlts target alts)
+      IrNatCase@{ scrut, zero, succ, catch, .. } =>
+        IntSet.union (usedIdsAmong target scrut)
+          (usedIdsAmongAlts target (append (maybeAltList zero) (append (maybeAltList succ) (maybeAltList catch))))
+      IrConcatMany parts => usedIdsAmongList target parts
+      _ => IntSet.empty
 
 envHasId : Int -> List IrBinder -> Bool
 envHasId _ [] = False
@@ -145,13 +149,13 @@ envAdd b env = if envHasId (binderIdOf b) env then env else b :: env
 envUsedIn : List IrBinder -> Ir -> List IrBinder
 envUsedIn [] _ = []
 envUsedIn env ir =
-  let used = usedIdsOf ir
+  let used = usedIdsAmong (envIdsSet env) ir
   in filter (\b => IntSet.member (binderIdOf b) used) env
 
 envUsedInList : List IrBinder -> List Ir -> List IrBinder
 envUsedInList [] _ = []
 envUsedInList env irs =
-  let used = usedIdsList irs
+  let used = usedIdsAmongList (envIdsSet env) irs
   in filter (\b => IntSet.member (binderIdOf b) used) env
 
 envIdsSet : List IrBinder -> IntSet.IntSet
@@ -227,18 +231,24 @@ planExpr ctx fuel env later ir =
       in PlanRes core.prIr core.prEnv core.prOwned
     _ =>
       let
-        used = usedIdsOf ir
         live = filter (\b => IntSet.member (binderIdOf b) later) env
         dying = filter (\b => not (IntSet.member (binderIdOf b) later)) env
-        unused = filter (\b => not (IntSet.member (binderIdOf b) used)) dying
-        usedDying = filter (\b => IntSet.member (binderIdOf b) used) dying
-        envCore = append live usedDying
-        core = planCore ctx (fuel - 1) envCore later ir
-        residual = filter (\b => envHasId (binderIdOf b) core.prEnv) usedDying
-        envOut = filter (\b => not (envHasId (binderIdOf b) residual)) core.prEnv
-        expr1 = wrapAfter residual IrOwnedDropLastUse core.prIr
-        expr2 = wrapBefore unused IrOwnedDropUnused expr1
-      in PlanRes expr2 envOut core.prOwned
+      in case dying of
+        [] =>
+          let core = planCore ctx (fuel - 1) live later ir
+          in PlanRes core.prIr core.prEnv core.prOwned
+        _ =>
+          let
+            used = usedIdsAmong (envIdsSet dying) ir
+            unused = filter (\b => not (IntSet.member (binderIdOf b) used)) dying
+            usedDying = filter (\b => IntSet.member (binderIdOf b) used) dying
+            envCore = append live usedDying
+            core = planCore ctx (fuel - 1) envCore later ir
+            residual = filter (\b => envHasId (binderIdOf b) core.prEnv) usedDying
+            envOut = filter (\b => not (envHasId (binderIdOf b) residual)) core.prEnv
+            expr1 = wrapAfter residual IrOwnedDropLastUse core.prIr
+            expr2 = wrapBefore unused IrOwnedDropUnused expr1
+          in PlanRes expr2 envOut core.prOwned
 
 planCore : OwnCtx -> Int -> List IrBinder -> IntSet.IntSet -> Ir -> PlanRes
 planCore ctx fuel env later ir =
@@ -869,8 +879,7 @@ checkLam ctx fuel outerAvail bs body =
     let
       rbs = filter notErasedBinder bs
       ownedPs = filter (isOwnedBinder ctx) rbs
-      used = usedIdsOf body
-      captured = IntSet.filter (\id => IntSet.member id outerAvail) used
+      captured = usedIdsAmong outerAvail body
       entry = IntSet.fromFoldable (map binderIdOf ownedPs)
     in if not (IntSet.isEmpty captured) then
          icInternal "lambda captures an owned Mut value; escaping ownership is unsupported"

@@ -8234,13 +8234,18 @@ prepareNativeProgram ln fullChecks printResult dump summaries required program =
                       endSt = firstOf pipeline
                       entryReachNames = NameSet.fromFoldable (map irDefName (reachableDefsByRefs (\_ => False) 0 seeds0 endSt.nsDefs))
                       fallbackAllowed = NameSet.fromFoldable (map irDefName (filter (\d => not (NameSet.member (irDefName d) entryReachNames)) endSt.nsDefs))
-                      plannedDefs = Alloc.planAllocationsWithSummariesKeeping unit0.irUnitTyDecls (NameIndex.fromFoldable summaries) (NameSet.fromFoldable required) fallbackAllowed endSt.nsDefs
-                      finalDefs = Owned.planOwnedDrops unit0.irUnitTyDecls plannedDefs
+                      plannedDefs =
+                        PassTable.passSpan
+                          PassTable.nativeAllocPlan
+                          (\_ => Alloc.planAllocationsPrepared unit0.irUnitTyDecls (NameIndex.fromFoldable summaries) (NameSet.fromFoldable required) fallbackAllowed endSt.nsDefs)
+                      finalDefs =
+                        Obs.obsSpan "vuna.pass.native.owned" "vuna.phase"
+                          (\_ => Owned.planOwnedDrops unit0.irUnitTyDecls plannedDefs)
                       stages = append ((PassTable.nativeDirect, direct0) :: secondOf pipeline) [(PassTable.nativeAllocPlan, finalDefs)]
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOfByUnit finalDefs)
-                    in case Validate.validateAllocationPlan unit0.irUnitTyDecls finalDefs of
+                    in case Obs.obsCheck "vuna.pass.native.alloc-validate" (\_ => Validate.validateAllocationPlan unit0.irUnitTyDecls finalDefs) of
                          ErrC e => NativePreparedRejected (NativeUnsupported ("invalid allocation plan: " ++ DiagRender.renderShort e))
                          OkC _ =>
                            case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
