@@ -2194,6 +2194,8 @@ oldDHandleImplFn =
       (Model.IOp (Model.IMovMem (Model.OpMem $ Model.PtrRef Model.PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (Model.RegImmReg Model.Rcx))),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.PtrRef Model.PRdx (NativeLayout.wordArrayFieldNat (natFromInt 6)))))),
       (Model.IOp (Model.IMovMem (Model.OpMem $ Model.PtrRef Model.PRax $ NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (Model.RegImmReg Model.Rcx))),
+      (Model.IOp (Model.IMov (Model.OpReg Model.Rdi) (Model.OpReg Model.Rax))),
+      Model.ICall (Abi.nativeRtSym "write_barrier"),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rax) (Model.OpMem (Model.slotRefAt 5)))),
       (Model.IOp (Model.IMov (Model.OpReg Model.Rcx) (Model.OpMem (Model.PtrRef Model.PRax NativeLayout.handlerStatusField)))),
       (Model.IOp (Model.ICmp (Model.OpReg Model.Rcx) (Model.OpImm 2))),
