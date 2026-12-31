@@ -958,6 +958,31 @@ checkImmediateCaseScrut ctx fuel avail scrut =
         Compiler.Common.Check.bind (checkExprs ctx (fuel - 1) avail [file, line, col]) (
           \a => checkImmediateCaseScrut ctx (fuel - 1) a inner
         )
+      IrRtApp (RtM RtIrOwnedDrop) [IrInt kindCode, IrInt placeCode, IrVar target, inner] =>
+        if not (isOwnedBinder ctx target) then
+          icInternal "owned drop fact target is not an owned Mut binder"
+        else
+          case (irOwnedDropKindOfCode kindCode, irOwnedDropPlacementOfCode placeCode) of
+            (Nothing, _) => icInternal "owned drop fact has invalid kind code"
+            (_, Nothing) => icInternal "owned drop fact has invalid placement code"
+            (Just kind, Just placement) =>
+              if not (validDropPair kind placement) then
+                icInternal "owned drop fact kind and placement disagree"
+              else
+                case placement of
+                  IrOwnedDropBefore =>
+                    if not (IntSet.member (binderIdOf target) avail) then
+                      icInternal "owned drop fact releases an unavailable or already released binder"
+                    else
+                      checkImmediateCaseScrut ctx (fuel - 1) (intSetRemove (binderIdOf target) avail) inner
+                  IrOwnedDropAfter =>
+                    Compiler.Common.Check.bind (checkImmediateCaseScrut ctx (fuel - 1) avail inner) (
+                      \a =>
+                        if not (IntSet.member (binderIdOf target) a) then
+                          icInternal "owned last-use drop target was consumed inside its inner expression"
+                        else
+                          OkC (intSetRemove (binderIdOf target) a)
+                    )
       IrLet bs scrutBody body =>
         let
           p = checkLetWith True ctx fuel avail bs scrutBody body
