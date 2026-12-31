@@ -831,6 +831,7 @@ checkPlace : Int -> List Int -> IrAllocPlace -> Check Int
 checkPlace regArity scopes place =
   case place of
     IrAllocStack => OkC 0
+    IrAllocOwned => icInternal "owned allocation placement is audit-only and cannot wrap IR"
     IrAllocRegion (IrAllocTargetLocal sid) =>
       case scopes of
         [] => icInternal "allocation region fact appears outside any scope"

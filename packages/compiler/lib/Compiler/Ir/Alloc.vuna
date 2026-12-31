@@ -328,6 +328,10 @@ irScopedRuntimeAllocSym sym = irStringAllocSym sym || irArrayAllocSym sym
 --   桥接、宿主结果包装和 direct handler 分配；`Float` 是 raw binary64 机器字，不在此列。
 --   借用读取的物化另有 `IrAllocClassBorrowMaterialize`。
 export irRuntimePrimitiveAllocSym : IrRtSym -> Bool
+-- `array_get` / `Vec` 下标读取在 packed inline 布局上经 `array_elem_load`
+-- -> `mut_inline_to_boxed` 在 GC 堆物化元素；保守登记为运行时原语回退。
+irRuntimePrimitiveAllocSym (RtC RtArrayGet) = True
+irRuntimePrimitiveAllocSym (RtC RtPrimVecGet) = True
 irRuntimePrimitiveAllocSym (RtC RtStrUnpack) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimMrefNewSt) = True
 irRuntimePrimitiveAllocSym (RtC RtPrimMutNew) = True
@@ -372,6 +376,40 @@ irRuntimePrimitiveAllocSym _ = False
 
 export irRuntimeAllocSym : IrRtSym -> Bool
 irRuntimeAllocSym sym = irScopedRuntimeAllocSym sym || irRuntimePrimitiveAllocSym sym
+
+-- | 落到非 GC owned 堆的原语：owned 内联块 / owned 缓冲区 / 临时元素块。
+--   这些符号不写 `IrAllocPlaced` 代码生成事实，但必须进入分配审计的 `owned` 类别，
+--   不能从报告消失（否则 `Mut.new` / `MutDynArray` / `dyn_elem_load` 等隐藏分配不可见）。
+export irOwnedAllocSym : IrRtSym -> Bool
+irOwnedAllocSym (RtC RtPrimMutNewOwned) = True
+irOwnedAllocSym (RtC RtPrimMutAlloc) = True
+irOwnedAllocSym (RtC RtPrimDynNewLayout) = True
+irOwnedAllocSym (RtC RtPrimDynNewLayoutFill) = True
+irOwnedAllocSym (RtC RtPrimDynElemLoad) = True
+irOwnedAllocSym _ = False
+
+irOwnedAllocArity : IrRtSym -> Int
+irOwnedAllocArity (RtC RtPrimMutNewOwned) = 2
+irOwnedAllocArity (RtC RtPrimMutAlloc) = 1
+irOwnedAllocArity (RtC RtPrimDynNewLayout) = 2
+irOwnedAllocArity (RtC RtPrimDynNewLayoutFill) = 3
+irOwnedAllocArity (RtC RtPrimDynElemLoad) = 3
+irOwnedAllocArity _ = 0
+
+irOwnedAllocSymOf : Ir -> Maybe IrRtSym
+irOwnedAllocSymOf (IrRtApp sym args) =
+  if irOwnedAllocSym sym && length args == irOwnedAllocArity sym then Just sym else Nothing
+irOwnedAllocSymOf ir@(IrApp _ _ _) =
+  let
+    p = Analysis.flattenApp ir
+  in case firstOf p of
+       IrRt sym =>
+         if irOwnedAllocSym sym && length (secondOf p) == irOwnedAllocArity sym then
+           Just sym
+         else
+           Nothing
+       _ => Nothing
+irOwnedAllocSymOf _ = Nothing
 
 irRuntimeAllocArity : IrRtSym -> Int
 irRuntimeAllocArity sym =
@@ -1018,9 +1056,9 @@ paramSharingOf params expr =
   let refs = resultVarIdsFuel (64 + 8 * irSize expr) expr
   in paramIndicesOf (runtimeBindersOf params) refs 0
 
--- | 分配类别用 6-bit 掩码在参数里折叠（bit0 构造子 / bit1 闭包环境 / bit2 字符串 /
--- bit3 数组 / bit4 运行时原语 / bit5 借用物化）：遍历树只传一个 Int，不为每个节点
--- 与子项合并分配记录。
+-- | 分配类别用 8-bit 掩码在参数里折叠（bit0 构造子 / bit1 闭包环境 / bit2 字符串 /
+-- bit3 数组 / bit4 运行时原语 / bit5 借用物化 / bit6 提升复制 / bit7 owned 非 GC）：
+-- 遍历树只传一个 Int，不为每个节点与子项合并分配记录。
 ownAllocClassBits : List IrTyDecl -> Ir -> Int
 ownAllocClassBits decls ir =
   case ir of
@@ -1032,9 +1070,12 @@ ownAllocClassBits decls ir =
     IrRtApp (RtM RtIrStMrefNew) _ => 16
     IrRtApp (RtM RtIrStDynNew) _ => 16
     _ =>
-      case irRuntimeAllocSymOf ir of
-        Just sym => runtimeAllocClassBit sym
-        Nothing => 0
+      case irOwnedAllocSymOf ir of
+        Just _ => 128
+        Nothing =>
+          case irRuntimeAllocSymOf ir of
+            Just sym => runtimeAllocClassBit sym
+            Nothing => 0
 
 scanAllocClasses : List IrTyDecl -> Int -> Ir -> Int
 scanAllocClasses decls fuel ir =
@@ -1061,7 +1102,9 @@ allocClassesOf decls expr =
             ((if band s 16 /= 0 then [IrAllocClassRuntimePrimitive] else []) : List IrAllocClass)
             (append
               ((if band s 32 /= 0 then [IrAllocClassBorrowMaterialize] else []) : List IrAllocClass)
-              ((if band s 64 /= 0 then [IrAllocClassPromoteCopy] else []) : List IrAllocClass))))))
+              (append
+                ((if band s 64 /= 0 then [IrAllocClassPromoteCopy] else []) : List IrAllocClass)
+                ((if band s 128 /= 0 then [IrAllocClassOwned] else []) : List IrAllocClass)))))))
 
 isConstructedSummary : IrAllocResultSummary -> Bool
 isConstructedSummary IrAllocResultConstructed = True
@@ -1883,6 +1926,7 @@ irAllocClassText IrAllocClassRuntimeArray = "runtime-array"
 irAllocClassText IrAllocClassRuntimePrimitive = "runtime-primitive"
 irAllocClassText IrAllocClassBorrowMaterialize = "borrow-materialize"
 irAllocClassText IrAllocClassPromoteCopy = "promote-copy"
+irAllocClassText IrAllocClassOwned = "owned"
 
 export irAllocFallbackReasonText : IrAllocFallbackReason -> String
 irAllocFallbackReasonText IrGcNoScope = "no-scope"
@@ -1895,6 +1939,7 @@ irAllocFallbackReasonText IrGcRuntimePrimitive = "runtime-primitive"
 
 export irAllocPlaceText : IrAllocPlace -> String
 irAllocPlaceText IrAllocStack = "stack"
+irAllocPlaceText IrAllocOwned = "owned"
 irAllocPlaceText (IrAllocRegion (IrAllocTargetLocal sid)) = "region(local:${strFromInt sid})"
 irAllocPlaceText (IrAllocRegion IrAllocTargetCaller) = "region(caller)"
 irAllocPlaceText (IrAllocPromoteCopy sid) = "promote-copy(scope:${strFromInt sid})"
@@ -1920,6 +1965,7 @@ export irAllocBoundaryText : IrAllocPlace -> String
 irAllocBoundaryText place =
   case place of
     IrAllocStack => "none"
+    IrAllocOwned => "none"
     IrAllocRegion (IrAllocTargetLocal sid) => "scope:${strFromInt sid}"
     IrAllocRegion IrAllocTargetCaller => "caller"
     IrAllocPromoteCopy sid => "promote:scope:${strFromInt sid}"
@@ -2029,7 +2075,13 @@ collectAllocPoints fuel defName unitName ir acc =
         let
           p = IrAllocPoint defName unitName IrAllocClassRuntimePrimitive (irRtSymText (RtM RtIrStDynNew)) IrAllocStack
         in collectAllocPointsList (fuel - 1) defName unitName args (p :: acc)
-      _ => collectAllocPointsList (fuel - 1) defName unitName (irChildren ir) acc
+      _ =>
+        case irOwnedAllocSymOf ir of
+          Just sym =>
+            let
+              p = IrAllocPoint defName unitName IrAllocClassOwned (irRtSymText sym) IrAllocOwned
+            in collectAllocPointsList (fuel - 1) defName unitName (irChildren ir) (p :: acc)
+          Nothing => collectAllocPointsList (fuel - 1) defName unitName (irChildren ir) acc
 
 allocPointsDefsGo : List IrAllocPoint -> List IrDef -> List IrAllocPoint
 allocPointsDefsGo acc [] = acc
