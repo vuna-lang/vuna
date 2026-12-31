@@ -1,0 +1,39 @@
+-- | 会话内的非 GC 字节缓冲区：owned `MutDynArray Int` 承载，长度按已写字节数计。
+-- 只提供字节读写与追加；文本语义由 `Compiler.Common.Session` 绑定到 `Text`。
+
+import Base
+import Base.Container.MutDynArray as MutDynArray
+import Base.Effect.St
+import Base.Data.Bits as Bits
+
+export newtype ByteBuf (s : Region) : Type where
+  MkByteBuf : MutDynArray.MutDynArray s Int -> ByteBuf s
+
+export new : {s : Region} -> () ->{st s} ByteBuf s
+new () = MkByteBuf (MutDynArray.new ())
+
+export newWithCapacity : {s : Region} -> Nat -> () ->{st s} ByteBuf s
+newWithCapacity cap () = MkByteBuf (MutDynArray.newWithCapacity cap ())
+
+export length : {s : Region} -> ByteBuf s ->{st s} Int
+length (MkByteBuf m) = natToInt (MutDynArray.size m)
+
+-- | 追加一个字节（只保留低 8 位）。
+export pushByte : {s : Region} -> ByteBuf s -> Int ->{st s} Unit
+pushByte (MkByteBuf m) b =
+  let
+    _ = MutDynArray.push m (Bits.band b 255)
+  in MkUnit
+
+-- | 读字节；越界返回 -1（与字符串原语一致）。
+export byteAt : {s : Region} -> ByteBuf s -> Int ->{st s} Int
+byteAt (MkByteBuf m) i =
+  let
+    n = natToInt (MutDynArray.size m)
+  in if i < 0 || i >= n then
+       -1
+     else
+       MutDynArray.get m (natFromInt i)
+
+export clear : {s : Region} -> ByteBuf s ->{st s} Unit
+clear (MkByteBuf m) = MutDynArray.clear m

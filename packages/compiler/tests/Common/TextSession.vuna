@@ -1,0 +1,40 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Text as Text
+import Compiler.Common.Session as Session
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+textSessionSmoke : () -> Bool
+textSessionSmoke () =
+  Session.withSession (\sess =>
+    let
+      a = Session.registerBoundaryString sess "hello"
+      sliced = Text.textSlice a 1 3
+      ell = Session.registerBoundaryString sess "ell"
+      joined = Session.textConcat sess a ell
+      emptyConcat = Session.textConcat sess a Text.textEmpty
+      ellText = Session.textToString sess ell
+      joinedText = Session.textToString sess joined
+      id1 = Session.internName sess a
+      id2 = Session.internName sess emptyConcat
+      id3 = Session.internName sess joined
+      n1 = Session.nameCount sess
+      id4 = Session.internString sess "hello"
+      n2 = Session.nameCount sess
+      sliceOk = Session.textEquals sess sliced ell && ellText == "ell"
+      concatOk = Session.textEquals sess joined (Session.registerBoundaryString sess "helloell") && joinedText == "helloell"
+      hashOk = Session.textHash sess a == Session.textHash sess emptyConcat
+      internOk = Session.nameIdToInt id1 == Session.nameIdToInt id2 && Session.textEquals sess (Session.nameText sess id2) emptyConcat
+      distinctOk = Session.nameIdToInt id3 /= Session.nameIdToInt id1 && n1 == 2
+      stableOk = Session.nameIdToInt id4 == Session.nameIdToInt id1 && n2 == n1
+    in sliceOk && concatOk && hashOk && internOk && distinctOk && stableOk
+  )
+
+-- | @name session-text-and-name
+export case_session_text_and_name : () ->{TEnv.testenv} Unit
+case_session_text_and_name () =
+  checkCase "text-name" (textSessionSmoke ()) "boundary slices, arena concat, interning"

@@ -1,0 +1,197 @@
+-- | 一次编译会话的非 GC 存储：字节 arena、边界 String 表、名字驻留表。
+--
+-- 会话由 `withSession` 在 `withSTPure` 内创建；作用域退出后所有 owned 缓冲区回收。
+-- 文本与名字的字节内容只存在会话中，宿主边界才转换为独立 `String`。
+
+import Base
+import Base.Data.List as List
+import Base.Container.MutDynArray as MutDynArray
+import Base.Effect.St
+import Base.Data.Bits as Bits
+import Compiler.Common.Text
+import Compiler.Common.ByteBuf
+
+export newtype NameId : Type where
+  MkNameId : Int -> NameId
+
+export nameIdToInt : NameId -> Int
+nameIdToInt (MkNameId n) = n
+
+export nameIdFromInt : Int -> NameId
+nameIdFromInt n = MkNameId n
+
+-- 固定桶数：2.1 先验证文本/驻留语义，后续按 profile 扩容或换持久表。
+nameBucketCount : Int
+nameBucketCount = 1024
+
+export record Session (s : Region) where
+  sessArena : ByteBuf.ByteBuf s
+  sessBoundary : MutDynArray.MutDynArray s String
+  sessNameBuckets : MutDynArray.MutDynArray s Int
+  sessNameTexts : MutDynArray.MutDynArray s Text.Text
+  sessNameNext : MutDynArray.MutDynArray s Int
+
+fillMinusOne : {s : Region} -> Int -> MutDynArray.MutDynArray s Int ->{st s} Unit
+fillMinusOne k m =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = MutDynArray.push m (-1)
+    in fillMinusOne (k - 1) m
+
+newSession : {s : Region} -> () ->{st s} Session s
+newSession () =
+  let
+    arena = ByteBuf.new ()
+    boundary = MutDynArray.new ()
+    buckets = MutDynArray.newWithCapacity (natFromInt nameBucketCount) ()
+    _ = fillMinusOne nameBucketCount buckets
+  in Session arena boundary buckets (MutDynArray.new ()) (MutDynArray.new ())
+
+-- | 引入一次会话作用域。
+export withSession : ({s : Region} -> Session s ->{st s} b) -> b
+withSession body = withSTPure (\_ => body (newSession ()))
+
+-- | 把宿主边界 String 注册成 blob；后续切片不拷贝源串。
+export registerBoundaryString : {s : Region} -> Session s -> String ->{st s} Text.Text
+registerBoundaryString sess text =
+  let
+    idx = natToInt (MutDynArray.size sess.sessBoundary)
+    _ = MutDynArray.push sess.sessBoundary text
+  in textBoundaryRange idx 0 (strLength text)
+
+-- | 读文本字节；相对文本越界返回 -1。
+export textByteAt : {s : Region} -> Session s -> Text.Text -> Int ->{st s} Int
+textByteAt sess t i =
+  if i < 0 || i >= textLength t then
+    -1
+  else
+    let
+      blob = blobIdToInt (textBlobId t)
+      pos = textOffset t + i
+    in if blob == 0 then
+         ByteBuf.byteAt sess.sessArena pos
+       else
+         let
+           raw = MutDynArray.get sess.sessBoundary (natFromInt (blob - 1))
+         in strAt raw pos
+
+export textEquals : {s : Region} -> Session s -> Text.Text -> Text.Text ->{st s} Bool
+textEquals sess a b =
+  if textLength a /= textLength b then
+    False
+  else if textSameRange a b then
+    True
+  else
+    textEqualsGo (textLength a + 1) sess a b 0
+
+textEqualsGo : {s : Region} -> Int -> Session s -> Text.Text -> Text.Text -> Int ->{st s} Bool
+textEqualsGo fuel sess a b i =
+  if fuel <= 0 then
+    False
+  else if i >= textLength a then
+    True
+  else if textByteAt sess a i == textByteAt sess b i then
+    textEqualsGo (fuel - 1) sess a b (i + 1)
+  else
+    False
+
+export textHash : {s : Region} -> Session s -> Text.Text ->{st s} Int
+textHash sess t = textHashGo (textLength t + 1) sess t 0 0
+
+textHashGo : {s : Region} -> Int -> Session s -> Text.Text -> Int -> Int ->{st s} Int
+textHashGo fuel sess t i h =
+  if fuel <= 0 then
+    h
+  else if i >= textLength t then
+    Bits.band h 4611686018427387903
+  else
+    textHashGo (fuel - 1) sess t (i + 1) (h * 131 + textByteAt sess t i)
+
+appendTextBytes : {s : Region} -> Int -> Session s -> Text.Text -> Int ->{st s} Unit
+appendTextBytes fuel sess t i =
+  if fuel <= 0 then
+    MkUnit
+  else if i >= textLength t then
+    MkUnit
+  else
+    let
+      _ = ByteBuf.pushByte sess.sessArena (textByteAt sess t i)
+    in appendTextBytes (fuel - 1) sess t (i + 1)
+
+-- | 把两段文本拼进会话字节 arena；结果不经过 GC 字符串。
+export textConcat : {s : Region} -> Session s -> Text.Text -> Text.Text ->{st s} Text.Text
+textConcat sess a b =
+  let
+    start = ByteBuf.length sess.sessArena
+    _ = appendTextBytes (textLength a + 1) sess a 0
+    _ = appendTextBytes (textLength b + 1) sess b 0
+  in textArenaRange start (textLength a + textLength b)
+
+-- | 会话文本 → 边界 String（诊断 / 测试 / 宿主边界用）。
+export textToString : {s : Region} -> Session s -> Text.Text ->{st s} String
+textToString sess t =
+  let
+    blob = blobIdToInt (textBlobId t)
+  in if blob > 0 then
+       let
+         raw = MutDynArray.get sess.sessBoundary (natFromInt (blob - 1))
+       in strSubstring (textOffset t) (textLength t) raw
+     else
+       strPack (List.reverse (arenaCharsRev (textLength t + 1) sess t 0 []))
+
+arenaCharsRev : {s : Region} -> Int -> Session s -> Text.Text -> Int -> List Int ->{st s} List Int
+arenaCharsRev fuel sess t i acc =
+  if fuel <= 0 then
+    acc
+  else if i >= textLength t then
+    acc
+  else
+    arenaCharsRev (fuel - 1) sess t (i + 1) (ByteBuf.byteAt sess.sessArena (textOffset t + i) :: acc)
+
+findNameInChain : {s : Region} -> Int -> Session s -> Text.Text -> Int ->{st s} (Maybe NameId)
+findNameInChain fuel sess target id =
+  if fuel <= 0 then
+    Nothing
+  else if id < 0 then
+    Nothing
+  else
+    let
+      prior = MutDynArray.get sess.sessNameTexts (natFromInt id)
+    in if textEquals sess target prior then
+         Just (MkNameId id)
+       else
+         findNameInChain (fuel - 1) sess target (MutDynArray.get sess.sessNameNext (natFromInt id))
+
+bucketOfHash : Int -> Int
+bucketOfHash h =
+  let
+    x = Bits.band h 4611686018427387903
+  in x - (x / nameBucketCount) * nameBucketCount
+
+-- | 名字驻留：同名文本返回同一 NameId。
+export internName : {s : Region} -> Session s -> Text.Text ->{st s} NameId
+internName sess target =
+  let
+    bucket = bucketOfHash (textHash sess target)
+    head = MutDynArray.get sess.sessNameBuckets (natFromInt bucket)
+    count = natToInt (MutDynArray.size sess.sessNameTexts)
+  in case findNameInChain (count + 1) sess target head of
+       Just id => id
+       Nothing =>
+         let
+           id = count
+           _ = MutDynArray.push sess.sessNameTexts target
+           _ = MutDynArray.push sess.sessNameNext head
+           _ = MutDynArray.set sess.sessNameBuckets (natFromInt bucket) id
+         in MkNameId id
+
+export internString : {s : Region} -> Session s -> String ->{st s} NameId
+internString sess s = internName sess (registerBoundaryString sess s)
+
+export nameText : {s : Region} -> Session s -> NameId ->{st s} Text.Text
+nameText sess (MkNameId id) = MutDynArray.get sess.sessNameTexts (natFromInt id)
+
+export nameCount : {s : Region} -> Session s ->{st s} Int
+nameCount sess = natToInt (MutDynArray.size sess.sessNameTexts)

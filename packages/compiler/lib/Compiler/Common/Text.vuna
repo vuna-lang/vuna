@@ -1,0 +1,51 @@
+-- | 编译器内部文本视图：`Text` 是某个 Blob 的字节区间，切片不分配、不拷贝。
+--
+-- Blob 0 是会话字节 arena；大于 0 的值是会话边界 String 表的下标（`blob - 1`）。
+-- 文本内容只能通过会话存储读取；宿主边界才转成独立 `String`。
+
+export newtype BlobId : Type where
+  MkBlobId : Int -> BlobId
+
+export blobIdToInt : BlobId -> Int
+blobIdToInt (MkBlobId n) = n
+
+export record Text where
+  textBlob : BlobId
+  textOff : Int
+  textLen : Int
+
+export textBlobId : Text -> BlobId
+textBlobId t = t.textBlob
+
+export textOffset : Text -> Int
+textOffset t = t.textOff
+
+export textLength : Text -> Int
+textLength t = t.textLen
+
+export textEmpty : Text
+textEmpty = Text (MkBlobId 0) 0 0
+
+-- | 会话字节 arena 中的区间。
+export textArenaRange : Int -> Int -> Text
+textArenaRange off len = Text (MkBlobId 0) off len
+
+-- | 边界 String 表中的区间（`idx` 是表下标，不是 blob 编码值）。
+export textBoundaryRange : Int -> Int -> Int -> Text
+textBoundaryRange idx off len = Text (MkBlobId (idx + 1)) off len
+
+-- | 相对切片：按 `[0, len]` 夹取，不访问 Blob 内容。
+export textSlice : Text -> Int -> Int -> Text
+textSlice t start len =
+  let
+    n = t.textLen
+    st = if start < 0 then 0 else if start > n then n else start
+    ln = if len < 0 then 0 else if st + len > n then n - st else len
+  in Text t.textBlob (t.textOff + st) ln
+
+-- | 两个 Text 是否指向同一 blob 的同一字节区间（结构相等，不比较内容）。
+export textSameRange : Text -> Text -> Bool
+textSameRange a b =
+  blobIdToInt a.textBlob == blobIdToInt b.textBlob
+    && a.textOff == b.textOff
+    && a.textLen == b.textLen
