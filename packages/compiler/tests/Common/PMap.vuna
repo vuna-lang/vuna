@@ -1,0 +1,35 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Base.Effect.St
+import Compiler.Common.PMap as PMap
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+pmapSnapshotSmoke : () -> Bool
+pmapSnapshotSmoke () =
+  withSTPure (\_ =>
+    let
+      m0 = PMap.empty ()
+      m1 = PMap.insert 3 30 m0
+      m2 = PMap.insert 1 10 m1
+      m3 = PMap.insert 2 20 m2
+      old = m1
+      m4 = PMap.remove 3 m3
+      m5 = PMap.insertIfAbsent 1 99 m4
+      m6 = PMap.insertIfAbsent 4 40 m5
+      oldStill = PMap.lookup 3 old == Just 30 && PMap.lookup 1 old == Nothing && PMap.size old == 1
+      newGone = PMap.lookup 3 m4 == Nothing && PMap.lookup 1 m4 == Just 10
+      sizeOk = PMap.size m4 == 2 && PMap.size m6 == 3
+      absentOk = PMap.lookup 1 m5 == Just 10 && PMap.lookup 4 m6 == Just 40
+      ordered = PMap.foldl (\acc, k, v => acc ++ "${strFromInt k}:${strFromInt v},") "" m6
+      orderOk = ordered == "1:10,2:20,4:40,"
+    in oldStill && newGone && sizeOk && absentOk && orderOk
+  )
+
+-- | @name persistent-map-snapshot
+export case_persistent_map_snapshot : () ->{TEnv.testenv} Unit
+case_persistent_map_snapshot () =
+  checkCase "pmap" (pmapSnapshotSmoke ()) "persistent treap snapshot, remove, ordered fold"
