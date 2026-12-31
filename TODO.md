@@ -16,21 +16,3 @@
   模板并验证线性行检查；含 aborting / 不恢复操作的 effect 保持非线性或按需拆分。
   （允许版本：`v0.1.1-alpha.18`；验收：`stage0-vuna elab packages/compiler`、
   `stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
-
-## v0.1.1-alpha.16
-
-- 旧锚点测试 runner 仍通过单文件 `VUNA_CASE_RESULTS` 读取 inner case 结果；`Test.Harness` 在
-  路径不以 `/` 结尾时保留整文件重写协议，新 runner 改为结果目录逐 case 文件。移除条件：锚点
-  钉住包含结果目录协议的版本（`v0.1.1-alpha.16`）后，删除 `Test.Harness` 的单文件分支与
-  `Runner.reportInnerResults` 之外的旧兼容路径。（允许版本：`v0.1.1-alpha.16`；验收：
-  `scripts/gate.sh local`、`stage0-vuna test packages/compiler` 与自举固定点通过）。
-- 旧锚点生成的 module wrapper 仍以 `Case "<name>" (Meta [tags] "fast" [...] InProc Shared <timeout> 0) Ready body`
-  构造 `Test.Case`，并调用 `Test.Harness.runCaseModule` / 带 `VUNA_CASE_MODULE` 选择器的
-  `runCaseBundle`；`Test.Case` 暂保留 `Meta` / `Lane` / `Isolation` ABI 壳字段（引擎不再消费，
-  只读 `metaTimeoutSecs`），`Test.Harness` 暂保留旧锚点入口与单文件结果协议，新 runner 只生成
-  整包 bundle wrapper 并在单进程内串行执行全部模块（`runCaseBundle` + 空选择器）。移除条件：
-  锚点钉住包含 `mkCase` wrapper 与 bundle-only runner 的版本（`v0.1.1-alpha.16`）后，删除
-  `Test.Case` 的 `Meta` 旧字段 / `Lane` / `Isolation` 与 `defaultMeta`，删除
-  `Test.Harness.runCaseModule` / `bundleEntryOf` / 单文件结果分支，把 `mkCase` 收成最小
-  `Case` 字段实现。（允许版本：`v0.1.1-alpha.16`；验收：`scripts/gate.sh local`、
-  `stage0-vuna test packages/compiler` 与自举固定点通过）。

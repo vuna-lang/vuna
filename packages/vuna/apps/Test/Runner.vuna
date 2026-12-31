@@ -759,7 +759,7 @@ capCaseTimeout secs c =
     c
   else
     let
-      current = c.caseMeta.metaTimeoutSecs
+      current = c.caseTimeout
     in if current <= 0 || secs < current then TCase.withTimeout secs c else c
 
 -- | 内部：列表是否为空。
@@ -884,8 +884,6 @@ caseRunArgv env cache bin =
           "${toolEnvName TEVCaseCases}=${cases}",
           "${toolEnvName TEVCaseFailFast}=${failFast}",
           "${toolEnvName TEVCaseStrictSkips}=${strict}",
-          "${toolEnvName TEVCaseExplain}=",
-          "${toolEnvName TEVCaseModule}=",
           "${toolEnvName TEVVuna}=${cache.pcVuna}",
           "${toolEnvName TEVStage0}=${cache.pcBootstrap}",
           "${toolEnvName TEVBuildJobs}=${cache.pcBuildJobs}",
@@ -1482,8 +1480,7 @@ moduleNameOf rel =
     relName = join "." parts
   in "${testModulesPrefix}.${relName}"
 
--- | 内部：整包 module case 的 bundle wrapper；新入口在单进程内串行执行全部模块
--- （旧锚点 `VUNA_CASE_MODULE` 选择器兼容由 `Test.Harness` 处理）。
+-- | 内部：整包 module case 的 bundle wrapper；入口在单进程内串行执行全部模块。
 bundleWrapperSource : List PkgTestSpec -> String
 bundleWrapperSource specs =
   let

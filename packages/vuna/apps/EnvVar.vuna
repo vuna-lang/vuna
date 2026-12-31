@@ -15,12 +15,10 @@ export data ToolEnvVar(..) : Type where
   TEVDev : ToolEnvVar
   TEVSuiteRoot : ToolEnvVar
   TEVTestRoot : ToolEnvVar
-  TEVCaseExplain : ToolEnvVar
   TEVCaseFilters : ToolEnvVar
   TEVCaseCases : ToolEnvVar
   TEVCaseFailFast : ToolEnvVar
   TEVCaseStrictSkips : ToolEnvVar
-  TEVCaseModule : ToolEnvVar
   TEVCaseResults : ToolEnvVar
 
 export toolEnvName : ToolEnvVar -> String
@@ -32,12 +30,10 @@ toolEnvName TEVFmtShards = "VUNA_FMT_SHARDS"
 toolEnvName TEVDev = "VUNA_DEV"
 toolEnvName TEVSuiteRoot = "VUNA_SUITE_ROOT"
 toolEnvName TEVTestRoot = "VUNA_TEST_ROOT"
-toolEnvName TEVCaseExplain = "VUNA_CASE_EXPLAIN"
 toolEnvName TEVCaseFilters = "VUNA_CASE_FILTERS"
 toolEnvName TEVCaseCases = "VUNA_CASE_CASES"
 toolEnvName TEVCaseFailFast = "VUNA_CASE_FAIL_FAST"
 toolEnvName TEVCaseStrictSkips = "VUNA_CASE_STRICT_SKIPS"
-toolEnvName TEVCaseModule = "VUNA_CASE_MODULE"
 toolEnvName TEVCaseResults = "VUNA_CASE_RESULTS"
 
 export readToolEnvVar : ToolEnvVar ->{env} String
