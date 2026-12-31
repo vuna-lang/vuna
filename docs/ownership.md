@@ -108,6 +108,24 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
 - freeze 首版允许在边界做一次布局物化以遵循当前 `Ir.Layout` 值 ABI（flat 聚合按布局字节复制 /
   装箱）；每次 `update` / 字段修改零分配。
 
+## 服务循环有界性验收口径
+
+长期服务循环的“内存有界”按三项分别验收，不混为一个总量：
+
+1. **单次迭代临时值归零**：稳态迭代中临时构造、字符串 / 数组、闭包环境与临时借用 owner block
+   不产生 GC 分配（`zero_gc` 稳态分配为 0、GC 次数为 0），静态审计已识别分配点无长期
+   `GcFallback`。
+2. **跨迭代保留集可控**：请求级 / 迭代级 region 重置后 region `rpeak` / `rlive` 不随迭代
+   增长；owned 块在最后使用 / 未使用时归还尺寸类空闲链并被后续分配复用（`ofree` / `oreuse`
+   与分配量匹配、无单调增长）；动态容器 `clear` 保留的容量必须由峰值工作量决定且在重复同规模
+   循环中保持稳定，允许工作量相关的容量保留，不允许随固定工作量迭代无界增长。
+3. **编译器自身长期运行 / 自举**：自举构建与长期运行遵循同一口径，内存预算
+   （`budgets.toml`）只作硬兜底，不作为有界性证明；`scripts/gate.sh local` 与自举固定点仍须通过。
+
+读数和回归统一复用 `bench/run.sh --obs` 的确定性指标（`native.zero_gc` / `native.region` /
+`native.owned` / `native.drops`）与普通 `vuna test` 行为用例；提升复制只允许发生在登记逃逸
+边界，`rcopy` / `rcopyb` 不随迭代累积。不新增独立 profile / ledger / spec 体系。
+
 ## 非目标
 
 完整 Rust lifetime/NLL、返回借用与结构体多生命周期引用、共享可变对象/`Rc`/GC 环、深改 `Ref`
