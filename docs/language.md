@@ -70,7 +70,8 @@
   回调内发生（回调纯效应与 owner 使用检查在编译期拒绝）。借用契约只允许饱和直接调用；作为函数
   值、局部别名、部分应用或高阶实参等非直接使用会报 `TC_BorrowNonDirect`；回调 / 字段 selector
   形态不满足契约约束（例如更新意图回调或字段 selector 不是直接 lambda 投影）报
-  `TC_BorrowCallbackShape`。`Base.Container.Ref` 提供可复制、目标不可变的显式共享
+  `TC_BorrowCallbackShape`；借用视图被回调内嵌套 lambda / handler 子句 / 返回动作闭包捕获报
+  `TC_BorrowCaptureEscape`。`Base.Container.Ref` 提供可复制、目标不可变的显式共享
   间接 `Ref a`（`new` / `get`）。借用采用词法作用域规则，不引入完整 lifetime/NLL。
 
 ## 声明与数据

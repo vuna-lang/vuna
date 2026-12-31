@@ -535,6 +535,130 @@ checkBorrowSelectorShape sp spec rterms =
           else
             tcErr2 sp (BorrowCallbackShape spec.bcsDisplayName "a direct record projection lambda") spec.bcsDisplayName "a direct record projection lambda"
 
+-- | 用法向量的第 i 位是否非零（i=0 是最内层 binder）。
+usageUsedAt : Int -> List Rig -> Bool
+usageUsedAt i us =
+  if i < 0 then
+    False
+  else
+    case us of
+      [] => False
+      x :: rest => if i == 0 then not (isRigZero x) else usageUsedAt (i - 1) rest
+
+-- | 借用回调体内是否存在捕获该借用视图的嵌套 lambda / handler 子句 / 返回动作闭包。
+-- 直接作为 Borrow 契约回调实参的 lambda 由 Lowering 内联（不物化闭包），不计入逃逸；
+-- 其体内的进一步嵌套 lambda 仍会被递归检查。
+borrowCaptureEscapeIn : Int -> LangNames -> Int -> Term -> Bool
+borrowCaptureEscapeIn fuel ln target t =
+  if fuel <= 0 then
+    False
+  else
+    case t of
+      TVar _ _ _ => False
+      TMeta _ => False
+      TGlobal _ => False
+      TType _ => False
+      TPi@{ .. } => False
+      TInt _ => False
+      TStr _ => False
+      TBool _ => False
+      TFloat _ => False
+      TNat _ => False
+      TLam@{ slot, body, .. } =>
+        let target2 = target + 1
+        in case lamOriginOf slot of
+             LamLetBeta => borrowCaptureEscapeIn (fuel - 1) ln target2 body
+             _ =>
+               usageUsedAt target2 (rawUsageOf (target2 + 1) body)
+                 || borrowCaptureEscapeIn (fuel - 1) ln target2 body
+      TApp@{ .. } =>
+        let flat = flattenUsageApp t
+            fn = firstOf flat
+            args = secondOf flat
+        in borrowCaptureEscapeIn (fuel - 1) ln target fn
+             || case fn of
+                  TGlobal g =>
+                    case findBorrowContract ln g of
+                      Just kind =>
+                        let spec = borrowContractSpec kind
+                        in borrowCaptureArgs (fuel - 1) ln target spec (borrowRuntimeArgs args) 0
+                      Nothing => anyArgBorrowCapture (fuel - 1) ln target args
+                  _ => anyArgBorrowCapture (fuel - 1) ln target args
+      TCon _ args => anyArgBorrowCapture (fuel - 1) ln target args
+      TCase scrut alts =>
+        borrowCaptureEscapeIn (fuel - 1) ln target scrut
+          || borrowCaptureAlts (fuel - 1) ln target alts
+      TIf c th el =>
+        borrowCaptureEscapeIn (fuel - 1) ln target c
+          || borrowCaptureEscapeIn (fuel - 1) ln target th
+          || borrowCaptureEscapeIn (fuel - 1) ln target el
+      TProj@{ base, .. } => borrowCaptureEscapeIn (fuel - 1) ln target base
+      TProjAt base offset _ty =>
+        borrowCaptureEscapeIn (fuel - 1) ln target base || borrowCaptureEscapeIn (fuel - 1) ln target offset
+      TRecUpd@{ base, tele, body, .. } =>
+        borrowCaptureEscapeIn (fuel - 1) ln target base
+          || borrowCaptureEscapeIn (fuel - 1) ln (target + natToInt (length tele)) body
+
+anyArgBorrowCapture : Int -> LangNames -> Int -> List (Term, Rig) -> Bool
+anyArgBorrowCapture fuel _ _ [] = False
+anyArgBorrowCapture fuel ln target (p :: rest) =
+  if fuel <= 0 then False
+  else borrowCaptureEscapeIn (fuel - 1) ln target (firstOf p) || anyArgBorrowCapture (fuel - 1) ln target rest
+
+borrowCaptureAlts : Int -> LangNames -> Int -> List CaseAlt -> Bool
+borrowCaptureAlts fuel _ _ [] = False
+borrowCaptureAlts fuel ln target (alt :: rest) =
+  if fuel <= 0 then False
+  else borrowCaptureEscapeIn (fuel - 1) ln (target + natToInt (length alt.caseAltBinders)) alt.caseAltBody
+    || borrowCaptureAlts (fuel - 1) ln target rest
+
+borrowCaptureArgs : Int -> LangNames -> Int -> BorrowContractSpec -> List Term -> Int -> Bool
+borrowCaptureArgs fuel _ _ _ [] _ = False
+borrowCaptureArgs fuel ln target spec (term :: rest) idx =
+  if fuel <= 0 then False
+  else
+    let hit =
+          case spec.bcsCallbackShape of
+            BcsScope =>
+              case spec.bcsCallbackArg of
+                Just cbIdx =>
+                  if cbIdx == idx then borrowCallbackBodyScan (fuel - 1) ln target term
+                  else borrowCaptureEscapeIn (fuel - 1) ln target term
+                Nothing => borrowCaptureEscapeIn (fuel - 1) ln target term
+            _ => borrowCaptureEscapeIn (fuel - 1) ln target term
+    in hit || borrowCaptureArgs (fuel - 1) ln target spec rest (idx + 1)
+
+-- | 契约回调 lambda 本身由 Lowering 内联，不当作逃逸闭包；跳过外层擦除 binder 与
+--   单个运行时回调 binder 后，只检查其体内更深嵌套的闭包是否捕获该借用视图。
+borrowCallbackBodyScan : Int -> LangNames -> Int -> Term -> Bool
+borrowCallbackBodyScan fuel ln _ t =
+  if fuel <= 0 then
+    False
+  else
+    case t of
+      TLam@{ rig, body, .. } =>
+        if rigIsErased rig then
+          borrowCallbackBodyScan (fuel - 1) ln 0 body
+        else
+          borrowCaptureEscapeIn (fuel - 1) ln 0 body
+      _ => False
+
+checkBorrowCaptureEscape : LangNames -> Span -> BorrowContractSpec -> List Term -> Check Int
+checkBorrowCaptureEscape ln sp spec rterms =
+  case spec.bcsCallbackShape of
+    BcsScope =>
+      case spec.bcsCallbackArg of
+        Nothing => OkC 0
+        Just i =>
+          case termAtMaybe i rterms of
+            Nothing => OkC 0
+            Just cb =>
+              if borrowCallbackBodyScan (256 + 8 * termSize cb) ln 0 cb then
+                tcErr1 sp (BorrowCaptureEscape spec.bcsDisplayName) spec.bcsDisplayName
+              else
+                OkC 0
+    _ => OkC 0
+
 checkBorrowTerms : Int -> LangNames -> Span -> List Term -> Check Int
 checkBorrowTerms fuel _ _ [] = OkC 0
 checkBorrowTerms fuel ln sp (t :: rest) =
@@ -576,7 +700,9 @@ checkBorrowContractTerm fuel ln sp t =
                 in if natToInt (length rterms) == spec.bcsRuntimeArity then
                      Compiler.Common.Check.bind (checkBorrowCallbackShape appSp spec rterms) (
                          \_ => Compiler.Common.Check.bind (checkBorrowSelectorShape appSp spec rterms) (
-                           \_ => checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                           \_ => Compiler.Common.Check.bind (checkBorrowCaptureEscape ln appSp spec rterms) (
+                             \_ => checkBorrowRuntimeArgs (fuel - 1) ln appSp args
+                           )
                          )
                        )
                    else if spec.bcsDirectOnly then

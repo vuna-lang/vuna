@@ -119,6 +119,8 @@ export data TcError(..) : Nat -> Type where
   BorrowNonDirect : String -> TcError 1
   -- Borrow 契约的回调形态不满足契约元数据约束。
   BorrowCallbackShape : String -> String -> TcError 2
+  -- 借用视图被借用回调内的嵌套 lambda / handler 子句 / 返回动作闭包捕获（会跨出词法借用作用域）。
+  BorrowCaptureEscape : String -> TcError 1
   -- Region 是不透明擦除索引类型，不能作运行时值类型（显式值 binder / 结果类型 / 字段）。
   RegionNotValue : TcError 0
   -- 值的 home region 不 outlive 目标 region（年轻 region 流向老 region / 兄弟 region 混用）。
@@ -310,6 +312,7 @@ data TcCode : Type where
   TC_BorrowOwnerUsed : TcCode
   TC_BorrowNonDirect : TcCode
   TC_BorrowCallbackShape : TcCode
+  TC_BorrowCaptureEscape : TcCode
   TC_RegionNotValue : TcCode
   TC_RegionOutlives : TcCode
   TC_UnhandledEffects : TcCode
@@ -471,6 +474,7 @@ tcCodeOf (AffineFieldNeedsAffineFamily _ _) = TC_AffineFieldNeedsAffineFamily
 tcCodeOf (BorrowOwnerUsed _) = TC_BorrowOwnerUsed
 tcCodeOf (BorrowNonDirect _) = TC_BorrowNonDirect
 tcCodeOf (BorrowCallbackShape _ _) = TC_BorrowCallbackShape
+tcCodeOf (BorrowCaptureEscape _) = TC_BorrowCaptureEscape
 tcCodeOf RegionNotValue = TC_RegionNotValue
 tcCodeOf (RegionOutlives _ _) = TC_RegionOutlives
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
@@ -638,6 +642,8 @@ tcTemplate TC_LinearEffectOpKind =
   "linear effect <0> cannot declare <1> operation (only fun / linear ctl are allowed)"
 tcTemplate TC_LinearValueAcrossEffect =
   "linear value <0> is live across non-linear effect <1>"
+tcTemplate TC_BorrowCaptureEscape =
+  "borrow callback for <0> captures its borrow view in a nested lambda / handler / action closure"
 tcTemplate TC_EffectIoUnhandleable =
   "effect <0> is primitive and cannot be handled"
 tcTemplate TC_AppliedNotType = "expected a type (got <0> applied to these arguments)"
@@ -837,6 +843,7 @@ tcDesc TC_AffineFieldNeedsAffineFamily = "非仿射族的字段不能是仿射 /
 tcDesc TC_BorrowOwnerUsed = "借用作用域内不能使用被借用的 owner"
 tcDesc TC_BorrowNonDirect = "Borrow 契约只能饱和直接调用，不能作为函数值、别名或部分应用"
 tcDesc TC_BorrowCallbackShape = "Borrow 契约回调形态不满足契约约束（直接 lambda / 顶层 helper / 更新 lambda）"
+tcDesc TC_BorrowCaptureEscape = "借用视图被嵌套 lambda / handler 子句 / 动作闭包捕获，会逃出词法借用作用域"
 tcDesc TC_RegionNotValue = "Region 是不透明擦除索引类型，不能作运行时值类型（只能作隐式索引 binder / 索引参数）"
 tcDesc TC_RegionOutlives = "值的 home region 不 outlive 目标 region（年轻 region 逃向老 region 或兄弟 region 混用）"
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
