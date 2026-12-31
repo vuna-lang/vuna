@@ -53,51 +53,48 @@ isStructFamilyName name = startsWith structFamilyPrefix name
 export structLabelsOfFamily : String -> Maybe (List String)
 structLabelsOfFamily name =
   if isStructFamilyName name then
-    decodeStructLabels (strLength name + 1) (strUnpack (strSubstring (strLength structFamilyPrefix) (strLength name - strLength structFamilyPrefix) name))
+    let
+      n = strLength name
+      start = strLength structFamilyPrefix
+    in decodeStructLabels name start n (n - start + 1) []
   else
     Nothing
 
-decodeStructLabels : Int -> List Int -> Maybe (List String)
-decodeStructLabels fuel cs =
+-- | 按字节下标逐个读「长度数字 + ':' + 标签字节」，不把族名摊成 List Int。
+decodeStructLabels : String -> Int -> Int -> Int -> List String -> Maybe (List String)
+decodeStructLabels s i n fuel acc =
   if fuel <= 0 then
     Nothing
+  else if i >= n then
+    Just (reverse acc)
   else
-    case cs of
-      [] => Just []
-      _ =>
+    case decodeStructLabelLen s i n 0 (n - i + 1) of
+      Nothing => Nothing
+      Just p =>
         let
-          p = decodeStructLabelLen cs 0
-        in case takeStructLabelChars (firstOf p) (secondOf p) of
-          Nothing => Nothing
-          Just q =>
-            case decodeStructLabels (fuel - 1) (secondOf q) of
-              Nothing => Nothing
-              Just labels => Just (strPack (firstOf q) :: labels)
+          len = firstOf p
+          labelStart = secondOf p
+        in if len < 0 || labelStart + len > n then
+             Nothing
+           else
+             decodeStructLabels s (labelStart + len) n (fuel - 1) (strSubstring labelStart len s :: acc)
 
--- | 读「长度数字 + ':'」；没有数字或没有冒号返回负数（由调用方判失败）。
-decodeStructLabelLen : List Int -> Int -> (Int, List Int)
-decodeStructLabelLen [] acc = (0 - 1, [])
-decodeStructLabelLen (c :: rest) acc =
-  if c == 58 then
-    (acc, rest)
-  else if c >= 48 && c <= 57 then
-    decodeStructLabelLen rest (acc * 10 + (c - 48))
-  else
-    (0 - 1, rest)
-
-takeStructLabelChars : Int -> List Int -> Maybe (List Int, List Int)
-takeStructLabelChars n cs =
-  if n < 0 then
+-- | 读「长度数字 + ':'」，返回 (长度, 标签起始下标)；非法返回 Nothing。
+decodeStructLabelLen : String -> Int -> Int -> Int -> Int -> Maybe (Int, Int)
+decodeStructLabelLen s i n acc fuel =
+  if fuel <= 0 then
     Nothing
-  else if n == 0 then
-    Just ([], cs)
+  else if i >= n then
+    Nothing
   else
-    case cs of
-      [] => Nothing
-      c :: rest =>
-        case takeStructLabelChars (n - 1) rest of
-          Nothing => Nothing
-          Just p => Just (c :: firstOf p, secondOf p)
+    let
+      c = strAt s i
+    in if c == 58 then
+         Just (acc, i + 1)
+       else if c >= 48 && c <= 57 then
+         decodeStructLabelLen s (i + 1) n (acc * 10 + (c - 48)) (fuel - 1)
+       else
+         Nothing
 
 -- | 从类型值取出 `Struct r` 的行实参；不是 `Struct` 应用返回 Nothing。
 export structRowOfType : LangNames -> Value -> Maybe Value
