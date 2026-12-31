@@ -19,7 +19,7 @@ sampleDef =
     name = "Mod.f",
     arity = 1,
     deps = ["Mod.g", "Mod.h"],
-    ty = Just (IrTyArrow (irRowEntry True "Prelude.console") IrTyInt IrTyInt),
+    ty = Just (IrTyArrow (irRowEntry True "Prelude.console") IrTyInt (IrTyArrow (irRowEntry False "Prelude.abort") IrTyInt IrTyInt)),
     body =
       IrDefBody
         [xBinder]

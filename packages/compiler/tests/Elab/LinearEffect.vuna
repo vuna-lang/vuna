@@ -187,6 +187,38 @@ handlerLive effectName residual =
     d = effectiveDef "test.handler" linearDefType body
   in codeOf (checkProgramUsage ec [d])
 
+usageCode : Rig -> Term -> String
+usageCode rig body =
+  let
+    ec0 = ecEmptyFor resolvedLang
+    t = TLam@{ name = "k", rig, slot = lamSlotEmpty LamDefParam, span = sp, body }
+  in case checkDefUsage ec0 Nothing "test" t of
+       OkC _ => ""
+       ErrC e => e.diagCode
+
+kOnce : Term
+kOnce = TApp@{ fn = TVar "k" 0 sp, arg = unitTerm, rig = Rig1, span = sp }
+
+kTwice : Term
+kTwice = TApp@{ fn = TVar "k" 0 sp, arg = kOnce, rig = Rig1, span = sp }
+
+continuationRigChecks : Bool
+continuationRigChecks =
+  usageCode Rig1 kOnce == ""
+    && usageCode Rig1 unitTerm == "TC_LinearUnused"
+    && usageCode Rig1 kTwice == "TC_LinearOverused"
+    && usageCode RigAtMost1 unitTerm == ""
+    && usageCode RigAtMost1 kTwice == "TC_AffineOverused"
+
+-- | @name continuation-rig-usage
+export case_continuation_rig_usage : () ->{TEnv.testenv} Unit
+case_continuation_rig_usage () =
+  TEnv.check
+    (TExpect.expectTrue
+      "continuation-rig-usage"
+      continuationRigChecks
+      "linear continuation must be used once; affine continuation may be dropped or used once")
+
 -- | @name linear-effect-flow-check
 export case_linear_effect_flow_check : () ->{TEnv.testenv} Unit
 case_linear_effect_flow_check () =

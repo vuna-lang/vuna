@@ -10,7 +10,7 @@ import Compiler.Core.Term
 import Compiler.Elab.Types
 import Compiler.Elab.Meta
 import Compiler.Elab.Effects
-import Compiler.Elab.BuiltinEnv
+import Compiler.Elab.Canonical as ElabCanon
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Canonical.Ast
 import Compiler.Frontend.Parser as Parser
@@ -153,6 +153,16 @@ validEffectElabOk =
     Just _ => False
 
 
+dtEffectRoundtrip : Bool
+dtEffectRoundtrip =
+  let
+    eff = DtEffect "state" EffectHandled EffectLinear [] (TType levelZero) [DtEffOp "get" EffOpFun 0 "state.op0" [] (TType levelZero), DtEffOp "put" EffOpLinearCtl 1 "state.op1" [] (TType levelZero)]
+    encoded = encTop ElabCanon.encDtEffect eff
+    decoded = ElabCanon.decDtEffect 10000 (curOf encoded)
+  in case decoded of
+       Nothing => False
+       Just (eff2, rest) => curAtEnd rest && encTop ElabCanon.encDtEffect eff2 == encoded
+
 handlerSource : String
 handlerSource = """
 export linear effect state
@@ -186,7 +196,7 @@ case_linear_effect_flow () =
 -- | @name linear-effect-canonical
 export case_linear_effect_canonical : () ->{TEnv.testenv} Unit
 case_linear_effect_canonical () =
-  TEnv.check (TExpect.expectTrue "linear-effect-canonical" canonicalRoundtrip "effect flow and linear ctl roundtrip canonical AST codec")
+  TEnv.check (TExpect.expectTrue "linear-effect-canonical" (canonicalRoundtrip && dtEffectRoundtrip) "effect flow and linear ctl roundtrip canonical AST and DtEffect codecs")
 
 -- | @name linear-handler-clause
 export case_linear_handler_clause : () ->{TEnv.testenv} Unit
