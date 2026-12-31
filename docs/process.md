@@ -28,6 +28,10 @@ scripts/release/bootstrap.sh bootstrap
 - 分配 / GC / region / owned 没有独立门禁脚本：行为正确性由普通 `vuna test` 单元测试覆盖，
   运行期读数（`gc` / `zero_gc` / `region` / `owned` / `drops`）作为 `bench/run.sh --obs` 的普通
   确定性指标，与其它指标走同一套对比阈值；不再有静态 `--alloc-report` 断言门禁。
+- 编译器自身分配审计报告：`verify / stage1-alloc-report` 用当前 stage1 对
+  `packages/vuna/apps/Main.vuna` 跑 `--alloc-report`，把头部计数与类别 / 放置 / 热点 unit 汇总
+  写入 PR 评论（仅同仓 PR；按固定 marker 更新同一条评论）、job summary 与 `compiler-alloc-report`
+  artifact；完整逐点报告不再进入其他基线体系。该 job 只报告、不作为分支保护必需检查。
 - Bench 回归判定：`bench/run.sh` 只负责生产数据；`verify / stage1-perf`（发布前为 stage2）
   在同一 runner 同一 job 内并行跑旧 `release-vuna` 与新编译器的**全量 obs**
   （`bench/run.sh --obs --isolate-store`，各自独立空 store；本地默认复用开发循环的模块

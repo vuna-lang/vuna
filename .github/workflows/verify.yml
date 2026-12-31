@@ -7,6 +7,8 @@ name: verify
 #   性能：stage1-perf 在同一 runner 同一 job 内并行跑旧 release-vuna 与新 stage1 的
 #         全量 obs 数据，对比确定性指标（GC / region / owned / artifact / instructions /
 #         编译器计数器）。数据与 Markdown 摘要留在本 job 日志。
+#   分配审计：stage1-alloc-report 用 stage1 跑编译器自身 `--alloc-report`，把汇总作为 PR
+#         评论（同仓 PR，更新同一条评论）与 job artifact 输出；只报告，不作为门禁断言。
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
 #         ModuleIR 状态；stage1-elab / stage1-test 复用按 stage1 cache-tag
 #         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
@@ -291,6 +293,81 @@ jobs:
         run: |
           chmod +x "$NEW_VUNA"
           nix develop -c sh scripts/gate.sh bench "$RUNNER_TEMP/bench" "$OLD_VUNA" "$NEW_VUNA"
+
+  stage1_alloc_report:
+    name: verify / stage1-alloc-report
+    runs-on: ubuntu-latest
+    needs: build_stage1
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage1
+          path: ${{ runner.temp }}/stage1
+      - name: Stage1 cache namespace
+        id: s1ns
+        run: |
+          cachetag=$(cat "${{ runner.temp }}/stage1/lib/vuna/cache-tag")
+          echo "key=vuna-stage1-v1-${cachetag}-${{ runner.os }}-${{ runner.arch }}" >> "$GITHUB_OUTPUT"
+      - name: Prepare stage1 state
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
+        run: mkdir -p "$VUNA_PKG_STATE"
+      - name: Restore stage1 cache
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
+            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
+          key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+          restore-keys: |
+            ${{ steps.s1ns.outputs.key }}-elab-
+      - name: Compiler self alloc-report
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/stage1-state
+        run: |
+          chmod +x "${{ runner.temp }}/stage1/bin/vuna"
+          nix develop -c sh scripts/ci/compiler-alloc-report.sh \
+            "${{ runner.temp }}/stage1" "${{ runner.temp }}/compiler-alloc-report.txt"
+      - name: Render alloc-report comment
+        run: |
+          sh scripts/ci/alloc-report-comment.sh "${{ runner.temp }}/compiler-alloc-report.txt" \
+            > "${{ runner.temp }}/alloc-comment.md"
+          cat "${{ runner.temp }}/alloc-comment.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload alloc-report
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiler-alloc-report
+          path: |
+            ${{ runner.temp }}/compiler-alloc-report.txt
+            ${{ runner.temp }}/alloc-comment.md
+          retention-days: 7
+      - name: Post PR comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BODY_FILE: ${{ runner.temp }}/alloc-comment.md
+        run: |
+          set -eu
+          marker='<!-- vuna-compiler-alloc-report -->'
+          id=$(gh api --paginate "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.body | contains(\"$marker\")) | .id" | tail -n 1 || true)
+          if [ -n "$id" ]; then
+            jq -n --rawfile body "$BODY_FILE" '{body: $body}' |
+              gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" --input -
+          else
+            jq -n --rawfile body "$BODY_FILE" '{body: $body}' |
+              gh api -X POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" --input -
+          fi
 
   gate:
     # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），
