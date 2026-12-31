@@ -1,0 +1,34 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.TupleArity as TupleArity
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+arityIs : Maybe TupleArity.TupleArity -> Int -> Bool
+arityIs (Just a) n = TupleArity.tupleArityInt a == n
+arityIs Nothing _ = False
+
+arityMissing : Maybe TupleArity.TupleArity -> Bool
+arityMissing Nothing = True
+arityMissing _ = False
+
+candidatesMatch : TupleArity.TupleArity -> Bool
+candidatesMatch a =
+  TupleArity.tupleFamilyCandidates a == ([TupleArity.tupleFamilyName a] : List String)
+
+-- | @name tuple-arity-family-lookup
+export case_tuple_arity_family_lookup : () ->{TEnv.testenv} Unit
+case_tuple_arity_family_lookup () =
+  let
+    _ = checkCase "of-int-2" (arityIs (TupleArity.tupleArityOfInt 2) 2) "2 maps to Arity2"
+    _ = checkCase "of-int-8" (arityIs (TupleArity.tupleArityOfInt 8) 8) "8 maps to Arity8"
+    _ = checkCase "of-int-invalid" (arityMissing (TupleArity.tupleArityOfInt 1)) "1 is not a tuple"
+    _ = checkCase "of-family-2" (arityIs (TupleArity.tupleArityOfFamily "Prelude.Tuple.Tuple2") 2) "family name maps to arity"
+    _ = checkCase "of-family-8" (arityIs (TupleArity.tupleArityOfFamily "Prelude.Tuple.Tuple8") 8) "family name maps to arity"
+    _ = checkCase "of-family-bad" (arityMissing (TupleArity.tupleArityOfFamily "Prelude.Tuple.Tuple9")) "unknown family does not map"
+    _ = checkCase "candidates-match" (candidatesMatch TupleArity.Arity2 && candidatesMatch TupleArity.Arity8) "candidates agree with family name"
+    _ = checkCase "names" (TupleArity.tupleFamilyName TupleArity.Arity3 == "Prelude.Tuple.Tuple3" && TupleArity.tupleCtorName TupleArity.Arity3 == "Tuple3") "family and ctor names stay stable"
+  in MkUnit
