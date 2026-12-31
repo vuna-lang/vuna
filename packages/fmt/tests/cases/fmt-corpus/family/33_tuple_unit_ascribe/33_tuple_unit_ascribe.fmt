@@ -19,8 +19,7 @@ applied = (id : Int -> Int) 1
 
 picked : Int
 picked =
-  let
-    (n, _) = pair
+  let (n, _) = pair
   in n
 
 main : String

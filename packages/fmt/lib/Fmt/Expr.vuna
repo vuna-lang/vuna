@@ -1201,15 +1201,23 @@ altDoc fuel env at alt =
       bodyD = exprDoc (fuel - 1) env at alt.altBody
     in attachAt at alt.altRef (if multilineExpr alt.altBody then appendDoc headD $ nest 2 $ appendDoc hard bodyD else group (appendDoc headD $ nest 2 $ appendDoc line bodyD))
 
--- | 内部：`let` 绑定块 + `in`。
+-- | 内部：`let` 绑定块 + `in`；单个简单绑定优先写成 `let pat = value`。
 letDoc : Int -> List FixityDecl -> FmtCtx -> List Binding -> Expr -> Doc
 letDoc fuel env at binds body =
   if fuel <= 0 then
     empty
   else
     let
-      bindsD = if isNilList binds then empty else appendDoc hard $ vsep $ map (bindingDoc (fuel - 1) env at) binds
-    in appendDoc (text "let") $ appendDoc (nest 2 bindsD) $ appendDoc hard $ appendDoc (text "in ") $ exprDoc (fuel - 1) env at body
+      inD = appendDoc hard $ appendDoc (text "in ") $ exprDoc (fuel - 1) env at body
+      blockD = appendDoc (text "let") $ appendDoc (nest 2 (appendDoc hard (vsep (map (bindingDoc (fuel - 1) env at) binds)))) inD
+    in case binds of
+        [] => appendDoc (text "let") inD
+        [b] =>
+          if inlineLetHead at b then
+            group $ appendDoc (text "let") $ appendDoc (nest 2 (appendDoc line (bindingDoc (fuel - 1) env at b))) inD
+          else
+            blockD
+        _ => blockD
 
 -- | 内部：`if ... then ... else ...`；整条 `else if` 链共用一个组，放不下时每节都断行。
 ifDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Expr -> Doc
@@ -1537,6 +1545,13 @@ inlineLetBind b =
       case b.bindValue of
         BClauses _ => False
         BVal value => not (multilineExpr value)
+
+-- | 内部：表达式 `let` 的单条绑定能否内联：结构单行且没有挂注释。
+inlineLetHead : FmtCtx -> Binding -> Bool
+inlineLetHead at b =
+  inlineLetBind b
+    && isNilList (leadingCommentsAt at b.bindRef)
+    && isNilList (trailingCommentsAt at b.bindRef)
 
 -- | 内部：绑定（`name = value`，可带签名行 / 局部函数 clause）。签名行挂签名行的
 -- `binding` 节点，定义行挂绑定自己的节点；局部函数组由各子句自带挂载，外层不再重复挂。

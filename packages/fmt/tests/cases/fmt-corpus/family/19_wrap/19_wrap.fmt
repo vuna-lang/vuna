@@ -6,10 +6,8 @@ longSum a b c d e f g =
 
 longLet : Int -> Int
 longLet n =
-  let
-    aVeryLongBindingName = n + 1
-  in let
-    anotherEvenLongerBindingName = aVeryLongBindingName + 2
+  let aVeryLongBindingName = n + 1
+  in let anotherEvenLongerBindingName = aVeryLongBindingName + 2
   in anotherEvenLongerBindingName
 
 longApp : Int
