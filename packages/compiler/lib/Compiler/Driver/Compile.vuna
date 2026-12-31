@@ -125,6 +125,28 @@ checkPackageLibAt memo ctx pkg =
     _ = memoSummaryLogEff memo
   in r
 
+-- | 自带 memo 的 lib 面 check（测试会话预热等一次性调用用）。
+export checkPackageLibInCtx : PackageContext -> Package ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
+checkPackageLibInCtx ctx pkg =
+  withSTRef unitMemoDefault (
+      \memo =>
+        let
+          r = checkPackageLibAt memo ctx pkg
+          _ = memoFinishEff memo
+        in r
+    )
+
+-- | 只检查指定模块集合（测试夹具会话按需预热缺失接口用）。
+export checkModulesInCtx : PackageContext -> List String ->{fs, clock, env, EffProcess.process} (Check (List Diagnostic))
+checkModulesInCtx ctx names =
+  withSTRef unitMemoDefault (
+      \memo =>
+        let
+          r = checkTargetsInMemo memo False ctx [TargetModules names]
+          _ = memoFinishEff memo
+        in r
+    )
+
 -- | 会话级入口：同一次进程内（依赖递归、apps/lib 两遍、`--fix` 各轮）共用一张精化单元表。
 export checkPackageInMemo : {s : Region} -> STRef s UnitMemo -> Bool -> Bool -> CheckScopes -> Package ->{fs, clock, env, EffProcess.process, st s} (Check (List Diagnostic))
 checkPackageInMemo memo release wantWarnings scopes pkg =

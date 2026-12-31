@@ -14,6 +14,7 @@ import Apps.Test.App.Discovery as Discovery
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.ElabExecutor as ElabExecutor
 import Apps.Test.App.FmtExecutor as FmtExecutor
+import Apps.Test.App.Pipeline.Session as Session
 import Apps.Test.Inventory as TInventory
 import Test.Case as TCase
 
@@ -358,20 +359,54 @@ lastSegment (x :: rest) = lastSegment rest
 -- ---------------------------------------------------------------
 -- case 发现
 -- ---------------------------------------------------------------
--- | 发现 package 下的全部 family 成员 case。
+-- | 发现 package 下的全部 family 成员 case（不构建检查会话；`--list` / 发现路径用）。
 export discoverCases : FamilyPackage ->{fs} (List TCase.Case)
-discoverCases fp = discoverFamilies fp fp.fpFamilies
+discoverCases fp = discoverCasesWithSession fp Nothing
 
-discoverFamilies : FamilyPackage -> List Family ->{fs} (List TCase.Case)
-discoverFamilies _ [] = []
-discoverFamilies fp (family :: rest) =
+-- | 同 `discoverCases`，但把共享检查快照传给 elab 用例（执行路径用）。
+export discoverCasesWithSession : FamilyPackage -> Maybe Session.Session ->{fs} (List TCase.Case)
+discoverCasesWithSession fp session = discoverFamilies fp session fp.fpFamilies
+
+-- | 收集该包所有 elab family 成员入口（共享检查会话按它们一次建快照）。
+export collectElabEntries : FamilyPackage ->{fs} (List String)
+collectElabEntries fp = collectFamilyEntries fp fp.fpFamilies
+
+collectFamilyEntries : FamilyPackage -> List Family ->{fs} (List String)
+collectFamilyEntries _ [] = []
+collectFamilyEntries fp (family :: rest) =
+  case family.familyExecutor of
+    ExecutorElab =>
+      let
+        dir = "${fp.fpRoot}/${family.familyDir}"
+        exists = pathExistsDir dir
+        here = if exists then collectMemberEntries family dir (effectEntriesToList (readDir dir)) else ([] : List String)
+      in append here (collectFamilyEntries fp rest)
+    ExecutorFmt => collectFamilyEntries fp rest
+
+collectMemberEntries : Family -> String -> List String ->{fs} (List String)
+collectMemberEntries _ _ [] = []
+collectMemberEntries family dir (name :: rest) =
   let
-    here = discoverFamily fp family
-    more = discoverFamilies fp rest
+    caseDir = "${dir}/${name}"
+    entryPath = "${caseDir}/${substCaseName name family.familyEntry}"
+  in let
+    isDir = pathExistsDir caseDir
+    isFile = if isDir then pathExistsFile entryPath else False
+  in if isDir && isFile then
+      entryPath :: collectMemberEntries family dir rest
+    else
+      collectMemberEntries family dir rest
+
+discoverFamilies : FamilyPackage -> Maybe Session.Session -> List Family ->{fs} (List TCase.Case)
+discoverFamilies _ _ [] = []
+discoverFamilies fp session (family :: rest) =
+  let
+    here = discoverFamily fp session family
+    more = discoverFamilies fp session rest
   in append here more
 
-discoverFamily : FamilyPackage -> Family ->{fs} (List TCase.Case)
-discoverFamily fp family =
+discoverFamily : FamilyPackage -> Maybe Session.Session -> Family ->{fs} (List TCase.Case)
+discoverFamily fp session family =
   let
     dir = "${fp.fpRoot}/${family.familyDir}"
     exists = pathExistsDir dir
@@ -380,18 +415,18 @@ discoverFamily fp family =
     else
       let
         names = effectEntriesToList (readDir dir)
-      in concatMembers fp family dir names
+      in concatMembers fp session family dir names
 
-concatMembers : FamilyPackage -> Family -> String -> List String ->{fs} (List TCase.Case)
-concatMembers _ _ _ [] = []
-concatMembers fp family dir (name :: rest) =
+concatMembers : FamilyPackage -> Maybe Session.Session -> Family -> String -> List String ->{fs} (List TCase.Case)
+concatMembers _ _ _ _ [] = []
+concatMembers fp session family dir (name :: rest) =
   let
-    here = oneMember fp family dir name
-    more = concatMembers fp family dir rest
+    here = oneMember fp session family dir name
+    more = concatMembers fp session family dir rest
   in append here more
 
-oneMember : FamilyPackage -> Family -> String -> String ->{fs} (List TCase.Case)
-oneMember fp family dir name =
+oneMember : FamilyPackage -> Maybe Session.Session -> Family -> String -> String ->{fs} (List TCase.Case)
+oneMember fp session family dir name =
   let
     caseDir = "${dir}/${name}"
     entryPath = "${caseDir}/${substCaseName name family.familyEntry}"
@@ -400,20 +435,20 @@ oneMember fp family dir name =
     isFile = if isDir then pathExistsFile entryPath else False
   in if isDir && isFile then
       case family.familyExpected of
-        Nothing => [memberCase fp family name entryPath Nothing]
+        Nothing => [memberCase fp session family name entryPath Nothing]
         Just template =>
           let
             path = "${caseDir}/${substCaseName name template}"
             exists = pathExistsFile path
           in if exists then
-              [memberCase fp family name entryPath (Just path)]
+              [memberCase fp session family name entryPath (Just path)]
             else
               [brokenFamilyCase family "expected file not found: ${path}"]
     else
       []
 
-memberCase : FamilyPackage -> Family -> String -> String -> Maybe String -> TCase.Case
-memberCase fp family name source expected =
+memberCase : FamilyPackage -> Maybe Session.Session -> Family -> String -> String -> Maybe String -> TCase.Case
+memberCase fp session family name source expected =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
     env = VEnv.mkEnv fp.fpRepoRoot fp.fpTestRoot "${fp.fpRepoRoot}/packages/base"
@@ -421,7 +456,7 @@ memberCase fp family name source expected =
     body =
       \_ =>
         case family.familyExecutor of
-          ExecutorElab => ElabExecutor.runElabCase env family.familyTimeout id source expected
+          ExecutorElab => ElabExecutor.runElabCase env family.familyTimeout id source expected session
           ExecutorFmt => FmtExecutor.runFmtCase env family.familyTimeout id source expected
   in TCase.mkCase id family.familyTimeout TCase.Ready body
 

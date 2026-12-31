@@ -18,13 +18,17 @@ import Apps.Test.App.InProc
 import Apps.Test.App.Pipeline.Diag as Diag
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
+import Apps.Test.App.Pipeline.Session as Session
 
--- | 执行一个 family 成员：进程内检查 source，按 expected 判断言。
-export runElabCase : VEnv.Env -> Int -> String -> String -> Maybe String ->{cli, TEnv.testenv} Unit
-runElabCase env timeout caseName source expected =
+-- | 执行一个 family 成员：进程内检查 source（有共享会话走增量，否则全量），按 expected 判断言。
+export runElabCase : VEnv.Env -> Int -> String -> String -> Maybe String -> Maybe Session.Session ->{cli, TEnv.testenv} Unit
+runElabCase env timeout caseName source expected session =
   let
     start = TEnv.hostClockNow ()
-    r = checkFile source
+    r =
+      case session of
+        Just ses => checkFileSessioned ses source
+        Nothing => checkFile source
     end = TEnv.hostClockNow ()
     checks = expectationsOf env caseName source expected r
   in Judge.recordAll (append checks [Judge.withinBudgetExpectation timeout start end "elab case"])

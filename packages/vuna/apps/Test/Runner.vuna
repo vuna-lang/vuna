@@ -19,6 +19,7 @@ import Apps.Tool.EffectExec
 import Apps.Tool.Cli.Args as CliArgs
 import Apps.Tool.SourceScan
 import Apps.Test.App.Lock as Lock
+import Apps.Test.App.Pipeline.Session as Session
 import Apps.Test.App.CaseModule as TCaseModule
 import Apps.Test.App.Discovery as Discovery
 import Apps.Test.App.Family as TFamily
@@ -292,14 +293,14 @@ runPackagesGo opts pkgs root =
     listPackages opts pkgs
   else
     let
+      env = makeEnv root pkgs
+      _ = warmBaseStore env
       sourcesR = discoverSources opts pkgs []
     in case sourcesR of
         ErrC e => (ErrC e)
         OkC sources =>
           let
             start = now ()
-            env = makeEnv root pkgs
-            _ = warmBaseStore env
             driver = driverOf opts sources
             total = natToInt (length (TDriver.selectedOf driver).projectCases)
             results = TDriver.runIOWith (progressSink driver total) env driver
@@ -668,7 +669,7 @@ materializePackage opts pkg specs =
     bootstrap = readToolEnvVar TEVStage0
     buildJobs = readToolEnvVar TEVBuildJobs
     dev = readToolEnvVar TEVDev
-    familyR = familyCasesOf opts pkg
+    familyR = familyCasesForRun opts pkg
   in case familyR of
       ErrC e => (ErrC e)
       OkC familyCases =>
@@ -703,7 +704,7 @@ materializePackage opts pkg specs =
                   moduleCases = moduleCasesOf cache ctx specs bundle
                 in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) (append familyCases moduleCases)
 
--- | 内部：一个包的 family 夹具 case；无 tests/ 或无 family manifest 时为空。
+-- | 内部：一个包的 family 夹具 case（只发现，不建共享检查会话；`--list` 等用）。
 familyCasesOf : PkgTestOpts -> Package ->{fs} (Check (List TCase.Case))
 familyCasesOf opts pkg =
   let
@@ -714,11 +715,32 @@ familyCasesOf opts pkg =
     else
       case TFamily.parsePackageFamilies "${packageDir pkg}/vuna.toml" of
         ErrC e => (ErrC e)
+        OkC fp => OkC (selectFamilyCases opts (TFamily.discoverCases fp))
+
+-- | 内部：执行路径的 family 夹具 case：同一包全部 elab 夹具共享一份检查会话快照。
+familyCasesForRun : PkgTestOpts -> Package ->{fs, clock, env, EffProcess.process} (Check (List TCase.Case))
+familyCasesForRun opts pkg =
+  let
+    testsDir = "${packageDir pkg}/tests"
+    hasTest = pathExistsDir testsDir
+  in if not hasTest then
+      (OkC [])
+    else
+      case TFamily.parsePackageFamilies "${packageDir pkg}/vuna.toml" of
+        ErrC e => (ErrC e)
         OkC fp =>
           let
-            cases = map (capCaseTimeout opts.pkgTimeout) (TFamily.discoverCases fp)
-            selected = filter (familySelected opts.pkgNames) cases
-          in OkC (filter (\c => matchesCaseName opts.pkgFilters (familyCaseName c)) selected)
+            entries = TFamily.collectElabEntries fp
+            session = Session.prepareSession pkg entries
+            discovered = TFamily.discoverCasesWithSession fp session
+          in OkC (selectFamilyCases opts discovered)
+
+selectFamilyCases : PkgTestOpts -> List TCase.Case -> List TCase.Case
+selectFamilyCases opts cases =
+  let
+    capped = map (capCaseTimeout opts.pkgTimeout) cases
+    selected = filter (familySelected opts.pkgNames) capped
+  in filter (\c => matchesCaseName opts.pkgFilters (familyCaseName c)) selected
 
 -- | 内部：`--names-file` 对 family case 精确匹配（`Nothing` = 不限制）。
 familySelected : Maybe (List String) -> TCase.Case -> Bool
