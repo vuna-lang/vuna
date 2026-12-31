@@ -1,0 +1,63 @@
+import Base
+import Base.Container.Borrow as Borrow
+import Base.Container.MutDynArray as MutDynArray
+import Base.Effect.St
+import Base.Mut as Mut
+
+-- 长期服务循环（请求级 region 重置）：
+-- 每轮请求在新作用域里复用同一个动态容器（push 增长 -> clear 保留容量 -> 再 push），
+-- 借出读取元素并构造不可变数组与字符串，再更新 owned `Mut` 内联记录；
+-- 作用域退出时 region / owned 状态复位。稳态不产生 GC 分配，保留量不随请求累积。
+
+record Point where
+  x : Int
+  y : Int
+
+pushLoop : {s : Region} -> MutDynArray.MutDynArray s Int -> Int -> Int ->{st s} Unit
+pushLoop xs k base =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = MutDynArray.push xs (base + k)
+    in pushLoop xs (k - 1) base
+
+readLoop : {s : Region} -> MutDynArray.MutDynArray s Int -> Int -> Int ->{st s} Int
+readLoop xs i n =
+  if i >= n then
+    0
+  else
+    let
+      v = MutDynArray.withBorrowAt xs (natFromInt i) (\b => Borrow.read b)
+    in v + readLoop xs (i + 1) n
+
+request : Int -> Int
+request n =
+  withSTPure (\_ =>
+    let
+      m = 1 + (n - n / 8 * 8)
+      xs = MutDynArray.new ()
+      _ = pushLoop xs m 0
+      _ = MutDynArray.clear xs
+      _ = pushLoop xs m n
+      dynSum = readLoop xs 0 m
+      arr = arrayMake m (n + 7)
+      arr2 = arraySet arr 0 (n + 7)
+      alen = arrayLength arr + arrayLength arr2
+      s1 = "req=" ++ strFromInt n
+      s2 = "m=${m};"
+      slen = strLength s1 + strLength s2
+      p0 = Mut.new (Point { x = n, y = m })
+      p1 = Mut.update p0 (\p => { p | x = p.x + 1, y = p.y + 2 })
+      p = Mut.read p1
+    in dynSum + alen + slen + p.x + p.y)
+
+requestLoop : Int -> Int -> Int
+requestLoop n acc =
+  if n <= 0 then
+    acc
+  else
+    requestLoop (n - 1) (acc + request n)
+
+main : Int
+main = requestLoop 10000 0
