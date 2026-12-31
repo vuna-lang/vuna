@@ -199,8 +199,11 @@ effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束
   写成显式 hook：`fiber_free` 在清槽前排空 cleanup、释放 owned scope 链并复位 region；
   inline handler 在 handler 帧保存 owned scope 边界，abort 分支回退 cleanup 到边界并释放该层
   owned scope（done / answer 路径不重复释放）；后台 handler 的 comp fiber 由 `fiber_free`
-  回收。`Native.DropProtocol` 按 site 静态检查 hook 的存在、唯一与目标；运行时 `.bss` 计数
-  在 `gcstart` / `gcend` 行尾追加 `dropclean=` / `dropowned=` / `droprelease=` 供观测。
+  回收。`Native.DropProtocol` 按 site 静态检查 hook 的存在、唯一与目标，并经
+  `Verify.verifyProgram` 在每次 native 构建时对当前程序包含的运行时函数生产校验；handler
+  abort 分支不能把 owned `Mut` 句柄或借用视图作为 answer 带出（`DirectEffect` 编译期拒绝，
+  资源只能被消费或合法 drop）。运行时 `.bss` 计数在 `gcstart` / `gcend` 行尾追加
+  `dropclean=` / `dropowned=` / `droprelease=` 供观测。
 
 ## 作用域、分配规划与运行时
 

@@ -14,6 +14,7 @@ import Compiler.Target.Native.Layout as NativeLayout
 import Compiler.Target.Native.Model as Model
 import Compiler.Target.Native.Runtime as Runtime
 import Compiler.Target.Native.Symbol as Symbol
+import Compiler.Target.Native.Verify as Verify
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
@@ -462,9 +463,15 @@ case_native_resume_shape_reject () =
     escapeOpH = IrLam [opBinder, kBinder] (mkIrLamSpec (Just IrTyOpaque)) (IrVar kBinder)
     oneShotOpH =
       IrLam [opBinder, kBinder] (mkIrLamSpec (Just IrTyOpaque)) (resumeOnce (IrInt 1))
+    mutAbortOpH =
+      IrLam [opBinder, kBinder] (mkIrLamSpec (Just (IrTyMut IrTyInt))) (IrInt 0)
+    viewAbortOpH =
+      IrLam [opBinder, kBinder] (mkIrLamSpec (Just (IrTyBorrowView IrTyInt))) (IrInt 0)
     multi = DirectEffect.lowerDetail ln ["main"] [mainDef (handlerCall multiOpH)]
     escape = DirectEffect.lowerDetail ln ["main"] [mainDef (handlerCall escapeOpH)]
     oneShot = DirectEffect.lowerDetail ln ["main"] [mainDef (handlerCall oneShotOpH)]
+    mutAbort = DirectEffect.lowerDetail ln ["main"] [mainDef (handlerCall mutAbortOpH)]
+    viewAbort = DirectEffect.lowerDetail ln ["main"] [mainDef (handlerCall viewAbortOpH)]
     _ = checkCase
           "multi-shot-rejected"
           (rejectedWithResidual multi)
@@ -477,6 +484,14 @@ case_native_resume_shape_reject () =
           "one-shot-accepted"
           (acceptedOneShot oneShot)
           "a statically provable one-shot direct clause still lowers"
+    _ = checkCase
+          "owned-abort-answer-rejected"
+          (rejectedWithResidual mutAbort)
+          "handler abort answer cannot escape an owned Mut handle"
+    _ = checkCase
+          "borrow-abort-answer-rejected"
+          (rejectedWithResidual viewAbort)
+          "handler abort answer cannot escape a borrow view"
   in MkUnit
 
 -- | @name native-drop-protocol-runtime
@@ -486,6 +501,10 @@ case_native_drop_protocol_runtime () =
     reports = DropProtocol.checkRuntimeDropProtocol Runtime.nativeRtFuncs
     allViolations = DropProtocol.dropProtocolViolations reports
     allPassed = length allViolations == 0
+    _ = checkCase
+          "verify-wired"
+          (length (Verify.verifyDropProtocol Runtime.nativeRtFuncs) == 0)
+          "production Verify covers runtime drop protocol sites"
     _ = checkCase
           "handler-abort"
           (reportPassed DropProtocol.DropHandlerAbort (Abi.nativeRtLabel "d_handle_impl") reports)
