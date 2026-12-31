@@ -51,10 +51,20 @@
 
 ## 观测
 
-`Compiler.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，关闭时零成本，打开
-（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
-`${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
-分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。
+`Compiler.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，默认关闭：不写
+trace / 日志、不保留事件数据，只保留轻量级别检查与 thunk 调用；打开（`VUNA_OBS=1..2`）写
+Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用
+Perfetto / `chrome://tracing` 直接打开。CPU / 内存分析交给 `perf` 等标准工具，不再维护自研
+采样器或离线转换命令。
+
+观测埋点属于长期设施，规则如下：
+
+- 阶段 span / counter 使用稳定名称；新增或改名时同步使用方与文档，不在临时排查后删除既有阶段埋点。
+- 默认关闭路径必须无文件写入、无消息求值、不保留数据；高频点（逐定义 / 逐调用）放在
+  `minLevel >= 2`，热路径计数避免拼接字符串或构造重对象。
+- 只提交有长期价值的阶段 / 归因埋点；临时 debug 打印、临时计数与一次性 profile 脚本不进仓库。
+- 正式计时 / 性能门禁在未开启 `VUNA_OBS` / `VUNA_LOG` 的状态下运行；观测开销由显式开启的
+  obs 构建单独承担。
 
 ## 测试
 
