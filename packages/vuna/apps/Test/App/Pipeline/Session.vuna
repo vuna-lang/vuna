@@ -1,49 +1,34 @@
--- | 测试 runner 的进程内精化会话（每个测试进程一个）。
+-- | family 进程内检查的共享会话快照：同一个包的 elab family 夹具共享一次闭包扫描、
+-- 接口探测与 lib 面预热结果。
 --
--- 进程内 check / interp 若每次都全量精化整棵 base 闭包，每个 case 都要付重复工作
--- （instheads + bodies + instbodies）。本模块把依赖包（base）的模块接口缓存进会话，
--- 用例只精化自己的入口，与 LSP 的诊断会话（`Lsp/Diagnostics.buildSession`）同一条
--- `dtCheckSourceIncremental`。
+-- 会话是**不可变快照**（`Session`）：构建时按测试上下文算一次模块闭包（`ifaceModsEff`）、
+-- 探一次夹具 import 闭包里的模块接口（`ensureIfacesForSource`），缺失接口时用同一上下文
+-- 预热一次本包 lib 面；之后每个夹具只走增量检查（依赖接口 + 干净同包接口预置），
+-- 只精化夹具自身。快照通过 case body 闭包共享，不需要跨 case 的可变状态。
 --
--- 纪律：会话只影响进程内的路径选择，绝不回退子进程。接口读不到或 `applied = False`
--- 时返回 `Nothing`，调用方 [Apps.Test.App.InProc] 在同一进程内改走全量 `dtCheck` /
--- `dtEvalFile`；两条进程内路径都不可用才算用例失败。
---
--- 返回值刻意不用 `Maybe (Check a)`：把 `Check` 放进 `Maybe` 再由别的模块解构会触发
--- 精化器的 `TC_UnknownConstructorInCase` 误报。因此改用普通记录 `CheckSample` /
--- `EvalSample`，`Check` 的构造与解构只发生在 [Apps.Test.App.InProc]。
---
--- 会话本身由测试运行器用 `withSTRef` 分配的句柄，作为普通值传给进程内
--- 探针：状态跨 case 复用、生命周期与一次测试 run 相同；句柄携带作用域 `s`，
--- 读写要求行里有精确的 `st s` 标记。
+-- 会话只缓存**已命中**的接口；负结果不缓存，保证早先全量回退写回的新接口在后续 case
+-- 能被重新探测到。快照不可用（上下文不匹配 / 接口不全 `applied = False`）时调用方在
+-- 同一进程内退回全量 [InProc.checkFile]，诊断口径不变。
 
-import Base.Data.List
 import Base
-import Base.Effect.St
+import Base.Data.List
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Tool.Session
 import Compiler.Tool.Build
+import Compiler.Loader.ClosureGraph
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Frontend.Parser.State
 import Base.Effect.Process as EffProcess
 
--- | 进程内精化会话：依赖接口、包目录与两条路径的 termAux 缓存。
+-- | 进程内精化会话快照。
 export record Session where
-  -- | 接口镜像根（`${envTmp}/iface`；空 = 不镜像，读源码旁）。
-  sesRoot : String
-  -- | 当前依赖接口的包目录（base 绝对路径；空 = 尚未建立）。
-  sesDir : String
-  -- | 缓存的依赖模块接口。
-  sesIfaces : List ElabUnit
-  -- | check 路径的 termAux 预处理缓存。
-  sesAux : Maybe AuxCache
-  -- | interp 路径的 termAux 预处理缓存。
-  sesEvalAux : Maybe AuxCache
-
--- | 空会话：只设定接口镜像根，依赖目录与接口留待首次使用时填充。
-export sessionNew : String -> Session
-sessionNew ifaceRoot = Session ifaceRoot "" [] Nothing Nothing
+  -- | 夹具所属的测试包上下文（`<pkg>/tests` 模块根 + test-dependencies）。
+  sesContext : PackageContext
+  -- | 该上下文的模块闭包（一次扫描）。
+  sesMods : List ClosureMod
+  -- | 已命中的模块接口表（只缓存命中项）。
+  sesTable : List (String, Maybe ElabUnit)
 
 -- | check 结果样本：`csErr = Just e` 表示精化失败；否则 `csDiags` 是完整诊断表
 -- （含 warning；`--json` 写进 `.diag.json` 的就是这一份）。
@@ -53,173 +38,130 @@ export record CheckSample where
   -- | 完整诊断表（含 warning）。
   csDiags : List Diagnostic
 
--- | interp 结果样本：`esErr = Just e` 表示精化失败；否则 `esText` 是求值展示文本。
-export record EvalSample where
-  -- | 精化失败时的诊断（`Nothing` = 成功）。
-  esErr : Maybe Diagnostic
-  -- | 求值展示文本。
-  esText : String
+-- | 空列表判定。
+nullList : List a -> Bool
+nullList [] = True
+nullList _ = False
 
--- | 内部：`sesRoot` 的投影（绑定变量的记录字段访问需要显式类型）。
-sesRootOf : Session -> String
-sesRootOf s = s.sesRoot
-
--- | 内部：`sesDir` 的投影。
-sesDirOf : Session -> String
-sesDirOf s = s.sesDir
-
--- | 内部：`sesIfaces` 的投影。
-sesIfacesOf : Session -> List ElabUnit
-sesIfacesOf s = s.sesIfaces
-
--- | 内部：`sesAux` 的投影。
-sesAuxOf : Session -> Maybe AuxCache
-sesAuxOf s = s.sesAux
-
--- | 内部：`sesEvalAux` 的投影。
-sesEvalAuxOf : Session -> Maybe AuxCache
-sesEvalAuxOf s = s.sesEvalAux
-
--- | 内部：用 base 目录自己的包上下文（`contextForDir`）读依赖接口——包身份、包环境、
--- 依赖图都从它的 manifest 推出，与 `vuna elab <base>` 写侧完全同口径。
-readBaseIfaces : String ->{fs, clock, env, EffProcess.process} (Maybe (List ElabUnit))
-readBaseIfaces baseDir =
+-- | 逐个源按 import 闭包补接口；表里已有项（含本次运行早先探测的）直接复用。
+probeSources : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String ->{fs, env, EffProcess.process} (List (String, Maybe ElabUnit))
+probeSources _ _ table [] = table
+probeSources ctx mods table (source :: rest) =
   let
-    ctxR = contextForDir baseDir
-  in case ctxR of
-      ErrC _ => Nothing
-      OkC ctx => ifacesForContextEff ctx
+    text = readFile source
+    ensured = ensureIfacesForSource ctx mods table source text
+  in probeSources ctx mods (firstOf ensured) rest
 
--- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
--- 给 `Nothing`）。读失败时用本进程编译器 check 一次 base：内建 `Prelude` 不同的编译器代际
--- 各有自己的状态命名空间（见 `Compiler.Driver.StoreNs`），另一代写下的接口不可直接复用。
-ensureSession : {s : Region} -> STRef s Session -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List ElabUnit))
-ensureSession sess baseDir =
+-- | 表里是否有本闭包模块的负结果（接口缺失 / 不匹配）。
+missingNeeded : List ClosureMod -> List (String, Maybe ElabUnit) -> Bool
+missingNeeded [] _ = False
+missingNeeded (m :: rest) table =
+  if neededMissing m.cmName table then True else missingNeeded rest table
+
+neededMissing : String -> List (String, Maybe ElabUnit) -> Bool
+neededMissing _ [] = False
+neededMissing name ((n, found) :: rest) =
+  if name == n then
+    case found of
+      Nothing => True
+      Just _ => False
+  else
+    neededMissing name rest
+
+-- | 缺失接口的本包模块名（只需预热夹具真正 import 到、且在闭包里的模块）。
+missingOwnModules : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String
+missingOwnModules ctx mods table =
   let
-    s = read sess
-  in if sesDirOf s == baseDir && listLength (sesIfacesOf s) > 0 then
-      Just $ sesIfacesOf s
-    else
+    own = contextPackageName ctx
+  in collectMissingOwn own mods table []
+
+collectMissingOwn : String -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String -> List String
+collectMissingOwn _ [] _ acc = acc
+collectMissingOwn own (m :: rest) table acc =
+  if m.cmPkg == own && neededMissing m.cmName table then
+    collectMissingOwn own rest table (m.cmName :: acc)
+  else
+    collectMissingOwn own rest table acc
+
+-- | 只保留已命中的接口；负结果留给每个 case 重新探测（全量回退可能刚写回接口）。
+positiveTable : List (String, Maybe ElabUnit) -> List (String, Maybe ElabUnit)
+positiveTable [] = []
+positiveTable ((n, Just u) :: rest) = (n, Just u) :: positiveTable rest
+positiveTable (_ :: rest) = positiveTable rest
+
+-- | 缺失接口时用同一测试上下文预热：
+--   - 有本包缺失模块：只检查这些模块集合（测试上下文允许按检查目标部分写回）；
+--   - 只有依赖缺失（如测试依赖）：退回本包 lib 面一次（与 `check --tests` 同口径）。
+-- 预热失败不在这里报错，后续退回全量检查会把真实诊断留给夹具。
+warmMissing : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) ->{fs, clock, env, EffProcess.process} Unit
+warmMissing ctx mods table =
+  let
+    ownMissing = missingOwnModules ctx mods table
+  in if not (nullList ownMissing) then
       let
-        ifacesR = readBaseIfaces baseDir
-      in case ifacesR of
-          Just ifaces => commitSession sess s baseDir ifaces
-          Nothing =>
-            let
-              warmed = warmBaseIfaces baseDir
-            in if not warmed then
-                Nothing
-              else
-                let
-                  retry = readBaseIfaces baseDir
-                in case retry of
-                    Nothing => Nothing
-                    Just ifaces => commitSession sess s baseDir ifaces
+        _ = checkModulesInCtx ctx (List.reverse ownMissing)
+      in MkUnit
+    else if missingNeeded mods table then
+      case contextPackageOf ctx of
+        Nothing => MkUnit
+        Just pkg =>
+          let
+            _ = checkPackageLibInCtx ctx pkg
+          in MkUnit
+    else
+      MkUnit
 
--- | 内部：把读到的依赖接口写回会话。
-commitSession : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit ->{st s} (Maybe (List ElabUnit))
-commitSession sess s baseDir ifaces =
-  if listLength ifaces == 0 then
+-- | 为一批 elab 夹具构建共享会话；空源表给 `Nothing`（没有需要共享的检查）。
+export prepareSession : Package -> List String ->{fs, clock, env, EffProcess.process} (Maybe Session)
+prepareSession pkg sources =
+  if nullList sources then
     Nothing
   else
-    let
-      _ = write sess $ Session (sesRootOf s) baseDir ifaces (sesAuxOf s) $ sesEvalAuxOf s
-    in (Just ifaces)
-
--- | 内部：用本进程编译器 check 一次 base，把接口写进当前代际的命名空间。
-warmBaseIfaces : String ->{fs, clock, env, EffProcess.process} Bool
-warmBaseIfaces baseDir =
-  let
-    pkgR = loadPackage baseDir
-  in case pkgR of
-      ErrC _ => False
-      OkC pkg =>
+    case packageTestContext pkg of
+      ErrC _ => Nothing
+      OkC ctx =>
         let
-          checked = checkPackage False True checkScopesLibApp pkg
-        in (
-              case checked of
-                ErrC _ => False
-                OkC _ => True
-            )
+          mods = ifaceModsEff ctx
+          probed = probeSources ctx mods [] sources
+          _ = if missingNeeded mods probed then warmMissing ctx mods probed else MkUnit
+          table =
+            if missingNeeded mods probed then probeSources ctx mods [] sources else probed
+        in Just (Session ctx mods (positiveTable table))
 
--- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
-export sessionCheckSample : {s : Region} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe CheckSample)
-sessionCheckSample sess baseDir source =
-  let
-    ses = ensureSession sess baseDir
-  in case ses of
-      Nothing => Nothing
-      Just ifaces =>
-        let
-          ctxR = contextForFile source
-        in case ctxR of
-            ErrC e => Just $ CheckSample (Just e) []
-            OkC ctx =>
-              let
-                text = readFile source
-                s = read sess
-                -- 与全量单文件路径（`InProc.checkFile` → `dtCheck` / `dtCheckModuleFile`）
-                -- 同一分派：按 loader 路径身份区分入口与具名库模块。
-                mode = dtFileCheckModeOfPath ctx source
-              in case mode of
-                  ErrC e => Just $ CheckSample (Just e) []
-                  OkC FcmModule =>
-                    let
-                      result = dtCheckSourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s) False
-                    in applyCheckResult sess s baseDir ifaces result
-                  OkC FcmEntry =>
-                    let
-                      result = dtCheckEntrySourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s)
-                    in applyCheckResult sess s baseDir ifaces result
-
--- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
--- （`Nothing`）。
-applyCheckResult : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{st s} (Maybe CheckSample)
-applyCheckResult sess s baseDir ifaces result =
+-- | 把增量 check 结果包装成样本；`applied = False` 视为会话不可用（`Nothing`）。
+applyCheckResult : Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Maybe CheckSample
+applyCheckResult result =
   case result of
-    ErrC e => Just $ CheckSample (Just e) []
-    OkC (applied, diags, _checked, aux) =>
+    ErrC e => Just (CheckSample (Just e) [])
+    OkC (applied, diags, _, _) =>
       if not applied then
         Nothing
       else
-        let
-          _ = write sess $ Session (sesRootOf s) baseDir ifaces aux $ sesEvalAuxOf s
-        in Just $ CheckSample Nothing diags
+        Just (CheckSample Nothing diags)
 
--- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
-export sessionEvalSample : {s : Region} -> STRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe EvalSample)
-sessionEvalSample sess baseDir source =
+-- | check 样本：会话快照不适用返回 `Nothing`（调用方改走全量 `checkFile`）。
+export sessionCheckSample : Session -> String ->{fs, env, EffProcess.process} (Maybe CheckSample)
+sessionCheckSample ses source =
   let
-    ses = ensureSession sess baseDir
-  in case ses of
-      Nothing => Nothing
-      Just ifaces =>
-        let
-          ctxR = contextForFile source
-        in case ctxR of
-            ErrC e => Just $ EvalSample (Just e) ""
-            OkC ctx =>
-              let
-                text = readFile source
-                s = read sess
-                result = dtEvalSourceIncremental ctx source text ifaces (sesEvalAuxOf s)
-              in applyEvalResult sess s baseDir ifaces result
-
--- | 内部：把增量求值结果写回会话并包装成样本；`applied = False` 视为会话不可用
--- （`Nothing`）。
-applyEvalResult : {s : Region} -> STRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{st s} (Maybe EvalSample)
-applyEvalResult sess s baseDir ifaces result =
-  case result of
-    ErrC e => Just $ EvalSample (Just e) ""
-    OkC (applied, out, aux) =>
-      if not applied then
-        Nothing
-      else
-        let
-          _ = write sess (Session (sesRootOf s) baseDir ifaces (sesAuxOf s) aux)
-        in (Just (EvalSample Nothing out))
-
--- | 内部：列表长度。
-listLength : List a -> Int
-listLength [] = 0
-listLength (_ :: rest) = 1 + listLength rest
+    ctx = ses.sesContext
+    absSource = absolutePath source
+  in if not (startsWith "${contextDir ctx}/tests/" absSource) then
+      Nothing
+    else
+      let
+        text = readFile absSource
+        ensured = ensureIfacesForSource ctx ses.sesMods ses.sesTable absSource text
+        split = secondOf ensured
+        depIfaces = firstOf split
+        cleanIfaces = secondOf split
+        mode = dtFileCheckModeOfPath ctx absSource
+      in case mode of
+          ErrC e => Just $ CheckSample (Just e) []
+          OkC FcmModule =>
+            let
+              result = dtCheckSourceIncremental PmStrict ctx absSource text depIfaces cleanIfaces Nothing False
+            in applyCheckResult result
+          OkC FcmEntry =>
+            let
+              result = dtCheckEntrySourceIncremental PmStrict ctx absSource text depIfaces cleanIfaces Nothing
+            in applyCheckResult result

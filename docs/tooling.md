@@ -81,7 +81,9 @@ family manifest 位于 `tests/cases/<family>/case.toml`，只声明 `[case].name
 按成员目录名展开。`elab` executor 在进程内检查源码，正例省略 `expected`，负例用
 `expected` 模板指向文本片段清单（一行一个必须出现在诊断输出中的片段）；`fmt` executor 在
 进程内格式化源码，断言幂等与 100 字节行宽，并在提供 `expected` 时逐字比对规范输出。旧阶段
-旗标、元信息与 sidecar `exec` 观测已删除。
+旗标、元信息与 sidecar `exec` 观测已删除。同一包的 `elab` family 成员共享一次闭包扫描与
+接口探测（只预热夹具 import 闭包里缺失的模块接口），每个成员只做增量检查；快照不适用时在
+同一进程内退回全量检查。
 
 ## 性能
 
