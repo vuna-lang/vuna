@@ -4197,7 +4197,7 @@ allocAnyFn =
       in p1))
 
 -- | 对象分配：`rdi` = payload 字节数 -> `rax` = 对象地址（块头之后）。
---   预算按 `live + 已分配 + 本次` 检查（超限先强制整堆回收，仍超才 trap）；阈值/压力开关触发 GC；
+--   预算按 `live + 已分配 + 本次` 检查（超限先常规回收，仍超预算再强制整堆回收，仍超才 trap）；阈值/压力开关触发 GC；
 --   按尺寸类复用全局空闲链，都不行才在本段 bump，本段不够就开新段。
 --   **调用方必须假设自己的寄存器会在回收后失效**：`gc_collect` 只保 `alloc` 自己的
 --   调用者寄存器（`rdi` 只用于在 GC 后重读请求尺寸），跨调用存活的活值要落在栈槽里。
@@ -4218,6 +4218,7 @@ allocFn =
           afterGcL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_after_gc")
           goL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_go")
           memlimitL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_memlimit")
+          memlimitTrapL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_memlimit_trap")
           hugeL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_huge")
           bumpL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_bump")
           bumpOkL = Builder.bindLabel scope0 (Sym.runtimeTemplateLabel ".Lrt_alloc_bump_ok")
@@ -4268,16 +4269,14 @@ allocFn =
           p24 = Builder.jccScoped scope0 p23 CondZ budgetOkL Builder.isOk
           p25 = Builder.cmpRegs p24 R9 R10 Builder.isOk
           p26 = Builder.jccScoped scope0 p25 CondBe budgetOkL Builder.isOk
-          p27 = Builder.movImm p26 R11 1
-          p28 = Builder.storeRipReg p27 (nativeExactDataSym nativeGcForceMajorLabel) R11 Builder.isOk
-          p29 = Builder.callSignedRaw p28 Builder.RtGcCollect Builder.isOk
-          p30 = Builder.jumpScoped scope0 p29 afterGcL
-          p31 = Builder.joinRawLabelScoped scope0 p30 budgetOkL
+          p27 = Builder.callSignedRaw p26 Builder.RtGcCollect Builder.isOk
+          p28 = Builder.jumpScoped scope0 p27 afterGcL
+          p29 = Builder.joinRawLabelScoped scope0 p28 budgetOkL
+          p30 = Builder.assumeReg p29 Rcx Builder.KInt
+          p31 = Builder.assumeReg p30 R8 Builder.KInt
           p32 = Builder.assumeReg p31 Rcx Builder.KInt
           p33 = Builder.assumeReg p32 R8 Builder.KInt
-          p34 = Builder.assumeReg p33 Rcx Builder.KInt
-          p35 = Builder.assumeReg p34 R8 Builder.KInt
-          p36 = Builder.loadRipInt p35 R9 (nativeExactDataSym gcStressLabel)
+          p36 = Builder.loadRipInt p33 R9 (nativeExactDataSym gcStressLabel)
           p37 = Builder.testRegs p36 R9 R9 Builder.isOk
           p38 = Builder.jccScoped scope0 p37 CondZ thresholdL Builder.isOk
           p39 = Builder.loadRipInt p38 R10 (nativeExactDataSym gcStressCountLabel)
@@ -4599,7 +4598,15 @@ allocFn =
           p345 = Builder.assumeReg p344 R9 Builder.KInt
           p346 = Builder.assumeReg p345 R10 Builder.KInt
           p347 = Builder.assumeReg p346 Rcx Builder.KInt
-          p348 = Builder.assumeReg p347 R9 Builder.KInt
+          p347a = Builder.loadRipInt p347 R11 (nativeExactDataSym gcMinorLabel)
+          p347b = Builder.testRegs p347a R11 R11 Builder.isOk
+          p347c = Builder.jccScoped scope0 p347b CondZ memlimitTrapL Builder.isOk
+          p347d = Builder.movImm p347c R11 1
+          p347e = Builder.storeRipReg p347d (nativeExactDataSym nativeGcForceMajorLabel) R11 Builder.isOk
+          p347f = Builder.callSignedRaw p347e Builder.RtGcCollect Builder.isOk
+          p347g = Builder.jumpScoped scope0 p347f afterGcL
+          p348a = Builder.joinRawLabelScoped scope0 p347g memlimitTrapL
+          p348 = Builder.assumeReg p348a R9 Builder.KInt
           p349 = Builder.assumeReg p348 R10 Builder.KInt
           p350 = Builder.assumeReg p349 Rcx Builder.KInt
           p351 = Builder.movReg p350 Rdx R9 Builder.isOk
