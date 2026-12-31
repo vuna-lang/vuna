@@ -127,8 +127,10 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   目标是 stage2。再由 `scripts/ci/check-bench-perf.sh` 对比确定性指标（GC / region / owned /
   drops / artifact / 静态与动态指令数 / 编译器计数，方向表见脚本）按 warn >10% / fail >20%
   判定并渲染只含超过阈值变化、零 GC 状态变化与门禁错误的 Markdown 摘要到 PR 评论 / job summary。
-  分配 / 零 GC / region / owned 没有独立断言脚本，都是这套普通指标对比的一部分。不做跨
-  runner 计时对比；墙钟 / CPU / RSS / `gc_time_us` 只作参考留在数据与日志中。基线或目标
+  分配 / 零 GC / region / owned 没有独立断言脚本，都是这套普通指标对比的一部分；编译器自身
+  `--alloc-report` 另由非必需的 `verify / stage1-alloc-report` 做 `main` stage1 → PR stage1
+  对比（Release 报告做上一版 stage2 → 本版 stage2 对比，历史发布物不可用时只报告本版）。
+  不做跨 runner 计时对比；墙钟 / CPU / RSS / `gc_time_us` 只作参考留在数据与日志中。基线或目标
   编译器无法编译当前 bench 用例，或 `run_ok=false`，都直接失败，不静默跳过；动态指令数在
   双方都有 `perf` 读数时参与硬判定，缺失时由静态指令数兜底。
 - 读数**不进仓库**：发布创建后 `release.yml` 的 `baseline` job 在同一 workflow 内跑
@@ -138,7 +140,8 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   编译器 sha256 与资产摘要的 `readings-<version>-manifest.json`；同时在 Release 说明与
   job step summary 中渲染「性能基线」+「编译器自身分配审计（stage2）」Markdown 摘要（性能
   基线只列 >10% 的回退 / 改善（稳态分配另有 4096 B 绝对下限）、零 GC 状态切换与计数，
-  不渲染完整数据表；完整逐用例数据只在资产 JSON 与日志）。
+  分配审计按上一版 stage2 → 本版 stage2 对比、历史发布物不可用时只报告本版，不渲染完整数据表；
+  完整逐用例数据只在资产 JSON 与日志）。
   旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的 `gc` 派生并上传独立的
   zero-gc 资产。
   回归对比的参照是「按发布时间最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
