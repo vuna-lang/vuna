@@ -105,6 +105,14 @@ goodUpdateLambda =
     testLangNames
     (tApp (tApp (tGlobal updateName) (tVar "b")) (tLam "p" (tVar "p")))
 
+badCapturedAction : String
+badCapturedAction =
+  contractCallCode
+    testLangNames
+    (tApp
+      (tApp (tGlobal withBorrowName) (tVar "m"))
+      (tLam "b" (tApp (tLam "u" (tApp (tGlobal readName) (TVar "b" 1 testSp))) (tVar "x"))))
+
 allSpecs : (BorrowContractSpec -> Bool) -> List BorrowContractSpec -> Bool
 allSpecs _ [] = True
 allSpecs pred (spec :: rest) = pred spec && allSpecs pred rest
@@ -201,6 +209,7 @@ contractChecks =
     && goodUpdateLambda == ""
     && goodFieldScope == ""
     && badFieldSelector == "TC_BorrowCallbackShape"
+    && badCapturedAction == "TC_BorrowCaptureEscape"
     && ownerUseCode == "TC_BorrowOwnerUsed"
     && metadataOk
 
