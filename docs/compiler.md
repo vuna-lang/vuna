@@ -290,11 +290,14 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   下标仍由签名派生的 `IrDefRegionSig` / 摘要记录（`IrRegionParam i`），但不再作为分配目标
   表示（运行时 region 索引擦除，当前不承接按参数 region 的分配）。函数级 region / 分配摘要是一个结构化签名：
   region 参数个数、结果分配目的地与结果 home region、参数值共享（`paramSharing`）与参数 region
-  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region、分配类别（含 promote-copy）
+  关系分开记录、签名可推出的 outlives 方向、闭包捕获携带的 region（含借用作用域
+  `IrRegionBorrow`）、借用作用域约束（不得逃逸 + 契约种类）、分配类别（含 promote-copy）
   以及参数 / 结果的规范值布局摘要（`iafsValueLayout`，由 `Ir.Layout` 派生）；其中 region
   参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
-  `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），捕获 region 由
-  闭包捕获的运行时形参经该签名派生。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口
+  `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），定义体内的
+  借用作用域事实（作用域序号、契约种类、借用视图 binder）由 Lowering 的借用契约 lowering
+  写入同一签名的 `drsBorrowScopes`，捕获 region 由闭包捕获的运行时形参或借用视图经该签名
+  派生，跨包摘要只保留纯约束、不携带 binder 编号。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口
   codec 与 native 分配摘要版本（版本段同步换代）；跨包
   已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，不静默退回
   GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /

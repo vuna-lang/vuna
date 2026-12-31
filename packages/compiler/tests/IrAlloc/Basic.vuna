@@ -898,7 +898,7 @@ case_alloc_summary_codec () =
 export case_alloc_summary_caller_active_codec : () ->{TEnv.testenv} Unit
 case_alloc_summary_caller_active_codec () =
   let
-    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] IrAllocRegionCallerActive Nothing [] [] [] [] ""]
+    summary = IrAllocModuleSummary allocSummaryVersion [IrAllocFunctionSummary "f" 0 0 IrAllocResultConstructed [] IrAllocRegionCallerActive Nothing [] [] [] [] [] ""]
     decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
     ok =
       case decoded of
@@ -971,7 +971,7 @@ case_cross_package_summary_mismatch () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 2 0 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor] ""
+    badSummary = IrAllocFunctionSummary "mkPair" 2 0 IrAllocResultConstructed [0, 1] IrAllocRegionCallerActive Nothing [] [] [] [] [IrAllocClassConstructor] ""
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -994,8 +994,8 @@ case_cross_package_layout_summary_mismatch () =
     defs = [mkPairDef, mkDef callerBody]
     good = Alloc.allocModuleSummary decls [mkPairDef]
     badFunc = case iamsFunctions good of
-      f :: _ => IrAllocFunctionSummary f.iafsName f.iafsRuntimeArity f.iafsRegionArity f.iafsResult f.iafsParamSharing f.iafsRegionConstraint f.iafsResultRegion f.iafsParamRegions f.iafsOutlives f.iafsCaptureRegions f.iafsAllocClasses (f.iafsValueLayout ++ "|changed")
-      _ => IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionCallerActive Nothing [] [] [] [IrAllocClassConstructor] ""
+      f :: _ => IrAllocFunctionSummary f.iafsName f.iafsRuntimeArity f.iafsRegionArity f.iafsResult f.iafsParamSharing f.iafsRegionConstraint f.iafsResultRegion f.iafsParamRegions f.iafsOutlives f.iafsCaptureRegions f.iafsBorrowConstraints f.iafsAllocClasses (f.iafsValueLayout ++ "|changed")
+      _ => IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionCallerActive Nothing [] [] [] [] [IrAllocClassConstructor] ""
     summaryTbl = NameIndex.insert "mkPair" badFunc NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -1016,7 +1016,7 @@ mkRegionDef regArity expr =
     arity = 0,
     deps = [],
     ty = Nothing,
-    body = IrDefBody [] (Just IrTyInt) expr "Main" (IrDefRegionSig regArity Nothing [] []),
+    body = IrDefBody [] (Just IrTyInt) expr "Main" (IrDefRegionSig regArity Nothing [] [] []),
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -1053,7 +1053,7 @@ case_cross_package_summary_constraint_mismatch () =
     callerBody = IrRtApp (RtM RtIrStScope) [IrInt 1, IrLet [pBinder] mkCall consumePairBinder]
     defs : List IrDef
     defs = [mkPairDef, mkDef callerBody]
-    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionNone Nothing [] [] [] [IrAllocClassConstructor] ""
+    badSummary = IrAllocFunctionSummary "mkPair" 1 0 IrAllocResultConstructed [0] IrAllocRegionNone Nothing [] [] [] [] [IrAllocClassConstructor] ""
     summaryTbl = NameIndex.insert "mkPair" badSummary NameIndex.empty
     planned = Alloc.planAllocationsWithSummaries decls summaryTbl requiredMkPair defs
     helper = findDefByName "mkPair" planned
@@ -1084,7 +1084,7 @@ regionCaptureDef =
         Nothing
         (IrLam [pBinder] (mkIrLamSpec Nothing) (IrVar xHelper))
         "Main"
-        (IrDefRegionSig 1 Nothing [(0, IrRegionParam 0)] []),
+        (IrDefRegionSig 1 Nothing [(0, IrRegionParam 0)] [] []),
     recOk = True,
     initGuard = False,
     span = Nothing
@@ -1111,6 +1111,64 @@ case_region_summary_from_def_sig () =
         _ => False
   in
     checkCase "summary-region-sig" ok "allocation summary carries def region sig and closure capture regions"
+
+borrowViewBinder : IrBinder
+borrowViewBinder = IrBinder 42 (IrBUser "__borrowView") False (Just (IrTyBorrowView IrTyInt))
+
+borrowScopes : List IrBorrowScopeFact
+borrowScopes = [IrBorrowScopeFact 0 IrBorrowScopeInout 42]
+
+borrowCaptureDef : IrDef
+borrowCaptureDef =
+  IrDef@{
+    name = "bc",
+    arity = 1,
+    deps = [],
+    ty = Nothing,
+    body =
+      IrDefBody
+        [xHelper]
+        Nothing
+        (IrLam [pBinder] (mkIrLamSpec Nothing) (IrVar borrowViewBinder))
+        "Main"
+        (IrDefRegionSig 1 Nothing [(0, IrRegionParam 0)] [] borrowScopes),
+    recOk = True,
+    initGuard = False,
+    span = Nothing
+  }
+
+hasBorrowConstraint : IrBorrowConstraint -> List IrBorrowConstraint -> Bool
+hasBorrowConstraint _ [] = False
+hasBorrowConstraint target (c :: rest) =
+  if irBorrowConstraintKey target == irBorrowConstraintKey c then True else hasBorrowConstraint target rest
+
+-- | @name borrow-scope-summary-and-codec
+export case_borrow_scope_summary_and_codec : () ->{TEnv.testenv} Unit
+case_borrow_scope_summary_and_codec () =
+  let
+    summary = Alloc.allocModuleSummary decls [borrowCaptureDef]
+    summary2 = Alloc.allocModuleSummary decls [regionCaptureDef]
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    encodedDiffers = IrCodec.encodeAllocModuleSummary summary /= IrCodec.encodeAllocModuleSummary summary2
+    ok =
+      case iamsFunctions summary of
+        [f] =>
+          (case f.iafsCaptureRegions of
+             [IrRegionBorrow 0] => True
+             _ => False)
+            && hasBorrowConstraint (IrBorrowConstraintNoEscape (IrRegionBorrow 0)) f.iafsBorrowConstraints
+            && hasBorrowConstraint (IrBorrowConstraintKind (IrRegionBorrow 0) IrBorrowScopeInout) f.iafsBorrowConstraints
+            && encodedDiffers
+        _ => False
+    roundtrip =
+      case decoded of
+        Nothing => False
+        Just d => IrCodec.encodeAllocModuleSummary d == IrCodec.encodeAllocModuleSummary summary
+  in
+    let
+      _ = checkCase "summary" ok "borrow scope capture and constraints enter allocation summary and encoded hash surface"
+      _ = checkCase "roundtrip" roundtrip "borrow region refs and constraints roundtrip through summary codec"
+    in MkUnit
 
 -- ---------------------------------------------------------------
 -- 数组运行时构造分配显式放置

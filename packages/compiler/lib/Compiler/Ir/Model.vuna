@@ -284,15 +284,65 @@ irAllocPlaceIsRegion _ = False
 -- 缓存 key 都必须覆盖它。字段取跨包目的地判断与保守回退所需的最小集合。
 
 export allocSummaryVersion : Int
-allocSummaryVersion = 9
+allocSummaryVersion = 10
 
--- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region。
--- 用于签名派生的 region 图与摘要元数据；分配事实只消费下方的显式 region 目标。
+-- | 结构化 region 引用：词法局部作用域 / 函数 region 索引参数 / 调用方 active region /
+--   借用作用域（`withBorrow` 等回调引入的新鲜 `s : Region`，按定义内序号索引）。
+--   用于签名派生的 region 图与摘要元数据；分配事实只消费下方的显式 region 目标。
 export data IrRegionRef(..) : Type where
   IrRegionLocal : Int -> IrRegionRef
   IrRegionParam : Int -> IrRegionRef
   IrRegionCaller : IrRegionRef
+  IrRegionBorrow : Int -> IrRegionRef
 deriving (Eq)
+
+-- | 借用作用域种类：由 Lowering 的契约 lowering 产生，运行期擦除。
+export data IrBorrowScopeKind(..) : Type where
+  IrBorrowScopeRead : IrBorrowScopeKind
+  IrBorrowScopeInout : IrBorrowScopeKind
+  IrBorrowScopeFieldRead : IrBorrowScopeKind
+  IrBorrowScopeFieldInout : IrBorrowScopeKind
+  IrBorrowScopeContainerRead : IrBorrowScopeKind
+  IrBorrowScopeContainerInout : IrBorrowScopeKind
+deriving (Eq)
+
+-- | 定义体内一个借用作用域的单一来源事实：作用域序号、契约种类与借用视图 binder。
+--   `ibsfViewBinder` 只用于从 IR 提取闭包捕获；进入跨包摘要前映射为纯约束。
+export record IrBorrowScopeFact(..) where
+  ibsfScope : Int
+  ibsfKind : IrBorrowScopeKind
+  ibsfViewBinder : Int
+
+-- | 跨函数 / 跨包摘要中的借用约束：借用作用域不得逃逸，且保留其契约种类。
+export data IrBorrowConstraint(..) : Type where
+  IrBorrowConstraintNoEscape : IrRegionRef -> IrBorrowConstraint
+  IrBorrowConstraintKind : IrRegionRef -> IrBorrowScopeKind -> IrBorrowConstraint
+deriving (Eq)
+
+export irBorrowScopeKindKey : IrBorrowScopeKind -> String
+irBorrowScopeKindKey IrBorrowScopeRead = "read"
+irBorrowScopeKindKey IrBorrowScopeInout = "inout"
+irBorrowScopeKindKey IrBorrowScopeFieldRead = "field-read"
+irBorrowScopeKindKey IrBorrowScopeFieldInout = "field-inout"
+irBorrowScopeKindKey IrBorrowScopeContainerRead = "container-read"
+irBorrowScopeKindKey IrBorrowScopeContainerInout = "container-inout"
+
+export irBorrowScopeKindCode : IrBorrowScopeKind -> Int
+irBorrowScopeKindCode IrBorrowScopeRead = 0
+irBorrowScopeKindCode IrBorrowScopeInout = 1
+irBorrowScopeKindCode IrBorrowScopeFieldRead = 2
+irBorrowScopeKindCode IrBorrowScopeFieldInout = 3
+irBorrowScopeKindCode IrBorrowScopeContainerRead = 4
+irBorrowScopeKindCode IrBorrowScopeContainerInout = 5
+
+export irBorrowScopeKindOfCode : Int -> Maybe IrBorrowScopeKind
+irBorrowScopeKindOfCode 0 = Just IrBorrowScopeRead
+irBorrowScopeKindOfCode 1 = Just IrBorrowScopeInout
+irBorrowScopeKindOfCode 2 = Just IrBorrowScopeFieldRead
+irBorrowScopeKindOfCode 3 = Just IrBorrowScopeFieldInout
+irBorrowScopeKindOfCode 4 = Just IrBorrowScopeContainerRead
+irBorrowScopeKindOfCode 5 = Just IrBorrowScopeContainerInout
+irBorrowScopeKindOfCode _ = Nothing
 
 -- | 分配事实的 region 目标：当前词法作用域或调用方活跃 region。
 -- 函数 region 参数索引在运行时擦除，当前不承接按参数 region 的分配。
@@ -312,15 +362,76 @@ export record IrDefRegionSig(..) where
   drsParamRegions : List (Int, IrRegionRef)
   -- | 签名可推出的 outlives 方向 `(r, r')`：`r` outlives `r'`（按规范序去重）。
   drsOutlives : List (IrRegionRef, IrRegionRef)
+  -- | 定义体内由 Lowering 产生的借用作用域事实（按作用域序号规范排序）。
+  drsBorrowScopes : List IrBorrowScopeFact
 
 export emptyDefRegionSig : IrDefRegionSig
-emptyDefRegionSig = IrDefRegionSig 0 Nothing [] []
+emptyDefRegionSig = IrDefRegionSig 0 Nothing [] [] []
 
 -- | region 引用的规范键（排序 / 去重 / 跨层摘要比对的唯一序）。
 export irRegionRefKey : IrRegionRef -> String
 irRegionRefKey (IrRegionLocal sid) = "L" ++ strFromInt sid
 irRegionRefKey (IrRegionParam i) = "P" ++ strFromInt i
 irRegionRefKey IrRegionCaller = "C"
+irRegionRefKey (IrRegionBorrow sid) = "B" ++ strFromInt sid
+
+export irBorrowScopeFactKey : IrBorrowScopeFact -> String
+irBorrowScopeFactKey f =
+  strFromInt f.ibsfScope ++ ":" ++ irBorrowScopeKindKey f.ibsfKind ++ ":" ++ strFromInt f.ibsfViewBinder
+
+export sortDedupBorrowScopes : List IrBorrowScopeFact -> List IrBorrowScopeFact
+sortDedupBorrowScopes xs = foldBorrowScopes xs []
+
+foldBorrowScopes : List IrBorrowScopeFact -> List IrBorrowScopeFact -> List IrBorrowScopeFact
+foldBorrowScopes [] acc = acc
+foldBorrowScopes (x :: rest) acc = foldBorrowScopes rest (insertBorrowScope x acc)
+
+insertBorrowScope : IrBorrowScopeFact -> List IrBorrowScopeFact -> List IrBorrowScopeFact
+insertBorrowScope f [] = [f]
+insertBorrowScope f (x :: rest) =
+  if irBorrowScopeFactKey f == irBorrowScopeFactKey x then
+    x :: rest
+  else if irBorrowScopeFactKey f <= irBorrowScopeFactKey x then
+    f :: x :: rest
+  else
+    x :: insertBorrowScope f rest
+
+export irBorrowConstraintKey : IrBorrowConstraint -> String
+irBorrowConstraintKey (IrBorrowConstraintNoEscape region) = "no-escape:" ++ irRegionRefKey region
+irBorrowConstraintKey (IrBorrowConstraintKind region kind) = "kind:" ++ irRegionRefKey region ++ ":" ++ irBorrowScopeKindKey kind
+
+export sortDedupBorrowConstraints : List IrBorrowConstraint -> List IrBorrowConstraint
+sortDedupBorrowConstraints xs = foldBorrowConstraints xs []
+
+foldBorrowConstraints : List IrBorrowConstraint -> List IrBorrowConstraint -> List IrBorrowConstraint
+foldBorrowConstraints [] acc = acc
+foldBorrowConstraints (x :: rest) acc = foldBorrowConstraints rest (insertBorrowConstraint x acc)
+
+insertBorrowConstraint : IrBorrowConstraint -> List IrBorrowConstraint -> List IrBorrowConstraint
+insertBorrowConstraint c [] = [c]
+insertBorrowConstraint c (x :: rest) =
+  if irBorrowConstraintKey c == irBorrowConstraintKey x then
+    x :: rest
+  else if irBorrowConstraintKey c <= irBorrowConstraintKey x then
+    c :: x :: rest
+  else
+    x :: insertBorrowConstraint c rest
+
+export borrowConstraintsOfScopes : List IrBorrowScopeFact -> List IrBorrowConstraint
+borrowConstraintsOfScopes scopes = sortDedupBorrowConstraints (concatBorrowConstraints scopes)
+
+concatBorrowConstraints : List IrBorrowScopeFact -> List IrBorrowConstraint
+concatBorrowConstraints [] = []
+concatBorrowConstraints (f :: rest) =
+  let region = IrRegionBorrow f.ibsfScope
+  in (::) (IrBorrowConstraintNoEscape region)
+       ((::) (IrBorrowConstraintKind region f.ibsfKind) (concatBorrowConstraints rest))
+
+export borrowViewBindersOfScopes : List IrBorrowScopeFact -> List (Int, IrRegionRef)
+borrowViewBindersOfScopes [] = []
+borrowViewBindersOfScopes (f :: rest) =
+  if f.ibsfViewBinder <= 0 then borrowViewBindersOfScopes rest
+  else (f.ibsfViewBinder, IrRegionBorrow f.ibsfScope) :: borrowViewBindersOfScopes rest
 
 export sortDedupRegionRefs : List IrRegionRef -> List IrRegionRef
 sortDedupRegionRefs xs = foldRegionRefs xs []
@@ -412,8 +523,10 @@ export record IrAllocFunctionSummary(..) where
   iafsParamRegions : List (Int, IrRegionRef)
   -- | 签名可推出的 outlives 方向 `(r, r')`：`r` outlives `r'`。
   iafsOutlives : List (IrRegionRef, IrRegionRef)
-  -- | 函数体内闭包捕获携带的 region（按规范序去重）。
+  -- | 函数体内闭包捕获携带的 region（按规范序去重；含借用作用域 `IrRegionBorrow`）。
   iafsCaptureRegions : List IrRegionRef
+  -- | 函数体内借用作用域约束（不得逃逸 + 契约种类；按规范序去重）。
+  iafsBorrowConstraints : List IrBorrowConstraint
   -- | 函数体内出现的分配类别（按声明序去重；覆盖构造子、闭包环境与运行时字符串 / 数组）。
   iafsAllocClasses : List IrAllocClass
   -- | 参数与返回值的规范布局 / 表示摘要（`Ir.Layout` 派生；独立编译判定 ABI 与缓存失效）。

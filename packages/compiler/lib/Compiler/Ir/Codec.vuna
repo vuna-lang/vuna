@@ -105,7 +105,16 @@ data IrRegionRefTag : Type where
   IrRegionRefTagLocal : IrRegionRefTag
   IrRegionRefTagParam : IrRegionRefTag
   IrRegionRefTagCaller : IrRegionRefTag
+  IrRegionRefTagBorrow : IrRegionRefTag
 deriving (Eq, Enumerate)
+
+data IrBorrowConstraintTag : Type where
+  IrBorrowConstraintTagNoEscape : IrBorrowConstraintTag
+  IrBorrowConstraintTagKind : IrBorrowConstraintTag
+deriving (Eq, Enumerate)
+
+irBorrowConstraintTags : List IrBorrowConstraintTag
+irBorrowConstraintTags = allValues
 
 irRegionRefTags : List IrRegionRefTag
 irRegionRefTags = allValues
@@ -566,6 +575,7 @@ encRegionRef fuel ref acc =
       IrRegionLocal sid => B.encTagAt irRegionRefTags IrRegionRefTagLocal (B.encInt sid acc)
       IrRegionParam i => B.encTagAt irRegionRefTags IrRegionRefTagParam (B.encInt i acc)
       IrRegionCaller => B.encTagAt irRegionRefTags IrRegionRefTagCaller acc
+      IrRegionBorrow sid => B.encTagAt irRegionRefTags IrRegionRefTagBorrow (B.encInt sid acc)
 
 decRegionRef : Int -> B.Cur -> Maybe (IrRegionRef, B.Cur)
 decRegionRef fuel c =
@@ -579,7 +589,56 @@ decRegionRef fuel c =
           case rtag of
             IrRegionRefTagLocal => B.thenPair (B.decInt (fuel - 1) c1) (\sid, c2 => Just (IrRegionLocal sid, c2))
             IrRegionRefTagParam => B.thenPair (B.decInt (fuel - 1) c1) (\i, c2 => Just (IrRegionParam i, c2))
-            IrRegionRefTagCaller => Just (IrRegionCaller, c1))
+            IrRegionRefTagCaller => Just (IrRegionCaller, c1)
+            IrRegionRefTagBorrow => B.thenPair (B.decInt (fuel - 1) c1) (\sid, c2 => Just (IrRegionBorrow sid, c2)))
+
+encBorrowScopeFact : Int -> IrBorrowScopeFact -> List String -> List String
+encBorrowScopeFact _ f acc =
+  B.encInt f.ibsfScope (B.encInt (irBorrowScopeKindCode f.ibsfKind) (B.encInt f.ibsfViewBinder acc))
+
+decBorrowScopeFact : Int -> B.Cur -> Maybe (IrBorrowScopeFact, B.Cur)
+decBorrowScopeFact fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decInt (fuel - 1) c) (\scope, c1 =>
+      B.thenPair (B.decInt (fuel - 1) c1) (\kindCode, c2 =>
+        B.thenPair (B.decInt (fuel - 1) c2) (\viewBinder, c3 =>
+          case irBorrowScopeKindOfCode kindCode of
+            Nothing => Nothing
+            Just kind => Just (IrBorrowScopeFact scope kind viewBinder, c3))))
+
+encBorrowConstraint : Int -> IrBorrowConstraint -> List String -> List String
+encBorrowConstraint fuel bc acc =
+  if fuel <= 0 then
+    acc
+  else
+    case bc of
+      IrBorrowConstraintNoEscape region =>
+        B.encTagAt irBorrowConstraintTags IrBorrowConstraintTagNoEscape (encRegionRef (fuel - 1) region acc)
+      IrBorrowConstraintKind region kind =>
+        B.encTagAt irBorrowConstraintTags IrBorrowConstraintTagKind
+          (encRegionRef (fuel - 1) region (B.encInt (irBorrowScopeKindCode kind) acc))
+
+decBorrowConstraint : Int -> B.Cur -> Maybe (IrBorrowConstraint, B.Cur)
+decBorrowConstraint fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 =>
+      case B.tagOfIndex irBorrowConstraintTags tag of
+        Nothing => Nothing
+        Just ctag =>
+          case ctag of
+            IrBorrowConstraintTagNoEscape =>
+              B.thenPair (decRegionRef (fuel - 1) c1) (\region, c2 =>
+                Just (IrBorrowConstraintNoEscape region, c2))
+            IrBorrowConstraintTagKind =>
+              B.thenPair (decRegionRef (fuel - 1) c1) (\region, c2 =>
+                B.thenPair (B.decInt (fuel - 1) c2) (\kindCode, c3 =>
+                  case irBorrowScopeKindOfCode kindCode of
+                    Nothing => Nothing
+                    Just kind => Just (IrBorrowConstraintKind region kind, c3))))
 
 encAllocFallback : Int -> IrAllocFallbackReason -> List String -> List String
 encAllocFallback fuel reason acc =
@@ -796,8 +855,9 @@ encAllocFunctionSummary fuel s acc =
                   (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) s.iafsParamRegions
                     (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) s.iafsOutlives
                       (B.encList (encRegionRef (fuel - 1)) s.iafsCaptureRegions
-                        (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses
-                          (B.encStr s.iafsValueLayout acc)))))))))))
+                        (B.encList (encBorrowConstraint (fuel - 1)) s.iafsBorrowConstraints
+                          (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses
+                            (B.encStr s.iafsValueLayout acc))))))))))))
 
 decAllocFunctionSummary : Int -> B.Cur -> Maybe (IrAllocFunctionSummary, B.Cur)
 decAllocFunctionSummary fuel c =
@@ -814,9 +874,10 @@ decAllocFunctionSummary fuel c =
                   B.thenPair (B.decList (B.decPair B.decInt decRegionRef) (fuel - 1) c7) (\paramRegions, c8 =>
                     B.thenPair (B.decList (B.decPair decRegionRef decRegionRef) (fuel - 1) c8) (\outlives, c9 =>
                       B.thenPair (B.decList decRegionRef (fuel - 1) c9) (\captures, c10 =>
-                        B.thenPair (B.decList decAllocClass (fuel - 1) c10) (\classes, c11 =>
-                          B.thenPair (B.decStr (fuel - 1) c11) (\layout, c12 =>
-                            Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures classes layout, c12)))))))))))))
+                        B.thenPair (B.decList decBorrowConstraint (fuel - 1) c10) (\borrowConstraints, c11 =>
+                          B.thenPair (B.decList decAllocClass (fuel - 1) c11) (\classes, c12 =>
+                            B.thenPair (B.decStr (fuel - 1) c12) (\layout, c13 =>
+                              Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures borrowConstraints classes layout, c13))))))))))))))
 
 encAllocModuleSummary : Int -> IrAllocModuleSummary -> List String -> List String
 encAllocModuleSummary fuel s acc =
@@ -1032,7 +1093,8 @@ encDefRegionSig fuel sig acc =
   B.encInt sig.drsArity
     (B.encMaybe (encRegionRef (fuel - 1)) sig.drsResultRegion
       (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) sig.drsParamRegions
-        (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) sig.drsOutlives acc)))
+        (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) sig.drsOutlives
+          (B.encList (encBorrowScopeFact (fuel - 1)) sig.drsBorrowScopes acc))))
 
 encDef : Int -> IrDef -> List String -> List String
 encDef fuel decl acc =
@@ -1154,7 +1216,8 @@ decDefRegionSig fuel c =
     resultRegion <- B.decMaybe decRegionRef (fuel - 1) (secondOf arity)
     paramRegions <- B.decList (B.decPair B.decInt decRegionRef) (fuel - 1) (secondOf resultRegion)
     outlives <- B.decList (B.decPair decRegionRef decRegionRef) (fuel - 1) (secondOf paramRegions)
-    pure (IrDefRegionSig (firstOf arity) (firstOf resultRegion) (firstOf paramRegions) (firstOf outlives), secondOf outlives)
+    borrowScopes <- B.decList decBorrowScopeFact (fuel - 1) (secondOf outlives)
+    pure (IrDefRegionSig (firstOf arity) (firstOf resultRegion) (firstOf paramRegions) (firstOf outlives) (firstOf borrowScopes), secondOf borrowScopes)
 
 decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
 decDef fuel c =

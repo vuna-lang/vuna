@@ -383,6 +383,7 @@ refKey : IrRegionRef -> String
 refKey (IrRegionLocal sid) = "L" ++ strFromInt sid
 refKey (IrRegionParam i) = "P" ++ strFromInt i
 refKey IrRegionCaller = "C"
+refKey (IrRegionBorrow sid) = "B" ++ strFromInt sid
 
 insertRefSorted : IrRegionRef -> List IrRegionRef -> List IrRegionRef
 insertRefSorted r [] = [r]
@@ -451,7 +452,7 @@ regionSigOfDefType ln tbl tyTerm =
 regionSigWalk : LangNames -> List (String, List Int) -> Int -> Int -> List (Int, Int) -> Int -> List (Int, IrRegionRef) -> List (IrRegionRef, IrRegionRef) -> Value -> IrDefRegionSig
 regionSigWalk ln tbl fuel lvl levels r paramRegions outlives v =
   if fuel <= 0 then
-    IrDefRegionSig (listLenInt levels) Nothing (dedupParamRegions paramRegions) (dedupPairs outlives)
+    IrDefRegionSig (listLenInt levels) Nothing (dedupParamRegions paramRegions) (dedupPairs outlives) []
   else
     case v of
       VPi@{ name, rig, dom, clo, .. } =>
@@ -475,7 +476,7 @@ regionSigWalk ln tbl fuel lvl levels r paramRegions outlives v =
           refs = firstOf facts
           resultOutlives = map (\ref => (ref, IrRegionCaller)) refs
           outlives2 = append resultOutlives (append (secondOf facts) outlives)
-        in IrDefRegionSig (listLenInt levels) resultRegion (dedupParamRegions paramRegions) (dedupPairs outlives2)
+        in IrDefRegionSig (listLenInt levels) resultRegion (dedupParamRegions paramRegions) (dedupPairs outlives2) []
 
 listLenInt : List a -> Int
 listLenInt [] = 0

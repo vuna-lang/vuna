@@ -27,7 +27,7 @@ import Compiler.Loader.Modules
 
 -- | ModuleIR 载荷 codec 版本段。
 export moduleIrObjectCodec : String
-moduleIrObjectCodec = "module-ir 3"
+moduleIrObjectCodec = "module-ir 4"
 
 export moduleIrCodecOf : String -> String
 moduleIrCodecOf addr = "${moduleIrObjectCodec}@${addr}"
