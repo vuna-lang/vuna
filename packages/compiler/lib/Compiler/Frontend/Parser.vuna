@@ -3227,9 +3227,9 @@ parseLambdaParams fuel st acc =
   else if atSym st "," then
     Compiler.Common.Check.step
       (parseLambdaParam (advance st))
-      (\p, st1 => parseLambdaParams (fuel - 1) st1 (append acc [p]))
+      (\p, st1 => parseLambdaParams (fuel - 1) st1 (p :: acc))
   else
-    OkC (acc, st)
+    OkC (reverse acc, st)
 
 parseLet : Int -> PState -> Check (Expr, PState)
 parseLet fuel st =
