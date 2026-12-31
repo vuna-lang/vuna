@@ -111,6 +111,39 @@ bareLabelParts ec v =
         Nothing
     _ => Nothing
 
+-- | 行条目的 effect flow：从 `EffLabel <effect> params` 取 effect 身份，再查
+-- `DtEffect.dtEffectFlow`（单一来源；未知/未解条目不线性）。
+export labelEffectLinear : Ec -> Value -> Bool
+labelEffectLinear ec label =
+  case bareLabelParts ec label of
+    Just e =>
+      case forceVal ec e of
+        VNeutral (NGlobal g _sp) =>
+          case dtEffectLookupEc ec g of
+            Just eff =>
+              case eff.dtEffectFlow of
+                EffectLinear => True
+                EffectUnrestricted => False
+            Nothing => False
+        _ => False
+    Nothing => False
+
+rowEntriesLinear : Ec -> List Value -> Bool
+rowEntriesLinear ec [] = True
+rowEntriesLinear ec (entry :: rest) =
+  labelEffectLinear ec entry && rowEntriesLinear ec rest
+
+-- | 效应行是否线性：空行线性；闭合行逐条查 effect flow；开尾 / 未解行保守视为
+-- 非线性（阶段 1 无 qualified row，线性行多态留待阶段 2）。
+export rowIsLinear : Ec -> Value -> Bool
+rowIsLinear ec row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
+    Nothing => False
+    Just shape =>
+      case rowTail shape of
+        RowClosed => rowEntriesLinear ec (rowEntries shape)
+        RowOpen _tail => False
+
 -- | 行条目标签文本：`EffLabel (<effect> <params…>)` 展示为 `effect params`。
 rowEntryTextOf : Ec -> Value -> String
 rowEntryTextOf ec label =

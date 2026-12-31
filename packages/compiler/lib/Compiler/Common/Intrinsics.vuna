@@ -370,9 +370,18 @@ effPerformEffectName = "Prelude.Vuna__performEffect"
 export effHandleEffectName : String
 effHandleEffectName = "Prelude.Vuna__handleEffect"
 
--- | 是否认作内部 handler 组合子（编译器注入的固定目标）。
+-- | 线性继续 binder（Rig1）的 handler 组合子。
+export effHandleEffectLinearName : String
+effHandleEffectLinearName = "Prelude.Vuna__handleEffectLinear"
+
+-- | 仿射继续 binder（RigAtMost1）的 handler 组合子。
+export effHandleEffectAtMost1Name : String
+effHandleEffectAtMost1Name = "Prelude.Vuna__handleEffectAtMost1"
+
+-- | 是否认作内部 handler 组合子（编译器注入的固定目标；三种继续 binder rig 形态）。
 export isEffectHandleName : String -> Bool
-isEffectHandleName name = name == effHandleEffectName
+isEffectHandleName name =
+  name == effHandleEffectName || name == effHandleEffectLinearName || name == effHandleEffectAtMost1Name
 
 -- | handle 的效应签名包装：编译器注入的 `Prelude.Vuna__sigFn`。
 export effSigFnName : String

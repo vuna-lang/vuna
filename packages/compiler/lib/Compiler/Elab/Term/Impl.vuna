@@ -996,13 +996,31 @@ handleSigArg ln canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar handleSigBinderName sp] sp) sp]
     sp
 
+-- | 按 effect 的 op kind 选择 handler 组合子的 continuation binder rig：
+-- 无普通 ctl / final ctl 的效果（线性 effect / 全 fun）用 Rig1；含普通 ctl / final ctl
+-- 的用 RigAtMost1（shared binder 不可同时精确到每 clause，阶段 1 按 effect 施加）。
+handlerCombinatorOf : DtEffect -> String
+handlerCombinatorOf eff =
+  if effectNeedsAffineContinuation eff.dtEffectOps then
+    effHandleEffectAtMost1Name
+  else
+    effHandleEffectLinearName
+
+effectNeedsAffineContinuation : List DtEffOp -> Bool
+effectNeedsAffineContinuation [] = False
+effectNeedsAffineContinuation (op :: rest) =
+  case op.dtEffOpKind of
+    EffOpCtl => True
+    EffOpFinalCtl => True
+    _ => effectNeedsAffineContinuation rest
+
 -- | `handle` 降级调用：走 `handleEffect`（key = effect 规范身份）。
-handleCall : LangNames -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
-handleCall ln canon k comp ret opH sp =
+handleCall : String -> LangNames -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
+handleCall combinator ln canon k comp ret opH sp =
   let
     key = canon
     common = ([EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH] : List Expr)
-  in EApp (EVar effHandleEffectName sp) common sp
+  in EApp (EVar combinator sp) common sp
 
 -- | ret 实参：无 return 子句的哨兵换成恒等 λ，其余原样。
 handleRetArg : Expr -> Expr
@@ -1043,7 +1061,7 @@ handleCallExprWith globals ec expr sp =
                       tcErr1 (nodeRefSpan sp) (EffectIoUnhandleable fam) fam
                     else
                       Compiler.Common.Check.bind (stripClauseMarkers 100000 opH) (
-                        \opH2 => OkC (handleCall (ecLangOf ec) eff.dtEffectName (length eff.dtEffectParams) comp ret opH2 sp)
+                        \opH2 => OkC (handleCall (handlerCombinatorOf eff) (ecLangOf ec) eff.dtEffectName (length eff.dtEffectParams) comp ret opH2 sp)
                       )
             )
         _ => icInternal "malformed handle marker"
@@ -1890,6 +1908,18 @@ lastArgOf [] = Nothing
 lastArgOf [x] = Just x
 lastArgOf (_ :: rest) = lastArgOf rest
 
+recordHandlerCallIf : String -> List Expr -> Value -> Span -> Ec -> Ec
+recordHandlerCallIf name args resTy sp ec =
+  if isEffectHandleName name then
+    case args of
+      EStr key _ :: _ =>
+        case zeroArgArrowParts (ecLangOf ec) (forceVal ec resTy) of
+          Just p => recordHandlerCall ec sp key (firstOf p)
+          Nothing => ec
+      _ => ec
+  else
+    ec
+
 inferAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
 inferAppFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
@@ -1935,7 +1965,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                             Compiler.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval (ecLangOf ec) [] tyTerm) args sp hint) (
                                 \pa =>
                                   case pa of
-                                    (argTerms, resTy, eff, ec2) => OkC (wrapEffectTerm eff (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms)), resTy, ec2)
+                                    (argTerms, resTy, eff, ec2) => OkC (wrapEffectTerm eff (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms)), resTy, recordHandlerCallIf (name) args resTy sp ec2)
                               )
                           else
                             Compiler.Common.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
@@ -1946,7 +1976,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                                       Compiler.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval (ecLangOf ec) [] tyTerm) args sp hint) (
                                           \pa =>
                                             case pa of
-                                              (argTerms, resTy, eff, ec2) => OkC (wrapEffectTerm eff (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms)), resTy, ec2)
+                                              (argTerms, resTy, eff, ec2) => OkC (wrapEffectTerm eff (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms)), resTy, recordHandlerCallIf (name) args resTy sp ec2)
                                         )
                               )
                         -- `==` / `<` 等已不是 内建 globals（用户源码的运算符在 Loader 被
@@ -2330,7 +2360,7 @@ checkUsedRows ec depth sp rows =
       actual = combineRowValues ln rows
       expected = directAmbientRow ec
     in case directRowUnifyEc 64 depth ec actual expected of
-         Just ec2 => OkC (True, ec2)
+         Just ec2 => OkC (True, recordEffectCall ec2 sp actual)
          Nothing =>
            if isNilListV (ecDirectRowsOf ec) then
              case rowEffectLabels 64 ec actual of

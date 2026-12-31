@@ -1387,6 +1387,12 @@ Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
 Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) -> (() ->{ | r} b)
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
 
+Vuna__handleEffectLinear : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (1 k : i ->{ | r} b) ->{ | r} b) -> (() ->{ | r} b)
+Vuna__handleEffectLinear key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
+
+Vuna__handleEffectAtMost1 : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (? k : i ->{ | r} b) ->{ | r} b) -> (() ->{ | r} b)
+Vuna__handleEffectAtMost1 key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
+
 """
 
 hiddenConsoleSource : List (String, Int) -> String
