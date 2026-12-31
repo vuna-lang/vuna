@@ -129,6 +129,12 @@ closureVariantDecl = IrVariantDecl "ClosureChoice" 0 [("CA", []), ("CB", [IrTyAr
 enumDecl : IrTyDecl
 enumDecl = IrVariantDecl "Color" 0 [("Red", []), ("Green", []), ("Blue", [])]
 
+ioReadDecl : IrTyDecl
+ioReadDecl = IrVariantDecl "IoRead" 0 [("IoReadEof", []), ("IoReadTimeout", []), ("IoReadData", [IrTyStr])]
+
+ioResultDecl : IrTyDecl
+ioResultDecl = IrVariantDecl "IoResult" 1 [("IoOk", [IrTyVar 0]), ("IoMissing", []), ("IoDenied", []), ("IoFault", [])]
+
 isScalarElem : Layout.IrElemLayout -> Bool
 isScalarElem Layout.IrElemScalar = True
 isScalarElem _ = False
@@ -559,6 +565,60 @@ isBoundaryInlineSum e =
   case Layout.irElemBoundary e of
     Layout.IrBoundaryInlineSum _ => True
     _ => False
+
+-- | @name io-result-flat-layout
+export case_io_result_flat_layout : () ->{TEnv.testenv} Unit
+case_io_result_flat_layout () =
+  let
+    decls = ([ioReadDecl, ioResultDecl] : List IrTyDecl)
+    readL = Layout.irFlatLayoutOfTy decls (Just (IrTyData "IoRead" []))
+    resultReadL = Layout.irFlatLayoutOfTy decls (Just (IrTyData "IoResult" [IrTyData "IoRead" []]))
+    _ = checkCase "io-read-sum" (ioReadSumOk readL) "IoRead flat layout is tag + string field (2 words)"
+    _ = checkCase "io-result-read-inline" (ioResultReadSumOk resultReadL) "IoResult IoRead embeds nested IoRead inline (tag + inner tag + field = 3 words)"
+  in MkUnit
+
+ioReadSumOk : Layout.IrElemLayout -> Bool
+ioReadSumOk e =
+  case sumOfLayout e of
+    Nothing => False
+    Just s =>
+      s.irSumFamily == "IoRead"
+        && s.irSumTagOffset == 0
+        && s.irSumPayloadOffset == 8
+        && s.irSumPayloadSize == 8
+        && s.irSumSize == 16
+        && s.irSumStride == 16
+        && Layout.irElemPtrOffsets e == ([8] : List Int)
+        && case Layout.irSumCtorByName s "IoReadData" of
+             Nothing => False
+             Just c =>
+               c.irCtorTag == 2
+                 && c.irCtorPayload.irProductSize == 8
+                 && Layout.irSumCtorFieldAtOffset s c 0 == Just 8
+                 && Layout.irSumCtorPtrOffsets s c == ([8] : List Int)
+
+ioResultReadSumOk : Layout.IrElemLayout -> Bool
+ioResultReadSumOk e =
+  case sumOfLayout e of
+    Nothing => False
+    Just s =>
+      s.irSumFamily == "IoResult"
+        && s.irSumTagOffset == 0
+        && s.irSumPayloadOffset == 8
+        && s.irSumPayloadSize == 16
+        && s.irSumSize == 24
+        && s.irSumStride == 24
+        && not s.irSumLeaf
+        && Layout.irElemFlat e
+        && Layout.irElemWellFormed e
+        && Layout.irElemPtrOffsets e == ([16] : List Int)
+        && case Layout.irSumCtorByName s "IoOk" of
+             Nothing => False
+             Just c =>
+               c.irCtorTag == 0
+                 && c.irCtorPayload.irProductSize == 16
+                 && Layout.irSumCtorFieldAtOffset s c 0 == Just 8
+                 && Layout.irSumCtorPtrOffsets s c == ([16] : List Int)
 
 -- | @name layout-summary
 export case_layout_summary : () ->{TEnv.testenv} Unit
