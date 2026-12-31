@@ -85,12 +85,44 @@ sameDataSym a b = dataSymText a == dataSymText b
 isNativeNameChar : Int -> Bool
 isNativeNameChar c = c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95
 
-nativeNameChar : Int -> String
-nativeNameChar c = if isNativeNameChar c then strPack [c] else "_x${strFromInt c}_"
+nativeNameEsc : Int -> String
+nativeNameEsc c = "_x${strFromInt c}_"
+
+nativeHasEscape : String -> Int -> Int -> Bool
+nativeHasEscape s i fuel =
+  if fuel <= 0 then
+    False
+  else if i >= strLength s then
+    False
+  else if isNativeNameChar (strAt s i) then
+    nativeHasEscape s (i + 1) (fuel - 1)
+  else
+    True
+
+-- | 合法连续段 + 转义片段的逆序累积；按字节下标扫描，不 `strUnpack`。
+nativeParts : String -> Int -> Int -> Int -> List String -> List String
+nativeParts s i runStart fuel acc =
+  if fuel <= 0 then
+    reverse (strSubstring runStart (strLength s - runStart) s :: acc)
+  else if i >= strLength s then
+    reverse (strSubstring runStart (strLength s - runStart) s :: acc)
+  else if isNativeNameChar (strAt s i) then
+    nativeParts s (i + 1) runStart (fuel - 1) acc
+  else
+    let
+      acc1 = if i > runStart then strSubstring runStart (i - runStart) s :: acc else acc
+    in nativeParts s (i + 1) (i + 1) (fuel - 1) (nativeNameEsc (strAt s i) :: acc1)
 
 -- | Vuna 全限定名 -> 汇编标识符片段（只含 `[A-Za-z0-9_]`）。
+-- 全部合法时原样返回（不分配新串）；只有非法字节才分段转义后一次拼接。
 export nativeName : String -> String
-nativeName name = strPack $ concatMap (\c => strUnpack (nativeNameChar c)) $ strUnpack name
+nativeName name =
+  let
+    n = strLength name
+  in if not (nativeHasEscape name 0 (n + 1)) then
+      name
+    else
+      strConcatMany (nativeParts name 0 0 (n + 1) [])
 
 export funcLabelText : String -> String
 funcLabelText name = "vuna_${nativeName name}"
