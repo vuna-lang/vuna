@@ -216,36 +216,38 @@ matchAnySegments rest [] = matchSegments rest []
 matchAnySegments rest (seg :: segs) = matchSegments rest (seg :: segs) || matchAnySegments rest segs
 
 -- | 内部：单个路径段的 glob（`*` / `?`，不跨段）。
+-- 直接按字节下标匹配，不把模式段和路径段 `strUnpack` 成 List Int。
 matchSegment : String -> String -> Bool
 matchSegment pat seg =
-  matchSegmentChars ((strLength pat + 1) * (strLength seg + 1) + 2) (strUnpack pat) (strUnpack seg)
+  let
+    plen = strLength pat
+    slen = strLength seg
+  in matchSegmentGo ((plen + 1) * (slen + 1) + 2) pat 0 plen seg 0 slen
 
--- | 内部：带 fuel 的逐字符匹配。
-matchSegmentChars : Int -> List Int -> List Int -> Bool
-matchSegmentChars fuel pat seg = if fuel <= 0 then False else matchSegmentGo (fuel - 1) pat seg
-
--- | 内部：`matchSegmentChars` 的主体（fuel 已扣减）。
-matchSegmentGo : Int -> List Int -> List Int -> Bool
-matchSegmentGo fuel [] [] = True
-matchSegmentGo fuel [] seg = False
-matchSegmentGo fuel (42 :: rest) seg = matchSegmentStar (fuel - 1) rest seg
-matchSegmentGo fuel (63 :: rest) seg =
-  case seg of
-    _ :: cret => matchSegmentChars (fuel - 1) rest cret
-    [] => False
-matchSegmentGo fuel (p :: rest) seg =
-  case seg of
-    c :: cret => p == c && matchSegmentChars (fuel - 1) rest cret
-    [] => False
+-- | 内部：带 fuel 的逐字节匹配（模式已到尾部 / `*` / `?` / 字面字节）。
+matchSegmentGo : Int -> String -> Int -> Int -> String -> Int -> Int -> Bool
+matchSegmentGo fuel pat pi plen seg si slen =
+  if fuel <= 0 then
+    False
+  else if pi >= plen then
+    si >= slen
+  else
+    let
+      p = strAt pat pi
+    in if p == 42 then
+         matchSegmentStar (fuel - 1) pat (pi + 1) plen seg si slen
+       else if si >= slen then
+         False
+       else if p == 63 then
+         matchSegmentGo (fuel - 1) pat (pi + 1) plen seg (si + 1) slen
+       else
+         p == strAt seg si && matchSegmentGo (fuel - 1) pat (pi + 1) plen seg (si + 1) slen
 
 -- | 内部：`*` 匹配当前段内任意长度（含空）。
-matchSegmentStar : Int -> List Int -> List Int -> Bool
-matchSegmentStar fuel rest seg =
+matchSegmentStar : Int -> String -> Int -> Int -> String -> Int -> Int -> Bool
+matchSegmentStar fuel pat pi plen seg si slen =
   if fuel <= 0 then
     False
   else
-    matchSegmentChars fuel rest seg || (
-        case seg of
-          _ :: cret => matchSegmentStar (fuel - 1) rest cret
-          [] => False
-      )
+    matchSegmentGo fuel pat pi plen seg si slen
+      || (if si >= slen then False else matchSegmentStar (fuel - 1) pat pi plen seg (si + 1) slen)
