@@ -29,6 +29,7 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Elab.Meta
 import Compiler.Elab.Types
+import Compiler.Frontend.Ast
 
 export record CachedProgram(..) where
   cachedDatas : List DtData
@@ -82,6 +83,7 @@ fixEffect ln rigs tbl eff =
   in DtEffect
     eff.dtEffectName
     eff.dtEffectClass
+    eff.dtEffectFlow
     (map (\p => (firstOf p, fixTerm ln rigs tbl 0 (secondOf p))) eff.dtEffectParams)
     (fixTerm ln rigs tbl 0 eff.dtEffectKind)
     (map (fixEffectOp ln rigs tbl arity) eff.dtEffectOps)
@@ -237,6 +239,17 @@ effectOpsValid : Int -> List DtEffOp -> Bool
 effectOpsValid arity [] = True
 effectOpsValid arity (op :: rest) = effectOpValid arity op && effectOpsValid arity rest
 
+linearEffectOpValid : EffectOpKind -> Bool
+linearEffectOpValid EffOpFun = True
+linearEffectOpValid EffOpLinearCtl = True
+linearEffectOpValid _ = False
+
+effectOpsFlowValid : EffectFlow -> List DtEffOp -> Bool
+effectOpsFlowValid EffectUnrestricted _ = True
+effectOpsFlowValid EffectLinear [] = True
+effectOpsFlowValid EffectLinear (op :: rest) =
+  linearEffectOpValid op.dtEffOpKind && effectOpsFlowValid EffectLinear rest
+
 effectsValid : List DtEffect -> Bool
 effectsValid [] = True
 effectsValid (eff :: rest) =
@@ -245,7 +258,8 @@ effectsValid (eff :: rest) =
     arity = length eff.dtEffectParams
     kindOk = termValidAt 0 eff.dtEffectKind
     opsOk = effectOpsValid arity eff.dtEffectOps
-  in paramsOk && kindOk && opsOk && effectsValid rest
+    flowOk = effectOpsFlowValid eff.dtEffectFlow eff.dtEffectOps
+  in paramsOk && kindOk && opsOk && flowOk && effectsValid rest
 
 export cachedProgramValid : CachedProgram -> Bool
 cachedProgramValid (CachedProgram datas effects defs globals insts classes _) =

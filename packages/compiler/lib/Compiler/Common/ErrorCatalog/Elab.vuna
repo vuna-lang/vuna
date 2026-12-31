@@ -162,6 +162,10 @@ export data TcError(..) : Nat -> Type where
   -- 同一 `(op 族, tag)` 实例在嵌套 handler 中重复安装。
   -- handler 子句种类与 effect 声明的 op kind 不一致。
   EffectClauseKindMismatch : String -> String -> String -> TcError 3
+  -- `linear effect` 只允许 `fun` 与 `linear ctl` 操作。
+  LinearEffectOpKind : String -> String -> TcError 2
+  -- 线性值在 effect 调用之后仍存活时，ambient effect 行必须是线性行。
+  LinearValueAcrossEffect : String -> String -> TcError 2
   -- `mask @tag` 的 tag 不在当前效应行里。
   -- `mask @tag` 的 tag 在行里对应多个 op 族，无法确定被减去的条目。
   AppliedNotType : String -> TcError 1
@@ -364,6 +368,8 @@ data TcCode : Type where
   TC_DeriveDependentRecordField : TcCode
   TC_MetricBadField : TcCode
   TC_MetricMisplaced : TcCode
+  TC_LinearEffectOpKind : TcCode
+  TC_LinearValueAcrossEffect : TcCode
 deriving (Show, Enumerate)
 
 -- ---------------------------------------------------------------
@@ -486,6 +492,8 @@ tcCodeOf (AmbiguousCtor _ _) = TC_AmbiguousCtor
 tcCodeOf (AmbiguousName _ _) = TC_AmbiguousName
 tcCodeOf (AmbiguousInstance _ _) = TC_AmbiguousInstance
 tcCodeOf (EffectClauseKindMismatch _ _ _) = TC_EffectClauseKindMismatch
+tcCodeOf (LinearEffectOpKind _ _) = TC_LinearEffectOpKind
+tcCodeOf (LinearValueAcrossEffect _ _) = TC_LinearValueAcrossEffect
 tcCodeOf (EffectIoUnhandleable _) = TC_EffectIoUnhandleable
 tcCodeOf (AppliedNotType _) = TC_AppliedNotType
 tcCodeOf (CtorDoesNotReturn _ _) = TC_CtorDoesNotReturn
@@ -626,6 +634,10 @@ tcTemplate TC_AmbiguousName = "ambiguous name <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousInstance = "ambiguous instance for <0> (candidates: <1>)"
 tcTemplate TC_EffectClauseKindMismatch =
   "handler clause kind mismatch for <0>: operation is declared as <1>, clause is <2>"
+tcTemplate TC_LinearEffectOpKind =
+  "linear effect <0> cannot declare <1> operation (only fun / linear ctl are allowed)"
+tcTemplate TC_LinearValueAcrossEffect =
+  "linear value <0> is live across non-linear effect <1>"
 tcTemplate TC_EffectIoUnhandleable =
   "effect <0> is primitive and cannot be handled"
 tcTemplate TC_AppliedNotType = "expected a type (got <0> applied to these arguments)"
@@ -847,6 +859,8 @@ tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"
 tcDesc TC_AmbiguousName = "名字歧义：存在多个候选"
 tcDesc TC_AmbiguousInstance = "实例歧义：存在多个候选"
 tcDesc TC_EffectClauseKindMismatch = "handler 子句种类与 effect 声明的 op kind 不一致"
+tcDesc TC_LinearEffectOpKind = "linear effect 只允许 fun 与 linear ctl 操作"
+tcDesc TC_LinearValueAcrossEffect = "线性值跨过非线性 effect 调用（续延可能被丢弃）"
 tcDesc TC_EffectIoUnhandleable = "内建 label-only 效应不能被 handler 处理"
 tcDesc TC_AppliedNotType = "应用结果不是类型"
 tcDesc TC_CtorDoesNotReturn = "构造子没有返回所声明的族"

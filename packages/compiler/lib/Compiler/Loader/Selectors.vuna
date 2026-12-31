@@ -100,7 +100,7 @@ declTopNames (DFamily@{ name, params = _params, kind = _kind, form, derivings = 
     FamilyVariants _ ctors _ => name :: ctorNames ctors
     FamilyRecord _ => [name]
 declTopNames (DInstance@{ ctx, head, methods, ref }) = []
-declTopNames (DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _ref }) =
+declTopNames (DEffect@{ name = ename, params = _params, cls = _cls, flow = _flow, ops, ref = _ref }) =
   ename :: map effOpName ops
 
 classMethodNames : List ClassMethod -> List String

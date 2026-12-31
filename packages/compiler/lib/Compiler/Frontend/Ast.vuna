@@ -262,18 +262,27 @@ export record Ctor(..) where
 export ctorSpan : Ctor -> Span
 ctorSpan c = nodeRefSpan c.ctorRef
 
--- | `effect` 块里一条操作的种类：普通操作 `fun`，控制操作 `ctl`。
+-- | `effect` 块里一条操作的种类：普通操作 `fun`，控制操作 `ctl`，线性控制操作 `linear ctl`。
 export data EffectOpKind(..) : Type where
   EffOpFun : EffectOpKind
   EffOpCtl : EffectOpKind
   -- | 不再恢复的最终控制操作（`final ctl foo : T`）。
   EffOpFinalCtl : EffectOpKind
+  -- | 续延必须以 Rig1 恰好恢复一次的控制操作（`linear ctl foo : T`）。
+  EffOpLinearCtl : EffectOpKind
 
 -- | effect 的闭合分类（显式元数据，不从 ops 数量或类型形状反推）。
 -- `EffectLabelOnly` 只由编译器 / 内建内部标记产生（`io` / `st`），不是普通用户可声明的形态。
 export data EffectClass(..) : Type where
   EffectHandled : EffectClass
   EffectLabelOnly : EffectClass
+
+-- | effect 的控制流线性（与 `EffectClass` 正交的闭合 flow 元数据）。
+-- 普通 `effect` 恒为 `EffectUnrestricted`（不按 op kind 自动推导）；`linear effect`
+-- 以及编译器内部身份（`io` / `st`）为 `EffectLinear`。
+export data EffectFlow(..) : Type where
+  EffectUnrestricted : EffectFlow
+  EffectLinear : EffectFlow
 
 -- | 一条操作声明：种类 + 名字 + 类型表达式 + 该操作行的节点。
 export record EffOp(..) where
@@ -314,7 +323,7 @@ export data Decl(..) : Type where
   DInstance : @{ ctx : List Expr, head : Expr, methods : List Decl, ref : NodeRef } -> Decl
   -- `effect <name> [params]` + 缩进的操作块：名字、参数（可带显式域）、闭合分类、操作表、节点。
   -- effect 声明保留一等身份；op 构造子 / sender 只是从这份元数据派生的视图。
-  DEffect : @{ name : String, params : List RecordParam, cls : EffectClass, ops : List EffOp, ref : NodeRef } -> Decl
+  DEffect : @{ name : String, params : List RecordParam, cls : EffectClass, flow : EffectFlow, ops : List EffOp, ref : NodeRef } -> Decl
 
 -- 导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
@@ -546,7 +555,7 @@ declRef (DSig@{ name, ctx, ty, ref = r }) = r
 declRef (DFun@{ name, pats, body, ref = r }) = r
 declRef (DClass@{ name, params, supers, methods, ref = r }) = r
 declRef (DInstance@{ ctx = ctxE, head, methods, ref = r }) = r
-declRef (DEffect@{ name, params, cls, ops, ref = r }) = r
+declRef (DEffect@{ name, params, cls, flow, ops, ref = r }) = r
 
 export declSpan : Decl -> Span
 declSpan d = nodeRefSpan (declRef d)
@@ -702,7 +711,7 @@ declCtorArity name (d :: rest) =
     DFun@{ name, pats = _pats, body = _body, ref = _sp } => declCtorArity name rest
     DClass@{ name = _tname, params = _params, supers = _supers, methods = _methods, ref = _sp } => declCtorArity name rest
     DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } => declCtorArity name rest
-    DEffect@{ name = _ename, params = _params, cls = _cls, ops = _ops, ref = _sp } => declCtorArity name rest
+    DEffect@{ name = _ename, params = _params, cls = _cls, flow = _flow, ops = _ops, ref = _sp } => declCtorArity name rest
 
 export declNames : Decl -> List String
 declNames (DFun@{ name, pats, body, .. }) = [name]
@@ -714,7 +723,7 @@ declNames (DFamily@{ name = dname, params = _params, kind = _kind, form, derivin
     FamilyRecord _ => [dname]
 declNames (DClass@{ name = tname, params, supers, methods, .. }) = map classMethodName methods
 declNames (DInstance@{ ctx = ctxE, head, methods, .. }) = []
-declNames (DEffect@{ name = ename, params, cls, ops, .. }) = map effOpName ops
+declNames (DEffect@{ name = ename, params, cls, flow, ops, .. }) = map effOpName ops
 
 -- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
@@ -739,7 +748,7 @@ _declCtors (DFun@{ name, pats, body, .. }) = []
 _declCtors (DAxiom@{ name, ty, mkind, .. }) = []
 _declCtors (DSig@{ name, ctx, ty, .. }) = []
 _declCtors (DInstance@{ ctx = ctxE, head, methods, .. }) = []
-_declCtors (DEffect@{ name = ename, params, cls, ops, .. }) = mapIndexedOp (\i, op => effectOpCtorShortIn ename i) ops
+_declCtors (DEffect@{ name = ename, params, cls, flow, ops, .. }) = mapIndexedOp (\i, op => effectOpCtorShortIn ename i) ops
 
 export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
@@ -751,7 +760,7 @@ declTypeNames (DFun@{ name, pats, body, .. }) = []
 declTypeNames (DAxiom@{ name, ty, mkind, .. }) = []
 declTypeNames (DSig@{ name, ctx, ty, .. }) = []
 declTypeNames (DInstance@{ ctx = ctxE, head, methods, .. }) = []
-declTypeNames (DEffect@{ name = ename, params, cls, ops, .. }) = [ename]
+declTypeNames (DEffect@{ name = ename, params, cls, flow, ops, .. }) = [ename]
 
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls

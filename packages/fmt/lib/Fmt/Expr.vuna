@@ -1943,6 +1943,7 @@ clauseHeadText kind cname patsTxt k =
   in case kind of
       "fun" => "fun ${opTxt} ->"
       "finalctl" => "final ctl ${opTxt} ->"
+      "linearctl" => "linear ctl ${opTxt} ${k} ->"
       _ => "ctl ${opTxt} ${k} ->"
 
 -- | 内部：operator handler 子句（`fun` / `ctl` / `final ctl`）。

@@ -887,6 +887,7 @@ kindMatches : EffectOpKind -> String -> Bool
 kindMatches EffOpFun k = k == "fun"
 kindMatches EffOpCtl k = k == "ctl"
 kindMatches EffOpFinalCtl k = k == "finalctl"
+kindMatches EffOpLinearCtl k = k == "linearctl"
 
 checkClauseKinds : List DtEffOp -> List ProvidedClause -> Check Unit
 checkClauseKinds ops clauses =

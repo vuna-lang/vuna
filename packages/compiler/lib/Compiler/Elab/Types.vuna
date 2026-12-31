@@ -161,6 +161,8 @@ export record DtEffOp(..) where
 export record DtEffect(..) where
   dtEffectName : String
   dtEffectClass : EffectClass
+  -- 控制流线性 flow（与闭合分类正交；不按 op kind 或名字反推）。
+  dtEffectFlow : EffectFlow
   -- effect 参数名 + 宇宙域（当前语法恒为 Type）。
   dtEffectParams : List (String, Term)
   -- 完整 kind（参数 Pi 链 → Type → Type）。
