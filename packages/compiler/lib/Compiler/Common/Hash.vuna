@@ -12,12 +12,18 @@
 
 import Base
 import Base.Data.Bits as Bits
-import Base.Data.List as List
 
 -- | 8 个 32-bit 摘要字（大端序；即标准 SHA-256 的 64 位十六进制）。
-export newtype Digest(..) : Type where
-  Digest : List Int -> Digest
-
+-- 用 8 个 Int 字段承载：闭合 flat record 构造零分配，不再为每条摘要建 8 元素列表。
+export record Digest(..) where
+  dgA : Int
+  dgB : Int
+  dgC : Int
+  dgD : Int
+  dgE : Int
+  dgF : Int
+  dgG : Int
+  dgH : Int
 
 -- | 字符串 → 摘要（按 UTF-8 字节）。
 --
@@ -25,11 +31,12 @@ export newtype Digest(..) : Type where
 -- 数 MB，逐字节建 cons 会让 iface 哈希成为 check 的新热点。语义与 `digestOfBytes
 -- (strUnpack s)` 完全相同（同一组字节、同一算法）。
 export digestOfString : String -> Digest
-digestOfString s = Digest (sha256OfString s)
+digestOfString s = sha256OfString s
 
 -- | 渲染成小写十六进制：每条 lane 8 位，共 64 位。
 export digestHex : Digest -> String
-digestHex (Digest lanes) = strConcatMany (map hex8 lanes)
+digestHex (Digest a b c d e f g h) =
+  strConcatMany [hex8 a, hex8 b, hex8 c, hex8 d, hex8 e, hex8 f, hex8 g, hex8 h]
 
 -- | 摘要 → 62-bit 非负派生键（`Int`）：8 条 lane 依次滚动折叠后掩到 `2^62-1`。
 --
@@ -37,7 +44,18 @@ digestHex (Digest lanes) = strConcatMany (map hex8 lanes)
 -- 分桶）。它是 SHA-256 的派生量，碰撞面约 2^-62；需要可移植/可展示的内容地址
 -- 仍用 `digestHex`。低位 62 bit 与宿主 `Int` 宽度无关，所以该键跨 stage 稳定。
 export digestInt : Digest -> Int
-digestInt (Digest lanes) = band (foldl (\h, lane => h * 1000003 + lane) 0 lanes) 4611686018427387903
+digestInt (Digest a b c d e f g h) =
+  let
+    f0 = 0
+    f1 = f0 * 1000003 + a
+    f2 = f1 * 1000003 + b
+    f3 = f2 * 1000003 + c
+    f4 = f3 * 1000003 + d
+    f5 = f4 * 1000003 + e
+    f6 = f5 * 1000003 + f
+    f7 = f6 * 1000003 + g
+    f8 = f7 * 1000003 + h
+  in band f8 4611686018427387903
 
 -- | 字符串 → 62-bit 派生键（`digestInt` 的便捷入口）；对整串跑 SHA-256，只适合短输入。
 export digestIntOf : String -> Int
@@ -71,110 +89,101 @@ contentKeyAndAddress s =
 -- ---------------------------------------------------------------
 -- SHA-256（FIPS 180-4）
 -- ---------------------------------------------------------------
--- | SHA-256 轮常量 K（前 64 个素数立方根小数部分的前 32 位）。
-shaK : List Int
-shaK =
-  [
-    1116352408,
-    1899447441,
-    3049323471,
-    3921009573,
-    961987163,
-    1508970993,
-    2453635748,
-    2870763221,
-    3624381080,
-    310598401,
-    607225278,
-    1426881987,
-    1925078388,
-    2162078206,
-    2614888103,
-    3248222580,
-    3835390401,
-    4022224774,
-    264347078,
-    604807628,
-    770255983,
-    1249150122,
-    1555081692,
-    1996064986,
-    2554220882,
-    2821834349,
-    2952996808,
-    3210313671,
-    3336571891,
-    3584528711,
-    113926993,
-    338241895,
-    666307205,
-    773529912,
-    1294757372,
-    1396182291,
-    1695183700,
-    1986661051,
-    2177026350,
-    2456956037,
-    2730485921,
-    2820302411,
-    3259730800,
-    3345764771,
-    3516065817,
-    3600352804,
-    4094571909,
-    275423344,
-    430227734,
-    506948616,
-    659060556,
-    883997877,
-    958139571,
-    1322822218,
-    1537002063,
-    1747873779,
-    1955562222,
-    2024104815,
-    2227730452,
-    2361852424,
-    2428436474,
-    2756734187,
-    3204031479,
+-- | 4 组轮常量（每组 16 轮），直接按字段取用，避免构建 64 元素列表。
+record K16 where
+  k0 : Int
+  k1 : Int
+  k2 : Int
+  k3 : Int
+  k4 : Int
+  k5 : Int
+  k6 : Int
+  k7 : Int
+  k8 : Int
+  k9 : Int
+  k10 : Int
+  k11 : Int
+  k12 : Int
+  k13 : Int
+  k14 : Int
+  k15 : Int
+
+shaK0 : K16
+shaK0 =
+  K16
+    1116352408
+    1899447441
+    3049323471
+    3921009573
+    961987163
+    1508970993
+    2453635748
+    2870763221
+    3624381080
+    310598401
+    607225278
+    1426881987
+    1925078388
+    2162078206
+    2614888103
+    3248222580
+shaK1 : K16
+shaK1 =
+  K16
+    3835390401
+    4022224774
+    264347078
+    604807628
+    770255983
+    1249150122
+    1555081692
+    1996064986
+    2554220882
+    2821834349
+    2952996808
+    3210313671
+    3336571891
+    3584528711
+    113926993
+    338241895
+shaK2 : K16
+shaK2 =
+  K16
+    666307205
+    773529912
+    1294757372
+    1396182291
+    1695183700
+    1986661051
+    2177026350
+    2456956037
+    2730485921
+    2820302411
+    3259730800
+    3345764771
+    3516065817
+    3600352804
+    4094571909
+    275423344
+shaK3 : K16
+shaK3 =
+  K16
+    430227734
+    506948616
+    659060556
+    883997877
+    958139571
+    1322822218
+    1537002063
+    1747873779
+    1955562222
+    2024104815
+    2227730452
+    2361852424
+    2428436474
+    2756734187
+    3204031479
     3329325298
-  ]
-
--- | 轮常量按 16 轮一段切好：压缩时每组消息直接吃对应的一段，不拼 64 字表。
-shaK0 : List Int
-shaK0 = take 16 shaK
-
--- | `shaK` 的第 2 段（第 16–31 轮）。
-shaK1 : List Int
-shaK1 = take 16 (drop 16 shaK)
-
--- | `shaK` 的第 3 段（第 32–47 轮）。
-shaK2 : List Int
-shaK2 = take 16 (drop 32 shaK)
-
--- | `shaK` 的第 4 段（第 48–63 轮）。
-shaK3 : List Int
-shaK3 = take 16 (drop 48 shaK)
-
--- | 列表长度（`Base.Data.List.length` 返回 `Nat`；这里需要 `Int`）。
-lenInt : List a -> Int
-lenInt [] = 0
-lenInt (_ :: rest) = 1 + lenInt rest
-
-
-
-
-
--- | 取前 `k` 个 64 字节块。
-chunks : Int -> List Int -> List (List Int)
-chunks k bytes = if k <= 0 then [] else take 64 bytes :: chunks (k - 1) (drop 64 bytes)
-
--- | 一个 64 字节块 → 16 个 32-bit 字（顺序吃 4 个字节，不按下标回表）。
-chunkWords : List Int -> List Int
-chunkWords (b0 :: b1 :: b2 :: b3 :: rest) =
-  bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3) :: chunkWords rest
-chunkWords _ = []
 
 -- | 固定旋转量的 32-bit 循环右移：调用点写常量 `n` / `32 - n`，避免每次
 -- `rotr32` 里的 `n / 32` 取模与动态移位。
@@ -199,9 +208,28 @@ bigSigma1 x = bxor (rotrC x 6 26) $ bxor (rotrC x 11 21) $ rotrC x 25 7
 
 -- 消息表扩展：以 16 字为一组，组内用 16 个局部量一次展开。窗口只解构一次，
 -- 组内依赖直接用 `let` 绑定的名字表达，不维护滑动窗口。
+-- | 一个消息块 / 扩展段的 16 个 32-bit 字（闭合 flat record，不建列表）。
+record Words16 where
+  w0 : Int
+  w1 : Int
+  w2 : Int
+  w3 : Int
+  w4 : Int
+  w5 : Int
+  w6 : Int
+  w7 : Int
+  w8 : Int
+  w9 : Int
+  w10 : Int
+  w11 : Int
+  w12 : Int
+  w13 : Int
+  w14 : Int
+  w15 : Int
+
 -- | 一组 16 字（`w0..w15` 按消息序，旧→新）扩展成下一组 16 字（`n0..n15`）。
-expand16 : List Int -> List Int
-expand16 (w0 :: w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: w7 :: w8 :: w9 :: w10 :: w11 :: w12 :: w13 :: w14 :: w15 :: _) =
+expand16 : Words16 -> Words16
+expand16 (Words16 w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15) =
   let
     n0 = add32 (add32 (sigma1Small w14) w9) (add32 (sigma0Small w1) w0)
     n1 = add32 (add32 (sigma1Small w15) w10) (add32 (sigma0Small w2) w1)
@@ -219,8 +247,8 @@ expand16 (w0 :: w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: w7 :: w8 :: w9 :: w10 :: w11
     n13 = add32 (add32 (sigma1Small n11) n6) (add32 (sigma0Small w14) w13)
     n14 = add32 (add32 (sigma1Small n12) n7) (add32 (sigma0Small w15) w14)
     n15 = add32 (add32 (sigma1Small n13) n8) (add32 (sigma0Small n0) w15)
-  in [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15]
-expand16 _ = []
+  in
+    Words16 n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 n12 n13 n14 n15
 
 -- | `ch`：`(e land f) xor ((lnot e) land g)`。
 ch32 : Int -> Int -> Int -> Int
@@ -245,25 +273,182 @@ record ShaState where
 shaInitState : ShaState
 shaInitState = ShaState 1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225
 
--- | 16 轮压缩：状态以 8 个参数传递，消息与轮常量按序消费（列表头 O(1)）。
-rounds16Go : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Int -> List Int -> ShaState
-rounds16Go a b c d e f g h [] _ = ShaState a b c d e f g h
-rounds16Go a b c d e f g h _ [] = ShaState a b c d e f g h
-rounds16Go a b c d e f g h (w :: wrest) (k :: krest) =
-  let
-    t1 = add32 (add32 (add32 h (bigSigma1 e)) (add32 (ch32 e f g) k)) w
-    t2 = add32 (bigSigma0 a) (maj32 a b c)
-  in rounds16Go (add32 t1 t2) a b c (add32 d t1) e f g wrest krest
-
--- | 从折叠状态继续下一组 16 轮。
-rounds16Next : ShaState -> List Int -> List Int -> ShaState
-rounds16Next (ShaState a b c d e f g h) ws ks = rounds16Go a b c d e f g h ws ks
+rounds16Next : ShaState -> Words16 -> K16 -> ShaState
+rounds16Next st words keys =
+  case st of
+    ShaState a0 b0 c0 d0 e0 f0 g0 h0 =>
+      case words of
+        Words16 w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 =>
+          case keys of
+            K16 k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 k13 k14 k15 =>
+              let
+                t1_0 = add32 (add32 (add32 h0 (bigSigma1 e0)) (add32 (ch32 e0 f0 g0) k0)) w0
+                t2_0 = add32 (bigSigma0 a0) (maj32 a0 b0 c0)
+                a1 = add32 t1_0 t2_0
+                b1 = a0
+                c1 = b0
+                d1 = c0
+                e1 = add32 d0 t1_0
+                f1 = e0
+                g1 = f0
+                h1 = g0
+                t1_1 = add32 (add32 (add32 h1 (bigSigma1 e1)) (add32 (ch32 e1 f1 g1) k1)) w1
+                t2_1 = add32 (bigSigma0 a1) (maj32 a1 b1 c1)
+                a2 = add32 t1_1 t2_1
+                b2 = a1
+                c2 = b1
+                d2 = c1
+                e2 = add32 d1 t1_1
+                f2 = e1
+                g2 = f1
+                h2 = g1
+                t1_2 = add32 (add32 (add32 h2 (bigSigma1 e2)) (add32 (ch32 e2 f2 g2) k2)) w2
+                t2_2 = add32 (bigSigma0 a2) (maj32 a2 b2 c2)
+                a3 = add32 t1_2 t2_2
+                b3 = a2
+                c3 = b2
+                d3 = c2
+                e3 = add32 d2 t1_2
+                f3 = e2
+                g3 = f2
+                h3 = g2
+                t1_3 = add32 (add32 (add32 h3 (bigSigma1 e3)) (add32 (ch32 e3 f3 g3) k3)) w3
+                t2_3 = add32 (bigSigma0 a3) (maj32 a3 b3 c3)
+                a4 = add32 t1_3 t2_3
+                b4 = a3
+                c4 = b3
+                d4 = c3
+                e4 = add32 d3 t1_3
+                f4 = e3
+                g4 = f3
+                h4 = g3
+                t1_4 = add32 (add32 (add32 h4 (bigSigma1 e4)) (add32 (ch32 e4 f4 g4) k4)) w4
+                t2_4 = add32 (bigSigma0 a4) (maj32 a4 b4 c4)
+                a5 = add32 t1_4 t2_4
+                b5 = a4
+                c5 = b4
+                d5 = c4
+                e5 = add32 d4 t1_4
+                f5 = e4
+                g5 = f4
+                h5 = g4
+                t1_5 = add32 (add32 (add32 h5 (bigSigma1 e5)) (add32 (ch32 e5 f5 g5) k5)) w5
+                t2_5 = add32 (bigSigma0 a5) (maj32 a5 b5 c5)
+                a6 = add32 t1_5 t2_5
+                b6 = a5
+                c6 = b5
+                d6 = c5
+                e6 = add32 d5 t1_5
+                f6 = e5
+                g6 = f5
+                h6 = g5
+                t1_6 = add32 (add32 (add32 h6 (bigSigma1 e6)) (add32 (ch32 e6 f6 g6) k6)) w6
+                t2_6 = add32 (bigSigma0 a6) (maj32 a6 b6 c6)
+                a7 = add32 t1_6 t2_6
+                b7 = a6
+                c7 = b6
+                d7 = c6
+                e7 = add32 d6 t1_6
+                f7 = e6
+                g7 = f6
+                h7 = g6
+                t1_7 = add32 (add32 (add32 h7 (bigSigma1 e7)) (add32 (ch32 e7 f7 g7) k7)) w7
+                t2_7 = add32 (bigSigma0 a7) (maj32 a7 b7 c7)
+                a8 = add32 t1_7 t2_7
+                b8 = a7
+                c8 = b7
+                d8 = c7
+                e8 = add32 d7 t1_7
+                f8 = e7
+                g8 = f7
+                h8 = g7
+                t1_8 = add32 (add32 (add32 h8 (bigSigma1 e8)) (add32 (ch32 e8 f8 g8) k8)) w8
+                t2_8 = add32 (bigSigma0 a8) (maj32 a8 b8 c8)
+                a9 = add32 t1_8 t2_8
+                b9 = a8
+                c9 = b8
+                d9 = c8
+                e9 = add32 d8 t1_8
+                f9 = e8
+                g9 = f8
+                h9 = g8
+                t1_9 = add32 (add32 (add32 h9 (bigSigma1 e9)) (add32 (ch32 e9 f9 g9) k9)) w9
+                t2_9 = add32 (bigSigma0 a9) (maj32 a9 b9 c9)
+                a10 = add32 t1_9 t2_9
+                b10 = a9
+                c10 = b9
+                d10 = c9
+                e10 = add32 d9 t1_9
+                f10 = e9
+                g10 = f9
+                h10 = g9
+                t1_10 = add32 (add32 (add32 h10 (bigSigma1 e10)) (add32 (ch32 e10 f10 g10) k10)) w10
+                t2_10 = add32 (bigSigma0 a10) (maj32 a10 b10 c10)
+                a11 = add32 t1_10 t2_10
+                b11 = a10
+                c11 = b10
+                d11 = c10
+                e11 = add32 d10 t1_10
+                f11 = e10
+                g11 = f10
+                h11 = g10
+                t1_11 = add32 (add32 (add32 h11 (bigSigma1 e11)) (add32 (ch32 e11 f11 g11) k11)) w11
+                t2_11 = add32 (bigSigma0 a11) (maj32 a11 b11 c11)
+                a12 = add32 t1_11 t2_11
+                b12 = a11
+                c12 = b11
+                d12 = c11
+                e12 = add32 d11 t1_11
+                f12 = e11
+                g12 = f11
+                h12 = g11
+                t1_12 = add32 (add32 (add32 h12 (bigSigma1 e12)) (add32 (ch32 e12 f12 g12) k12)) w12
+                t2_12 = add32 (bigSigma0 a12) (maj32 a12 b12 c12)
+                a13 = add32 t1_12 t2_12
+                b13 = a12
+                c13 = b12
+                d13 = c12
+                e13 = add32 d12 t1_12
+                f13 = e12
+                g13 = f12
+                h13 = g12
+                t1_13 = add32 (add32 (add32 h13 (bigSigma1 e13)) (add32 (ch32 e13 f13 g13) k13)) w13
+                t2_13 = add32 (bigSigma0 a13) (maj32 a13 b13 c13)
+                a14 = add32 t1_13 t2_13
+                b14 = a13
+                c14 = b13
+                d14 = c13
+                e14 = add32 d13 t1_13
+                f14 = e13
+                g14 = f13
+                h14 = g13
+                t1_14 = add32 (add32 (add32 h14 (bigSigma1 e14)) (add32 (ch32 e14 f14 g14) k14)) w14
+                t2_14 = add32 (bigSigma0 a14) (maj32 a14 b14 c14)
+                a15 = add32 t1_14 t2_14
+                b15 = a14
+                c15 = b14
+                d15 = c14
+                e15 = add32 d14 t1_14
+                f15 = e14
+                g15 = f14
+                h15 = g14
+                t1_15 = add32 (add32 (add32 h15 (bigSigma1 e15)) (add32 (ch32 e15 f15 g15) k15)) w15
+                t2_15 = add32 (bigSigma0 a15) (maj32 a15 b15 c15)
+                a16 = add32 t1_15 t2_15
+                b16 = a15
+                c16 = b15
+                d16 = c15
+                e16 = add32 d15 t1_15
+                f16 = e15
+                g16 = f15
+                h16 = g15
+              in ShaState a16 b16 c16 d16 e16 f16 g16 h16
 
 -- | 压缩函数：8 字状态 + 16 字块 → 8 字新状态（尚未与初值相加）。
 --
 -- 4 组 16 轮各吃一组扩展后的消息与一段 K：不拼 64 字消息表；每组只在结束时
 -- 折叠一次状态记录，不在每轮建列表。
-compress : ShaState -> List Int -> ShaState
+compress : ShaState -> Words16 -> ShaState
 compress st w16 =
   let
     g1 = expand16 w16
@@ -284,7 +469,7 @@ addShaState old fresh =
           ShaState (add32 oa fa) (add32 ob fb) (add32 oc fc) (add32 od fd) (add32 oe fe) (add32 ofx ff) (add32 og fg) (add32 oh fh)
 
 -- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
-sha256OfString : String -> List Int
+sha256OfString : String -> Digest
 sha256OfString s =
   let
     n = strLength s
@@ -292,7 +477,7 @@ sha256OfString s =
     st = blocksGo s n total (total / 64) 0 shaInitState
   in
     case st of
-      ShaState a b c d e f g h => [a, b, c, d, e, f, g, h]
+      ShaState a b c d e f g h => Digest a b c d e f g h
 
 -- | 逐块压缩（`k` 为剩余块数，守卫 Int 递减证明终止）。
 blocksGo : String -> Int -> Int -> Int -> Int -> ShaState -> ShaState
@@ -337,26 +522,25 @@ wordAtString s n total b j =
   in bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3)
 
 -- | 块 `b` → 16 个 32-bit 字。
-chunkWordsString : String -> Int -> Int -> Int -> List Int
+chunkWordsString : String -> Int -> Int -> Int -> Words16
 chunkWordsString s n total b =
-  [
-    wordAtString s n total b 0,
-    wordAtString s n total b 1,
-    wordAtString s n total b 2,
-    wordAtString s n total b 3,
-    wordAtString s n total b 4,
-    wordAtString s n total b 5,
-    wordAtString s n total b 6,
-    wordAtString s n total b 7,
-    wordAtString s n total b 8,
-    wordAtString s n total b 9,
-    wordAtString s n total b 10,
-    wordAtString s n total b 11,
-    wordAtString s n total b 12,
-    wordAtString s n total b 13,
-    wordAtString s n total b 14,
-    wordAtString s n total b 15
-  ]
+  Words16
+    (wordAtString s n total b 0)
+    (wordAtString s n total b 1)
+    (wordAtString s n total b 2)
+    (wordAtString s n total b 3)
+    (wordAtString s n total b 4)
+    (wordAtString s n total b 5)
+    (wordAtString s n total b 6)
+    (wordAtString s n total b 7)
+    (wordAtString s n total b 8)
+    (wordAtString s n total b 9)
+    (wordAtString s n total b 10)
+    (wordAtString s n total b 11)
+    (wordAtString s n total b 12)
+    (wordAtString s n total b 13)
+    (wordAtString s n total b 14)
+    (wordAtString s n total b 15)
 
 -- ---------------------------------------------------------------
 -- 大载荷折叠（iface 哈希用）
@@ -401,6 +585,22 @@ hex8 v =
 digitAt : Int -> Int -> Int
 digitAt v p = band (v / p) 15
 
--- | 十六进制数字 → 字符（0-9 → '0'-'9'；10-15 → 'a'-'f'）。
+-- | 十六进制数字 → 字符（0-9 → '0'-'9'；10-15 → 'a'-'f'）。常量串直接返回，不分配。
 hexDigit : Int -> String
-hexDigit d = if d < 10 then strFromInt d else strPack [87 + d]
+hexDigit d =
+  if d == 0 then "0"
+  else if d == 1 then "1"
+  else if d == 2 then "2"
+  else if d == 3 then "3"
+  else if d == 4 then "4"
+  else if d == 5 then "5"
+  else if d == 6 then "6"
+  else if d == 7 then "7"
+  else if d == 8 then "8"
+  else if d == 9 then "9"
+  else if d == 10 then "a"
+  else if d == 11 then "b"
+  else if d == 12 then "c"
+  else if d == 13 then "d"
+  else if d == 14 then "e"
+  else "f"
