@@ -292,7 +292,7 @@ casesOf p = p.projectCases
 
 -- | 内部：case 超时预算（显式投影）。
 timeoutOf : Case -> Int
-timeoutOf c = c.caseMeta.metaTimeoutSecs
+timeoutOf c = c.caseTimeout
 
 -- | 内部：结果状态（显式投影）。
 statusOfResult : CaseResult -> Status

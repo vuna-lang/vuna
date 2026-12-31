@@ -14,71 +14,9 @@ import Test.Expect
 import Test.Project
 import Test.Report
 
--- | 旧锚点 module wrapper 兼容入口：跑一个模块 case（新 runner 只生成整包 bundle）。
---
--- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
--- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级过滤能命中模块内全部 case。
-export runCaseModule : String -> String -> List Case ->{cli} String
-runCaseModule caseKey casePrefix cases =
-  let
-    explain = envFlag TEVCaseExplain
-  in if explain then
-      let
-        _ = printInnerCases casePrefix cases
-      in ""
-    else
-      let
-        env = readRunEnv (caseDirKey caseKey)
-        filters = envLines TEVCaseFilters
-        caseFilters = envLines TEVCaseCases
-        failFast = envFlag TEVCaseFailFast
-        strictSkips = envFlag TEVCaseStrictSkips
-        caseMode = not (listEmpty caseFilters)
-        innerFilters = if caseMode then caseFilters else filters
-        opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
-        project = CaseSet casePrefix (namespaceCases casePrefix cases)
-        selected = (selectProject opts project).projectCases
-        effective = if caseMode then opts else if listEmpty selected && not (listEmpty filters) then { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips } else opts
-      in if caseMode && listEmpty selected then
-            -- `--case` 会选中作用域里的全部 模块 case；没有命中的模块只告警，不算失败。
-          let
-            _ = eprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
-          in ""
-        else
-          let
-            total = natToInt (length (selectProject effective project).projectCases)
-            _ = prepareInnerResults total
-            results = runProjectMixedOn (\done, r => innerSink done r) effective env project
-          in if exitCode effective results == 0 then
-              ""
-            else
-              let
-                _ = eprint (renderPretty results ++ "\n")
-                _ = selfExit 1
-              in ""
-
 -- | 跑 bundle 里的全部模块：一个进程内串行执行所有条目，不再按模块 `exec`。
---
--- 旧锚点 Runner 仍会带 `VUNA_CASE_MODULE` 选单个模块，这里保留该兼容分支；新 Runner
--- 清空该环境变量，走单进程全集路径。
 export runCaseBundle : List (String, String, List Case) ->{cli} String
 runCaseBundle entries =
-  let
-    which = readTestEnvVar TEVCaseModule
-  in if which == "" then
-      runBundleAll entries
-    else
-      case bundleEntryOf which entries of
-        Just (key, prefix, cases) => runCaseModule key prefix cases
-        Nothing =>
-          let
-            _ = eprint ("unknown bundle module: ${which}\n")
-            _ = selfExit 2
-          in ""
-
--- | 新 Runner 的唯一 bundle 执行路径：全部模块在同一个进程内串行执行。
-runBundleAll : List (String, String, List Case) ->{cli} String
-runBundleAll entries =
   let
     env = readRunEnv "bundle"
     filters = envLines TEVCaseFilters
@@ -113,31 +51,10 @@ runBundleAll entries =
               _ = selfExit 1
             in ""
 
--- | 按模块 id 查 bundle 条目（旧锚点兼容）。
-bundleEntryOf : String -> List (String, String, List Case) -> Maybe (String, String, List Case)
-bundleEntryOf _ [] = Nothing
-bundleEntryOf which ((key, prefix, cases) :: rest) =
-  if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
-
 bundleCases : List (String, String, List Case) -> List Case
 bundleCases [] = []
 bundleCases ((_, prefix, cases) :: rest) =
   append (namespaceCases prefix cases) (bundleCases rest)
-
--- | `--explain`：按顺序列 inner case。
-printInnerCases : String -> List Case ->{console} Unit
-printInnerCases prefix [] = MkUnit
-printInnerCases prefix (c :: rest) =
-  let
-    _ = printInnerCase prefix c
-  in printInnerCases prefix rest
-
--- | `--explain`：列一个 inner case（不执行）。
-printInnerCase : String -> Case ->{console} Unit
-printInnerCase prefix c =
-  let
-    _ = print "  inner: ${prefix}::${c.caseName}\n"
-  in MkUnit
 
 -- | 初始化 inner 结果目录与总数文件（外层据此渲染 `done/total`）。
 prepareInnerResults : Int ->{fs, env} Unit
@@ -146,48 +63,28 @@ prepareInnerResults total =
     raw = readTestEnvVar TEVCaseResults
   in if raw == "" then
       MkUnit
-    else if endsWith "/" raw then
+    else
       let
         dir = substring 0 (natFromInt (strLength raw - 1)) raw
         _ = makeDir dir
         _ = writeFileAtomic "${dir}.total" "${strFromInt total}\n"
       in MkUnit
-    else
-      let
-        _ = writeFileAtomic raw ""
-        _ = writeFileAtomic "${raw}.total" "${strFromInt total}\n"
-      in MkUnit
 
--- | 每完成一条 inner case 写独立结果文件（`id<TAB>status<TAB>ms`），供外层实时转发；
--- 旧锚点仍传单文件路径，保持旧的整文件重写协议。
+-- | 每完成一条 inner case 写独立结果文件（`id<TAB>status<TAB>ms`），供外层实时转发。
 innerSink : Int -> CaseResult ->{fs, env | r} Unit
 innerSink done r =
   let
     path = readTestEnvVar TEVCaseResults
   in if path == "" then
       MkUnit
-    else if endsWith "/" path then
-      let
-        _ = writeFileAtomic "${path}${strFromInt done}.tsv" (innerResultLine r)
-      in MkUnit
     else
       let
-        exists = fileExists path
-        old = if exists then readFile path else ""
-        text = if old == "" then "${innerResultLine r}\n" else "${old}${innerResultLine r}\n"
-        _ = writeFileAtomic path text
+        _ = writeFileAtomic "${path}${strFromInt done}.tsv" (innerResultLine r)
       in MkUnit
 
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
 innerResultLine : CaseResult -> String
 innerResultLine r = "${resultNameOf r}\t${statusText (statusOf r)}\t${strFromInt (resultMsOf r)}"
-
--- | 模块 id → 私有运行目录名（`/` 展开成 `_`；单模块 wrapper 已传入安全名，幂等）。
-caseDirKey : String -> String
-caseDirKey s =
-  let
-    parts = (split "/" s : List String)
-  in join "_" parts
 
 -- | 读运行目录；仓库根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
 readRunEnv : String ->{env} Env

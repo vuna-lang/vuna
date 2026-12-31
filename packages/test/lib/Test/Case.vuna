@@ -7,33 +7,6 @@ import Base
 import Base.Data.List
 import Test.Env
 
--- | 旧锚点 wrapper 的隔离级别 ABI 壳（引擎不消费）。
---
--- BOOTSTRAP-TODO(v0.1.1-alpha.16): 旧锚点生成的 module wrapper 仍构造 `Meta ... InProc Shared`；
--- 锚点升级后删除 Isolation / Lane / Meta 的旧字段，只保留 timeout。
-export data Isolation(..) : Type where
-  Shared : Isolation
-  Private : Isolation
-
--- | 旧锚点 wrapper 的执行通道 ABI 壳（引擎不消费）。
-export data Lane(..) : Type where
-  InProc : Lane
-  Process : Lane
-
--- | 旧锚点 wrapper 的元数据 ABI 壳（引擎只读 `metaTimeoutSecs`）。
-export record Meta where
-  metaTags : List String
-  metaCost : String
-  metaLabels : List String
-  metaLane : Lane
-  metaIsolation : Isolation
-  metaTimeoutSecs : Int
-  metaCostHint : Int
-
--- | 默认元数据。
-export defaultMeta : Meta
-defaultMeta = Meta [] "" [] InProc Shared 0 0
-
 -- | 用例的终态来源：可执行、显式跳过、发现失败。
 export data CaseState(..) : Type where
   -- | 可执行。
@@ -51,8 +24,8 @@ TestFn = () ->{cli, testenv} Unit
 export record Case where
   -- | 全局唯一的 case 名（`<owner>/<family>/<name>`）。
   caseName : String
-  -- | 旧锚点 wrapper ABI 的元数据壳；新代码用 `mkCase` / `withTimeout`。
-  caseMeta : Meta
+  -- | 超时预算（秒；`0` 表示沿用调用方默认）。
+  caseTimeout : Int
   -- | 终态来源：可执行 / 跳过 / 发现失败。
   caseState : CaseState
   -- | 用例体：在测试环境里执行；断言经 `Test.Expect` 记录进 bundle。
@@ -60,13 +33,11 @@ export record Case where
 
 -- | 构造用例。
 export mkCase : String -> Int -> CaseState -> TestFn -> Case
-mkCase name timeout state body =
-  Case name { defaultMeta | metaTimeoutSecs = timeout } state body
+mkCase name timeout state body = Case name timeout state body
 
 -- | 换超时预算。
 export withTimeout : Int -> Case -> Case
-withTimeout secs c =
-  { c | caseMeta = { c.caseMeta | metaTimeoutSecs = secs } }
+withTimeout secs c = { c | caseTimeout = secs }
 
 -- | 换终态来源。
 export withState : CaseState -> Case -> Case
