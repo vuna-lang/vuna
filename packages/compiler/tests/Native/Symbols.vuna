@@ -37,6 +37,8 @@ case_native_symbol_render () =
     _ = checkCase "jmp-fn" (jmpFn == renderProbe "  jmp vuna_gv_main") "跨函数尾跳使用代码符号"
     _ = checkCase "jcc-fn" (jccFn == renderProbe "  je vuna_fallback") "跨函数条件跳转使用代码符号"
     _ = checkCase "op-rip-data" (ripData == renderProbe "  mov [rip + rt_data_flag], rax") "rip 操作数使用数据符号"
+    _ = checkCase "native-name-plain" (Symbol.nativeName "Main.foo_1" == "Main_x46_foo_1") "完整名仍把点转义"
+    _ = checkCase "native-name-safe" (Symbol.nativeName "foo_1" == "foo_1") "合法片段原样保留"
   in MkUnit
 
 programWith : List NativeFunc -> NativeProgram
