@@ -164,10 +164,20 @@ markSizeLabel = "rt_mark_size"
 gcTmpLabel : String
 gcTmpLabel = "rt_gc_tmp"
 
--- | 段定位的直接映射缓存（16 项）：每项 `[lo][hi][seg]`（24 B），`lo..hi` 是段的
---   块区 `[段头之后, bump)`；槽位取块头地址第 20..23 位（段规模约 1 MiB 级）。
---   一次保守扫描里候选字在多个活动段间跳转，单项/环形缓存命中率或分支成本不佳；
+-- | 段定位的直接映射缓存（4096 项）：每项 `[lo][hi][seg]`（24 B），`lo..hi` 是段的
+--   块区 `[段头之后, bump)`；槽位取块头地址第 20..31 位（段规模约 1 MiB 级，覆盖
+--   4 GiB 堆地址窗口）。一次保守扫描里候选字在多个活动段间跳转，16 项缓存对上千
+--   段几乎全部 miss 并退回二分；4096 项直接映射把常见命中压到一次查表。
 --   缓存命中判据仍是完整 `[lo, hi)` 比较，碰撞只替换槽位，不影响正确性。
+gcCacheSlots : Int
+gcCacheSlots = 4096
+
+gcCacheMask : Int
+gcCacheMask = gcCacheSlots - 1
+
+gcCacheEntryBytes : Int
+gcCacheEntryBytes = 24
+
 gcCacheTableLabel : String
 gcCacheTableLabel = "rt_gc_cache"
 
@@ -412,7 +422,7 @@ nativeGcBss =
     NativeBss (nativeBssSym markEndLabel) 8 8,
     NativeBss (nativeBssSym markSizeLabel) 8 8,
     NativeBss (nativeBssSym gcTmpLabel) 8 8,
-    NativeBss (nativeBssSym gcCacheTableLabel) 384 8,
+    NativeBss (nativeBssSym gcCacheTableLabel) (gcCacheSlots * gcCacheEntryBytes) 8,
     NativeBss (nativeBssSym heapLoLabel) 8 8,
     NativeBss (nativeBssSym heapHiLabel) 8 8,
     NativeBss (nativeBssSym gcSpanLabel) 8 8,
@@ -721,7 +731,7 @@ segFindFrag p =
   let
     p1 = gcKeep (Builder.movReg p R9 Rdi Builder.isOk)
     p2 = gcKeep (Builder.aluRegImm p1 AluShr R9 20 Builder.isOk)
-    p3 = gcKeep (Builder.aluRegImm p2 AluAnd R9 15 Builder.isOk)
+    p3 = gcKeep (Builder.aluRegImm p2 AluAnd R9 gcCacheMask Builder.isOk)
     p4 = gcKeep (Builder.movReg p3 Rdx R9 Builder.isOk)
     p5 = gcKeep (Builder.aluRegImm p4 AluShl Rdx 1 Builder.isOk)
     p6 = gcKeep (Builder.aluRegReg p5 AluAdd Rdx R9 Builder.isOk)
@@ -773,7 +783,7 @@ segFindFrag p =
     p52 = gcKeep (Builder.jcc p51 CondAe (Sym.gcRootLabel ".Lsf_miss") Builder.isOk)
     p53 = gcKeep (Builder.movReg p52 R9 Rdi Builder.isOk)
     p54 = gcKeep (Builder.aluRegImm p53 AluShr R9 20 Builder.isOk)
-    p55 = gcKeep (Builder.aluRegImm p54 AluAnd R9 15 Builder.isOk)
+    p55 = gcKeep (Builder.aluRegImm p54 AluAnd R9 gcCacheMask Builder.isOk)
     p56 = gcKeep (Builder.movReg p55 Rdx R9 Builder.isOk)
     p57 = gcKeep (Builder.aluRegImm p56 AluShl Rdx 1 Builder.isOk)
     p58 = gcKeep (Builder.aluRegReg p57 AluAdd Rdx R9 Builder.isOk)
