@@ -13,14 +13,11 @@ import Compiler.Frontend.Ast as Ast
 -- | 第一方包：编译器自身与随它发布的编译器闭包 / 生态包。`@vuna@…` 内部名的放行按
 -- **包归属**判定，不按模块名前缀：模块名来自路径（`Loader/Modules.validModuleName`），
 -- 没有身份，所以普通包把文件放成 `lib/Base/X.vuna` 并声明 `module Base.X` 时，
--- 按前缀判定会误放行。放进本名单是一次显式的信任决定，不是能力门控。
+-- 按前缀判定会误放行。受信包名（唯一清单）：base / prelude 与编译器自身的源码可直调
+-- 隐藏原语；其余包（工具链 / 用户包 / ad-hoc 文件）一律不放行。直接比较字符串，不建中间列表。
 export isFirstPartyPackage : String -> Bool
-isFirstPartyPackage pkg = memName pkg firstPartyPackages
-
--- 受信包名（唯一清单）：base / prelude 与编译器自身的源码可直调隐藏原语；
--- 其余包（工具链 / 用户包 / ad-hoc 文件）一律不放行。
-firstPartyPackages : List String
-firstPartyPackages = ["base", "prelude", "compiler", "vuna"]
+isFirstPartyPackage pkg =
+  pkg == "base" || pkg == "prelude" || pkg == "compiler" || pkg == "vuna"
 
 -- | 当前编译单元（包名）是否可以引用 `@vuna@…` 内部名。ad-hoc 文件没有包（空串），
 -- 因此同样不放行。
