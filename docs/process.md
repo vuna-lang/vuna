@@ -28,10 +28,12 @@ scripts/release/bootstrap.sh bootstrap
 - 分配 / GC / region / owned 没有独立门禁脚本：行为正确性由普通 `vuna test` 单元测试覆盖，
   运行期读数（`gc` / `zero_gc` / `region` / `owned` / `drops`）作为 `bench/run.sh --obs` 的普通
   确定性指标，与其它指标走同一套对比阈值；不再有静态 `--alloc-report` 断言门禁。
-- 编译器自身分配审计报告：`verify / stage1-alloc-report` 用当前 stage1 对
-  `packages/vuna/apps/Main.vuna` 跑 `--alloc-report`，把头部计数与类别 / 放置 / 热点 unit 汇总
-  写入 PR 评论（仅同仓 PR；按固定 marker 更新同一条评论）、job summary 与 `compiler-alloc-report`
-  artifact；完整逐点报告不再进入其他基线体系。该 job 只报告、不作为分支保护必需检查。
+- 编译器自身分配审计报告：`verify / stage1-alloc-report` 用 `main` 分支 stage1 与 PR stage1
+  分别对各自源码的 `packages/vuna/apps/Main.vuna` 跑 `--alloc-report`，把基线 → 当前对比
+  （头部计数变化、类别 / 放置变化、按变化量排序的 unit 变化）写入 PR 评论（仅同仓 PR；按
+  固定 marker 更新同一条评论）、job summary 与 `compiler-alloc-report` artifact（含两份逐点报告
+  与 Markdown）；`main` stage1 复用性能基线缓存，未命中按 base SHA 回退构建。完整逐点报告
+  不再进入其他基线体系。该 job 只报告、不作为分支保护必需检查。
 - Bench 回归判定：`bench/run.sh` 只负责生产数据；`verify / stage1-perf`（发布前为 stage2）
   在同一 runner 同一 job 内并行跑基线编译器与目标编译器的**全量 obs**
   （`bench/run.sh --obs --isolate-store`，各自独立空 store；本地默认复用开发循环的模块
@@ -96,8 +98,8 @@ scripts/release/bootstrap.sh bootstrap
    `verify / stage1-elab`（stage1 检查全仓）、`verify / stage1-test`（stage1 跑
    `test --all`：每包一个 bundle 测试进程内串行跑 module cases，复用 stage1 状态缓存）、
    `verify / stage1-perf`（main 分支 stage1 基线 vs PR stage1 全量 obs 确定性指标对比）与
-   非必需报告 `verify / stage1-alloc-report`（stage1 跑编译器自身 `--alloc-report`，汇总到 PR
-   评论 / job summary / artifact）并行。
+   非必需报告 `verify / stage1-alloc-report`（main stage1 与 PR stage1 各跑编译器自身
+   `--alloc-report` 并对比变化，写入 PR 评论 / job summary / artifact）并行。
    `verify / gate` 聚合全部必需检查（含 `verify / stage1-perf`），分支规则集只需要这一个必需
    检查；不做跨 runner 计时对比，计时的绝对值只留在各 job 日志。PR 不构建也不验证 stage2；
    `push main` 只运行 `stage0-elab` / `build-stage1`，并在构建后预热 stage1-elab 状态缓存与
@@ -130,8 +132,9 @@ scripts/release/bootstrap.sh bootstrap
    `readings-<version>-obs.json` / `bench-binaries-<version>.tar.zst` /
    `readings-<version>-manifest.json` 挂成 Release 资产，
    并把「性能基线」+「编译器自身分配审计（stage2）」Markdown 摘要写入 Release 说明与 job step
-   summary；摘要只渲染超过阈值的变化、判定计数、零 GC 状态变化与分配审计汇总，不渲染完整
-   逐用例数据（完整数据只在 Release 资产 JSON）；不再有单独的 `perf-baseline.yml` workflow。
+   summary；摘要只渲染超过阈值的变化、判定计数、零 GC 状态变化与分配审计对比（上一版发布物与
+   源码可用时按上一版 stage2 → 本版 stage2，否则只报告本版），不渲染完整逐用例数据（完整数据
+   只在 Release 资产 JSON）；不再有单独的 `perf-baseline.yml` workflow。
    性能对比只用同 job A/B：上一版存档的 native bench 二进制与本版二进制在同一 runner
    上交错采样，用例源码哈希一致才比较，不调用旧编译器；benchmark 不要求提供手写 C 程序，
    CPU/RSS 相对 C 的 ratio 只是 JSON 中可选的参考属性，不参与基线对比、汇总或排序。
