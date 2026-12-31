@@ -1071,21 +1071,30 @@ boxedTreeFieldFromFlat fuel st src flatOff dst boxOff fieldElem =
         nestedBox = boxFlatTreeSlot (fuel - 1) st1 tmp nested
         storeIns =
           ([
+            -- 嵌套子对象装箱期间可能触发 GC 把父对象晋升老代，写入引用必须过写屏障。
             (IOp (IMov (OpReg Rax) (OpMem $ slotMem tmp))),
             (IOp (IMov (OpReg Rdx) (OpMem $ slotMem dst))),
-            (IOp (IMovMem (OpMemOff Rdx boxOff) (RegImmReg Rax)))
+            (IOp (IMovMem (OpMemOff Rdx boxOff) (RegImmReg Rax))),
+            (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
+            ICall (nativeRtSym "write_barrier")
           ] : List Instr)
       in (append addrIns (append (firstOf nestedBox) storeIns), secondOf nestedBox)
     Nothing =>
       let
-        ins =
+        baseIns =
           ([
             (IOp (IMov (OpReg Rdx) (OpMem $ slotMem src))),
             (IOp (IMov (OpReg Rax) (OpMemOff Rdx flatOff))),
             (IOp (IMov (OpReg Rdx) (OpMem $ slotMem dst))),
             (IOp (IMovMem (OpMemOff Rdx boxOff) (RegImmReg Rax)))
           ] : List Instr)
-      in (ins, st)
+        barrier =
+          -- 前面的字段装箱也可能已让父对象晋升老代；指针字段同样需要写屏障。
+          ((if ElemLayout.irElemLeaf fieldElem then ([] : List Instr) else [
+            (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
+            ICall (nativeRtSym "write_barrier")
+          ]) : List Instr)
+      in (append baseIns barrier, st)
 
 boxedTreeFieldsFromFlat : Int -> FGen -> Slot -> Int -> Slot -> Int -> List IrFieldLayout -> (List Instr, FGen)
 boxedTreeFieldsFromFlat _ st _ _ _ _ [] = ([], st)
@@ -1193,6 +1202,12 @@ boxFlatTreeInlineTop fuel st src elem =
           allocIns = firstOf3 alloc
           obj = secondOf3 alloc
           st1 = thirdOf3 alloc
+          -- 字段装箱会分配并可能触发 GC；先清空载荷，避免未写槽位里的陈旧堆指针被保守扫描保留。
+          clearFields =
+            ([
+              (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj)))
+            ] : List Instr)
+          clearIns = append clearFields (zeroWordsAt Rdx ElemLayout.irBoxedRecordFieldsStart n)
           fields = boxedTreeFieldsFromFlat (fuel - 1) st1 src 0 obj ElemLayout.irBoxedRecordFieldsStart p.irProductFields
           st2 = secondOf fields
           store =
@@ -1200,7 +1215,7 @@ boxFlatTreeInlineTop fuel st src elem =
               (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
               (IOp (IMovMem (OpMem $ slotMem src) (RegImmReg Rax)))
             ] : List Instr)
-        in (append allocIns (append (firstOf fields) store), st2)
+        in (append allocIns (append clearIns (append (firstOf fields) store)), st2)
       IrElemSum s =>
         let
           ctors = s.irSumCtors
@@ -1211,6 +1226,7 @@ boxFlatTreeInlineTop fuel st src elem =
           tagP = freshSlotCls NClsScalar st1
           tagSlot = firstOf tagP
           st3 = secondOf tagP
+          maxFields = maxFieldCountOfCtors ctors
           tagLoad =
             ([
               (IOp (IMov (OpReg Rdx) (OpMem $ slotMem src))),
@@ -1219,6 +1235,8 @@ boxFlatTreeInlineTop fuel st src elem =
               (IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj))),
               (IOp (IMovMem (OpMemOff Rdx ElemLayout.irBoxedVariantTagOffset) (RegImmReg Rax)))
             ] : List Instr)
+          -- 按族最大 arity 分配；未使用字段若残留旧堆字，会被保守扫描误当根。
+          clearFields = zeroWordsAt Rdx ElemLayout.irBoxedVariantFieldsStart maxFields
           groups = groupCtorsByCopy ctors
           bodyP = boxFlatTreeSumBody (fuel - 1) st3 src obj s tagSlot groups
           store =
@@ -1226,7 +1244,7 @@ boxFlatTreeInlineTop fuel st src elem =
               (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
               (IOp (IMovMem (OpMem $ slotMem src) (RegImmReg Rax)))
             ] : List Instr)
-        in (append allocIns (append tagLoad (append (firstOf bodyP) store)), secondOf bodyP)
+        in (append allocIns (append tagLoad (append clearFields (append (firstOf bodyP) store))), secondOf bodyP)
       _ => ([], st)
 
 genBoxHelperFunc : Int -> FGen -> String -> IrElemLayout -> (NativeFunc, FGen)
@@ -6757,7 +6775,9 @@ genRecUpdStart fuel place baseInstrs st flds fields =
       baseP = freshSlot st
       baseSlot = firstOf baseP
       (allocIns, obj, st2) = genAllocWithPlace (secondOf baseP) (ElemLayout.irBoxedRecordWords (listLengthI flds)) place
-    in nbind (genUpdFields (fuel - 1) st2 baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, allocIns, firstOf q, getLocal obj], secondOf q))
+      -- 更新字段的求值可能分配并触发 GC；先清空新对象载荷，避免旧堆字被保守扫描保留。
+      clearIns = append [(IOp (IMov (OpReg Rdx) (OpMem $ slotMem obj)))] (zeroWordsAt Rdx ElemLayout.irBoxedRecordFieldsStart (listLengthI flds))
+    in nbind (genUpdFields (fuel - 1) st2 baseSlot obj 0 flds fields) (\q => NOk (cat [baseInstrs, setLocal baseSlot, allocIns, clearIns, firstOf q, getLocal obj], secondOf q))
 
 genUpdFields : Int -> FGen -> Slot -> Slot -> Int -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
 genUpdFields fuel st baseSlot obj idx flds fields =

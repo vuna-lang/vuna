@@ -2463,6 +2463,9 @@ mutInlineToBoxedFn =
       (IOp (IMov (OpReg R10) (OpMem (slotRefAt 5)))),
       (IOp (IBinReg AluAdd R10 (OpReg R9))),
       (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rax))),
+      -- 递归转换子字段会分配并可能把结果容器晋升老代，引用写入必须过写屏障。
+      (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 5)))),
+      ICall (nativeRtSym "write_barrier"),
       (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
       (IOp (IBinReg AluAdd Rax (OpImm 1))),
       (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
@@ -2539,6 +2542,8 @@ mutInlineToBoxedFn =
       (IOp (IMov (OpReg R10) (OpMem (slotRefAt 5)))),
       (IOp (IBinReg AluAdd R10 (OpReg R9))),
       (IOp (IMovMem (OpMem (PtrRef PR10 (NativeLayout.runtimeTemplateField 0))) (RegImmReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpMem (slotRefAt 5)))),
+      ICall (nativeRtSym "write_barrier"),
       (IOp (IMov (OpReg Rax) (OpMem (slotRefAt 2)))),
       (IOp (IBinReg AluAdd Rax (OpImm 1))),
       (IOp (IMovMem (OpMem (slotRefAt 2)) (RegImmReg Rax))),
@@ -7712,7 +7717,10 @@ dHandleImplFn =
           p90 = Builder.storePtrWord p89 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 5)) (RegImmReg Rcx) Builder.isOk
           p91 = Builder.loadPtrWord p90 Rcx PRdx (NativeLayout.wordArrayFieldNat (natFromInt 6)) Builder.isOk
           p92 = Builder.storePtrWord p91 PRax (NativeLayout.handlerLoopWordFieldAt (natFromInt 6)) (RegImmReg Rcx) Builder.isOk
-          p93 = Builder.loadSlotWord p92 Rax (slotRefAt 5) Builder.isOk
+          -- 子 fiber 运行期间可能触发 GC 把 handler 晋升老代；回填 saved 寄存器必须记写屏障。
+          p92b = Builder.movRegWord p92 Rdi Rax Builder.isOk
+          p92c = Builder.callSigned p92b Builder.RtWriteBarrier Builder.isOk
+          p93 = Builder.loadSlotWord p92c Rax (slotRefAt 5) Builder.isOk
           p94 = Builder.loadPtrWord p93 Rcx PRax (NativeLayout.handlerStatusField) Builder.isOk
           p95 = Builder.cmpRegImm p94 Rcx (handlerStatusDone) Builder.isOk
           p96 = Builder.jccScoped scope0 p95 CondE lbl1 Builder.isOk
