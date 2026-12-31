@@ -5,22 +5,16 @@ longName someLongParameterName anotherLongParameterName =
   if someLongParameterName > anotherLongParameterName then
     if someLongParameterName > 1000 + anotherLongParameterName then
       someLongParameterName - anotherLongParameterName
-    else
-      anotherLongParameterName - someLongParameterName
-  else
-    0
+    else anotherLongParameterName - someLongParameterName
+  else 0
 
--- `else if` 链共用一个组：整条链放不下时每节的 `then` / `else` 体都换行，链节同列。
+-- 多段 `else if` 链每个分支独占一行；单节体能单行就单行。
 chain : Int -> Int -> Int
 chain someLongParameterName anotherLongParameterName =
-  if someLongParameterName < anotherLongParameterName then
-    0 - 1
-  else if someLongParameterName == anotherLongParameterName then
-    0
-  else if someLongParameterName < 10 + anotherLongParameterName then
-    1
-  else
-    2
+  if someLongParameterName < anotherLongParameterName then 0 - 1
+  else if someLongParameterName == anotherLongParameterName then 0
+  else if someLongParameterName < 10 + anotherLongParameterName then 1
+  else 2
 
 -- 块结构分支：`case` 跟在关键字后；`let` 的 `in` 对齐到 `let` 自己。
 mixed : Int -> Int
