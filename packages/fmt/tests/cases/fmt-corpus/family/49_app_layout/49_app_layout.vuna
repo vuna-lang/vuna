@@ -1,0 +1,35 @@
+-- 应用 / 构造子实参贪心续行与回调 lambda 紧贴。
+obsProbe : Int -> Check Int
+obsProbe prog =
+  obsCheck "vuna.iface.alloc-summary" (\_ =>
+    Compiler.Common.Check.bind (summaryIrProgramOf prog meta) (\irprog =>
+      let
+        unit = irprog.irProgUnit
+      in OkC (map (\modName =>
+        let
+          modDefs = filter (\d => irDefUnit d == modName) defs
+        in (modName, Alloc.allocModuleSummary decls modDefs)) moduleNames)))
+
+decProbe : Int -> Maybe Int
+decProbe fuel c =
+  thenPair
+    (decList decDtData (fuel - 1) c)
+    (\datas, b1 =>
+      thenPair (decList decDtEffect (fuel - 1) b1)
+        (\effects, b1b =>
+          thenPair (decList decDtDefWithSpans (fuel - 1) b1b)
+            (\defs, b2 => Just (CachedProgram datas effects defs, b2))))
+
+builtProbe : List Int
+builtProbe =
+  map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm (allocSummaryOfList summaries (moduleNameOf m)) m)) modules
+
+ctorProbe : Int
+ctorProbe =
+  DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog) [] effects
+
+shortMap : List Int -> List Int
+shortMap xs = map (\x => x + 1) xs
+
+longLambda : List Int -> List Int
+longLambda xs = map (\x => someVeryLongFunctionName x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x) xs

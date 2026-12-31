@@ -5,9 +5,11 @@
 --   * `soft`：组内展平时不输出，断行时换行；
 --   * `hard`：无论展平与否都换行（硬边界，外层组无法把它压回单行）。
 --
--- `group` 是唯一的决策点：整组能在当前行剩余宽度内展平就展平，否则组内所有
--- `line` / `soft` 断行。`nest` 只影响断行后的缩进基准，`align` 把缩进基准设为
--- 当前位置（用于 `[` 之后对齐）。嵌套 `group` 各自决策；已展平区域内的组不再断行。
+-- `group`：整组能在当前行剩余宽度内展平就展平，否则组内所有 `line` / `soft` 断行。
+-- `choiceDoc` 在 flat / broken 两份文档间按剩余宽度选择；`fillSep` / `fillItems` 做贪心
+-- 填充，项间放得下输出空格、否则续行。`nest` 只影响断行后的缩进基准，`align` 把缩进
+-- 基准设为当前位置（用于 `[` 之后对齐）。嵌套 `group` 各自决策；已展平区域内的组不再
+-- 断行。
 
 import Base
 import Base.Data.List as List
@@ -40,6 +42,12 @@ export data Doc(..) : Type where
   DAlign : Doc -> Doc
   -- | 一个可整体展平的组。
   DGroup : Doc -> Doc
+  -- | 选择：剩余宽度放得下 `flat` 时渲染 `flat`（展平），否则渲染 `broken`。
+  DAlt : Doc -> Doc -> Doc
+  -- | 贪心填充：每项带（放置探测, 实际文档），项间按剩余宽度选空格或续行。
+  DFill : List (Doc, Doc) -> Doc
+  -- | 内部：贪心填充余项（当前行缩进、续行缩进、剩余项）。
+  DFillState : Int -> Int -> List (Doc, Doc) -> Doc
 
 -- ---------------------------------------------------------------
 -- 构造组合子
@@ -115,6 +123,20 @@ align d = DAlign d
 export group : Doc -> Doc
 group d = DGroup d
 
+-- | 剩余宽度够时渲染 `flat`，否则渲染 `broken`。
+export choiceDoc : Doc -> Doc -> Doc
+choiceDoc flatDoc brokenDoc = DAlt flatDoc brokenDoc
+
+-- | 用贪心换行分隔的列表；每项的放置探测就是实际文档本身。
+export fillSep : List Doc -> Doc
+fillSep docs = fillItems (map (\d => (d, d)) docs)
+
+-- | 带放置探测的贪心填充列表：探测只决定是否在当前行续放，实际渲染仍按 `actual`。
+export fillItems : List (Doc, Doc) -> Doc
+fillItems [] = DEmpty
+fillItems [item] = secondOf item
+fillItems items = DFill items
+
 -- ---------------------------------------------------------------
 -- 渲染
 -- ---------------------------------------------------------------
@@ -134,25 +156,15 @@ record Work where
   workMode : Mode
   workDoc : Doc
 
--- | 文档节点数（渲染与探测的 fuel 上界；结构递归）。
-docSize : Doc -> Int
-docSize DEmpty = 1
-docSize (DText _) = 1
-docSize DHard = 1
-docSize DLine = 1
-docSize DSoft = 1
-docSize (DVerbatim _) = 1
-docSize (DConcat a b) = 1 + docSize a + docSize b
-docSize (DNest _ d) = 1 + docSize d
-docSize (DAlign d) = 1 + docSize d
-docSize (DGroup d) = 1 + docSize d
+-- | 贪心填充项平铺成空格分隔的 Work 列表（展平探测与展平模式共用）。
+fillFlatWorks : Int -> Mode -> List (Doc, Doc) -> List Work
+fillFlatWorks indent mode [] = []
+fillFlatWorks indent mode [item] = [Work indent mode (secondOf item)]
+fillFlatWorks indent mode (item :: rest) =
+  Work indent mode (secondOf item) :: Work indent mode (DText " ") :: fillFlatWorks indent mode rest
 
 -- | 展平探测：从剩余宽度 `room` 起，当前行放得下这段文档（遇到硬换行即认为放得下，
 -- 因为后续内容在下一行）。`fuel` 只是终止性证据。
---
--- 调用点直接用渲染循环的剩余 `fuel` 当上界：它有 `4 * 节点数 + 64` 的起点、每步减一，
--- 所以任意时刻都大于「剩余节点数 + 64」；而 `fits` 每个节点最多展开一次，步数不超过
--- 子树节点数。因此不必为每个 `DGroup` 重算 `docSize`（那是按嵌套深度平方的成本）。
 fits : Int -> Int -> List Work -> Bool
 fits fuel room work =
   if fuel <= 0 then
@@ -174,6 +186,13 @@ fits fuel room work =
           DNest n d => fits (fuel - 1) room (Work (w.workIndent + n) w.workMode d :: rest)
           DAlign d => fits (fuel - 1) room (Work w.workIndent w.workMode d :: rest)
           DGroup d => fits (fuel - 1) room (Work w.workIndent MFlat d :: rest)
+          DAlt flatD brokenD =>
+            if modeIsFlat w.workMode then
+              fits (fuel - 1) room (Work w.workIndent MFlat flatD :: rest)
+            else
+              fits (fuel - 1) room (Work w.workIndent MBreak brokenD :: rest)
+          DFill items => fits (fuel - 1) room (append (fillFlatWorks w.workIndent MFlat items) rest)
+          DFillState _ _ items => fits (fuel - 1) room (append (fillFlatWorks w.workIndent MFlat items) rest)
 
 -- | 当前有效列：行首延迟缩进时（负数）取缩进值。
 effCol : Int -> Int
@@ -221,10 +240,68 @@ renderGo fuel width col work acc =
           DNest n d => renderGo (fuel - 1) width col (Work (w.workIndent + n) w.workMode d :: rest) acc
           DAlign d => renderGo (fuel - 1) width col (Work (effCol col) w.workMode d :: rest) acc
           DGroup d => if modeIsFlat w.workMode then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else if fits fuel (width - effCol col) [Work w.workIndent MFlat d] then renderGo (fuel - 1) width col (Work w.workIndent MFlat d :: rest) acc else renderGo (fuel - 1) width col (Work w.workIndent MBreak d :: rest) acc
+          DAlt flatD brokenD =>
+            if modeIsFlat w.workMode then
+              renderGo (fuel - 1) width col (Work w.workIndent MFlat flatD :: rest) acc
+            else if fits (fuel - 1) (width - effCol col) [Work w.workIndent MFlat flatD] then
+              renderGo (fuel - 1) width col (Work w.workIndent MFlat flatD :: rest) acc
+            else
+              renderGo (fuel - 1) width col (Work w.workIndent MBreak brokenD :: rest) acc
+          DFill items =>
+            if modeIsFlat w.workMode then
+              renderGo (fuel - 1) width col (append (fillFlatWorks w.workIndent MFlat items) rest) acc
+            else
+              case items of
+                [] => renderGo (fuel - 1) width col rest acc
+                (_, actual) :: tail =>
+                  renderGo
+                    (fuel - 1)
+                    width
+                    col
+                    ( Work w.workIndent MBreak actual
+                        :: Work w.workIndent MBreak (DFillState w.workIndent (w.workIndent + 2) tail)
+                        :: rest
+                    )
+                    acc
+          DFillState current cont items =>
+            if modeIsFlat w.workMode then
+              renderGo (fuel - 1) width col (append (fillFlatWorks current MFlat items) rest) acc
+            else
+              case items of
+                [] => renderGo (fuel - 1) width col rest acc
+                (probe, actual) :: tail =>
+                  if col < 0 then
+                    renderGo (fuel - 1) width col (Work current MBreak actual :: Work current MBreak (DFillState current cont tail) :: rest) acc
+                  else if fits (fuel - 1) (width - effCol col) [Work current MFlat (DText " "), Work current MFlat probe] then
+                    renderGo
+                      (fuel - 1)
+                      width
+                      col
+                      ( Work current MBreak (DText " ")
+                          :: Work current MBreak actual
+                          :: Work current MBreak (DFillState current cont tail)
+                          :: rest
+                      )
+                      acc
+                  else
+                    renderGo
+                      (fuel - 1)
+                      width
+                      col
+                      ( Work cont MBreak DHard
+                          :: Work cont MBreak actual
+                          :: Work cont MBreak (DFillState cont cont tail)
+                          :: rest
+                      )
+                      acc
+
+-- | 渲染燃料上界（递归终止性的显式证据）。
+renderFuelBound : Int
+renderFuelBound = 1073741824
 
 -- | 以最大宽度 `width` 渲染文档（`width` 是绝对列数，从第 0 列起算）。
 export render : Int -> Doc -> String
-render width doc = renderGo (docSize doc * 4 + 64) width 0 [Work 0 MBreak doc] []
+render width doc = renderGo renderFuelBound width 0 [Work 0 MBreak doc] []
 
 -- | 原样文本结束后的列：无换行时累加宽度，有换行时取最后一行的宽度。
 verbatimEndCol : Int -> String -> Int

@@ -22,3 +22,7 @@ long n =
   let
     aVeryLongBindingNameForTestingInlineLetWidthFallbackWithoutBreakingTheWholeLineExceedsX = n + 1
   in aVeryLongBindingNameForTestingInlineLetWidthFallbackWithoutBreakingTheWholeLineExceedsX * 2
+
+bodyWrap : Int -> Int
+bodyWrap n =
+  let t = n + 1 in readDepIfacesPkgs memo ctx mods known rest (extendIfaceIndex (map secondOf accepted) tbl) (append acc accepted)
