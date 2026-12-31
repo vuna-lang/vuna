@@ -528,6 +528,7 @@ export data RtFn(..) : Type where
   RtStrFromInt : RtFn
   RtStrAt : RtFn
   RtStrSubstring : RtFn
+  RtStrFromBufRange : RtFn
   RtStrHash : RtFn
   RtEffectId : RtFn
   RtStrShow : RtFn
@@ -677,6 +678,7 @@ rtFnName RtStrGe = "str_ge"
 rtFnName RtStrFromInt = "str_from_int"
 rtFnName RtStrAt = "str_at"
 rtFnName RtStrSubstring = "str_substring"
+rtFnName RtStrFromBufRange = "str_from_buf_range"
 rtFnName RtStrHash = "str_hash"
 rtFnName RtEffectId = "effect_id"
 rtFnName RtStrShow = "show_str"
@@ -863,6 +865,9 @@ strFromIntSig =
 strSubstringSig : CallSig
 strSubstringSig =
   MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutString), clobber = CallClobbersCallerSaved, params = [KInt, KInt, KPtr PtrLayoutString] }
+strFromBufRangeSig : CallSig
+strFromBufRangeSig =
+  MkCallSig@{ mayAlloc = True, maySlow = True, noreturn = False, result = Just (KPtr PtrLayoutString), clobber = CallClobbersCallerSaved, params = [KPtr PtrLayoutAny, KInt, KInt] }
 
 strShowSig : CallSig
 strShowSig =
@@ -1129,6 +1134,7 @@ rtFnSig3 RtStrGe = strCompareBoolSig
 rtFnSig3 RtStrFromInt = strFromIntSig
 rtFnSig3 RtStrAt = strAtSig
 rtFnSig3 RtStrSubstring = strSubstringSig
+rtFnSig3 RtStrFromBufRange = strFromBufRangeSig
 rtFnSig3 RtStrHash = strHashSig
 rtFnSig3 RtEffectId = strHashSig
 rtFnSig3 RtStrShow = strShowSig

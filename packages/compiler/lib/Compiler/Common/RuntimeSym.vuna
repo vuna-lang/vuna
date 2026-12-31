@@ -195,6 +195,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimArrayInsertAtLayout : IrRtContractSym
   RtPrimArrayFromListLayout : IrRtContractSym
   RtPrimArrayGetFieldLayout : IrRtContractSym
+  -- | 会话字节缓冲区区间复制成新 String（`@vuna@prim_strFromBufRange`）。
+  RtPrimStrFromBufRange : IrRtContractSym
 deriving (Enumerate)
 
 export irRtContractSymText : IrRtContractSym -> String
@@ -365,6 +367,7 @@ irRtContractSymText RtPrimArraySetLayout = "@vuna@prim_arraySetLayout"
 irRtContractSymText RtPrimArrayInsertAtLayout = "@vuna@prim_arrayInsertAtLayout"
 irRtContractSymText RtPrimArrayFromListLayout = "@vuna@prim_arrayFromListLayout"
 irRtContractSymText RtPrimArrayGetFieldLayout = "@vuna@prim_arrayGetFieldLayout"
+irRtContractSymText RtPrimStrFromBufRange = "@vuna@prim_strFromBufRange"
 
 -- | 契约符号是否允许作为纯 handler 子句里的运行时调用（闭合分类；新增符号必须给出决定）。
 export irRtContractSymPure : IrRtContractSym -> Bool
@@ -480,6 +483,7 @@ irRtContractSymPure RtPrimDynClearSt = False
 irRtContractSymPure RtPrimDynToArraySt = False
 irRtContractSymPure RtPrimDynElemLoad = False
 irRtContractSymPure RtPrimDynElemStoreFree = False
+irRtContractSymPure RtPrimStrFromBufRange = False
 irRtContractSymPure RtIoPrint = False
 irRtContractSymPure RtPrimEffEprint = False
 irRtContractSymPure RtIoFileExists = False
@@ -647,6 +651,7 @@ rtTargetSupportOf RtPrimDynClearSt = RtSupportAll
 rtTargetSupportOf RtPrimDynToArraySt = RtSupportAll
 rtTargetSupportOf RtPrimDynElemLoad = RtSupportAll
 rtTargetSupportOf RtPrimDynElemStoreFree = RtSupportAll
+rtTargetSupportOf RtPrimStrFromBufRange = RtSupportAll
 rtTargetSupportOf RtIoPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll
 rtTargetSupportOf RtIoFileExists = RtSupportAll

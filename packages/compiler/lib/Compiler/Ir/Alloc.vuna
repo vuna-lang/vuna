@@ -227,6 +227,7 @@ export irStringAllocSym : IrRtSym -> Bool
 irStringAllocSym (RtC RtConcat) = True
 irStringAllocSym (RtC RtStrFromInt) = True
 irStringAllocSym (RtC RtStrSubstring) = True
+irStringAllocSym (RtC RtPrimStrFromBufRange) = True
 irStringAllocSym (RtC RtStrShow) = True
 irStringAllocSym (RtC RtStrPack) = True
 irStringAllocSym (RtC RtStrConcatMany) = True
@@ -253,6 +254,7 @@ irStringAllocArity : IrRtSym -> Int
 irStringAllocArity (RtC RtConcat) = 2
 irStringAllocArity (RtC RtStrFromInt) = 1
 irStringAllocArity (RtC RtStrSubstring) = 3
+irStringAllocArity (RtC RtPrimStrFromBufRange) = 3
 irStringAllocArity (RtC RtStrShow) = 1
 irStringAllocArity (RtC RtStrPack) = 1
 irStringAllocArity (RtC RtStrConcatMany) = 1

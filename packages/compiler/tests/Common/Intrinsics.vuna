@@ -76,4 +76,11 @@ case_intrinsics_effect_and_type_lookup () =
     _ = checkCase "intrinsic-source-unknown" (not (Intrinsics.isIntrinsicTypeName ln "NotAType")) "unknown is not an intrinsic source type name"
     _ = checkCase "target-array" (Intrinsics.intrinsicTypeTarget ln "Array" == Just "Array") "Array short name resolves to Array"
     _ = checkCase "target-unknown" (Intrinsics.intrinsicTypeTarget ln "NotAType" == Nothing) "unknown short name does not resolve"
+    _ = checkCase "hidden-buf-range" (hiddenRangeOk ()) "strFromBufRange hidden intrinsic registered"
   in MkUnit
+
+hiddenRangeOk : () -> Bool
+hiddenRangeOk () =
+  case Intrinsics.findIntrinsic "@vuna@prim_strFromBufRange" of
+    Just _ => True
+    Nothing => False

@@ -157,6 +157,7 @@ irRtKindOfContract RtStrHash = RtKInt
 irRtKindOfContract RtEffectId = RtKInt
 irRtKindOfContract RtStrAt = RtKInt
 irRtKindOfContract RtStrSubstring = RtKRef
+irRtKindOfContract RtPrimStrFromBufRange = RtKRef
 irRtKindOfContract RtStrShow = RtKRef
 irRtKindOfContract RtErase = RtKDependent
 irRtKindOfContract RtNatAdd = RtKInt

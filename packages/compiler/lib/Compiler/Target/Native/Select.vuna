@@ -182,6 +182,7 @@ scalarPlanOf (RtC RtStrHash) = Nothing
 scalarPlanOf (RtC RtEffectId) = Nothing
 scalarPlanOf (RtC RtStrAt) = Nothing
 scalarPlanOf (RtC RtStrSubstring) = Nothing
+scalarPlanOf (RtC RtPrimStrFromBufRange) = Nothing
 scalarPlanOf (RtC RtStrShow) = Nothing
 scalarPlanOf (RtC RtErase) = Nothing
 scalarPlanOf (RtC RtNatAdd) = Just (ScalarNatAdd, nativeRtLabel "nat_add")
