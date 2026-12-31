@@ -12,15 +12,8 @@ longLet n =
 
 longApp : Int
 longApp =
-  someVeryLongFunctionName
-    alphaValue
-    betaValue
-    gammaValue
-    deltaValue
-    epsilonValue
-    zetaValue
-    etaValue
-    thetaValue
+  someVeryLongFunctionName alphaValue betaValue gammaValue deltaValue epsilonValue zetaValue
+    etaValue thetaValue
 
 longList : List Int
 longList =

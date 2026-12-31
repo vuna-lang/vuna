@@ -1082,15 +1082,130 @@ blockWrapDoc fuel env at e =
   else
     blockParenDoc (exprDoc (fuel - 1) env at e)
 
+-- | 内部：`n` 层紧贴内容的括号（开括号跟在前面，闭括号跟在内容末行）。
+hugParens : Int -> Doc -> Doc
+hugParens n d =
+  if n <= 0 then
+    d
+  else
+    appendDoc (text "(") (appendDoc (hugParens (n - 1) d) (text ")"))
+
+-- | 内部：括号里是块结构本身时保持块括号布局；应用 / 构造子等按紧贴括号处理。
+parenBlocky : Expr -> Bool
+parenBlocky (ELet@{ .. }) = True
+parenBlocky (ECase _ _ _) = True
+parenBlocky (EDo _ _) = True
+parenBlocky (EIf@{ .. }) = True
+parenBlocky _ = False
+
+-- | 内部：`n` 个连续左括号文本。
+openParensText : Int -> String
+openParensText n = if n <= 0 then "" else "(" ++ openParensText (n - 1)
+
+-- | 内部：lambda 头文本 `\x, y =>`。
+lambdaHeadText : List (String, Span) -> String
+lambdaHeadText ps = "\\" ++ joinComma (map firstOf ps) ++ " =>"
+
+-- | 内部：lambda 内容（不含括号）。块体不套 group，避免把后续嵌套组的宽度决策压平。
+lambdaCoreDoc : Int -> List FixityDecl -> FmtCtx -> List (String, Span) -> Expr -> Doc
+lambdaCoreDoc fuel env at ps body =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      headD = text (lambdaHeadText ps)
+      bodyD = exprDoc (fuel - 1) env at body
+    in if multilineExpr body then
+        appendDoc headD $ nest 2 $ appendDoc hard bodyD
+      else
+        group $ appendDoc headD $ nest 2 $ appendDoc line bodyD
+
+-- | 内部：lambda 作为实参的括号紧贴断行版：`(\x =>` + 缩进 2 的体 + 末行 `)`。
+lambdaArgBrokenDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
+lambdaArgBrokenDoc fuel env at e =
+  if fuel <= 0 then
+    empty
+  else
+    case e of
+      ELam ps body _ =>
+        let
+          n0 = parensToPrint at e (parenDepth at e)
+          n = if n0 <= 0 then 1 else n0
+          headD = text (lambdaHeadText ps)
+          bodyD = exprDoc (fuel - 1) env at body
+          core = appendDoc headD $ nest 2 $ appendDoc (if multilineExpr body then hard else line) bodyD
+        in hugParens n core
+      _ => empty
+
+-- | 内部：lambda 实参的（放置探测, 实际文档）。
+-- 探测只看左括号和 lambda 头，所以传给 lambda 的调用头能在行尾紧贴；
+-- 实际文档宽度不够时再在 `=>` 后断行。
+lambdaArgItem : Int -> List FixityDecl -> FmtCtx -> Expr -> (Doc, Doc)
+lambdaArgItem fuel env at e =
+  if fuel <= 0 then
+    (empty, empty)
+  else
+    case e of
+      ELam ps _ _ =>
+        if isSection at e then
+          let
+            d = atomDoc (fuel - 1) env at e
+          in (d, d)
+        else
+          let
+            n0 = parensToPrint at e (parenDepth at e)
+            n = if n0 <= 0 then 1 else n0
+            probe = text (openParensText n ++ lambdaHeadText ps)
+            brokenD = lambdaArgBrokenDoc (fuel - 1) env at e
+            actual =
+              case inlineAtomGo formatFuelBound env at e of
+                Just s => choiceDoc (verbatim s) brokenD
+                Nothing => brokenD
+          in (probe, actual)
+      _ =>
+        let
+          d = atomDoc (fuel - 1) env at e
+        in (d, d)
+
+-- | 内部：原子表达式的宽度感知文档；放得下优先用单行文本，否则按表达式文档换行。
+atomBrokenDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
+atomBrokenDoc fuel env at e =
+  if fuel <= 0 then
+    empty
+  else
+    let
+      innerD = exprDoc (fuel - 1) env at e
+    in if parenDepth at e > 0 then
+        innerD
+      else if atomForm at e then
+        innerD
+      else
+        case e of
+          ELet@{ .. } => blockParenDoc innerD
+          ECase _ _ _ => blockParenDoc innerD
+          EDo _ _ => blockParenDoc innerD
+          _ => hugParens 1 innerD
+
 -- | 内部：原子位置的文档（需要时加括号）。
 atomDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
 atomDoc fuel env at e =
   if fuel <= 0 then
     empty
   else
-    case inlineAtomGo formatFuelBound env at e of
-      Just s => verbatim s
-      Nothing => blockWrapDoc (fuel - 1) env at e
+    case e of
+      ELam _ _ _ =>
+        if isSection at e then
+          inlineAtomOrBroken fuel env at e
+        else
+          secondOf (lambdaArgItem (fuel - 1) env at e)
+      _ => inlineAtomOrBroken fuel env at e
+
+-- | 内部：原子的单行优先 / 宽度不足走表达式文档。
+inlineAtomOrBroken : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
+inlineAtomOrBroken fuel env at e =
+  case inlineAtomGo formatFuelBound env at e of
+    Just s => choiceDoc (verbatim s) (atomBrokenDoc (fuel - 1) env at e)
+    Nothing => atomBrokenDoc (fuel - 1) env at e
 
 -- | 内部：`case` / `if` 的被检查表达式：优先单行，否则括号包块布局。
 scrutDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1137,12 +1252,26 @@ exprDoc fuel env at e =
   if fuel <= 0 then
     empty
   else
-    case parensToPrint at e (parenDepth at e) of
-      0 => exprDocBare fuel env at e
-      n =>
-        let
-          innerD = exprDocBare (fuel - 1) env at e
-        in if multilineExpr e then blockParenN n innerD else parenDocN n innerD
+    let
+      n = parensToPrint at e (parenDepth at e)
+    in case e of
+        ELam ps body _ =>
+          if isSection at e then
+            case n of
+              0 => exprDocBare fuel env at e
+              _ =>
+                let
+                  innerD = exprDocBare (fuel - 1) env at e
+                in hugParens n innerD
+          else
+            hugParens n (lambdaCoreDoc (fuel - 1) env at ps body)
+        _ =>
+          case n of
+            0 => exprDocBare fuel env at e
+            _ =>
+              let
+                innerD = exprDocBare (fuel - 1) env at e
+              in if parenBlocky e then blockParenN n innerD else hugParens n innerD
 
 -- | 表达式文档（不含源码括号，见 `exprDoc`）。
 exprDocBare : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1171,7 +1300,7 @@ exprDocCore fuel env at e =
               Just (v, t) => group $ appendDoc (text "(") $ appendDoc (nest 2 $ appendDoc (exprDoc (fuel - 1) env at v) $ appendDoc (text " : ") $ exprDoc (fuel - 1) env at t) $ text ")"
               Nothing => appDoc (fuel - 1) env at (EApp fn args sp) fn args
       EArrow@{ name, implicit, qty, row, dom, cod, ref = _ } => arrowDoc (fuel - 1) env at qty implicit name row dom cod
-      ELam ps body _ => group $ appendDoc (text ("\\" ++ joinComma (map firstOf ps) ++ " =>")) $ nest 2 $ appendDoc (bodySep body) $ exprDoc (fuel - 1) env at body
+      ELam ps body _ => lambdaCoreDoc (fuel - 1) env at ps body
       EField base f _ => appendDoc (atomDoc (fuel - 1) env at base) (text ".${f}")
       ERecord name fields _ => recordDoc (fuel - 1) env at name fields
       ERecUpdate base fields _ => recUpdateDoc (fuel - 1) env at base fields
@@ -1214,7 +1343,9 @@ letDoc fuel env at binds body =
         [] => appendDoc (text "let") inD
         [b] =>
           if inlineLetHead at b then
-            group $ appendDoc (text "let") $ appendDoc (nest 2 (appendDoc line (bindingDoc (fuel - 1) env at b))) inD
+            let
+              inlineD = group $ appendDoc (text "let") $ nest 2 (appendDoc line (bindingDoc (fuel - 1) env at b))
+            in appendDoc inlineD inD
           else
             blockD
         _ => blockD
@@ -1341,14 +1472,34 @@ infixOrApply fuel env at fn args =
           applyDoc (fuel - 1) env at fn args
       _ => applyDoc (fuel - 1) env at fn args
 
--- | 内部：普通应用；断行时每个实参一行（缩进 2）。
+-- | 内部：普通应用 / 构造子应用；实参按贪心续行填充，回调 lambda 紧贴调用头。
 applyDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> List Expr -> Doc
 applyDoc fuel env at fn args =
   if fuel <= 0 then
     empty
   else
-    group
-      (appendDoc (atomDoc (fuel - 1) env at fn) $ nest 2 $ hcat $ map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) args)
+    let
+      headD = atomDoc (fuel - 1) env at fn
+    in fillItems ((headD, headD) :: map (\a => argFillItem (fuel - 1) env at a) args)
+
+-- | 内部：单个实参的（放置探测, 实际文档）；lambda 只按括号 + 头部探测。
+argFillItem : Int -> List FixityDecl -> FmtCtx -> Expr -> (Doc, Doc)
+argFillItem fuel env at e =
+  if fuel <= 0 then
+    (empty, empty)
+  else
+    case e of
+      ELam _ _ _ =>
+        if isSection at e then
+          let
+            d = atomDoc (fuel - 1) env at e
+          in (d, d)
+        else
+          lambdaArgItem (fuel - 1) env at e
+      _ =>
+        let
+          d = atomDoc (fuel - 1) env at e
+        in (d, d)
 
 -- | 内部：把中缀链按源码顺序摊平成「操作数表 + 运算符表」。
 -- parser 把链步降级成 `EApp (EVar op) [l, r]`，这里按表面形状认出来；源码括号是链的
