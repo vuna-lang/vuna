@@ -186,16 +186,15 @@ typeIntrinsicArities ln =
 
 -- | 名字对应的内建类型构造子 arity；不是内建类型构造子时返回 `-1`。
 export typeIntrinsicArityOf : LangNames -> String -> Int
-typeIntrinsicArityOf ln name = typeIntrinsicArityOfRest name (typeIntrinsicArities ln)
-
--- | `typeIntrinsicArityOf` 的递归实现：在 arity 表里线性找名字。
-typeIntrinsicArityOfRest : String -> List TypeIntrinsic -> Int
-typeIntrinsicArityOfRest name [] = 0 - 1
-typeIntrinsicArityOfRest name (t :: rest) =
-  if typeIntrinsicCtorName t == name then
-    typeIntrinsicCtorArity t
+typeIntrinsicArityOf ln name =
+  if name == arrayTypeName ln ||
+    name == cellTypeName ||
+    name == borrowViewTypeName ln ||
+    name == mutTypeName ||
+    name == mdynArrayTypeName then
+    1
   else
-    typeIntrinsicArityOfRest name rest
+    0 - 1
 
 -- | 所有内建类型构造子的名字列表（类型位置放行面用）。
 export typeIntrinsicCtorNames : LangNames -> List String
@@ -230,7 +229,16 @@ builtinFamilyTypeNames ln =
 
 -- | 没有定义模块的全局类型头：primitive 类型 + 内建类型构造子 + 编译器提供的内建族。
 export isBuiltinTypeHead : LangNames -> String -> Bool
-isBuiltinTypeHead ln name = isTypeConstructorName ln name || memName name (builtinFamilyTypeNames ln)
+isBuiltinTypeHead ln name =
+  isTypeConstructorName ln name ||
+  name == boolTypeName ln ||
+  name == natTypeName ln ||
+  name == unitTypeName ln ||
+  name == finTypeName ln ||
+  name == vecTypeName ln ||
+  name == listFamilyName ln ||
+  name == orderingTypeName ln ||
+  name == arrayTypeName ln
 
 -- | 内建 io 效应：标签全名 → entry 预装的 handler。
 record BuiltinEffect where
@@ -287,23 +295,43 @@ builtinEffectOf BkTty =
     (BRLabelEffect LiEffectTtyTag)
     (Just "Base.Effect.Tty.Vuna__ttyDefault")
 
--- | 家族 → 行标签全名（库级标签查已解析表，io 用内部固定身份）。
-export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
-builtinEffectTag ln kind = builtinRowLabelName ln (builtinEffectOf kind).beTag
+-- | 家族 → 预装 handler 实现名（空串 = 只有行、不预装 handler）。
+builtinEffectImplName : BuiltinEffectKind -> String
+builtinEffectImplName BkIo = ""
+builtinEffectImplName BkConsole = "Prelude.Vuna__consoleDefault"
+builtinEffectImplName BkFs = "Prelude.Vuna__fsDefault"
+builtinEffectImplName BkClock = "Prelude.Vuna__clockDefault"
+builtinEffectImplName BkEnv = "Prelude.Vuna__envDefault"
+builtinEffectImplName BkProcess = "Base.Effect.Process.Vuna__processDefault"
+builtinEffectImplName BkStdin = "Base.Effect.Stdin.Vuna__stdinDefault"
+builtinEffectImplName BkTty = "Base.Effect.Tty.Vuna__ttyDefault"
 
--- 行标签身份直接是 effect 规范名（不再有内部族前缀 / 别名）。
-builtinEffectTagMatches : LangNames -> BuiltinEffectKind -> String -> Bool
-builtinEffectTagMatches ln kind tag =
-  tag == builtinEffectTag ln kind
+-- | 家族 → 行标签全名（库级标签查已解析表，io 用内部固定身份）。
+-- 直接按家族匹配，不构造 `BuiltinEffect` / 行标签 / `Maybe` 中间值。
+export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
+builtinEffectTag ln kind =
+  case kind of
+    BkIo => ioEffectTagName
+    BkConsole => effectItemName ln LiEffectConsoleTag
+    BkFs => effectItemName ln LiEffectFsTag
+    BkClock => effectItemName ln LiEffectClockTag
+    BkEnv => effectItemName ln LiEffectEnvTag
+    BkProcess => effectItemName ln LiEffectProcessTag
+    BkStdin => effectItemName ln LiEffectStdinTag
+    BkTty => effectItemName ln LiEffectTtyTag
 
 -- | 行标签 → 家族；标签来自源码 / IR，文本查询是 ABI 边界。
 export builtinKindOfTag : LangNames -> String -> Maybe BuiltinEffectKind
-builtinKindOfTag ln tag = builtinKindOfTagRest ln tag allValues
-
-builtinKindOfTagRest : LangNames -> String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
-builtinKindOfTagRest ln tag [] = Nothing
-builtinKindOfTagRest ln tag (kind :: rest) =
-  if builtinEffectTagMatches ln kind tag then Just kind else builtinKindOfTagRest ln tag rest
+builtinKindOfTag ln tag =
+  if tag == builtinEffectTag ln BkIo then Just BkIo
+  else if tag == builtinEffectTag ln BkConsole then Just BkConsole
+  else if tag == builtinEffectTag ln BkFs then Just BkFs
+  else if tag == builtinEffectTag ln BkClock then Just BkClock
+  else if tag == builtinEffectTag ln BkEnv then Just BkEnv
+  else if tag == builtinEffectTag ln BkProcess then Just BkProcess
+  else if tag == builtinEffectTag ln BkStdin then Just BkStdin
+  else if tag == builtinEffectTag ln BkTty then Just BkTty
+  else Nothing
 
 effectImplName : Maybe String -> String
 effectImplName Nothing = ""
@@ -328,21 +356,28 @@ builtinEffects = map builtinEffectOf allValues
 
 -- | 标签对应的 `runXHost` 实现名；不是内建 io 效应时返回空串。
 export builtinEffectImplOf : LangNames -> String -> String
-builtinEffectImplOf ln tag = builtinEffectImplOfRest ln tag allValues
-
-builtinEffectImplOfRest : LangNames -> String -> List BuiltinEffectKind -> String
-builtinEffectImplOfRest ln tag [] = ""
-builtinEffectImplOfRest ln tag (kind :: rest) =
-  if builtinEffectTagMatches ln kind tag then effectImplName (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
+builtinEffectImplOf ln tag =
+  if tag == builtinEffectTag ln BkIo then builtinEffectImplName BkIo
+  else if tag == builtinEffectTag ln BkConsole then builtinEffectImplName BkConsole
+  else if tag == builtinEffectTag ln BkFs then builtinEffectImplName BkFs
+  else if tag == builtinEffectTag ln BkClock then builtinEffectImplName BkClock
+  else if tag == builtinEffectTag ln BkEnv then builtinEffectImplName BkEnv
+  else if tag == builtinEffectTag ln BkProcess then builtinEffectImplName BkProcess
+  else if tag == builtinEffectTag ln BkStdin then builtinEffectImplName BkStdin
+  else if tag == builtinEffectTag ln BkTty then builtinEffectImplName BkTty
+  else ""
 
 -- | 该标签是否是内建 io 效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : LangNames -> String -> Bool
-isBuiltinEffectTag ln tag = builtinEffectExistsRest ln tag allValues
-
-builtinEffectExistsRest : LangNames -> String -> List BuiltinEffectKind -> Bool
-builtinEffectExistsRest ln tag [] = False
-builtinEffectExistsRest ln tag (kind :: rest) =
-  if builtinEffectTagMatches ln kind tag then True else builtinEffectExistsRest ln tag rest
+isBuiltinEffectTag ln tag =
+  tag == builtinEffectTag ln BkIo ||
+  tag == builtinEffectTag ln BkConsole ||
+  tag == builtinEffectTag ln BkFs ||
+  tag == builtinEffectTag ln BkClock ||
+  tag == builtinEffectTag ln BkEnv ||
+  tag == builtinEffectTag ln BkProcess ||
+  tag == builtinEffectTag ln BkStdin ||
+  tag == builtinEffectTag ln BkTty
 
 -- ---------------------------------------------------------------
 -- 内建 io 能力矩阵：标签 × 后端
@@ -808,20 +843,17 @@ finOfNatSuccName ln = backendItemName ln LiFinOfNatSuccName
 -- | 类型位置的放行面：primitive 类型名 + 内建类型构造子。
 -- | 源码短名 → 类型身份的 canonical 文本（primitive 与内建类型构造子）。
 export intrinsicTypeTarget : LangNames -> String -> Maybe String
-intrinsicTypeTarget ln "Int" = Just (intTypeName ln)
-intrinsicTypeTarget ln "String" = Just (strTypeName ln)
-intrinsicTypeTarget ln "Float" = Just (floatTypeName ln)
-intrinsicTypeTarget ln "Region" = Just (regionTypeName ln)
-intrinsicTypeTarget ln name = lookupShortType name (typeIntrinsicArities ln)
-
--- | 在类型构造子表里按短名查 canonical 文本。
-lookupShortType : String -> List TypeIntrinsic -> Maybe String
-lookupShortType _ [] = Nothing
-lookupShortType name (t :: rest) =
-  if lastSegment (typeIntrinsicCtorName t) == name then
-    Just (typeIntrinsicCtorName t)
-  else
-    lookupShortType name rest
+intrinsicTypeTarget ln name =
+  if name == "Int" then Just (intTypeName ln)
+  else if name == "String" then Just (strTypeName ln)
+  else if name == "Float" then Just (floatTypeName ln)
+  else if name == "Region" then Just (regionTypeName ln)
+  else if name == lastSegment (arrayTypeName ln) then Just (arrayTypeName ln)
+  else if name == lastSegment cellTypeName then Just cellTypeName
+  else if name == lastSegment (borrowViewTypeName ln) then Just (borrowViewTypeName ln)
+  else if name == lastSegment mutTypeName then Just mutTypeName
+  else if name == lastSegment mdynArrayTypeName then Just mdynArrayTypeName
+  else Nothing
 
 -- | 取点号名的最后一段（从右向左扫描，不构造 split 列表）。
 lastSegmentScan : String -> Int -> Int -> Int -> String
@@ -848,7 +880,17 @@ intrinsicSourceTypeNames ln =
 
 -- | 该短名是否是类型位置放行的内建类型名。
 export isIntrinsicTypeName : LangNames -> String -> Bool
-isIntrinsicTypeName ln name = memName name (builtinTypeNames ln)
+isIntrinsicTypeName ln name =
+  isTypeConstructorName ln name ||
+  name == lastSegment (intTypeName ln) ||
+  name == lastSegment (strTypeName ln) ||
+  name == lastSegment (floatTypeName ln) ||
+  name == lastSegment (regionTypeName ln) ||
+  name == lastSegment (arrayTypeName ln) ||
+  name == lastSegment cellTypeName ||
+  name == lastSegment (borrowViewTypeName ln) ||
+  name == lastSegment mutTypeName ||
+  name == lastSegment mdynArrayTypeName
 
 -- | List 的完整符号身份（base 里普通 data 声明，不是短名）：List 的判定只认它。
 export listFamilyName : LangNames -> String
