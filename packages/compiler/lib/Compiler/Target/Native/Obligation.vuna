@@ -304,12 +304,17 @@ stepPush checkFrame r st =
       FrameOpen => (st, [mkDiag OblDuplicateFrameOpen])
       FrameClosed => (st, [mkDiag OblDuplicateFrameOpen])
   else if elemReg r nativeCalleeSavedRegs then
-    if elemReg r st.osRestored then
-      (st, [mkDiagReg OblDuplicateSave r])
-    else if elemReg r st.osSaved then
-      (st, [mkDiagReg OblDuplicateSave r])
-    else
-      ({ st | osSaved = r :: st.osSaved }, [])
+    -- 只有建帧前的序言 push 才是函数级保存；帧内 push callee-saved 可能是
+    -- 多参调用的栈实参 / 临时压栈，不改变本函数的保存恢复纪律。
+    case st.osFrame of
+      FrameIdle =>
+        if elemReg r st.osRestored then
+          (st, [mkDiagReg OblDuplicateSave r])
+        else if elemReg r st.osSaved then
+          (st, [mkDiagReg OblDuplicateSave r])
+        else
+          ({ st | osSaved = r :: st.osSaved }, [])
+      _ => (st, [])
   else
     (st, [])
 
