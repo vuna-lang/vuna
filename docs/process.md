@@ -69,8 +69,8 @@ scripts/release/bootstrap.sh bootstrap
   由 release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
 - 全仓本地 / PR 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
 - 本地开发循环的快速验证用 stage0：`nix develop -c stage0-vuna test <包目录>`，不用 stage1
-  验证。验证优先级：类型优先；类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链
-  覆盖，不设常驻冒烟目录。过渡语料规则见 [tooling.md](tooling.md)。
+  验证。验证优先级：类型优先；类型保证不了的写测试（module case 与 `case.toml` 单 case /
+  family 均为一等形态，选择见 [tooling.md](tooling.md)）。
 - 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
 - 格式化：`nix fmt`（treefmt，覆盖 nix / toml / shell / json / md / py）。
 
@@ -138,9 +138,7 @@ scripts/release/bootstrap.sh bootstrap
 ## 质量策略
 
 - 主要防线是类型系统：不变量用类型、闭合 enum 与穷尽匹配编码，让错误代码写不出来。
-- 类型保证不了的用所属包 `vuna test` 单元测试；端到端暂时由自举链覆盖，不维护常驻冒烟
-  或大规模 golden 用例。
-- 正负语料只是过渡态，仅用于新旧语法兼容、新老编译器兼容、bug 修复验证或类型保证落地前的
-  快速修复；写入时必须注明目的、后续去向与删除/改写条件，条件触发时同一改动内转换或删除
-  （见 [tooling.md](tooling.md)）。
+- 类型保证不了的写所属包 `vuna test` 测试：module case 与 `case.toml` 单 case / family
+  均为一等形态，按隔离性、fixture 形状与开销选择（见 [tooling.md](tooling.md)）；端到端由
+  现有测试与自举链覆盖，不另设常驻冒烟或大规模 golden 用例。
 - 效应边界与单一入口由阶段检查和类型检查守住；工具链只有一个可执行入口。
