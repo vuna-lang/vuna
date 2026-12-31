@@ -120,6 +120,7 @@ placeKey : IrAllocPlace -> String
 placeKey place =
   case place of
     IrAllocStack => "S"
+    IrAllocOwned => "O"
     IrAllocRegion (IrAllocTargetLocal sid) => "R" ++ wrapKey (strFromInt sid)
     IrAllocRegion IrAllocTargetCaller => "C"
     IrAllocPromoteCopy sid => "M" ++ wrapKey (strFromInt sid)

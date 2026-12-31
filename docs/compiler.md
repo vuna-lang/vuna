@@ -276,10 +276,12 @@ effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束
   作用域退出时保留副本；没有外层本地作用域、含指针 / 不确定字段、线性 / owned / 可变句柄 /
   借用视图或其它逃逸形态保持显式 `GcFallback(escapes-scope)`，不静默复制（过渡项见
   `TODO.md`）。回退形态的 record 更新同样作为构造类分配点规划；其他实际在运行时落到 GC 堆的原语
-  （可变 / 借用边界物化、字符串拆包桥接、宿主结果包装与 direct handler 分配等）
-  由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入作用域放置协议
-  前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置列出。规划后校验器
-  要求每个已识别分配点（构造子 / record 更新 / 运行时字符串与数组 / 其他运行时原语 / 捕获闭包）
+  （可变 / 借用边界物化、字符串拆包桥接、数组 / `Vec` 内联元素物化、宿主结果包装与 direct
+  handler 分配等）由共享 IR 的闭合清单识别，统一写出 `GcFallback(runtime-primitive)`，未接入
+  作用域放置协议前保持显式原因，不在 runtime 里静默分配；`st` 的栈分配标记在报告中按栈放置
+  列出，owned 非 GC 堆分配族（`prim_mutNewOwned` / `prim_mutAlloc` / `prim_dynNewLayout*` /
+  `dyn_elem_load`）单独按 `owned` 类别与 `owned` 放置显式列出，不混入 GC 回退也不从报告消失。
+  规划后校验器要求每个已识别分配点（构造子 / record 更新 / 运行时字符串与数组 / 其他运行时原语 / 捕获闭包）
   恰有一个事实、runtime-primitive 事实只能使用显式回退、region 事实引用包围它的作用域、
   提升复制事实只能指向直接外层本地作用域且只包叶无指针不可变构造子、目的地分配只出现在定义体
   且调用点在作用域内；未分类的分配操作直接校验失败。native 代码生成

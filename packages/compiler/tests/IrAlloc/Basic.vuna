@@ -1509,6 +1509,71 @@ case_runtime_primitive_app_fallback () =
       _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified value-form runtime primitive"
     in MkUnit
 
+isOwnedPlace : IrAllocPlace -> Bool
+isOwnedPlace (IrAllocOwned) = True
+isOwnedPlace _ = False
+
+-- | @name runtime-array-get-audit
+export case_runtime_array_get_audit : () ->{TEnv.testenv} Unit
+case_runtime_array_get_audit () =
+  let
+    getExpr = IrRtApp (RtC RtArrayGet) [IrInt 1, IrInt 0]
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, getExpr]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" "arrayGet" points of
+      Just p => isRuntimePrimitiveFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    rejectRaw = case Validate.validateAllocationPlan decls [def] of
+      OkC _ => False
+      ErrC _ => True
+  in
+    let
+      _ = checkCase "fallback" place "array_get materialization is explicitly classified as runtime-primitive fallback"
+      _ = checkCase "valid" valid "validator accepts planned array_get fallback"
+      _ = checkCase "reject-unplanned" rejectRaw "validator rejects unclassified array_get"
+    in MkUnit
+
+-- | @name owned-alloc-audit
+export case_owned_alloc_audit : () ->{TEnv.testenv} Unit
+case_owned_alloc_audit () =
+  let
+    ownedExpr = IrRtApp (RtC RtPrimMutNewOwned) [IrInt 1, IrStr "m"]
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, ownedExpr]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" "@vuna@prim_mutNewOwned" points of
+      Just p => isOwnedPlace p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    report = Alloc.allocReportText decls planned
+    summary = Alloc.allocModuleSummary decls planned
+    decoded = IrCodec.decodeAllocModuleSummaryComplete (IrCodec.encodeAllocModuleSummary summary)
+    classOk =
+      case decoded of
+        Nothing => False
+        Just d =>
+          case iamsFunctions d of
+            [f] =>
+              case f.iafsAllocClasses of
+                [IrAllocClassOwned] => True
+                _ => False
+            _ => False
+  in
+    let
+      _ = checkCase "owned-place" place "owned allocation family is explicitly classified as non-GC owned"
+      _ = checkCase "valid" valid "validator accepts planned owned allocation"
+      _ = checkCase "report" (startsWith "alloc-audit points=1 gc-fallback=0" report && contains "category=owned" report && contains "place=owned" report) "audit report lists owned allocation as non-GC placement"
+      _ = checkCase "summary" classOk "allocation summary codec preserves owned class"
+    in MkUnit
+
 -- | @name alloc-summary-runtime-primitive-class
 export case_alloc_summary_runtime_primitive_class : () ->{TEnv.testenv} Unit
 case_alloc_summary_runtime_primitive_class () =
@@ -1531,6 +1596,7 @@ case_alloc_summary_runtime_primitive_class () =
 boundarySamplePoints : List Alloc.IrAllocPoint
 boundarySamplePoints =
   [ Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" IrAllocStack,
+    Alloc.IrAllocPoint "f" "Main" IrAllocClassOwned "@vuna@prim_mutAlloc" IrAllocOwned,
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion (IrAllocTargetLocal 3)),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocRegion IrAllocTargetCaller),
     Alloc.IrAllocPoint "f" "Main" IrAllocClassConstructor "Pair.Pair" (IrAllocPromoteCopy 3),
@@ -1541,6 +1607,7 @@ boundarySampleTexts : List String
 boundarySampleTexts =
   map Alloc.irAllocBoundaryText
     [ IrAllocStack,
+      IrAllocOwned,
       IrAllocRegion (IrAllocTargetLocal 3),
       IrAllocRegion IrAllocTargetCaller,
       IrAllocPromoteCopy 3,
@@ -1548,7 +1615,7 @@ boundarySampleTexts =
       IrAllocGcFallback IrGcNoScope ]
 
 boundarySampleExpected : List String
-boundarySampleExpected = ["none", "scope:3", "caller", "promote:scope:3", "escape:escapes-scope", "fallback:no-scope"]
+boundarySampleExpected = ["none", "none", "scope:3", "caller", "promote:scope:3", "escape:escapes-scope", "fallback:no-scope"]
 
 -- | @name allocation-boundary-audit
 export case_allocation_boundary_audit : () ->{TEnv.testenv} Unit
@@ -1561,7 +1628,7 @@ case_allocation_boundary_audit () =
   in
     let
       _ = checkCase "boundary-texts" (boundarySampleTexts == boundarySampleExpected) "boundary text derives from placement fact"
-      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 5) "distinct non-stack boundaries count once per key"
+      _ = checkCase "boundary-count" (Alloc.allocBoundaryCount boundarySamplePoints == 5) "distinct non-stack/non-owned boundaries count once per key"
       _ = checkCase "copy-sites" (Alloc.allocCopySiteCount boundarySamplePoints == 1 && contains "copy-sites=0" report) "copy sites count promote-copy placement facts; plain scope has none"
       _ = checkCase "report-boundary" (contains "boundaries=1" report && contains "boundary=scope:" report) "audit report carries derived boundary"
     in MkUnit

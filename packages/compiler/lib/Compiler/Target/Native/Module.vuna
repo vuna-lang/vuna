@@ -6431,6 +6431,7 @@ genPlacedRtAlloc fuel st place sym args =
               IrAllocPromoteCopy _ => 1
               IrAllocGcFallback _ => 0
               IrAllocStack => 0
+              IrAllocOwned => 0
         in nbind (genArgs (fuel - 1) st args) (
              \p =>
                let
@@ -6483,6 +6484,8 @@ genAllocWithPlace st slots place =
                       ]
                   in (instrs, obj, st2)
     IrAllocGcFallback _ => genAlloc st slots
+    -- owned 放置只用于审计报告，不进入 IR；若意外到达代码生成按 GC 回退保持安全。
+    IrAllocOwned => genAlloc st slots
 
 genAlloc : FGen -> Int -> (List Instr, Slot, FGen)
 genAlloc st slots =
