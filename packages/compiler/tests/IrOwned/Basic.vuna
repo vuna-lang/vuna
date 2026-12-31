@@ -107,3 +107,165 @@ case_owned_drop_plan () =
     let
       _ = checkCase "constructor-owned-rejected" ctorRejected "validator rejects owned Mut handle packed into a constructor without immediate destructuring"
     in MkUnit
+
+tempBinder : Int -> String -> IrTy -> IrBinder
+tempBinder id name elemTy = IrBinder id (IrBUser name) False (Just (IrTyMut elemTy))
+
+viewBinder : Int -> String -> IrTy -> IrBinder
+viewBinder id name elemTy = IrBinder id (IrBUser name) False (Just (IrTyBorrowView elemTy))
+
+fieldLoadOf : IrBinder -> Ir
+fieldLoadOf owner =
+  IrRtApp (RtC RtPrimMutFieldLoad) [IrVar owner, IrInt 0, IrStr "d"]
+
+fieldStoreFreeOf : IrBinder -> IrBinder -> Ir
+fieldStoreFreeOf owner temp =
+  IrRtApp (RtC RtPrimMutFieldStoreFree) [IrVar owner, IrInt 0, IrVar temp]
+
+peekOf : IrBinder -> Ir
+peekOf view = IrRtApp (RtC RtPrimMutPeekWord) [IrVar view, IrInt 0]
+
+dropBeforeOf : IrBinder -> Ir -> Ir
+dropBeforeOf target inner =
+  IrRtApp (RtM RtIrOwnedDrop) [IrInt 0, IrInt 0, IrVar target, inner]
+
+-- | @name owned-borrow-temp-plan
+export case_owned_borrow_temp_plan : () ->{TEnv.testenv} Unit
+case_owned_borrow_temp_plan () =
+  let
+    mRead = ownedBinder 20 "m"
+    tempRead = tempBinder 21 "temp" IrTyInt
+    viewRead = viewBinder 22 "view" IrTyInt
+    resRead = IrBinder 23 (IrBUser "res") False (Just IrTyInt)
+    readDef =
+      mkDef "temp-read" [mRead]
+        (IrLet [tempRead] (fieldLoadOf mRead)
+          (IrLet [viewRead] (IrVar tempRead)
+            (IrLet [resRead] (peekOf viewRead)
+              (IrRtApp (RtC RtPrimMutDiscard) [IrVar mRead]))))
+    readPlanned = planOne readDef
+    readReport = Owned.ownedDropReportText [readPlanned]
+    readValid = isOk (Owned.validateOwnedPlan decls [readPlanned])
+
+    mUnused = ownedBinder 30 "m"
+    tempUnused = tempBinder 31 "temp" IrTyInt
+    unusedDef =
+      mkDef "temp-unused" [mUnused]
+        (IrLet [tempUnused] (fieldLoadOf mUnused)
+          (IrRtApp (RtC RtPrimMutDiscard) [IrVar mUnused]))
+    unusedPlanned = planOne unusedDef
+    unusedReport = Owned.ownedDropReportText [unusedPlanned]
+    unusedValid = isOk (Owned.validateOwnedPlan decls [unusedPlanned])
+
+    hDyn = IrBinder 40 (IrBUser "h") False (Just IrTyOpaque)
+    idxDyn = IrBinder 41 (IrBUser "idx") False (Just IrTyInt)
+    tempDyn = tempBinder 42 "temp" IrTyInt
+    viewDyn = viewBinder 43 "view" IrTyInt
+    dynDef =
+      mkDef "dyn-temp-read" [hDyn, idxDyn]
+        (IrLet [tempDyn]
+          (IrRtApp (RtC RtPrimDynElemLoad) [IrVar hDyn, IrVar idxDyn, IrStr "d"])
+          (IrLet [viewDyn] (IrVar tempDyn) (peekOf viewDyn)))
+    dynPlanned = planOne dynDef
+    dynReport = Owned.ownedDropReportText [dynPlanned]
+    dynValid = isOk (Owned.validateOwnedPlan decls [dynPlanned])
+
+    mInout = ownedBinder 50 "m"
+    tempInout = tempBinder 51 "temp" IrTyInt
+    viewInout = viewBinder 52 "view" IrTyInt
+    resInout = IrBinder 53 (IrBUser "res") False (Just IrTyInt)
+    inoutDef =
+      mkDef "temp-inout" [mInout]
+        (IrLet [tempInout] (fieldLoadOf mInout)
+          (IrLet [viewInout] (IrVar tempInout)
+            (IrLet [resInout] (peekOf viewInout)
+              (IrLet [] (fieldStoreFreeOf mInout tempInout) (IrInt 7)))))
+    inoutPlanned = planOne inoutDef
+    inoutReport = Owned.ownedDropReportText [inoutPlanned]
+    inoutValid = isOk (Owned.validateOwnedPlan decls [inoutPlanned])
+
+    hMissing = IrBinder 60 (IrBUser "h") False (Just IrTyOpaque)
+    tempMissing = tempBinder 61 "temp" IrTyInt
+    viewMissing = viewBinder 62 "view" IrTyInt
+    missingDef =
+      mkDef "temp-missing" [hMissing]
+        (IrLet [tempMissing] (fieldLoadOf hMissing)
+          (IrLet [viewMissing] (IrVar tempMissing) (peekOf viewMissing)))
+    missingRejected = not (isOk (Owned.validateOwnedPlan decls [missingDef]))
+
+    hDouble = IrBinder 70 (IrBUser "h") False (Just IrTyOpaque)
+    tempDouble = tempBinder 71 "temp" IrTyInt
+    doubleDef =
+      mkDef "temp-double" [hDouble]
+        (IrLet [tempDouble] (fieldLoadOf hDouble)
+          (dropBeforeOf tempDouble (dropBeforeOf tempDouble (IrInt 0))))
+    doubleRejected = not (isOk (Owned.validateOwnedPlan decls [doubleDef]))
+
+    hAfter = IrBinder 80 (IrBUser "h") False (Just IrTyOpaque)
+    tempAfter = tempBinder 81 "temp" IrTyInt
+    viewAfter = viewBinder 82 "view" IrTyInt
+    afterDef =
+      mkDef "temp-view-after-drop" [hAfter]
+        (IrLet [tempAfter] (fieldLoadOf hAfter)
+          (IrLet [viewAfter] (IrVar tempAfter)
+            (dropBeforeOf tempAfter (peekOf viewAfter))))
+    afterRejected = not (isOk (Owned.validateOwnedPlan decls [afterDef]))
+
+    hWriteLate = IrBinder 90 (IrBUser "h") False (Just IrTyOpaque)
+    tempWriteLate = tempBinder 91 "temp" IrTyInt
+    writeLateDef =
+      mkDef "temp-write-after-drop" [hWriteLate]
+        (IrLet [tempWriteLate] (fieldLoadOf hWriteLate)
+          (dropBeforeOf tempWriteLate (fieldStoreFreeOf hWriteLate tempWriteLate)))
+    writeLateRejected = not (isOk (Owned.validateOwnedPlan decls [writeLateDef]))
+
+    hLam = IrBinder 100 (IrBUser "h") False (Just IrTyOpaque)
+    tempLam = tempBinder 101 "temp" IrTyInt
+    viewLam = viewBinder 102 "view" IrTyInt
+    lamDef =
+      mkDef "temp-lam-capture" [hLam]
+        (IrLet [tempLam] (fieldLoadOf hLam)
+          (IrLet [viewLam] (IrVar tempLam)
+            (IrLam [] (mkIrLamSpec (Just IrTyInt)) (IrVar viewLam))))
+    lamRejected = not (isOk (Owned.validateOwnedPlan decls [lamDef]))
+
+    hChain = IrBinder 110 (IrBUser "h") False (Just IrTyOpaque)
+    tempChain = tempBinder 111 "temp" IrTyInt
+    viewChain1 = viewBinder 112 "v1" IrTyInt
+    viewChain2 = viewBinder 113 "v2" IrTyInt
+    chainDef =
+      mkDef "temp-alias-chain" [hChain]
+        (IrLet [tempChain] (fieldLoadOf hChain)
+          (IrLet [viewChain1] (IrVar tempChain)
+            (IrLet [viewChain2] (IrVar viewChain1) (peekOf viewChain2))))
+    chainPlanned = planOne chainDef
+    chainReport = Owned.ownedDropReportText [chainPlanned]
+    chainValid = isOk (Owned.validateOwnedPlan decls [chainPlanned])
+  in
+    let
+      _ = checkCase "temp-read-last-use"
+        (contains "owned-drop def=temp-read unit=Main binder=temp kind=last-use placement=after" readReport && readValid)
+        "field borrow temp owner block drops after the last view use and validates"
+      _ = checkCase "temp-unused-before"
+        (contains "owned-drop def=temp-unused unit=Main binder=temp kind=unused placement=before" unusedReport && unusedValid)
+        "unused field borrow temp block drops before callback body"
+      _ = checkCase "dyn-temp-last-use"
+        (contains "owned-drop def=dyn-temp-read unit=Main binder=temp kind=last-use placement=after" dynReport && dynValid)
+        "container borrow temp block is tracked as owned and drops after last view use"
+      _ = checkCase "temp-inout-store-consume"
+        (contains "owned-drop def=temp-inout unit=Main binder=m kind=last-use placement=after" inoutReport && not (contains "binder=temp" inoutReport) && inoutValid)
+        "inout field writeback consumes the temp block without a duplicate drop"
+      _ = checkCase "temp-missing-drop-rejected" missingRejected
+        "validator rejects a borrow temp owner block without release"
+      _ = checkCase "temp-duplicate-drop-rejected" doubleRejected
+        "validator rejects duplicate release of a borrow temp owner block"
+      _ = checkCase "temp-view-after-drop-rejected" afterRejected
+        "validator rejects view use after its temp owner block is released"
+      _ = checkCase "temp-write-after-drop-rejected" writeLateRejected
+        "validator rejects inout writeback after the temp owner block is released"
+      _ = checkCase "temp-lam-capture-rejected" lamRejected
+        "validator rejects a lambda capturing a borrowed view"
+      _ = checkCase "temp-alias-chain-last-use"
+        (contains "owned-drop def=temp-alias-chain unit=Main binder=temp kind=last-use placement=after" chainReport && chainValid)
+        "transitive view aliases fold to the owner for last-use placement"
+    in MkUnit

@@ -222,14 +222,17 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   `TC_BorrowCallbackShape`，Lowering 只处理直接契约调用，不保留 `@vuna@Cell` 回退路径。
   `withBorrowField` / `inoutField` 的 selector 直接 projection lambda 解析为 `Ir.Mut` 字段路径，
   偏移与字段描述符复用 `Ir.Layout`；运行时经 `mut_field_load` / `mut_field_store_free`
-  （或只读 `mut_discard`）复用临时 owned block 的既有借用原语。`Borrow` / `BorrowMut` 视图底层使用专用内部标记 `_BorrowView`
+  （只读路径的 `mut_discard` 由 owned 规划释放事实发射）复用临时 owned block 的既有借用原语。
+  `Borrow` / `BorrowMut` 视图底层使用专用内部标记 `_BorrowView`
   （`Common.Intrinsics` / IR 的 `IrTyBorrowView`），与 `STRef` / `Ref` 的 Cell 引用分开；布局、
   校验、codec 与缓存 key 同步覆盖该表示，运行期 ABI 仍是 owner block 指针。
   Lowering 在程序级环境里用 `Ref` 缓存一次构建的 `Ir.Layout` 声明表，供每个 `Mut` / 借用 /
   容器布局调用复用。
 - **owned 释放规划**：共享 IR pass `Compiler.Ir.Owned` 在分配规划之后、代码生成之前识别
   `IrTyMut`（含去装箱 newtype），跟踪 owned 句柄的移动 / 消费（函数实参按被调签名区分移动与
-  只读借用视图、`Mut.update` 别名链、借用契约返回的 `Borrowed` owner 模式）并插入显式
+  只读借用视图、`Mut.update` 别名链、借用契约返回的 `Borrowed` owner 模式）与字段 / 容器借用
+  的临时 owner block（加载原语产出 owned、store-free 消费第三参且首参非消费借用，视图别名含
+  `Borrow.update` 传递别名折算到 owner），并插入显式
   `@ir@owned@drop [kind, placement, binder, inner]` 事实；闭合枚举 `IrOwnedDropKind` /
   `IrOwnedDropPlacement` 区分未使用 / 模式未用 / 最后使用与前后位置，分支逐路径释放。native
   代码生成只消费事实发射 `mut_discard`，不重新推断释放点；运行时把块挂回尺寸类空闲链供后续

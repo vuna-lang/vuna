@@ -2109,18 +2109,17 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
                                                   pMB = freshIrBinder (secondOf po) "__borrowOwner" mutTy
                                                   mB = firstOf pMB
                                                   st2 = secondOf pMB
-                                                  pTemp = freshIrBinder st2 "__borrowField" (IrTyRef fieldTy)
+                                                  pTemp = freshIrBinder st2 "__borrowField" (IrTyMut fieldTy)
                                                   tempB = firstOf pTemp
                                                   st3 = secondOf pTemp
                                                   pView = freshIrBinder st3 "__borrowView" (IrTyBorrowView fieldTy)
                                                   viewB = firstOf pView
                                                   st4 = secondOf pView
                                                   loadCall = Synthetic.applyAllIr (IrRt (RtC RtPrimMutFieldLoad)) [IrVar mB, IrInt place.irMutPlaceOffset, IrStr desc]
-                                                  postCall =
-                                                    if isMut then
-                                                      Synthetic.applyAllIr (IrRt (RtC RtPrimMutFieldStoreFree)) [IrVar mB, IrInt place.irMutPlaceOffset, IrVar tempB]
-                                                    else
-                                                      Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar tempB]
+                                                  writeBackCall =
+                                                    Synthetic.applyAllIr
+                                                      (IrRt (RtC RtPrimMutFieldStoreFree))
+                                                      [IrVar mB, IrInt place.irMutPlaceOffset, IrVar tempB]
                                                 in Compiler.Common.Check.bind (lowerBorrowFieldBody (fuel - 1) env st4 binders body viewB) (
                                                      \pbody =>
                                                        let
@@ -2131,12 +2130,12 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
                                                          st5 = secondOf pRes
                                                        in Compiler.Common.Check.bind (borrowResultIr env mutTy resultTy (IrVar mB) (IrVar resB)) (
                                                             \pc =>
-                                                              OkC
+                                                              let tail = if isMut then IrLet [] writeBackCall pc else pc
+                                                              in OkC
                                                                 (IrLet [mB] mIr
                                                                   (IrLet [tempB] loadCall
                                                                     (IrLet [viewB] (IrVar tempB)
-                                                                      (IrLet [resB] bodyIr
-                                                                        (IrLet [] postCall pc)))), recordBorrowScope st5 scopeId kind viewB.irBinderId)
+                                                                      (IrLet [resB] bodyIr tail))), recordBorrowScope st5 scopeId kind viewB.irBinderId)
                                                           )
                                                    )
                                             )
@@ -2634,7 +2633,7 @@ lowerContainerBorrowAt fuel env st binders call =
                         pIdx = freshIrBinder st3 "__borrowIndex" IrTyInt
                         idxB = firstOf pIdx
                         st4 = secondOf pIdx
-                        pTemp = freshIrBinder st4 "__borrowElem" (IrTyRef elemTy)
+                        pTemp = freshIrBinder st4 "__borrowElem" (IrTyMut elemTy)
                         tempB = firstOf pTemp
                         st5 = secondOf pTemp
                         pView = freshIrBinder st5 "__borrowView" (IrTyBorrowView elemTy)
@@ -2644,13 +2643,10 @@ lowerContainerBorrowAt fuel env st binders call =
                           Synthetic.applyAllIr
                             (IrRt (RtC RtPrimDynElemLoad))
                             [IrVar hB, IrVar idxB, IrStr desc]
-                        postCall =
-                          if call.cbcIsMut then
-                            Synthetic.applyAllIr
-                              (IrRt (RtC RtPrimDynElemStoreFree))
-                              [IrVar hB, IrVar idxB, IrVar tempB]
-                          else
-                            Synthetic.applyAllIr (IrRt (RtC RtPrimMutDiscard)) [IrVar tempB]
+                        writeBackCall =
+                          Synthetic.applyAllIr
+                            (IrRt (RtC RtPrimDynElemStoreFree))
+                            [IrVar hB, IrVar idxB, IrVar tempB]
                       in case mutCallbackParts call.cbcBody of
                            Just parts =>
                              Compiler.Common.Check.bind (mutCallbackBinders st6 (firstOf parts) viewB) (
@@ -2661,7 +2657,7 @@ lowerContainerBorrowAt fuel env st binders call =
                                      bodyBinders = append lambdaBinders binders
                                    in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st7 bodyBinders (secondOf parts)) (
                                        \pbody =>
-                                         let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB viewB loadCall postCall (firstOf pbody)
+                                         let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB viewB loadCall writeBackCall call.cbcIsMut (firstOf pbody)
                                          in OkC (Just (firstOf wrapped, recordBorrowScope (secondOf wrapped) scopeId kind viewB.irBinderId))
                                      )
                              )
@@ -2670,19 +2666,24 @@ lowerContainerBorrowAt fuel env st binders call =
                                  \pf =>
                                    let
                                      applied = Synthetic.applyAllIr (firstOf pf) [IrVar viewB]
-                                     wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB viewB loadCall postCall applied
+                                     wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB viewB loadCall writeBackCall call.cbcIsMut applied
                                    in OkC (Just (firstOf wrapped, recordBorrowScope (secondOf wrapped) scopeId kind viewB.irBinderId))
                              )
                     )
               )
         )
 
-wrapContainerBorrow : LwSt -> IrBinder -> Ir -> IrBinder -> Ir -> IrBinder -> IrBinder -> Ir -> Ir -> Ir -> (Ir, LwSt)
-wrapContainerBorrow stRes hB hIr idxB idxIr tempB viewB loadCall postCall bodyExpr =
+wrapContainerBorrow : LwSt -> IrBinder -> Ir -> IrBinder -> Ir -> IrBinder -> IrBinder -> Ir -> Ir -> Bool -> Ir -> (Ir, LwSt)
+wrapContainerBorrow stRes hB hIr idxB idxIr tempB viewB loadCall writeBackCall isMut bodyExpr =
   let
     pRes = freshIrBinder stRes "__borrowResult" IrTyOpaque
     resB = firstOf pRes
     stOut = secondOf pRes
+    tail =
+      if isMut then
+        IrLet [] writeBackCall (IrVar resB)
+      else
+        IrVar resB
     result =
       IrLet
         [hB]
@@ -2696,7 +2697,7 @@ wrapContainerBorrow stRes hB hIr idxB idxIr tempB viewB loadCall postCall bodyEx
             (IrLet
               [viewB]
               (IrVar tempB)
-              (IrLet [resB] bodyExpr (IrLet [] postCall (IrVar resB))))))
+              (IrLet [resB] bodyExpr tail))))
   in (result, stOut)
 
 borrowResultIr : LwEnv -> IrTy -> IrTy -> Ir -> Ir -> Check Ir

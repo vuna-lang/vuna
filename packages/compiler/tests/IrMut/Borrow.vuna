@@ -202,6 +202,57 @@ arenaBorrow =
       p1 = Arena.get a i1
     in v == 15 && p1.x == 3 && p1.y == 12)
 
+-- | 字段投影借用读取：临时 owned block 经 owned 规划在最后使用后释放。
+borrowFieldRead : Bool
+borrowFieldRead =
+  case Borrow.withBorrowField
+      (Mut.new (Outer { inner = Inner { ix = 3, iy = 4 }, z = 5 }))
+      (\r => r.inner.iy)
+      (\b =>
+        let v = Borrow.read b
+        in v + 1) of
+    Borrowed { owner = m, value = v } =>
+      let p = Mut.read m
+      in v == 5 && p.inner.iy == 4 && p.z == 5
+
+-- | 字段投影借用未使用视图：临时 block 在回调体前释放，不重复释放。
+borrowFieldUnused : Bool
+borrowFieldUnused =
+  case Borrow.withBorrowField
+      (Mut.new (Outer { inner = Inner { ix = 1, iy = 2 }, z = 3 }))
+      (\r => r.inner.ix)
+      (\_b => 42) of
+    Borrowed { owner = m, value = v } =>
+      let p = Mut.read m
+      in v == 42 && p.inner.ix == 1 && p.z == 3
+
+-- | 字段投影借用读出整值聚合：临时 block 保活到物化完成再释放。
+borrowFieldAggregate : Bool
+borrowFieldAggregate =
+  case Borrow.withBorrowField
+      (Mut.new (Outer { inner = Inner { ix = 2, iy = 9 }, z = 4 }))
+      (\r => r.inner)
+      (\b =>
+        let i = Borrow.read b
+        in i.ix + i.iy) of
+    Borrowed { owner = m, value = v } =>
+      let p = Mut.read m
+      in v == 11 && p.inner.ix == 2 && p.inner.iy == 9 && p.z == 4
+
+-- | 字段投影独占借用：写回原路径并由 store_free 消费临时 block。
+borrowFieldInout : Bool
+borrowFieldInout =
+  case Borrow.inoutField
+      (Mut.new (Outer { inner = Inner { ix = 6, iy = 7 }, z = 8 }))
+      (\r => r.inner)
+      (\b =>
+        let
+          _ = Borrow.update b (\p => { p | ix = p.ix + 10 })
+        in MkUnit) of
+    Borrowed { owner = m, value = _ } =>
+      let p = Mut.read m
+      in p.inner.ix == 16 && p.inner.iy == 7 && p.z == 8
+
 -- | @name mut-borrow-ref-e2e
 export case_mut_borrow_ref_e2e : () ->{TEnv.testenv} Unit
 case_mut_borrow_ref_e2e () =
@@ -218,4 +269,8 @@ case_mut_borrow_ref_e2e () =
     _ = checkCase "mut-array-borrow" mutArrayBorrow "MutArray element borrow read/write"
     _ = checkCase "mut-dyn-borrow-grow" mutDynBorrowGrow "MutDynArray element borrow survives scope-end growth logically"
     _ = checkCase "arena-borrow" arenaBorrow "Arena node borrow read/write"
+    _ = checkCase "borrow-field-read" borrowFieldRead "withBorrowField read drops temp owner after last use"
+    _ = checkCase "borrow-field-unused" borrowFieldUnused "unused field borrow temp owner drops before body without double free"
+    _ = checkCase "borrow-field-aggregate" borrowFieldAggregate "field borrow aggregate read keeps temp owner alive through materialize"
+    _ = checkCase "borrow-field-inout" borrowFieldInout "inoutField writeback consumes temp owner block"
   in MkUnit

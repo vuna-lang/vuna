@@ -63,12 +63,20 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   `@ir@owned@drop` 事实：未使用或分支路径不再使用的 owner 在入口前释放，最后一次非消费使用
   之后立即释放；显式 `Mut.read` / `Mut.discard` 已消费的句柄不重复释放。分支按路径分别规划，
   native 只按事实发射 `mut_discard`，把块还回尺寸类空闲链供后续分配复用。
-- 内联容器 / arena 的句柄与缓冲区仍由 `@ir@st@scope` 作用域链表在退出时统一释放；借用契约的
-  临时 owner block 由 `mut_discard` / `mut_field_store_free` / `dyn_elem_store_free` 当即释放，
-  不进入最后使用计划。
+- 内联容器 / arena 的句柄与缓冲区仍由 `@ir@st@scope` 作用域链表在退出时统一释放；字段 /
+  容器借用产生的临时 owner block 同样是 `IrTyMut`，进入同一最后使用计划：只读路径
+  （`withBorrowField` / `*withBorrowAt`）删除 Lowering 的硬编码 `mut_discard`，未使用视图时在
+  回调体前以 `unused/before` 释放，使用过视图时在最后一次视图使用后以 `last-use/after` 释放，
+  由 native 按事实发射 `mut_discard`；`inoutField` / `*inoutAt` 的
+  `mut_field_store_free` / `dyn_elem_store_free` 消费临时块并释放，首参父 owner / handle 是
+  非消费借用，不再额外生成释放事实。
+- 借用视图别名（含 `Borrow.update` 返回同一视图的传递别名）在 owned 规划中折算到 owner /
+  临时块的非消费使用，使最后使用释放点、`Borrow.read` / `BorrowMut.update` / helper 传视图的
+  所有权判定与校验使用同一份别名事实。
 - 校验器保证每个被跟踪的 owned 句柄在各路径上恰有一次消费 / 释放 / 返回，释放事实目标与
-  位置合法，拒绝缺释放、重复释放与释放后使用；捕获 owned 句柄的 lambda 直接拒绝；经普通
-  record / data 聚合构造器携带 owned 句柄且未立即模式解构的 IR 形状也由校验器显式拒绝。
+  位置合法，拒绝缺释放、重复释放与释放后使用（含释放后继续经视图使用 owner、inout 写回晚于
+  释放）；捕获 owned 句柄或借用视图的 lambda 直接拒绝；经普通 record / data 聚合构造器携带
+  owned 句柄且未立即模式解构的 IR 形状也由校验器显式拒绝。
 
 ## 非 GC 边界
 
@@ -81,9 +89,10 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   `borrow-materialize` 类别；
   `BorrowMut.update` 复用原地写入降级；容器元素借用用
   `dyn_elem_load` 载入临时 owned block、`inoutAt` 以 `dyn_elem_store_free` 写回并释放、只读借用
-  以 `mut_discard` 释放。字段投影借用用 `mut_field_load` 把 owner inline 字段平拷贝到带字段布局
-  描述符的临时 owned block，`inoutField` 结束经 `mut_field_store_free` 写回并释放，只读借用以
-  `mut_discard` 释放；不支持 flat owned 布局的 owner / 字段在编译期拒绝。借用契约只允许
+  由 owned 规划在最后使用后（未使用则回调前）插入释放事实并发射 `mut_discard`。字段投影借用用
+  `mut_field_load` 把 owner inline 字段平拷贝到带字段布局描述符的临时 owned block，`inoutField`
+  结束经 `mut_field_store_free` 写回并释放，只读借用由同一 owned 规划发射 `mut_discard` 释放；
+  不支持 flat owned 布局的 owner / 字段在编译期拒绝。借用契约只允许
   饱和直接调用，非直接使用报 `TC_BorrowNonDirect`；契约名称、运行时 arity、回调形态与 lowering
   策略只在 `Compiler.Common.Intrinsics` 的闭合元数据表维护（Elab 与 Lowering 共用），回调形态
   不满足契约约束报 `TC_BorrowCallbackShape`。库级定义体仅为旧锚点保留同签名壳，当前编译器按契约
