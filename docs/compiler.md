@@ -296,7 +296,8 @@ effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束
   与 drop 观测 `dropclean=` / `dropowned=` / `droprelease=`），由 `bench/run.sh --obs`
   分别汇总成 `native.region` / `native.owned` / `native.drops`；统计只在
   运行时 `.bss` 计数器上累加，不参与分配决策、不进 codegen，也不计入 GC `live` 或内存预算。
-  零 GC / region / owned 夹具（如 `scoped_*` / `scoped_escape` / `owned_reuse_loop`）不设
+  零 GC / region / owned 夹具（如 `scoped_*` / `scoped_escape` / `owned_reuse_loop` /
+  `service_loop`）不设
   独立断言门禁：行为由普通 `vuna test` 覆盖，`gc` / `zero_gc` / `region` / `owned` / `drops`
   读数作为 `bench/run.sh --obs` 的普通确定性指标与其它指标同阈值对比（默认库顶层 CAF 等
   其他未覆盖路径仍保留显式回退原因）。长期服务循环的有界性验收口径（迭代临时归零、跨迭代

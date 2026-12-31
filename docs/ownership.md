@@ -123,8 +123,10 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
    （`budgets.toml`）只作硬兜底，不作为有界性证明；`scripts/gate.sh local` 与自举固定点仍须通过。
 
 读数和回归统一复用 `bench/run.sh --obs` 的确定性指标（`native.zero_gc` / `native.region` /
-`native.owned` / `native.drops`）与普通 `vuna test` 行为用例；提升复制只允许发生在登记逃逸
-边界，`rcopy` / `rcopyb` 不随迭代累积。不新增独立 profile / ledger / spec 体系。
+`native.owned` / `native.drops`）与普通 `vuna test` 行为用例；代表性服务循环夹具
+`bench/programs/t5/service_loop` 覆盖请求级 region 重置、动态容器清空复用、字符串 / 数组构造
+与 owned 块复用。提升复制只允许发生在登记逃逸边界，`rcopy` / `rcopyb` 不随迭代累积。不新增
+独立 profile / ledger / spec 体系。
 
 ## 非目标
 
