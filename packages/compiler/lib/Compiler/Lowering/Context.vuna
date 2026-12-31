@@ -109,10 +109,12 @@ export record LwEnv where
   lwLayoutDecls : Ref.Ref (List IrTyDecl)
   -- | 族名 → region 索引参数位置（从 `dtDataKind` 的 Pi 链派生；确定性排序）。
   lwRegionFamilies : List (String, List Int)
+  -- | effect 元数据（flow 查询单一来源；IR 行 flow 透传使用）。
+  lwEffects : List DtEffect
 
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _borrowRead _layoutDecls _regionFamilies) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain _lang _recordRuntimeTbl _structNames _mutView _borrowRead _layoutDecls _regionFamilies _effects) =
   shared
 
 export lwLangOf : LwEnv -> LangNames
@@ -131,7 +133,7 @@ export lwEnvWithLayoutDecls : Ref.Ref (List IrTyDecl) -> LwEnv -> LwEnv
 lwEnvWithLayoutDecls decls env = { env | lwLayoutDecls = decls }
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies effects) =
   LwEnv
     shared
     datas
@@ -159,10 +161,11 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     borrowRead
     layoutDecls
     regionFamilies
+    effects
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old lang recordRuntimeTbl structNames mutView borrowRead layoutDecls regionFamilies effects) =
   LwEnv
     shared
     datas
@@ -190,6 +193,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     borrowRead
     layoutDecls
     regionFamilies
+    effects
 
 -- ---------------------------------------------------------------
 -- | 列表长度（`Base.Data.List.length` 的本地名，避免与 `Ir` 里的字段名混淆）。
@@ -975,12 +979,12 @@ ctorOpaqueTableOf ln datas =
   in concatMap (\d => map (\c => (dtCtorName c, ctorOpaqueFlagsOfIn ln dataTbl c)) (dtDataCtors d)) datas
 
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
-export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> List String -> Check LwEnv
-mkLwEnv ln datas defs globals unit dictFams =
+export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> List DtEffect -> String -> List String -> Check LwEnv
+mkLwEnv ln datas defs globals effects unit dictFams =
   Compiler.Common.Check.bind (eraseDefs ln defs) (
       \p =>
         case p of
-          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs runtimeTbl globals unit dictFams)
+          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs runtimeTbl globals effects unit dictFams)
     )
 
 -- | 擦除后 Core 的 typed view：运行时 `TVar` 下标归一化；类型面（binder 槽 /
@@ -1007,8 +1011,8 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
     _ => eraseDefsGo runtimeTbl rest (d :: acc)
 
 -- | 已擦除定义直接建环境（split 路径擦一次后复用，不再二次遍历）。
-export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> NameSet.NameSet -> List (String, Term) -> String -> List String -> LwEnv
-mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
+export mkLwEnvFromErased : LangNames -> List DtData -> List DtDef -> List DtDef -> NameSet.NameSet -> List (String, Term) -> List DtEffect -> String -> List String -> LwEnv
+mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals effects unit dictFams =
   let
     lowerDefs = filter (\d => not (isBorrowContractName ln (dtDefName d))) defs
     facts = defFactsTblOf lowerDefs
@@ -1044,6 +1048,7 @@ mkLwEnvFromErased ln datas defs origDefs runtimeTbl globals unit dictFams =
     Nothing
     (Ref.new ([] : List IrTyDecl))
     (familyRegionTableOf ln datas)
+    effects
 
 -- | 环境里的运行时定义（擦除后版本；按一次分好的名字集合过滤，保持程序顺序）。
 export runtimeDefsOf : LwEnv -> List DtDef

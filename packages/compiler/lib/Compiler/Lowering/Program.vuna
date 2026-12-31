@@ -4275,7 +4275,7 @@ lowerDef env st d =
     Just body =>
       let
         defTypeVal = eval (lwLangOf env) [] $ dtDefType d
-        defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 defTypeVal
+        defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl env.lwEffects 0 defTypeVal
         regionSig = regionSigOfDefType (lwLangOf env) env.lwRegionFamilies (dtDefType d)
         stStart = LwSt st.lwNext st.lwBinder st.lwScope 0 []
       in case lowerDefBodyTerm env stStart body defTy of
@@ -4437,11 +4437,11 @@ checkProgramOf env = Compiler.Common.Check.bind (prepareProgram env) (\_ => chec
 
 -- | 构建带程序级布局声明的 lowering 环境：`tyDeclsOf` 只算一次，放进 `Ref` 共享给后续
 -- 所有 `Mut` / 借用 lowering 复用。
-export mkLowerEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> List String -> Check LwEnv
-mkLowerEnv ln datas defs globals unit dictFams =
-  Compiler.Common.Check.bind (mkLwEnv ln datas defs globals unit dictFams) (
+export mkLowerEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> List DtEffect -> String -> List String -> Check LwEnv
+mkLowerEnv ln datas defs globals effects unit dictFams =
+  Compiler.Common.Check.bind (mkLwEnv ln datas defs globals effects unit dictFams) (
       \env =>
-        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo env.lwDatas) (
+        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwEffects env.lwTyParams env.lwUnboxedInfo env.lwDatas) (
             \baseDecls =>
               let decls = append baseDecls (map structIrDeclOf env.lwStructNames)
               in OkC (lwEnvWithLayoutDecls (Ref.new decls) env)
@@ -4457,7 +4457,7 @@ mkLowerEnv ln datas defs globals unit dictFams =
 -- `CG_ListBridgeRequired`）都在这条路径上。
 export checkProgramCodegenOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
 checkProgramCodegenOf ln datas defs globals =
-  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv ln datas defs globals "" [])) (
+  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv ln datas defs globals [] "" [])) (
       \env =>
         Compiler.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (
             \_ =>
@@ -4599,7 +4599,7 @@ lowerUnitPrepared env unitDatas defs =
     structNames = unitStructNames env unitDatas defs
   in Compiler.Common.Check.bind (groupDefs env runtime) (
       \groups =>
-        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo unitDatas) (
+        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwEffects env.lwTyParams env.lwUnboxedInfo unitDatas) (
             \baseDecls =>
               let
                 decls = append baseDecls (map structIrDeclOf structNames)

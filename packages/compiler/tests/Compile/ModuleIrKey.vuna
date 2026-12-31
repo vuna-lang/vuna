@@ -62,27 +62,27 @@ ownDef body = DtDef@{ name = "Mod.own", ty = TGlobal "A", body = body, span = No
 
 factsBase : ModuleLowerInput
 factsBase =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang []
 
 factsOwnDataChanged : ModuleLowerInput
 factsOwnDataChanged =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA2] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA2] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang []
 
 factsExtDataChanged : ModuleLowerInput
 factsExtDataChanged =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData2] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData2] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang []
 
 factsRtBodyChanged : ModuleLowerInput
 factsRtBodyChanged =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper2")] [("Ext", TGlobal "A")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper2")] [("Ext", TGlobal "A")] [] False lang []
 
 factsRtTypeChanged : ModuleLowerInput
 factsRtTypeChanged =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [DtDef@{ name = "Mod.rt", ty = TGlobal "Ext2", body = TGlobal "helper1", span = Nothing }] [("Ext", TGlobal "A")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [DtDef@{ name = "Mod.rt", ty = TGlobal "Ext2", body = TGlobal "helper1", span = Nothing }] [("Ext", TGlobal "A")] [] False lang []
 
 factsGlobalsChanged : ModuleLowerInput
 factsGlobalsChanged =
-  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A2")] [] False lang
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A2")] [] False lang []
 
 -- | @name module-ir-facts-digest
 export case_module_ir_facts_digest : () ->{TEnv.testenv} Unit

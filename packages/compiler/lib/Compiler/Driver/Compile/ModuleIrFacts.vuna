@@ -34,6 +34,7 @@ export record ModuleLowerInput(..) where
   mliDictFams : List String
   mliVecFlat : Bool
   mliLang : LangNames
+  mliEffects : List DtEffect
 
 export mliAllDatas : ModuleLowerInput -> List DtData
 mliAllDatas f = append f.mliOwnDatas f.mliExtDatas
@@ -169,9 +170,10 @@ export record ModuleFactsIndex where
   mfiRuntimeNames : NameSet.NameSet
   mfiVecFlat : Bool
   mfiLang : LangNames
+  mfiEffects : List DtEffect
 
-export moduleFactsIndexOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> ModuleFactsIndex
-moduleFactsIndexOf ln allDatas allDefs allGlobals =
+export moduleFactsIndexOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> List DtEffect -> ModuleFactsIndex
+moduleFactsIndexOf ln allDatas allDefs allGlobals effects =
   let
     dataTbl = NameIndex.fromFoldableLast (map (\d => (dtDataName d, d)) allDatas)
     defTbl = NameIndex.fromFoldableLast (map (\d => (dtDefName d, d)) allDefs)
@@ -180,7 +182,7 @@ moduleFactsIndexOf ln allDatas allDefs allGlobals =
     runtimeNames = NameSet.fromFoldable (map dtDefName (partitionRuntimeDefs ln allDefs))
     marker = backendItemName ln LiVecFlatMarkerName
     vecFlat = foldl (\acc, d => acc || dtDataName d == marker) False allDatas
-  in ModuleFactsIndex dataTbl defTbl globTbl ctorTbl runtimeNames vecFlat ln
+  in ModuleFactsIndex dataTbl defTbl globTbl ctorTbl runtimeNames vecFlat ln effects
 
 collectDatas : NameIndex.NameIndex DtData -> List String -> List DtData
 collectDatas _ [] = []
@@ -274,7 +276,7 @@ moduleLowerInputOfIndex idx dictFams name ownDatas ownDefs =
            extDatas = sortDatas (collectDatas idx.mfiDataTbl (NameSet.toList extD))
            extDefs = sortDefs (collectDefs idx.mfiDefTbl (NameSet.toList extF))
            extGlobals = List.sortBy (\a, b => firstOf a <= firstOf b) (collectGlobals idx.mfiGlobTbl (NameSet.toList extG))
-         in ModuleLowerInput name "" ownDatasSorted frozen extDatas extDefs extGlobals dictFams idx.mfiVecFlat idx.mfiLang
+         in ModuleLowerInput name "" ownDatasSorted frozen extDatas extDefs extGlobals dictFams idx.mfiVecFlat idx.mfiLang idx.mfiEffects
 
 -- | 兼容入口：单模块临时构建索引（调用方多模块时应先用 `moduleFactsIndexOf`）。
 export moduleLowerInputOf :
@@ -282,13 +284,14 @@ export moduleLowerInputOf :
   List DtData ->
   List DtDef ->
   List (String, Term) ->
+  List DtEffect ->
   List String ->
   String ->
   List DtData ->
   List DtDef ->
   ModuleLowerInput
-moduleLowerInputOf ln allDatas allDefs allGlobals dictFams name ownDatas ownDefs =
-  moduleLowerInputOfIndex (moduleFactsIndexOf ln allDatas allDefs allGlobals) dictFams name ownDatas ownDefs
+moduleLowerInputOf ln allDatas allDefs allGlobals effects dictFams name ownDatas ownDefs =
+  moduleLowerInputOfIndex (moduleFactsIndexOf ln allDatas allDefs allGlobals effects) dictFams name ownDatas ownDefs
 
 sortDatas : List DtData -> List DtData
 sortDatas xs = List.sortBy (\a, b => dtDataName a <= dtDataName b) xs
@@ -326,7 +329,7 @@ moduleLowerInputDigest facts =
     opaqueNames = NameSet.toList (NameSet.fromFoldable (filter (\n => not (NameSet.member n ownNames) && NameSet.member n runtimeAll) (map dtDefName allF)))
     body =
       append
-        ["module-ir-facts 2", facts.mliName, facts.mliPkgKey, Iface.hashDatas allD, Iface.hashDefs (NameSet.fromFoldable opaqueNames) allF, Iface.hashGlobals facts.mliGlobals, langDigest facts.mliLang, (if facts.mliVecFlat then "vec-flat=1" else "vec-flat=0")]
+        ["module-ir-facts 3", facts.mliName, facts.mliPkgKey, Iface.hashDatas allD, Iface.hashDefs (NameSet.fromFoldable opaqueNames) allF, Iface.hashGlobals facts.mliGlobals, Iface.hashEffects facts.mliEffects, langDigest facts.mliLang, (if facts.mliVecFlat then "vec-flat=1" else "vec-flat=0")]
         (List.sortBy (\a, b => a <= b) facts.mliDictFams)
   in Iface.payloadDigest (join "|" body)
 
@@ -337,7 +340,7 @@ moduleLowerInputDigest facts =
 export moduleLowerEnvOf : ModuleLowerInput -> Check LwEnv
 moduleLowerEnvOf facts =
   Compiler.Common.Check.bind
-    (mkLowerEnv facts.mliLang (mliAllDatas facts) (mliAllDefs facts) facts.mliGlobals "" facts.mliDictFams)
+    (mkLowerEnv facts.mliLang (mliAllDatas facts) (mliAllDefs facts) facts.mliGlobals facts.mliEffects "" facts.mliDictFams)
     (\env => OkC { env | lwShared = { env.lwShared | irSharedVecFlat = facts.mliVecFlat } })
 
 -- | 用显式模块输入 lowering 单个模块单元（入口中立 + 规范化）。

@@ -35,18 +35,24 @@ export record IrRow(..) where
   irRowLabels : List String
   irRowTail : String
   irRowOpaque : Bool
+  -- | 行是否线性（空行线性；闭合行逐条按 effect flow；开放尾 / 不透明行保守非线性）。
+  irRowLinear : Bool
 
 export emptyIrRow : IrRow
-emptyIrRow = IrRow [] "" False
+emptyIrRow = IrRow [] "" False True
 
 export opaqueIrRow : IrRow
-opaqueIrRow = IrRow [] "" True
+opaqueIrRow = IrRow [] "" True False
 
 export irRowOpen : String -> IrRow
-irRowOpen tail = IrRow [] tail False
+irRowOpen tail = IrRow [] tail False False
 
 export irRowSingle : String -> IrRow
-irRowSingle label = IrRow [label] "" False
+irRowSingle label = IrRow [label] "" False False
+
+-- | 带 flow 事实的单条目行（TypeRender 经 DtEffect 元数据计算后构造）。
+export irRowEntry : Bool -> String -> IrRow
+irRowEntry lin label = IrRow [label] "" False lin
 
 export irRowExtend : IrRow -> IrRow -> IrRow
 irRowExtend a b =
@@ -54,6 +60,7 @@ irRowExtend a b =
     (append a.irRowLabels b.irRowLabels)
     (if b.irRowTail == "" then a.irRowTail else b.irRowTail)
     (a.irRowOpaque || b.irRowOpaque)
+    (a.irRowLinear && b.irRowLinear)
 
 -- | 行是否有确定的空集（纯行）：开放尾 / 不透明行都**不是**空行。
 export irRowIsEmpty : IrRow -> Bool
@@ -61,7 +68,8 @@ irRowIsEmpty r = r.irRowLabels == ([] : List String) && r.irRowTail == "" && not
 
 export irRowKey : IrRow -> String
 irRowKey r =
-  (if r.irRowOpaque then "opaque|" else "")
+  (if r.irRowLinear then "lin|" else "nonlin|")
+    ++ (if r.irRowOpaque then "opaque|" else "")
     ++ join "," r.irRowLabels
     ++ (if r.irRowTail == "" then "" else "|" ++ r.irRowTail)
 

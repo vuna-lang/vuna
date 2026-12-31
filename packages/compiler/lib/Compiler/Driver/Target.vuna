@@ -57,7 +57,7 @@ targetInput ctx entry =
           entryMain = fromMaybe "" program.dtProgEntryMain
           lang = program.dtProgLang
           owners = lowerOwnersOf checked.checkedSplitMeta program
-          lowered = obsSpanEff "vuna.lower" "vuna.phase" (\_ => lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals owners)
+          lowered = obsSpanEff "vuna.lower" "vuna.phase" (\_ => lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals program.dtProgEffects owners)
         in case lowered of
             ErrC e => (ErrC e)
             OkC loweredProgram =>
@@ -156,20 +156,24 @@ sortedGlobals : List (String, Term) -> List (String, Term)
 sortedGlobals globals = List.sortBy (\a, b => firstOf a <= firstOf b) globals
 
 -- | codegen 的 lowering 入口：模块级装配。
-export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners -> Check IrProgram
-lowerProgramForCodegen ln entryMain datas defs globals owners =
+sortedEffects : List DtEffect -> List DtEffect
+sortedEffects effects = List.sortBy (\a, b => dtEffectName a <= dtEffectName b) effects
+
+export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> List DtEffect -> LowerOwners -> Check IrProgram
+lowerProgramForCodegen ln entryMain datas defs globals effects owners =
   Compiler.Common.Check.bind
-    (mkLowerEnv ln (sortedDatas datas) (sortedDefs defs) (sortedGlobals globals) "" owners.loDictFams)
+    (mkLowerEnv ln (sortedDatas datas) (sortedDefs defs) (sortedGlobals globals) (sortedEffects effects) "" owners.loDictFams)
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
 -- | codegen 的 lowering 入口：模块级装配；包上下文里先查 / 写每个模块的 ModuleIR。
-export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
-lowerProgramForCodegenEff ln ctx entryMain datas defs globals owners =
+export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> List DtEffect -> LowerOwners ->{fs, env, EffProcess.process} (Check IrProgram)
+lowerProgramForCodegenEff ln ctx entryMain datas defs globals effects owners =
   let
     ds = sortedDatas datas
     fs = sortedDefs defs
     gs = sortedGlobals globals
-  in case mkLowerEnv ln ds fs gs "" owners.loDictFams of
+    es = sortedEffects effects
+  in case mkLowerEnv ln ds fs gs es "" owners.loDictFams of
       ErrC e => ErrC e
       OkC env =>
         let envFull = lwEnvWithEntryMain entryMain env
@@ -204,7 +208,7 @@ lowerModulesProgramCachedEff ln ctx env owners allDatas allDefs allGlobals =
           ErrC e => ErrC e
           OkC _ =>
             let
-              factsIdx = moduleFactsIndexOf (lwLangOf env) allDatas allDefs allGlobals
+              factsIdx = moduleFactsIndexOf (lwLangOf env) allDatas allDefs allGlobals env.lwEffects
             in case lowerBucketsWithModuleIrEff cacheEnabled ctx env owners factsIdx mods graph buckets [] 0 0 of
               ErrC e => ErrC e
               OkC q =>
