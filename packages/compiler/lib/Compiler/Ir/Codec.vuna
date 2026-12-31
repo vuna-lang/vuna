@@ -205,7 +205,7 @@ encSpanM sp acc = B.encMaybe encSpan sp acc
 -- IrRow / IrTy
 -- ---------------------------------------------------------------
 encIrRow : IrRow -> List String -> List String
-encIrRow row acc = encStrs row.irRowLabels $ B.encStr row.irRowTail $ B.encBool row.irRowOpaque acc
+encIrRow row acc = encStrs row.irRowLabels $ B.encStr row.irRowTail $ B.encBool row.irRowOpaque $ B.encBool row.irRowLinear acc
 
 decIrRow : Int -> B.Cur -> Maybe (IrRow, B.Cur)
 decIrRow fuel c =
@@ -215,7 +215,8 @@ decIrRow fuel c =
     B.thenPair (B.decList (B.decStr) fuel c) (\labels, c1 =>
       B.thenPair (B.decStr (fuel - 1) c1) (\tail, c2 =>
         B.thenPair (B.decBool (fuel - 1) c2) (\isOpaque, c3 =>
-          Just (IrRow labels tail isOpaque, c3))))
+          B.thenPair (B.decBool (fuel - 1) c3) (\isLinear, c4 =>
+            Just (IrRow labels tail isOpaque isLinear, c4)))))
 
 encIrTy : Int -> IrTy -> List String -> List String
 encIrTy fuel ty acc =

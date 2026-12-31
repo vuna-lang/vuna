@@ -379,7 +379,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 40 (region signature v8, borrow region constraints, alloc promote copy class, owned drop facts, array elem layout, value layout summary)"
+ifaceHashVersion = "vuna-iface-hash 41 (region signature v8, borrow region constraints, linear effect flow, alloc promote copy class, owned drop facts, array elem layout, value layout summary)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希
@@ -452,7 +452,7 @@ hashOpaque names = payloadDigest $ encTop (encList encStr) $ sortByText (\n => n
 export hashDatas : List DtData -> String
 hashDatas ds = payloadDigest $ encTop (encList encDtData) $ sortByText (\d => dtDataName d) ds
 
-hashEffects : List DtEffect -> String
+export hashEffects : List DtEffect -> String
 hashEffects es = payloadDigest $ encTop (encList encDtEffect) $ sortByText (\e => dtEffectName e) es
 
 hashInsts : List DtInst -> String
@@ -796,7 +796,7 @@ summaryIrProgramOf prog meta =
         Nothing => ""
     lang = prog.dtProgLang
   in Compiler.Common.Check.bind
-    (mkLowerEnv lang prog.dtProgDatas prog.dtProgDefs prog.dtProgGlobals "" owners.loDictFams)
+    (mkLowerEnv lang prog.dtProgDatas prog.dtProgDefs prog.dtProgGlobals prog.dtProgEffects "" owners.loDictFams)
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env) owners)
 
 allocSummaryMapOfProgram : DtProgram -> SplitMeta -> List String -> Check (List (String, IrAllocModuleSummary))

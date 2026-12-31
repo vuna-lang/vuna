@@ -752,6 +752,7 @@ irTySame fuel a b =
           r1.irRowLabels == r2.irRowLabels
             && r1.irRowTail == r2.irRowTail
             && r1.irRowOpaque == r2.irRowOpaque
+            && r1.irRowLinear == r2.irRowLinear
             && irTySame (fuel - 1) d1 d2
             && irTySame (fuel - 1) c1 c2
         _ => False
