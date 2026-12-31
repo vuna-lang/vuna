@@ -22,14 +22,24 @@
   只声明实际执行的效应，不照抄整行；统一数据回调类型（如 `TestFn`）可以保留能力上界。
 - **effect 与 handler**：effect 声明名必须全小写（不得含大写字母，如 `effect testenv`）；
   `effect name s`（显式 kind 写 `effect name (s : Type)`）声明 effect
-  与操作（`fun` / `ctl` / `final ctl`）及 sender；效应行可直接写 effect 名（`{console}`、
-  `{state Int}`），零参操作声明写作 `ctl op : () -> R`。effect 声明的参数、闭合分类（可 handler
-  的 `EffectHandled` / 只占行标签的 `EffectLabelOnly`，后者仅编译器内部用于 `io` 与 `st`）与
-  操作元数据贯穿模块接口和精化；行标签直接由 effect 身份加参数构成。handler `handle` /
-  `handler` 统一接受 `fun` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
-  （`ctl print s k -> ...`），并与声明 op kind 交叉校验；handler 的 `return` / op 子句与续延
-  共享残余效应行。效应续延是一次性的（one-shot），native 只保留 direct 效应 lowering，无法
-  静态证明的 handler 形状在编译期报错拒绝。实例 tag 与 `mask @tag` 机制已删除。
+  与操作（`fun` / `ctl` / `linear ctl` / `final ctl`）及 sender；`linear effect name ...` 声明
+  控制流线性 effect，只允许 `fun` 与 `linear ctl` 操作（出现 `ctl` / `final ctl` 精化期报
+  `TC_LinearEffectOpKind`）。普通 `effect` 不限制 op kind，也不会因 ops 恰好全是 `fun` 自动
+  变为线性；flow（`EffectUnrestricted` / `EffectLinear`）是独立于闭合分类的显式元数据，随接口、
+  Core / IR 行透传。效应行可直接写 effect 名（`{console}`、`{state Int}`），零参操作声明写作
+  `ctl op : () -> R`。effect 声明的参数、闭合分类（可 handler 的 `EffectHandled` / 只占行标签的
+  `EffectLabelOnly`，后者仅编译器内部用于 `io` 与 `st`）与操作元数据贯穿模块接口和精化；行标签
+  直接由 effect 身份加参数构成。`fun` 子句隐式恰好恢复一次（续延绑定量为 1）；`ctl` 子句续延
+  为仿射（`RigAtMost1`，可丢弃或恢复一次）；`linear ctl` 子句续延为线性（`Rig1`，恰好一次）。
+  线性值在 effect 调用之后仍存活时，该调用 ambient 行必须是线性行（空行线性；闭合行按每个
+  effect 的 flow 逐条判定；阶段 1 开尾 / 未解行保守非线性，无 qualified row）；若线性值跨过
+  整个 `handle`，被处理 effect 与 residual row 都必须线性，handler 子句体同规则。`io` 与 `st`
+  由编译器内部身份标为线性（仓库没有独立 `mut` effect：`Base.Mut` 是纯 owned 类型，作用域可变
+  状态用 `st s`）；标准效应仍为普通 `effect`（锚点支持 `linear effect` 语法后再迁移）。
+  handler `handle` / `handler` 统一接受 `fun` / `ctl` / `linear ctl` / `final ctl` 子句头，
+  子句直接写小写操作名（`ctl print s k -> ...`），并与声明 op kind 交叉校验；handler 的
+  `return` / op 子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留 direct
+  效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。实例 tag 与 `mask @tag` 机制已删除。
 - **direct style**：带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置
   （函数/构造子实参、`if` / `case` / 记录字段等）里的效应动作自动按求值顺序绑定，纯表达式
   自动提升到当前行；`() ->{r} a` 类型的形参是零参效应函数值，传给这类形参的实参不会被自动

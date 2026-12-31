@@ -172,10 +172,19 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
 
 ## 效应 lowering
 
-- effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind / 参数类型 / 结果类型）
+- effect 声明以结构化元数据（参数、闭合分类、flow、每个 op 的名字 / kind / 参数类型 / 结果类型）
   贯穿 Loader、模块导出、接口与精化环境；元数据显式区分可 handler 的 `EffectHandled` 与只占
   行标签的 `EffectLabelOnly`（`io` 与 `st`，无 sender / handler / evidence），行标签直接由
-  effect 身份加参数构成。
+  effect 身份加参数构成。flow（`EffectUnrestricted` / `EffectLinear`）与闭合分类正交：`linear
+effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束；`io` / `st` 与
+  `linear effect` 标为线性，普通 `effect` 恒为普通 flow。Core 行条目 `EffLabel <effect> params`
+  自带 effect 身份，行线性统一查 `DtEffect.dtEffectFlow`（不按名字文本或 op kind 反推）；IR
+  `IrRow.irRowLinear` 透传该事实并进入 codec、`irRowKey`、布局比较与模块 lowering 摘要。
+- handler 降级按 effect 的 op kinds 选择组合子：无普通 `ctl` / `final ctl` 的 effect 使用线性
+  continuation binder（`Rig1`），否则使用仿射 continuation binder（`RigAtMost1`）；`fun` 子句
+  仍由合成续延包装隐式恰好恢复一次。QTT 收尾的线性流检查遍历 Core direct-style 求值顺序：若
+  某次 effect / handler 调用之后仍有 `Rig1` binder 待使用，则要求调用行（以及 handler 的被处理
+  effect 与 residual row）线性；调用前已消费的线性值不受限制。
 - 编译器用闭合标准效应集合识别这些标签，在入口对 `main` 行里剩余的标准效应安装内部默认实现
   （转成 `{io}`），处理后只允许空行或 `{io}`；入口执行由 lowering 的隐藏边界完成，源码没有
   通用的行擦除函数。内部默认实现与 io 原语由编译器注入的内部运行时提供，源码不暴露默认
