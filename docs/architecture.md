@@ -79,3 +79,20 @@ region。类型层细节与用户可见规则以 [language.md](language.md)、[o
   携带借用作用域“不逃逸 + 契约种类”约束。摘要进入接口哈希、codec 与 native 缓存 key，不进入
   用户类型或定义性相等。
 - **非目标**：跨 effect handler / fiber 的长寿命借用与返回借用的完整推断不属于本层。
+
+## effect flow 与线性检查
+
+effect 元数据显式携带独立的控制流 flow（`EffectUnrestricted` / `EffectLinear`）：`linear
+effect` 与内部标签 `io` / `st` 为线性；普通 `effect` 即使只有 `fun` 操作也不自动线性。语义与
+用户面规则以 [language.md](language.md) 为真源，元数据 / 行表示 / IR 透传与检查实现以
+[compiler.md](compiler.md) 为真源；方向边界如下：
+
+- **行线性单一来源**：Core 行条目按 effect 身份查 `DtEffect.dtEffectFlow`；空行线性，行拼接
+  两边都线性才线性，线性行可弱化为普通行；阶段 1 开尾 / 未解行保守非线性，qualified row 留待
+  阶段 2。IR 行用闭合布尔字段保留线性事实，进入 codec 与模块缓存摘要。
+- **检查边界**：线性值（`Rig1` binder）在 effect / handler 调用后仍存活时，要求该调用行线性；
+  跨 `handle` 时被处理 effect 与 residual row 都必须线性。默认内部 handler 模板无线性资源跨过
+  时不触发拒绝。
+- **非目标**：专门的 one-shot continuation 类型、`linear ctl` continuation 捕获 / 逃逸规则与
+  effect 行多态（`LinRow` / qualified row）属于阶段 2；标准效应迁移待锚点支持 `linear effect`
+  语法后按 tail-resumptive / aborting 审计拆分。
