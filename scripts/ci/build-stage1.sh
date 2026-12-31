@@ -3,8 +3,8 @@
 #
 # 与 `nix/build/compilers.nix` 的 chainStage 保持着同一套产物布局，但直接在仓库根构建，
 # 并把包状态留在 `VUNA_PKG_STATE` 指定的位置，方便 CI 跨 job / PR 复用 stage0 的
-# ElabUnit / ModuleIR / ModuleASM 产物（缓存键由编译器源码身份 / 缓存行为身份与源码
-# 语义摘要决定；构建路径跨 CI 运行保持稳定，避免嵌套在源码位置里的绝对路径漂移）。
+# ElabUnit / ModuleIR 产物（缓存键由编译器源码身份 / 缓存行为身份与源码语义摘要决定；
+# 构建路径跨 CI 运行保持稳定，避免嵌套在源码位置里的绝对路径漂移）。
 # 不要设置 `VUNA_ELAB_FULL` / `VUNA_IFACE_WRITE_OFF`，否则增量缓存会失效。
 #
 # 用法: scripts/ci/build-stage1.sh OUTDIR

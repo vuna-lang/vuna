@@ -370,7 +370,7 @@ case_native_obligations_tail_transfer () =
   in MkUnit
 
 programWith : List Model.NativeFunc -> Model.NativeProgram
-programWith funcs = Model.NativeProgram [] [] [] funcs [] [] [] [] [] []
+programWith funcs = Model.NativeProgram [] [] [] funcs [] [] []
 
 -- | @name native-obligations-verify
 export case_native_obligations_verify : () ->{TEnv.testenv} Unit

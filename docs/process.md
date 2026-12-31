@@ -49,12 +49,12 @@ scripts/release/bootstrap.sh bootstrap
   一次性对象库路径后用 `scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` 自查，确认并修复后
   才能重跑。
 - 编译缓存复用：stage0 跨 PR 稳定，PR 的 `stage0-elab` 与 `build-stage1` 通过 GitHub Actions
-  缓存复用 stage0 产生的 `checked-module` / `location-table` / `module-ir` / `module-asm` 状态；
+  缓存复用 stage0 产生的 `checked-module` / `location-table` / `module-ir` 状态；
   缓存按锚点（`bootstrap.lock` 摘要）/ 平台 / 产物种类分段，恢复取最近前缀，写入 key 带
   `sha` / `run_id` / `run_attempt` / `job` 唯一化；共享 main 缓存只由 `push main` 写入，
   merge_group 只读。`pull_request` 额外读写按 PR 编号隔离的 `-pr-<number>-` 命名空间：恢复时
   先试 PR 前缀、再回退 main 前缀，main 的前缀匹配不到 PR key，不会互相污染；`elab` 快照在
-  `stage0-elab` 与 `build-stage1` 都保存，`ir` / `asm` 只在 `build-stage1` 保存（stage1 缓存
+  `stage0-elab` 与 `build-stage1` 都保存，`ir` 只在 `build-stage1` 保存（stage1 缓存
   口径不变，仍只由 `push main` 预热、PR 只读）。stage1 缓存按 `cache-tag`（编译器源码
   身份 + 构建者源码身份，与帧 tag 同一口径）分段；stage0 缓存按锚点与源码语义摘要决定，
   恢复旧快照只会多出不会命中的槽位，不会错配；发布仍走冷自举链与

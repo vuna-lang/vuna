@@ -270,55 +270,6 @@ renderClosure c =
     indent ".quad ${strFromInt c.ncArity}"
   ]
 
--- | 缓存模块的 runtime 片段按函数标签去重（多个模块可能生成同一个 `rt_gv_*` 包装）。
---   与 `dedupeFuncs` 同口径：保留最后一次出现。
--- | 缓存 runtime 片段按标签去重（保留最后一次出现）。
-dedupeFuncLines : List String -> List String
-dedupeFuncLines lines =
-  concatMap (\b => b) (dedupeBlocks (reverse (blocksOf lines)) NameSet.empty [])
-
--- | 运行时函数块按标签排序（缓存冷 / 暖 / 关闭三种路径输出一致）。
-sortFuncLines : List String -> List String
-sortFuncLines lines =
-  concatMap secondOf $ List.sortBy (\a, b => firstOf a <= firstOf b) $ blocksOf lines
-
--- | 把扁平的函数行切成 `(标签, 块)`。
-blocksOf : List String -> List (String, List String)
-blocksOf lines = blocksOfFuel (length lines + 1) lines
-
--- | 带 fuel 的切块（结构下降 + 燃料守卫）。
-blocksOfFuel : Int -> List String -> List (String, List String)
-blocksOfFuel fuel [] = []
-blocksOfFuel fuel (l :: rest) =
-  if fuel <= 0 then
-    []
-  else if startsWith ".globl " l then
-    let
-      p = takeBlockBody rest
-    in (substring (natFromInt 7) (natFromInt (strLength l - 7)) l, l :: firstOf p) :: blocksOfFuel (fuel - 1) (secondOf p)
-  else
-    blocksOfFuel (fuel - 1) rest
-
--- | 取一个函数的行，直到下一个 `.globl`。
-takeBlockBody : List String -> (List String, List String)
-takeBlockBody [] = ([], [])
-takeBlockBody (l :: rest) =
-  if startsWith ".globl " l then
-    ([], l :: rest)
-  else
-    let
-      p = takeBlockBody rest
-    in (l :: firstOf p, secondOf p)
-
--- | 按标签去重函数块（保留最后一次出现）。
-dedupeBlocks : List (String, List String) -> NameSet.NameSet -> List (List String) -> List (List String)
-dedupeBlocks [] _ acc = acc
-dedupeBlocks ((label, block) :: rest) seen acc =
-  if NameSet.member label seen then
-    dedupeBlocks rest seen acc
-  else
-    dedupeBlocks rest (NameSet.insert label seen) (block :: acc)
-
 -- | 函数体内出现的源码文件路径（按末次出现位置保序，供 `.file` 编号与 `.loc` 查表）。
 locFilesInBody : List Instr -> List String
 locFilesInBody instrs =
@@ -403,6 +354,9 @@ pushModuleKey acc k =
 
 -- | 模块按首次出现顺序（函数 → 字符串池 → 浮点池）；runtime 函数的 `nfModule` 是
 --   `["runtime"]`，所以 `runtime.s` 排第一。
+renderedModuleKey : NativeRenderedModule -> String
+renderedModuleKey r = r.nrmKey
+
 moduleKeysOf : NativeProgram -> List String
 moduleKeysOf p =
   let
@@ -410,10 +364,10 @@ moduleKeysOf p =
     withFuncs = foldl pushModuleKey start (map moduleKeyOfFunc p.npFuncs)
     withLits = foldl pushModuleKey withFuncs (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleLits)
     withFloats = foldl pushModuleKey withLits (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleFloats)
-    all = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
+    all = foldl pushModuleKey withFloats (map renderedModuleKey p.npRenderedModules)
   in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) (firstOf all)
 
--- | `runtime.s` 永远排第一，其余按模块 key 字典序；与是否命中缓存无关。
+-- | `runtime.s` 永远排第一，其余按模块 key 字典序。
 moduleKeyOrder : String -> String
 moduleKeyOrder key = if key == "runtime" then "" else key
 
@@ -460,14 +414,7 @@ fileOfKey key =
     parts = (split "." key : List String)
   in join "/" parts ++ ".s"
 
-renderProgramFile : NativeProgram -> NameIndex.NameIndex (List NativeFunc) -> NameIndex.NameIndex (List NativeStrLit) -> NameIndex.NameIndex (List NativeFloatLit) -> NameIndex.NameIndex String -> String -> String
-renderProgramFile p funcsTbl litsTbl floatsTbl cachedTbl key =
-  case NameIndex.lookup key cachedTbl of
-    Just text =>
-      if text == "" then renderFreshProgramFile p funcsTbl litsTbl floatsTbl key else text
-    Nothing => renderFreshProgramFile p funcsTbl litsTbl floatsTbl key
-
--- | 按模块从函数 / 字面量表现场渲染一份文件（缓存未命中或文本为空时走这里）。
+-- | 按模块从函数 / 字面量表现场渲染一份文件。
 renderFreshProgramFile : NativeProgram -> NameIndex.NameIndex (List NativeFunc) -> NameIndex.NameIndex (List NativeStrLit) -> NameIndex.NameIndex (List NativeFloatLit) -> String -> String
 renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
   let
@@ -489,17 +436,16 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
     fileLines = mapIdxText (\i, path => ".file ${strFromInt (i + 1)} \"${asmString path}\"") locPaths
     fileSection = ((if isEmpty fileLines then [] else fileLines) : List String)
     freshLines = concatMap (renderFuncWith locPaths) funcs
-    cachedRuntime = ((if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []) : List String)
-    -- 运行时文件同时收 fresh 函数与各模块缓存片段；同一标签（如值包装）可能两边都有。
-    -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
-    textLines =
-      if isRuntime then
-        sortFuncLines $ dedupeFuncLines $ append freshLines cachedRuntime
-      else
-        freshLines
-    textSection = ".section .text" :: textLines
+    textSection = ".section .text" :: freshLines
     body = append [".intel_syntax noprefix"] $ append fileSection $ append rodataSection $ append bssSection textSection
   in join "\n" (append body [".section .note.GNU-stack,\"\",@progbits"]) ++ "\n"
+
+renderedModuleText : NativeRenderedModule -> String
+renderedModuleText r = r.nrmText
+
+renderedTextOf : String -> List NativeRenderedModule -> Maybe String
+renderedTextOf _ [] = Nothing
+renderedTextOf key (r :: rest) = if renderedModuleKey r == key then Just (renderedModuleText r) else renderedTextOf key rest
 
 -- | 程序 -> 文件集（相对路径, 文本）。`runtime.s` 携带 `.rodata` 常量、`.bss` 与
 --   运行时函数；每个模块文件携带自己的字面量池与函数。同一 IR 的输出逐字节确定。
@@ -509,5 +455,9 @@ renderFiles p =
     funcsTbl = groupFuncs p.npFuncs
     litsTbl = groupLits p.npModuleLits
     floatsTbl = groupFloats p.npModuleFloats
-    cachedTbl = NameIndex.fromFoldable p.npCachedModuleTexts
-  in map (\k => (fileOfKey k, renderProgramFile p funcsTbl litsTbl floatsTbl cachedTbl k)) (moduleKeysOf p)
+  in map
+       (\k =>
+         case renderedTextOf k p.npRenderedModules of
+           Just text => (fileOfKey k, text)
+           Nothing => (fileOfKey k, renderFreshProgramFile p funcsTbl litsTbl floatsTbl k))
+       (moduleKeysOf p)

@@ -8,13 +8,13 @@ name: verify
 #         全量 obs 数据，对比确定性指标（GC / region / owned / artifact / instructions /
 #         编译器计数器）。数据与 Markdown 摘要留在本 job 日志。
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
-#         ModuleIR / ModuleASM 状态；stage1-elab / stage1-test 复用按 stage1 cache-tag
+#         ModuleIR 状态；stage1-elab / stage1-test 复用按 stage1 cache-tag
 #         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
 #         分段，恢复取最近前缀，写入 key 含 sha / runid / attempt / job 唯一化。
 #         main 命名空间只由 push main 写入，merge_group 只读；pull_request 额外读写按 PR
 #         编号隔离的 `-pr-<number>-` 命名空间（restore 先 PR 前缀、再回退 main 前缀，
 #         main 的 restore 前缀匹配不到 PR key），避免不可信分支污染 main。elab 快照在
-#         stage0-elab 与 build-stage1 都保存，ir / asm 只在 build-stage1 保存。
+#         stage0-elab 与 build-stage1 都保存，ir 只在 build-stage1 保存。
 # 不做跨 runner 计时对比；build 的计时只留在各自 job 日志备查。
 # 最后的 gate 聚合全部必需检查并保留分支规则集的必需检查上下文 `verify / gate`。
 on:
@@ -59,8 +59,7 @@ jobs:
           mkdir -p \
             "$VUNA_PKG_STATE/prelude/artifacts/checked-module" \
             "$VUNA_PKG_STATE/prelude/artifacts/location-table" \
-            "$VUNA_PKG_STATE/prelude/artifacts/module-ir" \
-            "$VUNA_PKG_STATE/prelude/artifacts/module-asm"
+            "$VUNA_PKG_STATE/prelude/artifacts/module-ir"
       - name: Restore stage0 elab cache
         continue-on-error: true
         uses: actions/cache/restore@v4
@@ -112,8 +111,7 @@ jobs:
           mkdir -p \
             "$VUNA_PKG_STATE/prelude/artifacts/checked-module" \
             "$VUNA_PKG_STATE/prelude/artifacts/location-table" \
-            "$VUNA_PKG_STATE/prelude/artifacts/module-ir" \
-            "$VUNA_PKG_STATE/prelude/artifacts/module-asm"
+            "$VUNA_PKG_STATE/prelude/artifacts/module-ir"
       - name: Restore stage0 elab cache
         continue-on-error: true
         uses: actions/cache/restore@v4
@@ -134,15 +132,6 @@ jobs:
           restore-keys: |
             ${{ steps.ns.outputs.key }}-ir-
             ${{ steps.ns.outputs.base }}-ir-
-      - name: Restore stage0 asm cache
-        continue-on-error: true
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/stage0-state/prelude/artifacts/module-asm
-          key: ${{ steps.ns.outputs.key }}-asm-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
-          restore-keys: |
-            ${{ steps.ns.outputs.key }}-asm-
-            ${{ steps.ns.outputs.base }}-asm-
       - name: Build stage1
         env:
           VUNA_PKG_STATE: ${{ runner.temp }}/stage0-state
@@ -164,13 +153,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/stage0-state/prelude/artifacts/module-ir
           key: ${{ steps.ns.outputs.key }}-ir-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
-      - name: Save stage0 asm cache
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/stage0-state/prelude/artifacts/module-asm
-          key: ${{ steps.ns.outputs.key }}-asm-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - name: Upload stage1
         if: github.event_name != 'push'
         uses: actions/upload-artifact@v4
@@ -201,7 +183,6 @@ jobs:
             ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
             ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
             ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
-            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
           key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
 
   stage1_elab:
@@ -234,7 +215,6 @@ jobs:
             ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
             ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
             ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
-            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
           key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.s1ns.outputs.key }}-elab-
@@ -275,7 +255,6 @@ jobs:
             ${{ runner.temp }}/stage1-state/prelude/artifacts/checked-module
             ${{ runner.temp }}/stage1-state/prelude/artifacts/location-table
             ${{ runner.temp }}/stage1-state/prelude/artifacts/module-ir
-            ${{ runner.temp }}/stage1-state/prelude/artifacts/module-asm
           key: ${{ steps.s1ns.outputs.key }}-elab-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           restore-keys: |
             ${{ steps.s1ns.outputs.key }}-elab-

@@ -38,13 +38,6 @@
   `GcFallback(escapes-scope)` 或按原语义拒绝，不做隐式复制。移除条件：`#1807` / `#1810` 收口前
   扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：`v0.1.1-alpha.16`；验收：
   `stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
-- `NativeUnitCache` / `ModuleASM` 的模块 key 已收窄到本单元可达闭包的定义摘要、实际消费类型
-  声明 / 分配摘要与形参事实，不再携带整程序 `ugFamDigest` / `ugSummaryDigest`；但同进程
-  whole-program native passes 仍从当前入口种子可达闭包裁剪并先对整程序优化再按模块缓存，
-  同一共享模块在不同入口下保留定义集可能不同，入口根单元不写模块缓存。后续把 native pass
-  输入显式化到模块依赖闭包 / Product 根时移除该近似并恢复跨入口共享模块缓存一致性（允许版本：
-  `v0.1.1-alpha.16`；验收：切换 app 入口 / 入口模块与库模块检查时共享模块 `ModuleASM` 重算数
-  为 0、产物字节一致，`scripts/gate.sh local` 与 `stage0-vuna test packages/compiler` 通过）。
 
 ## v0.1.1-alpha.13
 

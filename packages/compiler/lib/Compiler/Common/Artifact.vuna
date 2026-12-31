@@ -10,13 +10,11 @@ import Compiler.Common.Loc
 export data ArtifactKind(..) : Type where
   ArtifactCheckedModule : ArtifactKind
   ArtifactModuleIR : ArtifactKind
-  ArtifactModuleASM : ArtifactKind
   ArtifactLocationTable : ArtifactKind
 
 export artifactKindName : ArtifactKind -> String
 artifactKindName ArtifactCheckedModule = "checked-module"
 artifactKindName ArtifactModuleIR = "module-ir"
-artifactKindName ArtifactModuleASM = "module-asm"
 artifactKindName ArtifactLocationTable = "location-table"
 
 export modulePathOfName : String -> String

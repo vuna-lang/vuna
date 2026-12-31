@@ -10,10 +10,8 @@ import Compiler.Common.ErrorCatalog.Codegen
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.Walk
-import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Driver.Compile
-import Compiler.Driver.Compile.NativeStore
 import Compiler.Driver.Compile.ModuleIrStore
 import Compiler.Driver.Compile.ModuleIrFacts
 import Compiler.Driver.Dt.Check
@@ -24,7 +22,6 @@ import Compiler.Elab.Types
 import Compiler.Elab.Meta
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Loader.ClosureGraph
-import Compiler.Loader.CompilerId
 import Compiler.Lowering.Program
 import Compiler.Ir.Model
 import Compiler.Ir.Evidence as Evidence
@@ -33,7 +30,6 @@ import Compiler.Ir.Validate
 import Compiler.Target.Native.Model as NativeModel
 import Compiler.Target.Native.Module as NativeModule
 import Compiler.Target.Native.Render as NativeRender
-import Compiler.Target.Native.UnitCache
 import Base.Effect.Process as EffProcess
 
 
@@ -367,51 +363,15 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
--- | 程序 IR 里实际出现的模块 key 集合（native 缓存只需读这些模块）。
-nativeProgramModuleSet : IrProgram -> NameSet.NameSet
-nativeProgramModuleSet program =
-  let
-    defs = concatMap irGroupDefs program.irProgUnit.irUnitGroups
-    keys = filter (\k => k /= entryRootUnitName) (map nativeDefUnitKey defs)
-  in NameSet.fromFoldable keys
-
-nativeDefUnitKey : IrDef -> String
-nativeDefUnitKey d =
-  let u = irDefUnit d
-  in if u == "" then entryRootUnitName else u
-
-closureModNameTarget : ClosureMod -> String
-closureModNameTarget m = m.cmName
-
--- | 只读当前程序涉及的模块 native 缓存；整包闭包里未参与本次构建的模块不读。
-readProgramNativeCachesEff : PackageContext -> IrProgram -> Bool ->{fs, env, EffProcess.process} (List ClosureMod, List (String, NativeUnitCache))
-readProgramNativeCachesEff ctx program debug =
-  let
-    allMods = ifaceModsWithoutClockEff ctx
-    needed = nativeProgramModuleSet program
-    wanted = filter (\m => NameSet.member (closureModNameTarget m) needed) allMods
-    cached = readNativeCachesEff ctx wanted debug
-  in (allMods, cached)
-
 emitNativeProgram : LangNames -> PackageContext -> IrProgram -> List (String, IrAllocFunctionSummary) -> List String -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 emitNativeProgram lang ctx program summaries required printResult outDir debug =
-  let
-    identity = cacheTagEff ()
-    cachePair = readProgramNativeCachesEff ctx program debug
-    mods = firstOf cachePair
-    cached = secondOf cachePair
-    fullChecks = False
-    dbgText = if debug then "1" else "0"
-    salt = "${identity}|debug=${dbgText}"
-  in case NativeModule.buildWithCacheDebugSummaries lang fullChecks salt cached summaries required program printResult debug of
-        NativeModel.NativeRejected err => ErrC $ nativeErrDiag err
-        NativeModel.NativeOk mod =>
-          let
-            files = NativeRender.renderFiles mod
-          in let
-            _ = writeNativeFiles outDir files
-            _ = writeNativeCachesEff ctx mods files mod.npUnitWrites debug
-          in (OkC (map firstOf files, entryCapabilityWarnings lang "native" program))
+  case NativeModule.buildWithDebugSummaries lang False summaries required program printResult debug of
+    NativeModel.NativeRejected err => ErrC $ nativeErrDiag err
+    NativeModel.NativeOk mod =>
+      let
+        files = NativeRender.renderFiles mod
+        _ = writeNativeFiles outDir files
+      in OkC (map firstOf files, entryCapabilityWarnings lang "native" program)
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
 -- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
@@ -421,46 +381,6 @@ entryCapabilityWarnings ln target program =
   case program.irProgUnit.irUnitEntry of
     Nothing => []
     Just entry => rowCapabilityWarnings ln target entry.irEntryRowTags
-
--- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
-readNativeCachesEff : PackageContext -> List ClosureMod -> Bool ->{fs, env} (List (String, NativeUnitCache))
-readNativeCachesEff ctx mods debug = mapMaybeEff (readNativeCacheOne ctx debug) mods
-
--- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
-readNativeCacheOne : PackageContext -> Bool -> ClosureMod ->{fs, env} (Maybe (String, NativeUnitCache))
-readNativeCacheOne ctx debug m =
-  let
-    c = readNativeUnitEff ctx m debug
-  in (
-        case c of
-          Just u => Just (m.cmName, u)
-          Nothing => Nothing
-      )
-
--- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
-writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Bool ->{fs, env} Int
-writeNativeCachesEff _ _ _ [] _ = 0
-writeNativeCachesEff ctx mods files writes debug =
-  writeNativeCachesGo ctx (moduleGraphOf mods) (NameIndex.fromFoldable files) writes debug
-
-writeNativeCachesGo : PackageContext -> ModuleGraph -> NameIndex.NameIndex String -> List NativeUnitWrite -> Bool ->{fs, env} Int
-writeNativeCachesGo _ _ _ [] _ = 0
-writeNativeCachesGo ctx graph files (w :: rest) debug =
-  case lookupModuleGraph w.nuwModule graph of
-    Nothing => writeNativeCachesGo ctx graph files rest debug
-    Just m =>
-      case NameIndex.lookup (nativeFileOfKey w.nuwModule) files of
-        Nothing => writeNativeCachesGo ctx graph files rest debug
-        Just text =>
-          let
-            runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
-            _ =
-              writeNativeUnitEff
-                ctx
-                m
-                (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
-                debug
-          in writeNativeCachesGo ctx graph files rest debug
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
 writeNativeFiles : String -> List (String, String) ->{fs, EffProcess.process} Int

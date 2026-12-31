@@ -66,8 +66,6 @@ export data StoreDomain(..) : Type where
   SDElabUnit : StoreDomain
   -- | 模块级 lowering 产物（规范化 `IrUnit`，不含位置 span）。
   SDModuleIR : StoreDomain
-  -- | native 模块产物（`.s`）。
-  SDNativeUnit : StoreDomain
   -- | 位置 / 文档 sidecar（按原始源摘要分槽）。
   SDLocationTable : StoreDomain
   -- | 取包对象（源码字节，不含编译器指纹）。
@@ -77,7 +75,6 @@ export data StoreDomain(..) : Type where
 export storeDomainName : StoreDomain -> String
 storeDomainName SDElabUnit = "elab-unit"
 storeDomainName SDModuleIR = "module-ir"
-storeDomainName SDNativeUnit = "native-unit"
 storeDomainName SDLocationTable = "location-table"
 storeDomainName SDPkgSource = "pkg-source"
 

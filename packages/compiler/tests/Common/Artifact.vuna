@@ -22,7 +22,6 @@ case_artifact_layout () =
   let
     _ = checkCase "kind-checked" (Artifact.artifactKindName Artifact.ArtifactCheckedModule == "checked-module") "checked module kind name"
     _ = checkCase "kind-ir" (Artifact.artifactKindName Artifact.ArtifactModuleIR == "module-ir") "module ir kind name"
-    _ = checkCase "kind-asm" (Artifact.artifactKindName Artifact.ArtifactModuleASM == "module-asm") "module asm kind name"
     _ = checkCase "kind-location" (Artifact.artifactKindName Artifact.ArtifactLocationTable == "location-table") "location table kind name"
     _ = checkCase "kind-separated" (checkedPath /= irPath) "artifact kinds must not share paths"
     _ = checkCase "address-separated" (checkedPath /= nextPath) "input addresses must not share paths"
