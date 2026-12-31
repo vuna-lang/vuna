@@ -9,7 +9,8 @@
 --   * 年轻代回收只标记/清扫年轻代块，老代块不动；活下来的年轻代块在清扫时晋升；
 --   * 老代块指向年轻代块的引用靠写屏障把所在卡片置脏（`rt_write_barrier`），
 --     年轻代回收把脏卡片覆盖的区间当额外根；
---   * 连续 `gcMinorRunsLimit` 次年轻代回收、或分配预算压线时做整堆回收。
+--   * 连续 `gcMinorRunsLimit` 次年轻代回收或晋升过快时做整堆回收；分配预算压线先走常规
+--     回收，回收后仍超出预算再强制整堆回收一次。
 --
 -- 候选指针的判据：指向已注册堆段内某个 16 对齐块头之后的 payload 起点、块头合法且不是
 -- 空闲块。非移动清扫，所以保守多留只会多占内存，不会让指针失效。
@@ -164,13 +165,14 @@ markSizeLabel = "rt_mark_size"
 gcTmpLabel : String
 gcTmpLabel = "rt_gc_tmp"
 
--- | 段定位的直接映射缓存（4096 项）：每项 `[lo][hi][seg]`（24 B），`lo..hi` 是段的
---   块区 `[段头之后, bump)`；槽位取块头地址第 20..31 位（段规模约 1 MiB 级，覆盖
---   4 GiB 堆地址窗口）。一次保守扫描里候选字在多个活动段间跳转，16 项缓存对上千
---   段几乎全部 miss 并退回二分；4096 项直接映射把常见命中压到一次查表。
+-- | 段定位的直接映射缓存（8192 项）：每项 `[lo][hi][seg]`（24 B），`lo..hi` 是段的
+--   块区 `[段头之后, bump)`；槽位取块头地址第 20..32 位（段规模约 1 MiB 级，覆盖
+--   8 GiB 堆地址窗口，避免 4 GiB 窗口回绕造成的双段碰撞）。一次保守扫描里候选字
+--   在多个活动段间跳转，16 项缓存对上千段几乎全部 miss 并退回二分；8192 项直接
+--   映射把常见命中压到一次查表。
 --   缓存命中判据仍是完整 `[lo, hi)` 比较，碰撞只替换槽位，不影响正确性。
 gcCacheSlots : Int
-gcCacheSlots = 4096
+gcCacheSlots = 8192
 
 gcCacheMask : Int
 gcCacheMask = gcCacheSlots - 1
@@ -640,11 +642,33 @@ gcTryFrag p =
     p11 = gcKeep (Builder.testRegs p10 R10 R10 Builder.isOk)
     p12 = gcKeep (Builder.jcc p11 CondNz (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
     p13 = gcKeep (Builder.movReg p12 R10 Rax Builder.isOk)
-    p14 = gcKeep (Builder.movReg p13 Rdi R10 Builder.isOk)
+    p13a = gcKeep (Builder.movReg p13 R9 R10 Builder.isOk)
+    p13b = gcKeep (Builder.aluRegImm p13a AluShr R9 20 Builder.isOk)
+    p13c = gcKeep (Builder.aluRegImm p13b AluAnd R9 gcCacheMask Builder.isOk)
+    p13d = gcKeep (Builder.movReg p13c Rdx R9 Builder.isOk)
+    p13e = gcKeep (Builder.aluRegImm p13d AluShl Rdx 1 Builder.isOk)
+    p13f = gcKeep (Builder.aluRegReg p13e AluAdd Rdx R9 Builder.isOk)
+    p13g = gcKeep (Builder.aluRegImm p13f AluShl Rdx 3 Builder.isOk)
+    p13h = gcKeep (Builder.leaData p13g R11 (nativeExactDataSym gcCacheTableLabel))
+    p13i = gcKeep (Builder.aluRegReg p13h AluAdd Rdx R11 Builder.isOk)
+    p13j = gcKeep (Builder.loadWord p13i R11 (PtrRef PRdx NativeLayout.gcCacheSegField) Builder.isOk)
+    p13k = gcKeep (Builder.testRegs p13j R11 R11 Builder.isOk)
+    p13l = gcKeep (Builder.jcc p13k CondZ (Sym.gcRootLabel ".Lgc_try_seg_slow") Builder.isOk)
+    p13m = gcKeep (Builder.cmpRegMem p13l R10 (PtrRef PRdx NativeLayout.gcCacheStartField) Builder.isOk)
+    p13n = gcKeep (Builder.jcc p13m CondB (Sym.gcRootLabel ".Lgc_try_seg_slow") Builder.isOk)
+    p13o = gcKeep (Builder.cmpRegMem p13n R10 (PtrRef PRdx NativeLayout.gcCacheEndField) Builder.isOk)
+    p13p = gcKeep (Builder.jcc p13o CondB (Sym.gcRootLabel ".Lgc_try_seg_hit") Builder.isOk)
+    p13q = gcKeep (Builder.jumpAt p13p (Sym.gcRootLabel ".Lgc_try_seg_slow"))
+    p13r = gcKeep (Builder.labelAt p13q (Sym.gcRootLabel ".Lgc_try_seg_slow"))
+    p14 = gcKeep (Builder.movReg p13r Rdi R10 Builder.isOk)
     p15 = gcKeep (Builder.callSigned p14 Builder.RtSegFind Builder.isOk)
     p16 = gcKeep (Builder.testRegs p15 Rax Rax Builder.isOk)
     p17 = gcKeep (Builder.jcc p16 CondZ (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
-    p18 = gcKeep (Builder.movReg p17 Rcx Rax Builder.isOk)
+    p17a = gcKeep (Builder.jumpAt p17 (Sym.gcRootLabel ".Lgc_try_have_seg"))
+    p17b = gcKeep (Builder.labelAt p17a (Sym.gcRootLabel ".Lgc_try_seg_hit"))
+    p17c = gcKeep (Builder.movReg p17b Rax R11 Builder.isOk)
+    p17d = gcKeep (Builder.labelAt p17c (Sym.gcRootLabel ".Lgc_try_have_seg"))
+    p18 = gcKeep (Builder.movReg p17d Rcx Rax Builder.isOk)
     p19 = gcKeep (Builder.loadWord p18 R9 (PtrRef PRcx NativeLayout.segBumpField) Builder.isOk)
     p20 = gcKeep (Builder.movReg p19 Rax R10 Builder.isOk)
     p21 = gcKeep (Builder.movReg p20 Rdi R10 Builder.isOk)
@@ -688,7 +712,11 @@ gcTryFrag p =
     p59 = gcKeep (Builder.testRegs p58 R11 R11 Builder.isOk)
     p60 = gcKeep (Builder.jcc p59 CondNz (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
     p61 = gcKeep (Builder.labelAt p60 (Sym.gcRootLabel ".Lgc_try_any_gen"))
-    p62 = gcKeep (Builder.movReg p61 R11 R8 Builder.isOk)
+    p61a = gcKeep (Builder.movReg p61 R10 R8 Builder.isOk)
+    p61b = gcKeep (Builder.aluRegImm p61a AluAnd R10 nativeMarkFlag Builder.isOk)
+    p61c = gcKeep (Builder.testRegs p61b R10 R10 Builder.isOk)
+    p61d = gcKeep (Builder.jcc p61c CondNz (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
+    p62 = gcKeep (Builder.movReg p61d R11 R8 Builder.isOk)
     p63 = gcKeep (Builder.aluRegImm p62 AluAnd R11 (0 - 16) Builder.isOk)
     p64 = gcKeep (Builder.cmpRegImm p63 R11 nativeMinBlockBytes Builder.isOk)
     p65 = gcKeep (Builder.jcc p64 CondB (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
@@ -700,11 +728,7 @@ gcTryFrag p =
     p71 = gcKeep (Builder.aluRegReg p70 AluAdd Rdx R11 Builder.isOk)
     p72 = gcKeep (Builder.cmpRegs p71 Rdx R9 Builder.isOk)
     p73 = gcKeep (Builder.jcc p72 CondA (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
-    p74 = gcKeep (Builder.movReg p73 R10 R8 Builder.isOk)
-    p75 = gcKeep (Builder.aluRegImm p74 AluAnd R10 nativeMarkFlag Builder.isOk)
-    p76 = gcKeep (Builder.testRegs p75 R10 R10 Builder.isOk)
-    p77 = gcKeep (Builder.jcc p76 CondNz (Sym.gcRootLabel ".Lgc_try_ret") Builder.isOk)
-    p78 = gcKeep (Builder.aluRegImm p77 AluOr R8 nativeMarkFlag Builder.isOk)
+    p78 = gcKeep (Builder.aluRegImm p73 AluOr R8 nativeMarkFlag Builder.isOk)
     p79 = gcKeep (Builder.storeWord p78 (PtrRef PRax NativeLayout.blockHeaderSelfField) (RegImmReg R8) Builder.isOk)
     p80 = gcKeep (Builder.loadRipWord p79 Rcx (nativeExactDataSym markTopLabel))
     p81 = gcKeep (Builder.loadRipWord p80 Rdx (nativeExactDataSym markEndLabel))
