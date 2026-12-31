@@ -1,0 +1,204 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Encoding
+import Compiler.Common.LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Term
+import Compiler.Elab.Types
+import Compiler.Elab.Meta
+import Compiler.Elab.Effects
+import Compiler.Elab.BuiltinEnv
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Canonical.Ast
+import Compiler.Frontend.Parser as Parser
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+validSource : String
+validSource = """
+export linear effect state
+  fun get : () -> Int
+  linear ctl put : Int -> Unit
+
+export effect general
+  fun pureOp : () -> Int
+  ctl abortable : () -> Int
+  final ctl never : () -> Int
+"""
+
+effectDecls : List Decl
+effectDecls =
+  case Parser.parseSource "Frontend/LinearEffect.vuna" validSource of
+    OkC sf => sf.sourceFileDecls
+    ErrC _ => []
+
+linearDeclOf : List Decl -> Maybe Decl
+linearDeclOf [] = Nothing
+linearDeclOf (d@(DEffect@{ .. }) :: rest) =
+  case d of
+    DEffect@{ name = "state", .. } => Just d
+    _ => linearDeclOf rest
+linearDeclOf (_ :: rest) = linearDeclOf rest
+
+generalDeclOf : List Decl -> Maybe Decl
+generalDeclOf [] = Nothing
+generalDeclOf (d@(DEffect@{ .. }) :: rest) =
+  case d of
+    DEffect@{ name = "general", .. } => Just d
+    _ => generalDeclOf rest
+generalDeclOf (_ :: rest) = generalDeclOf rest
+
+parsedShapeOk : Bool
+parsedShapeOk =
+  case linearDeclOf effectDecls of
+    Nothing => False
+    Just (DEffect@{ flow, ops, .. }) =>
+      flow == EffectLinear
+        && (case ops of
+              [EffOp EffOpFun "get" _ _, EffOp EffOpLinearCtl "put" _ _] => True
+              _ => False)
+        && (case generalDeclOf effectDecls of
+              Just (DEffect@{ flow = EffectUnrestricted, ops = gops, .. }) =>
+                (case gops of
+                   [EffOp EffOpFun "pureOp" _ _, EffOp EffOpCtl "abortable" _ _, EffOp EffOpFinalCtl "never" _ _] => True
+                   _ => False)
+              _ => False)
+    Just _ => False
+
+canonicalRoundtrip : Bool
+canonicalRoundtrip =
+  case linearDeclOf effectDecls of
+    Nothing => False
+    Just d =>
+      let
+        encoded = encTop encDecl d
+        decoded = decDecl 100000 (curOf encoded)
+      in case decoded of
+           Nothing => False
+           Just (d2, rest) =>
+             curAtEnd rest && encTop encDecl d2 == encoded
+    Just _ => False
+
+resolvedLang : LangNames
+resolvedLang =
+  langNamesFrom
+    (ContractResolvers
+      { crCore = \item =>
+          case item of
+            LiIntTypeName => "Int"
+            LiUnitTypeName => "Unit"
+            LiBoolTypeName => "Bool"
+            LiRegionTypeName => "Region"
+            _ => "Other",
+        crClass = \_ => "Class",
+        crProtocol = \item =>
+          case item of
+            LiActionRowFamilyName => "Row"
+            LiActionRowNilCtor => "Nil"
+            LiActionRowConsCtor => "Cons"
+            LiActionLabelName => "EffLabel"
+            LiFieldTypeName => "Field"
+            LiStructTypeName => "Struct"
+            LiStName => "st",
+        crBackend = \_ => "Backend",
+        crEffect = \_ => "" })
+
+badLinearSource : String
+badLinearSource = """
+linear effect badstate
+  ctl put : Int -> Unit
+  final ctl stop : () -> Int
+"""
+
+effectCodeOf : List Decl -> String
+effectCodeOf decls =
+  case decls of
+    [d] =>
+      case d of
+        DEffect@{ .. } =>
+          case elabEffectsMeta [] (ecEmptyFor resolvedLang) [d] of
+            OkC _ => ""
+            ErrC e => e.diagCode
+        _ => "NO_EFFECT_DECL"
+    _ => "NO_EFFECT_DECL"
+
+badEffectCode : String
+badEffectCode =
+  case Parser.parseSource "Frontend/LinearEffect.vuna" badLinearSource of
+    OkC sf => effectCodeOf sf.sourceFileDecls
+    ErrC _ => "PARSE_ERROR"
+
+testGlobals : List (String, Term)
+testGlobals = [("Int", TType levelZero), ("Unit", TType levelZero), ("Type", TType (levelSucc levelZero))]
+
+validEffectElabOk : Bool
+validEffectElabOk =
+  case linearDeclOf effectDecls of
+    Nothing => False
+    Just d =>
+      case elabEffectsMeta testGlobals (ecEmptyFor resolvedLang) [d] of
+        OkC ec =>
+          (case ecEffects ec of
+             [eff] =>
+               eff.dtEffectFlow == EffectLinear
+                 && (case eff.dtEffectOps of
+                       [a, b] => a.dtEffOpKind == EffOpFun && b.dtEffOpKind == EffOpLinearCtl
+                       _ => False)
+             _ => False)
+        ErrC _ => False
+    Just _ => False
+
+
+handlerSource : String
+handlerSource = """
+export linear effect state
+  fun get : () -> Int
+  linear ctl put : Int -> Unit
+
+call : () ->{state} Int
+call () =
+  handle (get ()) {
+    fun get -> 0
+    linear ctl put x k -> k ()
+  }
+"""
+
+handlerParsed : Bool
+handlerParsed =
+  case Parser.parseSource "Frontend/LinearEffect.vuna" handlerSource of
+    OkC _ => True
+    ErrC _ => False
+
+-- | @name linear-effect-parse
+export case_linear_effect_parse : () ->{TEnv.testenv} Unit
+case_linear_effect_parse () =
+  TEnv.check (TExpect.expectTrue "linear-effect-parse" (length effectDecls == 2) "linear effect parses")
+
+-- | @name linear-effect-flow
+export case_linear_effect_flow : () ->{TEnv.testenv} Unit
+case_linear_effect_flow () =
+  TEnv.check (TExpect.expectTrue "linear-effect-flow" parsedShapeOk "linear effect flow and op kinds preserved in AST")
+
+-- | @name linear-effect-canonical
+export case_linear_effect_canonical : () ->{TEnv.testenv} Unit
+case_linear_effect_canonical () =
+  TEnv.check (TExpect.expectTrue "linear-effect-canonical" canonicalRoundtrip "effect flow and linear ctl roundtrip canonical AST codec")
+
+-- | @name linear-handler-clause
+export case_linear_handler_clause : () ->{TEnv.testenv} Unit
+case_linear_handler_clause () =
+  TEnv.check (TExpect.expectTrue "linear-handler-clause" handlerParsed "handler clause accepts linear ctl")
+
+-- | @name linear-effect-elab-reject
+export case_linear_effect_elab_reject : () ->{TEnv.testenv} Unit
+case_linear_effect_elab_reject () =
+  TEnv.check (TExpect.expectTrue "linear-effect-elab-reject" (badEffectCode == "TC_LinearEffectOpKind") "linear effect rejects ctl/final ctl")
+
+-- | @name linear-effect-elab-ok
+export case_linear_effect_elab_ok : () ->{TEnv.testenv} Unit
+case_linear_effect_elab_ok () =
+  TEnv.check (TExpect.expectTrue "linear-effect-elab-ok" validEffectElabOk "linear effect accepts fun/linear ctl")
