@@ -829,7 +829,7 @@ brokenCaseOf spec =
     Nothing => TCase.mkCase spec.specName 0 (TCase.Broken "invalid module spec") (\_ => MkUnit)
 
 -- | 内部：bundle case body。
-bundleBody : PkgTestCache -> PackageContext -> PkgBundle ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
+bundleBody : PkgTestCache -> PackageContext -> PkgBundle ->{fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 bundleBody cache ctx bundle =
   let
     env = TEnv.askEnv ()
@@ -956,11 +956,45 @@ buildFailureOf cacheDir =
     else
       Nothing
 
+-- | 锁持有者标记文件：写入当前进程的 `/proc/<pid>` 路径。
+lockOwnerPath : String -> String
+lockOwnerPath cacheDir = "${cacheDir}/.lock/owner"
+
+-- | 当前进程的 `/proc/<pid>`（Linux 上 `/proc/self` 是指向进程号目录的符号链接）。
+currentProcPath : () ->{env} String
+currentProcPath () = realPath "/proc/self"
+
+-- | 锁目录没有 owner 文件时的陈旧判定：建锁超过 2 秒仍无 owner 视为崩溃残留。
+lockMissingOwnerExpired : String ->{fs, clock} Bool
+lockMissingOwnerExpired cacheDir =
+  case fileMtime "${cacheDir}/.lock" of
+    Nothing => False
+    Just secs =>
+      let
+        age = now () / 1000000 - secs
+      in age >= 2
+
+-- | 锁是否已陈旧：owner 进程已退出，或旧版本锁目录长时间没有 owner。
+lockIsStale : String ->{fs, clock, TEnv.testenv} Bool
+lockIsStale cacheDir =
+  case TEnv.hostReadFile (lockOwnerPath cacheDir) of
+    Nothing => lockMissingOwnerExpired cacheDir
+    Just raw =>
+      let
+        procPath = trim raw
+      in if procPath == "" then
+          lockMissingOwnerExpired cacheDir
+        else if startsWith "/proc/" procPath then
+          not (fileExists procPath)
+        else
+          False
+
 -- | 内部：等共享产物就绪；`True` = 抢到构建权、调用方需要自己构建。
 --
 -- 构建与缓存按 `<cacheDir>/.lock` 单飞：等待期间一旦产物或失败戳出现就结束；
--- 燃料耗尽才清残留锁自己构建（支持多个 `vuna test` 进程共享同一缓存根）。
-waitForArtifact : String -> Int ->{fs, clock, EffProcess.process, TEnv.testenv} Bool
+-- 持锁者把 `/proc/<pid>` 写进 `.lock/owner`，owner 进程已退出时立即清锁重试
+-- （被中断的运行不再让后续 run 等满构建预算）；燃料耗尽仍兜底清锁自己构建。
+waitForArtifact : String -> Int ->{fs, clock, env, EffProcess.process, TEnv.testenv} Bool
 waitForArtifact cacheDir fuel =
   if fuel <= 0 then
     let
@@ -980,11 +1014,18 @@ waitForArtifact cacheDir fuel =
               let
                 ok = makeDirExclusive "${cacheDir}/.lock"
               in if ok then
-                  True
-                else
                   let
-                    _ = sleepMicros 20000
-                  in waitForArtifact cacheDir (fuel - 1)
+                    _ = writeFileAtomic (lockOwnerPath cacheDir) "${currentProcPath ()}\n"
+                  in True
+                else
+                  if lockIsStale cacheDir then
+                    let
+                      _ = Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
+                    in waitForArtifact cacheDir (fuel - 1)
+                  else
+                    let
+                      _ = sleepMicros 20000
+                    in waitForArtifact cacheDir (fuel - 1)
 
 -- | 内部：落缓存本体（调用方已持有 `cacheDir` 锁）。
 storeBinaryIn : String -> String -> String -> String ->{TEnv.testenv} Unit
@@ -1044,7 +1085,7 @@ buildLockOps : Lock.LockOps [fs, clock, EffProcess.process, TEnv.testenv]
 buildLockOps = Lock.MkLockOps@{ mkDir = (\p => makeDirExclusive p), sleep = (\n => sleepMicros n), remove = (\p => TEnv.hostRemoveTree p), ensure = (\p => TEnv.hostEnsureDir p) }
 
 -- | 内部：bundle 构建 + 运行（单进程内串行执行包内全部 module case）。
-runBundle : TEnv.Env -> PkgTestCache -> PackageContext -> PkgBundle ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
+runBundle : TEnv.Env -> PkgTestCache -> PackageContext -> PkgBundle ->{fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 runBundle env cache ctx bundle =
   let
     cacheDir = cacheDirOf cache bundle.pbKey
@@ -1068,7 +1109,7 @@ runBundleBinary env cache bundle cacheDir buildDir caseDir outDir =
     argv = caseRunArgv env cache "${cacheDir}/${testCaseBinPath}"
   in runTestProcess cache caseDir buildDir outDir bundle.pbTimeout argv
 
-runBundleBuild : TEnv.Env -> PkgTestCache -> PackageContext -> PkgBundle -> String -> String -> String -> String ->{fs, clock, EffProcess.process, TEnv.testenv} Unit
+runBundleBuild : TEnv.Env -> PkgTestCache -> PackageContext -> PkgBundle -> String -> String -> String -> String ->{fs, env, clock, EffProcess.process, TEnv.testenv} Unit
 runBundleBuild env cache ctx bundle cacheDir buildDir caseDir outDir =
   let
     wrapperDir = bundleBuildDirOf env ctx
