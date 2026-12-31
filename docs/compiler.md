@@ -299,7 +299,9 @@ effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束
   零 GC / region / owned 夹具（如 `scoped_*` / `scoped_escape` / `owned_reuse_loop`）不设
   独立断言门禁：行为由普通 `vuna test` 覆盖，`gc` / `zero_gc` / `region` / `owned` / `drops`
   读数作为 `bench/run.sh --obs` 的普通确定性指标与其它指标同阈值对比（默认库顶层 CAF 等
-  其他未覆盖路径仍保留显式回退原因）。分配事实中的 region 目标使用闭合的结构化表示：
+  其他未覆盖路径仍保留显式回退原因）。长期服务循环的有界性验收口径（迭代临时归零、跨迭代
+  保留集可控与编译器自举同口径）以 [ownership.md](ownership.md)「服务循环有界性验收口径」
+  为单一真源。分配事实中的 region 目标使用闭合的结构化表示：
   `IrAllocTargetLocal`（词法局部作用域，必须是最内层活动 scope）与 `IrAllocTargetCaller`
   （调用方活跃 region，原目的地分配；只允许出现在无局部作用域的分配点）；函数 region 参数
   下标仍由签名派生的 `IrDefRegionSig` / 摘要记录（`IrRegionParam i`），但不再作为分配目标
