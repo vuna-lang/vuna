@@ -937,11 +937,16 @@ obsReduce ln g sp =
 
 -- `strHash`：64-bit 多项式（与 runtime 同一公式，溢出按 2^64 回绕）。
 strHashOf : String -> Int
-strHashOf s = strHashChars (strUnpack s) 0
+strHashOf s = strHashLoop s 0 0 (strLength s + 1)
 
-strHashChars : List Int -> Int -> Int
-strHashChars [] h = h
-strHashChars (c :: rest) h = strHashChars rest (h * 131 + c)
+strHashLoop : String -> Int -> Int -> Int -> Int
+strHashLoop s i h fuel =
+  if fuel <= 0 then
+    h
+  else if i >= strLength s then
+    h
+  else
+    strHashLoop s (i + 1) (h * 131 + strAt s i) (fuel - 1)
 
 -- `strAt`：按字节取；越界返回 -1（与 runtime `dtp_strAt` 一致）。
 atPrim : List Value -> Maybe Value
@@ -955,11 +960,7 @@ atPrim [a, b] =
 atPrim _ = Nothing
 
 strAtBytes : String -> Int -> Int
-strAtBytes s i = if i < 0 || i >= strLength s then 0 - 1 else nthByte (strUnpack s) i
-
-nthByte : List Int -> Int -> Int
-nthByte [] i = 0 - 1
-nthByte (c :: rest) i = if i <= 0 then c else nthByte rest (i - 1)
+strAtBytes s i = strAt s i
 
 -- `strSubstring start len s`：与 runtime `dtp_substring` / `Prelude.String.substring` 同语义
 -- （start/len 按字节 clamp：负 start 视为 0、负 len 视为 0、越界截断到末尾）。
@@ -982,25 +983,7 @@ substringBytes start len s =
     n = strLength s
     st = if start < 0 then 0 else if start > n then n else start
     ln = if len < 0 then 0 else if st + len > n then n - st else len
-  in strPack $ takeBytes ln $ dropBytes st $ strUnpack s
-
-takeBytes : Int -> List Int -> List Int
-takeBytes n xs =
-  if n <= 0 then
-    []
-  else
-    case xs of
-      [] => []
-      y :: rest => y :: takeBytes (n - 1) rest
-
-dropBytes : Int -> List Int -> List Int
-dropBytes n xs =
-  if n <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      _ :: rest => dropBytes (n - 1) rest
+  in strSubstring st ln s
 
 -- ---------------------------------------------------------------
 -- 深度正规化（interp / REPL 展示用）：先 force，再递归 spine、构造子字段与卡住应用。
