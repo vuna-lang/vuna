@@ -1,0 +1,49 @@
+-- | 持久日志 / 前插序列：节点放在作用域 arena 中，push 只追加不可变节点，快照即旧头。
+-- 适合 Elab 的待处理队列、warning/error 累积等“可回滚到旧头”的状态；不提供 GC list 中间态。
+
+import Base
+import Base.Container.Arena as Arena
+import Base.Effect.St
+
+record LNode where
+  lnVal : Int
+  lnNext : Int
+
+record PLogState (s : Region) where
+  plsArena : Arena.Arena s LNode
+  plsHead : Int
+  plsSize : Int
+
+export newtype PLog (s : Region) : Type where
+  MkPLog : PLogState s -> PLog s
+
+export empty : {s : Region} -> () ->{st s} PLog s
+empty () = MkPLog (PLogState (Arena.new ()) (0 - 1) 0)
+
+export size : {s : Region} -> PLog s -> Int
+size (MkPLog st) = st.plsSize
+
+export isEmpty : {s : Region} -> PLog s -> Bool
+isEmpty log = size log == 0
+
+-- | 在最近端前插一个值，O(1)；旧 PLog 仍指向旧链表。
+export push : {s : Region} -> Int -> PLog s ->{st s} PLog s
+push val (MkPLog st) =
+  let
+    nid = Arena.nodeIdToInt (Arena.alloc st.plsArena (LNode val st.plsHead))
+  in MkPLog (PLogState st.plsArena nid (st.plsSize + 1))
+
+-- | 从最近端向前折叠，O(n)。
+export foldFront : {s : Region} -> (b -> Int -> b) -> b -> PLog s ->{st s} b
+foldFront f acc (MkPLog st) = foldGo (st.plsSize + 1) st.plsArena st.plsHead f acc
+
+foldGo : {s : Region} -> Int -> Arena.Arena s LNode -> Int -> (b -> Int -> b) -> b ->{st s} b
+foldGo fuel arena id f acc =
+  if fuel <= 0 then
+    acc
+  else if id < 0 then
+    acc
+  else
+    let
+      n = Arena.get arena (Arena.nodeIdFromInt id)
+    in foldGo (fuel - 1) arena n.lnNext f (f acc n.lnVal)

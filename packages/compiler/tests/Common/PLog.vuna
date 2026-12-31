@@ -1,0 +1,26 @@
+import Base
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Base.Effect.St
+import Compiler.Common.PLog as PLog
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+plogSmoke : () -> Bool
+plogSmoke () =
+  withSTPure (\_ =>
+    let
+      l0 = PLog.empty ()
+      l1 = PLog.push 1 l0
+      l2 = PLog.push 2 l1
+      l3 = PLog.push 3 l2
+      oldOrder = PLog.foldFront (\acc, v => acc ++ "${strFromInt v},") "" l2
+      newOrder = PLog.foldFront (\acc, v => acc ++ "${strFromInt v},") "" l3
+    in PLog.size l3 == 3 && oldOrder == "2,1," && newOrder == "3,2,1," && PLog.isEmpty l0
+  )
+
+-- | @name persistent-log-snapshot
+export case_persistent_log_snapshot : () ->{TEnv.testenv} Unit
+case_persistent_log_snapshot () =
+  checkCase "plog" (plogSmoke ()) "last-use persistent log snapshot and fold"
