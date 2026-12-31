@@ -344,7 +344,7 @@ effect` 精化期只允许 `fun` / `linear ctl`，缓存摘要复检同一约束
   降级仍不依赖运行时栈检查，高阶递归与间接深调用链由统一的可增长栈兜底。
 - **资源限制**：native 产物启动时从 env 读预算，不进 codegen（同一 IR 的产物逐字节确定）：
   `VUNA_NATIVE_MEM_LIMIT_BYTES` 是每进程 GC 堆（live set + 单次分配）上限，缺省 1 GiB 且按
-  live 自动抬高，显式设置即固定上限，放不下先强制整堆回收、仍然超出就原地报
+  live 自动抬高，显式设置即固定上限，放不下先常规回收（回收后仍超出预算则强制整堆回收）、仍然超出就原地报
   `vuna: runtime error: memory limit exceeded`（exit 2）；`VUNA_NATIVE_TIMEOUT_MS` 是总超时；
   `VUNA_NATIVE_STACK_MIB` 只设主线程初始栈容量。`VUNA_NATIVE_INHERIT=1` 让并行成员 / 测试
   worker 子进程继承同一组预算。仓库自己的工具链（devShell、门禁、自举链派生）统一从根

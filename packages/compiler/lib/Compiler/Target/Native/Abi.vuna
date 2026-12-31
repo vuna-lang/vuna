@@ -257,7 +257,7 @@ nativeStackGrowTarget = "rt_stack_grow"
 export allocFastLabel : String
 allocFastLabel = "rt_alloc_fast_mode"
 
--- | 下一次回收强制整堆（分配预算压线时置位；`gc_collect` 读后清零）。
+-- | 下一次回收强制整堆（回收后仍超出分配预算时置位；`gc_collect` 读后清零）。
 export nativeGcForceMajorLabel : String
 nativeGcForceMajorLabel = "rt_gc_force_major"
 
