@@ -1395,15 +1395,17 @@ Vuna__handleEffectAtMost1 key keyId sig comp ret opH = prim_effectHandleIdAction
 
 """
 
-hiddenConsoleSource : List (String, Int) -> String
+hiddenConsoleSource : List EffectRuntimeOp -> String
 hiddenConsoleSource ops =
   let
     op0 = opNameAt ops 0 "print"
     op1 = opNameAt ops 1 "eprint"
     a0 = opArityAt ops 0 1
+    k0 = opKindAt ops 0 EffOpCtl
     a1 = opArityAt ops 1 1
-    c0 = ctlHead op0 ["s"] a0 ++ "\n      let\n        r = Vuna__rtIoPrint s\n      in c (natFromInt r)"
-    c1 = ctlHead op1 ["s"] a1 ++ "\n      let\n        r = Vuna__rtIoEprint s\n      in c r"
+    k1 = opKindAt ops 1 EffOpCtl
+    c0 = clauseHead k0 op0 ["s"] a0  ++ "\n      let\n        r = Vuna__rtIoPrint s\n      in " ++ resumeResult k0 "c" "(natFromInt r)"
+    c1 = clauseHead k1 op1 ["s"] a1  ++ "\n      let\n        r = Vuna__rtIoEprint s\n      in " ++ resumeResult k1 "c" "r"
   in """
 Vuna__rtIoPrint : String ->{io} Int
 Vuna__rtIoPrint s = @vuna@io@print s
@@ -1418,15 +1420,17 @@ Vuna__consoleDefault comp =
   }
 """
 
-hiddenClockSource : List (String, Int) -> String
+hiddenClockSource : List EffectRuntimeOp -> String
 hiddenClockSource ops =
   let
     op0 = opNameAt ops 0 "now"
     op1 = opNameAt ops 1 "sleepMicros"
     a0 = opArityAt ops 0 0
+    k0 = opKindAt ops 0 EffOpCtl
     a1 = opArityAt ops 1 1
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoTimeUs ()\n      in c v"
-    c1 = ctlHead op1 ["us"] a1 ++ "\n      let\n        v = Vuna__rtIoSleep us\n      in c v"
+    k1 = opKindAt ops 1 EffOpCtl
+    c0 = clauseHead k0 op0 [] a0  ++ "\n      let\n        v = Vuna__rtIoTimeUs ()\n      in " ++ resumeResult k0 "c" "v"
+    c1 = clauseHead k1 op1 ["us"] a1  ++ "\n      let\n        v = Vuna__rtIoSleep us\n      in " ++ resumeResult k1 "c" "v"
   in """
 Vuna__rtIoTimeUs : () ->{io} Int
 Vuna__rtIoTimeUs = @vuna@io@timeUs
@@ -1441,7 +1445,7 @@ Vuna__clockDefault comp =
   }
 """
 
-hiddenEnvSource : List (String, Int) -> String
+hiddenEnvSource : List EffectRuntimeOp -> String
 hiddenEnvSource ops =
   let
     op0 = opNameAt ops 0 "getEnv"
@@ -1449,13 +1453,17 @@ hiddenEnvSource ops =
     op2 = opNameAt ops 2 "execPath"
     op3 = opNameAt ops 3 "realPath"
     a0 = opArityAt ops 0 1
+    k0 = opKindAt ops 0 EffOpCtl
     a1 = opArityAt ops 1 0
+    k1 = opKindAt ops 1 EffOpCtl
     a2 = opArityAt ops 2 0
+    k2 = opKindAt ops 2 EffOpCtl
     a3 = opArityAt ops 3 1
-    c0 = ctlHead op0 ["k2"] a0 ++ "\n      let\n        v = Vuna__rtIoGetenv k2\n      in c v"
-    c1 = ctlHead op1 [] a1 ++ "\n      let\n        v = Vuna__rtIoGetcwd ()\n      in c v"
-    c2 = ctlHead op2 [] a2 ++ "\n      let\n        v = Vuna__rtIoExecPath ()\n      in c v"
-    c3 = ctlHead op3 ["p"] a3 ++ "\n      let\n        v = Vuna__rtIoRealPath p\n      in c v"
+    k3 = opKindAt ops 3 EffOpCtl
+    c0 = clauseHead k0 op0 ["k2"] a0  ++ "\n      let\n        v = Vuna__rtIoGetenv k2\n      in " ++ resumeResult k0 "c" "v"
+    c1 = clauseHead k1 op1 [] a1  ++ "\n      let\n        v = Vuna__rtIoGetcwd ()\n      in " ++ resumeResult k1 "c" "v"
+    c2 = clauseHead k2 op2 [] a2  ++ "\n      let\n        v = Vuna__rtIoExecPath ()\n      in " ++ resumeResult k2 "c" "v"
+    c3 = clauseHead k3 op3 ["p"] a3  ++ "\n      let\n        v = Vuna__rtIoRealPath p\n      in " ++ resumeResult k3 "c" "v"
   in """
 Vuna__rtIoGetenv : String ->{io} String
 Vuna__rtIoGetenv k = @vuna@io@getenv k
@@ -1476,15 +1484,17 @@ Vuna__envDefault comp =
   }
 """
 
-hiddenStdinSource : List (String, Int) -> String
+hiddenStdinSource : List EffectRuntimeOp -> String
 hiddenStdinSource ops =
   let
     op0 = opNameAt ops 0 "readLine"
     op1 = opNameAt ops 1 "readBytes"
     a0 = opArityAt ops 0 0
+    k0 = opKindAt ops 0 EffOpCtl
     a1 = opArityAt ops 1 1
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        r = Vuna__rtIoReadLine ()\n      in c (stdinReadResult r)"
-    c1 = ctlHead op1 ["k2"] a1 ++ "\n      let\n        r = Vuna__rtIoReadBytes (natToInt k2)\n      in c (stdinReadResult r)"
+    k1 = opKindAt ops 1 EffOpCtl
+    c0 = clauseHead k0 op0 [] a0  ++ "\n      let\n        r = Vuna__rtIoReadLine ()\n      in " ++ resumeResult k0 "c" "(stdinReadResult r)"
+    c1 = clauseHead k1 op1 ["k2"] a1  ++ "\n      let\n        r = Vuna__rtIoReadBytes (natToInt k2)\n      in " ++ resumeResult k1 "c" "(stdinReadResult r)"
   in """
 Vuna__rtIoReadLine : () ->{io} IoRead
 Vuna__rtIoReadLine = @vuna@io@readLine
@@ -1499,12 +1509,13 @@ Vuna__stdinDefault comp =
   }
 """
 
-hiddenTtySource : List (String, Int) -> String
+hiddenTtySource : List EffectRuntimeOp -> String
 hiddenTtySource ops =
   let
     op0 = opNameAt ops 0 "isTty"
     a0 = opArityAt ops 0 0
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty ()\n      in c v"
+    k0 = opKindAt ops 0 EffOpCtl
+    c0 = clauseHead k0 op0 [] a0  ++ "\n      let\n        v = Vuna__rtIoIsTty ()\n      in " ++ resumeResult k0 "c" "v"
   in """
 Vuna__rtIoIsTty : () ->{io} Bool
 Vuna__rtIoIsTty = @vuna@io@isTty
@@ -1516,7 +1527,7 @@ Vuna__ttyDefault comp =
   }
 """
 
-hiddenFsSource : List (String, Int) -> String
+hiddenFsSource : List EffectRuntimeOp -> String
 hiddenFsSource ops =
   let
     op0 = opNameAt ops 0 "readFile"
@@ -1534,21 +1545,36 @@ hiddenFsSource ops =
     op12 = opNameAt ops 12 "rename"
     op13 = opNameAt ops 13 "symlink"
     op14 = opNameAt ops 14 "makeDirExclusive"
-    c0 = ctlHead op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case Vuna__fsIoStep \"readFile \${p}\" r of\n          Vuna__FsIoStepOk v => c v\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case Vuna__fsIoStep \"readFileRange \${p}\" r of\n          Vuna__FsIoStepOk v => c v\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case Vuna__fsIoStep \"writeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c (natFromInt (strLength s))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c3 = ctlHead op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case Vuna__fsIoStep \"writeFileAtomic \${p}\" r of\n          Vuna__FsIoStepOk _ => c (strLength s)\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case Vuna__fsIoStep \"readDir \${p}\" r of\n          Vuna__FsIoStepOk xs => c (arrayFromList (Vuna__sortEntries (Vuna__filterEntries xs)))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c5 = ctlHead op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case Vuna__fsIoStep \"isDirectory \${p}\" r of\n          Vuna__FsIoStepOk b => c b\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c6 = ctlHead op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case Vuna__fsIoStep \"makeDir \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c7 = ctlHead op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case Vuna__fsIoStep \"removeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c8 = ctlHead op8 ["p"] (opArityAt ops 8 1) ++ "\n      let\n        r = Vuna__rtIoFileExists p\n      in c r"
-    c9 = ctlHead op9 ["p"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoFileMtime p\n      in c (Vuna__fsIoMaybe r)"
-    c10 = ctlHead op10 ["p"] (opArityAt ops 10 1) ++ "\n      let\n        r = Vuna__rtIoFileSize p\n      in c (Vuna__mapNatMaybe (Vuna__fsIoMaybe r))"
-    c11 = ctlHead op11 ["p"] (opArityAt ops 11 1) ++ "\n      let\n        r = Vuna__rtIoRemoveTree p\n      in case Vuna__fsIoStep \"removeTree \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c12 = ctlHead op12 ["src", "dst"] (opArityAt ops 12 2) ++ "\n      let\n        r = Vuna__rtIoRename src dst\n      in case Vuna__fsIoStep \"rename \${src} -> \${dst}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c13 = ctlHead op13 ["target", "link"] (opArityAt ops 13 2) ++ "\n      let\n        r = Vuna__rtIoSymlink target link\n      in case Vuna__fsIoStep \"symlink \${target} -> \${link}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    c14 = ctlHead op14 ["p"] (opArityAt ops 14 1) ++ "\n      let\n        r = Vuna__rtIoMakeDirExclusive p\n      in case r of\n          IoOk _ => c True\n          IoExists => c False\n          IoMissing => Vuna__fsFatal (Vuna__FsMissing \"makeDirExclusive \${p}\")\n          IoDenied => Vuna__fsFatal (Vuna__FsDenied \"makeDirExclusive \${p}\")\n          IoNoSpace => Vuna__fsFatal (Vuna__FsNoSpace \"makeDirExclusive \${p}\")\n          IoNotDir => Vuna__fsFatal (Vuna__FsNotDir \"makeDirExclusive \${p}\")\n          IoIsDir => Vuna__fsFatal (Vuna__FsIsDir \"makeDirExclusive \${p}\")\n          IoTooMany => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")\n          IoFault => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")"
+    k0 = opKindAt ops 0 EffOpCtl
+    k1 = opKindAt ops 1 EffOpCtl
+    k2 = opKindAt ops 2 EffOpCtl
+    k3 = opKindAt ops 3 EffOpCtl
+    k4 = opKindAt ops 4 EffOpCtl
+    k5 = opKindAt ops 5 EffOpCtl
+    k6 = opKindAt ops 6 EffOpCtl
+    k7 = opKindAt ops 7 EffOpCtl
+    k8 = opKindAt ops 8 EffOpCtl
+    k9 = opKindAt ops 9 EffOpCtl
+    k10 = opKindAt ops 10 EffOpCtl
+    k11 = opKindAt ops 11 EffOpCtl
+    k12 = opKindAt ops 12 EffOpCtl
+    k13 = opKindAt ops 13 EffOpCtl
+    k14 = opKindAt ops 14 EffOpCtl
+    c0 = clauseHead k0 op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case Vuna__fsIoStep \"readFile \${p}\" r of\n          Vuna__FsIoStepOk v => " ++ resumeResult k0 "c" "v" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c1 = clauseHead k1 op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case Vuna__fsIoStep \"readFileRange \${p}\" r of\n          Vuna__FsIoStepOk v => " ++ resumeResult k1 "c" "v" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c2 = clauseHead k2 op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case Vuna__fsIoStep \"writeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k2 "c" "(natFromInt (strLength s))" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c3 = clauseHead k3 op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case Vuna__fsIoStep \"writeFileAtomic \${p}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k3 "c" "(strLength s)" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c4 = clauseHead k4 op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case Vuna__fsIoStep \"readDir \${p}\" r of\n          Vuna__FsIoStepOk xs => " ++ resumeResult k4 "c" "(arrayFromList (Vuna__sortEntries (Vuna__filterEntries xs)))" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c5 = clauseHead k5 op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case Vuna__fsIoStep \"isDirectory \${p}\" r of\n          Vuna__FsIoStepOk b => " ++ resumeResult k5 "c" "b" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c6 = clauseHead k6 op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case Vuna__fsIoStep \"makeDir \${p}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k6 "c" "0" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c7 = clauseHead k7 op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case Vuna__fsIoStep \"removeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k7 "c" "0" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c8 = clauseHead k8 op8 ["p"] (opArityAt ops 8 1) ++ "\n      let\n        r = Vuna__rtIoFileExists p\n      in " ++ resumeResult k8 "c" "r"
+    c9 = clauseHead k9 op9 ["p"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoFileMtime p\n      in " ++ resumeResult k9 "c" "(Vuna__fsIoMaybe r)"
+    c10 = clauseHead k10 op10 ["p"] (opArityAt ops 10 1) ++ "\n      let\n        r = Vuna__rtIoFileSize p\n      in " ++ resumeResult k10 "c" "(Vuna__mapNatMaybe (Vuna__fsIoMaybe r))"
+    c11 = clauseHead k11 op11 ["p"] (opArityAt ops 11 1) ++ "\n      let\n        r = Vuna__rtIoRemoveTree p\n      in case Vuna__fsIoStep \"removeTree \${p}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k11 "c" "0" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c12 = clauseHead k12 op12 ["src", "dst"] (opArityAt ops 12 2) ++ "\n      let\n        r = Vuna__rtIoRename src dst\n      in case Vuna__fsIoStep \"rename \${src} -> \${dst}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k12 "c" "0" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c13 = clauseHead k13 op13 ["target", "link"] (opArityAt ops 13 2) ++ "\n      let\n        r = Vuna__rtIoSymlink target link\n      in case Vuna__fsIoStep \"symlink \${target} -> \${link}\" r of\n          Vuna__FsIoStepOk _ => " ++ resumeResult k13 "c" "0" ++ "\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c14 = clauseHead k14 op14 ["p"] (opArityAt ops 14 1) ++ "\n      let\n        r = Vuna__rtIoMakeDirExclusive p\n      in case r of\n          IoOk _ => " ++ resumeResult k14 "c" "True" ++ "\n          IoExists => " ++ resumeResult k14 "c" "False" ++ "\n          IoMissing => Vuna__fsFatal (Vuna__FsMissing \"makeDirExclusive \${p}\")\n          IoDenied => Vuna__fsFatal (Vuna__FsDenied \"makeDirExclusive \${p}\")\n          IoNoSpace => Vuna__fsFatal (Vuna__FsNoSpace \"makeDirExclusive \${p}\")\n          IoNotDir => Vuna__fsFatal (Vuna__FsNotDir \"makeDirExclusive \${p}\")\n          IoIsDir => Vuna__fsFatal (Vuna__FsIsDir \"makeDirExclusive \${p}\")\n          IoTooMany => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")\n          IoFault => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")"
   in """
 data Vuna__FsError : Type where
   Vuna__FsMissing : String -> Vuna__FsError
@@ -1681,7 +1707,7 @@ Vuna__fsDefault comp =
   }
 """
 
-hiddenProcessSource : List (String, Int) -> String
+hiddenProcessSource : List EffectRuntimeOp -> String
 hiddenProcessSource ops =
   let
     op0 = opNameAt ops 0 "selfArgs"
@@ -1695,17 +1721,28 @@ hiddenProcessSource ops =
     op8 = opNameAt ops 8 "childRead"
     op9 = opNameAt ops 9 "childClose"
     op10 = opNameAt ops 10 "childResize"
-    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = arrayFromList (Vuna__rtIoGetArgs ())\n      in c v"
-    c1 = ctlHead op1 ["code"] (opArityAt ops 1 1) ++ "\n      let\n        v = Vuna__rtIoExitProcess code\n      in c v"
-    c2 = ctlHead op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir (arrayToList args)\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c3 = ctlHead op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn (arrayToList args)\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c4 = ctlHead op4 ["h"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoWait h\n      in case processIoStep \"wait\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c5 = ctlHead op5 ["args"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoSpawnPiped (arrayToList args)\n      in case processIoStep \"spawnPiped\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c6 = ctlHead op6 ["cols", "rows", "args"] (opArityAt ops 6 3) ++ "\n      let\n        r = Vuna__rtIoSpawnPty cols rows (arrayToList args)\n      in case processIoStep \"spawnPty\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c7 = ctlHead op7 ["h", "s"] (opArityAt ops 7 2) ++ "\n      let\n        r = Vuna__rtIoChildWrite h s\n      in case processIoStep \"write\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c8 = ctlHead op8 ["h", "n", "t"] (opArityAt ops 8 3) ++ "\n      let\n        r = Vuna__rtIoChildRead h (natToInt n) t\n      in case processIoStep \"read\" r of\n          ProcessIoStepOk hr => c (childReadOfIo hr)\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c9 = ctlHead op9 ["h"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoChildClose h\n      in case processIoStep \"close\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c10 = ctlHead op10 ["h", "cols", "rows"] (opArityAt ops 10 3) ++ "\n      let\n        r = Vuna__rtIoChildResize h cols rows\n      in case processIoStep \"resize\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    k0 = opKindAt ops 0 EffOpCtl
+    k1 = opKindAt ops 1 EffOpCtl
+    k2 = opKindAt ops 2 EffOpCtl
+    k3 = opKindAt ops 3 EffOpCtl
+    k4 = opKindAt ops 4 EffOpCtl
+    k5 = opKindAt ops 5 EffOpCtl
+    k6 = opKindAt ops 6 EffOpCtl
+    k7 = opKindAt ops 7 EffOpCtl
+    k8 = opKindAt ops 8 EffOpCtl
+    k9 = opKindAt ops 9 EffOpCtl
+    k10 = opKindAt ops 10 EffOpCtl
+    c0 = clauseHead k0 op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = arrayFromList (Vuna__rtIoGetArgs ())\n      in " ++ resumeResult k0 "c" "v"
+    c1 = clauseHead k1 op1 ["code"] (opArityAt ops 1 1) ++ "\n      let\n        v = Vuna__rtIoExitProcess code\n      in " ++ resumeResult k1 "c" "v"
+    c2 = clauseHead k2 op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir (arrayToList args)\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => " ++ resumeResult k2 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c3 = clauseHead k3 op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn (arrayToList args)\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => " ++ resumeResult k3 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c4 = clauseHead k4 op4 ["h"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoWait h\n      in case processIoStep \"wait\" r of\n          ProcessIoStepOk v => " ++ resumeResult k4 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c5 = clauseHead k5 op5 ["args"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoSpawnPiped (arrayToList args)\n      in case processIoStep \"spawnPiped\" r of\n          ProcessIoStepOk v => " ++ resumeResult k5 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c6 = clauseHead k6 op6 ["cols", "rows", "args"] (opArityAt ops 6 3) ++ "\n      let\n        r = Vuna__rtIoSpawnPty cols rows (arrayToList args)\n      in case processIoStep \"spawnPty\" r of\n          ProcessIoStepOk v => " ++ resumeResult k6 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c7 = clauseHead k7 op7 ["h", "s"] (opArityAt ops 7 2) ++ "\n      let\n        r = Vuna__rtIoChildWrite h s\n      in case processIoStep \"write\" r of\n          ProcessIoStepOk v => " ++ resumeResult k7 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c8 = clauseHead k8 op8 ["h", "n", "t"] (opArityAt ops 8 3) ++ "\n      let\n        r = Vuna__rtIoChildRead h (natToInt n) t\n      in case processIoStep \"read\" r of\n          ProcessIoStepOk hr => " ++ resumeResult k8 "c" "(childReadOfIo hr)" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c9 = clauseHead k9 op9 ["h"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoChildClose h\n      in case processIoStep \"close\" r of\n          ProcessIoStepOk v => " ++ resumeResult k9 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c10 = clauseHead k10 op10 ["h", "cols", "rows"] (opArityAt ops 10 3) ++ "\n      let\n        r = Vuna__rtIoChildResize h cols rows\n      in case processIoStep \"resize\" r of\n          ProcessIoStepOk v => " ++ resumeResult k10 "c" "v" ++ "\n          ProcessIoStepFail e => Vuna__processFatal e"
   in """
 Vuna__rtIoGetArgs : () ->{io} (List String)
 Vuna__rtIoGetArgs = @vuna@io@getArgs
@@ -1760,25 +1797,34 @@ Vuna__processDefault comp =
   }
 """
 
-opEntryAt : List (String, Int) -> Int -> String -> Int -> (String, Int)
-opEntryAt [] _ fallbackName fallbackArity = (fallbackName, fallbackArity)
-opEntryAt ((n, a) :: rest) i fallbackName fallbackArity =
-  if i <= 0 then (n, a) else opEntryAt rest (i - 1) fallbackName fallbackArity
+record EffectRuntimeOp where
+  eroName : String
+  eroArity : Int
+  eroKind : EffectOpKind
 
-opNameAt : List (String, Int) -> Int -> String -> String
-opNameAt ops i fallback = firstOf (opEntryAt ops i fallback 0)
+opEntryAt : List EffectRuntimeOp -> Int -> String -> Int -> EffectOpKind -> EffectRuntimeOp
+opEntryAt [] _ fallbackName fallbackArity fallbackKind =
+  EffectRuntimeOp fallbackName fallbackArity fallbackKind
+opEntryAt (op :: rest) i fallbackName fallbackArity fallbackKind =
+  if i <= 0 then op else opEntryAt rest (i - 1) fallbackName fallbackArity fallbackKind
 
-opArityAt : List (String, Int) -> Int -> Int -> Int
-opArityAt ops i fallback = secondOf (opEntryAt ops i "" fallback)
+opNameAt : List EffectRuntimeOp -> Int -> String -> String
+opNameAt ops i fallback = (opEntryAt ops i fallback 0 EffOpCtl).eroName
 
-effectOpEntries : List EffOp -> List (String, Int)
+opArityAt : List EffectRuntimeOp -> Int -> Int -> Int
+opArityAt ops i fallback = (opEntryAt ops i "" fallback EffOpCtl).eroArity
+
+opKindAt : List EffectRuntimeOp -> Int -> EffectOpKind -> EffectOpKind
+opKindAt ops i fallback = (opEntryAt ops i "" 0 fallback).eroKind
+
+effectOpEntries : List EffOp -> List EffectRuntimeOp
 effectOpEntries [] = []
 effectOpEntries (op :: rest) =
   let
     args = firstOf (effectOpArgsResult op)
-  in (effOpName op, natToInt (length args)) :: effectOpEntries rest
+  in EffectRuntimeOp (effOpName op) (natToInt (length args)) (effOpKind op) :: effectOpEntries rest
 
-effectOpsOfDecls : String -> List Decl -> List (String, Int)
+effectOpsOfDecls : String -> List Decl -> List EffectRuntimeOp
 effectOpsOfDecls effectShort decls =
   case decls of
     [] => []
@@ -1794,7 +1840,43 @@ ctlHead : String -> List String -> Int -> String
 ctlHead opName semanticNames arity =
   "ctl " ++ opName ++ " " ++ join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
 
-effectRuntimeOps : List Module -> EffectItem -> List (String, Int)
+funHead : String -> List String -> Int -> String
+funHead opName semanticNames arity =
+  let
+    pats = argPatsGo arity semanticNames
+  in if arity <= 0 then
+      "fun " ++ opName ++ " ->"
+    else
+      "fun " ++ opName ++ " " ++ join " " pats ++ " ->"
+
+finalHead : String -> List String -> Int -> String
+finalHead opName semanticNames arity =
+  let
+    pats = argPatsGo arity semanticNames
+  in if arity <= 0 then
+      "final ctl " ++ opName ++ " ->"
+    else
+      "final ctl " ++ opName ++ " " ++ join " " pats ++ " ->"
+
+-- | 默认 handler 模板的子句头必须与 effect 声明的 op kind 一致（锚点兼容期可能仍是 ctl）。
+clauseHead : EffectOpKind -> String -> List String -> Int -> String
+clauseHead kind opName semanticNames arity =
+  case kind of
+    EffOpFun => funHead opName semanticNames arity
+    EffOpCtl => ctlHead opName semanticNames arity
+    EffOpLinearCtl => "linear " ++ ctlHead opName semanticNames arity
+    EffOpFinalCtl => finalHead opName semanticNames arity
+
+-- | 由 op kind 决定子句结果是否需要显式恢复续延：`fun` 由合成续延包装隐式恢复一次。
+resumeResult : EffectOpKind -> String -> String -> String
+resumeResult kind cont expr =
+  case kind of
+    EffOpFun => expr
+    EffOpCtl => cont ++ " (" ++ expr ++ ")"
+    EffOpLinearCtl => cont ++ " (" ++ expr ++ ")"
+    EffOpFinalCtl => expr
+
+effectRuntimeOps : List Module -> EffectItem -> List EffectRuntimeOp
 effectRuntimeOps modules tagItem =
   let
     tag = resolveContractSpec modules (effectContractSpec tagItem)
@@ -1806,7 +1888,7 @@ effectRuntimeOps modules tagItem =
          Just m => effectOpsOfDecls effectShort (moduleDeclsOf m)
          Nothing => []
 
-effectRuntimeSource : List Module -> EffectItem -> String -> (List (String, Int) -> String) -> (String, String)
+effectRuntimeSource : List Module -> EffectItem -> String -> (List EffectRuntimeOp -> String) -> (String, String)
 effectRuntimeSource modules tagItem hostModule render =
   (hostModule, render (effectRuntimeOps modules tagItem))
 
