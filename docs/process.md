@@ -33,9 +33,11 @@ scripts/release/bootstrap.sh bootstrap
   写入 PR 评论（仅同仓 PR；按固定 marker 更新同一条评论）、job summary 与 `compiler-alloc-report`
   artifact；完整逐点报告不再进入其他基线体系。该 job 只报告、不作为分支保护必需检查。
 - Bench 回归判定：`bench/run.sh` 只负责生产数据；`verify / stage1-perf`（发布前为 stage2）
-  在同一 runner 同一 job 内并行跑旧 `release-vuna` 与新编译器的**全量 obs**
+  在同一 runner 同一 job 内并行跑基线编译器与目标编译器的**全量 obs**
   （`bench/run.sh --obs --isolate-store`，各自独立空 store；本地默认复用开发循环的模块
-  store），再由 `scripts/ci/check-bench-perf.sh` 对比
+  存储）。PR 的基线是 `main` 分支 stage1：push main 保存 `vuna-main-stage1-v1-<sha>` 缓存，
+  PR 按 base SHA 恢复，未命中时按 base SHA 回退构建；目标是 PR stage1。release 的基线是
+  上一版发布（stage2），目标是本版 stage2。再由 `scripts/ci/check-bench-perf.sh` 对比
   确定性指标并按 warn >10% / fail >20% 判定：GC mapped / live / mapped-per-live / alloc /
   回收次数 / steady、region、owned / drops、artifact 二进制 / `.text` 字节 / 静态反汇编指令数、
   动态指令数 `instructions`（`perf stat -e instructions:u`；GitHub hosted runner 不提供可用
@@ -43,15 +45,19 @@ scripts/release/bootstrap.sh bootstrap
   双方都有读数时自动作为硬指标）以及编译器 `ph:"C"` 工作计数（`hit` / `clean` / `kept` /
   `reuse_count` 越大越好，其余越小越好）；派生比值 `mapped_per_live` 在 `mapped_bytes` 与
   `live_bytes` 均未回退时不计回归（live 降低导致比值上升不是内存回退）。墙钟 / CPU / RSS / `gc_time_us` 不作判定项，只留在
-  JSON / job 日志 / 报告参考区；真实生产耗时由发布基线在同 job 内做旧/新二进制 A/B。旧锚点
-  不能编译当前 bench 用例或任一用例 `run_ok=false` 都会直接失败，不静默跳过。
+  JSON / job 日志 / artifact；真实生产耗时由发布基线在同 job 内做旧/新二进制 A/B。基线或目标
+  编译器不能编译当前 bench 用例，或任一用例 `run_ok=false`，都会直接失败，不静默跳过。
+- 性能基线报告只渲染超过阈值的变化、判定计数、零 GC 状态变化与门禁错误，不渲染完整数据；
+  完整 JSON 留在 job 日志 / artifact 或 release 资产。PR 的性能基线摘要按固定 marker 更新
+  同一条 PR 评论（仅同仓 PR；fork 只写 job summary）；release 基线摘要写入 Release 说明与
+  job summary。
 - 计时数据只留在各自 job 日志：构建阶段记录耗时与峰值 RSS，`build-stage1` / `check-stage`
   用 `VUNA_LOG=info` 与 CompilerObs trace 汇总 span 耗时与 counter（cache hit / direct defs
   等）。**不做跨 runner 计时对比**，也不把耗时比较作为 CI 门禁。
 - 性能失败本地复现：`verify / stage1-perf` 失败不得靠重跑 CI 掩盖——确定性指标与指令数在
-  同一 runner 上可重复。先本地用 `bench/run.sh --obs` 对比旧/新编译器，或改 allocator / GC /
-  一次性对象库路径后用 `scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` 自查，确认并修复后
-  才能重跑。
+  同一 runner 上可重复。先本地用 `bench/run.sh --obs` 对比基线 / 目标编译器，或改 allocator /
+  GC / 一次性对象库路径后用 `scripts/gate.sh bench DIR BASE_VUNA TARGET_VUNA` 自查，确认并
+  修复后才能重跑。
 - 编译缓存复用：stage0 跨 PR 稳定，PR 的 `stage0-elab` 与 `build-stage1` 通过 GitHub Actions
   缓存复用 stage0 产生的 `checked-module` / `location-table` / `module-ir` 状态；
   缓存按锚点（`bootstrap.lock` 摘要）/ 平台 / 产物种类分段，恢复取最近前缀，写入 key 带
@@ -59,8 +65,9 @@ scripts/release/bootstrap.sh bootstrap
   merge_group 只读。`pull_request` 额外读写按 PR 编号隔离的 `-pr-<number>-` 命名空间：恢复时
   先试 PR 前缀、再回退 main 前缀，main 的前缀匹配不到 PR key，不会互相污染；`elab` 快照在
   `stage0-elab` 与 `build-stage1` 都保存，`ir` 只在 `build-stage1` 保存（stage1 缓存
-  口径不变，仍只由 `push main` 预热、PR 只读）。stage1 缓存按 `cache-tag`（编译器源码
-  身份 + 构建者源码身份，与帧 tag 同一口径）分段；stage0 缓存按锚点与源码语义摘要决定，
+  口径不变，仍只由 `push main` 预热、PR 只读）。`push main` 还保存 main 分支 stage1 二进制
+  缓存 `vuna-main-stage1-v1-<sha>` 供 PR 性能基线恢复；stage1 缓存按 `cache-tag`（编译器
+  源码身份 + 构建者源码身份，与帧 tag 同一口径）分段；stage0 缓存按锚点与源码语义摘要决定，
   恢复旧快照只会多出不会命中的槽位，不会错配；发布仍走冷自举链与
   `stage2 == stage3`。
 - 项目内存预算：`budgets.toml` 的 `[memory] limit-mib`（当前 5120）由 devShell、门禁脚本与
@@ -87,11 +94,14 @@ scripts/release/bootstrap.sh bootstrap
    `verify / stage0-elab` 与 `verify / build-stage1` 从第 0 秒并行：前者用锚点 `elab .` 检查
    当前源码全仓，后者用锚点构建当前源码的 stage1（复用 stage0 状态缓存）。构建完成后
    `verify / stage1-elab`（stage1 检查全仓）、`verify / stage1-test`（stage1 跑
-   `test --all`：每包一个 bundle 测试进程内串行跑 module cases，复用 stage1 状态缓存）与
-   `verify / stage1-perf`（旧 `release-vuna` vs stage1 全量 obs 确定性指标对比）并行。
+   `test --all`：每包一个 bundle 测试进程内串行跑 module cases，复用 stage1 状态缓存）、
+   `verify / stage1-perf`（main 分支 stage1 基线 vs PR stage1 全量 obs 确定性指标对比）与
+   非必需报告 `verify / stage1-alloc-report`（stage1 跑编译器自身 `--alloc-report`，汇总到 PR
+   评论 / job summary / artifact）并行。
    `verify / gate` 聚合全部必需检查（含 `verify / stage1-perf`），分支规则集只需要这一个必需
    检查；不做跨 runner 计时对比，计时的绝对值只留在各 job 日志。PR 不构建也不验证 stage2；
-   `push main` 只运行 `stage0-elab` / `build-stage1`，并在构建后预热 stage1-elab 状态缓存。
+   `push main` 只运行 `stage0-elab` / `build-stage1`，并在构建后预热 stage1-elab 状态缓存与
+   保存 main stage1 基线缓存。
 4. 按 `vuna-pr` 技能守候合并队列（rebase），由队列保持线性历史。保持轻量：不强制创建或绑定
    issue、不新增标签或额外阈值配置（性能门禁固定 warn>10% / fail>20% 口径）；关联 issue 时
    PR 正文必须用 `Closes #N`（完整完成）或 `Refs #N`（部分完成）联动，由 `vuna-pr` 校验。
@@ -119,8 +129,9 @@ scripts/release/bootstrap.sh bootstrap
    对比按发布时间最近一个带基线的历史 Release，把 `readings-<version>-programs.json` /
    `readings-<version>-obs.json` / `bench-binaries-<version>.tar.zst` /
    `readings-<version>-manifest.json` 挂成 Release 资产，
-   并把「性能基线」Markdown 摘要写入 Release 说明与 job step summary（含 native「零 GC
-   进度」的稳态分配与状态变化对比）；不再有单独的 `perf-baseline.yml` workflow。
+   并把「性能基线」+「编译器自身分配审计（stage2）」Markdown 摘要写入 Release 说明与 job step
+   summary；摘要只渲染超过阈值的变化、判定计数、零 GC 状态变化与分配审计汇总，不渲染完整
+   逐用例数据（完整数据只在 Release 资产 JSON）；不再有单独的 `perf-baseline.yml` workflow。
    性能对比只用同 job A/B：上一版存档的 native bench 二进制与本版二进制在同一 runner
    上交错采样，用例源码哈希一致才比较，不调用旧编译器；benchmark 不要求提供手写 C 程序，
    CPU/RSS 相对 C 的 ratio 只是 JSON 中可选的参考属性，不参与基线对比、汇总或排序。
@@ -131,9 +142,8 @@ scripts/release/bootstrap.sh bootstrap
    说明按同 job A/B 的 CPU/RSS、产物字节与 native 稳态分配统计回退/改善，不用 `vs_c` 判定；
    旧版本没有二进制存档时不做 A/B 对比、不回退到参考指标。顶部只列 |变化| > 10% 的项
    （稳态分配另要求 |Δ| ≥ 4096 B），同一指标内按绝对变化量降序（回退 / 改善合并为紧凑表）与
-   零 GC 状态切换，新增基准单列为「新增」不算跳过；稳态分配同时给出持平/增加/减少项数、合计与
-   最大单项。完整数据按用例一行折叠在 `<details>` 中（产物、CPU/RSS A/B、零 GC/稳态分配），
-   口径说明单独折叠；绝对耗时留在 JSON 资产。
+   零 GC 状态切换，稳态分配汇总给出持平/增加/减少项数与最大单项；不再渲染完整数据表，
+   绝对耗时与逐用例数据留在 JSON 资产。
    基线 job 失败不会撤销已创建的 Release（但会让本次 workflow 标红）；基线任务在发布 job
    之后运行，不占用发布构建时长。仓库关闭了 immutable releases 以支持发布后补挂资产；
    已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release `perf-baselines`，

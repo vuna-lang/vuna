@@ -1,7 +1,7 @@
 #!/bin/sh
-# 对比旧 / 新 vuna 通过 `bench/run.sh --obs --json` 产出的两份观测报告，判定性能回归。
+# 对比基线 / 目标 vuna 通过 `bench/run.sh --obs --json` 产出的两份观测报告，判定性能回归。
 #
-# 判定层只比较确定性读数（跨机器 / 同 job 并行 old/new 都可比）：
+# 判定层只比较确定性读数（跨机器 / 同 job 并行基线/目标都可比）：
 #   * GC：mapped / live / mapped-per-live / alloc / 回收次数 / steady 分配与回收 /
 #     cards / segs / objs / span 高水位；
 #   * region 生命周期（alloc / live / peak / freed / enters / copy）；
@@ -13,16 +13,17 @@
 #   * 编译器 `ph:"C"` 工作计数（方向表：hit / clean / kept / reuse_count 越大越好，
 #     其余越小越好）。
 #
-# 墙钟 / CPU / RSS / `gc_time_us` 不作为判定项；`gc_time_us` 只在本报告参考区展示。
+# 墙钟 / CPU / RSS / `gc_time_us` 不作为判定项。
+# Markdown 摘要只渲染超过阈值的变化、判定计数、零 GC 状态变化与门禁错误，不渲染完整数据。
 # 默认变化 >10% 警告、>20% 回退失败（`--fail 0` 可关闭硬失败，仅本地调试用）。
 #
 # 用法: scripts/ci/check-bench-perf.sh OLD_JSON NEW_JSON [--warn PCT] [--fail PCT]
-#                                         [--json-out FILE]
+#                                         [--json-out FILE] [--markdown-out FILE]
 # 退出码：0 = ok/warn，1 = 超过硬失败阈值或报告有门禁错误，2 = 用法或输入错误。
 set -eu
 
 if [ $# -lt 2 ]; then
-  echo "usage: check-bench-perf.sh OLD_JSON NEW_JSON [--warn PCT] [--fail PCT] [--json-out FILE]" >&2
+  echo "usage: check-bench-perf.sh OLD_JSON NEW_JSON [--warn PCT] [--fail PCT] [--json-out FILE] [--markdown-out FILE]" >&2
   exit 2
 fi
 old=$1
@@ -32,6 +33,7 @@ shift 2
 warn_pct=10
 fail_pct=20
 json_out=""
+markdown_out=""
 while [ $# -gt 0 ]; do
   case $1 in
     --warn)
@@ -59,6 +61,15 @@ while [ $# -gt 0 ]; do
       ;;
     --json-out=*)
       json_out=${1#*=}
+      shift
+      ;;
+    --markdown-out)
+      [ $# -ge 2 ] || exit 2
+      markdown_out=$2
+      shift 2
+      ;;
+    --markdown-out=*)
+      markdown_out=${1#*=}
       shift
       ;;
     -h | --help)
@@ -207,7 +218,7 @@ comm -23 "$work/old.keys" "$work/new.keys" | while IFS= read -r bench; do
 done
 comm -13 "$work/old.keys" "$work/new.keys" | while IFS= read -r bench; do
   [ -n "$bench" ] || continue
-  printf '%s\t门禁\t新报告有、旧报告缺少（旧锚点无法编译当前 bench 用例？）\n' "$bench" >>"$work/errors.tsv"
+  printf '%s\t门禁\t新报告有、旧报告缺少（基线编译器无法编译当前 bench 用例？）\n' "$bench" >>"$work/errors.tsv"
 done
 
 : >"$work/all.tsv"
@@ -277,7 +288,6 @@ awk -F "$tab" -v warn="$warn_pct" -v fail="$fail_pct" -v fail_on="$fail_on" -v o
 ' "$work/joined.tsv"
 
 LC_ALL=C sort -t "$tab" -k1,1n -k2,2nr -k3,3 -k4,4 -o "$work/all.sorted" "$work/all.tsv"
-LC_ALL=C sort -t "$tab" -k3,3 -k4,4 -o "$work/all.byname" "$work/all.tsv"
 
 counts=$(awk -F "$tab" '
   {
@@ -300,29 +310,24 @@ elif [ "$warns" -gt 0 ]; then
   status=warn
 fi
 
-extract_ref() { # json out
-  jq -r '
-    .benchmarks | to_entries[]
-    | select(.value.native.gc.gc_time_us != null)
-    | [.key, (.value.native.gc.gc_time_us | tostring)] | @tsv
-  ' "$1" >"$2"
-}
-extract_ref "$old" "$work/ref.old.tsv"
-extract_ref "$new" "$work/ref.new.tsv"
-awk -F "$tab" '
-  FNR == NR { o[$1] = $2; next }
-  { n[$1] = $2 }
-  END {
-    for (k in o) seen[k] = 1
-    for (k in n) seen[k] = 1
-    for (k in seen) printf "%s\t%s\t%s\n", k, (k in o ? o[k] : "-"), (k in n ? n[k] : "-")
-  }
-' "$work/ref.old.tsv" "$work/ref.new.tsv" | LC_ALL=C sort >"$work/ref.tsv"
-
 old_compiler=$(jq -r '.meta.compiler // "unknown"' "$old")
 old_sha=$(jq -r '(.meta.compiler_sha256 // "") | .[0:12]' "$old")
 new_compiler=$(jq -r '.meta.compiler // "unknown"' "$new")
 new_sha=$(jq -r '(.meta.compiler_sha256 // "") | .[0:12]' "$new")
+base_label=${BENCH_BASE_LABEL:-基线}
+target_label=${BENCH_TARGET_LABEL:-目标}
+
+zero_gc_transitions="$work/zero-gc-transitions.tsv"
+jq -r '.benchmarks | to_entries[] | [.key, (.value.native.zero_gc.status // "n/a")] | @tsv' \
+  "$old" | LC_ALL=C sort >"$work/zg.old.tsv"
+jq -r '.benchmarks | to_entries[] | [.key, (.value.native.zero_gc.status // "n/a")] | @tsv' \
+  "$new" | LC_ALL=C sort >"$work/zg.new.tsv"
+awk -F "$tab" '
+  FNR == NR { old[$1] = $2; next }
+  { if (($1 in old) && old[$1] != $2 && old[$1] != "n/a" && $2 != "n/a")
+      printf "%s\t%s → %s\n", $1, old[$1], $2 }
+' "$work/zg.old.tsv" "$work/zg.new.tsv" | LC_ALL=C sort >"$zero_gc_transitions"
+transition_count=$(wc -l <"$zero_gc_transitions" | tr -d ' ')
 
 emit_table_rows() { # filter regex
   awk -F "$tab" -v re="$1" '
@@ -333,16 +338,34 @@ emit_table_rows() { # filter regex
 }
 
 {
-  echo "### bench 对比（obs，old → new）"
+  echo '<!-- perf-baseline:start -->'
+  echo '## 性能基线'
   echo
-  echo "old: \`$old_compiler\`（\`$old_sha\`） / new: \`$new_compiler\`（\`$new_sha\`）"
+  echo "$base_label: \`$old_compiler\`（\`$old_sha\`） → $target_label: \`$new_compiler\`（\`$new_sha\`）"
   echo
-  echo "判定：\`$status\`（比较 $total 项；回退 $regressions（硬失败 $fails、警告 $warns）、改善 $improves、门禁错误 $errors_count；阈值 warn>${warn_pct}%、fail>${fail_pct}%）。"
-  echo
-  echo "判定层：GC mapped/live/alloc/回收次数/steady、region、owned/drops、artifact（含静态指令数）、动态指令数（可用时）、编译器工作计数；\`hit\` / \`clean\` / \`kept\` / \`reuse_count\` 越大越好，其余越小越好。"
+  echo "判定：\`$status\`（比较 $total 项；回退 $regressions（硬失败 $fails、警告 $warns）、改善 $improves、零 GC 状态变化 $transition_count、门禁错误 $errors_count；阈值 warn>${warn_pct}%、fail>${fail_pct}%）。"
   echo
   if [ "$missing_instr_old" -gt 0 ] || [ "$missing_instr_new" -gt 0 ]; then
     echo "动态指令数：当前 runner 不可用（old $missing_instr_old 项 / new $missing_instr_new 项；\`perf stat -e instructions:u\` 失败），未参与判定；由 \`artifact.instructions\` 静态指令数与编译器工作计数等确定性指标兜底，双方都有读数时自动作为硬指标。"
+    echo
+  fi
+  if [ "$regressions" -gt 0 ] || [ "$improves" -gt 0 ]; then
+    echo "### 超过阈值的变化（回退 $regressions、改善 $improves）"
+    echo
+    echo "| benchmark | 指标 | $base_label → $target_label | 变化 | 判定 |"
+    echo '| --- | --- | ---: | ---: | --- |'
+    emit_table_rows '^(fail|warn|improve)$'
+    echo
+  else
+    echo "无超过阈值的变化（共比较 $total 项）。"
+    echo
+  fi
+  if [ "$transition_count" -gt 0 ]; then
+    echo "### 零 GC 状态变化（$transition_count 项）"
+    echo
+    echo '| benchmark | 变化 |'
+    echo '| --- | --- |'
+    awk -F "$tab" '{ printf "| %s | %s |\n", $1, $2 }' "$zero_gc_transitions"
     echo
   fi
   if [ "$errors_count" -gt 0 ]; then
@@ -353,67 +376,16 @@ emit_table_rows() { # filter regex
     awk -F "$tab" '{ printf "| %s | %s | %s |\n", $1, $2, $3 }' "$work/errors.tsv"
     echo
   fi
-  if [ "$regressions" -gt 0 ]; then
-    echo "### 回退（$regressions 项：硬失败 $fails、警告 $warns）"
-    echo
-    echo '| benchmark | 指标 | old | new | 变化 | 判定 |'
-    echo '| --- | --- | ---: | ---: | ---: | --- |'
-    emit_table_rows '^(fail|warn)$'
-    echo
-  elif [ "$errors_count" -eq 0 ]; then
-    echo "无超过阈值的回退。"
-    echo
-  fi
-  if [ "$improves" -gt 0 ]; then
-    echo "### 改善（$improves 项）"
-    echo
-    echo '| benchmark | 指标 | old | new | 变化 | 判定 |'
-    echo '| --- | --- | ---: | ---: | ---: | --- |'
-    emit_table_rows '^improve$'
-    echo
-  fi
-  echo '<details>'
-  echo "<summary>完整对比（$total 项）</summary>"
+  echo "口径：判定层为 GC mapped/live/alloc/回收次数/steady、region、owned/drops、artifact（含静态指令数）、动态指令数（可用时）、编译器工作计数；\`hit\` / \`clean\` / \`kept\` / \`reuse_count\` 越大越好，其余越小越好；不比较墙钟 / CPU / RSS / \`gc_time_us\`。完整 JSON 见 job 日志 / artifact。"
   echo
-  echo '| benchmark | 指标 | old | new | 变化 | 判定 |'
-  echo '| --- | --- | ---: | ---: | ---: | --- |'
-  awk -F "$tab" '
-    { printf "| %s | %s | %s | %s | %s | `%s` |\n", $3, $4, $5, $6, $7, $8 }
-  ' "$work/all.byname"
-  echo
-  echo '</details>'
-  echo
-  if [ -s "$work/ref.tsv" ]; then
-    echo '<details>'
-    echo '<summary>参考指标（不判定）</summary>'
-    echo
-    echo '| benchmark | gc_time_us old | gc_time_us new | 变化 |'
-    echo '| --- | ---: | ---: | ---: |'
-    awk -F "$tab" '
-      function pct(o, n) {
-        if (o == "-" || n == "-") return "-"
-        if ((o + 0) == 0) return ((n + 0) == 0) ? "0.0%" : "+∞"
-        return sprintf("%+.1f%%", ((n + 0) - (o + 0)) / (o + 0) * 100)
-      }
-      { printf "| %s | %s | %s | %s |\n", $1, $2, $3, pct($2, $3) }
-    ' "$work/ref.tsv"
-    echo
-    echo '</details>'
-    echo
-  fi
-  echo '<details>'
-  echo '<summary>口径说明</summary>'
-  echo
-  echo "- 旧编译器 = \`release-vuna\`（上一版锚点），新编译器 = 被测编译器（PR 为 stage1，发布为 stage2）；同一 runner 同一 job 内并行跑全量 \`bench/run.sh --obs\`，两侧独立空 store。"
-  echo "- 判定层不比较墙钟 / CPU / RSS / \`gc_time_us\`；时间读数只作参考，真实生产耗时由发布基线在同一 job 内做旧/新二进制 A/B。"
-  echo "- 动态 \`instructions\` 来自 \`perf stat -e instructions:u\` 的单次干净运行；GitHub hosted runner 不提供可用 PMU/perf_event（即使放开 sysctl 也失败），缺失时不阻断，由 \`artifact.instructions\`（静态反汇编指令条数）兜底；双方都有读数时自动参与硬判定。"
-  echo "- 编译器计数只比较双方都有的项；按方向表判定（\`hit\` / \`clean\` / \`kept\` / \`reuse_count\` 越大越好，其余越小越好）。"
-  echo "- 0 → 正数记 \`+∞\`。"
-  echo
-  echo '</details>'
+  echo '<!-- perf-baseline:end -->'
 } >"$work/report.md"
 
 cat "$work/report.md"
+if [ -n "$markdown_out" ]; then
+  mkdir -p "$(dirname "$markdown_out")"
+  cp "$work/report.md" "$markdown_out"
+fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     printf '\n'

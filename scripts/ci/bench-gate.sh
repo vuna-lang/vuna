@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# 性能门禁：同一 runner / 同一 job 内并行跑旧 / 新 vuna 的全量 obs 数据，
+# 性能门禁：同一 runner / 同一 job 内并行跑基线 / 目标 vuna 的全量 obs 数据，
 # 再由 check-bench-perf.sh（确定性指标对比 + Markdown 渲染）判定。不做跨 runner 计时对比。
 #
-# 用法: scripts/ci/bench-gate.sh OUTDIR OLD_VUNA NEW_VUNA
-#   OLD_VUNA / NEW_VUNA  旧（release-vuna）与新（PR 为 stage1，发布为 stage2）编译器可执行路径
-# 产物：OUTDIR/old.json / new.json、old.log / new.log、verdict.json
+# 用法: scripts/ci/bench-gate.sh OUTDIR BASE_VUNA TARGET_VUNA
+#   BASE_VUNA / TARGET_VUNA  基线（PR 为 main 分支 stage1；release 为上一版发布）与
+#                            目标（PR 为 stage1，发布为 stage2）编译器可执行路径
+# 产物：OUTDIR/old.json / new.json、old.log / new.log、verdict.json、verdict.md
 set -euo pipefail
 
 outdir=${1:-}
@@ -61,4 +62,6 @@ if [ "$old_rc" -ne 0 ] || [ "$new_rc" -ne 0 ]; then
 fi
 
 exec sh scripts/ci/check-bench-perf.sh \
-  "$old_json" "$new_json" --json-out "$outdir/verdict.json"
+  "$old_json" "$new_json" \
+  --json-out "$outdir/verdict.json" \
+  --markdown-out "$outdir/verdict.md"
