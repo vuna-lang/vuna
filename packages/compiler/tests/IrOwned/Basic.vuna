@@ -108,6 +108,24 @@ case_owned_drop_plan () =
       _ = checkCase "constructor-owned-rejected" ctorRejected "validator rejects owned Mut handle packed into a constructor without immediate destructuring"
     in MkUnit
 
+-- | @name owned-immediate-case-drop-wrapper
+export case_owned_immediate_case_drop_wrapper : () ->{TEnv.testenv} Unit
+case_owned_immediate_case_drop_wrapper () =
+  let
+    m = ownedBinder 70 "m"
+    temp = ownedBinder 71 "temp"
+    inner =
+      IrLet [temp]
+        (fieldLoadOf m)
+        (IrCtor@{ family = "MutBox", ctor = "Box", tys = Nothing, args = [IrVar m] })
+    body = IrCase@{ scrutTy = Nothing, resTy = Nothing, scrut = inner, alts = [IrAlt Nothing [] (IrInt 0)] }
+    planned = planOne (mkDef "immediate-drop-wrap" [m] body)
+    valid = isOk (Owned.validateOwnedPlan decls [planned])
+  in
+    checkCase "immediate-drop-wrap"
+      valid
+      "validator accepts immediate destructuring when an unrelated owned temp drop wraps the constructor"
+
 tempBinder : Int -> String -> IrTy -> IrBinder
 tempBinder id name elemTy = IrBinder id (IrBUser name) False (Just (IrTyMut elemTy))
 
