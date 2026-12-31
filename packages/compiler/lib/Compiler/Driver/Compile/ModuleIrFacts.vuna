@@ -326,7 +326,7 @@ moduleLowerInputDigest facts =
     opaqueNames = NameSet.toList (NameSet.fromFoldable (filter (\n => not (NameSet.member n ownNames) && NameSet.member n runtimeAll) (map dtDefName allF)))
     body =
       append
-        ["module-ir-facts 1", facts.mliName, facts.mliPkgKey, Iface.hashDatas allD, Iface.hashDefs (NameSet.fromFoldable opaqueNames) allF, Iface.hashGlobals facts.mliGlobals, langDigest facts.mliLang, (if facts.mliVecFlat then "vec-flat=1" else "vec-flat=0")]
+        ["module-ir-facts 2", facts.mliName, facts.mliPkgKey, Iface.hashDatas allD, Iface.hashDefs (NameSet.fromFoldable opaqueNames) allF, Iface.hashGlobals facts.mliGlobals, langDigest facts.mliLang, (if facts.mliVecFlat then "vec-flat=1" else "vec-flat=0")]
         (List.sortBy (\a, b => a <= b) facts.mliDictFams)
   in Iface.payloadDigest (join "|" body)
 

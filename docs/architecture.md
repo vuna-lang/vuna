@@ -72,7 +72,10 @@ region。类型层细节与用户可见规则以 [language.md](language.md)、[o
   可对调用方 region 多态并在调用点实例化；访问 / 分配可变 region 要求对应 `st s` 能力行，
   不新增用户面 capability 语法。
 - **跨层唯一来源**：Lowering 从 Core 定义类型派生 region 图（region 参数个数、参数与结果所在
-  region、签名 outlives）写入 `IrDefBody.defRegionSig`，分配事实与函数摘要（`iafsRegionArity`
-  / `iafsResultRegion` / `iafsParamRegions` / `iafsOutlives` / `iafsCaptureRegions`）只消费该
-  事实；摘要进入接口哈希、codec 与 native 缓存 key，不进入用户类型或定义性相等。
+  region、签名 outlives）并记录定义体内的借用作用域事实（`drsBorrowScopes`），写入
+  `IrDefBody.defRegionSig`；分配事实与函数摘要（`iafsRegionArity` / `iafsResultRegion` /
+  `iafsParamRegions` / `iafsOutlives` / `iafsCaptureRegions` / `iafsBorrowConstraints`）只消费该
+  事实。借用作用域以 `IrRegionBorrow sid` 表示，闭包捕获借用视图时进入捕获 region，摘要同时
+  携带借用作用域“不逃逸 + 契约种类”约束。摘要进入接口哈希、codec 与 native 缓存 key，不进入
+  用户类型或定义性相等。
 - **非目标**：跨 effect handler / fiber 的长寿命借用与返回借用的完整推断不属于本层。

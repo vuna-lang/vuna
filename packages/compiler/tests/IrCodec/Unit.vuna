@@ -26,7 +26,7 @@ sampleDef =
         (Just IrTyInt)
         (IrIf (IrBool True) (IrVar xBinder) (IrInt 2))
         "Mod"
-        (IrDefRegionSig 1 (Just IrRegionCaller) [(0, IrRegionParam 0)] [(IrRegionParam 0, IrRegionCaller)]),
+        (IrDefRegionSig 1 (Just IrRegionCaller) [(0, IrRegionParam 0)] [(IrRegionParam 0, IrRegionCaller)] []),
     recOk = True,
     initGuard = False,
     span = Just (Span "lib/Mod.vuna" 3 1 4 2 10 20)

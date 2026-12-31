@@ -33,6 +33,7 @@ GC/region 管理；所有权只作用于可变存储、独占资源与显式间�
   原地写入并返回同一视图。视图底层是专用内部标记 `_BorrowView a`（IR 为 `IrTyBorrowView a`），
   指向 owner block 指针，与 `STRef` / `Ref` 使用的 `@vuna@Cell a` 单槽单元表示分开（不分配
   临时 Cell）。独占借用 `BorrowMut` 是仿射类型，不可复制；借用视图带 `s`，不能逃逸；
+  其作用域事实在 Lowering 写入定义 region 签名并进入函数 / 跨包摘要（捕获与不逃逸约束）；
   借用期间原 owner 不能 move/freeze/覆盖/扩容（词法检查拒绝回调内直接引用 owner、`let` 别名与
   字段投影，效果行与仿射用量同时阻止可变访问）。不先引入完整 Rust lifetime/NLL。
 - record 字段投影借用：`Borrow.withBorrowField` / `inoutField` 接受 owner、直接 record 投影

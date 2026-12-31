@@ -1113,7 +1113,8 @@ export captureRegionsOfDef : IrDef -> List IrRegionRef
 captureRegionsOfDef d =
   let
     parts = irDefBodyParts d
-    tbl = runtimeParamRegionBinders (runtimeBindersOf parts.defParams) parts.defRegionSig.drsParamRegions 0
+    paramTbl = runtimeParamRegionBinders (runtimeBindersOf parts.defParams) parts.defRegionSig.drsParamRegions 0
+    tbl = append paramTbl (borrowViewBindersOfScopes parts.defRegionSig.drsBorrowScopes)
   in sortDedupRegionRefs (captureRegionsFuel tbl (64 + 8 * irSize parts.defExpr) parts.defExpr)
 
 summaryBinderTy : IrBinder -> Maybe IrTy
@@ -1139,7 +1140,7 @@ allocFunctionSummaryOf decls recs d =
     result = if constructed then IrAllocResultConstructed else IrAllocResultNotConstructed
     constraint = if constructed then IrAllocRegionCallerActive else IrAllocRegionNone
     sharing = if constructed then paramSharingOf params expr else ([] : List Int)
-  in IrAllocFunctionSummary name arity sig.drsArity result sharing constraint sig.drsResultRegion sig.drsParamRegions sig.drsOutlives (captureRegionsOfDef d) (allocClassesOf decls expr) (functionValueLayoutSummary decls d)
+  in IrAllocFunctionSummary name arity sig.drsArity result sharing constraint sig.drsResultRegion sig.drsParamRegions sig.drsOutlives (captureRegionsOfDef d) (borrowConstraintsOfScopes sig.drsBorrowScopes) (allocClassesOf decls expr) (functionValueLayoutSummary decls d)
 
 funcSummaryName : IrAllocFunctionSummary -> String
 funcSummaryName s = s.iafsName
@@ -1181,6 +1182,7 @@ summaryMatchesDef decls recs d s =
     && s.iafsParamRegions == sig.drsParamRegions
     && s.iafsOutlives == sig.drsOutlives
     && s.iafsCaptureRegions == captureRegionsOfDef d
+    && s.iafsBorrowConstraints == borrowConstraintsOfScopes sig.drsBorrowScopes
     && s.iafsValueLayout == functionValueLayoutSummary decls d
 
 data SummaryStatus : Type where

@@ -58,10 +58,25 @@ export record LwSt where
   lwBinder : Int
   -- | 下一个 `st s` 作用域标记 id（单元内唯一，随 IR 保留到逃逸 / 区域分析）。
   lwScope : Int
+  -- | 下一个定义内借用作用域序号（每个定义从 0 重新开始，保证摘要与前置定义无关）。
+  lwBorrowNext : Int
+  -- | 当前定义已产生的借用作用域事实（按产生顺序；Lowering 收尾时规范排序）。
+  lwBorrowScopes : List IrBorrowScopeFact
 
 -- record 字段选择器（`Loader.Selectors` 生成同名函数，体是位置模式的 case）。
 binderErasedOf : IrBinder -> Bool
 binderErasedOf b = b.irBinderErased
+
+-- | 为当前定义分配一个借用作用域序号并返回更新后的 lowering 状态。
+allocBorrowScopeId : LwSt -> (Int, LwSt)
+allocBorrowScopeId st =
+  let id = st.lwBorrowNext
+  in (id, { st | lwBorrowNext = id + 1 })
+
+-- | 记录一个借用作用域事实（单一来源；摘要与捕获提取只消费它）。
+recordBorrowScope : LwSt -> Int -> IrBorrowScopeKind -> Int -> LwSt
+recordBorrowScope st scope kind viewBinder =
+  { st | lwBorrowScopes = (IrBorrowScopeFact scope kind viewBinder) :: st.lwBorrowScopes }
 
 -- ---------------------------------------------------------------
 -- 项 → IR
@@ -333,7 +348,7 @@ lowerLetBetaApp fuel env st binders name arg body =
               case tyM of
                 Just ty => mkIrBinderTyped st1.lwBinder name ty
                 Nothing => mkIrBinderOpaque st1.lwBinder name
-            stBody = LwSt st1.lwNext (st1.lwBinder + 1) st1.lwScope
+            stBody = LwSt st1.lwNext (st1.lwBinder + 1) st1.lwScope st1.lwBorrowNext st1.lwBorrowScopes
           in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env stBody (b :: binders) body) (
               \pb => OkC (IrLet [b] irA (firstOf pb), secondOf pb)
             )
@@ -539,7 +554,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
     let
       pb = bindersOfParamsHint env binders hints st.lwBinder params
       bs = firstOf pb
-      stIds = LwSt st.lwNext (secondOf pb) st.lwScope
+      stIds = LwSt st.lwNext (secondOf pb) st.lwScope st.lwBorrowNext st.lwBorrowScopes
       envB = append (reverse bs) binders
       resultIr =
         case resultTy of
@@ -737,7 +752,7 @@ lowerAppFuel fuel env st binders f a rig sp =
 lowerScopeValue : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
 lowerScopeValue fuel env st binders action =
   let
-    st1 = LwSt st.lwNext st.lwBinder (st.lwScope + 1)
+    st1 = LwSt st.lwNext st.lwBinder (st.lwScope + 1) st.lwBorrowNext st.lwBorrowScopes
     sid = st.lwScope
   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
       \p => OkC (IrRtApp (RtM RtIrStScope) [IrInt sid, firstOf p], secondOf p)
@@ -747,7 +762,7 @@ lowerScopeRun : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Check (
 lowerScopeRun fuel env st binders action unitArg =
   let
     sid = st.lwScope
-    st1 = LwSt st.lwNext st.lwBinder (sid + 1)
+    st1 = LwSt st.lwNext st.lwBinder (sid + 1) st.lwBorrowNext st.lwBorrowScopes
   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
       \p =>
         Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf p) binders unitArg) (
@@ -763,7 +778,7 @@ lowerPureEndpoint : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, 
 lowerPureEndpoint fuel env st binders action =
   let
     sid = st.lwScope
-    st1 = LwSt st.lwNext st.lwBinder (sid + 1)
+    st1 = LwSt st.lwNext st.lwBinder (sid + 1) st.lwBorrowNext st.lwBorrowScopes
     unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
   in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
       \p =>
@@ -1321,7 +1336,7 @@ altEnvGo st env ((name, rig) :: rest) pats =
       fresh = st.lwNext
       bid = st.lwBinder
       b = mkIrBinderArm bid fresh
-    in altEnvGo (LwSt (fresh + 1) (bid + 1) st.lwScope) (b :: env) rest (b :: pats)
+    in altEnvGo (LwSt (fresh + 1) (bid + 1) st.lwScope st.lwBorrowNext st.lwBorrowScopes) (b :: env) rest (b :: pats)
 
 altEnvIn : LwSt -> List IrBinder -> List (String, Rig) -> AltEnvIn
 altEnvIn st outer tele = altEnvGo st outer tele []
@@ -1352,7 +1367,7 @@ altEnvFullIn st label outer ((name, rig) :: rest) flags pats =
             fresh = st.lwNext
             bid = st.lwBinder
             b = mkIrBinderArm bid fresh
-          in altEnvFullIn (LwSt (fresh + 1) (bid + 1) st.lwScope) label (b :: outer) rest flags2 (b :: pats)
+          in altEnvFullIn (LwSt (fresh + 1) (bid + 1) st.lwScope st.lwBorrowNext st.lwBorrowScopes) label (b :: outer) rest flags2 (b :: pats)
         else
           altEnvFullIn st label (mkIrBinderErased :: outer) rest flags2 pats
       else
@@ -1368,7 +1383,7 @@ altEnvKeptIn st label outer ((name, rig) :: rest) pats =
       fresh = st.lwNext
       bid = st.lwBinder
       b = mkIrBinderArm bid fresh
-    in altEnvKeptIn (LwSt (fresh + 1) (bid + 1) st.lwScope) label (b :: outer) rest (b :: pats)
+    in altEnvKeptIn (LwSt (fresh + 1) (bid + 1) st.lwScope st.lwBorrowNext st.lwBorrowScopes) label (b :: outer) rest (b :: pats)
 
 -- 分支 binder 的运行时类型：按构造子字段类型实例化族参数槽；catch-all 用 scrutinee 类型。
 binderWithTy : Maybe IrTy -> IrBinder -> IrBinder
@@ -1634,7 +1649,7 @@ lowerNatCaseFuel fuel env st outer scrut alts =
             (scrutIr, st1) =>
               let
                 fresh = st1.lwNext
-                st2 = LwSt (fresh + 1) st1.lwBinder st1.lwScope
+                st2 = LwSt (fresh + 1) st1.lwBinder st1.lwScope st1.lwBorrowNext st1.lwBorrowScopes
                 ln = lwLangOf env
                 zeroAlt = firstAltOf (findAltBy (natZeroCtor ln) alts) (findAltBy (finZeroCtor ln) alts)
                 succAlt = firstAltOf (findAltBy (natSuccCtor ln) alts) (findAltBy (finSuccCtor ln) alts)
@@ -1908,7 +1923,7 @@ lowerContainerScope env st binders bodyTerm allocIr =
           bodyIr = firstOf pb
           st1 = secondOf pb
           sid = st1.lwScope
-          st2 = LwSt st1.lwNext st1.lwBinder (sid + 1)
+          st2 = LwSt st1.lwNext st1.lwBinder (sid + 1) st1.lwBorrowNext st1.lwBorrowScopes
           ph = freshIrBinder st2 "__container" (IrTyRef IrTyOpaque)
           h = firstOf ph
           st3 = secondOf ph
@@ -2055,7 +2070,12 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    Compiler.Common.Check.bind (mutLayoutDecls env) (
+    let
+      kind = if isMut then IrBorrowScopeFieldInout else IrBorrowScopeFieldRead
+      pScope = allocBorrowScopeId st
+      scopeId = firstOf pScope
+      st0 = secondOf pScope
+    in Compiler.Common.Check.bind (mutLayoutDecls env) (
         \decls =>
           case call.bccRuntimeArgs of
             [owner, selector, body] =>
@@ -2082,7 +2102,7 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
                                        Nothing => cgErr1 (MutUpdateUnsupported "field borrow requires a flat owned field layout") "selector"
                                        Just (tree, ptrs) =>
                                          let desc = mutOwnedDescBytes tree ptrs
-                                         in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders owner) (
+                                         in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st0 binders owner) (
                                               \po =>
                                                 let
                                                   mIr = firstOf po
@@ -2116,7 +2136,7 @@ lowerBorrowFieldScopeCall fuel env st binders call isMut =
                                                                   (IrLet [tempB] loadCall
                                                                     (IrLet [viewB] (IrVar tempB)
                                                                       (IrLet [resB] bodyIr
-                                                                        (IrLet [] postCall pc)))), st5)
+                                                                        (IrLet [] postCall pc)))), recordBorrowScope st5 scopeId kind viewB.irBinderId)
                                                           )
                                                    )
                                             )
@@ -2590,10 +2610,15 @@ lowerContainerBorrowAt fuel env st binders call =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    Compiler.Common.Check.bind (mutElemInfoFromErased env binders call.cbcErased) (
+    let
+      kind = if call.cbcIsMut then IrBorrowScopeContainerInout else IrBorrowScopeContainerRead
+      pScope = allocBorrowScopeId st
+      scopeId = firstOf pScope
+      st0 = secondOf pScope
+    in Compiler.Common.Check.bind (mutElemInfoFromErased env binders call.cbcErased) (
         \info =>
           let desc = firstOf info
-          in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders call.cbcHandle) (
+          in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st0 binders call.cbcHandle) (
               \ph =>
                 Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf ph) binders call.cbcIndex) (
                     \pi =>
@@ -2637,7 +2662,7 @@ lowerContainerBorrowAt fuel env st binders call =
                                    in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st7 bodyBinders (secondOf parts)) (
                                        \pbody =>
                                          let wrapped = wrapContainerBorrow (secondOf pbody) hB hIr idxB idxIr tempB viewB loadCall postCall (firstOf pbody)
-                                         in OkC (Just (firstOf wrapped, secondOf wrapped))
+                                         in OkC (Just (firstOf wrapped, recordBorrowScope (secondOf wrapped) scopeId kind viewB.irBinderId))
                                      )
                              )
                            Nothing =>
@@ -2646,7 +2671,7 @@ lowerContainerBorrowAt fuel env st binders call =
                                    let
                                      applied = Synthetic.applyAllIr (firstOf pf) [IrVar viewB]
                                      wrapped = wrapContainerBorrow (secondOf pf) hB hIr idxB idxIr tempB viewB loadCall postCall applied
-                                   in OkC (Just (firstOf wrapped, secondOf wrapped))
+                                   in OkC (Just (firstOf wrapped, recordBorrowScope (secondOf wrapped) scopeId kind viewB.irBinderId))
                              )
                     )
               )
@@ -2700,9 +2725,14 @@ lowerBorrowScope fuel env st binders call =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    Compiler.Common.Check.bind (mutLayoutDecls env) (
+    let
+      kind = if call.bscIsMut then IrBorrowScopeInout else IrBorrowScopeRead
+      pScope = allocBorrowScopeId st
+      scopeId = firstOf pScope
+      st0 = secondOf pScope
+    in Compiler.Common.Check.bind (mutLayoutDecls env) (
         \decls =>
-          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders call.bscOwner) (
+          Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st0 binders call.bscOwner) (
               \po =>
                 let
                   mIr = firstOf po
@@ -2743,7 +2773,7 @@ lowerBorrowScope fuel env st binders call =
                                                (IrLet
                                                  [viewB]
                                                  (IrVar mB)
-                                                 (IrLet [resB] bodyIr pc)), st6))
+                                                 (IrLet [resB] bodyIr pc)), recordBorrowScope st6 scopeId kind viewB.irBinderId))
                                      )
                                )
                          )
@@ -2758,7 +2788,7 @@ lowerBorrowScope fuel env st binders call =
                                st3 = secondOf pRes
                              in Compiler.Common.Check.bind (borrowResultIr env mutTy resultTy (IrVar mB) (IrVar resB)) (
                                  \pc =>
-                                   OkC (Just (IrLet [mB] mIr (IrLet [resB] applied pc), st3))
+                                   OkC (Just (IrLet [mB] mIr (IrLet [resB] applied pc), recordBorrowScope st3 scopeId kind 0))
                                )
                          )
               )
@@ -3458,7 +3488,7 @@ freshIrBinder st name ty =
   let
     id = st.lwBinder
     b = mkIrBinderTyped id name ty
-  in (b, LwSt st.lwNext (id + 1) st.lwScope)
+  in (b, LwSt st.lwNext (id + 1) st.lwScope st.lwBorrowNext st.lwBorrowScopes)
 
 -- | 把回调 lambda 链的 binder 表变成 nearest-first 环境；只允许恰好一个运行时视图参数。
 mutCallbackBinders : LwSt -> List LamParam -> IrBinder -> Check (List IrBinder, LwSt)
@@ -4247,10 +4277,13 @@ lowerDef env st d =
         defTypeVal = eval (lwLangOf env) [] $ dtDefType d
         defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 defTypeVal
         regionSig = regionSigOfDefType (lwLangOf env) env.lwRegionFamilies (dtDefType d)
-      in case lowerDefBodyTerm env st body defTy of
+        stStart = LwSt st.lwNext st.lwBinder st.lwScope 0 []
+      in case lowerDefBodyTerm env stStart body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyDef, st2) =>
           let
+            regionSigFinal = { regionSig | drsBorrowScopes = sortDedupBorrowScopes st2.lwBorrowScopes }
+            stOut = LwSt st2.lwNext st2.lwBinder st2.lwScope 0 []
             raw =
               IrDef@{
                 name = dtDefName d,
@@ -4266,7 +4299,7 @@ lowerDef env st d =
             arity = irDefArity normalized
             parts = irDefBodyParts normalized
             resultTy = preferDefResultTy parts.defResultTy (peelIrArrows arity defTy)
-            bodyFinal = IrDefBody parts.defParams resultTy parts.defExpr parts.defUnit regionSig
+            bodyFinal = IrDefBody parts.defParams resultTy parts.defExpr parts.defUnit regionSigFinal
           in OkC
             (IrDef@{
               name = dtDefName d,
@@ -4277,7 +4310,7 @@ lowerDef env st d =
               recOk = irDefRecValueOk normalized,
               initGuard = initGuardFor env (dtDefName d) arity,
               span = irDefSpan normalized
-            }, st2)
+            }, stOut)
     Nothing =>
       ErrC
         (withContext (dtDefSpan d) (dtDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
@@ -4340,7 +4373,7 @@ groupDefs env defs =
     tbl = defTblOf defs
   in Compiler.Common.Check.bind (assembleGroupNames adj names (recOkOfTbl tbl) (spanOfTbl tbl)) (
       \groups =>
-        Compiler.Common.Check.bind (appendGroups env (LwSt 0 1 0) groups) (
+        Compiler.Common.Check.bind (appendGroups env (LwSt 0 1 0 0 []) groups) (
             \q =>
               case q of
                 (grouped, _) => OkC grouped
