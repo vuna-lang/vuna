@@ -33,8 +33,7 @@ useCaseArg n =
 choose : Bool -> Int -> Int
 choose b n =
   if b then
-    let
-      m = n + 1
+    let m = n + 1
     in m
   else
     case n of

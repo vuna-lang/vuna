@@ -30,8 +30,7 @@ mixed x =
       1 => 10
       _ => 20
   else
-    let
-      y = 0 - x
+    let y = 0 - x
     in y * 2
 
 -- 能单行就单行（含嵌套 if）。
