@@ -93,7 +93,8 @@ PR stage1 的全量 obs 报告，`scripts/ci/check-bench-perf.sh` 对比确定�
 owned 等普通指标）并渲染只含超过阈值变化、零 GC 状态变化与门禁错误的 Markdown 摘要（完整
 JSON 留在日志 / artifact）；不再做跨 runner 计时对比（耗时只留在各 job 日志，真实生产耗时
 由发布基线做同 job A/B）。release 发布基线用同一报告结构比较上一版发布（stage2）与本版
-stage2，并附编译器自身分配审计（`--alloc-report`）；完整逐用例数据只在 Release 资产 JSON。
+stage2，并附编译器自身分配审计（`--alloc-report`；上一版发布物与源码可用时按上一版
+stage2 → 本版 stage2 对比，否则只报告本版）；完整逐用例数据只在 Release 资产 JSON。
 基准用法、obs 字段与读数口径见 [bench/README.md](../bench/README.md)。本地用
 `scripts/gate.sh bench DIR BASE_VUNA TARGET_VUNA` 复现性能门禁。`nix build .#src-vuna` 构建当前
 源码的 `vuna`。

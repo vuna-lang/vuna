@@ -4,8 +4,8 @@ name: release
 # stage2 检查当前源码、跑 test --all 并通过旧锚点 vs stage2 的全量 obs 性能门禁，然后打包产物
 # 并创建 tag / Release。发布后 anchor job 自动把 bootstrap.lock 直推到这一版，不再另开 PR；
 # baseline job 在同一 workflow 内运行性能与零 GC 基线，把读数挂成 Release 资产，并把只含
-# 超过阈值变化的性能基线与编译器自身分配审计（stage2）摘要写进 Release 说明与 job summary
-# （完整逐用例数据只在资产 JSON）。
+# 超过阈值变化的性能基线与编译器自身分配审计（上一版 stage2 → 本版 stage2；历史发布物不可用
+# 时只报告本版）摘要写进 Release 说明与 job summary（完整逐用例数据只在资产 JSON）。
 on:
   workflow_dispatch:
     inputs:

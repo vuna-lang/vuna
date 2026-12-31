@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 发布后性能基线：下载该版本的发布物，用发布物里的 vuna（stage3 == stage2）跑 programs
 # （生产趟）与 obs（观测趟，native），对比最近一个带基线的历史 Release，上传读数资产并更新
-# Release 说明；同时用该发布物生成编译器自身 `--alloc-report`（stage2）摘要。zero_gc 状态
+# Release 说明；同时用该发布物生成编译器自身 `--alloc-report`（stage2）摘要，上一版发布物与
+# 源码可用时按上一版 stage2 → 本版 stage2 对比。zero_gc 状态
 # 直接嵌在 obs 报告里（native.zero_gc / summary.zero_gc）。
 #
 # 用法（仓库根目录；需要 gh 已认证，CI 在 `nix develop` 里跑）：
@@ -344,11 +345,44 @@ jq -e . "$out_obs" >/dev/null 2>&1 || die "obs 基准没有产出有效 JSON（e
 sh "$script_root/bench/zero-gc.sh" "$out_obs" --json-out "$zero_gc_cases" >/dev/null
 
 alloc_report="$WORK/alloc-report.txt"
+alloc_baseline="$WORK/alloc-baseline.txt"
 alloc_summary="$WORK/alloc-report.md"
+alloc_target_label="${VERSION:-本版} stage2"
+alloc_baseline_label=""
+if [ -n "${prev_version:-}" ]; then
+  prev_alloc_dir="$WORK/prev-alloc"
+  prev_bin_asset="vuna-$prev_version-x86_64-linux.tar.zst"
+  prev_src_asset="vuna-$prev_version-source.tar.gz"
+  if release_has_asset "$prev_tag" "$prev_bin_asset" && release_has_asset "$prev_tag" "$prev_src_asset"; then
+    mkdir -p "$prev_alloc_dir/unpack" "$prev_alloc_dir/src"
+    if gh release download "$prev_tag" --pattern "$prev_bin_asset" --pattern "$prev_src_asset" --dir "$prev_alloc_dir" &&
+      tar --zstd -xf "$prev_alloc_dir/$prev_bin_asset" -C "$prev_alloc_dir/unpack" &&
+      chmod -R u+w "$prev_alloc_dir/unpack" &&
+      tar -xzf "$prev_alloc_dir/$prev_src_asset" -C "$prev_alloc_dir/src"; then
+      prev_alloc_bin="$prev_alloc_dir/unpack/bin/vuna"
+      prev_alloc_src="$prev_alloc_dir/src/vuna-$prev_version"
+      if [ -x "$prev_alloc_bin" ] && [ -d "$prev_alloc_src" ] &&
+        sh "$script_root/scripts/ci/compiler-alloc-report.sh" \
+          "$prev_alloc_bin" "$alloc_baseline" "$prev_alloc_src"; then
+        alloc_baseline_label="$prev_version stage2"
+      else
+        echo "perf-baseline: 上一版 $prev_tag 的分配审计报告不可用，只报告本版" >&2
+        rm -f "$alloc_baseline"
+      fi
+    else
+      echo "perf-baseline: 下载或解包上一版 $prev_tag 的发布物失败，只报告本版" >&2
+    fi
+  fi
+fi
 if sh "$script_root/scripts/ci/compiler-alloc-report.sh" "$VUNA_BIN" "$alloc_report" "$programs_repo"; then
-  sh "$script_root/scripts/ci/alloc-report-comment.sh" "$alloc_report" stage2 >"$alloc_summary"
+  if [ -n "$alloc_baseline_label" ] && [ -f "$alloc_baseline" ]; then
+    sh "$script_root/scripts/ci/alloc-report-comment.sh" \
+      "$alloc_report" "$alloc_target_label" "$alloc_baseline" "$alloc_baseline_label" >"$alloc_summary"
+  else
+    sh "$script_root/scripts/ci/alloc-report-comment.sh" "$alloc_report" "$alloc_target_label" >"$alloc_summary"
+  fi
 else
-  printf '%s\n\n%s\n' '<!-- vuna-compiler-alloc-report -->' '### 编译器自身分配审计（stage2）' \
+  printf '%s\n\n%s\n\n%s\n' '<!-- vuna-compiler-alloc-report -->' "### 编译器自身分配审计（$alloc_target_label）" \
     "该发布编译器不支持 \`--alloc-report\` 或报告生成失败；详见 job 日志。" >"$alloc_summary"
 fi
 
