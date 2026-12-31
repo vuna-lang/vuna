@@ -1294,8 +1294,10 @@ isAbortResult _ (Just IrTyBool) = True
 isAbortResult _ (Just IrTyFloat) = True
 isAbortResult _ (Just (IrTyArray _)) = True
 isAbortResult _ (Just (IrTyRef _)) = True
-isAbortResult _ (Just (IrTyMut _)) = True
-isAbortResult _ (Just (IrTyBorrowView _)) = True
+-- owned Mut 句柄与借用视图不能在 handler abort 分支作为 answer 逃出：
+-- abort 会跳过正常路径的 drop / 作用域归还，资源消费或合法释放无法静态保证。
+isAbortResult _ (Just (IrTyMut _)) = False
+isAbortResult _ (Just (IrTyBorrowView _)) = False
 isAbortResult _ (Just IrTyOpaque) = True
 isAbortResult _ (Just IrTyBoxed) = True
 isAbortResult _ (Just (IrTyVar _)) = True

@@ -19,6 +19,7 @@ import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Obligation as Obligation
+import Compiler.Target.Native.DropProtocol as DropProtocol
 
 -- ---------------------------------------------------------------
 -- 列表 helper
@@ -239,7 +240,27 @@ export verifyProgram : NativeProgram -> List String
 verifyProgram p =
   concatMap
     (\x => x)
-    [uniqueErrs "函数" (allFuncLabels p), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), verifyAllFuncs p, verifyRefs p]
+    [uniqueErrs "函数" (allFuncLabels p), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), verifyAllFuncs p, verifyDropProtocol p.npFuncs, verifyRefs p]
+
+-- | 运行时 drop 协议的生产校验：只检查当前程序实际包含的运行时函数（剪枝后未包含的
+--   site 不需要存在），确保 handler abort / 一次性续延 / fiber 切换 / 释放路径的显式
+--   hook 在每次构建时都被 `Verify` 覆盖，而不只是测试 oracle。
+export verifyDropProtocol : List NativeFunc -> List String
+verifyDropProtocol funcs =
+  let
+    present = filter (specPresent funcs) DropProtocol.runtimeDropSpecs
+    diags = DropProtocol.dropProtocolViolations (DropProtocol.checkDropProtocol funcs present)
+  in map (\d => "drop 协议违反 `" ++ DropProtocol.dropDiagnosticText d ++ "`") diags
+
+specPresent : List NativeFunc -> DropProtocol.DropSiteSpec -> Bool
+specPresent funcs spec = hasFuncLabel spec.dssFunc funcs
+
+hasFuncLabel : String -> List NativeFunc -> Bool
+hasFuncLabel label funcs =
+  case funcs of
+    [] => False
+    f :: rest =>
+      if codeSymText f.nfLabel == label then True else hasFuncLabel label rest
 
 renderedFuncLabels : NativeRenderedModule -> List String
 renderedFuncLabels r = r.nrmFuncLabels
