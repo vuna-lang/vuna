@@ -1602,19 +1602,65 @@ unboxBoxedToFlatSlot st src elem =
     callP = unboxTreeIntoPtr 96 st2 src dp elem
   in (append setupDest (firstOf callP), base, secondOf callP)
 
+-- | flat 内联布局与箱化树聚合的字节布局是否一致：所有字段都是单字
+--   （标量 / 指针 / 回退），没有嵌套 flat 聚合字段，且 sum 各构造子字段数相同
+--   （箱化构造按构造子自己的 arity 分配）。此时箱化对象载荷与 flat 块逐字节同构
+--   （sum 的 tag 与 payload 偏移也一致），解箱无需复制或重新分块。
+flatLayoutBoxedCompat : IrElemLayout -> Bool
+flatLayoutBoxedCompat elem =
+  case elem of
+    IrElemInline p => fieldsBoxedCompat p.irProductFields
+    IrElemSum s => ctorsBoxedCompat s.irSumCtors
+    _ => False
+
+fieldsBoxedCompat : List IrFieldLayout -> Bool
+fieldsBoxedCompat [] = True
+fieldsBoxedCompat (f :: rest) =
+  case flatLayoutOfElem f.irFieldElem of
+    Nothing => fieldsBoxedCompat rest
+    Just _ => False
+
+ctorsBoxedCompat : List IrCtorLayout -> Bool
+ctorsBoxedCompat [] = True
+ctorsBoxedCompat (c :: rest) =
+  let n = listLengthI c.irCtorPayload.irProductFields
+  in fieldsBoxedCompat c.irCtorPayload.irProductFields && ctorsBoxedCompatAt n rest
+
+ctorsBoxedCompatAt : Int -> List IrCtorLayout -> Bool
+ctorsBoxedCompatAt _ [] = True
+ctorsBoxedCompatAt n (c :: rest) =
+  listLengthI c.irCtorPayload.irProductFields == n
+    && fieldsBoxedCompat c.irCtorPayload.irProductFields
+    && ctorsBoxedCompatAt n rest
+
 unboxBoxedFromRax : FGen -> IrElemLayout -> (List Instr, FGen)
 unboxBoxedFromRax st layout =
-  let
-    saveP = freshSlotCls NClsPtr st
-    slot = firstOf saveP
-    st1 = secondOf saveP
-    conv = unboxBoxedToFlatSlot st1 slot layout
-    base = secondOf3 conv
-    ins =
-      append
-        ([(IOp (IMovMem (OpMem $ slotMem slot) (RegImmReg Rax)))] : List Instr)
-        (append (firstOf3 conv) [(IOp (ILeaMem Rax Rbp (slotOff base)))])
-  in (ins, thirdOf3 conv)
+  case flatLayoutOfElem layout of
+    Nothing => ([], st)
+    Just _ =>
+      if flatLayoutBoxedCompat layout then
+        -- 箱化对象载荷已与 flat 布局字节同构，直接把它当作 flat 值指针；
+        -- 不再复制到调用方栈块，也避免无意义的 helper 调用与栈槽增长。
+        (([], st) : (List Instr, FGen))
+      else
+        let
+          hp = ensureUnboxHelper 96 st layout
+          label = firstOf hp
+          st1 = secondOf hp
+          words = ElemLayout.irElemSize layout / ElemLayout.irWordBytes
+          bp = allocFlatBlock words st1
+          base = firstOf bp
+          st2 = secondOf bp
+          -- 解箱 helper 直接以 `rdi`/`rsi` 接收源与目标指针；不经临时槽转存，
+          -- 少占两个栈槽，也避免调用点每次多写两次内存。
+          ins =
+            ([
+              (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+              (IOp (ILeaMem Rsi Rbp (slotOff base))),
+              ICall (nativeExactCodeSym label),
+              (IOp (ILeaMem Rax Rbp (slotOff base)))
+            ] : List Instr)
+        in (ins, st2)
 
 -- | 实参槽从箱化树表示转成目标 flat 块指针（写回同一槽）。
 unboxSlotForFlat : FGen -> Slot -> IrElemLayout -> (List Instr, FGen)
@@ -7130,6 +7176,7 @@ genVariantSwitch fuel st isTail resTy sc tagSlot arms all =
     let
       span = maxList (map firstOf arms)
       count = listLengthI arms
+      baseNext = st.fgFrame.frNext
       lp = allocLabels (count + 3) st
       labels = firstOf lp
       tagLabels = zipTags (map firstOf arms) (take count labels)
@@ -7148,7 +7195,7 @@ genVariantSwitch fuel st isTail resTy sc tagSlot arms all =
             (IOp (ILabel tableL))
           ]
           (tableEntries span tagLabels fbL tableL)
-    in nbind (genVariantSwitchArms (fuel - 1) (secondOf lp) isTail resTy sc endL arms tagLabels) (
+    in nbind (genVariantSwitchArms (fuel - 1) (secondOf lp) baseNext isTail resTy sc endL arms tagLabels) (
         \ap =>
           nbind (genDefault (fuel - 1) (secondOf ap) isTail resTy sc (Just tagSlot) all) (
               \fp =>
@@ -7158,20 +7205,23 @@ genVariantSwitch fuel st isTail resTy sc tagSlot arms all =
             )
       )
 
-genVariantSwitchArms : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
-genVariantSwitchArms fuel st isTail resTy sc endL arms tagLabels =
+genVariantSwitchArms : Int -> FGen -> Nat -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
+genVariantSwitchArms fuel st baseNext isTail resTy sc endL arms tagLabels =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case arms of
-      [] => NOk ([], st)
+      [] =>
+        let sealed = { st | fgFrame = rewindFrameNext st.fgFrame.frSlots st.fgFrame }
+        in NOk ([], sealed)
       (k, alt) :: rest =>
         case lookupTagLabel k tagLabels of
           Nothing => internal "variant switch arm label missing"
           Just l =>
             nbind (genVariantArm (fuel - 1) st isTail resTy sc alt) (
                 \p =>
-                  nbind (genVariantSwitchArms (fuel - 1) (secondOf p) isTail resTy sc endL rest tagLabels) (
+                  let stNext = { (secondOf p) | fgFrame = rewindFrameNext baseNext (secondOf p).fgFrame }
+                  in nbind (genVariantSwitchArms (fuel - 1) stNext baseNext isTail resTy sc endL rest tagLabels) (
                       \q =>
                         NOk
                           (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)
@@ -7380,6 +7430,7 @@ genFlatVariantSwitch fuel st isTail resTy sc tagSlot sumL arms all =
     let
       span = maxList (map firstOf arms)
       count = listLengthI arms
+      baseNext = st.fgFrame.frNext
       lp = allocLabels (count + 3) st
       labels = firstOf lp
       tagLabels = zipTags (map firstOf arms) (take count labels)
@@ -7398,7 +7449,7 @@ genFlatVariantSwitch fuel st isTail resTy sc tagSlot sumL arms all =
             (IOp (ILabel tableL))
           ]
           (tableEntries span tagLabels fbL tableL)
-    in nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf lp) isTail resTy sc endL sumL arms tagLabels) (
+    in nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf lp) baseNext isTail resTy sc endL sumL arms tagLabels) (
         \ap =>
           nbind (genFlatDefault (fuel - 1) (secondOf ap) isTail resTy sc (Just tagSlot) (IrElemSum sumL) all) (
               \fp =>
@@ -7407,20 +7458,23 @@ genFlatVariantSwitch fuel st isTail resTy sc tagSlot sumL arms all =
             )
       )
 
-genFlatVariantSwitchArms : Int -> FGen -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> IrSumLayout -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
-genFlatVariantSwitchArms fuel st isTail resTy sc endL sumL arms tagLabels =
+genFlatVariantSwitchArms : Int -> FGen -> Nat -> Bool -> Maybe IrTy -> Slot -> LocalLabel -> IrSumLayout -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
+genFlatVariantSwitchArms fuel st baseNext isTail resTy sc endL sumL arms tagLabels =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
     case arms of
-      [] => NOk ([], st)
+      [] =>
+        let sealed = { st | fgFrame = rewindFrameNext st.fgFrame.frSlots st.fgFrame }
+        in NOk ([], sealed)
       (k, alt) :: rest =>
         case lookupTagLabel k tagLabels of
           Nothing => internal "flat variant switch arm label missing"
           Just l =>
             nbind (genFlatVariantArm (fuel - 1) st isTail resTy sc sumL alt) (
                 \p =>
-                  nbind (genFlatVariantSwitchArms (fuel - 1) (secondOf p) isTail resTy sc endL sumL rest tagLabels) (
+                  let stNext = { (secondOf p) | fgFrame = rewindFrameNext baseNext (secondOf p).fgFrame }
+                  in nbind (genFlatVariantSwitchArms (fuel - 1) stNext baseNext isTail resTy sc endL sumL rest tagLabels) (
                       \q => NOk (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)
                     )
               )

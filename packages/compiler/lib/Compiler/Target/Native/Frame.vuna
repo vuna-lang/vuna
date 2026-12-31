@@ -183,6 +183,12 @@ trimFrame n f =
     belowSlot slot = slotOf slot < limit
   in { f | frNext = n, frKinds = filter (\p => belowSlot (firstOf p)) f.frKinds }
 
+-- | 只把分配游标回退到 `n`，保留槽 kind 表（复用槽通过 `noteSlotCls` 保守合并 kind）。
+--   用于互斥分支臂之间的槽复用：不同臂的槽类型不同时，合并后的 kind 不能丢掉
+--   任一路径可能出现的指针类。
+export rewindFrameNext : Nat -> Frame -> Frame
+rewindFrameNext n f = { f | frNext = n }
+
 -- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
 export frameWithSaved : List Reg -> Frame -> Frame
 frameWithSaved saved f = { f | frSaved = saved }
