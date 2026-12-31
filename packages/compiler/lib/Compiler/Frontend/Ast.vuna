@@ -270,6 +270,7 @@ export data EffectOpKind(..) : Type where
   EffOpFinalCtl : EffectOpKind
   -- | 续延必须以 Rig1 恰好恢复一次的控制操作（`linear ctl foo : T`）。
   EffOpLinearCtl : EffectOpKind
+deriving (Eq, Enumerate)
 
 -- | effect 的闭合分类（显式元数据，不从 ops 数量或类型形状反推）。
 -- `EffectLabelOnly` 只由编译器 / 内建内部标记产生（`io` / `st`），不是普通用户可声明的形态。
@@ -283,6 +284,7 @@ export data EffectClass(..) : Type where
 export data EffectFlow(..) : Type where
   EffectUnrestricted : EffectFlow
   EffectLinear : EffectFlow
+deriving (Eq, Enumerate)
 
 -- | 一条操作声明：种类 + 名字 + 类型表达式 + 该操作行的节点。
 export record EffOp(..) where

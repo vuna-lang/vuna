@@ -7,6 +7,7 @@ import Compiler.Core.Term
 import Compiler.Driver.Compile.ModuleIrFacts as Facts
 import Compiler.Driver.Compile.ModuleIrStore as Mir
 import Compiler.Elab.Types
+import Compiler.Frontend.Ast
 import Compiler.Loader.ClosureGraph
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
@@ -84,6 +85,13 @@ factsGlobalsChanged : ModuleLowerInput
 factsGlobalsChanged =
   ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A2")] [] False lang []
 
+effectExt : DtEffect
+effectExt = DtEffect "Ext.eff" EffectHandled EffectLinear [] tyZero []
+
+factsEffectsChanged : ModuleLowerInput
+factsEffectsChanged =
+  ModuleLowerInput "Mod.A" "pkgKey" [dataA] [ownDef (TGlobal "Ext")] [extData] [rtDef (TGlobal "helper1")] [("Ext", TGlobal "A")] [] False lang [effectExt]
+
 -- | @name module-ir-facts-digest
 export case_module_ir_facts_digest : () ->{TEnv.testenv} Unit
 case_module_ir_facts_digest () =
@@ -94,10 +102,12 @@ case_module_ir_facts_digest () =
     rtBody = Facts.moduleLowerInputDigest factsRtBodyChanged
     rtType = Facts.moduleLowerInputDigest factsRtTypeChanged
     globalD = Facts.moduleLowerInputDigest factsGlobalsChanged
+    effectsD = Facts.moduleLowerInputDigest factsEffectsChanged
   in let
       _ = checkCase "own-data-changes" (base /= ownData) "own data change must change module facts digest"
       _ = checkCase "ext-data-changes" (base /= extDataD) "consumed external data change must change module facts digest"
       _ = checkCase "rt-body-same" (base == rtBody) "unconsumed external runtime body must not change module facts digest"
       _ = checkCase "rt-type-changes" (base /= rtType) "consumed external type change must change module facts digest"
       _ = checkCase "globals-change" (base /= globalD) "consumed global type change must change module facts digest"
+      _ = checkCase "effects-change" (base /= effectsD) "effect flow change must change module facts digest"
     in MkUnit

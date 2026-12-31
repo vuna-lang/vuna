@@ -1,0 +1,201 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem as LangItem
+import Compiler.Common.Loc
+import Compiler.Core.Row
+import Compiler.Core.Term
+import Compiler.Elab.Rows
+import Compiler.Elab.Types
+import Compiler.Elab.Usage
+import Compiler.Frontend.Ast
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+resolvedLang : LangItem.LangNames
+resolvedLang =
+  LangItem.langNamesFrom
+    (LangItem.ContractResolvers
+      { crCore = \item =>
+          case item of
+            LangItem.LiIntTypeName => "Prelude.Int"
+            LangItem.LiBoolTypeName => "Prelude.Bool"
+            LangItem.LiUnitTypeName => "Prelude.Unit"
+            _ => "Core.Other",
+        crClass = \_ => "Class.Other",
+        crProtocol = \item =>
+          case item of
+            LangItem.LiActionRowFamilyName => "Prelude.Row"
+            LangItem.LiActionRowNilCtor => "Prelude.Row.Nil"
+            LangItem.LiActionRowConsCtor => "Prelude.Row.Cons"
+            LangItem.LiActionLabelName => "Prelude.EffLabel"
+            LangItem.LiFieldTypeName => "Prelude.Field"
+            LangItem.LiStructTypeName => "Prelude.Struct"
+            LangItem.LiStName => "Base.Effect.St.st",
+        crBackend = \_ => "Backend.Other",
+        crEffect = \_ => "Effect.Other" })
+
+sp : Span
+sp = Span "Elab/LinearEffect.vuna" 1 1 1 1 0 0
+
+callSp : Span
+callSp = Span "Elab/LinearEffect.vuna" 2 1 2 9 10 20
+
+handleSp : Span
+handleSp = Span "Elab/LinearEffect.vuna" 3 1 3 9 21 31
+
+intVal : Value
+intVal = VNeutral (NGlobal (intTypeName resolvedLang) [])
+
+labelVal : String -> Value
+labelVal effectName =
+  VNeutral (NGlobal (effLabelName resolvedLang) [(VNeutral (NGlobal effectName []), Rig0)])
+
+emptyRow : Value
+emptyRow = rowValueOf resolvedLang []
+
+badRow : Value
+badRow = rowValueOf resolvedLang [labelVal "test.bad"]
+
+goodRow : Value
+goodRow = rowValueOf resolvedLang [labelVal "test.good"]
+
+mixedRow : Value
+mixedRow = rowValueOf resolvedLang [labelVal "test.good", labelVal "test.bad"]
+
+openBadRow : Value
+openBadRow = rowPrepend resolvedLang [labelVal "test.good"] (VNeutral (NVar "r" 0 []))
+
+unitTerm : Term
+unitTerm = TCon (unitCtorName resolvedLang) []
+
+opCallUnit : Span -> Term
+opCallUnit callSpan =
+  TApp@{ fn = TGlobal "test.op", arg = unitTerm, rig = Rig1, span = callSpan }
+
+makeEc : List DtEffect -> List (Span, Value) -> Ec
+makeEc effects calls =
+  let
+    base = ecEmptyFor resolvedLang
+    withEff = foldl (\e, eff => ecAddEffect e eff) base effects
+  in foldl (\e, p => recordEffectCall e (firstOf p) (secondOf p)) withEff calls
+
+linearDefType : Term
+linearDefType =
+  TPi@{ name = "x", implicit = False, rig = Rig1, row = emptyRowTermWith resolvedLang, dom = TGlobal (intTypeName resolvedLang), cod = TGlobal (intTypeName resolvedLang) }
+
+xUse : Term
+xUse = TVar "x" 1 sp
+
+xUseUnit : Term
+xUseUnit = TVar "x" 0 sp
+
+letAfter : Span -> Term -> Term -> Term
+letAfter _callSpan rhs body =
+  TApp@{ fn = TLam@{ name = "y", rig = RigOmega, slot = lamSlotEmpty LamLetBeta, span = spanEmpty, body }, arg = rhs, rig = Rig1, span = spanEmpty }
+
+-- | `\(1 x : Int) => let _ = effectCall in x`（x 在调用之后消费）
+liveAfterCallBody : Span -> Term
+liveAfterCallBody callSpan =
+  TLam@{ name = "x", rig = Rig1, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = letAfter callSpan (opCallUnit callSpan) xUse }
+
+-- | `\(1 x : Int) => let _ = effectCall x in ()`（x 在调用前作为实参消费）
+consumedBeforeBody : Term
+consumedBeforeBody =
+  TLam@{
+    name = "x",
+    rig = Rig1,
+    slot = lamSlotEmpty LamDefParam,
+    span = spanEmpty,
+    body =
+      TApp@{
+        fn = TLam@{ name = "y", rig = RigOmega, slot = lamSlotEmpty LamLetBeta, span = spanEmpty, body = unitTerm },
+        arg = TApp@{ fn = TGlobal "test.op", arg = xUseUnit, rig = Rig1, span = callSp },
+        rig = Rig1,
+        span = spanEmpty
+      }
+  }
+
+effectiveDef : String -> Term -> Term -> DtDef
+effectiveDef name ty body = DtDef@{ name, ty, body, span = Just sp }
+
+codeOf : Check Ec -> String
+codeOf c =
+  case c of
+    OkC _ => ""
+    ErrC e => e.diagCode
+
+badEffect : DtEffect
+badEffect = DtEffect "test.bad" EffectHandled EffectUnrestricted [] (TType levelZero) []
+
+goodEffect : DtEffect
+goodEffect = DtEffect "test.good" EffectHandled EffectLinear [] (TType levelZero) []
+
+rowChecks : Bool
+rowChecks =
+  rowIsLinear (makeEc [goodEffect, badEffect] []) emptyRow
+    && rowIsLinear (makeEc [goodEffect, badEffect] []) goodRow
+    && not (rowIsLinear (makeEc [goodEffect, badEffect] []) badRow)
+    && not (rowIsLinear (makeEc [goodEffect, badEffect] []) mixedRow)
+    && not (rowIsLinear (makeEc [goodEffect, badEffect] []) openBadRow)
+
+-- 非线性 effect 调用后 x 仍存活：拒绝。
+liveAcrossBad : String
+liveAcrossBad =
+  let
+    ec = makeEc [badEffect, goodEffect] [(callSp, badRow)]
+    d = effectiveDef "test.liveBad" (TPi@{ name = "x", implicit = False, rig = Rig1, row = emptyRowTermWith resolvedLang, dom = TGlobal (intTypeName resolvedLang), cod = TGlobal (unitTypeName resolvedLang) }) (liveAfterCallBody callSp)
+  in codeOf (checkProgramUsage ec [d])
+
+-- 跨线性 effect 调用后 x 存活：通过。
+liveAcrossGood : String
+liveAcrossGood =
+  let
+    ec = makeEc [badEffect, goodEffect] [(callSp, goodRow)]
+    d = effectiveDef "test.liveGood" linearDefType (liveAfterCallBody callSp)
+  in codeOf (checkProgramUsage ec [d])
+
+-- 非线性 effect 调用前 x 已消费：通过。
+consumedBeforeBad : String
+consumedBeforeBad =
+  let
+    ec = makeEc [badEffect, goodEffect] [(callSp, badRow)]
+    d = effectiveDef "test.consumed" (TPi@{ name = "x", implicit = False, rig = Rig1, row = emptyRowTermWith resolvedLang, dom = TGlobal (intTypeName resolvedLang), cod = TGlobal (unitTypeName resolvedLang) }) consumedBeforeBody
+  in codeOf (checkProgramUsage ec [d])
+
+handlerLive : String -> Value -> String
+handlerLive effectName residual =
+  let
+    ec0 = makeEc [badEffect, goodEffect] []
+    ec = recordHandlerCall ec0 handleSp effectName residual
+    body =
+      TLam@{
+        name = "x",
+        rig = Rig1,
+        slot = lamSlotEmpty LamDefParam,
+        span = spanEmpty,
+        body =
+          letAfter
+            handleSp
+            (TApp@{ fn = TGlobal "test.handle", arg = unitTerm, rig = Rig1, span = handleSp })
+            xUse
+      }
+    d = effectiveDef "test.handler" linearDefType body
+  in codeOf (checkProgramUsage ec [d])
+
+-- | @name linear-effect-flow-check
+export case_linear_effect_flow_check : () ->{TEnv.testenv} Unit
+case_linear_effect_flow_check () =
+  let
+    _ = checkCase "row-linear" rowChecks "row linearity is derived from effect flow metadata"
+    _ = checkCase "live-across-nonlinear-rejected" (liveAcrossBad == "TC_LinearValueAcrossEffect") "linear value live across non-linear effect call is rejected"
+    _ = checkCase "live-across-linear-ok" (liveAcrossGood == "") "linear value live across linear effect call is accepted"
+    _ = checkCase "consumed-before-nonlinear-ok" (consumedBeforeBad == "") "linear value consumed before non-linear effect call is accepted"
+    _ = checkCase "handler-nonlinear-rejected" (handlerLive "test.bad" emptyRow == "TC_LinearValueAcrossEffect") "handle of non-linear effect crossing a linear value is rejected"
+    _ = checkCase "handler-linear-ok" (handlerLive "test.good" emptyRow == "") "handle of linear effect with linear residual is accepted"
+    _ = checkCase "handler-residual-rejected" (handlerLive "test.good" badRow == "TC_LinearValueAcrossEffect") "non-linear residual row crossing a linear value is rejected"
+  in checkCase "linear-effect-all" (rowChecks && liveAcrossBad == "TC_LinearValueAcrossEffect" && liveAcrossGood == "" && consumedBeforeBad == "" && handlerLive "test.bad" emptyRow == "TC_LinearValueAcrossEffect" && handlerLive "test.good" emptyRow == "" && handlerLive "test.good" badRow == "TC_LinearValueAcrossEffect") "linear effect flow checks cover positive and negative cases"

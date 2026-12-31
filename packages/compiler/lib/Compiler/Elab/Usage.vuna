@@ -187,10 +187,10 @@ shiftAliasPair : Int -> (Int, Int) -> (Int, Int)
 shiftAliasPair n p = (firstOf p + n, secondOf p + n)
 
 shiftAliases : List (Int, Int) -> List (Int, Int)
-shiftAliases ps = map (shiftAliasPair 1) ps
+shiftAliases ps = map (\p => shiftAliasPair 1 p) ps
 
 shiftAliasesBy : Int -> List (Int, Int) -> List (Int, Int)
-shiftAliasesBy n ps = map (shiftAliasPair n) ps
+shiftAliasesBy n ps = map (\p => shiftAliasPair n p) ps
 
 aliasesWithBinder : List (Int, Int) -> Maybe Int -> List (Int, Int)
 aliasesWithBinder aliases argRoot =

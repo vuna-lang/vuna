@@ -19,7 +19,7 @@ sampleDef =
     name = "Mod.f",
     arity = 1,
     deps = ["Mod.g", "Mod.h"],
-    ty = Just (IrTyArrow emptyIrRow IrTyInt IrTyInt),
+    ty = Just (IrTyArrow (irRowEntry True "Prelude.console") IrTyInt IrTyInt),
     body =
       IrDefBody
         [xBinder]
@@ -60,6 +60,8 @@ case_module_ir_codec_roundtrip () =
       _ = checkCase "strip-changes" (encodedStrip /= encoded) "span must not be part of ModuleIR payload"
       _ = checkCase "strip-roundtrip" (hasSameEncoding decodedStrip encodedStrip) "stripped unit must roundtrip"
       _ = checkCase "corrupt-miss" (isNothingUnit corrupt) "corrupt payload must be rejected"
+      _ = checkCase "row-linear-key" (irRowKey (irRowEntry True "Prelude.console") /= irRowKey (irRowEntry False "Prelude.console")) "irRowKey covers linear flow"
+      _ = checkCase "row-extend-linear" ((irRowExtend emptyIrRow (irRowEntry True "Prelude.console")).irRowLinear && not (irRowExtend emptyIrRow (irRowEntry False "Prelude.console")).irRowLinear) "row extension preserves linearity conjunction"
     in checkCase "nonempty" (strLength encoded > 0) "encoded unit is non-empty"
 
 hasSameEncoding : Maybe IrUnit -> String -> Bool
