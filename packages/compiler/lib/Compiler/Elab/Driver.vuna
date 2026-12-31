@@ -889,6 +889,8 @@ dtEvalExprInInfoCore ln prog expr =
             []
             []
             []
+            []
+            []
       in Compiler.Common.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
