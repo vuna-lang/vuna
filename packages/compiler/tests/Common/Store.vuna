@@ -1,0 +1,40 @@
+import Base
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Loc as Loc
+import Compiler.Common.Store as Store
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+-- | @name store-frame-roundtrip
+export case_store_frame_roundtrip : () ->{TEnv.testenv} Unit
+case_store_frame_roundtrip () =
+  let
+    payload = "module-payload: 中文与 ascii"
+    raw = Store.storeEncode "tag-a" "codec 1" payload
+    _ = checkCase "decode" (Store.storeDecode "tag-a" "codec 1" raw == Just payload) "frame decodes own payload"
+    _ = checkCase "bad-tag" (Store.storeDecode "tag-b" "codec 1" raw == Nothing) "tag mismatch rejected"
+    _ = checkCase "bad-codec" (Store.storeDecode "tag-a" "codec 2" raw == Nothing) "codec mismatch rejected"
+    _ = checkCase "tampered" (Store.storeDecode "tag-a" "codec 1" "${raw}x" == Nothing) "trailing byte rejected"
+    _ = case Store.storeHeaderOfRaw raw of
+      Just h => checkCase "header" (h.hTag == "tag-a" && h.hCodec == "codec 1" && h.hLen == strLength payload) "header fields parsed once"
+      Nothing => checkCase "header" False "header should parse"
+    _ = checkCase "extra-field" (Store.storeDecode "tag-a" "codec 1" "vuna-cache-frame 2|tag-a|codec 1|0|d|x\n" == Nothing) "six fields rejected"
+    _ = checkCase "missing-field" (Store.storeDecode "tag-a" "codec 1" "vuna-cache-frame 2|tag-a|codec 1\n" == Nothing) "short header rejected"
+  in MkUnit
+
+-- | @name path-parent
+export case_path_parent : () ->{TEnv.testenv} Unit
+case_path_parent () =
+  let
+    _ = checkCase "nested" (Loc.parentOfPath "a/b/c" == "a/b") "nested path"
+    _ = checkCase "single" (Loc.parentOfPath "a" == ".") "relative leaf"
+    _ = checkCase "empty" (Loc.parentOfPath "" == ".") "empty path"
+    _ = checkCase "absolute" (Loc.parentOfPath "/a/b" == "/a") "absolute parent"
+    _ = checkCase "root-child" (Loc.parentOfPath "/a" == "/") "absolute child"
+    _ = checkCase "root" (Loc.parentOfPath "/" == "/") "root"
+    _ = checkCase "trailing" (Loc.parentOfPath "a/b/" == "a/b") "trailing slash"
+    _ = checkCase "double-slash" (Loc.parentOfPath "a//b" == "a/") "double slash preserved as prefix"
+    _ = checkCase "store-alias" (Store.storeParentPathOf "/a/b/c" == "/a/b") "store parent delegates to Loc"
+  in MkUnit

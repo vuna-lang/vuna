@@ -221,19 +221,25 @@ baseName path = secondOf (splitPath path)
 export parentOfPath : String -> String
 parentOfPath path =
   let
-    chars = strUnpack path
-    rev = reverse chars
-    after = dropPastSlash rev
-  in if length after == length rev then
-    "."
-  else
-    let
-      parent = strPack (reverse after)
-    in if parent == "" then if startsWith "/" path then "/" else "." else if startsWith "/" path && not (startsWith "/" parent) then "/${parent}" else parent
+    i = lastSlashIndex path (strLength path - 1) (strLength path + 1)
+  in if i < 0 then
+      "."
+    else if i == 0 then
+      "/"
+    else
+      strSubstring 0 i path
 
-dropPastSlash : List Int -> List Int
-dropPastSlash [] = []
-dropPastSlash (c :: rest) = if c == 47 then rest else dropPastSlash rest
+-- | 从右向左找最后一个 `/`（47）；找不到返回 -1。只按字节下标扫描，不摊成 List Int。
+lastSlashIndex : String -> Int -> Int -> Int
+lastSlashIndex path i fuel =
+  if fuel <= 0 then
+    -1
+  else if i < 0 then
+    -1
+  else if strAt path i == 47 then
+    i
+  else
+    lastSlashIndex path (i - 1) (fuel - 1)
 
 -- ---------------------------------------------------------------
 -- 目录路径归一（包 / manifest 侧的唯一口径）

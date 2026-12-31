@@ -31,7 +31,7 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.Hash
-import Base.Data.List as List
+import Compiler.Common.Loc as Loc
 import Base.Effect.Process as EffProcess
 import Compiler.Common.CompilerObs
 
@@ -46,14 +46,23 @@ export record Frame(..) where
   fPayload : String
 
 
--- 头行（含换行）；payload 从下一字节开始。
-frameHeader : String -> String -> Int -> String -> String
-frameHeader tag codec len digest = "${storeMagic}|${tag}|${codec}|${len}|${digest}\n"
-
 -- | 载荷 → 可落盘的带自描述头的字节串。`tag` / `codec` 由调用方给出（不含 `|`）。
+-- 头与载荷一次 `strConcatMany` 拼接，不先建头再 `++` 整段拷贝。
 export storeEncode : String -> String -> String -> String
 storeEncode tag codec payload =
-  frameHeader tag codec (strLength payload) (Compiler.Common.Hash.contentAddress payload) ++ payload
+  strConcatMany
+    [ storeMagic
+    , "|"
+    , tag
+    , "|"
+    , codec
+    , "|"
+    , strFromInt (strLength payload)
+    , "|"
+    , Compiler.Common.Hash.contentAddress payload
+    , "\n"
+    , payload
+    ]
 
 
 -- | 对象库的域：`Store` framing 的 tag 族。闭合集合——新增域必须加构造子，
@@ -83,12 +92,53 @@ export storeObjectTag : StoreDomain -> String
 storeObjectTag d = "vuna-object 1/${storeDomainName d}"
 
 
+-- 从头行里找分隔符 `|`（124）；找不到返回 -1。直接按字节下标扫描，不建拆分列表。
+findPipe : String -> Int -> Int -> Int -> Int
+findPipe line i n fuel =
+  if fuel <= 0 then
+    -1
+  else if i >= n then
+    -1
+  else if strAt line i == 124 then
+    i
+  else
+    findPipe line (i + 1) n (fuel - 1)
+
 -- 头行字段拆分：恰好 5 段（magic/tag/codec/len/digest）。多一段 / 少一段都拒绝。
+-- 只切出 5 个字段，不走 `split` 建中间列表。
 headerFields : String -> Maybe (String, String, String, String, String)
 headerFields line =
-  case (split "|" line : List String) of
-    [m, t, c, l, d] => Just (m, t, c, l, d)
-    _ => Nothing
+  let
+    n = strLength line
+    fuel = n + 1
+    p1 = findPipe line 0 n fuel
+  in if p1 < 0 then
+      Nothing
+    else
+      let
+        p2 = findPipe line (p1 + 1) n fuel
+      in if p2 < 0 then
+          Nothing
+        else
+          let
+            p3 = findPipe line (p2 + 1) n fuel
+          in if p3 < 0 then
+              Nothing
+            else
+              let
+                p4 = findPipe line (p3 + 1) n fuel
+              in if p4 < 0 then
+                  Nothing
+                else if findPipe line (p4 + 1) n fuel >= 0 then
+                  Nothing
+                else
+                  Just
+                    ( strSubstring 0 p1 line
+                    , strSubstring (p1 + 1) (p2 - p1 - 1) line
+                    , strSubstring (p2 + 1) (p3 - p2 - 1) line
+                    , strSubstring (p3 + 1) (p4 - p3 - 1) line
+                    , strSubstring (p4 + 1) (n - p4 - 1) line
+                    )
 
 breakFirstNewline : Int -> Int -> Int -> String -> Maybe Int
 breakFirstNewline fuel i limit raw =
@@ -113,22 +163,23 @@ frameSplit raw =
     Nothing => Nothing
     Just nl => Just (strSubstring 0 nl raw, strSubstring (nl + 1) (n - nl - 1) raw)
 
--- 头行必须同时命中 magic / tag / codec / 长度；四者任一不符即拒绝（不解码任何字节）。
-headerOk : String -> String -> String -> String -> Bool
-headerOk tag codec header payload =
-  case headerFields header of
-    Nothing => False
-    Just (magic, gotTag, gotCodec, gotLen, _digest) =>
-      magic
-        == storeMagic
-        && gotTag == tag && gotCodec == codec && gotLen == strFromInt (strLength payload)
-
--- 头行里的内容地址字段（未做任何校验）。
-headerDigestOf : String -> Maybe String
-headerDigestOf header =
+-- 头行必须同时命中 magic / tag / codec / 长度 / 内容地址；任一不符即拒绝（不解码任何字节）。
+-- 头只解析一次；头不匹配时不算内容地址。
+decodeFrame : String -> String -> String -> String -> Maybe String
+decodeFrame tag codec header payload =
   case headerFields header of
     Nothing => Nothing
-    Just (_, _, _, _, digest) => Just digest
+    Just (magic, gotTag, gotCodec, gotLen, digest) =>
+      if magic
+        == storeMagic
+        && gotTag == tag
+        && gotCodec == codec
+        && gotLen == strFromInt (strLength payload)
+        && digest == (obsSpan "vuna.cache.digest" "vuna.cache" (\_ => Compiler.Common.Hash.contentAddress payload))
+      then
+        Just payload
+      else
+        Nothing
 
 -- | 一帧的**头**（不含载荷）。`hLen` 是载荷字节数，`hDigest` 是载荷内容地址。
 --
@@ -174,14 +225,8 @@ storeDecode tag codec raw =
   case frameSplit raw of
     Nothing => Nothing
     -- 载荷自证（`contentAddress` 要跑一遍预折叠 + SHA）单独成段：热 check 的
-    -- 主要成本之一藏在这里。保持 `headerOk` 的短路：头不匹配时不必再算一遍。
-    Just p =>
-      let
-        payload = secondOf p
-      in if headerOk tag codec (firstOf p) payload && headerDigestOf (firstOf p) == Just (obsSpan "vuna.cache.digest" "vuna.cache" (\_ => Compiler.Common.Hash.contentAddress payload)) then
-        Just payload
-      else
-        Nothing
+    -- 主要成本之一藏在这里。头只解析一次；头不匹配时不算内容地址。
+    Just p => decodeFrame tag codec (firstOf p) (secondOf p)
 
 
 -- | 内容不变就不写：避免无意义地刷新 mtime / 制造写放大。
@@ -217,25 +262,9 @@ storeEnsureDirFuel fuel path =
         0
       else
         let
-          _ = storeEnsureDirFuel (fuel - 1) (storeParentOf path)
+          _ = storeEnsureDirFuel (fuel - 1) (storeParentPathOf path)
         in makeDir path
-
-storeParentOf : String -> String
-storeParentOf path =
-  let
-    rev = strUnpack path
-    after = storeDropPastSlash (reverse rev)
-  in if length after == length (reverse rev) then
-    "."
-  else
-    let
-      p = strPack (reverse after)
-    in if p == "" then if startsWith "/" path then "/" else "." else if startsWith "/" path && not (startsWith "/" p) then "/${p}" else p
 
 -- | 文件路径的父目录（`/a/b` → `/a`；`a` → `.`；`/a` → `/`）。对外导出给缓存路径使用。
 export storeParentPathOf : String -> String
-storeParentPathOf = storeParentOf
-
-storeDropPastSlash : List Int -> List Int
-storeDropPastSlash [] = []
-storeDropPastSlash (c :: rest) = if c == 47 then rest else storeDropPastSlash rest
+storeParentPathOf path = Loc.parentOfPath path
