@@ -68,22 +68,25 @@ Perfetto / `chrome://tracing` 直接打开。CPU / 内存分析交给 `perf` 等
 
 ## 测试
 
-类型优先；类型保证不了的用所属包 `tests/` 下的 `vuna test` 单元测试。本地与开发循环用 stage0
-跑测试：本地用 `nix develop -c stage0-vuna test <包目录>`；PR 的 `verify / stage1-test` 用
-stage1 跑 `test --all`（流程见 [process.md](process.md)）。端到端暂时由自举链覆盖，不设常驻
-冒烟目录。正负语料只作为短期过渡态，放在所属包 `tests/cases/`，仅用于新旧语法兼容、新老编译器
-兼容、bug 修复验证或类型保证落地前的快速修复；写入时必须在 `case.toml`（`#`）或 `.vuna`（`--`）
-注释里写明 `CORPUS-TRANSITIONAL purpose=… destination=… remove-when=…`，条件触发时在同一
-改动里改成类型保证或单元测试，或删除。与版本 / 锚点绑定的兼容语料同时登记 `TODO.md`。
+类型优先；类型保证不了的写测试。本地与开发循环用 stage0 跑测试：本地用
+`nix develop -c stage0-vuna test <包目录>`；PR 的 `verify / stage1-test` 用 stage1 跑
+`test --all`（流程见 [process.md](process.md)）。测试有两类一等形态，按隔离性、fixture
+形状与运行开销选择，不做“临时 / 过渡语料”的区分：
+
+- **module case**：所属包 `tests/**/*.vuna` 中导出的 `case_*`；同包共享 imports、声明与
+  helper，一起进入该包 module-bundle 的一次构建，每个 case 只是函数调用，执行开销最低。
+  适合纯函数、布局 / IR / codec、编译器内部不变量；本地可用 `--only` / `--case` 精确过滤。
+- **manifest case**：目录含 `case.toml` 即一个 case，整棵子树是该 case 的夹具；单 case 与
+  family（`tests/cases/<family>/case.toml`）同等支持。每个 case 有独立入口 / 期望 / 缓存
+  与调度边界，适合多文件 fixture、源码检查 / 格式化 / 诊断文本或需要隔离编译配置的场景。
 
 family manifest 位于 `tests/cases/<family>/case.toml`，只声明 `[case].name` 与
 `[family].executor` / `entry` / `expected` 模板；成员是 `family/<member>/` 目录，`${case_name}`
 按成员目录名展开。`elab` executor 在进程内检查源码，正例省略 `expected`，负例用
 `expected` 模板指向文本片段清单（一行一个必须出现在诊断输出中的片段）；`fmt` executor 在
-进程内格式化源码，断言幂等与 100 字节行宽，并在提供 `expected` 时逐字比对规范输出。旧阶段
-旗标、元信息与 sidecar `exec` 观测已删除。同一包的 `elab` family 成员共享一次闭包扫描与
-接口探测（只预热夹具 import 闭包里缺失的模块接口），每个成员只做增量检查；快照不适用时在
-同一进程内退回全量检查。
+进程内格式化源码，断言幂等与 100 字节行宽，并在提供 `expected` 时逐字比对规范输出。同一包的
+`elab` family 成员共享一次闭包扫描与接口探测（只预热夹具 import 闭包里缺失的模块接口），每个
+成员只做增量检查；快照不适用时在同一进程内退回全量检查。
 
 ## 性能
 
