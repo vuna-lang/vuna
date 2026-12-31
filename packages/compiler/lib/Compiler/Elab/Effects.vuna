@@ -10,6 +10,7 @@ import Compiler.Core.Eval
 import Compiler.Elab.Types
 import Compiler.Elab.Meta
 import Compiler.Elab.Term
+import Compiler.Common.ErrorCatalog
 import Compiler.Common.Intrinsics
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
@@ -60,45 +61,63 @@ checkOpTypes globals ctx ec (tyExpr :: rest) =
               )
     )
 
-elabEffectOps : List (String, Term) -> Ctx -> Ec -> String -> Int -> List EffOp -> Check (List DtEffOp, Ec)
-elabEffectOps _ _ ec _ _ [] = OkC ([], ec)
-elabEffectOps globals ctx ec effectCanon index (op :: rest) =
-  let
-    parts = effectOpArgsResult op
-    argExprs = firstOf parts
-    resExpr = secondOf parts
-  in Compiler.Common.Check.bind (checkOpTypes globals ctx ec argExprs) (
-      \pa =>
-        case pa of
-          (argTerms, ec1) =>
-            Compiler.Common.Check.bind (checkOpTypes globals ctx ec1 [resExpr]) (
-              \pr =>
-                case pr of
-                  (resTerms, ec2) =>
-                    let
-                      resTerm =
-                        case resTerms of
-                          [r] => r
-                          _ => TGlobal (unitTypeName (ecLangOf ec))
-                      opMeta =
-                        DtEffOp
-                          (effOpName op)
-                          (effOpKind op)
-                          index
-                          (effectOpCtorName effectCanon index)
-                          argTerms
-                          resTerm
-                    in Compiler.Common.Check.bind (elabEffectOps globals ctx ec2 effectCanon (index + 1) rest) (
-                        \q => OkC (opMeta :: firstOf q, secondOf q)
-                      )
-            )
+linearEffectOpAllowed : EffectOpKind -> Bool
+linearEffectOpAllowed EffOpFun = True
+linearEffectOpAllowed EffOpLinearCtl = True
+linearEffectOpAllowed _ = False
+
+checkLinearEffectOpKind : String -> EffectFlow -> EffOp -> Check Unit
+checkLinearEffectOpKind effectName flow op =
+  case flow of
+    EffectLinear =>
+      if linearEffectOpAllowed (effOpKind op) then
+        OkC MkUnit
+      else
+        tcErr2 (nodeRefSpan (effOpRef op)) (LinearEffectOpKind effectName (effectOpKindText (effOpKind op))) effectName (effectOpKindText (effOpKind op))
+    EffectUnrestricted => OkC MkUnit
+
+elabEffectOps : List (String, Term) -> Ctx -> Ec -> String -> EffectFlow -> Int -> List EffOp -> Check (List DtEffOp, Ec)
+elabEffectOps _ _ ec _ _ _ [] = OkC ([], ec)
+elabEffectOps globals ctx ec effectCanon flow index (op :: rest) =
+  Compiler.Common.Check.bind (checkLinearEffectOpKind effectCanon flow op) (
+      \_ =>
+        let
+          parts = effectOpArgsResult op
+          argExprs = firstOf parts
+          resExpr = secondOf parts
+        in Compiler.Common.Check.bind (checkOpTypes globals ctx ec argExprs) (
+            \pa =>
+              case pa of
+                (argTerms, ec1) =>
+                  Compiler.Common.Check.bind (checkOpTypes globals ctx ec1 [resExpr]) (
+                    \pr =>
+                      case pr of
+                        (resTerms, ec2) =>
+                          let
+                            resTerm =
+                              case resTerms of
+                                [r] => r
+                                _ => TGlobal (unitTypeName (ecLangOf ec))
+                            opMeta =
+                              DtEffOp
+                                (effOpName op)
+                                (effOpKind op)
+                                index
+                                (effectOpCtorName effectCanon index)
+                                argTerms
+                                resTerm
+                          in Compiler.Common.Check.bind (elabEffectOps globals ctx ec2 effectCanon flow (index + 1) rest) (
+                              \q => OkC (opMeta :: firstOf q, secondOf q)
+                            )
+                  )
+          )
     )
 
 elabEffectDecls : List (String, Term) -> Ec -> List Decl -> Check Ec
 elabEffectDecls _ ec [] = OkC ec
 elabEffectDecls globals ec (d :: rest) =
   case d of
-    DEffect@{ name = ename, params, cls, ops, .. } =>
+    DEffect@{ name = ename, params, cls, flow, ops, .. } =>
       Compiler.Common.Check.bind (elabEffectParams globals emptyCtx ec params) (
           \pp =>
             case pp of
@@ -109,10 +128,10 @@ elabEffectDecls globals ec (d :: rest) =
                     case dtDataLookupEc ecP ename of
                       Just dd => dtDataKind dd
                       Nothing => TType levelZero
-                in Compiler.Common.Check.bind (elabEffectOps globals ctx ecP ename 0 ops) (
+                in Compiler.Common.Check.bind (elabEffectOps globals ctx ecP ename flow 0 ops) (
                     \p =>
                       let
-                        meta = DtEffect ename cls paramTerms kindTerm (firstOf p)
+                        meta = DtEffect ename cls flow paramTerms kindTerm (firstOf p)
                       in elabEffectDecls globals (ecAddEffect (secondOf p) meta) rest
                   )
         )

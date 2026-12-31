@@ -127,7 +127,7 @@ declValueNames d =
     DAxiom@{ name, ty = _ty, ref = _sp, .. } => [name]
     DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } => []
     -- `effect` 的 sender 是值命名空间条目；操作构造子不进值表。
-    DEffect@{ name = _ename, params = _params, cls = _cls, ops, ref = _sp } => map effOpName ops
+    DEffect@{ name = _ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } => map effOpName ops
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
     DFamily@{ .. } => []
     DClass@{ .. } => []
@@ -154,7 +154,7 @@ ctorCandsOf (d :: rest) =
     DFun@{ .. } => ctorCandsOf rest
     DClass@{ .. } => ctorCandsOf rest
     DInstance@{ .. } => ctorCandsOf rest
-    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
+    DEffect@{ name = ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } =>
       append
         (effectCtorCands ename 0 ops)
         (ctorCandsOf rest)
@@ -423,7 +423,7 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
     DFun@{ .. } => ctorTargetInDecls mname famTarget base rest
     DClass@{ .. } => ctorTargetInDecls mname famTarget base rest
     DInstance@{ .. } => ctorTargetInDecls mname famTarget base rest
-    DEffect@{ name = dname, params = _params, cls = _cls, ops, ref = _sp } =>
+    DEffect@{ name = dname, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } =>
       if mangle mname dname == famTarget && effectOpCtorShortAt base dname ops then
         Just (ctorCanonical mname dname base)
       else
@@ -1764,7 +1764,7 @@ resolveDecl ln modules label prefix ns imports d =
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom@{ name = n, ty = ty2, mkind, ref = sp })))
-    DEffect@{ name = ename, params, cls, ops, ref = sp } =>
+    DEffect@{ name = ename, params, cls, flow, ops, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix ename))
         (\en =>
@@ -1775,7 +1775,7 @@ resolveDecl ln modules label prefix ns imports d =
                 (params2, bound) =>
                   Compiler.Common.Check.bind
                     (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports bound op) ops))
-                    (\ops2 => OkC (DEffect@{ name = en, params = params2, cls, ops = ops2, ref = sp }))
+                    (\ops2 => OkC (DEffect@{ name = en, params = params2, cls, flow, ops = ops2, ref = sp }))
             )
         )
     DFun@{ name, pats, body, ref = sp } =>

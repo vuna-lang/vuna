@@ -182,7 +182,7 @@ findOwnData name (d :: rest) =
         FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
+    DEffect@{ name = ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } =>
       if ename == name then
         Just (ename, map effOpName ops)
       else
@@ -199,7 +199,7 @@ findOwnFn name (d :: rest) =
     DFun@{ name = n, pats = _pats, body = _body, ref = _sp } => if n == name then Just name else findOwnFn name rest
     DSig@{ name = n, ctx = _ctx, ty = _ty, ref = _sp } => if n == name then Just name else findOwnFn name rest
     DAxiom@{ name = n, ty = _ty, ref = _sp, .. } => if n == name then Just name else findOwnFn name rest
-    DEffect@{ name = _ename, params = _params, cls = _cls, ops, ref = _sp } =>
+    DEffect@{ name = _ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } =>
       if NameSet.member name (NameSet.fromFoldable (map effOpName ops)) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DFamily@{ .. } => findOwnFn name rest
@@ -302,7 +302,7 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
+    DEffect@{ name = ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } =>
       if ename == name then
         let
           target = mangle prefix ename
@@ -1776,7 +1776,7 @@ effectOpsOfDecls : String -> List Decl -> List (String, Int)
 effectOpsOfDecls effectShort decls =
   case decls of
     [] => []
-    DEffect@{ name = dn, params = _params, cls = _cls, ops, ref = _sp } :: rest =>
+    DEffect@{ name = dn, params = _params, cls = _cls, flow = _flow, ops, ref = _sp } :: rest =>
       if lastSeg dn == effectShort then effectOpEntries ops else effectOpsOfDecls effectShort rest
     _ :: rest => effectOpsOfDecls effectShort rest
 
@@ -2220,7 +2220,7 @@ definedNamesOfDecl (DInstance@{ ctx = ctxE, head, methods, ref = sp }) = []
 definedNamesOfDecl (DSig@{ name, ctx, ty, ref = sp }) = [name]
 definedNamesOfDecl (DAxiom@{ name, ty, ref = sp, .. }) = [name]
 definedNamesOfDecl (DFun@{ name, pats, body, ref = sp }) = [name]
-definedNamesOfDecl (DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp }) =
+definedNamesOfDecl (DEffect@{ name = ename, params = _params, cls = _cls, flow = _flow, ops, ref = _sp }) =
   append [ename] (map (\op => mangle (prefixOfName ename) (effOpName op)) ops)
 
 classMethodNames : List ClassMethod -> List String

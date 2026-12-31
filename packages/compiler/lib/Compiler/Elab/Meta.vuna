@@ -287,7 +287,7 @@ collectSigsInto ln banned builtinBanned paramKinds seen acc (d :: rest) =
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
     DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } =>
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DEffect@{ name = _name, params = _params, cls = _cls, ops = _ops, ref = _sp } => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
+    DEffect@{ name = _name, params = _params, cls = _cls, flow = _flow, ops = _ops, ref = _sp } => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
 
 collectSigOne : LangNames -> NameSet.NameSet -> NameSet.NameSet -> List (String, List Expr) -> NameSet.NameSet -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty sp rest =
@@ -415,6 +415,7 @@ export effectOpKindText : EffectOpKind -> String
 effectOpKindText EffOpFun = "fun"
 effectOpKindText EffOpCtl = "ctl"
 effectOpKindText EffOpFinalCtl = "finalctl"
+effectOpKindText EffOpLinearCtl = "linearctl"
 
 export clauseKindTextOfOp : EffectOpKind -> String
 clauseKindTextOfOp = effectOpKindText

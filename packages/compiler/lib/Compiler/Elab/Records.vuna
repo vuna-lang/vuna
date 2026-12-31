@@ -133,7 +133,7 @@ desugarRecordDecl records d =
     -- （record 是值层记法），原样返回。
     DAxiom@{ name = _name, ty = _ty, ref = _sp, .. } => OkC d
     -- `effect` 的类型位置同样是纯类型表达式，不含 record 值层记法。
-    DEffect@{ name = _name, params = _params, cls = _cls, ops = _ops, ref = _sp } => OkC d
+    DEffect@{ name = _name, params = _params, cls = _cls, flow = _flow, ops = _ops, ref = _sp } => OkC d
 
 desugarPattern : List (String, List String) -> Pat -> Check Pat
 desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat

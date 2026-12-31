@@ -66,14 +66,14 @@ hiddenRowLabelDecl ref =
 labelOnlyEffectDecls : String -> String -> List RecordParam -> NodeRef -> List Decl
 labelOnlyEffectDecls prefix name params ref =
   append
-    [DEffect@{ name, params, cls = EffectLabelOnly, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
+    [DEffect@{ name, params, cls = EffectLabelOnly, flow = EffectLinear, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
     (derivedEffectDecls prefix name params [] ref)
 
 expandEffectsGo : String -> List Decl -> Check (List Decl)
 expandEffectsGo prefix [] = OkC []
 expandEffectsGo prefix (d :: rest) =
   case d of
-    DEffect@{ name, params, cls = _cls, ops, ref } =>
+    DEffect@{ name, params, cls = _cls, flow = _flow, ops, ref } =>
       Compiler.Common.Check.bind
         (expandEffectsGo prefix rest)
         (\rest2 => OkC (append [d] (append (derivedEffectDecls prefix name params ops ref) rest2)))

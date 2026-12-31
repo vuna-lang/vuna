@@ -56,7 +56,7 @@ targetsOfDecl (DFun@{ name, pats, body, ref = sp }) =
   [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DAxiom@{ name, ty, ref = sp, .. }) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DInstance@{ ctx = ctxE, head, methods, ref = sp }) = []
-targetsOfDecl (DEffect@{ name, params, cls, ops, ref = sp }) =
+targetsOfDecl (DEffect@{ name, params, cls, flow, ops, ref = sp }) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: effOpTargets name ops
 
 -- | 内部：把 `effect` 的操作展开成成员目标。
