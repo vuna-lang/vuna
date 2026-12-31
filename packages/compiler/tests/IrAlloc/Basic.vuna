@@ -1461,6 +1461,29 @@ case_runtime_primitive_fallback () =
       _ = checkCase "line-text" (contains "unit=Main" reportLine && contains "category=runtime-primitive" reportLine) "audit point text is reviewable and carries unit"
     in MkUnit
 
+-- | @name runtime-primitive-iowait-audit
+export case_runtime_primitive_iowait_audit : () ->{TEnv.testenv} Unit
+case_runtime_primitive_iowait_audit () =
+  let
+    appExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtC RtIoWait)) (IrInt 1)
+    body = IrRtApp (RtM RtIrStScope) [IrInt 1, appExpr]
+    def = mkDef body
+    planned = Alloc.planAllocations decls [def]
+    points = pointsFor planned
+    place = case pointPlace "f" (irRtSymText (RtC RtIoWait)) points of
+      Just p => isRuntimePrimitiveFallback p
+      Nothing => False
+    valid = case Validate.validateAllocationPlan decls planned of
+      OkC _ => True
+      ErrC _ => False
+    report = Alloc.allocReportText decls planned
+  in
+    let
+      _ = checkCase "fallback" place "io wait outcome allocation is explicitly classified as runtime-primitive fallback"
+      _ = checkCase "valid" valid "validator accepts planned io wait fallback"
+      _ = checkCase "report" (startsWith "alloc-audit points=1 gc-fallback=1" report) "audit report includes io wait allocation point"
+    in MkUnit
+
 -- | @name runtime-primitive-app-fallback
 export case_runtime_primitive_app_fallback : () ->{TEnv.testenv} Unit
 case_runtime_primitive_app_fallback () =

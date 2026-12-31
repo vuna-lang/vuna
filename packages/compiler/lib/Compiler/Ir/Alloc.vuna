@@ -364,6 +364,7 @@ irRuntimePrimitiveAllocSym (RtC RtIoChildWrite) = True
 irRuntimePrimitiveAllocSym (RtC RtIoChildRead) = True
 irRuntimePrimitiveAllocSym (RtC RtIoChildClose) = True
 irRuntimePrimitiveAllocSym (RtC RtIoChildResize) = True
+irRuntimePrimitiveAllocSym (RtC RtIoWait) = True
 irRuntimePrimitiveAllocSym (RtM RtIrDHandle) = True
 irRuntimePrimitiveAllocSym (RtM RtIrDHandleA) = True
 irRuntimePrimitiveAllocSym (RtM RtIrDHandleInline) = True

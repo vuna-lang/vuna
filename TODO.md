@@ -40,8 +40,8 @@
   内联边界把 flat 聚合递归转换为规范箱化树，无 sret 的动态返回边界保留堆上 flat payload
   （Float 保持 raw binary64，不改变数组元素布局与 Float 数值语义）。移除条件：`#1776` /
   `#1807` / `#1809` 收口多态与聚合布局 / 所有权后扩展 flat 覆盖，或保留显式回退并同步更新本
-  说明（允许版本：`v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler`、
-  `scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
+  说明（允许版本：`v0.1.1-alpha.16`；验收：`stage0-vuna test packages/compiler` 与
+  `scripts/gate.sh local`）。
 - 跨 region 提升复制首版只覆盖“当前 `st` 作用域体直接为叶无指针不可变构造子（字段运行时 kind
   是立即数标量 / 纯枚举）且存在直接外层本地作用域”的形状；`#1779` 之后闭合 flat record / sum
   构造零分配、不再产生提升复制点，仍按箱化回退路径分配的叶构造子（如递归家族的标量叶构造子）
@@ -49,7 +49,7 @@
   运行时字符串 / 数组 / 闭包以及线性 / owned / 可变句柄仍保持显式
   `GcFallback(escapes-scope)` 或按原语义拒绝，不做隐式复制。移除条件：`#1807` / `#1810` 收口前
   扩展覆盖或改为稳定编译期拒绝并删除过渡回退（允许版本：`v0.1.1-alpha.16`；验收：
-  `stage0-vuna test packages/compiler`、`scripts/ci/check-alloc.sh` 与 `scripts/gate.sh local`）。
+  `stage0-vuna test packages/compiler` 与 `scripts/gate.sh local`）。
 
 ## v0.1.1-alpha.13
 
