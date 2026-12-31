@@ -789,20 +789,108 @@ kindOfTyCached st mty = Kinds.irKindOfValueClass (Alloc.tcValueClassOf st.fgType
 flatLayoutOfTy : FGen -> Maybe IrTy -> Maybe IrElemLayout
 flatLayoutOfTy st mty = flatLayoutOfElem (elemLayoutOfTy st mty)
 
+tyVarLookup : Int -> List (Int, IrTy) -> Maybe IrTy
+tyVarLookup i binds =
+  case binds of
+    [] => Nothing
+    (j, t) :: rest => if i == j then Just t else tyVarLookup i rest
+
+matchIrTyVarsList : List (Int, IrTy) -> List IrTy -> List IrTy -> List (Int, IrTy)
+matchIrTyVarsList binds [] _ = binds
+matchIrTyVarsList binds _ [] = binds
+matchIrTyVarsList binds (p :: ps) (x :: xs) =
+  matchIrTyVarsList (matchIrTyVars binds p x) ps xs
+
+matchIrTyVars : List (Int, IrTy) -> IrTy -> IrTy -> List (Int, IrTy)
+matchIrTyVars binds pat act =
+  case pat of
+    IrTyVar i =>
+      case tyVarLookup i binds of
+        Just _ => binds
+        Nothing => (i, act) :: binds
+    IrTyArray p =>
+      case act of
+        IrTyArray a => matchIrTyVars binds p a
+        _ => binds
+    IrTyRef p =>
+      case act of
+        IrTyRef a => matchIrTyVars binds p a
+        _ => binds
+    IrTyMut p =>
+      case act of
+        IrTyMut a => matchIrTyVars binds p a
+        _ => binds
+    IrTyBorrowView p =>
+      case act of
+        IrTyBorrowView a => matchIrTyVars binds p a
+        _ => binds
+    IrTyData f ps =>
+      case act of
+        IrTyData g xs =>
+          if f == g then matchIrTyVarsList binds ps xs else binds
+        _ => binds
+    IrTyArrow _ pd pc =>
+      case act of
+        IrTyArrow _ ad ac =>
+          let b1 = matchIrTyVars binds pd ad
+          in matchIrTyVars b1 pc ac
+        _ => binds
+    _ => binds
+
+substTyVars : List (Int, IrTy) -> IrTy -> IrTy
+substTyVars binds ty =
+  case ty of
+    IrTyVar i =>
+      case tyVarLookup i binds of
+        Just t => t
+        Nothing => ty
+    IrTyArray a => IrTyArray (substTyVars binds a)
+    IrTyRef a => IrTyRef (substTyVars binds a)
+    IrTyMut a => IrTyMut (substTyVars binds a)
+    IrTyBorrowView a => IrTyBorrowView (substTyVars binds a)
+    IrTyData f xs => IrTyData f (map (\x => substTyVars binds x) xs)
+    IrTyArrow row d c => IrTyArrow row (substTyVars binds d) (substTyVars binds c)
+    _ => ty
+
 -- | 优化 pass 重建 `IrApp` 时把节点类型归一成 `IrTyOpaque`（`Synthetic.applyAllIr`）；
 --   flat ABI 判定仍需静态类型，因此在注记缺失 / 不透明时按 head 的声明或 binder
---   类型沿实参个数剥箭头恢复。结果类型真未知时仍显式回退箱化路径。
-irTyApplyMany : Int -> IrTy -> List Ir -> Maybe IrTy
-irTyApplyMany fuel ty args =
+--   类型沿实参个数剥箭头恢复。泛型定义的结果类型含类型参数槽时，从实参静态类型
+--   匹配形参类型得到替换，避免把具体的 `ProcessIoStep IoRead` 误判回退箱化路径。
+applyStaticTyArgs : Layout.IrDeclIndex -> NameIndex.NameIndex IrDef -> Int -> IrTy -> List Ir -> Maybe IrTy
+applyStaticTyArgs declIdx defs fuel ty args =
   if fuel <= 0 then
     Nothing
   else
     case args of
       [] => Just ty
-      _ :: rest =>
+      a :: rest =>
         case ty of
-          IrTyArrow _ _ cod => irTyApplyMany (fuel - 1) cod rest
+          IrTyArrow _ dom cod =>
+            let
+              actualM = staticTyExpr declIdx defs (fuel - 1) a
+              binds = case actualM of
+                Just actual => matchIrTyVars [] dom actual
+                Nothing => []
+              cod1 = substTyVars binds cod
+            in applyStaticTyArgs declIdx defs (fuel - 1) cod1 rest
           _ => Nothing
+
+irTyNeedsRecover : IrTy -> Bool
+irTyNeedsRecover ty =
+  case ty of
+    IrTyOpaque => True
+    IrTyVar _ => True
+    IrTyArray a => irTyNeedsRecover a
+    IrTyRef a => irTyNeedsRecover a
+    IrTyMut a => irTyNeedsRecover a
+    IrTyBorrowView a => irTyNeedsRecover a
+    IrTyData _ xs => irTyListNeedsRecover xs
+    IrTyArrow _ d c => irTyNeedsRecover d || irTyNeedsRecover c
+    _ => False
+
+irTyListNeedsRecover : List IrTy -> Bool
+irTyListNeedsRecover [] = False
+irTyListNeedsRecover (t :: rest) = irTyNeedsRecover t || irTyListNeedsRecover rest
 
 staticTyExpr : Layout.IrDeclIndex -> NameIndex.NameIndex IrDef -> Int -> Ir -> Maybe IrTy
 staticTyExpr declIdx defs fuel ir =
@@ -813,9 +901,7 @@ staticTyExpr declIdx defs fuel ir =
       IrApp appTy _ _ =>
         case appTy of
           Just (_, cod) =>
-            case cod of
-              IrTyOpaque => recoverAppTy declIdx defs (fuel - 1) ir
-              _ => Just cod
+            if irTyNeedsRecover cod then recoverAppTy declIdx defs (fuel - 1) ir else Just cod
           Nothing => recoverAppTy declIdx defs (fuel - 1) ir
       IrCast _ _ inner =>
         case irStaticTyOf ir of
@@ -832,7 +918,7 @@ recoverAppTy declIdx defs fuel ir =
     head = firstOf p
     args = secondOf p
   in case staticTyHead declIdx defs (fuel - 1) head of
-       Just fn => irTyApplyMany (fuel - 1) fn args
+       Just fn => applyStaticTyArgs declIdx defs (fuel - 1) fn args
        Nothing => Nothing
 
 staticTyHead : Layout.IrDeclIndex -> NameIndex.NameIndex IrDef -> Int -> Ir -> Maybe IrTy
@@ -5428,8 +5514,18 @@ genExprCore fuel st isTail ir =
                           Just layout => boxFlatFromRaxForTarget st1 layout b.irBinderTy
                           Nothing => (([], st1) : (List Instr, FGen))
                       else (([], st1) : (List Instr, FGen))
-                    preBind = append (firstOf p) (firstOf boxP)
-                    bb = bindBinderFromRax (secondOf boxP) b slotCls
+                    unboxP =
+                      if isFlatBinder st1 b then
+                        case flatLayoutOfIr st1 scrut' of
+                          Just _ => (([], st1) : (List Instr, FGen))
+                          Nothing =>
+                            case flatLayoutOfTy st1 b.irBinderTy of
+                              Just layout => unboxBoxedFromRax st1 layout
+                              Nothing => (([], st1) : (List Instr, FGen))
+                      else (([], st1) : (List Instr, FGen))
+                    preBind = append (firstOf p) (append (firstOf boxP) (firstOf unboxP))
+                    stAfterConv = if isFlatBinder st1 b then secondOf unboxP else secondOf boxP
+                    bb = bindBinderFromRax stAfterConv b slotCls
                     st3 = rememberCallee b scrut bb.bbSt
                     st4base = withLetFacts st3 bs scrut'
                     st4 =
@@ -6879,9 +6975,17 @@ genCase fuel st isTail caseTy resTy scrut alts =
                   case flatLayoutOfIr st scrut of
                     Just _ => staticTyOf st scrut
                     Nothing => caseTy
-            scP = freshSlotCls (clsOfTy st effCaseTy) (secondOf p)
+            pSt = secondOf p
+            unboxP =
+              case flatLayoutOfTy st effCaseTy of
+                Just layout =>
+                  case flatLayoutOfIr st scrut of
+                    Just _ => (([], pSt) : (List Instr, FGen))
+                    Nothing => unboxBoxedFromRax pSt layout
+                Nothing => (([], pSt) : (List Instr, FGen))
+            scP = freshSlotCls (clsOfTy st effCaseTy) (secondOf unboxP)
             sc = firstOf scP
-          in nbind (genCaseAlts (fuel - 1) (secondOf scP) isTail effCaseTy resTy sc alts) (\q => NOk (cat [firstOf p, setLocal sc, firstOf q], secondOf q))
+          in nbind (genCaseAlts (fuel - 1) (secondOf scP) isTail effCaseTy resTy sc alts) (\q => NOk (cat [firstOf p, firstOf unboxP, setLocal sc, firstOf q], secondOf q))
       )
 
 genCaseAlts : Int -> FGen -> Bool -> Maybe IrTy -> Maybe IrTy -> Slot -> List IrAlt -> NRes (List Instr, FGen)
@@ -9366,6 +9470,11 @@ ioErrorCodeCtors =
     (9, "IoFault")
   ]
 
+record NIoFlatLayout where
+  nlTagOff : Int
+  nlPayloadOff : Int
+  nlWords : Int
+
 record NIoOutcomeDesc where
   nhOkTag : Int
   nhErrTags : List (Int, Int)
@@ -9373,6 +9482,16 @@ record NIoOutcomeDesc where
   nhReadEofTag : Int
   nhReadTimeoutTag : Int
   nhReadDataTag : Int
+  nhReadFlat : NIoFlatLayout
+  nhResultFlat : NIoFlatLayout
+  nhResultReadFlat : NIoFlatLayout
+
+ioFlatLayoutOf : List IrTyDecl -> IrTy -> NIoFlatLayout
+ioFlatLayoutOf fams ty =
+  case ElemLayout.irElemLayoutOfTy fams (Just ty) of
+    IrElemSum s => NIoFlatLayout s.irSumTagOffset s.irSumPayloadOffset (s.irSumSize / ElemLayout.irWordBytes)
+    IrElemInline p => NIoFlatLayout 0 0 (p.irProductSize / ElemLayout.irWordBytes)
+    _ => NIoFlatLayout 0 ElemLayout.irWordBytes 2
 
 ioCtorTagInFam : String -> String -> List IrTyDecl -> Maybe Int
 ioCtorTagInFam fam ctor fams =
@@ -9412,7 +9531,12 @@ ioOutcomeDescOf ln fams =
                   case ioCtorTagInFam (ioReadFamily ln) "IoReadData" fams of
                     Nothing => Nothing
                     Just dataTag =>
-                      Just (NIoOutcomeDesc okTag errTags (ioErrDefaultOf errTags) eofTag timeoutTag dataTag)
+                      let
+                        readTy = IrTyData (ioReadFamily ln) []
+                        readFlat = ioFlatLayoutOf fams readTy
+                        resultFlat = ioFlatLayoutOf fams (IrTyData (ioResultFamily ln) [IrTyInt])
+                        resultReadFlat = ioFlatLayoutOf fams (IrTyData (ioResultFamily ln) [readTy])
+                      in Just (NIoOutcomeDesc okTag errTags (ioErrDefaultOf errTags) eofTag timeoutTag dataTag readFlat resultFlat resultReadFlat)
 
 -- 形状：普通成功/失败；Stdin 直接 io 读结果；ChildRead 是 io 结果 + io 读结果。
 data NIoOutcomeShape : Type where
@@ -9423,30 +9547,25 @@ data NIoOutcomeShape : Type where
 nhStore : Nat -> RegImm -> Instr
 nhStore slot op = IOp (IMovMem (OpMem (slotRefAt slot)) op)
 
-nhLoadTo : Reg -> Nat -> Instr
-nhLoadTo reg slot = IOp (IMov (OpReg reg) (OpMem (slotRefAt slot)))
-
-nhZeroCtorInstrs : Int -> Nat -> List Instr
-nhZeroCtorInstrs tag destSlot =
-  if tag == 0 then
-    [(IOp (ILeaData Rax (nativeExactDataSym zeroCtorLabel))), nhStore destSlot (RegImmReg Rax)]
-  else
+nhAllocFlat : NIoFlatLayout -> List Instr
+nhAllocFlat flat =
+  append
     [
-      (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 0)))),
-      ICall (nativeRtSym "alloc"),
-      (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm tag))),
-      nhStore destSlot (RegImmReg Rax)
+      (IOp (IMov (OpReg Rdi) (OpImm (flat.nlWords * ElemLayout.irWordBytes)))),
+      ICall (nativeRtSym "alloc")
     ]
+    (zeroWordsAt Rax 0 flat.nlWords)
 
-nhDataCtorInstrs : Int -> Nat -> Nat -> Nat -> List Instr
-nhDataCtorInstrs tag paySlot destSlot payloadRegSlot =
+nhAllocTagged : NIoFlatLayout -> Int -> List Instr
+nhAllocTagged flat tag =
+  append (nhAllocFlat flat)
+    [(IOp (IMovMem (OpMemOff Rax flat.nlTagOff) (RegImmImm tag)))]
+
+nhStoreSlotAt : Nat -> Int -> List Instr
+nhStoreSlotAt slot off =
   [
-    (IOp (IMov (OpReg Rdi) (OpImm (ElemLayout.irWordBytes * ElemLayout.irBoxedVariantWords 1)))),
-    ICall (nativeRtSym "alloc"),
-    (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm tag))),
-    nhLoadTo Rcx payloadRegSlot,
-    (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.boxedVariantFieldNat (natFromInt 0)))) (RegImmReg Rcx))),
-    nhStore destSlot (RegImmReg Rax)
+    (IOp (IMov (OpReg Rcx) (OpMem (slotRefAt slot)))),
+    (IOp (IMovMem (OpMemOff Rax off) (RegImmReg Rcx)))
   ]
 
 nhErrTagTagInstrs : String -> List (Int, Int) -> Int -> List Instr
@@ -9463,31 +9582,55 @@ nhErrTagTagInstrs prefix ((code, tag) :: rest) defaultTag =
     ]
     (nhErrTagTagInstrs prefix rest defaultTag)
 
-niMakeIoErrInstrs : String -> NIoOutcomeDesc -> List Instr
-niMakeIoErrInstrs prefix d =
+niMakeIoErrInstrs : String -> NIoFlatLayout -> NIoOutcomeDesc -> List Instr
+niMakeIoErrInstrs prefix flat d =
   append
     (nhErrTagTagInstrs prefix d.nhErrTags d.nhErrDefault)
     (append
       [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_emake"))))]
       (append
-        [
-          (IOp (IMov (OpReg Rdi) (OpImm 8))),
-          ICall (nativeRtSym "alloc"),
-          nhLoadTo Rcx 5,
-          (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmReg Rcx)))
-        ]
-        [(IOp IRet)]))
+        (nhAllocFlat flat)
+        (append
+          [
+            (IOp (IMov (OpReg Rcx) (OpMem (slotRefAt 5)))),
+            (IOp (IMovMem (OpMemOff Rax flat.nlTagOff) (RegImmReg Rcx))),
+            (IOp IRet)
+          ]
+          [])))
 
-niMakeIoOkFromSlotInstrs : NIoOutcomeDesc -> Nat -> List Instr
-niMakeIoOkFromSlotInstrs d paySlot =
-  [
-    (IOp (IMov (OpReg Rdi) (OpImm 16))),
-    ICall (nativeRtSym "alloc"),
-    (IOp (IMovMem (OpMem (PtrRef PRax NativeLayout.variantTagField)) (RegImmImm d.nhOkTag))),
-    nhLoadTo Rcx paySlot,
-    (IOp (IMovMem (OpMem (PtrRef PRax (NativeLayout.boxedVariantFieldNat 0))) (RegImmReg Rcx))),
-    (IOp IRet)
-  ]
+niMakeIoOkFromSlotInstrs : NIoFlatLayout -> NIoOutcomeDesc -> Nat -> List Instr
+niMakeIoOkFromSlotInstrs flat d paySlot =
+  append (nhAllocTagged flat d.nhOkTag)
+    (append (nhStoreSlotAt paySlot flat.nlPayloadOff) [(IOp IRet)])
+
+nhReadCtorNoPay : NIoOutcomeDesc -> Int -> List Instr
+nhReadCtorNoPay d tag =
+  append (nhAllocTagged d.nhReadFlat tag) [(IOp IRet)]
+
+nhReadCtorPay : NIoOutcomeDesc -> Int -> Nat -> List Instr
+nhReadCtorPay d tag slot =
+  append (nhAllocTagged d.nhReadFlat tag)
+    (append (nhStoreSlotAt slot d.nhReadFlat.nlPayloadOff) [(IOp IRet)])
+
+nhResultReadInnerTagOff : NIoOutcomeDesc -> Int
+nhResultReadInnerTagOff d = d.nhResultReadFlat.nlPayloadOff + d.nhReadFlat.nlTagOff
+
+nhResultReadInnerPayloadOff : NIoOutcomeDesc -> Int
+nhResultReadInnerPayloadOff d = d.nhResultReadFlat.nlPayloadOff + d.nhReadFlat.nlPayloadOff
+
+nhResultReadCtorNoPay : NIoOutcomeDesc -> Int -> List Instr
+nhResultReadCtorNoPay d innerTag =
+  append (nhAllocTagged d.nhResultReadFlat d.nhOkTag)
+    (append
+      [(IOp (IMovMem (OpMemOff Rax (nhResultReadInnerTagOff d)) (RegImmImm innerTag)))]
+      [(IOp IRet)])
+
+nhResultReadCtorPay : NIoOutcomeDesc -> Int -> Nat -> List Instr
+nhResultReadCtorPay d innerTag slot =
+  append (nhAllocTagged d.nhResultReadFlat d.nhOkTag)
+    (append
+      [(IOp (IMovMem (OpMemOff Rax (nhResultReadInnerTagOff d)) (RegImmImm innerTag)))]
+      (append (nhStoreSlotAt slot (nhResultReadInnerPayloadOff d)) [(IOp IRet)]))
 
 nhPrefixOf : String -> String
 nhPrefixOf name = ".Lrt_" ++ name
@@ -9513,10 +9656,10 @@ ioOutcomeStubFn name oldLabel shape d =
                 (IOp (IJcc CondNe (Sym.bridgeLabel (prefix ++ "_err"))))
               ]
               (append
-                (niMakeIoOkFromSlotInstrs d 4)
+                (niMakeIoOkFromSlotInstrs d.nhResultFlat d 4)
                 (append
                   [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_err"))))]
-                  (niMakeIoErrInstrs prefix d))))
+                  (niMakeIoErrInstrs prefix d.nhResultFlat d))))
         NHShapeRead =>
           append base
             (append
@@ -9527,14 +9670,14 @@ ioOutcomeStubFn name oldLabel shape d =
                 (IOp (IJcc CondE (Sym.bridgeLabel (prefix ++ "_timeout"))))
               ]
               (append
-                (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
+                (nhReadCtorPay d d.nhReadDataTag 4)
                 (append
-                  [(IOp IRet), (IOp (ILabel (Sym.bridgeLabel (prefix ++ "_eof"))))]
+                  [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_eof"))))]
                   (append
-                    (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IMov (OpReg Rax) (OpMem (slotRefAt 6)))), (IOp IRet)])
+                    (nhReadCtorNoPay d d.nhReadEofTag)
                     (append
                       [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_timeout"))))]
-                      (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IMov (OpReg Rax) (OpMem (slotRefAt 6)))), (IOp IRet)]))))))
+                      (nhReadCtorNoPay d d.nhReadTimeoutTag))))))
         NHShapeResultRead =>
           append base
             (append
@@ -9552,24 +9695,18 @@ ioOutcomeStubFn name oldLabel shape d =
                   (IOp (ILabel (Sym.bridgeLabel (prefix ++ "_rdata"))))
                 ]
                 (append
-                  (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
+                  (nhResultReadCtorPay d d.nhReadDataTag 4)
                   (append
-                    [(IOp (IJmp (Sym.bridgeLabel (prefix ++ "_rokwrap"))))]
+                    [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_reof"))))]
                     (append
-                      [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_reof"))))]
+                      (nhResultReadCtorNoPay d d.nhReadEofTag)
                       (append
-                        (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IJmp (Sym.bridgeLabel (prefix ++ "_rokwrap"))))])
+                        [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_rtimeout"))))]
                         (append
-                          [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_rtimeout"))))]
+                          (nhResultReadCtorNoPay d d.nhReadTimeoutTag)
                           (append
-                            (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IJmp (Sym.bridgeLabel (prefix ++ "_rokwrap"))))])
-                            (append
-                              [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_rokwrap"))))]
-                              (append
-                                (niMakeIoOkFromSlotInstrs d 6)
-                                (append
-                                  [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_err"))))]
-                                  (niMakeIoErrInstrs prefix d))))))))))))
+                            [(IOp (ILabel (Sym.bridgeLabel (prefix ++ "_err"))))]
+                            (niMakeIoErrInstrs prefix d.nhResultReadFlat d)))))))))
   in bridgeFnExits name 7 resultBody
 
 ioOutcomeStubs : NIoOutcomeDesc -> List NativeFunc
