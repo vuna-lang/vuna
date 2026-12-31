@@ -8,7 +8,7 @@ longName someLongParameterName anotherLongParameterName =
     else anotherLongParameterName - someLongParameterName
   else 0
 
--- `else if` 链共用一个组：整条链放不下时每节的 `then` / `else` 体都换行，链节同列。
+-- 多段 `else if` 链每个分支独占一行；单节体能单行就单行。
 chain : Int -> Int -> Int
 chain someLongParameterName anotherLongParameterName =
   if someLongParameterName < anotherLongParameterName then 0 - 1

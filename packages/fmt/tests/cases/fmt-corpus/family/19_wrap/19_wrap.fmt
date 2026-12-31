@@ -34,10 +34,8 @@ longList =
 
 longIf : Int -> Int
 longIf n =
-  if n > 0 then
-    someVeryLongFunctionName n n n n n n n n
-  else
-    anotherVeryLongFunctionName n n n n n n n n
+  if n > 0 then someVeryLongFunctionName n n n n n n n n
+  else anotherVeryLongFunctionName n n n n n n n n
 
 longCase : Int -> Int
 longCase n =
