@@ -62,7 +62,7 @@ nativeStackDefaultMb = 1
 -- | 栈增长上限：栈活跃区可增长到的最大可用字节数（不含护栏页）。超限由增长路径报
 --   确定性 `stack overflow`（exit 2），不是 SIGSEGV。
 export nativeStackMaxBytes : Int
-nativeStackMaxBytes = 134217728
+nativeStackMaxBytes = 536870912
 
 -- | 栈低水位余量：函数序言只保证进入函数后的 `rsp` 不低于 `lo + margin`，低于则增长。
 --   它同时给未逐帧检查的运行时叶子（分配 / GC / trap / 宿主原语）留出工作空间。

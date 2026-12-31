@@ -310,7 +310,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   可增长栈：启动只映射较小初始容量（主线程默认 1 MiB，fiber 256 KiB，均为 `MAP_NORESERVE` +
   一页 `PROT_NONE` 护栏；`VUNA_NATIVE_STACK_MIB` 只设置主线程初始容量）。函数序言拿
   `rsp - frame` 与当前 fiber 的低水位阈值比较，触底时由运行时搬迁到更大的映射（容量翻倍到
-  满足活跃帧 + 当前帧 + 余量，上限 128 MiB），同步把活跃栈内指向旧栈的指针字整体加偏移
+  满足活跃帧 + 当前帧 + 余量，上限 512 MiB），同步把活跃栈内指向旧栈的指针字整体加偏移
   （同保守 GC 的扫描口径）、修复 fiber 槽（`sp/lo/hi/mapBase/mapBytes`）、`rt_stack_limit` /
   `rt_stack_top` 与 handler 快照里的结构性栈指针，旧映射 `munmap`。增长超限写确定性
   `stack overflow`（exit 2），`mmap` 失败报 `oom`；漏检或进程栈护栏页仍由 SIGSEGV handler

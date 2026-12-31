@@ -581,7 +581,7 @@ matchRestoreSeq ((off, r) :: rest) instrs =
 
 stackConstantsOk : Bool
 stackConstantsOk =
-  Runtime.nativeStackMaxBytes == 134217728
+  Runtime.nativeStackMaxBytes == 536870912
     && aligned4096 Runtime.nativeStackMaxBytes
     && Runtime.nativeStackMarginBytes == 65536
     && Runtime.nativeStackDefaultMb == 1
