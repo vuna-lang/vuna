@@ -8907,7 +8907,7 @@ startFunc ln show mainName mainUnit cafs flatCafs mainFlatBytes needs =
     nativeEntrySym
     frameSizeZero
     (append [(IOp (IBinReg AluXor Rbp (OpReg Rbp)))] $ append captureArgs $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
-    (modulePathOfUnit entryRootUnitName)
+    nativeRuntimeModule
 
 -- ---------------------------------------------------------------
 -- List 桥接：strUnpack / strPack / strConcatMany / strSubstTemplate
@@ -10161,7 +10161,7 @@ genUnitsFresh defTbl defIdx recSet all pools floats allocSet fams destSet debug 
               closures0 = thirdOf3 q
               generated = dedupeFuncs generated0
               genClosures = dedupeClosures closures0
-              earlyText = key /= entryRootUnitName && key /= "runtime"
+              earlyText = key /= "runtime"
               runtimeFuncs = filter isRuntimeFunc generated
               moduleFuncs = filter (\f => not (isRuntimeFunc f)) generated
               keptFuncs = if earlyText then runtimeFuncs else generated
