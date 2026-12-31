@@ -87,10 +87,13 @@ family manifest 位于 `tests/cases/<family>/case.toml`，只声明 `[case].name
 
 ## 性能
 
-`bench/` 既是手动基准也是 PR / 发布性能门禁的数据生产者：`verify / stage1-perf`（发布前为
-stage2）在同一 runner / job 内并行跑旧 `release-vuna` 与新编译器的全量 obs 报告，
-`scripts/ci/check-bench-perf.sh` 对比确定性指标（含 GC / region / owned 等普通指标）并渲染
-Markdown 摘要；不再做跨 runner 计时对比（耗时只留在各 job 日志，真实生产耗时由发布基线做
-同 job A/B）。基准用法、obs 字段与读数口径见 [bench/README.md](../bench/README.md)。本地用
-`scripts/gate.sh bench DIR OLD_VUNA NEW_VUNA` 复现性能门禁。`nix build .#src-vuna` 构建当前
+`bench/` 既是手动基准也是 PR / 发布性能门禁的数据生产者：`verify / stage1-perf` 在同一
+runner / job 内并行跑 main 分支 stage1 基线（push main 缓存，未命中按 base SHA 回退构建）与
+PR stage1 的全量 obs 报告，`scripts/ci/check-bench-perf.sh` 对比确定性指标（含 GC / region /
+owned 等普通指标）并渲染只含超过阈值变化、零 GC 状态变化与门禁错误的 Markdown 摘要（完整
+JSON 留在日志 / artifact）；不再做跨 runner 计时对比（耗时只留在各 job 日志，真实生产耗时
+由发布基线做同 job A/B）。release 发布基线用同一报告结构比较上一版发布（stage2）与本版
+stage2，并附编译器自身分配审计（`--alloc-report`）；完整逐用例数据只在 Release 资产 JSON。
+基准用法、obs 字段与读数口径见 [bench/README.md](../bench/README.md)。本地用
+`scripts/gate.sh bench DIR BASE_VUNA TARGET_VUNA` 复现性能门禁。`nix build .#src-vuna` 构建当前
 源码的 `vuna`。

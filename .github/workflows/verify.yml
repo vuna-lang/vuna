@@ -4,11 +4,15 @@ name: verify
 #   正确性：stage0-elab（锚点检查全仓）与 build-stage1（用 stage0 构建当前源码的 stage1）
 #           从第 0 秒并行；build-stage1 完成后 stage1-elab（stage1 检查全仓）与
 #           stage1-test（stage1 跑测试语料）并行。
-#   性能：stage1-perf 在同一 runner 同一 job 内并行跑旧 release-vuna 与新 stage1 的
-#         全量 obs 数据，对比确定性指标（GC / region / owned / artifact / instructions /
-#         编译器计数器）。数据与 Markdown 摘要留在本 job 日志。
+#   性能：stage1-perf 在同一 runner 同一 job 内并行跑 main 分支 stage1（push main 缓存，
+#         未命中时按 base SHA 回退构建）与 PR stage1 的全量 obs 数据，对比确定性指标
+#         （GC / region / owned / artifact / instructions / 编译器计数器）。Markdown 摘要只列
+#         超过阈值的变化、零 GC 状态变化与门禁错误，写入 PR 评论（同仓 PR，按 marker 更新）
+#         与 job summary；完整 JSON 留在 job 日志 / artifact。
 #   分配审计：stage1-alloc-report 用 stage1 跑编译器自身 `--alloc-report`，把汇总作为 PR
 #         评论（同仓 PR，更新同一条评论）与 job artifact 输出；只报告，不作为门禁断言。
+#   main stage1 cache：push main 在 build-stage1 后保存 vuna-main-stage1-v1-<sha> 缓存，
+#         PR 的 stage1-perf 按 base SHA 恢复作为性能基线。
 #   缓存：stage0 跨 PR 固定，stage0-elab 与 build-stage1 复用 stage0 的 ElabUnit /
 #         ModuleIR 状态；stage1-elab / stage1-test 复用按 stage1 cache-tag
 #         分段的 stage1 状态（push main 构建后预热，PR 只读）。按 anchor / platform / kind
@@ -162,6 +166,13 @@ jobs:
           name: stage1
           path: ${{ runner.temp }}/stage1
           retention-days: 1
+      - name: Save main stage1 cache
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/stage1
+          key: vuna-main-stage1-v1-${{ github.sha }}
       - name: Stage1 cache namespace
         if: github.event_name == 'push'
         id: s1ns
@@ -273,26 +284,71 @@ jobs:
     needs: build_stage1
     if: github.event_name != 'push'
     timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
       - uses: actions/download-artifact@v4
         with:
           name: stage1
+          path: ${{ runner.temp }}/stage1-pr
+      - name: Restore main stage1 cache
+        id: mainstage1
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
           path: ${{ runner.temp }}/stage1
+          key: vuna-main-stage1-v1-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      - name: Checkout main baseline
+        if: steps.mainstage1.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          path: main-src
+      - name: Build main baseline fallback
+        if: steps.mainstage1.outputs.cache-hit != 'true'
+        env:
+          VUNA_PKG_STATE: ${{ runner.temp }}/main-stage1-state
+        run: |
+          mkdir -p "$VUNA_PKG_STATE"
+          sh main-src/scripts/ci/build-stage1.sh "${{ runner.temp }}/stage1-main-fallback"
       - name: Resolve compiler paths
         id: compilers
-        run: |
-          old=$(nix build --no-link --print-out-paths .#release-vuna)
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "new=${{ runner.temp }}/stage1" >> "$GITHUB_OUTPUT"
-      - name: Bench (old anchor vs stage1 obs)
         env:
-          OLD_VUNA: ${{ steps.compilers.outputs.old }}/bin/vuna
-          NEW_VUNA: ${{ steps.compilers.outputs.new }}/bin/vuna
+          CACHE_HIT: ${{ steps.mainstage1.outputs.cache-hit }}
         run: |
-          chmod +x "$NEW_VUNA"
+          if [ "$CACHE_HIT" = "true" ]; then
+            base="${{ runner.temp }}/stage1"
+            base_kind="main cache"
+          else
+            base="${{ runner.temp }}/stage1-main-fallback"
+            base_kind="main fallback build"
+          fi
+          echo "old=$base/bin/vuna" >> "$GITHUB_OUTPUT"
+          echo "new=${{ runner.temp }}/stage1-pr/bin/vuna" >> "$GITHUB_OUTPUT"
+          echo "base_kind=$base_kind" >> "$GITHUB_OUTPUT"
+      - name: Bench (main stage1 baseline vs PR stage1 obs)
+        env:
+          OLD_VUNA: ${{ steps.compilers.outputs.old }}
+          NEW_VUNA: ${{ steps.compilers.outputs.new }}
+          BENCH_BASE_LABEL: main
+          BENCH_TARGET_LABEL: PR stage1
+        run: |
+          chmod +x "$OLD_VUNA" "$NEW_VUNA"
           nix develop -c sh scripts/gate.sh bench "$RUNNER_TEMP/bench" "$OLD_VUNA" "$NEW_VUNA"
+      - name: Post perf baseline comment
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BODY_FILE: ${{ runner.temp }}/bench/verdict.md
+        run: |
+          if [ -f "$BODY_FILE" ]; then
+            sh scripts/ci/upsert-pr-comment.sh '<!-- perf-baseline:start -->' "$BODY_FILE"
+          fi
 
   stage1_alloc_report:
     name: verify / stage1-alloc-report
@@ -357,17 +413,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BODY_FILE: ${{ runner.temp }}/alloc-comment.md
         run: |
-          set -eu
-          marker='<!-- vuna-compiler-alloc-report -->'
-          id=$(gh api --paginate "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
-            --jq ".[] | select(.body | contains(\"$marker\")) | .id" | tail -n 1 || true)
-          if [ -n "$id" ]; then
-            jq -n --rawfile body "$BODY_FILE" '{body: $body}' |
-              gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" --input -
-          else
-            jq -n --rawfile body "$BODY_FILE" '{body: $body}' |
-              gh api -X POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" --input -
-          fi
+          sh scripts/ci/upsert-pr-comment.sh '<!-- vuna-compiler-alloc-report -->' "$BODY_FILE"
 
   gate:
     # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），

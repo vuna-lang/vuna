@@ -80,7 +80,8 @@ mkdir -p "$test_state"
 VUNA_PKG_STATE="$test_state" "$s2/bin/vuna" test --all
 
 say "stage2 性能门禁（旧锚点 vs stage2 全量 obs）"
-bash scripts/ci/bench-gate.sh "$out/bench" "$anchor_bin" "$s2/bin/vuna"
+BENCH_BASE_LABEL="上一版锚点" BENCH_TARGET_LABEL="stage2" \
+  bash scripts/ci/bench-gate.sh "$out/bench" "$anchor_bin" "$s2/bin/vuna"
 
 mkdir -p "$out/vuna/bin" "$out/vuna/lib"
 cp "$s3/bin/vuna" "$out/vuna/bin/vuna"

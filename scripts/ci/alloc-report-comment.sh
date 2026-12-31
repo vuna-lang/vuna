@@ -1,10 +1,12 @@
 #!/bin/sh
 # 把 `vuna build --alloc-report` 的文本报告渲染成 PR 评论用的 Markdown 摘要。
-# 用法：sh scripts/ci/alloc-report-comment.sh REPORT > comment.md
-# 只输出确定性汇总（头部计数、类别 / 放置 / 热点 unit），完整逐点报告留在 job artifact。
+# 用法：sh scripts/ci/alloc-report-comment.sh REPORT [LABEL] > comment.md
+# LABEL 缺省为 stage1；release 基线传 stage2。只输出确定性汇总（头部计数、类别 / 放置 /
+# 热点 unit），完整逐点报告留在 job artifact / Release 资产。
 set -eu
 
-report=${1:?usage: alloc-report-comment.sh REPORT}
+report=${1:?usage: alloc-report-comment.sh REPORT [LABEL]}
+label=${2:-stage1}
 [ -f "$report" ] || {
   echo "alloc-report-comment: missing report: $report" >&2
   exit 2
@@ -12,7 +14,7 @@ report=${1:?usage: alloc-report-comment.sh REPORT}
 
 header=$(sed -n '1p' "$report")
 printf '%s\n' '<!-- vuna-compiler-alloc-report -->'
-printf '%s\n\n' '### 编译器自身分配审计（stage1）'
+printf '%s\n\n' "### 编译器自身分配审计（$label）"
 printf '%s\n' '```text'
 printf '%s\n' "$header"
 printf '%s\n\n' '```'

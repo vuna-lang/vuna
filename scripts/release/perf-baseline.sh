@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# 发布后性能基线：下载该版本的发布物，用发布物里的 vuna 跑 programs（生产趟）
-# 与 obs（观测趟，native），对比最近一个带基线的历史 Release，上传读数资产并更新
-# Release 说明。zero_gc 状态直接嵌在 obs 报告里（native.zero_gc / summary.zero_gc）。
+# 发布后性能基线：下载该版本的发布物，用发布物里的 vuna（stage3 == stage2）跑 programs
+# （生产趟）与 obs（观测趟，native），对比最近一个带基线的历史 Release，上传读数资产并更新
+# Release 说明；同时用该发布物生成编译器自身 `--alloc-report`（stage2）摘要。zero_gc 状态
+# 直接嵌在 obs 报告里（native.zero_gc / summary.zero_gc）。
 #
 # 用法（仓库根目录；需要 gh 已认证，CI 在 `nix develop` 里跑）：
 #   bash scripts/release/perf-baseline.sh --version VERSION [--repo DIR] [--force]
@@ -13,8 +14,9 @@
 #   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
-# 本脚本只把回归写进摘要（按同 job A/B、产物字节与稳态分配口径），不因 bench 失败退出（发布已不可回滚）。
-# 摘要同时写入 Release 说明与 job 的 GITHUB_STEP_SUMMARY（Markdown 渲染）。
+# 本脚本只把超过阈值的变化与零 GC 状态变化写进摘要（按同 job A/B、产物字节与稳态分配口径），
+# 不因 bench 失败退出（发布已不可回滚）；同时附带编译器自身分配审计摘要。
+# 摘要同时写入 Release 说明与 job 的 GITHUB_STEP_SUMMARY（Markdown 渲染；完整读数只在资产 JSON）。
 set -euo pipefail
 
 VERSION=""
@@ -341,6 +343,15 @@ run_suite_in "$programs_repo" "$obs_log" bash bench/run.sh --obs \
 jq -e . "$out_obs" >/dev/null 2>&1 || die "obs 基准没有产出有效 JSON（exit $obs_rc）"
 sh "$script_root/bench/zero-gc.sh" "$out_obs" --json-out "$zero_gc_cases" >/dev/null
 
+alloc_report="$WORK/alloc-report.txt"
+alloc_summary="$WORK/alloc-report.md"
+if sh "$script_root/scripts/ci/compiler-alloc-report.sh" "$VUNA_BIN" "$alloc_report" "$programs_repo"; then
+  sh "$script_root/scripts/ci/alloc-report-comment.sh" "$alloc_report" stage2 >"$alloc_summary"
+else
+  printf '%s\n\n%s\n' '<!-- vuna-compiler-alloc-report -->' '### 编译器自身分配审计（stage2）' \
+    "该发布编译器不支持 \`--alloc-report\` 或报告生成失败；详见 job 日志。" >"$alloc_summary"
+fi
+
 timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 arch=$(uname -m)
 nproc=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
@@ -354,7 +365,6 @@ artifacts_tsv="$WORK/artifacts.tsv"
 ab_tsv="$WORK/ab.tsv"
 ab_new_tsv="$WORK/ab-new.tsv"
 ab_skipped_tsv="$WORK/ab-skipped.tsv"
-zero_gc_full_tsv="$WORK/zero-gc-full.tsv"
 changes_tsv="$WORK/changes.tsv"
 changes_sorted="$WORK/changes.sorted.tsv"
 zero_gc_transitions_tsv="$WORK/zero-gc-transitions.tsv"
@@ -425,8 +435,6 @@ zg_alloc_cases=0
 zg_alloc_only=0
 zg_sum_old=0
 zg_sum_cur=0
-zg_new_n=0
-zg_lost_n=0
 zg_inc_n=0
 zg_dec_n=0
 zg_inc_sum=0
@@ -502,8 +510,6 @@ if [ -n "$prev_programs" ]; then
   zg_alloc_only=$(jq -r '.common_alloc_only' "$zero_gc_diff")
   zg_sum_old=$(jq -r '.common_alloc_old' "$zero_gc_diff")
   zg_sum_cur=$(jq -r '.common_alloc_cur' "$zero_gc_diff")
-  zg_new_n=$(jq -r '.new_zero | length' "$zero_gc_diff")
-  zg_lost_n=$(jq -r '.lost_zero | length' "$zero_gc_diff")
   zg_inc_n=$(jq -r '.increased | length' "$zero_gc_diff")
   zg_dec_n=$(jq -r '.reduced | length' "$zero_gc_diff")
   zg_inc_sum=$(jq -r '[.increased[].delta] | add // 0' "$zero_gc_diff")
@@ -511,34 +517,6 @@ if [ -n "$prev_programs" ]; then
   zg_top_name=$(jq -r '.increased[0].name // empty' "$zero_gc_diff")
   zg_top_delta=$(jq -r '.increased[0].delta // 0' "$zero_gc_diff")
 fi
-
-if [ -n "$prev_programs" ]; then
-  jq -n -r --slurpfile cur "$zero_gc_cases" --slurpfile old "$WORK/prev/zero-gc-cases.json" '
-    def key: (.name + "|" + (.backend // "native"));
-    def fmt_bytes: if . == null then "-" else tostring end;
-    ($old[0].cases | map({key: key, value: .}) | from_entries) as $om
-    | ($cur[0].cases | map({key: key, value: .}) | from_entries) as $cm
-    | (([$old[0].cases[], $cur[0].cases[]] | map(key) | unique[])) as $k
-    | ($om[$k]) as $o
-    | ($cm[$k]) as $c
-    | (if $c != null then $c else $o end) as $x
-    | (if $o != null then $o.status else "-" end) as $os
-    | (if $c != null then $c.status else "-" end) as $cs
-    | (if $o != null then ($o.steady_alloc_bytes | fmt_bytes) else "-" end) as $ob
-    | (if $c != null then ($c.steady_alloc_bytes | fmt_bytes) else "-" end) as $cb
-    | (if ($o != null and $c != null and ($o.steady_alloc_bytes | type) == "number"
-          and ($c.steady_alloc_bytes | type) == "number" and $o.steady_alloc_bytes > 0)
-       then ((($c.steady_alloc_bytes - $o.steady_alloc_bytes) / $o.steady_alloc_bytes * 100) | tostring)
-       else "-" end) as $p
-    | [$x.name, $os, $ob, $cs, $cb, $p] | @tsv
-  ' >"$zero_gc_full_tsv"
-else
-  jq -r '.cases[] | [
-    .name, "-", "-", .status,
-    (if .steady_alloc_bytes == null then "-" else (.steady_alloc_bytes | tostring) end), "-"
-  ] | @tsv' "$zero_gc_cases" >"$zero_gc_full_tsv"
-fi
-LC_ALL=C sort -t $'\t' -k1,1 -o "$zero_gc_full_tsv" "$zero_gc_full_tsv"
 
 : >"$changes_tsv"
 if [ -n "$prev_programs" ]; then
@@ -627,100 +605,6 @@ emit_change_rows() {
   ' "$changes_sorted"
 }
 
-emit_name_list() { # tsv: name [reason]
-  awk -F '\t' '
-    function label(s) {
-      if (s == "missing") return "无上一版产物"
-      if (s == "source_changed") return "源码变更"
-      if (s == "binary_missing") return "缺上一版产物"
-      if (s == "binary_mismatch") return "产物校验失败"
-      if (s == "old_run_failed") return "旧产物运行失败"
-      if (s == "current_skipped") return "本版跳过"
-      if (s == "arch_mismatch") return "架构不一致"
-      if (s == "old_sample_failed") return "旧产物采样失败"
-      return s
-    }
-    {
-      if (NR > 1) printf "、"
-      if (NF >= 2) printf "%s（%s）", $1, label($2)
-      else printf "%s", $1
-    }
-  ' "$1"
-}
-
-emit_full_rows() { # show_ab
-  local show_ab=$1
-  local prev_flag=0
-  [ -n "$prev_programs" ] && prev_flag=1
-  awk -F '\t' -v show_ab="$show_ab" -v has_prev="$prev_flag" '
-    function hb(n) {
-      if (n == "" || n == "-") return "-"
-      n += 0
-      if (n >= 1000000000) return sprintf("%.2f GB", n / 1000000000)
-      if (n >= 1000000) return sprintf("%.2f MB", n / 1000000)
-      if (n >= 1000) return sprintf("%.1f KB", n / 1000)
-      return sprintf("%.0f B", n)
-    }
-    function gc_text(status, bytes) {
-      if (status == "-" || status == "") return "-"
-      if (status == "n/a") return "n/a"
-      if (status == "zero-gc") return "zero-gc"
-      if (status == "allocates") return "allocates " (bytes == "-" ? "-" : hb(bytes))
-      return status
-    }
-    FILENAME == ARGV[1] { art[$1] = $0; next }
-    FILENAME == ARGV[2] { ab[$1] = $0; next }
-    {
-      name = $1
-      if (name in art) {
-        split(art[name], a, "\t")
-        if (has_prev && a[2] == "-") {
-          acell = a[3] "（新增）"
-        } else if (has_prev && a[4] != "-") {
-          ap = a[4] + 0
-          if (ap > -0.05 && ap < 0.05) acell = a[3]
-          else acell = a[3] " (" sprintf("%+.1f%%", ap) ")"
-        } else {
-          acell = a[3]
-        }
-      } else {
-        acell = "-"
-      }
-      ccell = "-"
-      rcell = "-"
-      if (show_ab && name in ab) {
-        split(ab[name], b, "\t")
-        if (b[2] == "ok") {
-          if (b[3] != "-") {
-            cp = (b[3] - 1) * 100
-            if (cp > -0.05 && cp < 0.05) ccell = sprintf("%.3fx", b[3])
-            else ccell = sprintf("%.3fx (%+.1f%%)", b[3], cp)
-          }
-          if (b[4] != "-") {
-            rp = (b[4] - 1) * 100
-            if (rp > -0.05 && rp < 0.05) rcell = sprintf("%.3fx", b[4])
-            else rcell = sprintf("%.3fx (%+.1f%%)", b[4], rp)
-          }
-        }
-      }
-      os = $2; ob = $3; cs = $4; cb = $5; pct = $6
-      gcell = gc_text(cs, cb)
-      if (os == "-") {
-        if (has_prev) gcell = gcell "（新增）"
-      } else if (cs == "-") {
-        gcell = "移除（原 " gc_text(os, ob) "）"
-      } else if (os != cs) {
-        gcell = gc_text(os, ob) " → " gc_text(cs, cb)
-      } else if (os == "allocates" && pct != "-") {
-        p = pct + 0
-        if (p > 0.05 || p < -0.05) gcell = gcell " (" sprintf("%+.1f%%", p) ")"
-      }
-      if (show_ab) printf "| %s | %s | %s | %s | %s |\n", name, acell, ccell, rcell, gcell
-      else printf "| %s | %s | %s |\n", name, acell, gcell
-    }
-  ' "$artifacts_tsv" "$ab_tsv" "$zero_gc_full_tsv"
-}
-
 emit_zero_gc_transition_rows() {
   awk -F '\t' '
     function hb(n) {
@@ -745,7 +629,7 @@ emit_zero_gc_transition_rows() {
   echo '## 性能基线'
   echo
   if [ -n "$prev_programs" ]; then
-    echo "\`v$prev_version\` → \`v$VERSION\`"
+    echo "\`v$prev_version\` → \`v$VERSION\`（stage2）"
     echo
     if [ "$ab_have" -gt 0 ]; then
       ab_parts="匹配 $ab_ok_count 项"
@@ -794,7 +678,7 @@ emit_zero_gc_transition_rows() {
       echo '零 GC：没有同时具备 GC 读数的共同用例，无法与上一版比较。'
     fi
   else
-    echo "\`v$VERSION\`（首个基线，无上一版对比）"
+    echo "\`v$VERSION\`（stage2，首个基线，无上一版对比）"
     echo
     echo "零 GC：共 $zero_gc_total 项：\`zero-gc\` $zero_gc_zero、\`allocates\` $zero_gc_alloc、\`n/a\` $zero_gc_na。"
   fi
@@ -822,31 +706,6 @@ emit_zero_gc_transition_rows() {
       echo
     fi
   fi
-  echo '<details>'
-  echo '<summary>完整数据（全部用例）</summary>'
-  echo
-  if [ -n "$prev_programs" ] && [ "$ab_have" -gt 0 ]; then
-    echo '| 用例 | 产物字节 | CPU(A/B) | RSS(A/B) | 零 GC（稳态分配） |'
-    echo '| --- | ---: | ---: | ---: | --- |'
-    emit_full_rows 1
-  else
-    echo '| 用例 | 产物字节 | 零 GC（稳态分配） |'
-    echo '| --- | ---: | --- |'
-    emit_full_rows 0
-  fi
-  echo
-  if [ -n "$prev_programs" ] && [ -s "$ab_new_tsv" ]; then
-    printf '新增：'
-    emit_name_list "$ab_new_tsv"
-    echo
-  fi
-  if [ -n "$prev_programs" ] && [ -s "$ab_skipped_tsv" ]; then
-    printf '跳过 A/B：'
-    emit_name_list "$ab_skipped_tsv"
-    echo
-  fi
-  echo '</details>'
-  echo
   echo '<details>'
   echo '<summary>口径说明</summary>'
   echo
@@ -884,7 +743,11 @@ emit_zero_gc_transition_rows() {
   fi
   echo "- 完整读数见 \`$obs_asset\`（含 native.zero_gc 状态与观测数据）。"
   echo
+  echo '- 完整逐用例读数见 `readings-<version>-programs.json` / `readings-<version>-obs.json`；这里只渲染超过阈值的变化。'
+  echo
   echo '</details>'
+  echo
+  cat "$alloc_summary"
   echo '<!-- perf-baseline:end -->'
 } >"$summary"
 
