@@ -212,9 +212,13 @@ splitPathAt path i n =
   else
     splitPathAt path (i + 1) n
 
--- | 取路径最后一段（文件名/模块名），等价 `secondOf (splitPath path)`。
+-- | 取路径最后一段（文件名/模块名）；从右向左找最后一个 `/`，不建中间列表。
 export baseName : String -> String
-baseName path = secondOf (splitPath path)
+baseName path =
+  let
+    n = strLength path
+    i = lastSlashIndex path (n - 1) (n + 1)
+  in if i < 0 then path else strSubstring (i + 1) (n - i - 1) path
 
 -- | 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）。
 -- 与 `splitPath` 不同：这里切**最后**一个 `/`。

@@ -37,4 +37,7 @@ case_path_parent () =
     _ = checkCase "trailing" (Loc.parentOfPath "a/b/" == "a/b") "trailing slash"
     _ = checkCase "double-slash" (Loc.parentOfPath "a//b" == "a/") "double slash preserved as prefix"
     _ = checkCase "store-alias" (Store.storeParentPathOf "/a/b/c" == "/a/b") "store parent delegates to Loc"
+    _ = checkCase "base-nested" (Loc.baseName "a/b/c" == "c") "last path segment"
+    _ = checkCase "base-leaf" (Loc.baseName "c" == "c") "leaf is its own base name"
+    _ = checkCase "base-slash" (Loc.baseName "a/b/" == "") "trailing slash gives empty base"
   in MkUnit
