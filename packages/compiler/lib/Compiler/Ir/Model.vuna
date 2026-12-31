@@ -740,7 +740,7 @@ irDefInitGuard (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
 export irDefSpan : IrDef -> Maybe Span
 irDefSpan (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = span
 
--- | native 入口壳与入口合成定义的独立 Product 根单元（不写模块 ModuleIR / ModuleASM，
+-- | native 入口壳与入口合成定义的独立 Product 根单元（不写模块 ModuleIR，
 --   入口模块自身仍可缓存）。
 export entryRootUnitName : String
 entryRootUnitName = "__vuna_entry"

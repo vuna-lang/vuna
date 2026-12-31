@@ -19,11 +19,11 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链：检查、精�
 
 `elab` / `build` 与语言夹具共用这一条链、同一套精化结果；`elab` 只跑精化与代码生成检查并写
 接口缓存，`build` 复用精化结果再做 lower / codegen（`--emit-only` 只产后端文件集）；lowering
-按模块持久化 `ModuleIR`，装配层从模块产物重组程序 IR。`CheckedModule` / `ModuleIR` /
-`ModuleASM` 按模块依赖闭包 / 消费事实定址，不把入口或整程序类型/摘要混入共享模块产物：
+按模块持久化 `ModuleIR`，装配层从模块产物重组程序 IR。`CheckedModule` / `ModuleIR`
+按模块依赖闭包 / 消费事实定址，不把入口或整程序类型/摘要混入共享模块产物：
 同一共享模块在不同入口、不同 app 或 elab / build / LSP 下复用同一份产物；入口壳、入口收尾
-合成定义与优化派生克隆只属于最上层 Product / 装配根（独立根单元，不写模块缓存），
-whole-program native pass 从入口种子可达闭包裁剪（进一步模块化近似见 `TODO.md`）。命令选择规则见
+合成定义与优化派生克隆只属于最上层 Product / 装配根，不写回模块缓存。native 整程序 pass
+与 ASM 生成作为 Product 层临时结果，不持久化模块级 ASM。命令选择规则见
 [tooling.md](tooling.md)，各阶段实现细节见 [compiler.md](compiler.md)。
 
 ## 包与默认包角色

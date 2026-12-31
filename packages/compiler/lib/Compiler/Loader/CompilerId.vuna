@@ -11,7 +11,7 @@
 --    * `cacheIdOf buildId builderBuildId`：同时绑定被构建编译器的源身份与构建它的
 --      编译器源身份；旋转窗口内同一份源码由不同锚点编译出的二进制因此不共缓存，
 --      而 CLI / test-runner 改动不改变它；
---    * 用作 ElabUnit / LocationTable / ModuleIR / ModuleASM 帧 tag、native 变体路径、
+--    * 用作 ElabUnit / LocationTable / ModuleIR 帧 tag、native 变体路径、
 --      `build-meta.compiler`、test bundle 指纹与 CI stage1 cache key。
 --    * 不使用整份二进制内容哈希：字节不是语义身份。
 --

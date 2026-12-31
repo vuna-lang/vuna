@@ -1111,23 +1111,22 @@ export record NativeClosure(..) where
   ncCode : Sym.CodeSym
   ncArity : Int
 
--- | 一个待写回的模块单元（缓存 miss 的 codegen 结果）。
-export record NativeUnitWrite(..) where
-  nuwModule : String
-  nuwKey : String
-  nuwClosures : List NativeClosure
-  nuwRefs : List String
-  nuwRuntimeFuncs : List NativeFunc
+-- | 已在 Product 层提前渲染的模块 `.s` 文本（仅本次构建内存态，不落盘）。
+--   `nrmFuncLabels` / `nrmCodeRefs` / `nrmDataRefs` 保留该模块函数的校验事实，
+--   使丢弃指令树后仍能完成全程序标签唯一性与跨符号引用校验。
+export record NativeRenderedModule(..) where
+  nrmKey : String
+  nrmText : String
+  nrmFuncLabels : List String
+  nrmCodeRefs : List String
+  nrmDataRefs : List String
 
 -- | 一个 native 程序（渲染前的结构）。
---   `npFuncs` 的顺序固定：runtime 函数 → 用户函数（按生成顺序）→ `_start`；
---   `npModuleLits` / `npModuleFloats` 是仍需现场渲染的模块自己的字符串 / 浮点字面量池
+--   `npFuncs` 的顺序固定：runtime 函数 → 未提前渲染的用户函数（按生成顺序）→ `_start`；
+--   `npRenderedModules` 是本次构建在内存里提前渲染好的模块文件，渲染文件集时直接使用；
+--   `npModuleLits` / `npModuleFloats` 是按模块切分的字符串 / 浮点字面量池
 --   （`.Llit_<n>` / `.Lflt_<n>` 是文件局部标签，所以池按模块切分，新增字面量不会
---   重编号其它模块）；已提前渲染成文本的模块不再重复保留池数据。
---   `npCachedModuleTexts` 是缓存命中或本次提前渲染的模块 `.s` 原文（渲染时直接使用，不再按
---   funcs 生成）；这些模块与 `npFuncs` 严格不相交——发射后阶段（`Native.Passes`）只作用于
---   仍留在 `npFuncs` 的函数，`Verify.verifyCacheShape` 守这条边界。`npUnitWrites` 是本次
---   miss 的模块产物，供调用方写回缓存。
+--   重编号其它模块）。
 export record NativeProgram(..) where
   npRodata : List NativeRodata
   npBss : List NativeBss
@@ -1135,10 +1134,7 @@ export record NativeProgram(..) where
   npFuncs : List NativeFunc
   npModuleLits : List (List String, List NativeStrLit)
   npModuleFloats : List (List String, List NativeFloatLit)
-  npCachedModuleTexts : List (String, String)
-  npCachedRefs : List String
-  npCachedRuntimeLines : List (List String)
-  npUnitWrites : List NativeUnitWrite
+  npRenderedModules : List NativeRenderedModule
 
 -- | 后端结果：产物或可预期失败。
 export data NativeOutcome(..) : Type where

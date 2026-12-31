@@ -235,8 +235,8 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   代码生成只消费事实发射 `mut_discard`，不重新推断释放点；运行时把块挂回尺寸类空闲链供后续
   分配复用，`gcend` 行尾额外给出 `oalloc=` / `ofree=` / `oreuse=` 观测计数。`Ir.Validate` 的
   分配规划校验同时验证 owned 事实目标、路径上的恰好一次消费 / 释放 / 返回与无释放后使用；
-  捕获 owned 的 lambda 显式拒绝。`IrTyMut` codec tag 追加在末尾，接口哈希与 native 缓存 key
-  随释放表示升级。
+  捕获 owned 的 lambda 显式拒绝。`IrTyMut` codec tag 追加在末尾，接口哈希与 native 代码生成
+  表示版本随释放表示升级。
 - **分配规划**：闭合 flat record / data 构造与更新直接写 pinned flat 块 / 调用方 sret，不产生
   堆或 region 分配点；回退到箱化路径的构造与更新、list / 容器构造子在 native 优化之后、代码
   生成之前由共享 IR 分配规划显式标注放置事实：栈、带作用域身份的迭代 region、模块内目的地分配，或带原因
@@ -295,7 +295,7 @@ Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇
   参数 / 结果 / 参数 region / outlives 由 Lowering 从 Core 定义类型派生的
   `IrDefBody.defRegionSig` 唯一提供（族 region 参数位置来自族 kind 的 Pi 链），捕获 region 由
   闭包捕获的运行时形参经该签名派生。摘要作为编译期元数据随模块接口保存，参与接口哈希、接口
-  codec 与 native 模块缓存 key（版本段同步换代）；跨包
+  codec 与 native 分配摘要版本（版本段同步换代）；跨包
   已知直接调用凭摘要参与目的地分配，摘要缺失或不匹配时写显式 `GcFallback` 原因，不静默退回
   GC。摘要不进入用户类型或定义性相等。region 检查点重置复用现有作用域退出与 handler abort /
   fiber 快照路径。
@@ -385,19 +385,16 @@ data / def 以及被引用闭包里的外部 data 布局、外部 def 类型签�
 运行时函数内部体变化不改变地址；被消费的布局 / 类型签名 / 类型级体 / 契约变化才 miss。
 入口收尾合成定义（`@vuna@main_entry` / `@vuna@main_show`）与入口壳不进入任何模块 `IrUnit`，
 由装配层按当前入口作为独立 Product 根单元 lowering；`initGuard` 也在装配阶段施加到根入口
-定义，入口模块自身保持可缓存。native 整程序 direct 降级 / prune 从入口种子可达闭包裁剪，
-只保留入口可达定义；模块 ASM 缓存键只摘要本单元可达闭包的定义摘要（规范化 binder 身份与
-codegen 可见 span）、闭包实际引用的类型声明、实际消费的分配摘要与形成事实，不携带整程序
-`ugFamDigest` / `ugSummaryDigest`；优化派生克隆与入口壳归入口根单元，形参事实按代码单元
-计算。载荷写入前剥掉定义 span，装配前按当前 `DtDef` 贴回，因此注释/行移动命中 `ModuleIR`
-后仍能生成当前源位置；`.s` 文件集仍每次写出。装配层从命中/重算的单元重新做程序级 SCC、
-binder 编号、入口壳与 `validateProgram`；缺失、版本不符或损坏按 miss 重算。
+定义，入口模块自身保持可缓存。native 整程序 direct 降级 / prune 与代码生成仍在整程序
+装配后的临时程序 IR 上执行一次，从入口种子可达闭包裁剪，不把 whole-program pass 结果或
+模块 ASM 写回模块缓存；所有 `.s` 文件按当前入口每次重新渲染写出。载荷写入前剥掉定义 span，
+装配前按当前 `DtDef` 贴回，因此注释/行移动命中 `ModuleIR` 后仍能生成当前源位置。装配层从
+命中/重算的单元重新做程序级 SCC、binder 编号、入口壳与 `validateProgram`；缺失、版本不符
+或损坏按 miss 重算。
 `VUNA_IFACE_WRITE_OFF=1`（发布冷自举链的一次性派生）同时跳过 `ModuleIR` 读写与地址闭包
 计算，不把不会再被读取的整模块 IR 落盘或解码。PR 的 stage1 缓存构建不设 `VUNA_ELAB_FULL` /
-`VUNA_IFACE_WRITE_OFF`，复用 `VUNA_PKG_STATE` 中 stage0 稳定身份产出的 ElabUnit / ModuleIR /
-ModuleASM；CI 按锚点、平台、产物种类分段缓存，恢复旧状态只会产生可定位但失配的旧槽位。
+`VUNA_IFACE_WRITE_OFF`，复用 `VUNA_PKG_STATE` 中 stage0 稳定身份产出的 ElabUnit / ModuleIR；
+CI 按锚点、平台、产物种类分段缓存，恢复旧状态只会产生可定位但失配的旧槽位。
 lowering 输入（datas / defs / globals）按名
 规范排序，保证全量与增量接口装配在冷 / 暖构建下得到逐字节一致的定义顺序与 `.s`。
-`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
-入口目标的接口与 native 缓存读写按入口 import 可达闭包过滤，不把包内其余模块（如测试
-wrapper 构建时的其它测试模块）一起解码进内存。
+`build --debug` 与普通构建各自重新生成行表。
