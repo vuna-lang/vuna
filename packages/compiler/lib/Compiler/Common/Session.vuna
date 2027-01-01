@@ -21,8 +21,9 @@ export nameIdFromInt : Int -> NameId
 nameIdFromInt n = MkNameId n
 
 -- 初始桶数；超过 2 倍后按倍数扩容（重链到新桶，名字表项不变）。
+-- 小会话（单次校验 / 覆盖率判断）只建极少量桶，避免每会话 1024 桶填充开销。
 nameBucketCount : Int
-nameBucketCount = 1024
+nameBucketCount = 16
 
 export record Session (s : Region) where
   sessArena : ByteBuf.ByteBuf s
@@ -254,13 +255,14 @@ internName sess target =
        Nothing =>
          let
            id = count
-           _ = MutDynArray.push sess.sessNameTexts target
-           _ = MutDynArray.push sess.sessNameNext head
+           -- 先扩容并重链旧名字，再登记新名字；否则 rehash 会把新名字也重链一次，
+           -- 随后再插入会形成自环。
            _ = growBucketsIfNeeded sess (id + 1)
+           _ = MutDynArray.push sess.sessNameTexts target
            buckets2 = St.read sess.sessNameBuckets
            bucket2 = bucketOfHash (textHash sess target) (natToInt (MutDynArray.size buckets2))
            head2 = MutDynArray.get buckets2 (natFromInt bucket2)
-           _ = MutDynArray.set sess.sessNameNext (natFromInt id) head2
+           _ = MutDynArray.push sess.sessNameNext head2
            _ = MutDynArray.set buckets2 (natFromInt bucket2) id
          in MkNameId id
 

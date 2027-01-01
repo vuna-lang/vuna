@@ -50,6 +50,15 @@ bulkIntern i k sess =
       _ = Session.internString sess "n${strFromInt i}"
     in bulkIntern (i + 1) (k - 1) sess
 
+bulkAfter : {s : Region} -> Int -> Int -> Session.Session s ->{st s} Unit
+bulkAfter i k sess =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = Session.internString sess "after${strFromInt i}"
+    in bulkAfter (i + 1) (k - 1) sess
+
 nameGrowSmoke : () -> Bool
 nameGrowSmoke () =
   Session.withSession (\sess =>
@@ -61,9 +70,19 @@ nameGrowSmoke () =
       c2 = Session.nameCount sess
       t1 = Session.nameText sess id1
       t2 = Session.nameText sess id2
-    in c1 == 2100 && c2 == 2100
+      _ = bulkAfter 0 64 sess
+      c3 = Session.nameCount sess
+      id3 = Session.internString sess "n2099"
+      id4 = Session.internString sess "after63"
+      c4 = Session.nameCount sess
+      t3 = Session.nameText sess id3
+      t4 = Session.nameText sess id4
+    in c1 == 2100 && c2 == 2100 && c3 == 2164 && c4 == 2164
+      && Session.nameIdToInt id3 == Session.nameIdToInt id2
       && Session.textToString sess t1 == "n5"
       && Session.textToString sess t2 == "n2099"
+      && Session.textToString sess t3 == "n2099"
+      && Session.textToString sess t4 == "after63"
   )
 
 -- | @name session-text-and-name
