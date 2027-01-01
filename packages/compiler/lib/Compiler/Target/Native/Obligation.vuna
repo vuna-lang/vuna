@@ -23,8 +23,10 @@
 -- 不 import Runtime / Module / Verify，也不写 `List Instr`。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
@@ -486,8 +488,13 @@ zipIdxFrom : Int -> List a -> List (Int, a)
 zipIdxFrom _ [] = []
 zipIdxFrom i (x :: rest) = (i, x) :: zipIdxFrom (i + 1) rest
 
-labelMapOf : List Block -> NameIndex.NameIndex Int
-labelMapOf blocks = NameIndex.fromFoldable (concatMap labelIndexOf (zipIdxFrom 0 blocks))
+labelMapOf : {s : Region} -> Session.Session s -> List Block ->{st s} NameIndex.PNameIndex s Int
+labelMapOf sess blocks = pNameIndexFromListIfAbsent sess (concatMap labelIndexOf (zipIdxFrom 0 blocks)) (NameIndex.pEmpty ())
+
+pNameIndexFromListIfAbsent : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) -> NameIndex.PNameIndex s a ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromListIfAbsent sess [] acc = acc
+pNameIndexFromListIfAbsent sess (entry :: rest) acc =
+  pNameIndexFromListIfAbsent sess rest (NameIndex.pInsertIfAbsent sess (firstOf entry) (secondOf entry) acc)
 
 labelIndexOf : (Int, Block) -> List (String, Int)
 labelIndexOf p =
@@ -499,16 +506,29 @@ labelIndexOf p =
 
 -- | 跳转表可能落到本函数内的 `.quad label` 目标（与 `Native.Live` 同口径；
 --   没有静态目标时视为无后继，不冒报出口）。
-quadTargets : NameIndex.NameIndex Int -> List Block -> List Int
-quadTargets labels blocks =
-  concatMap (\b => concatMap (\i => instrQuadTarget labels i) (blkInstrs b)) blocks
+quadTargets : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Block ->{st s} List Int
+quadTargets sess labels blocks = quadTargetsGo sess labels blocks []
 
-instrQuadTarget : NameIndex.NameIndex Int -> Instr -> List Int
-instrQuadTarget labels ((IOp (IQuadLabel l))) =
-  case NameIndex.lookup (labelString l) labels of
+quadTargetsGo : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Block -> List Int ->{st s} List Int
+quadTargetsGo sess labels [] acc = acc
+quadTargetsGo sess labels (b :: rest) acc =
+  let acc1 = quadTargetsInstrs sess labels (blkInstrs b) acc
+  in quadTargetsGo sess labels rest acc1
+
+quadTargetsInstrs : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Instr -> List Int ->{st s} List Int
+quadTargetsInstrs sess labels [] acc = acc
+quadTargetsInstrs sess labels (i :: rest) acc =
+  let
+    ts = instrQuadTarget sess labels i
+    acc1 = append acc ts
+  in quadTargetsInstrs sess labels rest acc1
+
+instrQuadTarget : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> Instr ->{st s} List Int
+instrQuadTarget sess labels ((IOp (IQuadLabel l))) =
+  case NameIndex.pLookup sess (labelString l) labels of
     Just j => ([j] : List Int)
     Nothing => ([] : List Int)
-instrQuadTarget _ _ = []
+instrQuadTarget _ _ _ = []
 
 -- | 有帧函数里除最后一条之外的 `ret`（单出口被绕过）。
 hasEarlyRet : List Instr -> Bool
@@ -531,8 +551,8 @@ record BlockResult where
   brDiags : List ObligationDiag
   brSuccs : List (Int, OblState)
 
-processBlock : Int -> List Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> BlockResult
-processBlock i instrs labels tableTargets blockCount checkFrame st =
+processBlock : {s : Region} -> Session.Session s -> Int -> List Instr -> NameIndex.PNameIndex s Int -> List Int -> Int -> Bool -> OblState ->{st s} BlockResult
+processBlock sess i instrs labels tableTargets blockCount checkFrame st =
   let
     initPart = initInstrs instrs
     p = runInstrs checkFrame initPart st
@@ -546,7 +566,7 @@ processBlock i instrs labels tableTargets blockCount checkFrame st =
          in BlockResult d0 succs
        Just last =>
          if isTerminator last then
-           handleTerm i last labels tableTargets blockCount checkFrame st1 d0
+           handleTerm sess i last labels tableTargets blockCount checkFrame st1 d0
          else
            let
              q = stepInstr checkFrame last st1
@@ -556,13 +576,13 @@ processBlock i instrs labels tableTargets blockCount checkFrame st =
              succs = if i + 1 < blockCount then [(i + 1, st2)] else []
            in BlockResult d1 succs
 
-handleTerm : Int -> Instr -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> OblState -> List ObligationDiag -> BlockResult
-handleTerm i term labels tableTargets blockCount checkFrame st d0 =
+handleTerm : {s : Region} -> Session.Session s -> Int -> Instr -> NameIndex.PNameIndex s Int -> List Int -> Int -> Bool -> OblState -> List ObligationDiag ->{st s} BlockResult
+handleTerm sess i term labels tableTargets blockCount checkFrame st d0 =
   case term of
     IOp IRet =>
       BlockResult (append d0 (exitDiags checkFrame st)) []
     (IOp (IJmp l)) =>
-      case NameIndex.lookup (labelString l) labels of
+      case NameIndex.pLookup sess (labelString l) labels of
         Just j => BlockResult d0 [(j, st)]
         Nothing =>
           -- 堆降级互递归组共享同一活动帧，跨函数尾跳到同组 `vuna_heap_loop_*`
@@ -581,7 +601,7 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
       let
         target : List (Int, OblState)
         target =
-          case NameIndex.lookup (labelString l) labels of
+          case NameIndex.pLookup sess (labelString l) labels of
             Just j => [(j, st)]
             Nothing => []
         fall : List (Int, OblState)
@@ -595,17 +615,17 @@ handleTerm i term labels tableTargets blockCount checkFrame st d0 =
     _ =>
       BlockResult d0 []
 
-runBlocks : List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> List ObligationDiag
-runBlocks blocks labels tableTargets blockCount checkFrame =
+runBlocks : {s : Region} -> Session.Session s -> List Block -> NameIndex.PNameIndex s Int -> List Int -> Int -> Bool ->{st s} List ObligationDiag
+runBlocks sess blocks labels tableTargets blockCount checkFrame =
   if blockCount == 0 then
     []
   else
     let
-      stored0 = IntIndex.insert 0 (Just initialOblState) IntIndex.empty
-    in runBlocksGo (blockCount + 1) blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
+      stored0 = IntIndex.pInsert 0 (Just initialOblState) (IntIndex.pEmpty ())
+    in runBlocksGo sess (blockCount + 1) blocks labels tableTargets blockCount checkFrame stored0 [(0, initialOblState)] []
 
-runBlocksGo : Int -> List Block -> NameIndex.NameIndex Int -> List Int -> Int -> Bool -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag -> List ObligationDiag
-runBlocksGo fuel blocks labels tableTargets blockCount checkFrame stored queue acc =
+runBlocksGo : {s : Region} -> Session.Session s -> Int -> List Block -> NameIndex.PNameIndex s Int -> List Int -> Int -> Bool -> IntIndex.PIntIndex s (Maybe OblState) -> List (Int, OblState) -> List ObligationDiag ->{st s} List ObligationDiag
+runBlocksGo sess fuel blocks labels tableTargets blockCount checkFrame stored queue acc =
   if fuel <= 0 then
     reverse acc
   else
@@ -613,38 +633,40 @@ runBlocksGo fuel blocks labels tableTargets blockCount checkFrame stored queue a
       [] => reverse acc
       (i, st) :: rest =>
         case atIdx i blocks of
-          Nothing => runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored rest acc
+          Nothing => runBlocksGo sess (fuel - 1) blocks labels tableTargets blockCount checkFrame stored rest acc
           Just b =>
             let
-              res = processBlock i (blkInstrs b) labels tableTargets blockCount checkFrame st
-              enq = enqueueSuccs res.brSuccs stored rest
+              res = processBlock sess i (blkInstrs b) labels tableTargets blockCount checkFrame st
+              enq = enqueueSuccs sess res.brSuccs stored rest
               stored1 = enq.erStored
               queue1 = enq.erQueue
               newDiags = append res.brDiags enq.erDiags
-            in runBlocksGo (fuel - 1) blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
+            in runBlocksGo sess (fuel - 1) blocks labels tableTargets blockCount checkFrame stored1 queue1 (append acc newDiags)
 
-record EnqueueResult where
-  erStored : IntIndex.IntIndex (Maybe OblState)
+record EnqueueResult (s : Region) where
+  erStored : IntIndex.PIntIndex s (Maybe OblState)
   erQueue : List (Int, OblState)
   erDiags : List ObligationDiag
 
-enqueueSuccs : List (Int, OblState) -> IntIndex.IntIndex (Maybe OblState) -> List (Int, OblState) -> EnqueueResult
-enqueueSuccs [] stored queue = EnqueueResult stored queue []
-enqueueSuccs ((j, st) :: rest) stored queue =
-  case IntIndex.lookup j stored of
+enqueueSuccs : {s : Region} -> Session.Session s -> List (Int, OblState) -> IntIndex.PIntIndex s (Maybe OblState) -> List (Int, OblState) ->{st s} EnqueueResult s
+enqueueSuccs sess [] stored queue = EnqueueResult stored queue []
+enqueueSuccs sess ((j, st) :: rest) stored queue =
+  case IntIndex.pLookup j stored of
     Nothing =>
       let
-        p = enqueueSuccs rest (IntIndex.insert j (Just st) stored) (append queue [(j, st)])
+        stored2 = IntIndex.pInsert j (Just st) stored
+        queue2 = append queue [(j, st)]
+        p = enqueueSuccs sess rest stored2 queue2
       in EnqueueResult p.erStored p.erQueue p.erDiags
     Just (Just prev) =>
       if stateEq prev st then
-        enqueueSuccs rest stored queue
+        enqueueSuccs sess rest stored queue
       else
         let
-          p = enqueueSuccs rest stored queue
+          p = enqueueSuccs sess rest stored queue
         in EnqueueResult p.erStored p.erQueue (append [mkDiag OblBranchStateMismatch] p.erDiags)
     Just Nothing =>
-      enqueueSuccs rest stored queue
+      enqueueSuccs sess rest stored queue
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -653,20 +675,21 @@ enqueueSuccs ((j, st) :: rest) stored queue =
 --   不产生帧/保存恢复诊断；它们的显式逃逸口信息由 `checkFuncs` 的 `orEscapes` 给出。
 export checkFunc : NativeFunc -> List ObligationDiag
 checkFunc f =
-  let
-    kind = nativeFuncKind f
-    checkFrame =
-      case kind of
-        FnFramed => True
-        FnLeaf => False
-        FnSyscall => False
-    blocks = blocksOf f.nfBody
-    labels = labelMapOf blocks
-    tableTargets = quadTargets labels blocks
-    blockCount = length blocks
-    early : List ObligationDiag
-    early = if checkFrame && hasEarlyRet f.nfBody then [mkDiag OblEarlyRet] else []
-  in append (runBlocks blocks labels tableTargets blockCount checkFrame) early
+  Session.withSession (\sess =>
+    let
+      kind = nativeFuncKind f
+      checkFrame =
+        case kind of
+          FnFramed => True
+          FnLeaf => False
+          FnSyscall => False
+      blocks = blocksOf f.nfBody
+      labels = labelMapOf sess blocks
+      tableTargets = quadTargets sess labels blocks
+      blockCount = length blocks
+      early : List ObligationDiag
+      early = if checkFrame && hasEarlyRet f.nfBody then [mkDiag OblEarlyRet] else []
+    in append (runBlocks sess blocks labels tableTargets blockCount checkFrame) early)
 
 escapeOf : NativeFunc -> Maybe ObligationEscape
 escapeOf f =
@@ -691,3 +714,4 @@ checkFuncs fs =
 -- | 程序级入口：对 `NativeProgram.npFuncs` 复用同一检查（`Verify.verifyProgram` 逐函数接入）。
 export checkProgram : NativeProgram -> ObligationReport
 checkProgram p = checkFuncs p.npFuncs
+

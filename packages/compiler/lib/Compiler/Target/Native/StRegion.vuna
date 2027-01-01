@@ -13,9 +13,12 @@
 -- 边界：只 import Base 与 `Compiler.Ir.*`；不定义运行时布局（`Runtime` / `Gc` 拥有）。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
+import qualified Compiler.Common.Text as Text
 import qualified Compiler.Common.IntSet as IntSet
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -87,17 +90,23 @@ runtimeBindersOf [] = []
 runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
-insertBinderIds : List IrBinder -> IntSet.IntSet -> IntSet.IntSet
-insertBinderIds [] set = set
-insertBinderIds (b :: rest) set = insertBinderIds rest (IntSet.insert b.irBinderId set)
+insertBinderIds : {s : Region} -> Session.Session s -> List IrBinder -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+insertBinderIds _ [] set = set
+insertBinderIds sess (b :: rest) set =
+  let
+    set2 = IntSet.pInsert b.irBinderId set
+  in insertBinderIds sess rest set2
 
 stripScopeCast : Ir -> Ir
 stripScopeCast (IrCast _ _ inner) = stripScopeCast inner
 stripScopeCast ir = ir
 
-defTblOf : List IrDef -> NameIndex.NameIndex IrDef
-defTblOf defs =
-  NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
+defTblOf : {s : Region} -> Session.Session s -> List IrDef ->{st s} NameIndex.PNameIndex s IrDef
+defTblOf sess defs =
+  NameIndex.pFromList sess (map defNamePair defs)
+
+defNamePair : IrDef -> (String, IrDef)
+defNamePair d = (irDefName d, d)
 
 -- ---------------------------------------------------------------
 -- 作用域包装函数展开
@@ -108,18 +117,18 @@ expandScopeWrappers defs = Scope.expandScopeWrappers defs
 -- ---------------------------------------------------------------
 -- 逃逸分析
 -- ---------------------------------------------------------------
-usesTainted : Int -> IntSet.IntSet -> Ir -> Bool
-usesTainted fuel tainted ir =
+usesTainted : {s : Region} -> Session.Session s -> Int -> IntSet.PIntSet s -> Ir ->{st s} Bool
+usesTainted sess fuel tainted ir =
   if fuel <= 0 then
     True
   else
     case ir of
-      IrVar b => IntSet.member b.irBinderId tainted
-      _ => anyUsesTainted (fuel - 1) tainted (irChildren ir)
+      IrVar b => IntSet.pMember b.irBinderId tainted
+      _ => anyUsesTainted sess (fuel - 1) tainted (irChildren ir)
 
-anyUsesTainted : Int -> IntSet.IntSet -> List Ir -> Bool
-anyUsesTainted _ _ [] = False
-anyUsesTainted fuel tainted (x :: rest) = usesTainted fuel tainted x || anyUsesTainted fuel tainted rest
+anyUsesTainted : {s : Region} -> Session.Session s -> Int -> IntSet.PIntSet s -> List Ir ->{st s} Bool
+anyUsesTainted _ _ _ [] = False
+anyUsesTainted sess fuel tainted (x :: rest) = usesTainted sess fuel tainted x || anyUsesTainted sess fuel tainted rest
 
 anyTrue : List Bool -> Bool
 anyTrue [] = False
@@ -133,12 +142,12 @@ allTrue : List Bool -> Bool
 allTrue [] = True
 allTrue (x :: rest) = if x then allTrue rest else False
 
-checkArgs : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List Ir -> (Bool, List Bool)
-checkArgs _ _ _ _ [] = (True, [])
-checkArgs fuel tbl visited tainted (x :: rest) =
+checkArgs : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> List Ir ->{st s} (Bool, List Bool)
+checkArgs _ _ _ _ _ [] = (True, [])
+checkArgs sess fuel tbl visited tainted (x :: rest) =
   let
-    px = checkExpr fuel tbl visited tainted x
-    pr = checkArgs (fuel - 1) tbl visited tainted rest
+    px = checkExpr sess fuel tbl visited tainted x
+    pr = checkArgs sess (fuel - 1) tbl visited tainted rest
   in (firstOf px && firstOf pr, secondOf px :: secondOf pr)
 
 rtArgAllowsTainted : IrRtSym -> Int -> Bool
@@ -167,17 +176,17 @@ nthRuntimeBinder i (b :: rest) =
   else
     nthRuntimeBinder (i - 1) rest
 
-paramSafe : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> Int -> Bool
-paramSafe fuel tbl visited name idx =
+paramSafe : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> String -> Int ->{st s} Bool
+paramSafe sess fuel tbl visited name idx =
   if fuel <= 0 then
     False
   else
     let
       key = name ++ "#" ++ strFromInt idx
-    in if NameSet.member key visited then
+    in if NameSet.pMember sess key visited then
       True
     else
-      case NameIndex.lookup name tbl of
+      case NameIndex.pLookup sess name tbl of
         Nothing => False
         Just d =>
           let
@@ -186,147 +195,150 @@ paramSafe fuel tbl visited name idx =
             Nothing => False
             Just p =>
               let
-                r = checkExpr (fuel - 1) tbl (NameSet.insert key visited) (IntSet.insert p.irBinderId IntSet.empty) body
+                visited2 = NameSet.pInsert sess key visited
+                emptyTainted = IntSet.pEmpty ()
+                tainted = IntSet.pInsert p.irBinderId emptyTainted
+                r = checkExpr sess (fuel - 1) tbl visited2 tainted body
               in firstOf r && not (secondOf r)
 
-paramTaintsOk : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> String -> Int -> List Bool -> Bool
-paramTaintsOk _ _ _ _ _ [] = True
-paramTaintsOk fuel tbl visited name i (t :: rest) =
-  (not t || paramSafe fuel tbl visited name i) && paramTaintsOk (fuel - 1) tbl visited name (i + 1) rest
+paramTaintsOk : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> String -> Int -> List Bool ->{st s} Bool
+paramTaintsOk _ _ _ _ _ _ [] = True
+paramTaintsOk sess fuel tbl visited name i (t :: rest) =
+  (not t || paramSafe sess fuel tbl visited name i) && paramTaintsOk sess (fuel - 1) tbl visited name (i + 1) rest
 
-checkGlobalCall : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> String -> List Ir -> (Bool, Bool)
-checkGlobalCall fuel tbl visited tainted name args =
+checkGlobalCall : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> String -> List Ir ->{st s} (Bool, Bool)
+checkGlobalCall sess fuel tbl visited tainted name args =
   let
-    pa = checkArgs (fuel - 1) tbl visited tainted args
+    pa = checkArgs sess (fuel - 1) tbl visited tainted args
     safeArgs = firstOf pa
     taints = secondOf pa
-  in case NameIndex.lookup name tbl of
+  in case NameIndex.pLookup sess name tbl of
       Nothing => (safeArgs && allNotTrue taints, False)
       Just d =>
         let
           rbs = runtimeBindersOf (irDefParams d)
         in if length args == length rbs then
-            (safeArgs && paramTaintsOk (fuel - 1) tbl visited name 0 taints, False)
+            (safeArgs && paramTaintsOk sess (fuel - 1) tbl visited name 0 taints, False)
           else
             (safeArgs && allNotTrue taints, False)
 
-checkRtCall : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> IrRtSym -> List Ir -> (Bool, Bool)
-checkRtCall fuel tbl visited tainted sym args =
+checkRtCall : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> IrRtSym -> List Ir ->{st s} (Bool, Bool)
+checkRtCall sess fuel tbl visited tainted sym args =
   let
-    pa = checkArgs (fuel - 1) tbl visited tainted args
+    pa = checkArgs sess (fuel - 1) tbl visited tainted args
   in (firstOf pa && taintsAllowedAt sym 0 (secondOf pa), False)
 
-checkAlt : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> IrAlt -> (Bool, Bool)
-checkAlt fuel tbl visited tainted alt =
-  checkExpr (fuel - 1) tbl visited tainted alt.irAltBody
+checkAlt : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> IrAlt ->{st s} (Bool, Bool)
+checkAlt sess fuel tbl visited tainted alt =
+  checkExpr sess (fuel - 1) tbl visited tainted alt.irAltBody
 
-checkAlts : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List IrAlt -> (Bool, Bool)
-checkAlts _ _ _ _ [] = (True, False)
-checkAlts fuel tbl visited tainted (a :: rest) =
+checkAlts : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> List IrAlt ->{st s} (Bool, Bool)
+checkAlts _ _ _ _ _ [] = (True, False)
+checkAlts sess fuel tbl visited tainted (a :: rest) =
   let
-    pa = checkAlt fuel tbl visited tainted a
-    pr = checkAlts (fuel - 1) tbl visited tainted rest
+    pa = checkAlt sess fuel tbl visited tainted a
+    pr = checkAlts sess (fuel - 1) tbl visited tainted rest
   in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
 
-checkAltM : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> Maybe IrAlt -> (Bool, Bool)
-checkAltM _ _ _ _ Nothing = (True, False)
-checkAltM fuel tbl visited tainted (Just a) = checkAlt fuel tbl visited tainted a
+checkAltM : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> Maybe IrAlt ->{st s} (Bool, Bool)
+checkAltM _ _ _ _ _ Nothing = (True, False)
+checkAltM sess fuel tbl visited tainted (Just a) = checkAlt sess fuel tbl visited tainted a
 
-checkFields : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List (String, Ir) -> (Bool, Bool)
-checkFields _ _ _ _ [] = (True, False)
-checkFields fuel tbl visited tainted (p :: rest) =
+checkFields : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> List (String, Ir) ->{st s} (Bool, Bool)
+checkFields _ _ _ _ _ [] = (True, False)
+checkFields sess fuel tbl visited tainted (p :: rest) =
   let
-    pe = checkExpr fuel tbl visited tainted (secondOf p)
-    pr = checkFields (fuel - 1) tbl visited tainted rest
+    pe = checkExpr sess fuel tbl visited tainted (secondOf p)
+    pr = checkFields sess (fuel - 1) tbl visited tainted rest
   in (firstOf pe && firstOf pr, secondOf pe || secondOf pr)
 
-checkNamedFields : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> List Ir -> (Bool, Bool)
-checkNamedFields _ _ _ _ [] = (True, False)
-checkNamedFields fuel tbl visited tainted (x :: rest) =
+checkNamedFields : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> List Ir ->{st s} (Bool, Bool)
+checkNamedFields _ _ _ _ _ [] = (True, False)
+checkNamedFields sess fuel tbl visited tainted (x :: rest) =
   let
-    px = checkExpr fuel tbl visited tainted x
-    pr = checkNamedFields (fuel - 1) tbl visited tainted rest
+    px = checkExpr sess fuel tbl visited tainted x
+    pr = checkNamedFields sess (fuel - 1) tbl visited tainted rest
   in (firstOf px && firstOf pr, secondOf px || secondOf pr)
 
 -- | 检查表达式对 `tainted` 句柄集合的使用；返回 (所有使用安全, 表达式结果是否就是被跟踪的别名)。
-checkExpr : Int -> NameIndex.NameIndex IrDef -> NameSet.NameSet -> IntSet.IntSet -> Ir -> (Bool, Bool)
-checkExpr fuel tbl visited tainted ir =
+checkExpr : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IntSet.PIntSet s -> Ir ->{st s} (Bool, Bool)
+checkExpr sess fuel tbl visited tainted ir =
   if fuel <= 0 then
     (False, False)
   else
     case ir of
-      IrVar b => (True, IntSet.member b.irBinderId tainted)
+      IrVar b => (True, IntSet.pMember b.irBinderId tainted)
       IrGlobal _ => (True, False)
       IrRt _ => (True, False)
       IrInt _ => (True, False)
       IrStr _ => (True, False)
       IrBool _ => (True, False)
       IrFloatLit _ => (True, False)
-      IrCast _ _ inner => checkExpr (fuel - 1) tbl visited tainted inner
+      IrCast _ _ inner => checkExpr sess (fuel - 1) tbl visited tainted inner
       IrLet bs scrut body =>
         let
-          ps = checkExpr (fuel - 1) tbl visited tainted scrut
+          ps = checkExpr sess (fuel - 1) tbl visited tainted scrut
           rbs = runtimeBindersOf bs
           tainted2 =
             if secondOf ps && not (isEmptyBinderList rbs) then
-              insertBinderIds rbs tainted
+              insertBinderIds sess rbs tainted
             else
               tainted
-          pb = checkExpr (fuel - 1) tbl visited tainted2 body
+          pb = checkExpr sess (fuel - 1) tbl visited tainted2 body
         in (firstOf ps && firstOf pb, secondOf pb)
       IrLam _ _ body =>
-        if usesTainted (fuel - 1) tainted body then
+        if usesTainted sess (fuel - 1) tainted body then
           (False, False)
         else
           (True, False)
       IrIf c t e =>
         let
-          pc = checkExpr (fuel - 1) tbl visited tainted c
-          pt = checkExpr (fuel - 1) tbl visited tainted t
-          pe = checkExpr (fuel - 1) tbl visited tainted e
+          pc = checkExpr sess (fuel - 1) tbl visited tainted c
+          pt = checkExpr sess (fuel - 1) tbl visited tainted t
+          pe = checkExpr sess (fuel - 1) tbl visited tainted e
         in (firstOf pc && not (secondOf pc) && firstOf pt && firstOf pe, secondOf pt || secondOf pe)
       IrCase@{ scrut, alts, .. } =>
         let
-          ps = checkExpr (fuel - 1) tbl visited tainted scrut
-          pa = checkAlts (fuel - 1) tbl visited tainted alts
+          ps = checkExpr sess (fuel - 1) tbl visited tainted scrut
+          pa = checkAlts sess (fuel - 1) tbl visited tainted alts
         in (firstOf ps && not (secondOf ps) && firstOf pa, secondOf pa)
       IrNatCase@{ scrut, zero, succ, catch, .. } =>
         let
-          ps = checkExpr (fuel - 1) tbl visited tainted scrut
-          pz = checkAltM (fuel - 1) tbl visited tainted zero
-          psu = checkAltM (fuel - 1) tbl visited tainted succ
-          pca = checkAltM (fuel - 1) tbl visited tainted catch
+          ps = checkExpr sess (fuel - 1) tbl visited tainted scrut
+          pz = checkAltM sess (fuel - 1) tbl visited tainted zero
+          psu = checkAltM sess (fuel - 1) tbl visited tainted succ
+          pca = checkAltM sess (fuel - 1) tbl visited tainted catch
         in (firstOf ps && not (secondOf ps) && firstOf pz && firstOf psu && firstOf pca, secondOf pz || secondOf psu || secondOf pca)
       IrCtor@{ args, .. } =>
-        let p = checkNamedFields (fuel - 1) tbl visited tainted args in (firstOf p && not (secondOf p), False)
-      IrAllocPlaced _ inner => checkExpr (fuel - 1) tbl visited tainted inner
+        let p = checkNamedFields sess (fuel - 1) tbl visited tainted args in (firstOf p && not (secondOf p), False)
+      IrAllocPlaced _ inner => checkExpr sess (fuel - 1) tbl visited tainted inner
       IrProj@{ base, .. } =>
         -- newtype 恒等投影（`cell` / `raw`）保持句柄别名身份，不视为逃逸。
-        let p = checkExpr (fuel - 1) tbl visited tainted base in (firstOf p, secondOf p)
+        let p = checkExpr sess (fuel - 1) tbl visited tainted base in (firstOf p, secondOf p)
       IrRecUpd@{ base, fields, .. } =>
         let
-          pb = checkExpr (fuel - 1) tbl visited tainted base
-          pf = checkFields (fuel - 1) tbl visited tainted fields
+          pb = checkExpr sess (fuel - 1) tbl visited tainted base
+          pf = checkFields sess (fuel - 1) tbl visited tainted fields
         in (firstOf pb && not (secondOf pb) && firstOf pf && not (secondOf pf), False)
       IrConcatMany parts =>
-        let p = checkNamedFields (fuel - 1) tbl visited tainted parts in (firstOf p && not (secondOf p), False)
-      IrRtApp (RtM RtIrStScope) [_sid, body] => checkExpr (fuel - 1) tbl visited tainted body
-      IrRtApp sym args => checkRtCall (fuel - 1) tbl visited tainted sym args
+        let p = checkNamedFields sess (fuel - 1) tbl visited tainted parts in (firstOf p && not (secondOf p), False)
+      IrRtApp (RtM RtIrStScope) [_sid, body] => checkExpr sess (fuel - 1) tbl visited tainted body
+      IrRtApp sym args => checkRtCall sess (fuel - 1) tbl visited tainted sym args
       IrApp ty f a =>
         let
           p = Analysis.flattenApp ir
           head = firstOf p
           args = secondOf p
         in if isEmptyIrList args then
-            checkExpr (fuel - 1) tbl visited tainted head
+            checkExpr sess (fuel - 1) tbl visited tainted head
           else
             case head of
-              IrGlobal name => checkGlobalCall (fuel - 1) tbl visited tainted name args
-              IrRt sym => checkRtCall (fuel - 1) tbl visited tainted sym args
+              IrGlobal name => checkGlobalCall sess (fuel - 1) tbl visited tainted name args
+              IrRt sym => checkRtCall sess (fuel - 1) tbl visited tainted sym args
               _ =>
                 let
-                  ph = checkExpr (fuel - 1) tbl visited tainted head
-                  pa = checkArgs (fuel - 1) tbl visited tainted args
+                  ph = checkExpr sess (fuel - 1) tbl visited tainted head
+                  pa = checkArgs sess (fuel - 1) tbl visited tainted args
                 in (firstOf ph && not (secondOf ph) && firstOf pa && allNotTrue (secondOf pa), False)
 
 isEmptyIrList : List Ir -> Bool
@@ -337,10 +349,13 @@ isEmptyBinderList : List IrBinder -> Bool
 isEmptyBinderList [] = True
 isEmptyBinderList _ = False
 
-checkBinderSafe : NameIndex.NameIndex IrDef -> Int -> Ir -> Bool
-checkBinderSafe tbl binderId body =
+checkBinderSafe : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> Int -> Ir ->{st s} Bool
+checkBinderSafe sess tbl binderId body =
   let
-    r = checkExpr (128 + 8 * irSize body) tbl NameSet.empty (IntSet.insert binderId IntSet.empty) body
+    emptyVisited = NameSet.pEmpty ()
+    emptyTainted = IntSet.pEmpty ()
+    tainted = IntSet.pInsert binderId emptyTainted
+    r = checkExpr sess (128 + 8 * irSize body) tbl emptyVisited tainted body
   in firstOf r && not (secondOf r)
 
 -- ---------------------------------------------------------------
@@ -365,13 +380,13 @@ rtAppPartsOf ir@(IrApp _ _ _) =
       _ => Nothing
 rtAppPartsOf _ = Nothing
 
-scalarArgsOk : Int -> Int -> List Ir -> Bool
-scalarArgsOk _ _ [] = True
-scalarArgsOk fuel id (x :: rest) =
-  scalarExprOk (fuel - 1) id x && scalarArgsOk (fuel - 1) id rest
+scalarArgsOk : {s : Region} -> Session.Session s -> Int -> Int -> List Ir ->{st s} Bool
+scalarArgsOk _ _ _ [] = True
+scalarArgsOk sess fuel id (x :: rest) =
+  scalarExprOk sess (fuel - 1) id x && scalarArgsOk sess (fuel - 1) id rest
 
-scalarRtAppOk : Int -> Int -> IrRtSym -> List Ir -> Bool
-scalarRtAppOk fuel id sym args =
+scalarRtAppOk : {s : Region} -> Session.Session s -> Int -> Int -> IrRtSym -> List Ir ->{st s} Bool
+scalarRtAppOk sess fuel id sym args =
   case sym of
     RtC RtPrimMrefReadSt =>
       case args of
@@ -379,36 +394,36 @@ scalarRtAppOk fuel id sym args =
         _ => False
     RtC RtPrimMrefWriteSt =>
       case args of
-        [cell, val] => isMrefBinderVar id cell && scalarExprOk (fuel - 1) id val
+        [cell, val] => isMrefBinderVar id cell && scalarExprOk sess (fuel - 1) id val
         _ => False
-    _ => scalarArgsOk fuel id args
+    _ => scalarArgsOk sess fuel id args
 
-scalarAltOk : Int -> Int -> IrAlt -> Bool
-scalarAltOk fuel id alt = scalarExprOk (fuel - 1) id alt.irAltBody
+scalarAltOk : {s : Region} -> Session.Session s -> Int -> Int -> IrAlt ->{st s} Bool
+scalarAltOk sess fuel id alt = scalarExprOk sess (fuel - 1) id alt.irAltBody
 
-scalarAltsOk : Int -> Int -> List IrAlt -> Bool
-scalarAltsOk _ _ [] = True
-scalarAltsOk fuel id (a :: rest) = scalarAltOk (fuel - 1) id a && scalarAltsOk (fuel - 1) id rest
+scalarAltsOk : {s : Region} -> Session.Session s -> Int -> Int -> List IrAlt ->{st s} Bool
+scalarAltsOk _ _ _ [] = True
+scalarAltsOk sess fuel id (a :: rest) = scalarAltOk sess (fuel - 1) id a && scalarAltsOk sess (fuel - 1) id rest
 
-scalarAltMOk : Int -> Int -> Maybe IrAlt -> Bool
-scalarAltMOk _ _ Nothing = True
-scalarAltMOk fuel id (Just a) = scalarAltOk fuel id a
+scalarAltMOk : {s : Region} -> Session.Session s -> Int -> Int -> Maybe IrAlt ->{st s} Bool
+scalarAltMOk _ _ _ Nothing = True
+scalarAltMOk sess fuel id (Just a) = scalarAltOk sess fuel id a
 
-scalarFieldsOk : Int -> Int -> List (String, Ir) -> Bool
-scalarFieldsOk _ _ [] = True
-scalarFieldsOk fuel id (p :: rest) =
-  scalarExprOk (fuel - 1) id (secondOf p) && scalarFieldsOk (fuel - 1) id rest
+scalarFieldsOk : {s : Region} -> Session.Session s -> Int -> Int -> List (String, Ir) ->{st s} Bool
+scalarFieldsOk _ _ _ [] = True
+scalarFieldsOk sess fuel id (p :: rest) =
+  scalarExprOk sess (fuel - 1) id (secondOf p) && scalarFieldsOk sess (fuel - 1) id rest
 
-scalarNamedOk : Int -> Int -> List Ir -> Bool
-scalarNamedOk _ _ [] = True
-scalarNamedOk fuel id (x :: rest) =
-  scalarExprOk (fuel - 1) id x && scalarNamedOk (fuel - 1) id rest
+scalarNamedOk : {s : Region} -> Session.Session s -> Int -> Int -> List Ir ->{st s} Bool
+scalarNamedOk _ _ _ [] = True
+scalarNamedOk sess fuel id (x :: rest) =
+  scalarExprOk sess (fuel - 1) id x && scalarNamedOk sess (fuel - 1) id rest
 
 -- | 不逃逸的句柄 binder 能否在同一函数内标量替换：所有出现都只能是
 --   `mrefReadSt` / `mrefWriteSt` 的单元实参（写值里可以继续有读/写），不能进闭包、
 --   别名 let、构造子或其它调用实参。
-scalarExprOk : Int -> Int -> Ir -> Bool
-scalarExprOk fuel id ir =
+scalarExprOk : {s : Region} -> Session.Session s -> Int -> Int -> Ir ->{st s} Bool
+scalarExprOk sess fuel id ir =
   if fuel <= 0 then
     False
   else
@@ -420,36 +435,43 @@ scalarExprOk fuel id ir =
       IrStr _ => True
       IrBool _ => True
       IrFloatLit _ => True
-      IrCast _ _ inner => scalarExprOk (fuel - 1) id inner
-      IrRtApp sym args => scalarRtAppOk (fuel - 1) id sym args
+      IrCast _ _ inner => scalarExprOk sess (fuel - 1) id inner
+      IrRtApp sym args => scalarRtAppOk sess (fuel - 1) id sym args
       IrApp _ _ _ =>
         case rtAppPartsOf ir of
-          Just (sym, args) => scalarRtAppOk (fuel - 1) id sym args
+          Just (sym, args) => scalarRtAppOk sess (fuel - 1) id sym args
           Nothing =>
             case ir of
-              IrApp _ f a => scalarExprOk (fuel - 1) id f && scalarExprOk (fuel - 1) id a
+              IrApp _ f a => scalarExprOk sess (fuel - 1) id f && scalarExprOk sess (fuel - 1) id a
               _ => False
-      IrLam _ _ body => not (usesTainted (fuel - 1) (IntSet.insert id IntSet.empty) body)
-      IrLet _ scrut body => scalarExprOk (fuel - 1) id scrut && scalarExprOk (fuel - 1) id body
-      IrIf c t e => scalarExprOk (fuel - 1) id c && scalarExprOk (fuel - 1) id t && scalarExprOk (fuel - 1) id e
+      IrLam _ _ body =>
+        let
+          emptyTainted = IntSet.pEmpty ()
+          tainted = IntSet.pInsert id emptyTainted
+        in not (usesTainted sess (fuel - 1) tainted body)
+      IrLet _ scrut body => scalarExprOk sess (fuel - 1) id scrut && scalarExprOk sess (fuel - 1) id body
+      IrIf c t e => scalarExprOk sess (fuel - 1) id c && scalarExprOk sess (fuel - 1) id t && scalarExprOk sess (fuel - 1) id e
       IrCase@{ scrut, alts, .. } =>
-        scalarExprOk (fuel - 1) id scrut && scalarAltsOk (fuel - 1) id alts
+        scalarExprOk sess (fuel - 1) id scrut && scalarAltsOk sess (fuel - 1) id alts
       IrNatCase@{ scrut, zero, succ, catch, .. } =>
-        scalarExprOk (fuel - 1) id scrut
-          && scalarAltMOk (fuel - 1) id zero
-          && scalarAltMOk (fuel - 1) id succ
-          && scalarAltMOk (fuel - 1) id catch
-      IrCtor@{ args, .. } => scalarNamedOk (fuel - 1) id args
-      IrAllocPlaced _ inner => scalarExprOk (fuel - 1) id inner
-      IrProj@{ base, .. } => scalarExprOk (fuel - 1) id base
+        scalarExprOk sess (fuel - 1) id scrut
+          && scalarAltMOk sess (fuel - 1) id zero
+          && scalarAltMOk sess (fuel - 1) id succ
+          && scalarAltMOk sess (fuel - 1) id catch
+      IrCtor@{ args, .. } => scalarNamedOk sess (fuel - 1) id args
+      IrAllocPlaced _ inner => scalarExprOk sess (fuel - 1) id inner
+      IrProj@{ base, .. } => scalarExprOk sess (fuel - 1) id base
       IrRecUpd@{ base, fields, .. } =>
-        scalarExprOk (fuel - 1) id base && scalarFieldsOk (fuel - 1) id fields
-      IrConcatMany parts => scalarNamedOk (fuel - 1) id parts
+        scalarExprOk sess (fuel - 1) id base && scalarFieldsOk sess (fuel - 1) id fields
+      IrConcatMany parts => scalarNamedOk sess (fuel - 1) id parts
 
 -- | 该 `STRef` binder 的 let body 是否满足标量替换条件。
 export mrefScalarizable : Int -> Ir -> Bool
 mrefScalarizable binderId body =
-  scalarExprOk (128 + 8 * irSize body) binderId body
+  Session.withSession (\sess =>
+    let
+      result = scalarExprOk sess (128 + 8 * irSize body) binderId body
+    in result)
 
 -- ---------------------------------------------------------------
 -- 分配点重写
@@ -478,17 +500,20 @@ allocSiteOf ir0 =
 
 irMentionsAnyName : List String -> Ir -> Bool
 irMentionsAnyName names ir =
-  foldl (\acc, n => acc || Analysis.irMentionsGlobal n ir) False names
+  foldl (mentionsStep ir) False names
 
-globalsOfDef : NameIndex.NameIndex IrDef -> String -> List String
-globalsOfDef tbl name =
-  case NameIndex.lookup name tbl of
+mentionsStep : Ir -> Bool -> String -> Bool
+mentionsStep ir acc n = acc || Analysis.irMentionsGlobal n ir
+
+globalsOfDef : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> String ->{st s} List String
+globalsOfDef sess tbl name =
+  case NameIndex.pLookup sess name tbl of
     Nothing => []
     Just d => Analysis.irGlobalsOf (irDefBodyParts d).defExpr
 
-canReachTarget : NameIndex.NameIndex IrDef -> Int -> NameSet.NameSet -> List String -> String -> Bool
-canReachTarget _ _ _ [] _ = False
-canReachTarget tbl fuel seen frontier target =
+canReachTarget : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> Int -> NameSet.PNameSet s -> List String -> String ->{st s} Bool
+canReachTarget _ _ _ _ [] _ = False
+canReachTarget sess tbl fuel seen frontier target =
   if fuel <= 0 then
     False
   else
@@ -497,19 +522,26 @@ canReachTarget tbl fuel seen frontier target =
       (cur :: rest) =>
         if cur == target then
           True
-        else if NameSet.member cur seen then
-          canReachTarget tbl (fuel - 1) seen rest target
+        else if NameSet.pMember sess cur seen then
+          canReachTarget sess tbl (fuel - 1) seen rest target
         else
-          canReachTarget tbl (fuel - 1) (NameSet.insert cur seen) (append (globalsOfDef tbl cur) rest) target
+          let
+            seen2 = NameSet.pInsert sess cur seen
+            next = append (globalsOfDef sess tbl cur) rest
+          in canReachTarget sess tbl (fuel - 1) seen2 next target
 
 -- | 与当前定义处于同一递归 SCC 的名字（只用于判断分配作用域是否跨递归重入）：
 --   能（传递地）回到 `name` 的递归名字。
-sccNamesOf : NameIndex.NameIndex IrDef -> String -> NameSet.NameSet -> List String
-sccNamesOf tbl name recNames =
+sccNamesOf : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> String -> NameSet.PNameSet s ->{st s} List String
+sccNamesOf sess tbl name recNames =
   let
-    fuel = natToInt (NameIndex.size tbl) * 2 + 8
-  in NameSet.foldr
-       (\g, acc => if g == name || canReachTarget tbl fuel NameSet.empty [g] name then g :: acc else acc)
+    fuel = NameIndex.pSize tbl * 2 + 8
+    emptySeen = NameSet.pEmpty ()
+  in NameSet.pFoldr sess
+       (\gText, acc =>
+         let
+           g = Session.textToString sess gText
+         in if g == name || canReachTarget sess tbl fuel emptySeen [g] name then g :: acc else acc)
        []
        recNames
 
@@ -538,11 +570,11 @@ anyHasAllocPrim fuel (x :: rest) = hasAllocPrimFuel fuel x || anyHasAllocPrim fu
 hasAllocPrim : Ir -> Bool
 hasAllocPrim ir = hasAllocPrimFuel (64 + 8 * irSize ir) ir
 
-rewriteIr : Int -> NameIndex.NameIndex IrDef -> List String -> Ir -> Ir
-rewriteIr fuel tbl blocked ir = rewriteIrIn fuel tbl blocked False ir
+rewriteIr : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Ir ->{st s} Ir
+rewriteIr sess fuel tbl blocked ir = rewriteIrIn sess fuel tbl blocked False ir
 
-rewriteIrIn : Int -> NameIndex.NameIndex IrDef -> List String -> Bool -> Ir -> Ir
-rewriteIrIn fuel tbl blocked inScope ir =
+rewriteIrIn : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> Ir ->{st s} Ir
+rewriteIrIn sess fuel tbl blocked inScope ir =
   if fuel <= 0 then
     ir
   else
@@ -555,30 +587,51 @@ rewriteIrIn fuel tbl blocked inScope ir =
       IrBool _ => ir
       IrFloatLit _ => ir
       IrCtor@{ family, ctor, tys, args } =>
-        IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (rewriteIrIn (fuel - 1) tbl blocked inScope) args }
+        let
+          args2 = rewriteIrs sess (fuel - 1) tbl blocked inScope args
+        in IrCtor@{ family = family, ctor = ctor, tys = tys, args = args2 }
       IrAllocPlaced place inner =>
-        IrAllocPlaced place (rewriteIrIn (fuel - 1) tbl blocked inScope inner)
+        IrAllocPlaced place (rewriteIrIn sess (fuel - 1) tbl blocked inScope inner)
       IrProj@{ base, family, field, resTy } =>
-        IrProj@{ base = rewriteIrIn (fuel - 1) tbl blocked inScope base, family = family, field = field, resTy = resTy }
+        IrProj@{ base = rewriteIrIn sess (fuel - 1) tbl blocked inScope base, family = family, field = field, resTy = resTy }
       IrRecUpd@{ base, family, fields, resTy } =>
-        IrRecUpd@{ base = rewriteIrIn (fuel - 1) tbl blocked inScope base, family = family, fields = map (\p => (firstOf p, rewriteIrIn (fuel - 1) tbl blocked inScope (secondOf p))) fields, resTy = resTy }
+        let
+          pb = rewriteIrIn sess (fuel - 1) tbl blocked inScope base
+          pf = rewriteFields sess (fuel - 1) tbl blocked inScope fields
+        in IrRecUpd@{ base = pb, family = family, fields = pf, resTy = resTy }
       IrRtApp (RtM RtIrStScope) [sid, body] =>
-        IrRtApp (RtM RtIrStScope) [sid, rewriteIrIn (fuel - 1) tbl blocked True body]
-      IrRtApp sym args => IrRtApp sym (map (rewriteIrIn (fuel - 1) tbl blocked inScope) args)
-      IrCast from to inner => IrCast from to (rewriteIrIn (fuel - 1) tbl blocked inScope inner)
-      IrLam bs spec body => IrLam bs spec (rewriteIrIn (fuel - 1) tbl blocked inScope body)
-      IrApp ty f a => IrApp ty (rewriteIrIn (fuel - 1) tbl blocked inScope f) (rewriteIrIn (fuel - 1) tbl blocked inScope a)
-      IrIf c t e => IrIf (rewriteIrIn (fuel - 1) tbl blocked inScope c) (rewriteIrIn (fuel - 1) tbl blocked inScope t) (rewriteIrIn (fuel - 1) tbl blocked inScope e)
-      IrConcatMany parts => IrConcatMany (map (rewriteIrIn (fuel - 1) tbl blocked inScope) parts)
+        let
+          body2 = rewriteIrIn sess (fuel - 1) tbl blocked True body
+        in IrRtApp (RtM RtIrStScope) [sid, body2]
+      IrRtApp sym args =>
+        let
+          args2 = rewriteIrs sess (fuel - 1) tbl blocked inScope args
+        in IrRtApp sym args2
+      IrCast from to inner => IrCast from to (rewriteIrIn sess (fuel - 1) tbl blocked inScope inner)
+      IrLam bs spec body => IrLam bs spec (rewriteIrIn sess (fuel - 1) tbl blocked inScope body)
+      IrApp ty f a => IrApp ty (rewriteIrIn sess (fuel - 1) tbl blocked inScope f) (rewriteIrIn sess (fuel - 1) tbl blocked inScope a)
+      IrIf c t e => IrIf (rewriteIrIn sess (fuel - 1) tbl blocked inScope c) (rewriteIrIn sess (fuel - 1) tbl blocked inScope t) (rewriteIrIn sess (fuel - 1) tbl blocked inScope e)
+      IrConcatMany parts =>
+        let
+          parts2 = rewriteIrs sess (fuel - 1) tbl blocked inScope parts
+        in IrConcatMany parts2
       IrCase@{ scrutTy, resTy, scrut, alts } =>
-        IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut, alts = map (rewriteAlt fuel tbl blocked inScope) alts }
+        let
+          scrut2 = rewriteIrIn sess (fuel - 1) tbl blocked inScope scrut
+          alts2 = rewriteAlts sess fuel tbl blocked inScope alts
+        in IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = scrut2, alts = alts2 }
       IrNatCase@{ scrut, fresh, zero, succ, catch } =>
-        IrNatCase@{ scrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut, fresh = fresh, zero = rewriteAltM fuel tbl blocked inScope zero, succ = rewriteAltM fuel tbl blocked inScope succ, catch = rewriteAltM fuel tbl blocked inScope catch }
+        let
+          scrut2 = rewriteIrIn sess (fuel - 1) tbl blocked inScope scrut
+          zero2 = rewriteAltM sess fuel tbl blocked inScope zero
+          succ2 = rewriteAltM sess fuel tbl blocked inScope succ
+          catch2 = rewriteAltM sess fuel tbl blocked inScope catch
+        in IrNatCase@{ scrut = scrut2, fresh = fresh, zero = zero2, succ = succ2, catch = catch2 }
       IrLet bs scrut body =>
         let
           rbs = runtimeBindersOf bs
-          rBody = rewriteIrIn (fuel - 1) tbl blocked inScope body
-          rScrut = rewriteIrIn (fuel - 1) tbl blocked inScope scrut
+          rBody = rewriteIrIn sess (fuel - 1) tbl blocked inScope body
+          rScrut = rewriteIrIn sess (fuel - 1) tbl blocked inScope scrut
         in case rbs of
             [b] =>
               if not inScope then
@@ -586,37 +639,78 @@ rewriteIrIn fuel tbl blocked inScope ir =
               else
                 case allocSiteOf scrut of
                   Just (StMrefSite init) =>
-                    if checkBinderSafe tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
-                      IrLet bs (IrRtApp (RtM RtIrStMrefNew) [rewriteIrIn (fuel - 1) tbl blocked inScope init]) rBody
+                    if checkBinderSafe sess tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
+                      let
+                        rInit = rewriteIrIn sess (fuel - 1) tbl blocked inScope init
+                      in IrLet bs (IrRtApp (RtM RtIrStMrefNew) [rInit]) rBody
                     else
                       IrLet bs rScrut rBody
                   Just (StDynSite cap) =>
-                    if checkBinderSafe tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
+                    if checkBinderSafe sess tbl b.irBinderId body && not (irMentionsAnyName blocked body) then
                       IrLet bs (IrRtApp (RtM RtIrStDynNew) [IrInt cap]) rBody
                     else
                       IrLet bs rScrut rBody
                   Nothing => IrLet bs rScrut rBody
             _ => IrLet bs rScrut rBody
 
-rewriteAlt : Int -> NameIndex.NameIndex IrDef -> List String -> Bool -> IrAlt -> IrAlt
-rewriteAlt fuel tbl blocked inScope alt = IrAlt alt.irAltCtor alt.irAltBinders (rewriteIrIn (fuel - 1) tbl blocked inScope alt.irAltBody)
+rewriteIrs : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> List Ir ->{st s} List Ir
+rewriteIrs _ _ _ _ _ [] = []
+rewriteIrs sess fuel tbl blocked inScope (x :: rest) =
+  let
+    x2 = rewriteIrIn sess fuel tbl blocked inScope x
+    rest2 = rewriteIrs sess fuel tbl blocked inScope rest
+  in x2 :: rest2
 
-rewriteAltM : Int -> NameIndex.NameIndex IrDef -> List String -> Bool -> Maybe IrAlt -> Maybe IrAlt
-rewriteAltM _ _ _ _ Nothing = Nothing
-rewriteAltM fuel tbl blocked inScope (Just alt) = Just (rewriteAlt fuel tbl blocked inScope alt)
+rewriteFields : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> List (String, Ir) ->{st s} List (String, Ir)
+rewriteFields _ _ _ _ _ [] = []
+rewriteFields sess fuel tbl blocked inScope (p :: rest) =
+  let
+    v = rewriteIrIn sess fuel tbl blocked inScope (secondOf p)
+    rest2 = rewriteFields sess fuel tbl blocked inScope rest
+  in (firstOf p, v) :: rest2
+
+rewriteAlts : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> List IrAlt ->{st s} List IrAlt
+rewriteAlts _ _ _ _ _ [] = []
+rewriteAlts sess fuel tbl blocked inScope (a :: rest) =
+  let
+    a2 = rewriteAlt sess fuel tbl blocked inScope a
+    rest2 = rewriteAlts sess fuel tbl blocked inScope rest
+  in a2 :: rest2
+
+rewriteAlt : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> IrAlt ->{st s} IrAlt
+rewriteAlt sess fuel tbl blocked inScope alt =
+  let
+    body2 = rewriteIrIn sess (fuel - 1) tbl blocked inScope alt.irAltBody
+  in IrAlt alt.irAltCtor alt.irAltBinders body2
+
+rewriteAltM : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s IrDef -> List String -> Bool -> Maybe IrAlt ->{st s} Maybe IrAlt
+rewriteAltM _ _ _ _ _ Nothing = Nothing
+rewriteAltM sess fuel tbl blocked inScope (Just alt) = Just (rewriteAlt sess fuel tbl blocked inScope alt)
 
 export planStAllocations : List String -> List IrDef -> List IrDef
 planStAllocations recNames defs =
-  let
-    tbl = defTblOf defs
-    recNameSet = NameSet.fromFoldable recNames
-  in map (planDef tbl recNameSet) defs
+  Session.withSession (\sess => planStAllocationsSess recNames defs sess)
 
-planDef : NameIndex.NameIndex IrDef -> NameSet.NameSet -> IrDef -> IrDef
-planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+planDefs : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> List IrDef ->{st s} List IrDef
+planDefs _ _ _ [] = []
+planDefs sess tbl recNames (d :: rest) =
   let
-    recursive = NameSet.member name recNames || Analysis.irMentionsGlobal name body.defExpr
+    d2 = planDef sess tbl recNames d
+    rest2 = planDefs sess tbl recNames rest
+  in d2 :: rest2
+
+planDef : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> NameSet.PNameSet s -> IrDef ->{st s} IrDef
+planDef sess tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  let
+    recursive = NameSet.pMember sess name recNames || Analysis.irMentionsGlobal name body.defExpr
     blocked : List String
-    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf tbl name recNames else []
-    expr = rewriteIr (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
+    blocked = if recursive && hasAllocPrim body.defExpr then name :: sccNamesOf sess tbl name recNames else []
+    expr = rewriteIr sess (64 + 8 * irSize body.defExpr) tbl blocked body.defExpr
   in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
+
+planStAllocationsSess : {s : Region} -> List String -> List IrDef -> Session.Session s ->{st s} List IrDef
+planStAllocationsSess recNames defs sess =
+  let
+    tbl = defTblOf sess defs
+    recNameSet = NameSet.pFromList sess recNames
+  in planDefs sess tbl recNameSet defs

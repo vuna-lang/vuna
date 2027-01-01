@@ -11,8 +11,10 @@
 -- 边界：只 import Base、`Compiler.Ir` 与 `Native.*`；不改 ABI / 运行时。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.Session as Session
 import Compiler.Ir.Model
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Range
@@ -235,39 +237,46 @@ factRounds = 6
 -- 保证同一模块在不同 app 入口下的产物稳定。返回与输入定义同序。
 export paramFactsOfByUnit : List IrDef -> List (List (Int, Int, Int))
 paramFactsOfByUnit defs =
-  let
-    groups =
-      List.foldl
-        (\tbl, d =>
-          let
-            unit = if irDefUnit d == entryRootUnitName || irDefUnit d == "" then entryRootUnitName else irDefUnit d
-            cur : List IrDef
-            cur = case NameIndex.lookup unit tbl of
-                    Just xs => xs
-                    Nothing => []
-          in NameIndex.insert unit (d :: cur) tbl)
-        NameIndex.empty
-        defs
-    factTbl =
-      NameIndex.foldl
-        (\acc, _unit, revDefs =>
-          let
-            ds = reverse revDefs
-            facts = paramFactsOf ds
-          in foldl insertFactPair acc (zipFacts (map irDefName ds) facts))
-        NameIndex.empty
-        groups
-  in map
-       (\d =>
-         case NameIndex.lookup (irDefName d) factTbl of
-           Just fs => fs
-           Nothing => ([] : List (Int, Int, Int)))
-       defs
+  Session.withSession (\sess =>
+    let
+      groups = groupDefsByUnit sess defs (NameIndex.pEmpty ())
+      factTbl =
+        NameIndex.pFoldl sess
+          (\acc, _name, revDefs =>
+            let
+              ds = reverse revDefs
+              facts = paramFactsOf ds
+            in foldlInsertFactsSess sess acc (zipFacts (map irDefName ds) facts))
+          (NameIndex.pEmpty ())
+          groups
+    in collectFactsForDefs sess factTbl defs)
 
-insertFactPair : NameIndex.NameIndex (List (Int, Int, Int)) -> (String, List (Int, Int, Int)) -> NameIndex.NameIndex (List (Int, Int, Int))
-insertFactPair acc p =
-  case p of
-    (n, fs) => NameIndex.insert n fs acc
+groupDefsByUnit : {s : Region} -> Session.Session s -> List IrDef -> NameIndex.PNameIndex s (List IrDef) ->{st s} NameIndex.PNameIndex s (List IrDef)
+groupDefsByUnit sess [] tbl = tbl
+groupDefsByUnit sess (d :: rest) tbl =
+  let
+    unit = if irDefUnit d == entryRootUnitName || irDefUnit d == "" then entryRootUnitName else irDefUnit d
+    cur = case NameIndex.pLookup sess unit tbl of
+            Just xs => xs
+            Nothing => []
+    tbl2 = NameIndex.pInsert sess unit (d :: cur) tbl
+  in groupDefsByUnit sess rest tbl2
+
+foldlInsertFactsSess : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s (List (Int, Int, Int)) -> List (String, List (Int, Int, Int)) ->{st s} NameIndex.PNameIndex s (List (Int, Int, Int))
+foldlInsertFactsSess sess acc [] = acc
+foldlInsertFactsSess sess acc (p :: rest) =
+  let
+    acc1 = NameIndex.pInsert sess (firstOf p) (secondOf p) acc
+  in foldlInsertFactsSess sess acc1 rest
+
+collectFactsForDefs : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s (List (Int, Int, Int)) -> List IrDef ->{st s} List (List (Int, Int, Int))
+collectFactsForDefs sess _ [] = []
+collectFactsForDefs sess factTbl (d :: rest) =
+  let
+    fs = case NameIndex.pLookup sess (irDefName d) factTbl of
+           Just xs => xs
+           Nothing => ([] : List (Int, Int, Int))
+  in fs :: collectFactsForDefs sess factTbl rest
 
 zipFacts : List String -> List (List (Int, Int, Int)) -> List (String, List (Int, Int, Int))
 zipFacts [] _ = []

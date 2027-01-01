@@ -27,9 +27,11 @@
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.IntSet as IntSet
+import qualified Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
@@ -62,7 +64,7 @@ rmOperandSlotOff (RmReg _) = Nothing
 rmOperandSlotOff (RmMem m) = operandSlotOff m
 
 -- | 指令读到的帧槽偏移（升序）。
-instrSlotReads : Instr -> IntSet.IntSet
+instrSlotReads : {s : Region} -> Instr ->{st s} IntSet.PIntSet s
 instrSlotReads ((IOp (IMov _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IMov32 _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
@@ -81,30 +83,37 @@ instrSlotReads ((IOp (IXmmCmpMaskMem _ _ src))) = oneSorted (operandSlotOff src)
 instrSlotReads ((IOp (IBtsMem op _))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IJmpMem op))) = oneSorted (operandSlotOff op)
 instrSlotReads ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
-instrSlotReads _ = IntSet.empty
+instrSlotReads _ = IntSet.pEmpty ()
 
 -- | 指令写到的帧槽偏移（升序）。
-instrSlotWrites : Instr -> IntSet.IntSet
+instrSlotWrites : {s : Region} -> Instr ->{st s} IntSet.PIntSet s
 instrSlotWrites ((IOp (IMovMem dst _))) = oneSorted (operandSlotOff dst)
 instrSlotWrites ((IOp (IMov32Mem dst _))) = oneSorted (operandSlotOff dst)
 instrSlotWrites ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites ((IOp (IBtsMem op _))) = oneSorted (operandSlotOff op)
-instrSlotWrites _ = IntSet.empty
+instrSlotWrites _ = IntSet.pEmpty ()
 
-oneSorted : Maybe Int -> IntSet.IntSet
-oneSorted Nothing = IntSet.empty
-oneSorted (Just x) = IntSet.insert x IntSet.empty
+oneSorted : {s : Region} -> Maybe Int ->{st s} IntSet.PIntSet s
+oneSorted Nothing = IntSet.pEmpty ()
+oneSorted (Just x) =
+  let
+    base = IntSet.pEmpty ()
+  in IntSet.pInsert x base
 
-twoSorted : Maybe Int -> Maybe Int -> IntSet.IntSet
+twoSorted : {s : Region} -> Maybe Int -> Maybe Int ->{st s} IntSet.PIntSet s
 twoSorted Nothing mb = oneSorted mb
 twoSorted ma Nothing = oneSorted ma
-twoSorted (Just a) (Just b) = IntSet.insert b (IntSet.insert a IntSet.empty)
+twoSorted (Just a) (Just b) =
+  let
+    base = IntSet.pEmpty ()
+    withA = IntSet.pInsert a base
+  in IntSet.pInsert b withA
 
-sortedSlots : IntSet.IntSet -> List Int
+sortedSlots : {s : Region} -> IntSet.PIntSet s ->{st s} List Int
 sortedSlots slots =
-  List.sortBy (\a, b => a <= b) (IntSet.foldl (\acc, x => x :: acc) [] slots)
+  List.sortBy (\a, b => a <= b) (IntSet.pFoldl (\acc, x => x :: acc) [] slots)
 
 -- ---------------------------------------------------------------
 -- 槽集合（**升序** Int 列表；并 / 差都是线性归并）
@@ -189,9 +198,33 @@ zipIdxFrom : Int -> List a -> List (Int, a)
 zipIdxFrom _ [] = []
 zipIdxFrom i (x :: rest) = (i, x) :: zipIdxFrom (i + 1) rest
 
+-- | 从条目表构造名字索引（同名首个胜出，与旧 `fromFoldable` 语义一致）。
+pNameIndexFromListIfAbsent : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromListIfAbsent sess entries =
+  pNameIndexFromListIfAbsentGo sess entries (NameIndex.pEmpty ())
+
+pNameIndexFromListIfAbsentGo : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) -> NameIndex.PNameIndex s a ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromListIfAbsentGo sess [] acc = acc
+pNameIndexFromListIfAbsentGo sess (entry :: rest) acc =
+  let
+    acc2 = NameIndex.pInsertIfAbsent sess (firstOf entry) (secondOf entry) acc
+  in pNameIndexFromListIfAbsentGo sess rest acc2
+
+-- | 从条目表构造整数索引（同键首个胜出，与旧 `fromFoldable` 语义一致）。
+pIntIndexFromListIfAbsent : {s : Region} -> {a : Type} -> List (Int, a) ->{st s} IntIndex.PIntIndex s a
+pIntIndexFromListIfAbsent entries =
+  pIntIndexFromListIfAbsentGo entries (IntIndex.pEmpty ())
+
+pIntIndexFromListIfAbsentGo : {s : Region} -> {a : Type} -> List (Int, a) -> IntIndex.PIntIndex s a ->{st s} IntIndex.PIntIndex s a
+pIntIndexFromListIfAbsentGo [] acc = acc
+pIntIndexFromListIfAbsentGo (entry :: rest) acc =
+  let
+    acc2 = IntIndex.pInsertIfAbsent (firstOf entry) (secondOf entry) acc
+  in pIntIndexFromListIfAbsentGo rest acc2
+
 -- | 标签 -> 块序号（只认块首是标签的块）。
-labelMapOf : List Block -> NameIndex.NameIndex Int
-labelMapOf blocks = NameIndex.fromFoldable (concatMap labelIndexOf (zipIdxFrom 0 blocks))
+labelMapOf : {s : Region} -> Session.Session s -> List Block ->{st s} NameIndex.PNameIndex s Int
+labelMapOf sess blocks = pNameIndexFromListIfAbsent sess (concatMap labelIndexOf (zipIdxFrom 0 blocks))
 
 labelIndexOf : (Int, Block) -> List (String, Int)
 labelIndexOf p =
@@ -204,84 +237,193 @@ labelIndexOf p =
 -- | 全函数跳转表的目标（`IQuadLabel` 标签 → 块序号，升序去重）。
 -- `IJmpMem` 的后继取这组目标做过近似：只可能少清，不会清掉活值。
 -- 不要把它标成「无后继」——那会丢掉 arm1 的活值。
-tableTargetsOf : List Block -> NameIndex.NameIndex Int -> List Int
-tableTargetsOf blocks labels =
-  foldl (\acc, b => mergeUnion acc (blockTableTargets labels b)) [] blocks
+tableTargetsOf : {s : Region} -> Session.Session s -> List Block -> NameIndex.PNameIndex s Int ->{st s} List Int
+tableTargetsOf sess blocks labels =
+  tableTargetsOfGo sess blocks labels []
 
-blockTableTargets : NameIndex.NameIndex Int -> Block -> List Int
-blockTableTargets labels b =
-  foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] (blkInstrs b)
+tableTargetsOfGo : {s : Region} -> Session.Session s -> List Block -> NameIndex.PNameIndex s Int -> List Int ->{st s} List Int
+tableTargetsOfGo _ [] _ acc = acc
+tableTargetsOfGo sess (b :: rest) labels acc =
+  let
+    here = blockTableTargets sess labels b
+    acc2 = mergeUnion acc here
+  in tableTargetsOfGo sess rest labels acc2
 
-instrTableTarget : NameIndex.NameIndex Int -> Instr -> List Int
-instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (NameIndex.lookup (labelString l) labels)
-instrTableTarget _ _ = []
+blockTableTargets : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> Block ->{st s} List Int
+blockTableTargets sess labels b =
+  blockTableTargetsGo sess labels (blkInstrs b) []
+
+blockTableTargetsGo : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Instr -> List Int ->{st s} List Int
+blockTableTargetsGo _ _ [] acc = acc
+blockTableTargetsGo sess labels (i :: rest) acc =
+  let
+    here = instrTableTarget sess labels i
+    acc2 = mergeUnion acc here
+  in blockTableTargetsGo sess labels rest acc2
+
+instrTableTarget : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> Instr ->{st s} List Int
+instrTableTarget sess labels ((IOp (IQuadLabel l))) = maybeToList (NameIndex.pLookup sess (labelString l) labels)
+instrTableTarget _ _ _ = []
 
 -- | 块的后继序号。
-succIndices : NameIndex.NameIndex Int -> List Int -> Int -> Block -> List Int
-succIndices labels tableSuccs i b =
+succIndices : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> Int -> Block ->{st s} List Int
+succIndices sess labels tableSuccs i b =
   case blockLast b of
-    Just ((IOp (IJmp l))) => maybeToList (NameIndex.lookup (labelString l) labels)
+    Just ((IOp (IJmp l))) => maybeToList (NameIndex.pLookup sess (labelString l) labels)
     Just ((IOp (IJmpFn _))) => []
     Just ((IOp (IJmpReg _))) => []
     Just ((IOp (IJmpMem _))) => tableSuccs
     Just (IOp IRet) => []
-    Just ((IOp (IJcc _ l))) => append (maybeToList (NameIndex.lookup (labelString l) labels)) [i + 1]
+    Just ((IOp (IJcc _ l))) => append (maybeToList (NameIndex.pLookup sess (labelString l) labels)) [i + 1]
     Just ((IOp (IJccFn _ _))) => [i + 1]
     _ => [i + 1]
 
 -- | 有没有回边（尾递归循环 / 普通循环）：同一帧会被再次使用。
-hasBackwardEdge : List Block -> NameIndex.NameIndex Int -> Bool
-hasBackwardEdge blocks labels =
+hasBackwardEdge : {s : Region} -> Session.Session s -> List Block -> NameIndex.PNameIndex s Int ->{st s} Bool
+hasBackwardEdge sess blocks labels =
   let
-    tableSuccs = tableTargetsOf blocks labels
-  in foldl (
-      \acc, p =>
-        let
-          i = firstOf p
-          b = secondOf p
-        in if acc then True else foldl (\hit, j => if hit || j <= i then True else hit) False (succIndices labels tableSuccs i b)
-    ) False (zipIdxFrom 0 blocks)
+    tableSuccs = tableTargetsOf sess blocks labels
+  in hasBackwardEdgeGo sess labels tableSuccs (zipIdxFrom 0 blocks)
+
+hasBackwardEdgeGo : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> List (Int, Block) ->{st s} Bool
+hasBackwardEdgeGo _ _ _ [] = False
+hasBackwardEdgeGo sess labels tableSuccs (p :: rest) =
+  let
+    i = firstOf p
+    b = secondOf p
+    succs = succIndices sess labels tableSuccs i b
+  in if succHasBackEdge i succs then True else hasBackwardEdgeGo sess labels tableSuccs rest
+
+succHasBackEdge : Int -> List Int -> Bool
+succHasBackEdge _ [] = False
+succHasBackEdge i (j :: rest) = if j <= i then True else succHasBackEdge i rest
 
 -- ---------------------------------------------------------------
 -- 活跃性
 -- ---------------------------------------------------------------
-blockUses : Block -> IntSet.IntSet
-blockUses b = foldl (\acc, i => IntSet.union acc (instrSlotReads i)) IntSet.empty (blkInstrs b)
+slotReadsOfInstrs : {s : Region} -> List Instr ->{st s} IntSet.PIntSet s
+slotReadsOfInstrs instrs = slotReadsOfInstrsGo instrs (IntSet.pEmpty ())
 
-blockDefs : Block -> IntSet.IntSet
-blockDefs b = foldl (\acc, i => IntSet.union acc (instrSlotWrites i)) IntSet.empty (blkInstrs b)
+slotReadsOfInstrsGo : {s : Region} -> List Instr -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+slotReadsOfInstrsGo [] acc = acc
+slotReadsOfInstrsGo (i :: rest) acc =
+  let
+    reads = instrSlotReads i
+    acc2 = IntSet.pUnion acc reads
+  in slotReadsOfInstrsGo rest acc2
 
-succLive : NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex IntSet.IntSet -> Int -> Block -> IntSet.IntSet
-succLive labels tableSuccs live i b =
-  foldl (
-      \acc, j =>
-        case IntIndex.lookup j live of
-          Just s => IntSet.union acc s
-          Nothing => acc
-    ) IntSet.empty (succIndices labels tableSuccs i b)
+slotWritesOfInstrs : {s : Region} -> List Instr ->{st s} IntSet.PIntSet s
+slotWritesOfInstrs instrs = slotWritesOfInstrsGo instrs (IntSet.pEmpty ())
+
+slotWritesOfInstrsGo : {s : Region} -> List Instr -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+slotWritesOfInstrsGo [] acc = acc
+slotWritesOfInstrsGo (i :: rest) acc =
+  let
+    writes = instrSlotWrites i
+    acc2 = IntSet.pUnion acc writes
+  in slotWritesOfInstrsGo rest acc2
+
+blockUses : {s : Region} -> Block ->{st s} IntSet.PIntSet s
+blockUses b = slotReadsOfInstrs (blkInstrs b)
+
+blockDefs : {s : Region} -> Block ->{st s} IntSet.PIntSet s
+blockDefs b = slotWritesOfInstrs (blkInstrs b)
+
+blockUsesList : {s : Region} -> List Block ->{st s} List (IntSet.PIntSet s)
+blockUsesList [] = []
+blockUsesList (b :: rest) =
+  let
+    u = blockUses b
+    us = blockUsesList rest
+  in u :: us
+
+blockDefsList : {s : Region} -> List Block ->{st s} List (IntSet.PIntSet s)
+blockDefsList [] = []
+blockDefsList (b :: rest) =
+  let
+    d = blockDefs b
+    ds = blockDefsList rest
+  in d :: ds
+
+blockUsesBeforeDefList : {s : Region} -> List Block ->{st s} List (IntSet.PIntSet s)
+blockUsesBeforeDefList [] = []
+blockUsesBeforeDefList (b :: rest) =
+  let
+    u = blockUsesBeforeDef b
+    us = blockUsesBeforeDefList rest
+  in u :: us
+
+emptyInitIndex : {s : Region} -> List Block ->{st s} IntIndex.PIntIndex s (IntSet.PIntSet s)
+emptyInitIndex blocks = emptyInitIndexGo 0 blocks (IntIndex.pEmpty ())
+
+emptyInitIndexGo : {s : Region} -> Int -> List Block -> IntIndex.PIntIndex s (IntSet.PIntSet s) ->{st s} IntIndex.PIntIndex s (IntSet.PIntSet s)
+emptyInitIndexGo _ [] acc = acc
+emptyInitIndexGo i (_ :: rest) acc =
+  let
+    emptySet = IntSet.pEmpty ()
+    acc2 = IntIndex.pInsert i emptySet acc
+  in emptyInitIndexGo (i + 1) rest acc2
+
+succLive : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> Int -> Block ->{st s} IntSet.PIntSet s
+succLive sess labels tableSuccs live i b =
+  let
+    succs = succIndices sess labels tableSuccs i b
+  in succLiveGo succs live (IntSet.pEmpty ())
+
+succLiveGo : {s : Region} -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+succLiveGo [] _ acc = acc
+succLiveGo (j :: rest) live acc =
+  let
+    looked = IntIndex.pLookup j live
+  in case looked of
+       Just set =>
+         let
+           acc2 = IntSet.pUnion acc set
+         in succLiveGo rest live acc2
+       Nothing => succLiveGo rest live acc
 
 -- | 一轮：**逆块序**重算 live_in（后向数据流逆序传播时直链一轮到底，只有回边要重扫）。
-liveStep : NameIndex.NameIndex Int -> List Int -> List Block -> List IntSet.IntSet -> List IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> (IntIndex.IntIndex IntSet.IntSet, Bool)
-liveStep labels tableSuccs blocks uses defs live =
-  foldl (
-      \accP, p =>
-        let
-          i = firstOf p
-          b = secondOf p
-          cur = firstOf accP
-          newIn = IntSet.union (withDefault (atIdx i uses) IntSet.empty) $ IntSet.difference (succLive labels tableSuccs cur i b) $ withDefault (atIdx i defs) IntSet.empty
-          oldIn = withDefault (IntIndex.lookup i cur) IntSet.empty
-        in if IntSet.equal newIn oldIn then accP else (IntIndex.insert i newIn cur, True)
-    ) (live, False) (reverse (zipIdxFrom 0 blocks))
+liveStep : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> List Block -> List (IntSet.PIntSet s) -> List (IntSet.PIntSet s) -> IntIndex.PIntIndex s (IntSet.PIntSet s) ->{st s} (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool)
+liveStep sess labels tableSuccs blocks uses defs live =
+  liveStepGo sess labels tableSuccs blocks uses defs (reverse (zipIdxFrom 0 blocks)) (live, False)
 
-liveFix : Int -> NameIndex.NameIndex Int -> List Int -> List Block -> List IntSet.IntSet -> List IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> Maybe (IntIndex.IntIndex IntSet.IntSet)
-liveFix fuel labels tableSuccs blocks uses defs live =
+liveStepGo : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> List Block -> List (IntSet.PIntSet s) -> List (IntSet.PIntSet s) -> List (Int, Block) -> (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool) ->{st s} (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool)
+liveStepGo _ _ _ _ _ _ [] accP = accP
+liveStepGo sess labels tableSuccs blocks uses defs (p :: rest) accP =
+  let
+    i = firstOf p
+    b = secondOf p
+    cur = firstOf accP
+    succSet = succLive sess labels tableSuccs cur i b
+    emptySet = IntSet.pEmpty ()
+    writesLooked = atIdx i defs
+    writesSet = withDefault writesLooked emptySet
+    usesLooked = atIdx i uses
+    usesSet = withDefault usesLooked emptySet
+    diffSet = IntSet.pDifference succSet writesSet
+    newIn = IntSet.pUnion usesSet diffSet
+    oldLooked = IntIndex.pLookup i cur
+    oldIn = withDefault oldLooked emptySet
+    same = IntSet.pEqual newIn oldIn
+  in if same then
+       liveStepGo sess labels tableSuccs blocks uses defs rest accP
+     else
+       let
+         cur2 = IntIndex.pInsert i newIn cur
+       in liveStepGo sess labels tableSuccs blocks uses defs rest (cur2, True)
+
+liveFix : {s : Region} -> Int -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> List Block -> List (IntSet.PIntSet s) -> List (IntSet.PIntSet s) -> IntIndex.PIntIndex s (IntSet.PIntSet s) ->{st s} Maybe (IntIndex.PIntIndex s (IntSet.PIntSet s))
+liveFix fuel sess labels tableSuccs blocks uses defs live =
   if fuel <= 0 then
     Nothing
   else
     let
-      p = liveStep labels tableSuccs blocks uses defs live
-    in if secondOf p then liveFix (fuel - 1) labels tableSuccs blocks uses defs (firstOf p) else Just (firstOf p)
+      p = liveStep sess labels tableSuccs blocks uses defs live
+    in if secondOf p then
+         let
+           live2 = firstOf p
+         in liveFix (fuel - 1) sess labels tableSuccs blocks uses defs live2
+       else Just (firstOf p)
 
 -- ---------------------------------------------------------------
 -- 调用点之后的活跃槽
@@ -290,34 +432,48 @@ liveFix fuel labels tableSuccs blocks uses defs live =
 --   需要的槽；不动点不收敛时返回 `Nothing`，调用方退回保存全部槽。
 export liveOutsAtCalls : List Instr -> Maybe (List (String, List Int))
 liveOutsAtCalls instrs =
-  let
-    blocks = blocksOf instrs
-    labels = labelMapOf blocks
-    tableSuccs = tableTargetsOf blocks labels
-    uses = map blockUses blocks
-    defs = map blockDefs blocks
-    init = IntIndex.fromFoldable (map (\p => (firstOf p, IntSet.empty)) (zipIdxFrom 0 blocks))
-  in case liveFix 64 labels tableSuccs blocks uses defs init of
-       Nothing => Nothing
-       Just live => Just (concatMap (blockLiveOuts labels tableSuccs live) (zipIdxFrom 0 blocks))
+  Session.withSession (\sess =>
+    let
+      blocks = blocksOf instrs
+      labels = labelMapOf sess blocks
+      tableSuccs = tableTargetsOf sess blocks labels
+      uses = blockUsesList blocks
+      defs = blockDefsList blocks
+      init = emptyInitIndex blocks
+    in case liveFix 64 sess labels tableSuccs blocks uses defs init of
+         Nothing => Nothing
+         Just live => Just (blockLiveOutsAll sess labels tableSuccs live (zipIdxFrom 0 blocks)))
 
-blockLiveOuts : NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex IntSet.IntSet -> (Int, Block) -> List (String, List Int)
-blockLiveOuts labels tableSuccs live p =
+blockLiveOutsAll : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> List (Int, Block) ->{st s} List (String, List Int)
+blockLiveOutsAll _ _ _ _ [] = []
+blockLiveOutsAll sess labels tableSuccs live (p :: rest) =
+  let
+    here = blockLiveOuts sess labels tableSuccs live p
+    more = blockLiveOutsAll sess labels tableSuccs live rest
+  in append here more
+
+blockLiveOuts : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> (Int, Block) ->{st s} List (String, List Int)
+blockLiveOuts sess labels tableSuccs live p =
   let
     i = firstOf p
     b = secondOf p
-    out = succLive labels tableSuccs live i b
+    out = succLive sess labels tableSuccs live i b
   in scanLiveOuts (reverse (blkInstrs b)) out
 
-scanLiveOuts : List Instr -> IntSet.IntSet -> List (String, List Int)
+scanLiveOuts : {s : Region} -> List Instr -> IntSet.PIntSet s ->{st s} List (String, List Int)
 scanLiveOuts [] _ = []
 scanLiveOuts (i :: rest) after =
   let
     here =
       ((case i of
-        ICall l => [(codeSymText l, sortedSlots after)]
+        ICall l =>
+          let
+            slots = sortedSlots after
+          in [(codeSymText l, slots)]
         _ => []) : List (String, List Int))
-    before = IntSet.union (instrSlotReads i) (IntSet.difference after (instrSlotWrites i))
+    reads = instrSlotReads i
+    writes = instrSlotWrites i
+    before = IntSet.pUnion reads (IntSet.pDifference after writes)
   in append here (scanLiveOuts rest before)
 
 -- ---------------------------------------------------------------
@@ -325,56 +481,87 @@ scanLiveOuts (i :: rest) after =
 -- ---------------------------------------------------------------
 -- | 块内「先读后写」的槽：写在读之前的槽不算入口活（块级并集会把迭代内临时也高估成
 --   入口活，`loopCarriedSlots` 需要精确到指令顺序）。
-blockUsesBeforeDef : Block -> IntSet.IntSet
-blockUsesBeforeDef b = scanUsesBeforeDef IntSet.empty (blkInstrs b)
+blockUsesBeforeDef : {s : Region} -> Block ->{st s} IntSet.PIntSet s
+blockUsesBeforeDef b = scanUsesBeforeDef (IntSet.pEmpty ()) (blkInstrs b)
 
-scanUsesBeforeDef : IntSet.IntSet -> List Instr -> IntSet.IntSet
-scanUsesBeforeDef seen [] = IntSet.empty
+scanUsesBeforeDef : {s : Region} -> IntSet.PIntSet s -> List Instr ->{st s} IntSet.PIntSet s
+scanUsesBeforeDef seen [] = IntSet.pEmpty ()
 scanUsesBeforeDef seen (i :: rest) =
   let
-    reads = IntSet.filter (\o => not (IntSet.member o seen)) (instrSlotReads i)
-    seen2 = IntSet.union seen (instrSlotWrites i)
-  in IntSet.union reads (scanUsesBeforeDef seen2 rest)
+    reads0 = instrSlotReads i
+    reads = IntSet.pDifference reads0 seen
+    writes = instrSlotWrites i
+    seen2 = IntSet.pUnion seen writes
+    tailUses = scanUsesBeforeDef seen2 rest
+  in IntSet.pUnion reads tailUses
 
 -- | 回边目标块（循环头）的 `live_in`：进入下一轮迭代时必须保住的槽。`Int` 是**槽偏移**
 --   （`instrSlotReads` 的口径），不是槽序号。
 export loopCarriedSlots : List Instr -> List Int
 loopCarriedSlots instrs =
+  Session.withSession (\sess =>
+    let
+      blocks = blocksOf instrs
+      labels = labelMapOf sess blocks
+      tableSuccs = tableTargetsOf sess blocks labels
+      uses = blockUsesBeforeDefList blocks
+      defs = blockDefsList blocks
+      init = emptyInitIndex blocks
+      headers = loopHeaders sess blocks labels tableSuccs
+    in case liveFix 64 sess labels tableSuccs blocks uses defs init of
+      Nothing => []
+      Just live =>
+        let
+          combined = liveAtHeaders headers live (IntSet.pEmpty ())
+        in sortedSlots combined)
+
+liveAtHeaders : {s : Region} -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+liveAtHeaders [] _ acc = acc
+liveAtHeaders (i :: rest) live acc =
   let
-    blocks = blocksOf instrs
-    labels = labelMapOf blocks
-    tableSuccs = tableTargetsOf blocks labels
-    uses = map blockUsesBeforeDef blocks
-    defs = map blockDefs blocks
-    init = IntIndex.fromFoldable (map (\p => (firstOf p, IntSet.empty)) (zipIdxFrom 0 blocks))
-    headers = loopHeaders blocks labels tableSuccs
-  in case liveFix 64 labels tableSuccs blocks uses defs init of
-    Nothing => []
-    Just live =>
-      sortedSlots (foldl (\acc, i => IntSet.union acc (withDefault (IntIndex.lookup i live) IntSet.empty)) IntSet.empty headers)
+    looked = IntIndex.pLookup i live
+    emptySet = IntSet.pEmpty ()
+    entry = withDefault looked emptySet
+    acc2 = IntSet.pUnion acc entry
+  in liveAtHeaders rest live acc2
 
-loopHeaders : List Block -> NameIndex.NameIndex Int -> List Int -> List Int
-loopHeaders blocks labels tableSuccs =
-  nubInts
-    (concatMap (\p => backTargets labels tableSuccs (firstOf p) (secondOf p)) (zipIdxFrom 0 blocks))
+loopHeaders : {s : Region} -> Session.Session s -> List Block -> NameIndex.PNameIndex s Int -> List Int ->{st s} List Int
+loopHeaders sess blocks labels tableSuccs =
+  nubInts (backTargetsAll sess labels tableSuccs (zipIdxFrom 0 blocks))
 
-backTargets : NameIndex.NameIndex Int -> List Int -> Int -> Block -> List Int
-backTargets labels tableSuccs i b = filter (\j => j <= i) (succIndices labels tableSuccs i b)
+backTargetsAll : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> List (Int, Block) ->{st s} List Int
+backTargetsAll _ _ _ [] = []
+backTargetsAll sess labels tableSuccs (p :: rest) =
+  let
+    here = backTargets sess labels tableSuccs (firstOf p) (secondOf p)
+    more = backTargetsAll sess labels tableSuccs rest
+  in append here more
 
-nubInts : List Int -> List Int
-nubInts xs = nubIntsRev (reverse xs) IntSet.empty []
+backTargets : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> Int -> Block ->{st s} List Int
+backTargets sess labels tableSuccs i b =
+  let
+    succs = succIndices sess labels tableSuccs i b
+  in filter (\j => j <= i) succs
 
-nubIntsRev : List Int -> IntSet.IntSet -> List Int -> List Int
+nubInts : {s : Region} -> List Int ->{st s} List Int
+nubInts xs = nubIntsRev (reverse xs) (IntSet.pEmpty ()) []
+
+nubIntsRev : {s : Region} -> List Int -> IntSet.PIntSet s -> List Int ->{st s} List Int
 nubIntsRev [] _ acc = acc
 nubIntsRev (x :: rest) seen acc =
-  if IntSet.member x seen then nubIntsRev rest seen acc else nubIntsRev rest (IntSet.insert x seen) (x :: acc)
+  if IntSet.pMember x seen then
+    nubIntsRev rest seen acc
+  else
+    let
+      seen2 = IntSet.pInsert x seen
+    in nubIntsRev rest seen2 (x :: acc)
 
 -- ---------------------------------------------------------------
 -- 重写：在最后一次读之后清零
 -- ---------------------------------------------------------------
-ptrMapOf : List (Slot, NCls) -> IntIndex.IntIndex Bool
+ptrMapOf : {s : Region} -> List (Slot, NCls) ->{st s} IntIndex.PIntIndex s Bool
 ptrMapOf slotCls =
-  IntIndex.fromFoldable (map (\p => (slotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
+  pIntIndexFromListIfAbsent (map (\p => (slotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
 
 isPtrCls : NCls -> Bool
 isPtrCls NClsScalar = False
@@ -404,21 +591,38 @@ blockHasApply b = foldl (\acc, i => if isApplyCall i then True else acc) False (
 
 -- | 从块的**末尾**往回走（`instrs` 已经 reverse），`live` 是「该指令之后活着的槽」；
 --   返回正向顺序的 `(指令, 该指令之后就死了的槽)`（逐项前插）。
-dyingPoints : IntIndex.IntIndex Bool -> IntSet.IntSet -> List Instr -> List (Instr, List Int) -> List (Instr, List Int)
+dyingPoints : {s : Region} -> IntIndex.PIntIndex s Bool -> IntSet.PIntSet s -> List Instr -> List (Instr, List Int) ->{st s} List (Instr, List Int)
 dyingPoints ptr live [] acc = acc
 dyingPoints ptr live (i :: rest) acc =
   let
     after = live
     reads = instrSlotReads i
-    before = IntSet.union reads $ IntSet.difference after $ instrSlotWrites i
+    writes = instrSlotWrites i
+    before = IntSet.pUnion reads (IntSet.pDifference after writes)
     -- 清零点只能落在读这条指令读到的槽上：`before \ after` 里的槽必定来自 `reads`
     -- （来自后继的那部分在 `after` 里，不会被判为「之后不再读」）。所以只筛 `reads`，
     -- 不必逐条回扫整个活跃集合。
-    died = filter (\o => withDefault (IntIndex.lookup o ptr) True && not (IntSet.member o after)) (sortedSlots reads)
+    readSlots = sortedSlots reads
+    died = filterDiedSlots ptr after readSlots
   in dyingPoints ptr before rest ((i, died) :: acc)
 
+filterDiedSlots : {s : Region} -> IntIndex.PIntIndex s Bool -> IntSet.PIntSet s -> List Int ->{st s} List Int
+filterDiedSlots ptr after slots = filterDiedSlotsGo ptr after slots []
+
+filterDiedSlotsGo : {s : Region} -> IntIndex.PIntIndex s Bool -> IntSet.PIntSet s -> List Int -> List Int ->{st s} List Int
+filterDiedSlotsGo _ _ [] acc = reverse acc
+filterDiedSlotsGo ptr after (o :: rest) acc =
+  let
+    looked = IntIndex.pLookup o ptr
+    isPtr = withDefault looked True
+    alive = IntSet.pMember o after
+  in if isPtr && not alive then
+       filterDiedSlotsGo ptr after rest (o :: acc)
+     else
+       filterDiedSlotsGo ptr after rest acc
+
 -- | 插入清零：跳过紧跟拆帧 / `ret` 的点，也跳过下一条指令就重写该槽的点。
-emitClears : List (Instr, List Int) -> List Instr
+emitClears : {s : Region} -> List (Instr, List Int) ->{st s} List Instr
 emitClears [] = []
 emitClears ((i, died) :: rest) =
   let
@@ -433,10 +637,21 @@ emitClears ((i, died) :: rest) =
     nextWrites =
       case next of
         Just n => instrSlotWrites n
-        Nothing => IntSet.empty
-    keep = filter (\o => not (IntSet.member o nextWrites)) died
+        Nothing => IntSet.pEmpty ()
+    keep = filterIntsNotInSet nextWrites died
     clears = ((if staticSkip then [] else map clearSlot keep) : List Instr)
   in i :: append clears (emitClears rest)
+
+filterIntsNotInSet : {s : Region} -> IntSet.PIntSet s -> List Int ->{st s} List Int
+filterIntsNotInSet set xs = filterIntsNotInSetGo set xs []
+
+filterIntsNotInSetGo : {s : Region} -> IntSet.PIntSet s -> List Int -> List Int ->{st s} List Int
+filterIntsNotInSetGo _ [] acc = reverse acc
+filterIntsNotInSetGo set (x :: rest) acc =
+  if IntSet.pMember x set then
+    filterIntsNotInSetGo set rest acc
+  else
+    filterIntsNotInSetGo set rest (x :: acc)
 
 -- | 大帧阈值（字节）：超过它的帧（即便不是递归 / 循环帧）也做入口清零。
 --   编译器的大帧会把整份 IR / 文本列表留在栈槽里跨过深层分配点；小帧只多活一次调用，
@@ -445,71 +660,107 @@ export clearMinFrameBytes : Int
 clearMinFrameBytes = 128
 
 -- | 把每个块的后继列表转成前驱表（块序号 -> 前驱块序号列表）。
-predIndexOf : List (List Int) -> IntIndex.IntIndex (List Int)
+predIndexOf : {s : Region} -> List (List Int) ->{st s} IntIndex.PIntIndex s (List Int)
 predIndexOf succs =
   let
-    base = IntIndex.fromFoldable (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 succs))
-  in foldl
-      (\acc, p =>
-        let i = firstOf p
-        in foldl
-            (\a, j =>
-              case IntIndex.lookup j a of
-                Just ps => IntIndex.insert j (i :: ps) a
-                Nothing => a
-            )
-            acc
-            (secondOf p)
-      )
-      base
-      (zipIdxFrom 0 succs)
+    base = pIntIndexFromListIfAbsent (map (\p => (firstOf p, ([] : List Int))) (zipIdxFrom 0 succs))
+  in predIndexOfGo (zipIdxFrom 0 succs) base
+
+predIndexOfGo : {s : Region} -> List (Int, List Int) -> IntIndex.PIntIndex s (List Int) ->{st s} IntIndex.PIntIndex s (List Int)
+predIndexOfGo [] acc = acc
+predIndexOfGo (p :: rest) acc =
+  let
+    i = firstOf p
+    acc2 = predInsertSuccs i (secondOf p) acc
+  in predIndexOfGo rest acc2
+
+predInsertSuccs : {s : Region} -> Int -> List Int -> IntIndex.PIntIndex s (List Int) ->{st s} IntIndex.PIntIndex s (List Int)
+predInsertSuccs _ [] acc = acc
+predInsertSuccs i (j :: rest) acc =
+  let
+    looked = IntIndex.pLookup j acc
+  in case looked of
+       Just ps =>
+         let
+           acc2 = IntIndex.pInsert j (i :: ps) acc
+         in predInsertSuccs i rest acc2
+       Nothing => predInsertSuccs i rest acc
 
 -- | 某块入口「可能还持有指针的槽」：前驱出口的并（入口块再加上参数槽）。
-mayInAt : IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> Int -> IntSet.IntSet
+mayInAt : {s : Region} -> IntIndex.PIntIndex s (List Int) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> Int ->{st s} IntSet.PIntSet s
 mayInAt preds initMay out i =
   let
-    fromPreds =
-      foldl
-        (\acc, j =>
-          case IntIndex.lookup j out of
-            Just s => IntSet.union acc s
-            Nothing => acc
-        )
-        IntSet.empty
-        (withDefault (IntIndex.lookup i preds) [])
-  in if i == 0 then IntSet.union initMay fromPreds else fromPreds
+    looked = IntIndex.pLookup i preds
+    predList = withDefault looked []
+    fromPreds = foldPredOuts predList out (IntSet.pEmpty ())
+  in if i == 0 then
+       let
+         combined = IntSet.pUnion initMay fromPreds
+       in combined
+     else fromPreds
+
+foldPredOuts : {s : Region} -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+foldPredOuts [] _ acc = acc
+foldPredOuts (j :: rest) out acc =
+  let
+    looked = IntIndex.pLookup j out
+  in case looked of
+       Just set =>
+         let
+           acc2 = IntSet.pUnion acc set
+         in foldPredOuts rest out acc2
+       Nothing => foldPredOuts rest out acc
+
+-- | 集合交集（借差集实现，避免在纯谓词里调用带效果的成员判定）。
+pIntersect : {s : Region} -> IntSet.PIntSet s -> IntSet.PIntSet s ->{st s} IntSet.PIntSet s
+pIntersect a b =
+  let
+    removed = IntSet.pDifference a b
+  in IntSet.pDifference a removed
 
 -- | 前向可能持有指针分析的一轮：块入口清掉「可能持有指针但入口不活跃」的槽后，把
 --   本块入口仍活跃的指针槽和本块写过的槽带到后继；`frPinned` 不参与。
-mayStep : IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> List Block -> List IntSet.IntSet -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> (IntIndex.IntIndex IntSet.IntSet, Bool)
+mayStep : {s : Region} -> IntIndex.PIntIndex s (List Int) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> List Block -> List (IntSet.PIntSet s) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) ->{st s} (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool)
 mayStep preds initMay live blocks defs pinned out =
-  foldl
-    (\accP, p =>
-      let
-        i = firstOf p
-        cur = firstOf accP
-        mayIn = mayInAt preds initMay cur i
-        liveIn = withDefault (IntIndex.lookup i live) IntSet.empty
-        liveAfterEntry = IntSet.filter (\o => IntSet.member o liveIn) mayIn
-        w = withDefault (atIdx i defs) IntSet.empty
-        newOut =
-          IntSet.filter
-            (\o => not (IntSet.member o pinned))
-            (IntSet.union liveAfterEntry w)
-        oldOut = withDefault (IntIndex.lookup i cur) IntSet.empty
-      in if IntSet.equal newOut oldOut then accP else (IntIndex.insert i newOut cur, True)
-    )
-    (out, False)
-    (zipIdxFrom 0 blocks)
+  mayStepGo preds initMay live blocks defs pinned (zipIdxFrom 0 blocks) (out, False)
 
-mayFix : Int -> IntIndex.IntIndex (List Int) -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> List Block -> List IntSet.IntSet -> IntSet.IntSet -> IntIndex.IntIndex IntSet.IntSet -> Maybe (IntIndex.IntIndex IntSet.IntSet)
+mayStepGo : {s : Region} -> IntIndex.PIntIndex s (List Int) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> List Block -> List (IntSet.PIntSet s) -> IntSet.PIntSet s -> List (Int, Block) -> (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool) ->{st s} (IntIndex.PIntIndex s (IntSet.PIntSet s), Bool)
+mayStepGo _ _ _ _ _ _ [] accP = accP
+mayStepGo preds initMay live blocks defs pinned (p :: rest) accP =
+  let
+    i = firstOf p
+    cur = firstOf accP
+    mayIn = mayInAt preds initMay cur i
+    liveLooked = IntIndex.pLookup i live
+    emptySet = IntSet.pEmpty ()
+    liveIn = withDefault liveLooked emptySet
+    liveAfterEntry = pIntersect mayIn liveIn
+    defsLooked = atIdx i defs
+    w = withDefault defsLooked emptySet
+    mergedOut = IntSet.pUnion liveAfterEntry w
+    newOut = IntSet.pDifference mergedOut pinned
+    oldLooked = IntIndex.pLookup i cur
+    oldOut = withDefault oldLooked emptySet
+    same = IntSet.pEqual newOut oldOut
+  in if same then
+       mayStepGo preds initMay live blocks defs pinned rest accP
+     else
+       let
+         cur2 = IntIndex.pInsert i newOut cur
+       in mayStepGo preds initMay live blocks defs pinned rest (cur2, True)
+
+mayFix : {s : Region} -> Int -> IntIndex.PIntIndex s (List Int) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> List Block -> List (IntSet.PIntSet s) -> IntSet.PIntSet s -> IntIndex.PIntIndex s (IntSet.PIntSet s) ->{st s} Maybe (IntIndex.PIntIndex s (IntSet.PIntSet s))
 mayFix fuel preds initMay live blocks defs pinned out =
   if fuel <= 0 then
     Nothing
   else
     let
       p = mayStep preds initMay live blocks defs pinned out
-    in if secondOf p then mayFix (fuel - 1) preds initMay live blocks defs pinned (firstOf p) else Just (firstOf p)
+    in if secondOf p then
+         let
+           out2 = firstOf p
+         in mayFix (fuel - 1) preds initMay live blocks defs pinned out2
+       else Just (firstOf p)
 
 -- | 在块入口（跳过块首标签）插入入口死槽清零。
 insertEntryClears : List Int -> Block -> Block
@@ -547,20 +798,23 @@ frameAddrSlotIndex base off =
   if sameReg base Rbp && off <= 0 - 16 then [natToInt (nativeSlotFromOff off)] else []
 
 -- | 旧槽序号 -> 新槽序号；保序映射保留相邻 pinned 槽（栈上数组 / 句柄块）的相对位移。
-slotIndexMap : List Int -> IntIndex.IntIndex Int
-slotIndexMap = slotIndexMapGo 0 IntIndex.empty
+slotIndexMap : {s : Region} -> List Int ->{st s} IntIndex.PIntIndex s Int
+slotIndexMap xs = slotIndexMapGo 0 (IntIndex.pEmpty ()) xs
 
-slotIndexMapGo : Int -> IntIndex.IntIndex Int -> List Int -> IntIndex.IntIndex Int
+slotIndexMapGo : {s : Region} -> Int -> IntIndex.PIntIndex s Int -> List Int ->{st s} IntIndex.PIntIndex s Int
 slotIndexMapGo _ m [] = m
-slotIndexMapGo i m (x :: rest) = slotIndexMapGo (i + 1) (IntIndex.insert x i m) rest
+slotIndexMapGo i m (x :: rest) =
+  let
+    m2 = IntIndex.pInsert x i m
+  in slotIndexMapGo (i + 1) m2 rest
 
 -- | 把指令里的槽引用改成紧凑槽。所有内存操作数经 `instrOperands` 的同一枚举面，
 --   这里按 Op 构造子重写；`ILeaMem`/`ILeaScale` 的帧内地址单独重映射。
-mapInstrSlots : IntIndex.IntIndex Int -> Instr -> Instr
+mapInstrSlots : {s : Region} -> IntIndex.PIntIndex s Int -> Instr ->{st s} Instr
 mapInstrSlots m (IOp op) = IOp (mapOpSlots m op)
 mapInstrSlots _ i = i
 
-mapOpSlots : IntIndex.IntIndex Int -> Op -> Op
+mapOpSlots : {s : Region} -> IntIndex.PIntIndex s Int -> Op ->{st s} Op
 mapOpSlots m op =
   case op of
     IMov dst src => IMov dst (mapOperandSlots m src)
@@ -587,11 +841,11 @@ mapOpSlots m op =
     IJmpMem src => IJmpMem (mapOperandSlots m src)
     _ => op
 
-mapRmSlots : IntIndex.IntIndex Int -> RmOperand -> RmOperand
+mapRmSlots : {s : Region} -> IntIndex.PIntIndex s Int -> RmOperand ->{st s} RmOperand
 mapRmSlots _ (RmReg r) = RmReg r
 mapRmSlots m (RmMem op) = RmMem (mapOperandSlots m op)
 
-mapOperandSlots : IntIndex.IntIndex Int -> {k : OpKind} -> Operand k -> Operand k
+mapOperandSlots : {s : Region} -> IntIndex.PIntIndex s Int -> {k : OpKind} -> Operand k ->{st s} Operand k
 mapOperandSlots m (OpMem ref) = OpMem (mapMemRefSlots m ref)
 mapOperandSlots _ (OpReg r) = OpReg r
 mapOperandSlots _ (OpImm n) = OpImm n
@@ -600,113 +854,207 @@ mapOperandSlots m (OpMemOff base off) = OpMemOff base (mapFrameAddrOff m base of
 mapOperandSlots _ (OpMemS base idx scale) = OpMemS base idx scale
 mapOperandSlots _ (OpRip l) = OpRip l
 
-mapMemRefSlots : IntIndex.IntIndex Int -> MemRef -> MemRef
+mapMemRefSlots : {s : Region} -> IntIndex.PIntIndex s Int -> MemRef ->{st s} MemRef
 mapMemRefSlots m (SlotRef sid) = SlotRef (mapSlotId m sid)
 mapMemRefSlots _ ref = ref
 
-mapSlotId : IntIndex.IntIndex Int -> SlotId -> SlotId
+mapSlotId : {s : Region} -> IntIndex.PIntIndex s Int -> SlotId ->{st s} SlotId
 mapSlotId m sid =
-  case IntIndex.lookup (slotIdOf sid) m of
-    Nothing => sid
-    Just ni => firstOf (freshSlotId (natFromInt ni))
+  let
+    looked = IntIndex.pLookup (slotIdOf sid) m
+  in case looked of
+       Nothing => sid
+       Just ni => firstOf (freshSlotId (natFromInt ni))
 
-mapFrameAddrOff : IntIndex.IntIndex Int -> Reg -> Int -> Int
+mapFrameAddrOff : {s : Region} -> IntIndex.PIntIndex s Int -> Reg -> Int ->{st s} Int
 mapFrameAddrOff m base off =
   if sameReg base Rbp && off <= 0 - 16 then
-    case IntIndex.lookup (natToInt (nativeSlotFromOff off)) m of
-      Nothing => off
-      Just ni => nativeSlotOff ni
+    let
+      looked = IntIndex.pLookup (natToInt (nativeSlotFromOff off)) m
+    in case looked of
+         Nothing => off
+         Just ni => nativeSlotOff ni
   else
     off
+
+mapInstrSlotsList : {s : Region} -> IntIndex.PIntIndex s Int -> List Instr ->{st s} List Instr
+mapInstrSlotsList _ [] = []
+mapInstrSlotsList m (i :: rest) =
+  let
+    i2 = mapInstrSlots m i
+    rest2 = mapInstrSlotsList m rest
+  in i2 :: rest2
+
+-- | 按槽映射重写单个槽句柄；映射缺失时原样保留。
+remapSlotSt : {s : Region} -> IntIndex.PIntIndex s Int -> Slot ->{st s} Slot
+remapSlotSt m slot =
+  let
+    looked = IntIndex.pLookup (slotOf slot) m
+  in case looked of
+       Nothing => slot
+       Just newIdx => remapSlot (\_ => newIdx) slot
+
+mapSlotPairsSt : {s : Region} -> {b : Type} -> IntIndex.PIntIndex s Int -> List (Slot, b) ->{st s} List (Slot, b)
+mapSlotPairsSt _ [] = []
+mapSlotPairsSt m ((slot, extra) :: rest) =
+  let
+    slot2 = remapSlotSt m slot
+    rest2 = mapSlotPairsSt m rest
+  in (slot2, extra) :: rest2
+
+mapSlotsListSt : {s : Region} -> IntIndex.PIntIndex s Int -> List Slot ->{st s} List Slot
+mapSlotsListSt _ [] = []
+mapSlotsListSt m (slot :: rest) =
+  let
+    slot2 = remapSlotSt m slot
+    rest2 = mapSlotsListSt m rest
+  in slot2 :: rest2
+
+-- | 与 `Frame.remapFrameSlots` 同义，但查表在会话里是带 `st` 的操作，所以逐槽改写。
+remapFrameSlotsSt : {s : Region} -> IntIndex.PIntIndex s Int -> Frame ->{st s} Frame
+remapFrameSlotsSt m fr =
+  let
+    kinds = mapSlotPairsSt m fr.frKinds
+    spills = mapSlotPairsSt m fr.frSpills
+    argBinds = mapSlotPairsSt m fr.frArgBinds
+    pinned = mapSlotsListSt m fr.frPinned
+  in { fr | frKinds = kinds, frSpills = spills, frArgBinds = argBinds, frPinned = pinned }
 
 -- | 把函数帧压缩为只含实际引用槽的连续槽：寄存器提升与死存储删除会留下从不写的洞，
 --   prologue 为保守 GC 必须逐个清 0；保序压缩使这些洞消失，同时保持 pinned 槽块
 --   内部的相邻关系（`ILeaMem` 帧地址 + 偏移仍指向同一组槽）。
 export compactSlots : Frame -> List Instr -> (Frame, List Instr)
 compactSlots f body =
-  let
-    used = sortedSlots (IntSet.fromFoldable (append (concatMap instrUsedSlotIndices body) (map slotOf f.frPinned)))
-    m = slotIndexMap used
-    n = length used
-    body2 = map (mapInstrSlots m) body
-    remapSlotIdx = \old => case IntIndex.lookup old m of
-      Just new => new
-      Nothing => old
-    f2 = { (remapFrameSlots remapSlotIdx f) | frSlots = natFromInt n, frNext = natFromInt n }
-  in (f2, body2)
+  Session.withSession (\_ =>
+    let
+      usedList = append (concatMap instrUsedSlotIndices body) (map slotOf f.frPinned)
+      usedSet = IntSet.pFromList usedList
+      used = sortedSlots usedSet
+      m = slotIndexMap used
+      n = length used
+      body2 = mapInstrSlotsList m body
+      remappedFrame = remapFrameSlotsSt m f
+      f2 = { remappedFrame | frSlots = natFromInt n, frNext = natFromInt n }
+    in (f2, body2))
 
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
-readsPtrSlot : IntIndex.IntIndex Bool -> Instr -> Bool
+readsPtrSlot : {s : Region} -> IntIndex.PIntIndex s Bool -> Instr ->{st s} Bool
 readsPtrSlot ptr i =
-  foldl (\acc, o => acc || withDefault (IntIndex.lookup o ptr) True) False (sortedSlots (instrSlotReads i))
+  let
+    reads = instrSlotReads i
+    slots = sortedSlots reads
+  in readsPtrSlotGo ptr slots
 
-blockReadsPtr : IntIndex.IntIndex Bool -> Block -> Bool
-blockReadsPtr ptr b = foldl (\acc, i => acc || readsPtrSlot ptr i) False (blkInstrs b)
+readsPtrSlotGo : {s : Region} -> IntIndex.PIntIndex s Bool -> List Int ->{st s} Bool
+readsPtrSlotGo _ [] = False
+readsPtrSlotGo ptr (o :: rest) =
+  let
+    looked = IntIndex.pLookup o ptr
+  in if withDefault looked True then True else readsPtrSlotGo ptr rest
 
-emitBlock : IntIndex.IntIndex Bool -> NameIndex.NameIndex Int -> List Int -> IntIndex.IntIndex IntSet.IntSet -> (Int, Block) -> List Instr
-emitBlock ptr labels tableSuccs live p =
+blockReadsPtr : {s : Region} -> IntIndex.PIntIndex s Bool -> Block ->{st s} Bool
+blockReadsPtr ptr b = blockReadsPtrGo ptr (blkInstrs b)
+
+blockReadsPtrGo : {s : Region} -> IntIndex.PIntIndex s Bool -> List Instr ->{st s} Bool
+blockReadsPtrGo _ [] = False
+blockReadsPtrGo ptr (i :: rest) =
+  if readsPtrSlot ptr i then True else blockReadsPtrGo ptr rest
+
+emitBlock : {s : Region} -> IntIndex.PIntIndex s Bool -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> (Int, Block) ->{st s} List Instr
+emitBlock ptr sess labels tableSuccs live p =
   let
     i = firstOf p
     b = secondOf p
   in if blockHasApply b then
     (blkInstrs b)
-  else if not (blockReadsPtr ptr b) then
-    (blkInstrs b)
   else
     let
-      -- 清零只可能发生在读指针槽的指令之后（`died` 必是这条指令的读），
-      -- 没有这种读的块原样返回，省掉后继活跃性合并与逐指令回扫。
-      out = succLive labels tableSuccs live i b
-    in emitClears (dyingPoints ptr out (reverse (blkInstrs b)) [])
+      hasPtrRead = blockReadsPtr ptr b
+    in if not hasPtrRead then
+         (blkInstrs b)
+       else
+         let
+           -- 清零只可能发生在读指针槽的指令之后（`died` 必是这条指令的读），
+           -- 没有这种读的块原样返回，省掉后继活跃性合并与逐指令回扫。
+           out = succLive sess labels tableSuccs live i b
+         in emitClears (dyingPoints ptr out (reverse (blkInstrs b)) [])
 
 -- ---------------------------------------------------------------
 -- 死存储（写了但整函数都不读的槽）
 -- ---------------------------------------------------------------
 -- | 整个函数从不被读的槽偏移。写这类槽的 `mov` 是纯浪费，而且会把对象钉在帧里
 --   （保守扫根不区分「没人读」），所以直接删掉。
-neverReadOffs : List Instr -> IntSet.IntSet
+neverReadOffs : {s : Region} -> List Instr ->{st s} IntSet.PIntSet s
 neverReadOffs instrs =
   let
-    writes = foldl (\acc, i => IntSet.union acc (instrSlotWrites i)) IntSet.empty instrs
-    reads = foldl (\acc, i => IntSet.union acc (instrSlotReads i)) IntSet.empty instrs
-  in IntSet.difference writes reads
+    writes = slotWritesOfInstrs instrs
+    reads = slotReadsOfInstrs instrs
+  in IntSet.pDifference writes reads
 
-isDeadStore : IntSet.IntSet -> Instr -> Bool
+isDeadStore : {s : Region} -> IntSet.PIntSet s -> Instr ->{st s} Bool
 isDeadStore dead ((IOp (IMovMem dst _))) =
   case operandSlotOff dst of
-    Just off => IntSet.member off dead
+    Just off => IntSet.pMember off dead
     Nothing => False
 isDeadStore _ _ = False
 
-dropDeadStores : List Int -> Int -> List Instr -> List Instr
+dropDeadStores : {s : Region} -> List Int -> Int -> List Instr ->{st s} List Instr
 dropDeadStores pinned fuel instrs =
-  dropDeadStoresGo (IntSet.fromFoldable pinned) fuel instrs
+  let
+    pinnedSet = IntSet.pFromList pinned
+  in dropDeadStoresGo pinnedSet fuel instrs
 
-dropDeadStoresGo : IntSet.IntSet -> Int -> List Instr -> List Instr
+dropDeadStoresGo : {s : Region} -> IntSet.PIntSet s -> Int -> List Instr ->{st s} List Instr
 dropDeadStoresGo pinned fuel instrs =
   if fuel <= 0 then
     instrs
   else
     let
-      dead = IntSet.filter (\o => not (IntSet.member o pinned)) (neverReadOffs instrs)
-      kept = filter (\i => not (isDeadStore dead i)) instrs
+      neverRead = neverReadOffs instrs
+      dead = IntSet.pDifference neverRead pinned
+      kept = filterNotDeadStores dead instrs
     in if length kept == length instrs then kept else dropDeadStoresGo pinned (fuel - 1) kept
+
+filterNotDeadStores : {s : Region} -> IntSet.PIntSet s -> List Instr ->{st s} List Instr
+filterNotDeadStores _ [] = []
+filterNotDeadStores dead (i :: rest) =
+  if isDeadStore dead i then
+    filterNotDeadStores dead rest
+  else
+    i :: filterNotDeadStores dead rest
 
 -- | 帧是否会被再次进入（递归 SCC，或函数内有回边）：只有这种帧会跨过更深的分配点，
 --   洞里的陈旧指针会被反复扫到。其余函数的帧随返回消失，最多多留一次调用。
 export frameReused : Bool -> List Instr -> Bool
 frameReused mayReenter instrs =
-  let
-    blocks = blocksOf instrs
-  in mayReenter || hasBackwardEdge blocks (labelMapOf blocks)
+  Session.withSession (\sess =>
+    let
+      blocks = blocksOf instrs
+    in if mayReenter then
+         True
+       else
+         let
+           labels = labelMapOf sess blocks
+         in hasBackwardEdge sess blocks labels)
 
 -- | 函数体**从不写**的帧槽（槽序号；不含帧头保留槽）。死存储删除会留下这种洞；
 --   保守扫根会把洞里的陈旧值当成指针，所以 prologue 要把它们清 0。
 export unwrittenSlots : Int -> List Instr -> List Nat
 unwrittenSlots frame instrs =
+  Session.withSession (\_ =>
+    let
+      written = writtenSlotsOfInstrs instrs []
+    in holesDown (frame / 8) written)
+
+writtenSlotsOfInstrs : {s : Region} -> List Instr -> List Nat ->{st s} List Nat
+writtenSlotsOfInstrs [] acc = acc
+writtenSlotsOfInstrs (i :: rest) acc =
   let
-    written = foldl (\acc, i => mergeUnionNat acc (map nativeSlotFromOff (sortedSlots (instrSlotWrites i)))) [] instrs
-  in holesDown (frame / 8) written
+    writes = instrSlotWrites i
+    slots = sortedSlots writes
+    here = map nativeSlotFromOff slots
+    acc2 = mergeUnionNat acc here
+  in writtenSlotsOfInstrs rest acc2
 
 mergeUnionNat : List Nat -> List Nat -> List Nat
 mergeUnionNat xs ys = foldl (\acc, y => if memNat y acc then acc else y :: acc) xs ys
@@ -729,26 +1077,50 @@ holesDown n written =
 --   只可能落在读指针槽的指令之后。
 export clearDeadSlots : Frame -> List Instr -> List Instr
 clearDeadSlots frame instrs0 =
-  let
-    mayReenter = frame.frReenter
-    slotCls = frame.frKinds
-    pinned = map slotOff frame.frPinned
-    instrs = dropDeadStores pinned 4 instrs0
-    blocks = blocksOf instrs
-    labels = labelMapOf blocks
-    tableSuccs = tableTargetsOf blocks labels
-  in if not (mayReenter || hasBackwardEdge blocks labels) then
-    instrs
-  else
+  Session.withSession (\sess =>
     let
-      ptr = ptrMapOf slotCls
-    in if not (foldl (\acc, b => acc || blockReadsPtr ptr b) False blocks) then
-      instrs
-    else
-      let
-        uses = map blockUses blocks
-        defs = map blockDefs blocks
-        init = IntIndex.fromFoldable (map (\p => (firstOf p, IntSet.empty)) (zipIdxFrom 0 blocks))
-      in case liveFix 64 labels tableSuccs blocks uses defs init of
-        Nothing => instrs
-        Just live => concatMap (emitBlock ptr labels tableSuccs live) (zipIdxFrom 0 blocks)
+      mayReenter = frame.frReenter
+      slotCls = frame.frKinds
+      pinned = map slotOff frame.frPinned
+      instrs = dropDeadStores pinned 4 instrs0
+      blocks = blocksOf instrs
+      labels = labelMapOf sess blocks
+      tableSuccs = tableTargetsOf sess blocks labels
+    in if not (hasBackwardEdgeAny sess mayReenter blocks labels) then
+         instrs
+       else
+         let
+           ptr = ptrMapOf slotCls
+         in if not (anyBlockReadsPtr ptr blocks) then
+              instrs
+            else
+              let
+                uses = blockUsesList blocks
+                defs = blockDefsList blocks
+                init = emptyInitIndex blocks
+              in case liveFix 64 sess labels tableSuccs blocks uses defs init of
+                   Nothing => instrs
+                   Just live => emitBlocks ptr sess labels tableSuccs live (zipIdxFrom 0 blocks))
+
+hasBackwardEdgeAny : {s : Region} -> Session.Session s -> Bool -> List Block -> NameIndex.PNameIndex s Int ->{st s} Bool
+hasBackwardEdgeAny sess mayReenter blocks labels =
+  if mayReenter then
+    True
+  else
+    hasBackwardEdge sess blocks labels
+
+anyBlockReadsPtr : {s : Region} -> IntIndex.PIntIndex s Bool -> List Block ->{st s} Bool
+anyBlockReadsPtr _ [] = False
+anyBlockReadsPtr ptr (b :: rest) =
+  if blockReadsPtr ptr b then
+    True
+  else
+    anyBlockReadsPtr ptr rest
+
+emitBlocks : {s : Region} -> IntIndex.PIntIndex s Bool -> Session.Session s -> NameIndex.PNameIndex s Int -> List Int -> IntIndex.PIntIndex s (IntSet.PIntSet s) -> List (Int, Block) ->{st s} List Instr
+emitBlocks _ _ _ _ _ [] = []
+emitBlocks ptr sess labels tableSuccs live (p :: rest) =
+  let
+    here = emitBlock ptr sess labels tableSuccs live p
+    more = emitBlocks ptr sess labels tableSuccs live rest
+  in append here more

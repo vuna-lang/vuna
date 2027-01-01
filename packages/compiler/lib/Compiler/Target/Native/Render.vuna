@@ -10,8 +10,10 @@
 -- 边界：只 import Base 与 `Native.{Model,Abi}`。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Common.FloatBits
 import Compiler.Target.Native.Abi
@@ -309,25 +311,46 @@ renderClosure c =
 -- | 函数体内出现的源码文件路径（按末次出现位置保序，供 `.file` 编号与 `.loc` 查表）。
 locFilesInBody : List Instr -> List String
 locFilesInBody instrs =
-  NameSet.toList (NameSet.fromFoldableLast (locFilesRaw instrs))
+  List.nubNames (locFilesRaw instrs)
 
 locFilesRaw : List Instr -> List String
 locFilesRaw [] = []
 locFilesRaw (IOp (ILoc file _ _) :: rest) = file :: locFilesRaw rest
 locFilesRaw (_ :: rest) = locFilesRaw rest
 
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+pNameSetToList : {s : Region} -> Session.Session s -> NameSet.PNameSet s ->{st s} List String
+pNameSetToList sess set =
+  NameSet.pFoldr sess (\t, acc => Session.textToString sess t :: acc) [] set
+
 -- | 一组函数按顺序收集源码文件路径（去重）。
 locFilesOfFuncs : List NativeFunc -> List String
-locFilesOfFuncs funcs = locFilesOfFuncsGo (reverse funcs) NameSet.empty []
+locFilesOfFuncs funcs =
+  Session.withSession (\sess => locFilesOfFuncsGo sess (reverse funcs) (NameSet.pEmpty ()) [])
 
-locFilesOfFuncsGo : List NativeFunc -> NameSet.NameSet -> List String -> List String
-locFilesOfFuncsGo [] _ acc = acc
-locFilesOfFuncsGo (f :: rest) seen acc =
+locFilesOfFuncsGo : {s : Region} -> Session.Session s -> List NativeFunc -> NameSet.PNameSet s -> List String ->{st s} List String
+locFilesOfFuncsGo sess [] _ acc = acc
+locFilesOfFuncsGo sess (f :: rest) seen acc =
   let
     here = locFilesInBody f.nfBody
-    keep = filter (\p => not (NameSet.member p seen)) here
-    seen2 = NameSet.append seen (NameSet.fromFoldable here)
-  in locFilesOfFuncsGo rest seen2 (append keep acc)
+    keep = filterNotInSess sess seen here
+    hereSet = pNameSetFromList sess here
+    seen2 = NameSet.pAppend sess seen hereSet
+  in locFilesOfFuncsGo sess rest seen2 (append keep acc)
+
+filterNotInSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} List String
+filterNotInSess sess seen [] = []
+filterNotInSess sess seen (x :: rest) =
+  if NameSet.pMember sess x seen then
+    filterNotInSess sess seen rest
+  else
+    x :: filterNotInSess sess seen rest
 
 mapIdxText : (Int -> String -> String) -> List String -> List String
 mapIdxText f xs = mapIdxTextGo 0 f xs
@@ -381,67 +404,101 @@ moduleKeyOfNames names = join "." names
 moduleKeyOfFunc : NativeFunc -> String
 moduleKeyOfFunc f = join "." f.nfModule
 
-pushModuleKey : (List String, NameSet.NameSet) -> String -> (List String, NameSet.NameSet)
-pushModuleKey acc k =
-  if NameSet.member k (secondOf acc) then
+pushModuleKey : {s : Region} -> Session.Session s -> (List String, NameSet.PNameSet s) -> String ->{st s} (List String, NameSet.PNameSet s)
+pushModuleKey sess acc k =
+  if NameSet.pMember sess k (secondOf acc) then
     acc
   else
-    (append (firstOf acc) [k], NameSet.insert k (secondOf acc))
+    let
+      keys = append (firstOf acc) [k]
+      seen = NameSet.pInsert sess k (secondOf acc)
+    in (keys, seen)
+
+pushModuleKeys : {s : Region} -> Session.Session s -> (List String, NameSet.PNameSet s) -> List String ->{st s} (List String, NameSet.PNameSet s)
+pushModuleKeys sess acc [] = acc
+pushModuleKeys sess acc (k :: rest) =
+  let
+    acc1 = pushModuleKey sess acc k
+  in pushModuleKeys sess acc1 rest
 
 -- | 模块按首次出现顺序（函数 → 字符串池 → 浮点池）；runtime 函数的 `nfModule` 是
 --   `["runtime"]`，所以 `runtime.s` 排第一。
 renderedModuleKey : NativeRenderedModule -> String
 renderedModuleKey r = r.nrmKey
 
-moduleKeysOf : NativeProgram -> List String
-moduleKeysOf p =
+moduleKeysOfSess : {s : Region} -> Session.Session s -> NativeProgram ->{st s} List String
+moduleKeysOfSess sess p =
   let
-    start = (([] : List String), NameSet.empty)
-    withFuncs = foldl pushModuleKey start (map moduleKeyOfFunc p.npFuncs)
-    withLits = foldl pushModuleKey withFuncs (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleLits)
-    withFloats = foldl pushModuleKey withLits (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleFloats)
-    all = foldl pushModuleKey withFloats (map renderedModuleKey p.npRenderedModules)
+    start = (([] : List String), NameSet.pEmpty ())
+    withFuncs = pushModuleKeys sess start (map moduleKeyOfFunc p.npFuncs)
+    withLits = pushModuleKeys sess withFuncs (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleLits)
+    withFloats = pushModuleKeys sess withLits (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleFloats)
+    all = pushModuleKeys sess withFloats (map renderedModuleKey p.npRenderedModules)
   in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) (firstOf all)
+
+moduleKeysOf : NativeProgram -> List String
+moduleKeysOf p = Session.withSession (\sess => moduleKeysOfSess sess p)
 
 -- | `runtime.s` 永远排第一，其余按模块 key 字典序。
 moduleKeyOrder : String -> String
 moduleKeyOrder key = if key == "runtime" then "" else key
 
 -- | 分组表里的值按**逆序**保存（cons 构建），取用时统一 `reverse`。
-lookupList : String -> NameIndex.NameIndex (List a) -> List a
-lookupList key tbl =
-  case NameIndex.lookup key tbl of
+lookupList : {s : Region} -> Session.Session s -> String -> NameIndex.PNameIndex s (List a) ->{st s} List a
+lookupList sess key tbl =
+  case NameIndex.pLookup sess key tbl of
     Just xs => xs
     Nothing => []
 
-pushFunc : NameIndex.NameIndex (List NativeFunc) -> NativeFunc -> NameIndex.NameIndex (List NativeFunc)
-pushFunc tbl f =
+pushFunc : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s (List NativeFunc) -> NativeFunc ->{st s} NameIndex.PNameIndex s (List NativeFunc)
+pushFunc sess tbl f =
   let
     key = moduleKeyOfFunc f
-  in NameIndex.insert key (f :: lookupList key tbl) tbl
+    cur = lookupList sess key tbl
+  in NameIndex.pInsert sess key (f :: cur) tbl
 
-groupFuncs : List NativeFunc -> NameIndex.NameIndex (List NativeFunc)
-groupFuncs funcs = foldl pushFunc NameIndex.empty funcs
+groupFuncsSess : {s : Region} -> Session.Session s -> List NativeFunc ->{st s} NameIndex.PNameIndex s (List NativeFunc)
+groupFuncsSess sess funcs = groupFuncsGo sess funcs (NameIndex.pEmpty ())
 
-pushLits : NameIndex.NameIndex (List NativeStrLit) -> (List String, List NativeStrLit) -> NameIndex.NameIndex (List NativeStrLit)
-pushLits tbl p =
+groupFuncsGo : {s : Region} -> Session.Session s -> List NativeFunc -> NameIndex.PNameIndex s (List NativeFunc) ->{st s} NameIndex.PNameIndex s (List NativeFunc)
+groupFuncsGo sess [] acc = acc
+groupFuncsGo sess (f :: rest) acc =
+  let acc1 = pushFunc sess acc f
+  in groupFuncsGo sess rest acc1
+
+pushLits : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s (List NativeStrLit) -> (List String, List NativeStrLit) ->{st s} NameIndex.PNameIndex s (List NativeStrLit)
+pushLits sess tbl p =
   let
     key = join "." (firstOf p)
-    cur = lookupList key tbl
-  in NameIndex.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+    cur = lookupList sess key tbl
+    addAcc = foldl (\acc, x => append [x] acc) cur (secondOf p)
+  in NameIndex.pInsert sess key addAcc tbl
 
-groupLits : List (List String, List NativeStrLit) -> NameIndex.NameIndex (List NativeStrLit)
-groupLits groups = foldl pushLits NameIndex.empty groups
+groupLitsSess : {s : Region} -> Session.Session s -> List (List String, List NativeStrLit) ->{st s} NameIndex.PNameIndex s (List NativeStrLit)
+groupLitsSess sess groups = groupLitsGo sess groups (NameIndex.pEmpty ())
 
-pushFloats : NameIndex.NameIndex (List NativeFloatLit) -> (List String, List NativeFloatLit) -> NameIndex.NameIndex (List NativeFloatLit)
-pushFloats tbl p =
+groupLitsGo : {s : Region} -> Session.Session s -> List (List String, List NativeStrLit) -> NameIndex.PNameIndex s (List NativeStrLit) ->{st s} NameIndex.PNameIndex s (List NativeStrLit)
+groupLitsGo sess [] acc = acc
+groupLitsGo sess (g :: rest) acc =
+  let acc1 = pushLits sess acc g
+  in groupLitsGo sess rest acc1
+
+pushFloats : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s (List NativeFloatLit) -> (List String, List NativeFloatLit) ->{st s} NameIndex.PNameIndex s (List NativeFloatLit)
+pushFloats sess tbl p =
   let
     key = join "." (firstOf p)
-    cur = lookupList key tbl
-  in NameIndex.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+    cur = lookupList sess key tbl
+    addAcc = foldl (\acc, x => append [x] acc) cur (secondOf p)
+  in NameIndex.pInsert sess key addAcc tbl
 
-groupFloats : List (List String, List NativeFloatLit) -> NameIndex.NameIndex (List NativeFloatLit)
-groupFloats groups = foldl pushFloats NameIndex.empty groups
+groupFloatsSess : {s : Region} -> Session.Session s -> List (List String, List NativeFloatLit) ->{st s} NameIndex.PNameIndex s (List NativeFloatLit)
+groupFloatsSess sess groups = groupFloatsGo sess groups (NameIndex.pEmpty ())
+
+groupFloatsGo : {s : Region} -> Session.Session s -> List (List String, List NativeFloatLit) -> NameIndex.PNameIndex s (List NativeFloatLit) ->{st s} NameIndex.PNameIndex s (List NativeFloatLit)
+groupFloatsGo sess [] acc = acc
+groupFloatsGo sess (g :: rest) acc =
+  let acc1 = pushFloats sess acc g
+  in groupFloatsGo sess rest acc1
 
 -- | 模块 key -> 相对文件路径：`runtime` -> `runtime.s`，`A.B` -> `A/B.s`。
 fileOfKey : String -> String
@@ -451,16 +508,16 @@ fileOfKey key =
   in join "/" parts ++ ".s"
 
 -- | 按模块从函数 / 字面量表现场渲染一份文件。
-renderFreshProgramFile : NativeProgram -> NameIndex.NameIndex (List NativeFunc) -> NameIndex.NameIndex (List NativeStrLit) -> NameIndex.NameIndex (List NativeFloatLit) -> String -> String
-renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
+renderFreshProgramFile : {s : Region} -> Session.Session s -> NativeProgram -> NameIndex.PNameIndex s (List NativeFunc) -> NameIndex.PNameIndex s (List NativeStrLit) -> NameIndex.PNameIndex s (List NativeFloatLit) -> String ->{st s} String
+renderFreshProgramFile sess p funcsTbl litsTbl floatsTbl key =
   let
     isRuntime = key == "runtime"
-    funcs = reverse (lookupList key funcsTbl)
+    funcs = reverse (lookupList sess key funcsTbl)
     -- 每个文件都带 `Int.maxInt` 常量（`.rodata`，mov 装载，不改标志位）：标量计划里的
     -- Nat 饱和需要它，而 `2^63-1` 不能作为编译器侧字面量出现在源码里。
     maxConst = ([".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"] : List String)
-    rodataLits = concatMap renderStrLit $ reverse $ lookupList key litsTbl
-    rodataFloats = concatMap renderFloatLit $ reverse $ lookupList key floatsTbl
+    rodataLits = concatMap renderStrLit $ reverse $ lookupList sess key litsTbl
+    rodataFloats = concatMap renderFloatLit $ reverse $ lookupList sess key floatsTbl
     rodataConsts = ((if isRuntime then concatMap renderRodata p.npRodata else []) : List String)
     rodataClosures = ((if isRuntime then concatMap renderClosure p.npClosures else []) : List String)
     rodataPart =
@@ -487,13 +544,20 @@ renderedTextOf key (r :: rest) = if renderedModuleKey r == key then Just (render
 --   运行时函数；每个模块文件携带自己的字面量池与函数。同一 IR 的输出逐字节确定。
 export renderFiles : NativeProgram -> List (String, String)
 renderFiles p =
-  let
-    funcsTbl = groupFuncs p.npFuncs
-    litsTbl = groupLits p.npModuleLits
-    floatsTbl = groupFloats p.npModuleFloats
-  in map
-       (\k =>
-         case renderedTextOf k p.npRenderedModules of
-           Just text => (fileOfKey k, text)
-           Nothing => (fileOfKey k, renderFreshProgramFile p funcsTbl litsTbl floatsTbl k))
-       (moduleKeysOf p)
+  Session.withSession (\sess =>
+    let
+      funcsTbl = groupFuncsSess sess p.npFuncs
+      litsTbl = groupLitsSess sess p.npModuleLits
+      floatsTbl = groupFloatsSess sess p.npModuleFloats
+      keys = moduleKeysOfSess sess p
+    in renderFileEntriesSess sess p funcsTbl litsTbl floatsTbl keys)
+
+renderFileEntriesSess : {s : Region} -> Session.Session s -> NativeProgram -> NameIndex.PNameIndex s (List NativeFunc) -> NameIndex.PNameIndex s (List NativeStrLit) -> NameIndex.PNameIndex s (List NativeFloatLit) -> List String ->{st s} List (String, String)
+renderFileEntriesSess sess _ _ _ _ [] = []
+renderFileEntriesSess sess p funcsTbl litsTbl floatsTbl (k :: rest) =
+  case renderedTextOf k p.npRenderedModules of
+    Just text => (fileOfKey k, text) :: renderFileEntriesSess sess p funcsTbl litsTbl floatsTbl rest
+    Nothing =>
+      let
+        text = renderFreshProgramFile sess p funcsTbl litsTbl floatsTbl k
+      in (fileOfKey k, text) :: renderFileEntriesSess sess p funcsTbl litsTbl floatsTbl rest

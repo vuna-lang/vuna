@@ -17,8 +17,10 @@
 -- 边界：只 import `Ir` 层、`Common.Intrinsics` 与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Ir.Model
@@ -40,22 +42,21 @@ freshBinderAt n name =
 -- 命名 clause：调用点传的是全局函数时，克隆并改写一份 clause 本体
 -- ---------------------------------------------------------------
 -- | 全局 clause 的克隆名；避开定义表里已有的名字。
-cloneNameOf : String -> NameSet.NameSet -> String
-cloneNameOf g used =
+cloneNameOf : {s : Region} -> Session.Session s -> String -> NameSet.PNameSet s ->{st s} String
+cloneNameOf sess g used =
   let
     base = g ++ "@dclause"
-  in if NameSet.member base used then cloneNameBump g used 1000 else base
+  in if NameSet.pMember sess base used then cloneNameBump sess g used 1000 else base
 
 -- | 带下降计数地找不冲突的克隆名。
-cloneNameBump : String -> NameSet.NameSet -> Int -> String
--- | 带下降计数地找不冲突的克隆名。
-cloneNameBump g used fuel =
+cloneNameBump : {s : Region} -> Session.Session s -> String -> NameSet.PNameSet s -> Int ->{st s} String
+cloneNameBump sess g used fuel =
   if fuel <= 0 then
     g ++ "@dclause" ++ strFromInt 1000
   else
     let
       cand = g ++ "@dclause" ++ strFromInt fuel
-    in if NameSet.member cand used then cloneNameBump g used (fuel - 1) else cand
+    in if NameSet.pMember sess cand used then cloneNameBump sess g used (fuel - 1) else cand
 
 -- | 按名字查定义（名字唯一）。
 findDefByName : String -> List IrDef -> Maybe IrDef
@@ -191,28 +192,36 @@ cloneInlineOf : ClauseClone -> Bool
 cloneInlineOf c = c.ccInline
 
 -- | 为所有命名 opH 生成改写后的 clause 克隆。
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
 collectClauseClones : LangNames -> List IrDef -> List ClauseClone
 -- | 为所有命名 opH 生成改写后的 clause 克隆。
 collectClauseClones ln defs =
-  let
-    globals = dedupeNames (concatMap (clauseGlobalsOfDef ln) defs)
-    used = NameSet.fromFoldable (map irDefName defs)
-  in collectClauseClonesGo ln globals used defs []
+  Session.withSession (\sess =>
+    let
+      globals = dedupeNames (concatMap (clauseGlobalsOfDef ln) defs)
+      used = pNameSetFromList sess (map irDefName defs)
+    in collectClauseClonesGo sess ln globals used defs [])
 
 -- | 按名字列表逐个生成克隆。
-collectClauseClonesGo : LangNames -> List String -> NameSet.NameSet -> List IrDef -> List ClauseClone -> List ClauseClone
-collectClauseClonesGo _ [] used defs acc = acc
-collectClauseClonesGo ln (g :: rest) used defs acc =
+collectClauseClonesGo : {s : Region} -> Session.Session s -> LangNames -> List String -> NameSet.PNameSet s -> List IrDef -> List ClauseClone ->{st s} List ClauseClone
+collectClauseClonesGo sess _ [] used defs acc = acc
+collectClauseClonesGo sess ln (g :: rest) used defs acc =
   case findDefByName g defs of
-    Nothing => collectClauseClonesGo ln rest used defs acc
+    Nothing => collectClauseClonesGo sess ln rest used defs acc
     Just d =>
       let
         body = irDefFullBody d
       in case transformClauseRes (unitTypeName ln) False body of
-        Nothing => collectClauseClonesGo ln rest used defs acc
+        Nothing => collectClauseClonesGo sess ln rest used defs acc
         Just info =>
           let
-            name = cloneNameOf g used
+            name = cloneNameOf sess g used
             rawClone =
               IrDef@{
                 name,
@@ -225,15 +234,16 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
                 span = irDefSpan d
               }
             clone = Arity.normalizeDef rawClone
-          in collectClauseClonesGo ln
+            used2 = NameSet.pInsert sess name used
+          in collectClauseClonesGo sess ln
             rest
-            (NameSet.insert name used)
+            used2
             defs
             (ClauseClone g clone info.ciAnswer info.ciInline :: acc)
 
 -- | 按出现顺序去重字符串。
 dedupeNames : List String -> List String
-dedupeNames names = NameSet.toList (NameSet.fromFoldableLast names)
+dedupeNames names = List.nubNames names
 
 -- | 查命名 clause 的克隆。
 lookupClone : List ClauseClone -> String -> Maybe ClauseClone
@@ -767,26 +777,30 @@ export record DirectAllDetail(..) where
 defBodyRefs : IrDef -> List String
 defBodyRefs d = irGlobalsOf (irDefFullBody d)
 
-anyRefIn : NameSet.NameSet -> List String -> Bool
-anyRefIn _ [] = False
-anyRefIn acc (r :: rest) = if NameSet.member r acc then True else anyRefIn acc rest
+anyRefIn : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} Bool
+anyRefIn sess _ [] = False
+anyRefIn sess acc (r :: rest) =
+  if NameSet.pMember sess r acc then True else anyRefIn sess acc rest
 
-unsafeDependentsRound : NameSet.NameSet -> List IrDef -> NameSet.NameSet
-unsafeDependentsRound unsafe defs =
-  foldl
-    (\acc, d =>
-      if anyRefIn acc (defBodyRefs d) then
-        NameSet.insert (irDefName d) acc
-      else acc)
-    unsafe
-    defs
+unsafeDependentsRound : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List IrDef ->{st s} NameSet.PNameSet s
+unsafeDependentsRound sess unsafe defs = unsafeDependentsRoundGo sess unsafe defs
 
-unsafeDependentsFix : Int -> NameSet.NameSet -> List IrDef -> NameSet.NameSet
-unsafeDependentsFix fuel unsafe defs =
+unsafeDependentsRoundGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List IrDef ->{st s} NameSet.PNameSet s
+unsafeDependentsRoundGo sess acc [] = acc
+unsafeDependentsRoundGo sess acc (d :: rest) =
+  if anyRefIn sess acc (defBodyRefs d) then
+    let acc2 = NameSet.pInsert sess (irDefName d) acc
+    in unsafeDependentsRoundGo sess acc2 rest
+  else
+    unsafeDependentsRoundGo sess acc rest
+
+unsafeDependentsFix : {s : Region} -> Session.Session s -> Int -> NameSet.PNameSet s -> List IrDef ->{st s} NameSet.PNameSet s
+unsafeDependentsFix sess fuel unsafe defs =
   if fuel <= 0 then unsafe
   else
-    let next = unsafeDependentsRound unsafe defs
-    in if NameSet.toList next == NameSet.toList unsafe then unsafe else unsafeDependentsFix (fuel - 1) next defs
+    let
+      next = unsafeDependentsRound sess unsafe defs
+    in if NameSet.pSize next == NameSet.pSize unsafe then unsafe else unsafeDependentsFix sess (fuel - 1) next defs
 
 -- | 对所有定义做 direct 降级并剔除残留下游（确定性，不依赖入口可达集）。
 export lowerAllDetail : LangNames -> List IrDef -> DirectAllDetail
@@ -797,9 +811,28 @@ lowerAllDetail ln defs =
     rewritten = rewriteDefs ln clonePairs inlined
     withClones = append rewritten (map cloneDefOf clonePairs)
     residual = residualDefNames ln withClones
-    unsafe = unsafeDependentsFix 64 (NameSet.fromFoldable residual) withClones
-    safe = filter (\d => not (NameSet.member (irDefName d) unsafe)) withClones
-  in DirectAllDetail safe (NameSet.toList unsafe) residual
+  in unsafeFilterResult residual withClones
+
+unsafeFilterResult : List String -> List IrDef -> DirectAllDetail
+unsafeFilterResult residual withClones =
+  Session.withSession (\sess =>
+    let
+      unsafe0 = pNameSetFromList sess residual
+      unsafe = unsafeDependentsFix sess 64 unsafe0 withClones
+      safe = filterOutByPNameSet sess unsafe (\d => irDefName d) withClones
+    in DirectAllDetail safe (pNameSetToList sess unsafe) residual)
+
+filterOutByPNameSet : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterOutByPNameSet sess names key [] = []
+filterOutByPNameSet sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    filterOutByPNameSet sess names key rest
+  else
+    x :: filterOutByPNameSet sess names key rest
+
+pNameSetToList : {s : Region} -> Session.Session s -> NameSet.PNameSet s ->{st s} List String
+pNameSetToList sess set =
+  NameSet.pFoldr sess (\t, acc => Session.textToString sess t :: acc) [] set
 
 -- | 尝试把可达定义整体降成 direct 效应，并返回逐定义的判定明细。
 export lowerDetail : LangNames -> List String -> List IrDef -> DirectLowerDetail

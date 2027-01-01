@@ -24,9 +24,11 @@
 -- 边界：只 import Base 与 `Native.{Abi,Frame,Live,Model,Repr}`；不改 ABI 与帧大小。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.IntIndex as IntIndex
 import qualified Compiler.Common.IntSet as IntSet
 import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
@@ -91,24 +93,31 @@ instrSlotOffs _ = []
 
 -- | 槽 → 访问次数，一次遍历算好（逐候选各扫一遍 `instrs` 是 O(候选 × 指令数)，
 --   直线函数全开之后会成为 codegen 的主要开销）。
-slotScoresOf : List Instr -> IntIndex.IntIndex Int
+slotScoresOf : {s : Region} -> List Instr ->{st s} IntIndex.PIntIndex s Int
 slotScoresOf instrs =
-  foldl (\acc, off => scoreBump acc off) IntIndex.empty (concatMap instrSlotOffs instrs)
+  scoreBumps (concatMap instrSlotOffs instrs) (IntIndex.pEmpty ())
 
-scoreBump : IntIndex.IntIndex Int -> Int -> IntIndex.IntIndex Int
+scoreBumps : {s : Region} -> List Int -> IntIndex.PIntIndex s Int ->{st s} IntIndex.PIntIndex s Int
+scoreBumps [] tbl = tbl
+scoreBumps (off :: rest) tbl =
+  let
+    tbl2 = scoreBump tbl off
+  in scoreBumps rest tbl2
+
+scoreBump : {s : Region} -> IntIndex.PIntIndex s Int -> Int ->{st s} IntIndex.PIntIndex s Int
 scoreBump tbl off =
-  case IntIndex.lookup off tbl of
-    Just n => IntIndex.insert off (n + 1) tbl
-    Nothing => IntIndex.insert off 1 tbl
+  case IntIndex.pLookup off tbl of
+    Just n => IntIndex.pInsert off (n + 1) tbl
+    Nothing => IntIndex.pInsert off 1 tbl
 
-slotScoreOf : IntIndex.IntIndex Int -> Int -> Int
+slotScoreOf : {s : Region} -> IntIndex.PIntIndex s Int -> Int ->{st s} Int
 slotScoreOf tbl off =
-  case IntIndex.lookup off tbl of
+  case IntIndex.pLookup off tbl of
     Just n => n
     Nothing => 0
 
 -- | 前 `k` 个最常出现的槽（只收访问次数 > 0 的）。
-pickTop : Int -> List Int -> IntIndex.IntIndex Int -> List Int
+pickTop : {s : Region} -> Int -> List Int -> IntIndex.PIntIndex s Int ->{st s} List Int
 pickTop k candidates scores =
   if k <= 0 then
     []
@@ -119,9 +128,14 @@ pickTop k candidates scores =
         let
           slot = firstOf p
           score = secondOf p
-        in if score <= 0 then [] else slot :: pickTop (k - 1) (withoutInt slot candidates) scores
+        in if score <= 0 then
+             []
+           else
+             let
+               rest = pickTop (k - 1) (withoutInt slot candidates) scores
+             in slot :: rest
 
-bestOf : List Int -> IntIndex.IntIndex Int -> Maybe (Int, Int) -> Maybe (Int, Int)
+bestOf : {s : Region} -> List Int -> IntIndex.PIntIndex s Int -> Maybe (Int, Int) ->{st s} Maybe (Int, Int)
 bestOf [] _ best = best
 bestOf (s :: rest) scores best =
   let
@@ -469,11 +483,16 @@ isArgReg r =
   sameReg r Rdi || sameReg r Rsi || sameReg r Rdx || sameReg r Rcx || sameReg r R8 || sameReg r R9
 
 -- | 入口由 ABI 参数寄存器绑定的**标量**槽偏移（帧里记的事实，不看产出的指令）。
-argBindOffs : Frame -> IntSet.IntSet -> List (Int, Reg)
-argBindOffs f scalars =
-  filter
-    (\p => IntSet.member (firstOf p) scalars)
-    (map (\p => (slotOff (firstOf p), secondOf p)) f.frArgBinds)
+argBindOffs : {s : Region} -> Frame -> IntSet.PIntSet s ->{st s} List (Int, Reg)
+argBindOffs f scalars = argBindOffsGo scalars f.frArgBinds
+
+argBindOffsGo : {s : Region} -> IntSet.PIntSet s -> List (Slot, Reg) ->{st s} List (Int, Reg)
+argBindOffsGo _ [] = []
+argBindOffsGo scalars ((sl, r) :: rest) =
+  if IntSet.pMember (slotOff sl) scalars then
+    (slotOff sl, r) :: argBindOffsGo scalars rest
+  else
+    argBindOffsGo scalars rest
 
 hasRepMov : List Instr -> Bool
 hasRepMov instrs = foldl (\acc, i => acc || repMovInstr i) False instrs
@@ -485,9 +504,17 @@ repMovInstr _ = False
 
 -- | 循环携带的标量槽可以直接住进它自己的来参寄存器（bind 变成自搬运），函数里没有
 --   再写这个寄存器（call / div / syscall 由 `writesRegIn` 判为写）时才这么做。
-identityArgReps : List (Int, Reg) -> IntSet.IntSet -> List Instr -> List (Int, Reg)
+identityArgReps : {s : Region} -> List (Int, Reg) -> IntSet.PIntSet s -> List Instr ->{st s} List (Int, Reg)
 identityArgReps binds carried instrs =
-  filter (\p => IntSet.member (firstOf p) carried) (identityArgRepsAll binds instrs)
+  filterPairByMember carried (identityArgRepsAll binds instrs)
+
+filterPairByMember : {s : Region} -> IntSet.PIntSet s -> List (Int, Reg) ->{st s} List (Int, Reg)
+filterPairByMember _ [] = []
+filterPairByMember set (p :: rest) =
+  if IntSet.pMember (firstOf p) set then
+    p :: filterPairByMember set rest
+  else
+    filterPairByMember set rest
 
 -- | 来参槽住进它自己的来参寄存器：**不占 callee-saved、不改帧**，直线函数也零成本。
 --   函数里没有再写这个寄存器（call / div / syscall 由 `writesRegIn` 算写）才成立。
@@ -501,22 +528,44 @@ identityArgRepsAll binds instrs =
 straightPromoteMin : Int
 straightPromoteMin = 4
 
+straightCandidates : {s : Region} -> IntSet.PIntSet s -> IntIndex.PIntIndex s Int -> List Int ->{st s} List Int
+straightCandidates _ _ [] = []
+straightCandidates identityOffs scores (off :: rest) =
+  if not (IntSet.pMember off identityOffs) && slotScoreOf scores off >= straightPromoteMin then
+    off :: straightCandidates identityOffs scores rest
+  else
+    straightCandidates identityOffs scores rest
+
+carriedCandidates : {s : Region} -> IntSet.PIntSet s -> IntSet.PIntSet s -> List Int ->{st s} List Int
+carriedCandidates _ _ [] = []
+carriedCandidates carriedSet identityOffs (off :: rest) =
+  if IntSet.pMember off carriedSet && not (IntSet.pMember off identityOffs) then
+    off :: carriedCandidates carriedSet identityOffs rest
+  else
+    carriedCandidates carriedSet identityOffs rest
+
 export promoteLoops : Frame -> List Instr -> RegPlan
 promoteLoops frame instrs =
+  Session.withSession (\sess => promoteLoopsSess sess frame instrs)
+
+promoteLoopsSess : {s : Region} -> Session.Session s -> Frame -> List Instr ->{st s} RegPlan
+promoteLoopsSess sess frame instrs =
   let
     scalarOffs =
       map (\p => slotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) frame.frKinds)
-    binds = argBindOffs frame (IntSet.fromFoldable scalarOffs)
+    scalars = IntSet.pFromList scalarOffs
+    binds = argBindOffs frame scalars
   in if not (frameReused False instrs) then
     let
       -- 直线函数：没有回边，只按访问次数提升。来参恒等提升零帧开销；其余槽付一次
       -- push/pop（2 次内存访问），访问次数到 `straightPromoteMin` 才划算。
       identity = identityArgRepsAll binds instrs
-      identityOffs = IntSet.fromFoldable (map firstOf identity)
+      identityOffs = IntSet.pFromList (map firstOf identity)
       scores = slotScoresOf instrs
-      candidates = filter (\off => not (IntSet.member off identityOffs) && slotScoreOf scores off >= straightPromoteMin) scalarOffs
+      candidates = straightCandidates identityOffs scores scalarOffs
       top = pickTop maxPromoted candidates scores
-      rest = filterInts (IntSet.fromFoldable top) candidates
+      topDrop = IntSet.pFromList top
+      rest = filterInts topDrop candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
       reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
@@ -529,13 +578,14 @@ promoteLoops frame instrs =
   else
     let
       carried = loopCarriedSlots instrs
-      identity = identityArgReps binds (IntSet.fromFoldable carried) instrs
-      identityOffs = IntSet.fromFoldable (map firstOf identity)
+      carriedSet = IntSet.pFromList carried
+      identity = identityArgReps binds carriedSet instrs
+      identityOffs = IntSet.pFromList (map firstOf identity)
       scores = slotScoresOf instrs
-      carriedSet = IntSet.fromFoldable carried
-      candidates = filter (\off => IntSet.member off carriedSet && not (IntSet.member off identityOffs)) scalarOffs
+      candidates = carriedCandidates carriedSet identityOffs scalarOffs
       top = pickTop maxPromoted candidates scores
-      rest = filterInts (IntSet.fromFoldable top) candidates
+      topDrop = IntSet.pFromList top
+      rest = filterInts topDrop candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
       reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
@@ -543,7 +593,7 @@ promoteLoops frame instrs =
       saveBytes = 8 * length saved + (if odd (length saved) then 8 else 0)
       body0 = map (\i => mapValueOperands reps i) instrs
       body1 = if saveBytes == 0 then body0 else shiftPositiveOffsets saveBytes body0
-      body2 = hoistLoopConsts body1
+      body2 = hoistLoopConstsSess sess body1
       body3 = retargetSetccPass body2
       body = raxChainPass (scratchFoldPass body3)
     in RegPlan (restoreTailJumps saved body) saved
@@ -554,9 +604,9 @@ promoteLoops frame instrs =
 -- | `mov [slot], rS … mov rD, [slot]`：槽在函数里只出现这两次（纯中转临时），直线段内
 --   又有空闲 scratch 时，把两次内存访问换成寄存器搬运。call/div/syscall 由
 --   `instrWritesReg` 判为写 scratch，自动放弃。
-slotCountOf : IntIndex.IntIndex Int -> Int -> Int
+slotCountOf : {s : Region} -> IntIndex.PIntIndex s Int -> Int ->{st s} Int
 slotCountOf counts off =
-  case IntIndex.lookup off counts of
+  case IntIndex.pLookup off counts of
     Just n => n
     Nothing => 0
 
@@ -617,9 +667,16 @@ straightBetween : List Instr -> Bool
 straightBetween instrs = foldl (\acc, i => acc && not (blockBoundary i)) True instrs
 
 export foldSlotRoundTrips : List Instr -> List Instr
-foldSlotRoundTrips instrs = foldSlotFuel (length instrs + 1) [] (slotScoresOf instrs) instrs
+foldSlotRoundTrips instrs =
+  Session.withSession (\_ => foldSlotRoundTripsSt instrs)
 
-foldSlotFuel : Int -> List SpillSpan -> IntIndex.IntIndex Int -> List Instr -> List Instr
+foldSlotRoundTripsSt : {s : Region} -> List Instr ->{st s} List Instr
+foldSlotRoundTripsSt instrs =
+  let
+    counts = slotScoresOf instrs
+  in foldSlotFuel (length instrs + 1) [] counts instrs
+
+foldSlotFuel : {s : Region} -> Int -> List SpillSpan -> IntIndex.PIntIndex s Int -> List Instr ->{st s} List Instr
 foldSlotFuel fuel live counts instrs =
   if fuel <= 0 then
     instrs
@@ -629,13 +686,14 @@ foldSlotFuel fuel live counts instrs =
       Just p =>
         let
           span = secondOf p
-        in foldSlotFuel (fuel - 1) (span :: live) (IntIndex.insert span.ssSlot 0 counts) (firstOf p)
+          counts2 = IntIndex.pInsert span.ssSlot 0 counts
+        in foldSlotFuel (fuel - 1) (span :: live) counts2 (firstOf p)
 
 -- | 找第一处可折叠的 `mov [slot], rS … mov rD, [slot]`；返回 Nothing 表示没有。
 --   标量槽（`NClsScalar`）的值不会是 GC 根，所以来源可以是任意寄存器；指针槽不折。
 --   `idx` 是当前指令在整段里的下标（折叠不改变指令数，所以下标跨轮稳定）。
 --   `counts` 是槽访问次数表：折叠只删掉该槽的两处访问，成功时把它清零即可，其余槽不变。
-foldSlotOnce : IntIndex.IntIndex Int -> Int -> List SpillSpan -> List Instr -> Maybe (List Instr, SpillSpan)
+foldSlotOnce : {s : Region} -> IntIndex.PIntIndex s Int -> Int -> List SpillSpan -> List Instr ->{st s} Maybe (List Instr, SpillSpan)
 foldSlotOnce _ _ _ [] = Nothing
 foldSlotOnce counts idx live (i :: rest) =
   case i of
@@ -915,7 +973,13 @@ setccRaxDead (i :: rest) =
 --   提升点是第一条标签之前——来参绑定已经完成，自递归回边与内部回边都从标签之后进入。
 export hoistLoopConsts : List Instr -> List Instr
 hoistLoopConsts instrs =
-  if natToInt (NameSet.size (backTargetsOf instrs)) /= 1 then
+  Session.withSession (\sess => hoistLoopConstsSess sess instrs)
+
+hoistLoopConstsSess : {s : Region} -> Session.Session s -> List Instr ->{st s} List Instr
+hoistLoopConstsSess sess instrs =
+  let
+    backTargets = backTargetsOf sess instrs
+  in if NameSet.pSize backTargets /= 1 then
     instrs
   else
     case firstLabelIndex instrs of
@@ -928,27 +992,48 @@ hoistLoopConsts instrs =
         else
           let
             consts = map secondOf hoisted
-            dropped = IntSet.fromFoldable (map firstOf hoisted)
-            kept = filter (\p => not (IntSet.member (firstOf p) dropped)) (indexInstrs instrs)
+            dropped = IntSet.pFromList (map firstOf hoisted)
+            kept = filterNotInts dropped (indexInstrs instrs)
           in insertAt li consts (map secondOf kept)
 
 -- | 回边目标（不同标签去重）。单回边目标才允许提升。
-backTargetsOf : List Instr -> NameSet.NameSet
-backTargetsOf instrs = backTargetsGo NameSet.empty NameSet.empty instrs
+backTargetsOf : {s : Region} -> Session.Session s -> List Instr ->{st s} NameSet.PNameSet s
+backTargetsOf sess instrs = backTargetsGo sess (NameSet.pEmpty ()) (NameSet.pEmpty ()) instrs
 
-backTargetsGo : NameSet.NameSet -> NameSet.NameSet -> List Instr -> NameSet.NameSet
-backTargetsGo seen acc [] = acc
-backTargetsGo seen acc (i :: rest) =
+backTargetsGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List Instr ->{st s} NameSet.PNameSet s
+backTargetsGo sess seen acc [] = acc
+backTargetsGo sess seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => backTargetsGo (NameSet.insert (labelString l) seen) acc rest
-    (IOp (IJmp l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
-    (IOp (IJcc _ l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
+    (IOp (ILabel l)) =>
+      let
+        seen2 = NameSet.pInsert sess (labelString l) seen
+      in backTargetsGo sess seen2 acc rest
+    (IOp (IJmp l)) =>
+      let
+        acc2 = addBack sess (labelString l) seen acc
+      in backTargetsGo sess seen acc2 rest
+    (IOp (IJcc _ l)) =>
+      let
+        acc2 = addBack sess (labelString l) seen acc
+      in backTargetsGo sess seen acc2 rest
     -- 回边目标判定：只有 `ILabel` / `IJmp` / `IJcc` 参与，其余指令不改变标签可见集。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-    _ => backTargetsGo seen acc rest
+    _ => backTargetsGo sess seen acc rest
 
-addBack : String -> NameSet.NameSet -> NameSet.NameSet -> NameSet.NameSet
-addBack l seen acc = if NameSet.member l seen && not (NameSet.member l acc) then NameSet.insert l acc else acc
+addBack : {s : Region} -> Session.Session s -> String -> NameSet.PNameSet s -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+addBack sess l seen acc =
+  if NameSet.pMember sess l seen && not (NameSet.pMember sess l acc) then
+    NameSet.pInsert sess l acc
+  else
+    acc
+
+filterNotInts : {s : Region} -> IntSet.PIntSet s -> List (Int, Instr) ->{st s} List (Int, Instr)
+filterNotInts _ [] = []
+filterNotInts drop (p :: rest) =
+  if IntSet.pMember (firstOf p) drop then
+    filterNotInts drop rest
+  else
+    p :: filterNotInts drop rest
 
 firstLabelIndex : List Instr -> Maybe Int
 firstLabelIndex instrs = firstLabelGo 0 instrs
@@ -1043,10 +1128,10 @@ isScalarCls : NCls -> Bool
 isScalarCls NClsScalar = True
 isScalarCls _ = False
 
-filterInts : IntSet.IntSet -> List Int -> List Int
+filterInts : {s : Region} -> IntSet.PIntSet s -> List Int ->{st s} List Int
 filterInts _ [] = []
 filterInts drop (x :: rest) =
-  if IntSet.member x drop then filterInts drop rest else x :: filterInts drop rest
+  if IntSet.pMember x drop then filterInts drop rest else x :: filterInts drop rest
 
 writesRegIn : Reg -> List Instr -> Bool
 writesRegIn r instrs = foldl (\acc, i => acc || instrWritesReg r i) False instrs
@@ -1303,8 +1388,8 @@ lookupArms : String -> List (String, List String) -> Maybe (List String)
 lookupArms _ [] = Nothing
 lookupArms k ((k2, arms) :: rest) = if k == k2 then Just arms else lookupArms k rest
 
-threadBlock : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.NameSet -> NameSet.NameSet -> List Reg -> List Instr -> List (List Instr) -> List Instr
-threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
+threadBlock : {s : Region} -> Session.Session s -> List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.PNameSet s -> NameSet.PNameSet s -> List Reg -> List Instr -> List (List Instr) ->{st s} List Instr
+threadBlock sess disps tables guards safeArms safeDisps deadRegs block rest =
   case splitTerm block of
     Just (pre, term, _rest2) =>
       case term of
@@ -1322,7 +1407,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                             fall = fallLabelOf guard
                             tail = ((if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp (Sym.regsLabel caseK)))]) : List Instr)
                             tests =
-                              ((if fastGuardEdge guard pre caseK safeArms safeDisps then
+                              ((if fastGuardEdge sess guard pre caseK safeArms safeDisps then
                                 []
                               else
                                 [guard.tgTest]) : List Instr)
@@ -1346,9 +1431,9 @@ isQuadOf : String -> Instr -> Bool
 isQuadOf lbl ((IOp (IQuadLabel l))) = labelString l == lbl
 isQuadOf _ _ = False
 
-safeArmLabels : List Instr -> List (String, List String) -> NameSet.NameSet
-safeArmLabels instrs tables =
-  NameSet.fromFoldable
+safeArmLabels : {s : Region} -> Session.Session s -> List Instr -> List (String, List String) ->{st s} NameSet.PNameSet s
+safeArmLabels sess instrs tables =
+  NameSet.pFromList sess
     (filter
       (\l => labelRefCount l instrs == 0 && quadRefCount l instrs == 1)
       (concatMap secondOf tables))
@@ -1357,9 +1442,9 @@ safeArmLabels instrs tables =
 --   子减结果 `n'` 的符号与 `test n', n'` 等价（`n` 进入时 > 0、k ≥ 1，64 位不溢出），
 --   所以复制守卫测试时可以直接复用 `sub` 的标志位。臂只能从分派表进来（没有其它
 --   跳转引用）才成立。
-fastGuardEdge : ThrGuard -> List Instr -> String -> NameSet.NameSet -> NameSet.NameSet -> Bool
-fastGuardEdge guard pre arm safeArms safeDisps =
-  fastGuardOnTest guard pre && NameSet.member arm safeArms && NameSet.member guard.tgTarget safeDisps
+fastGuardEdge : {s : Region} -> Session.Session s -> ThrGuard -> List Instr -> String -> NameSet.PNameSet s -> NameSet.PNameSet s ->{st s} Bool
+fastGuardEdge sess guard pre arm safeArms safeDisps =
+  fastGuardOnTest guard pre && NameSet.pMember sess arm safeArms && NameSet.pMember sess guard.tgTarget safeDisps
 
 -- | 体尾的 `sub n, k`（k ≥ 1）之后 `jg` 与 `test n, n; jg` 等价：臂只在守卫通过后
 --   执行，n > 0 时减 1 不溢出。
@@ -1388,12 +1473,12 @@ nextBlockLabel (b :: _) =
     _ => Nothing
 nextBlockLabel [] = Nothing
 
-threadBlocks : List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.NameSet -> NameSet.NameSet -> List Reg -> List (List Instr) -> List Instr
-threadBlocks disps tables guards safeArms safeDisps deadRegs (b :: rest) =
+threadBlocks : {s : Region} -> Session.Session s -> List (String, ThrDisp) -> List (String, List String) -> List ThrGuard -> NameSet.PNameSet s -> NameSet.PNameSet s -> List Reg -> List (List Instr) ->{st s} List Instr
+threadBlocks sess disps tables guards safeArms safeDisps deadRegs (b :: rest) =
   append
-    (threadBlock disps tables guards safeArms safeDisps deadRegs b rest)
-    (threadBlocks disps tables guards safeArms safeDisps deadRegs rest)
-threadBlocks _ _ _ _ _ _ [] = []
+    (threadBlock sess disps tables guards safeArms safeDisps deadRegs b rest)
+    (threadBlocks sess disps tables guards safeArms safeDisps deadRegs rest)
+threadBlocks _ _ _ _ _ _ _ [] = []
 
 -- | `mov rax, imm; mov r, rax` → `mov r, imm`（`rax` 之后不再读）。提升后的
 --   常量写常见这个形状，回边直连需要它是立即数写。
@@ -1414,8 +1499,12 @@ foldConstCopies [] = []
 -- | 回边直连与两级守卫旋转：见本节说明。没有守卫时原样返回。
 export optimizeDispatch : List Instr -> List Instr
 optimizeDispatch raw =
+  Session.withSession (\sess => optimizeDispatchSess sess raw)
+
+optimizeDispatchSess : {s : Region} -> Session.Session s -> List Instr ->{st s} List Instr
+optimizeDispatchSess sess raw =
   let
-    folded = foldSelectPass $ hoistLoopConsts $ foldConstCopies raw
+    folded = foldSelectPass (hoistLoopConstsSess sess (foldConstCopies raw))
     instrs = folded
     disps = collectDisps instrs
     guards = collectGuards instrs
@@ -1424,12 +1513,15 @@ optimizeDispatch raw =
   else
     let
       tables = collectTables instrs
-      safeArms = safeArmLabels instrs tables
-      safeDisps = NameSet.fromFoldable (filter (\l => labelRefCount l instrs == 1) (map firstOf disps))
+      safeArms = safeArmLabels sess instrs tables
+      safeDisps = NameSet.pFromList sess (filter (\l => labelRefCount l instrs == 1) (map firstOf disps))
       blocks = map (addFallLabelToBlock guards) (splitBlocks instrs)
       deadRegs = deadStateRegs disps guards instrs
-      threaded = threadBlocks disps tables guards safeArms safeDisps deadRegs blocks
-    in alignSmallLoops $ foldDivSignChains $ foldDivChains $ dropRedundantTests $ dropDeadFlagWrites $ rotateSelfLoops $ rotateGuardBlocks guards $ splitBlocks threaded
+      threaded = threadBlocks sess disps tables guards safeArms safeDisps deadRegs blocks
+      rotated = rotateSelfLoops (rotateGuardBlocks guards (splitBlocks threaded))
+      noDead = dropDeadFlagWritesSt rotated
+      final = alignSmallLoops (foldDivSignChains (foldDivChains (dropRedundantTests noDead)))
+    in final
 
 -- ---------------------------------------------------------------
 -- 标量三元选择（cmov）
@@ -1764,6 +1856,10 @@ selfGuard _ = Nothing
 -- 读点之后对它的 `mov reg, imm|reg` 写就是死写。
 export dropDeadFlagWrites : List Instr -> List Instr
 dropDeadFlagWrites instrs =
+  Session.withSession (\_ => dropDeadFlagWritesSt instrs)
+
+dropDeadFlagWritesSt : {s : Region} -> List Instr ->{st s} List Instr
+dropDeadFlagWritesSt instrs =
   if hasCallLike instrs then
     instrs
   else
@@ -1773,8 +1869,9 @@ dropDeadFlagWrites instrs =
       instrs
     else
       let
-        drop = IntSet.fromFoldable (concatMap (\r => writesAfterRead instrs r) dead)
-      in map secondOf $ filter (\p => not (IntSet.member (firstOf p) drop)) $ indexInstrs instrs
+        drop = IntSet.pFromList (concatMap (\r => writesAfterRead instrs r) dead)
+        kept = filterNotInts drop (indexInstrs instrs)
+      in map secondOf kept
 
 flagCandidateRegs : List Reg
 flagCandidateRegs = [Rbx, R12, R13, R14, R15, Rdi, Rsi, Rdx, Rcx, R8, R9, R10, R11]
@@ -1863,41 +1960,47 @@ droppableWrite _ _ = False
 -- 回边目标（向后 `jcc` 的标签）所在的块 ≤ 16 条时，块前补 `.p2align 4`。
 export alignSmallLoops : List Instr -> List Instr
 alignSmallLoops instrs =
+  Session.withSession (\sess => alignSmallLoopsSess sess instrs)
+
+alignSmallLoopsSess : {s : Region} -> Session.Session s -> List Instr ->{st s} List Instr
+alignSmallLoopsSess sess instrs =
   let
-    targets = backwardJccTargets instrs
-  in alignGo False targets instrs
+    targets = backwardJccTargets sess instrs
+  in alignGo sess False targets instrs
 
-backwardJccTargets : List Instr -> NameSet.NameSet
-backwardJccTargets instrs = targetGo NameSet.empty NameSet.empty instrs
+backwardJccTargets : {s : Region} -> Session.Session s -> List Instr ->{st s} NameSet.PNameSet s
+backwardJccTargets sess instrs = targetGo sess (NameSet.pEmpty ()) (NameSet.pEmpty ()) instrs
 
-targetGo : NameSet.NameSet -> NameSet.NameSet -> List Instr -> NameSet.NameSet
-targetGo seen acc [] = acc
-targetGo seen acc (i :: rest) =
+targetGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List Instr ->{st s} NameSet.PNameSet s
+targetGo _ _ acc [] = acc
+targetGo sess seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => targetGo (NameSet.insert (labelString l) seen) acc rest
+    (IOp (ILabel l)) =>
+      let
+        seen2 = NameSet.pInsert sess (labelString l) seen
+      in targetGo sess seen2 acc rest
     (IOp (IJcc _ l)) =>
-      if NameSet.member (labelString l) seen && not (NameSet.member (labelString l) acc) then
-        targetGo seen (NameSet.insert (labelString l) acc) rest
-      else
-        targetGo seen acc rest
+      let
+        acc2 = addBack sess (labelString l) seen acc
+      in targetGo sess seen acc2 rest
     -- 向后 `jcc` 目标：只有 `ILabel` / `IJcc` 参与；与 `backTargetsGo`（`jmp` + `jcc`）
     -- 的差别是真实语义（这里不收 `jmp`），不是可以合并的重复。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-    _ => targetGo seen acc rest
+    _ => targetGo sess seen acc rest
 
-alignGo : Bool -> NameSet.NameSet -> List Instr -> List Instr
-alignGo _ _ [] = []
-alignGo aligned targets (i :: rest) =
+alignGo : {s : Region} -> Session.Session s -> Bool -> NameSet.PNameSet s -> List Instr ->{st s} List Instr
+alignGo _ _ _ [] = []
+alignGo sess aligned targets (i :: rest) =
   case i of
-    (IOp (IAlign _)) => i :: alignGo True targets rest
+    (IOp (IAlign _)) => i :: alignGo sess True targets rest
     (IOp (ILabel l)) =>
-      if NameSet.member (labelString l) targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
-        (IOp (IAlign 4)) :: i :: alignGo True targets rest
+      if NameSet.pMember sess (labelString l) targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
+        (IOp (IAlign 4)) :: i :: alignGo sess True targets rest
       else
-        i :: alignGo False targets rest
+        i :: alignGo sess False targets rest
     -- 循环对齐：只对齐 `ILabel`（`IAlign` 由前一臂吃掉），其余指令原序透传。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-    _ => i :: alignGo False targets rest
+    _ => i :: alignGo sess False targets rest
 
 blockLength : List Instr -> Int
 blockLength [] = 0

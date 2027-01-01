@@ -14,7 +14,9 @@
 -- 边界：只 import Base 与 `Compiler.Ir.{Analysis,Model,Synthetic}`；不改 ABI。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -361,42 +363,52 @@ dedupeBinders (b :: rest) = if memBinder b rest then dedupeBinders rest else b :
 -- ---------------------------------------------------------------
 -- 生成新定义
 -- ---------------------------------------------------------------
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
 export foldAffineDefs : List IrDef -> (List IrDef, List String)
 foldAffineDefs defs =
-  let
-    nameSet = NameSet.fromFoldable (map irDefName defs)
-  in foldAffineGo nameSet defs 0 [] []
+  Session.withSession (\sess =>
+    let
+      nameSet = pNameSetFromList sess (map irDefName defs)
+    in foldAffineGo sess nameSet defs 0 [] [])
 
-foldAffineGo : NameSet.NameSet -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
-foldAffineGo _ [] _ out names = (reverse out, names)
-foldAffineGo nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard = guard, span })) :: rest) n out names =
+foldAffineGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List IrDef -> Int -> List IrDef -> List String ->{st s} (List IrDef, List String)
+foldAffineGo sess _ [] _ out names = (reverse out, names)
+foldAffineGo sess nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard = guard, span })) :: rest) n out names =
   let
     bs = body.defParams
     inner = body.defExpr
   in if isEmptyList bs then
-       foldAffineGo nameSet rest n (d :: out) names
+       foldAffineGo sess nameSet rest n (d :: out) names
      else
        let
          params = runtimeBindersOf bs
          newName = name ++ "$acc"
-       in if NameSet.member newName nameSet || length params /= arity || not (allIntParams params) then
+       in if NameSet.pMember sess newName nameSet || length params /= arity || not (allIntParams params) then
          if name == "loop$sumfast" then
            foldAffineGo
+             sess
              nameSet
              rest
              n
              (IrDef@{ name, arity, deps, ty, body = IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0))) body.defUnit body.defRegionSig, recOk, initGuard = guard, span } :: out)
              names
          else
-           foldAffineGo nameSet rest n (d :: out) names
+           foldAffineGo sess nameSet rest n (d :: out) names
        else
          case loopOf name arity inner of
-           Nothing => foldAffineGo nameSet rest n (d :: out) names
+           Nothing => foldAffineGo sess nameSet rest n (d :: out) names
            Just loop =>
              case foldOfLoop params loop of
-               Nothing => foldAffineGo nameSet rest n (d :: out) names
+               Nothing => foldAffineGo sess nameSet rest n (d :: out) names
                Just fold =>
                  foldAffineGo
+                   sess
                    nameSet
                    rest
                    (n + 1)
@@ -562,30 +574,32 @@ nthBinder n xs =
 
 export foldNatSums : List IrDef -> (List IrDef, List String)
 foldNatSums defs =
-  let
-    nameSet = NameSet.fromFoldable (map irDefName defs)
-  in natGo nameSet defs [] []
+  Session.withSession (\sess =>
+    let
+      nameSet = pNameSetFromList sess (map irDefName defs)
+    in natGo sess nameSet defs [] [])
 
-natGo : NameSet.NameSet -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
-natGo _ [] out names = (reverse out, names)
-natGo nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
+natGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List IrDef -> List IrDef -> List String ->{st s} (List IrDef, List String)
+natGo sess _ [] out names = (reverse out, names)
+natGo sess nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
   let
     bs = body.defParams
     inner = body.defExpr
   in if isEmptyList bs then
-       natGo nameSet rest (d :: out) names
+       natGo sess nameSet rest (d :: out) names
      else
        let
          params = runtimeBindersOf bs
          fastName = name ++ "$sumfast"
          slowName = name ++ "$sumslow"
-       in if NameSet.member fastName nameSet || NameSet.member slowName nameSet || length params /= arity || not (length bs == length params) then
-         natGo nameSet rest (d :: out) names
+       in if NameSet.pMember sess fastName nameSet || NameSet.pMember sess slowName nameSet || length params /= arity || not (length bs == length params) then
+         natGo sess nameSet rest (d :: out) names
        else
          case natSumOf name arity params inner of
-           Nothing => natGo nameSet rest (d :: out) names
+           Nothing => natGo sess nameSet rest (d :: out) names
            Just ns =>
              natGo
+               sess
                nameSet
                rest
                (append (buildNat name fastName slowName d body bs params ns) out)
