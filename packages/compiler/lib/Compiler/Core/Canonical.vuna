@@ -15,7 +15,10 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Encoding
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Compiler.Core.Term
 import Compiler.Common.Loc
 
@@ -173,6 +176,217 @@ encTerm (TProjAt base offset fieldTy) acc = encTagAt termTags TagProjAt $ encTer
 -- | 整项编码成一个字节串（供 SHA-256 直接取摘要）。
 export encTermBytes : Term -> String
 encTermBytes t = encTop encTerm t
+
+-- ---------------------------------------------------------------
+-- 编码（会话 arena 直写版；与旧累积器编码字节一致）
+-- ---------------------------------------------------------------
+export encRigText : {s : Region} -> Session.Session s -> Rig ->{st s} Unit
+encRigText sess Rig0 = encTagAtText sess rigTags RigTag0
+encRigText sess Rig1 = encTagAtText sess rigTags RigTag1
+encRigText sess RigAtMost1 = encTagAtText sess rigTags RigTagAtMost1
+encRigText sess RigOmega = encTagAtText sess rigTags RigTagOmega
+
+encArgText : {s : Region} -> Session.Session s -> (Term, Rig) ->{st s} Unit
+encArgText sess (t, r) =
+  let
+    _ = encTermText sess t
+  in encRigText sess r
+
+encArgsGoText : {s : Region} -> Session.Session s -> List (Term, Rig) ->{st s} Unit
+encArgsGoText sess [] = MkUnit
+encArgsGoText sess (x :: rest) =
+  let
+    _ = encArgText sess x
+  in encArgsGoText sess rest
+
+encArgsText : {s : Region} -> Session.Session s -> List (Term, Rig) ->{st s} Unit
+encArgsText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encArgsGoText sess xs
+
+export encBinderText : {s : Region} -> Session.Session s -> (String, Rig) ->{st s} Unit
+encBinderText sess (n, r) =
+  let
+    _ = encStringText sess n
+  in encRigText sess r
+
+encBindersGoText : {s : Region} -> Session.Session s -> List (String, Rig) ->{st s} Unit
+encBindersGoText sess [] = MkUnit
+encBindersGoText sess (b :: rest) =
+  let
+    _ = encBinderText sess b
+  in encBindersGoText sess rest
+
+export encBindersText : {s : Region} -> Session.Session s -> List (String, Rig) ->{st s} Unit
+encBindersText sess bs =
+  let
+    _ = encListHeadText sess (lenOf bs)
+  in encBindersGoText sess bs
+
+encAltText : {s : Region} -> Session.Session s -> CaseAlt ->{st s} Unit
+encAltText sess (CaseAlt n bs b) =
+  let
+    _ = encStringText sess n
+    _ = encBindersText sess (binderPairs bs)
+  in encTermText sess b
+
+encAltsGoText : {s : Region} -> Session.Session s -> List CaseAlt ->{st s} Unit
+encAltsGoText sess [] = MkUnit
+encAltsGoText sess (a :: rest) =
+  let
+    _ = encAltText sess a
+  in encAltsGoText sess rest
+
+encAltsText : {s : Region} -> Session.Session s -> List CaseAlt ->{st s} Unit
+encAltsText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encAltsGoText sess xs
+
+encIntsGoText : {s : Region} -> Session.Session s -> List Int ->{st s} Unit
+encIntsGoText sess [] = MkUnit
+encIntsGoText sess (x :: rest) =
+  let
+    _ = encIntText sess x
+  in encIntsGoText sess rest
+
+encIntsText : {s : Region} -> Session.Session s -> List Int ->{st s} Unit
+encIntsText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encIntsGoText sess xs
+
+encLamOriginText : {s : Region} -> Session.Session s -> LamOrigin ->{st s} Unit
+encLamOriginText sess LamDefParam = encTagAtText sess lamOriginTags LamOriginTagDefParam
+encLamOriginText sess LamLetBeta = encTagAtText sess lamOriginTags LamOriginTagLetBeta
+encLamOriginText sess LamValue = encTagAtText sess lamOriginTags LamOriginTagValue
+
+encLamMarkText : {s : Region} -> Session.Session s -> LamMark ->{st s} Unit
+encLamMarkText sess LamPlain = encTagAtText sess lamMarkTags LamMarkTagPlain
+encLamMarkText sess LamLinearClosure = encTagAtText sess lamMarkTags LamMarkTagLinearClosure
+
+encMaybeTermText : {s : Region} -> Session.Session s -> Maybe Term ->{st s} Unit
+encMaybeTermText sess Nothing = Session.appendArenaByte sess 48
+encMaybeTermText sess (Just t) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encTermText sess t
+
+encLamSlotText : {s : Region} -> Session.Session s -> LamSlot ->{st s} Unit
+encLamSlotText sess slot =
+  let
+    _ = encLamOriginText sess slot.lamOrigin
+    _ = encLamMarkText sess slot.lamMark
+    _ = encMaybeTermText sess slot.lamBinderTy
+  in encMaybeTermText sess slot.lamResultTy
+
+export encTermText : {s : Region} -> Session.Session s -> Term ->{st s} Unit
+encTermText sess (TVar n i _) =
+  let
+    _ = encTagAtText sess termTags TagVar
+    _ = encStringText sess n
+  in encIntText sess i
+encTermText sess (TMeta m) =
+  let
+    _ = encTagAtText sess termTags TagMeta
+  in encIntText sess m
+encTermText sess (TGlobal g) =
+  let
+    _ = encTagAtText sess termTags TagGlobal
+  in encStringText sess g
+encTermText sess (TType l) =
+  let
+    _ = encTagAtText sess termTags TagType
+  in encIntText sess (levelToInt l)
+encTermText sess (TPi@{ name = n, implicit = i, rig = r, row, dom = d, cod = c }) =
+  let
+    _ = encTagAtText sess termTags TagPi
+    _ = encStringText sess n
+    _ = encBoolText sess i
+    _ = encRigText sess r
+    _ = encTermText sess row
+    _ = encTermText sess d
+  in encTermText sess c
+encTermText sess (TLam@{ name = n, rig = r, slot, body = b, .. }) =
+  let
+    _ = encTagAtText sess termTags TagLam
+    _ = encStringText sess n
+    _ = encRigText sess r
+    _ = encLamSlotText sess slot
+  in encTermText sess b
+encTermText sess (TApp@{ fn = f, arg = a, rig = r, .. }) =
+  let
+    _ = encTagAtText sess termTags TagApp
+    _ = encTermText sess f
+    _ = encTermText sess a
+  in encRigText sess r
+encTermText sess (TCon c args) =
+  let
+    _ = encTagAtText sess termTags TagCon
+    _ = encStringText sess c
+  in encArgsText sess args
+encTermText sess (TCase s alts) =
+  let
+    _ = encTagAtText sess termTags TagCase
+    _ = encTermText sess s
+  in encAltsText sess alts
+encTermText sess (TProj@{ base = b, ctor = c, tele, idx, fieldCount = n }) =
+  let
+    _ = encTagAtText sess termTags TagProj
+    _ = encTermText sess b
+    _ = encStringText sess c
+    _ = encBindersText sess tele
+    _ = encIntText sess idx
+  in encIntText sess n
+encTermText sess (TRecUpd@{ base = b, ctor = c, tele, idxs, body }) =
+  let
+    _ = encTagAtText sess termTags TagRecUpd
+    _ = encTermText sess b
+    _ = encStringText sess c
+    _ = encBindersText sess tele
+    _ = encIntsText sess idxs
+  in encTermText sess body
+encTermText sess (TInt n) =
+  let
+    _ = encTagAtText sess termTags TagInt
+  in encIntText sess n
+encTermText sess (TStr s) =
+  let
+    _ = encTagAtText sess termTags TagStr
+  in encStringText sess s
+encTermText sess (TBool b) =
+  let
+    _ = encTagAtText sess termTags TagBool
+  in encBoolText sess b
+encTermText sess (TIf c t e) =
+  let
+    _ = encTagAtText sess termTags TagIf
+    _ = encTermText sess c
+    _ = encTermText sess t
+  in encTermText sess e
+encTermText sess (TFloat bits) =
+  let
+    _ = encTagAtText sess termTags TagFloat
+  in encIntText sess bits
+encTermText sess (TNat n) =
+  let
+    _ = encTagAtText sess termTags TagNat
+  in encIntText sess n
+encTermText sess (TProjAt base offset fieldTy) =
+  let
+    _ = encTagAtText sess termTags TagProjAt
+    _ = encTermText sess base
+    _ = encTermText sess offset
+  in encTermText sess fieldTy
+
+-- | 会话 arena 直写整项编码，返回区间视图。
+export encTermTextBytes : {s : Region} -> Session.Session s -> Term ->{st s} Text.Text
+encTermTextBytes sess t =
+  let
+    start = encBegin sess
+    _ = encTermText sess t
+  in encFinish sess start
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用）

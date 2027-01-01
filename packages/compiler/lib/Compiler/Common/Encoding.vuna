@@ -326,6 +326,14 @@ encBoolText sess b =
     _ = Session.appendArenaByte sess 98
   in Session.appendArenaByte sess (if b then 49 else 48)
 
+-- | 只写列表头 `[<n>:`（调用方直接递归写元素，不走高阶闭包）。
+export encListHeadText : {s : Region} -> Session.Session s -> Int ->{st s} Unit
+encListHeadText sess n =
+  let
+    _ = Session.appendArenaByte sess 91
+    _ = Session.appendNatDecimal sess n
+  in Session.appendArenaByte sess 58
+
 -- | `[<n>:<元素...>`（元素编码器直接写入同一 arena）。
 export encListText : {s : Region} -> Session.Session s -> (a ->{st s} Unit) -> List a ->{st s} Unit
 encListText sess f xs =

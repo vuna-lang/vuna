@@ -1,0 +1,46 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Loc
+import Compiler.Common.Session as Session
+import Compiler.Core.Canonical as Canonical
+import Compiler.Core.Term
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+sampleA : Term
+sampleA =
+  TCase
+    (TApp@{ fn = TLam@{ name = "x", rig = Rig1, slot = LamSlot LamLetBeta LamLinearClosure (Just (TInt 1)) (Just (TStr "r")), span = spanEmpty, body = TVar "x" 0 spanEmpty }, arg = TCon "C" [(TInt 2, Rig1), (TBool True, RigAtMost1)], rig = RigOmega, span = spanEmpty })
+    [ CaseAlt "A" [Binder "x" Rig1 spanEmpty] (TProj@{ base = TGlobal "g", ctor = "R", tele = [("f", Rig0)], idx = 2, fieldCount = 5 })
+    , CaseAlt "B" [] (TRecUpd@{ base = TNat 4, ctor = "R", tele = [("g", Rig1)], idxs = [0, 1], body = TIf (TBool False) (TFloat 123) (TMeta (0 - 3)) })
+    ]
+
+sampleB : Term
+sampleB =
+  TPi@{ name = "a", implicit = False, rig = RigAtMost1, row = TType (levelOfInt 2), dom = TProjAt (TVar "v" 1 spanEmpty) (TInt 7) (TGlobal "T"), cod = TStr "中文" }
+
+samples : List Term
+samples = [sampleA, sampleB, TType levelZero, TInt (0 - 99), TGlobal "", TBool False]
+
+bytesOk : {s : Region} -> Session.Session s -> Term ->{st s} Bool
+bytesOk sess t =
+  let
+    got = Session.textToString sess (Canonical.encTermTextBytes sess t)
+  in got == Canonical.encTermBytes t
+
+allBytesOk : {s : Region} -> Session.Session s -> List Term ->{st s} Bool
+allBytesOk sess [] = True
+allBytesOk sess (t :: rest) = if bytesOk sess t then allBytesOk sess rest else False
+
+textBuilderSmoke : () -> Bool
+textBuilderSmoke () =
+  Session.withSession (\sess => allBytesOk sess samples)
+
+-- | @name core-canonical-text-encoding
+export case_core_canonical_text_encoding : () ->{TEnv.testenv} Unit
+case_core_canonical_text_encoding () =
+  checkCase "canonical-text" (textBuilderSmoke ()) "arena Term encoder bytes match legacy accumulator bytes"
