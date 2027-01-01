@@ -7,7 +7,9 @@ import Compiler.Common.Loc
 import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Core.Canonical as Canonical
 import Compiler.Core.Term
+import Compiler.Driver.Cache as Cache
 import Compiler.Driver.Iface as Iface
+import Compiler.Ir.Model
 import Compiler.Elab.Types
 import Compiler.Elab.Canonical
 import Compiler.Frontend.Ast
@@ -93,3 +95,47 @@ ifaceHashSmoke () =
 export case_iface_hash_text_encoding : () ->{TEnv.testenv} Unit
 case_iface_hash_text_encoding () =
   checkCase "iface-hash-text" (ifaceHashSmoke ()) "arena iface hash segments match legacy encoding bytes"
+
+sampleUnit : Iface.ElabUnit
+sampleUnit =
+  Iface.ElabUnit
+    "M"
+    "pkg"
+    (Iface.SourceInfo "lib/M.vuna" "src-hash" 12 34)
+    "iface-hash"
+    ([("Dep", "h")] : List (String, String))
+    []
+    []
+    []
+    []
+    []
+    []
+    (Cache.CachedProgram [dataA] [effectA] [defA] [("g", termA)] [] [] (["o"] : List String))
+    (IrAllocModuleSummary 5 [])
+    []
+    []
+    []
+
+elabUnitRoundtripSmoke : () -> Bool
+elabUnitRoundtripSmoke () =
+  let
+    raw = Iface.encElabUnit sampleUnit
+  in case Iface.decElabUnitComplete raw of
+       Just unit =>
+         unit.euName == "M"
+           && unit.euPackage == "pkg"
+           && unit.euSource.siPath == "lib/M.vuna"
+           && unit.euIfaceHash == "iface-hash"
+           && unit.euDepHashes == ([("Dep", "h")] : List (String, String))
+           && length unit.euCached.cachedDatas == 1
+           && length unit.euCached.cachedEffects == 1
+           && length unit.euCached.cachedDefs == 1
+           && length unit.euCached.cachedGlobals == 1
+           && unit.euCached.cachedOpaque == (["o"] : List String)
+           && unit.euAllocSummary.iamsVersion == 5
+       Nothing => False
+
+-- | @name elab-unit-text-encoding-roundtrip
+export case_elab_unit_text_encoding_roundtrip : () ->{TEnv.testenv} Unit
+case_elab_unit_text_encoding_roundtrip () =
+  checkCase "elab-unit-text" (elabUnitRoundtripSmoke ()) "ElabUnit arena payload roundtrips through legacy decoder"

@@ -638,9 +638,31 @@ hashFixities fs =
     in finishHashPayload sess start
   )
 
+encMacroListGoText : {s : Region} -> Session.Session s -> List MacroDecl ->{st s} Unit
+encMacroListGoText sess [] = MkUnit
+encMacroListGoText sess (m :: rest) =
+  let
+    _ = encMacroDeclText sess m
+  in encMacroListGoText sess rest
+
+encDeclListGoText : {s : Region} -> Session.Session s -> List Decl ->{st s} Unit
+encDeclListGoText sess [] = MkUnit
+encDeclListGoText sess (d :: rest) =
+  let
+    _ = encDeclText sess d
+  in encDeclListGoText sess rest
+
 -- 宏模板进下游可见语义面：定义变了，下游展开结果就变，缓存必须失效。
 hashMacros : List MacroDecl -> String
-hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macroName ms
+hashMacros ms =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText macroName ms
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encMacroListGoText sess rows
+    in finishHashPayload sess start
+  )
 
 -- 函数级 region / 分配摘要进接口哈希：摘要变化会使依赖方接口失效并换代缓存。
 export hashAllocSummary : IrAllocModuleSummary -> String
@@ -664,7 +686,15 @@ familyNameOf (DFamily@{ name, .. }) = name
 familyNameOf _ = ""
 
 hashFamilies : List Decl -> String
-hashFamilies ds = payloadDigest (encTop (encList encDecl) (sortByText familyNameOf (filter isFamilyDecl ds)))
+hashFamilies ds =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText familyNameOf (filter isFamilyDecl ds)
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDeclListGoText sess rows
+    in finishHashPayload sess start
+  )
 
 encImportListGoText : {s : Region} -> Session.Session s -> List Import ->{st s} Unit
 encImportListGoText sess [] = MkUnit
@@ -1244,8 +1274,21 @@ moduleNamesOf [] = []
 moduleNamesOf (m :: rest) = euNameOf m :: moduleNamesOf rest
 
 -- | `SourceInfo`：路径 / 源内容摘要 / mtime / size（全部参与载荷 roundtrip）。
+encSourceInfoText : {s : Region} -> Session.Session s -> SourceInfo ->{st s} Unit
+encSourceInfoText sess s =
+  let
+    _ = encStringText sess s.siPath
+    _ = encStringText sess s.siHash
+    _ = encIntText sess s.siMtime
+  in encIntText sess s.siSize
+
 export encSourceInfo : SourceInfo -> List String -> List String
-encSourceInfo s acc = encStr s.siPath $ encStr s.siHash $ encInt s.siMtime $ encInt s.siSize acc
+encSourceInfo src acc =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encSourceInfoText sess src
+    in (Session.textToString sess (encFinish sess start)) :: acc)
 
 export decSourceInfo : Int -> Cur -> Maybe (SourceInfo, Cur)
 decSourceInfo fuel c =
@@ -1253,8 +1296,26 @@ decSourceInfo fuel c =
     (decStr (fuel - 1) c)
     (\path, b1 => thenPair (decStr (fuel - 1) b1) (\hash, b2 => thenPair (decInt (fuel - 1) b2) (\mtime, b3 => thenPair (decInt (fuel - 1) b3) (\size, b4 => Just (SourceInfo path hash mtime size, b4)))))
 
+encDepPairText : {s : Region} -> Session.Session s -> (String, String) ->{st s} Unit
+encDepPairText sess (n, h) =
+  let
+    _ = encStringText sess n
+  in encStringText sess h
+
+encDepPairListGoText : {s : Region} -> Session.Session s -> List (String, String) ->{st s} Unit
+encDepPairListGoText sess [] = MkUnit
+encDepPairListGoText sess (p :: rest) =
+  let
+    _ = encDepPairText sess p
+  in encDepPairListGoText sess rest
+
 export encDepPair : (String, String) -> List String -> List String
-encDepPair (n, h) acc = encStr n (encStr h acc)
+encDepPair p acc =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encDepPairText sess p
+    in (Session.textToString sess (encFinish sess start)) :: acc)
 
 export decDepPair : Int -> Cur -> Maybe ((String, String), Cur)
 decDepPair fuel c =
@@ -1265,16 +1326,42 @@ decDepPair fuel c =
 -- | `ElabUnit` 的规范编码（字段顺序 = record 声明顺序）。
 -- 位置 `euDefLocs` 与文档 `euDocs` 只落 `LocationTable` sidecar，不进精化载荷：
 -- 注释 / 行移动只更新 sidecar，不改写或重算语义载荷；`euAnchors` 是精化期瞬态锚点，
--- 同样不编码。
-encElabUnitPayload : ElabUnit -> List String -> List String
-encElabUnitPayload m acc =
-  encStr
-    m.euName
-    (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encStr (IrCodec.encodeAllocModuleSummary m.euAllocSummary) acc)
+-- 同样不编码。编码直接写会话 arena。
+encElabUnitPayloadText : {s : Region} -> Session.Session s -> ElabUnit ->{st s} Unit
+encElabUnitPayloadText sess m =
+  let
+    _ = encStringText sess m.euName
+    _ = encStringText sess m.euPackage
+    _ = encSourceInfoText sess m.euSource
+    _ = encStringText sess m.euIfaceHash
+    _ = encListHeadText sess (lenOf m.euDepHashes)
+    _ = encDepPairListGoText sess m.euDepHashes
+    _ = encListHeadText sess (lenOf m.euImports)
+    _ = encImportListGoText sess m.euImports
+    _ = encListHeadText sess (lenOf m.euImplicitImports)
+    _ = encImportListGoText sess m.euImplicitImports
+    _ = encListHeadText sess (lenOf m.euExports)
+    _ = encExportEntryListGoText sess m.euExports
+    _ = encListHeadText sess (lenOf m.euFixities)
+    _ = encFixityListGoText sess m.euFixities
+    _ = encListHeadText sess (lenOf m.euMacros)
+    _ = encMacroListGoText sess m.euMacros
+    _ = encListHeadText sess (lenOf m.euPrepared)
+    _ = encDeclListGoText sess m.euPrepared
+    _ = encCachedProgramText sess m.euCached
+  in encAllocSummaryStrText sess m.euAllocSummary
 
+encAllocSummaryStrText : {s : Region} -> Session.Session s -> IrAllocModuleSummary ->{st s} Unit
+encAllocSummaryStrText sess summary =
+  encStringText sess (IrCodec.encodeAllocModuleSummary summary)
 
 export encElabUnit : ElabUnit -> String
-encElabUnit m = encTop encElabUnitPayload m
+encElabUnit m =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encElabUnitPayloadText sess m
+    in Session.textToString sess (encFinish sess start))
 
 
 decElabUnitPayload : Int -> Cur -> Maybe (ElabUnit, Cur)
