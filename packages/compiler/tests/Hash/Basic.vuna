@@ -1,8 +1,11 @@
 import Base
 import Base.Data.List
+import Base.Effect.St
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Hash as Hash
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
@@ -12,6 +15,30 @@ hexOf s = Hash.digestHex (Hash.digestOfString s)
 
 repeated : Int -> String -> String
 repeated n s = if n <= 0 then "" else strConcatMany [s, repeated (n - 1) s]
+
+textHashSmoke : () -> Bool
+textHashSmoke () =
+  Session.withSession (\sess =>
+    let
+      empty = Session.registerBoundaryString sess ""
+      abc = Session.registerBoundaryString sess "abc"
+      hello = Session.registerBoundaryString sess "hello"
+      emptyHex = Session.textToString sess (Hash.digestHexText sess (Hash.digestOfText sess empty))
+      abcHex = Session.textToString sess (Hash.digestHexText sess (Hash.digestOfText sess abc))
+      abcInt = Hash.digestIntOfText sess abc
+      pre = Session.textToString sess (Hash.prehashOfText sess hello)
+      key = Hash.contentKeyText sess hello
+      addr = Session.textToString sess (Hash.contentAddressText sess hello)
+      ka = Hash.contentKeyAndAddressText sess hello
+      kaOk = firstOf ka == key && Session.textToString sess (secondOf ka) == addr
+    in emptyHex == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      && abcHex == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      && abcInt == Hash.digestIntOf "abc"
+      && pre == Hash.prehashOfString "hello"
+      && key == Hash.contentKey "hello"
+      && addr == Hash.contentAddress "hello"
+      && kaOk
+  )
 
 -- | @name sha256-vectors
 export case_sha256_vectors : () ->{TEnv.testenv} Unit
@@ -26,4 +53,5 @@ case_sha256_vectors () =
     _ = checkCase "digest-int-empty" (Hash.digestIntOf "" == 2610018292557538468) "digestInt folds eight lanes"
     _ = checkCase "digest-int-abc" (Hash.digestIntOf "abc" == 2538942356166390425) "digestInt matches lane fold"
     _ = checkCase "content-key-address" (let ka = Hash.contentKeyAndAddress "hello" in firstOf ka == Hash.contentKey "hello" && secondOf ka == Hash.contentAddress "hello") "combined prehash matches individual paths"
+    _ = checkCase "text-hash" (textHashSmoke ()) "Session Text digest/prehash/address match String path"
   in MkUnit

@@ -127,6 +127,25 @@ arenaLength sess = ByteBuf.length sess.sessArena
 export appendArenaByte : {s : Region} -> Session s -> Int ->{st s} Unit
 appendArenaByte sess b = ByteBuf.pushByte sess.sessArena b
 
+-- | 把一份文本的字节追加进会话字节 arena。
+export appendText : {s : Region} -> Session s -> Text.Text ->{st s} Unit
+appendText sess t = appendTextBytes (textLength t + 1) sess t 0
+
+-- | 把非负整数写成十进制 ASCII 字节追加进 arena（无中间 String）。
+export appendNatDecimal : {s : Region} -> Session s -> Int ->{st s} Unit
+appendNatDecimal sess n = appendNatDecimalGo 20 sess n
+
+appendNatDecimalGo : {s : Region} -> Int -> Session s -> Int ->{st s} Unit
+appendNatDecimalGo fuel sess n =
+  if fuel <= 0 then
+    MkUnit
+  else if n < 10 then
+    ByteBuf.pushByte sess.sessArena (48 + n)
+  else
+    let
+      _ = appendNatDecimalGo (fuel - 1) sess (n / 10)
+    in ByteBuf.pushByte sess.sessArena (48 + (n - (n / 10) * 10))
+
 -- | 把两段文本拼进会话字节 arena；结果不经过 GC 字符串。
 export textConcat : {s : Region} -> Session s -> Text.Text -> Text.Text ->{st s} Text.Text
 textConcat sess a b =

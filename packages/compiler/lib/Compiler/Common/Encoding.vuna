@@ -29,6 +29,9 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 
 -- | 解析光标：`curS` 是尚未消费的**整个**字节串（不切片），`curI` 是已消费偏移。
 --
@@ -263,5 +266,202 @@ decListHead fuel c =
     Nothing
   else if strAt c.curS c.curI == 91 then
     decNumStopGo (fuel - 1) 58 0 c.curS (c.curI + 1)
+  else
+    Nothing
+
+-- ---------------------------------------------------------------
+-- 会话 Text / arena 直写编码器（零中间 String）
+-- ---------------------------------------------------------------
+-- 直接按字节顺序写入会话字节 arena，最后返回 `Text` 区间视图；不再构造分片列表。
+
+-- | 记录当前 arena 末尾，作为一次编码的起点。
+export encBegin : {s : Region} -> Session.Session s ->{st s} Int
+encBegin sess = Session.arenaLength sess
+
+-- | 用起点收束编码结果为一个 arena 区间视图。
+export encFinish : {s : Region} -> Session.Session s -> Int ->{st s} Text.Text
+encFinish sess start = Text.textArenaRange start (Session.arenaLength sess - start)
+
+-- | `#<n>;`。
+export encTagText : {s : Region} -> Session.Session s -> Int ->{st s} Unit
+encTagText sess n =
+  let
+    _ = Session.appendArenaByte sess 35
+    _ = Session.appendNatDecimal sess n
+  in Session.appendArenaByte sess 59
+
+export encTagAtText : {s : Region} -> Eq a => Session.Session s -> List a -> a ->{st s} Unit
+encTagAtText sess xs t = encTagText sess (tagIndexOf xs t)
+
+-- | `i<十进制>;`（负数带 `-`）。
+export encIntText : {s : Region} -> Session.Session s -> Int ->{st s} Unit
+encIntText sess n =
+  let
+    _ = Session.appendArenaByte sess 105
+    _ = if n < 0 then
+          let
+            _ = Session.appendArenaByte sess 45
+          in Session.appendNatDecimal sess (0 - n)
+        else
+          Session.appendNatDecimal sess n
+  in Session.appendArenaByte sess 59
+
+-- | `s<字节长度>:<原始字节>`。
+export encStrText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Unit
+encStrText sess t =
+  let
+    _ = Session.appendArenaByte sess 115
+    _ = Session.appendNatDecimal sess (Text.textLength t)
+    _ = Session.appendArenaByte sess 58
+  in Session.appendText sess t
+
+-- | 边界 `String` 入参：注册成会话边界视图后编码。
+export encStringText : {s : Region} -> Session.Session s -> String ->{st s} Unit
+encStringText sess s0 = encStrText sess (Session.registerBoundaryString sess s0)
+
+-- | `b1` / `b0`。
+export encBoolText : {s : Region} -> Session.Session s -> Bool ->{st s} Unit
+encBoolText sess b =
+  let
+    _ = Session.appendArenaByte sess 98
+  in Session.appendArenaByte sess (if b then 49 else 48)
+
+-- | `[<n>:<元素...>`（元素编码器直接写入同一 arena）。
+export encListText : {s : Region} -> Session.Session s -> (a ->{st s} Unit) -> List a ->{st s} Unit
+encListText sess f xs =
+  let
+    _ = Session.appendArenaByte sess 91
+    _ = Session.appendNatDecimal sess (lenOf xs)
+    _ = Session.appendArenaByte sess 58
+  in encListTextGo sess f xs
+
+encListTextGo : {s : Region} -> Session.Session s -> (a ->{st s} Unit) -> List a ->{st s} Unit
+encListTextGo sess f [] = MkUnit
+encListTextGo sess f (x :: rest) =
+  let
+    _ = f x
+  in encListTextGo sess f rest
+
+-- | `0` / `1<值>`。
+export encMaybeText : {s : Region} -> Session.Session s -> (a ->{st s} Unit) -> Maybe a ->{st s} Unit
+encMaybeText sess f Nothing = Session.appendArenaByte sess 48
+encMaybeText sess f (Just x) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in f x
+
+-- ---------------------------------------------------------------
+-- 会话 Text 解码光标（切片零拷贝）
+-- ---------------------------------------------------------------
+export record TextCur(..) where
+  tcText : Text.Text
+  tcOff : Int
+
+export curTextOf : Text.Text -> TextCur
+curTextOf t = TextCur t 0
+
+export curTextAtEnd : {s : Region} -> Session.Session s -> TextCur ->{st s} Bool
+curTextAtEnd sess c = c.tcOff >= Text.textLength c.tcText
+
+export curTextByte : {s : Region} -> Session.Session s -> TextCur ->{st s} Int
+curTextByte sess c = Session.textByteAt sess c.tcText c.tcOff
+
+export curTextSkip : TextCur -> TextCur
+curTextSkip c = TextCur c.tcText (c.tcOff + 1)
+
+export curTextSlice : TextCur -> Int -> Int -> Text.Text
+curTextSlice c start len = Text.textSlice c.tcText start len
+
+decNumStopTextGo : {s : Region} -> Int -> Session.Session s -> Int -> Int -> Text.Text -> Int ->{st s} (Maybe (Int, TextCur))
+decNumStopTextGo fuel sess stop acc t i =
+  if fuel <= 0 then
+    Nothing
+  else if i >= Text.textLength t then
+    Nothing
+  else
+    let
+      b = Session.textByteAt sess t i
+    in if b == stop then
+         Just (acc, TextCur t (i + 1))
+       else if isDigit b then
+         decNumStopTextGo (fuel - 1) sess stop (acc * 10 + (b - 48)) t (i + 1)
+       else
+         Nothing
+
+export decTagText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Int, TextCur))
+decTagText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 35 then
+    decNumStopTextGo (fuel - 1) sess 59 0 c.tcText (c.tcOff + 1)
+  else
+    Nothing
+
+export decIntText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Int, TextCur))
+decIntText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 105 then
+    if Session.textByteAt sess c.tcText (c.tcOff + 1) == 45 then
+      case decNumStopTextGo (fuel - 1) sess 59 0 c.tcText (c.tcOff + 2) of
+        Just (n, b) => Just (0 - n, b)
+        Nothing => Nothing
+    else
+      case decNumStopTextGo (fuel - 1) sess 59 0 c.tcText (c.tcOff + 1) of
+        Just (n, b) => Just (n, b)
+        Nothing => Nothing
+  else
+    Nothing
+
+export decBoolText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Bool, TextCur))
+decBoolText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 98 then
+    let
+      b1 = Session.textByteAt sess c.tcText (c.tcOff + 1)
+      next = TextCur c.tcText (c.tcOff + 2)
+    in if b1 == 49 then
+         Just (True, next)
+       else if b1 == 48 then
+         Just (False, next)
+       else
+         Nothing
+  else
+    Nothing
+
+export decStrText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Text.Text, TextCur))
+decStrText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 115 then
+    case decNumStopTextGo (fuel - 1) sess 58 0 c.tcText (c.tcOff + 1) of
+      Nothing => Nothing
+      Just (n, b) =>
+        if n < 0 || b.tcOff + n > Text.textLength b.tcText then
+          Nothing
+        else
+          Just (curTextSlice b b.tcOff n, TextCur b.tcText (b.tcOff + n))
+  else
+    Nothing
+
+export decListHeadText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Int, TextCur))
+decListHeadText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 91 then
+    decNumStopTextGo (fuel - 1) sess 58 0 c.tcText (c.tcOff + 1)
+  else
+    Nothing
+
+export decMaybeHeadText : {s : Region} -> Session.Session s -> Int -> TextCur ->{st s} (Maybe (Maybe TextCur, TextCur))
+decMaybeHeadText sess fuel c =
+  if fuel <= 0 then
+    Nothing
+  else if curTextByte sess c == 48 then
+    Just (Nothing, TextCur c.tcText (c.tcOff + 1))
+  else if curTextByte sess c == 49 then
+    let next = TextCur c.tcText (c.tcOff + 1)
+    in Just (Just next, next)
   else
     Nothing

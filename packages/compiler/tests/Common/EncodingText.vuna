@@ -1,0 +1,68 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Encoding as Encoding
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+decodeAll : {s : Region} -> Session.Session s -> Text.Text ->{st s} Bool
+decodeAll sess encoded =
+  let
+    c0 = Encoding.curTextOf encoded
+  in case Encoding.decStrText sess 100 c0 of
+       Nothing => False
+       Just (s, c1) =>
+         case Encoding.decIntText sess 100 c1 of
+           Nothing => False
+           Just (n, c2) =>
+             case Encoding.decBoolText sess 100 c2 of
+               Nothing => False
+               Just (b, c3) =>
+                 case Encoding.decTagText sess 100 c3 of
+                   Nothing => False
+                   Just (tag, c4) =>
+                     Session.textToString sess s == "hello"
+                       && n == 0 - 42
+                       && b
+                       && tag == 7
+                       && Encoding.curTextAtEnd sess c4
+
+encodingTextSmoke : () -> Bool
+encodingTextSmoke () =
+  Session.withSession (\sess =>
+    let
+      hello = Session.registerBoundaryString sess "hello"
+      start = Encoding.encBegin sess
+      _ = Encoding.encStrText sess hello
+      _ = Encoding.encIntText sess (0 - 42)
+      _ = Encoding.encBoolText sess True
+      _ = Encoding.encTagText sess 7
+      encoded = Encoding.encFinish sess start
+      encodedString = Session.textToString sess encoded
+      startList = Encoding.encBegin sess
+      _ = Encoding.encListText sess (\x => Encoding.encIntText sess x) [1, 2]
+      listEncoded = Encoding.encFinish sess startList
+      listText = Session.textToString sess listEncoded
+      listOk =
+        case Encoding.decListHeadText sess 100 (Encoding.curTextOf listEncoded) of
+          Just (n, c) => n == 2 && Session.textByteAt sess listEncoded 6 == 105
+          Nothing => False
+      startMaybe = Encoding.encBegin sess
+      _ = Encoding.encMaybeText sess (\x => Encoding.encBoolText sess x) (Just False)
+      maybeText = Session.textToString sess (Encoding.encFinish sess startMaybe)
+    in encodedString == "s5:helloi-42;b1#7;"
+      && decodeAll sess encoded
+      && listText == "[2:i1;i2;"
+      && listOk
+      && maybeText == "1b0"
+  )
+
+-- | @name encoding-text-codec
+export case_encoding_text_codec : () ->{TEnv.testenv} Unit
+case_encoding_text_codec () =
+  checkCase "text-codec" (encodingTextSmoke ()) "arena encoder and Text cursor decoder roundtrip"

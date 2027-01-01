@@ -12,6 +12,9 @@
 
 import Base
 import Base.Data.Bits as Bits
+import Base.Effect.St
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 
 -- | 8 个 32-bit 摘要字（大端序；即标准 SHA-256 的 64 位十六进制）。
 -- 用 8 个 Int 字段承载：闭合 flat record 构造零分配，不再为每条摘要建 8 元素列表。
@@ -543,6 +546,101 @@ chunkWordsString s n total b =
     (wordAtString s n total b 15)
 
 -- ---------------------------------------------------------------
+-- SHA-256（会话 Text 直读版）
+-- ---------------------------------------------------------------
+-- | 会话文本 → 摘要。按会话存储的字节区间读取，不经过边界 `String`。
+export digestOfText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Digest
+digestOfText sess t = sha256OfText sess t
+
+sha256OfText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Digest
+sha256OfText sess t =
+  let
+    n = Text.textLength t
+    total = paddedLen n
+    st0 = blocksGoText sess t n total (total / 64) 0 shaInitState
+  in case st0 of
+       ShaState a b c d e f g h => Digest a b c d e f g h
+
+blocksGoText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int -> Int -> ShaState ->{st s} ShaState
+blocksGoText sess t n total k b st0 =
+  if k <= 0 then
+    st0
+  else
+    blocksGoText sess t n total (k - 1) (b + 1) (addShaState st0 (compress st0 (chunkWordsText sess t n total b)))
+
+paddedByteText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} Int
+paddedByteText sess t n total i =
+  if i < n then
+    Session.textByteAt sess t i
+  else if i == n then
+    128
+  else if i < total - 8 then
+    0
+  else
+    band (shr (n * 8) (8 * (7 - (i - (total - 8))))) 255
+
+wordAtText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int -> Int ->{st s} Int
+wordAtText sess t n total b j =
+  let
+    base = b * 64 + j * 4
+    b0 = paddedByteText sess t n total base
+    b1 = paddedByteText sess t n total (base + 1)
+    b2 = paddedByteText sess t n total (base + 2)
+    b3 = paddedByteText sess t n total (base + 3)
+  in bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3)
+
+chunkWordsText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} Words16
+chunkWordsText sess t n total b =
+  Words16
+    (wordAtText sess t n total b 0)
+    (wordAtText sess t n total b 1)
+    (wordAtText sess t n total b 2)
+    (wordAtText sess t n total b 3)
+    (wordAtText sess t n total b 4)
+    (wordAtText sess t n total b 5)
+    (wordAtText sess t n total b 6)
+    (wordAtText sess t n total b 7)
+    (wordAtText sess t n total b 8)
+    (wordAtText sess t n total b 9)
+    (wordAtText sess t n total b 10)
+    (wordAtText sess t n total b 11)
+    (wordAtText sess t n total b 12)
+    (wordAtText sess t n total b 13)
+    (wordAtText sess t n total b 14)
+    (wordAtText sess t n total b 15)
+
+-- | 摘要 → 会话文本形式的小写十六进制（64 字节，不经过 GC 字符串）。
+export digestHexText : {s : Region} -> Session.Session s -> Digest ->{st s} Text.Text
+digestHexText sess (Digest a b c d e f g h) =
+  let
+    start = Session.arenaLength sess
+    _ = appendHex8 sess a
+    _ = appendHex8 sess b
+    _ = appendHex8 sess c
+    _ = appendHex8 sess d
+    _ = appendHex8 sess e
+    _ = appendHex8 sess f
+    _ = appendHex8 sess g
+    _ = appendHex8 sess h
+    n = Session.arenaLength sess - start
+  in Text.textArenaRange start n
+
+appendHex8 : {s : Region} -> Session.Session s -> Int ->{st s} Unit
+appendHex8 sess v = appendHex8Go 8 sess v 268435456
+
+appendHex8Go : {s : Region} -> Int -> Session.Session s -> Int -> Int ->{st s} Unit
+appendHex8Go fuel sess v shift =
+  if fuel <= 0 then
+    MkUnit
+  else
+    let
+      _ = Session.appendArenaByte sess (hexByte (digitAt v shift))
+    in appendHex8Go (fuel - 1) sess v (shift / 16)
+
+hexByte : Int -> Int
+hexByte d = if d < 10 then 48 + d else 87 + d
+
+-- ---------------------------------------------------------------
 -- 大载荷折叠（iface 哈希用）
 -- ---------------------------------------------------------------
 -- | 4 lane 固定 62-bit 多项式预哈希（每字节 O(1)、零分配）。
@@ -571,6 +669,52 @@ prehashGo k i h0 h1 h2 h3 s =
     let
       b = strAt s i + 1
     in prehashGo (k - 1) (i + 1) (band (h0 * 131 + b) laneMask) (band (h1 * 137 + b) laneMask) (band (h2 * 139 + b) laneMask) (band (h3 * 149 + b) laneMask) s
+
+record Lanes where
+  l0 : Int
+  l1 : Int
+  l2 : Int
+  l3 : Int
+
+prehashLanesText : {s : Region} -> Int -> Session.Session s -> Text.Text -> Int -> Int -> Int -> Int -> Int ->{st s} Lanes
+prehashLanesText k sess t i h0 h1 h2 h3 =
+  if k <= 0 then
+    Lanes h0 h1 h2 h3
+  else
+    let
+      b = Session.textByteAt sess t i + 1
+    in prehashLanesText (k - 1) sess t (i + 1) (band (h0 * 131 + b) laneMask) (band (h1 * 137 + b) laneMask) (band (h2 * 139 + b) laneMask) (band (h3 * 149 + b) laneMask)
+
+-- | 会话文本 → 4-lane 预折叠串（写入会话 arena，返回区间视图）。
+export prehashOfText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+prehashOfText sess t =
+  let
+    lanes = prehashLanesText (Text.textLength t) sess t 0 1 2 3 4
+    start = Session.arenaLength sess
+    _ = Session.appendNatDecimal sess lanes.l0
+    _ = Session.appendArenaByte sess 44
+    _ = Session.appendNatDecimal sess lanes.l1
+    _ = Session.appendArenaByte sess 44
+    _ = Session.appendNatDecimal sess lanes.l2
+    _ = Session.appendArenaByte sess 44
+    _ = Session.appendNatDecimal sess lanes.l3
+    n = Session.arenaLength sess - start
+  in Text.textArenaRange start n
+
+export digestIntOfText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Int
+digestIntOfText sess t = digestInt (digestOfText sess t)
+
+export contentKeyText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Int
+contentKeyText sess t = digestIntOfText sess (prehashOfText sess t)
+
+export contentAddressText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+contentAddressText sess t = digestHexText sess (digestOfText sess (prehashOfText sess t))
+
+export contentKeyAndAddressText : {s : Region} -> Session.Session s -> Text.Text ->{st s} (Int, Text.Text)
+contentKeyAndAddressText sess t =
+  let
+    d = digestOfText sess (prehashOfText sess t)
+  in (digestInt d, digestHexText sess d)
 
 -- ---------------------------------------------------------------
 -- 十六进制渲染
