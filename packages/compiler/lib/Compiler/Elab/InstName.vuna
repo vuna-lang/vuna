@@ -5,9 +5,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Encoding
 import Compiler.Common.Check
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
 import Compiler.Elab.Meta
 import Compiler.Frontend.Canonical.Ast
 import Compiler.Frontend.Ast
@@ -107,6 +109,17 @@ piName dom cod = "Pi_${exprNameFor dom}_${exprNameFor cod}"
 --
 -- 其余形状给按规范编码定址的 `?<hex>`：`?` 不会出现在标识符里，因此不会与任何合法
 -- head 名相撞；规范编码不含 span，跨进程稳定（名字进 iface 摘要与 codegen 符号）。
+exprDigestHex : Expr -> String
+exprDigestHex e =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encExprText sess e
+      payload = encFinish sess start
+      d = digestOfText sess payload
+    in Session.textToString sess (digestHexText sess d)
+  )
+
 export exprNameFor : Expr -> String
 exprNameFor e =
   case e of
@@ -118,17 +131,17 @@ exprNameFor e =
       exprNameFor (EVar n nsp) ++ argSuffix args
     -- 参数化实例名要能区分 `Box a` / `Pair a b`（一律取同一个占位名会让 `Eq_X` 撞名）。
     EApp fn args sp => exprNameFor fn ++ argSuffix args
-    other@(ECtorFieldGroup _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ECtorFields _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ELam _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ELet@{ .. }) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ECase _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EIf@{ .. }) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EField _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ERecord _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ERecUpdate _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EDo _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EInterp _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EFloat _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EListLit _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EEntryLit _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ECtorFieldGroup _ _ _) => "?" ++ exprDigestHex other
+    other@(ECtorFields _ _ _) => "?" ++ exprDigestHex other
+    other@(ELam _ _ _) => "?" ++ exprDigestHex other
+    other@(ELet@{ .. }) => "?" ++ exprDigestHex other
+    other@(ECase _ _ _) => "?" ++ exprDigestHex other
+    other@(EIf@{ .. }) => "?" ++ exprDigestHex other
+    other@(EField _ _ _) => "?" ++ exprDigestHex other
+    other@(ERecord _ _ _) => "?" ++ exprDigestHex other
+    other@(ERecUpdate _ _ _) => "?" ++ exprDigestHex other
+    other@(EDo _ _) => "?" ++ exprDigestHex other
+    other@(EInterp _ _) => "?" ++ exprDigestHex other
+    other@(EFloat _ _) => "?" ++ exprDigestHex other
+    other@(EListLit _ _) => "?" ++ exprDigestHex other
+    other@(EEntryLit _ _) => "?" ++ exprDigestHex other

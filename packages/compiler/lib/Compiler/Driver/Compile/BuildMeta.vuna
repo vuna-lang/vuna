@@ -12,9 +12,11 @@
 --      不依赖编译器源码的包继承构建者身份。改 CLI / test-runner 不改身份。
 
 import Base
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Walk
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
@@ -66,7 +68,23 @@ rootHash root =
 -- 不另写折叠。
 export closureKeyOf : List (String, Int) -> Int
 closureKeyOf sources =
-  contentKey (encTop (encPair encStr $ encList $ encPair encStr encInt) (closureDomain, sources))
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encStringText sess closureDomain
+      _ = encListHeadText sess (lenOf sources)
+      _ = closureSourcesGoText sess sources
+      payload = encFinish sess start
+    in contentKeyText sess payload
+  )
+
+closureSourcesGoText : {s : Region} -> Session.Session s -> List (String, Int) ->{st s} Unit
+closureSourcesGoText sess [] = MkUnit
+closureSourcesGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encIntText sess (secondOf p)
+  in closureSourcesGoText sess rest
 
 -- | 闭包编码的域分隔：与其它 `contentKey` 输入隔开。
 closureDomain : String

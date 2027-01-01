@@ -15,9 +15,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -117,7 +119,11 @@ instanceKey ec cname tele head =
     zonked = zonkTerm ec 0 head
     n = length tele
     canon = quote ln n (eval ln (teleAlphaEnv n) zonked)
-  in cname ++ "#" ++ digestHex (digestOfString (encTop encTerm canon))
+  in Session.withSession (\sess =>
+       let
+         bytes = encTermTextBytes sess canon
+         d = digestOfText sess bytes
+       in cname ++ "#" ++ Session.textToString sess (digestHexText sess d))
 
 export teleAlphaEnv : Int -> List Value
 teleAlphaEnv n = teleAlphaEnvGo n 0

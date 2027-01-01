@@ -7,9 +7,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
 import Compiler.Common.Loc
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Lexer
@@ -48,14 +50,85 @@ encSemanticTmplPart (TPHole toks) acc = encTag 1 (encList encSemanticPTok toks a
 encSemanticPTok : PTok -> List String -> List String
 encSemanticPTok tok acc = encSemanticTok tok.ptokTok acc
 
+encSemanticPTokListGoText : {s : Region} -> Session.Session s -> List PTok ->{st s} Unit
+encSemanticPTokListGoText sess [] = MkUnit
+encSemanticPTokListGoText sess (tok :: rest) =
+  let
+    _ = encSemanticTokText sess tok.ptokTok
+  in encSemanticPTokListGoText sess rest
+
+encSemanticTmplPartListGoText : {s : Region} -> Session.Session s -> List TmplPart ->{st s} Unit
+encSemanticTmplPartListGoText sess [] = MkUnit
+encSemanticTmplPartListGoText sess (part :: rest) =
+  let
+    _ = encSemanticTmplPartText sess part
+  in encSemanticTmplPartListGoText sess rest
+
+encSemanticTmplPartText : {s : Region} -> Session.Session s -> TmplPart ->{st s} Unit
+encSemanticTmplPartText sess part =
+  case part of
+    TPText s0 =>
+      let
+        _ = encTagText sess 0
+      in encStringText sess s0
+    TPHole toks =>
+      let
+        _ = encTagText sess 1
+        _ = encListHeadText sess (lenOf toks)
+      in encSemanticPTokListGoText sess toks
+
+encSemanticTokText : {s : Region} -> Session.Session s -> Tok ->{st s} Unit
+encSemanticTokText sess tok =
+  case tok of
+    TIdent s0 =>
+      let
+        _ = encTagText sess 0
+      in encStringText sess s0
+    TKw s0 =>
+      let
+        _ = encTagText sess 1
+      in encStringText sess s0
+    TInt n =>
+      let
+        _ = encTagText sess 2
+      in encIntText sess n
+    TStr s0 =>
+      let
+        _ = encTagText sess 3
+      in encStringText sess s0
+    TTmpl _ parts _ =>
+      let
+        _ = encTagText sess 4
+        _ = encListHeadText sess (lenOf parts)
+      in encSemanticTmplPartListGoText sess parts
+    TSym s0 =>
+      let
+        _ = encTagText sess 5
+      in encStringText sess s0
+    TEof => encTagText sess 6
+    TFloat s0 =>
+      let
+        _ = encTagText sess 7
+      in encStringText sess s0
+
 -- | 只要语义源摘要：扫描路径不解析整棵 AST。
 export semanticDigestOfRaw : String -> String
 semanticDigestOfRaw raw =
   case lexSource raw of
     ErrC _ => "raw:${contentAddress raw}"
     OkC toks =>
-      let encoded = encTop (encList encSemanticPTok) toks
-      in "sem:${hashHex "${semanticSourceVersion}\n${encoded}"}"
+      Session.withSession (\sess =>
+        let
+          start = encBegin sess
+          versionText = Session.registerBoundaryString sess semanticSourceVersion
+          _ = Session.appendText sess versionText
+          _ = Session.appendArenaByte sess 10
+          _ = encListHeadText sess (lenOf toks)
+          _ = encSemanticPTokListGoText sess toks
+          payload = encFinish sess start
+          d = digestOfText sess payload
+        in "sem:" ++ Session.textToString sess (digestHexText sess d)
+      )
 
 -- ---------------------------------------------------------------
 -- 位置锚点

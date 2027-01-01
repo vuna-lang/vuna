@@ -7,9 +7,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Artifact
 import Compiler.Common.Encoding
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Store
 import Compiler.Common.Walk
 import Compiler.Driver.StoreNs
@@ -87,28 +89,60 @@ locationTablePathEff ctx m rawHash =
 -- ---------------------------------------------------------------
 -- 编码
 -- ---------------------------------------------------------------
-encDefLocEntry : DefLocEntry -> List String -> List String
-encDefLocEntry e acc =
-  encStr e.dleName (encStr e.dleFile (encInt e.dleLine (encInt e.dleCol (encStr e.dleAnchor acc))))
+encDefLocEntryText : {s : Region} -> Session.Session s -> DefLocEntry ->{st s} Unit
+encDefLocEntryText sess e =
+  let
+    _ = encStringText sess e.dleName
+    _ = encStringText sess e.dleFile
+    _ = encIntText sess e.dleLine
+    _ = encIntText sess e.dleCol
+  in encStringText sess e.dleAnchor
 
-encSourceAnchor : SourceAnchor -> List String -> List String
-encSourceAnchor a acc =
-  encStr a.saId (encInt a.saStartLine (encInt a.saEndLine acc))
+encSourceAnchorText : {s : Region} -> Session.Session s -> SourceAnchor ->{st s} Unit
+encSourceAnchorText sess a =
+  let
+    _ = encStringText sess a.saId
+    _ = encIntText sess a.saStartLine
+  in encIntText sess a.saEndLine
 
-encPairStr : (String, String) -> List String -> List String
-encPairStr (a, b) acc = encStr a (encStr b acc)
+encDefLocListGoText : {s : Region} -> Session.Session s -> List DefLocEntry ->{st s} Unit
+encDefLocListGoText sess [] = MkUnit
+encDefLocListGoText sess (e :: rest) =
+  let
+    _ = encDefLocEntryText sess e
+  in encDefLocListGoText sess rest
 
-encLocationTable : LocationTable -> List String -> List String
-encLocationTable lt acc =
-  encStr lt.ltRawHash
-    (encStr lt.ltSemanticHash
-      (encBool lt.ltComplete
-        (encList encSourceAnchor lt.ltAnchors
-          (encList encDefLocEntry lt.ltDefLocs
-            (encList encPairStr lt.ltDocs acc)))))
+encSourceAnchorListGoText : {s : Region} -> Session.Session s -> List SourceAnchor ->{st s} Unit
+encSourceAnchorListGoText sess [] = MkUnit
+encSourceAnchorListGoText sess (a :: rest) =
+  let
+    _ = encSourceAnchorText sess a
+  in encSourceAnchorListGoText sess rest
+
+encDocPairListGoText : {s : Region} -> Session.Session s -> List (String, String) ->{st s} Unit
+encDocPairListGoText sess [] = MkUnit
+encDocPairListGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encStringText sess (secondOf p)
+  in encDocPairListGoText sess rest
 
 export encLocationTableComplete : LocationTable -> String
-encLocationTableComplete lt = encTop encLocationTable lt
+encLocationTableComplete lt =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encStringText sess lt.ltRawHash
+      _ = encStringText sess lt.ltSemanticHash
+      _ = encBoolText sess lt.ltComplete
+      _ = encListHeadText sess (lenOf lt.ltAnchors)
+      _ = encSourceAnchorListGoText sess lt.ltAnchors
+      _ = encListHeadText sess (lenOf lt.ltDefLocs)
+      _ = encDefLocListGoText sess lt.ltDefLocs
+      _ = encListHeadText sess (lenOf lt.ltDocs)
+      _ = encDocPairListGoText sess lt.ltDocs
+    in Session.textToString sess (encFinish sess start)
+  )
 
 decDefLocEntry : Int -> Cur -> Maybe (DefLocEntry, Cur)
 decDefLocEntry fuel c =

@@ -1,0 +1,51 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Encoding
+import Compiler.Common.Hash as Hash
+import Compiler.Driver.Compile.BuildMeta as BuildMeta
+import Compiler.Driver.Compile.LocationStore as LocationStore
+import Compiler.Frontend.SemanticSource
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+tableA : LocationStore.LocationTable
+tableA =
+  LocationStore.LocationTable
+    "raw"
+    "sem"
+    True
+    [SourceAnchor "a" 1 2]
+    [LocationStore.DefLocEntry "n" "f" 3 4 "anchor"]
+    [("n", "doc")]
+
+locationTableRoundtrip : Bool
+locationTableRoundtrip =
+  let
+    raw = LocationStore.encLocationTableComplete tableA
+  in case LocationStore.decLocationTableComplete raw of
+       Just lt =>
+         lt.ltRawHash == "raw"
+           && lt.ltSemanticHash == "sem"
+           && lt.ltComplete
+           && length lt.ltAnchors == 1
+           && length lt.ltDefLocs == 1
+           && lt.ltDocs == ([("n", "doc")] : List (String, String))
+       Nothing => False
+
+closureWiringOk : Bool
+closureWiringOk =
+  let
+    sources = ([("B", 2), ("A", 1)] : List (String, Int))
+    oldEncoded = encTop (encPair encStr (encList (encPair encStr encInt))) ("vuna-source-closure 1", sources)
+  in BuildMeta.closureKeyOf sources == Hash.contentKey oldEncoded
+
+-- | @name encoding-text-wiring-roundtrip
+export case_encoding_text_wiring_roundtrip : () ->{TEnv.testenv} Unit
+case_encoding_text_wiring_roundtrip () =
+  let
+    _ = checkCase "location-table-text" locationTableRoundtrip "location table arena encoding roundtrips through legacy decoder"
+    _ = checkCase "closure-key-text" closureWiringOk "closure key arena encoding matches legacy bytes"
+  in MkUnit
