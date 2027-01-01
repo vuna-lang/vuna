@@ -1,0 +1,47 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Session as Session
+import Compiler.Ir.Codec as IrCodec
+import Compiler.Ir.Model
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+fnA : IrAllocFunctionSummary
+fnA =
+  IrAllocFunctionSummary
+    "f"
+    2
+    1
+    IrAllocResultConstructed
+    [0, 1]
+    IrAllocRegionCallerActive
+    (Just (IrRegionParam 0))
+    [(0, IrRegionLocal 1)]
+    [(IrRegionBorrow 2, IrRegionCaller)]
+    [IrRegionBorrow 3]
+    [IrBorrowConstraintNoEscape (IrRegionParam 0), IrBorrowConstraintKind (IrRegionBorrow 1) IrBorrowScopeInout]
+    [IrAllocClassConstructor, IrAllocClassRuntimePrimitive, IrAllocClassOwned]
+    "layout-v1"
+
+summaryA : IrAllocModuleSummary
+summaryA = IrAllocModuleSummary 7 [fnA]
+
+allocCodecTextSmoke : () -> Bool
+allocCodecTextSmoke () =
+  Session.withSession (\sess =>
+    let
+      newBytes = Session.textToString sess (IrCodec.encodeAllocModuleSummaryText sess summaryA)
+      emptyBytes = Session.textToString sess (IrCodec.encodeAllocModuleSummaryText sess (IrAllocModuleSummary 1 []))
+    in newBytes == IrCodec.encodeAllocModuleSummary summaryA
+      && emptyBytes == "i1;[0:"
+      && emptyBytes == IrCodec.encodeAllocModuleSummary (IrAllocModuleSummary 1 [])
+  )
+
+-- | @name ir-alloc-codec-text-encoding
+export case_ir_alloc_codec_text_encoding : () ->{TEnv.testenv} Unit
+case_ir_alloc_codec_text_encoding () =
+  checkCase "alloc-codec-text" (allocCodecTextSmoke ()) "alloc summary arena encoding matches legacy bytes"

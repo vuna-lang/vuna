@@ -13,6 +13,9 @@
 -- 目标文本、名字转义或后端决策。
 
 import Base
+import Base.Effect.St
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Common.Encoding as B
@@ -613,18 +616,6 @@ decBorrowScopeFact fuel c =
             Nothing => Nothing
             Just kind => Just (IrBorrowScopeFact scope kind viewBinder, c3))))
 
-encBorrowConstraint : Int -> IrBorrowConstraint -> List String -> List String
-encBorrowConstraint fuel bc acc =
-  if fuel <= 0 then
-    acc
-  else
-    case bc of
-      IrBorrowConstraintNoEscape region =>
-        B.encTagAt irBorrowConstraintTags IrBorrowConstraintTagNoEscape (encRegionRef (fuel - 1) region acc)
-      IrBorrowConstraintKind region kind =>
-        B.encTagAt irBorrowConstraintTags IrBorrowConstraintTagKind
-          (encRegionRef (fuel - 1) region (B.encInt (irBorrowScopeKindCode kind) acc))
-
 decBorrowConstraint : Int -> B.Cur -> Maybe (IrBorrowConstraint, B.Cur)
 decBorrowConstraint fuel c =
   if fuel <= 0 then
@@ -769,15 +760,6 @@ decAllocFallbackTag IrAllocGcTagRuntimePrimitive _ c = Just (IrGcRuntimePrimitiv
 -- ---------------------------------------------------------------
 -- 函数级 region / 分配摘要（接口哈希 / codec）
 -- ---------------------------------------------------------------
-encAllocResult : Int -> IrAllocResultSummary -> List String -> List String
-encAllocResult fuel result acc =
-  if fuel <= 0 then
-    acc
-  else
-    case result of
-      IrAllocResultConstructed => B.encTagAt irAllocResultTags IrAllocResultTagConstructed acc
-      IrAllocResultNotConstructed => B.encTagAt irAllocResultTags IrAllocResultTagNotConstructed acc
-
 decAllocResult : Int -> B.Cur -> Maybe (IrAllocResultSummary, B.Cur)
 decAllocResult fuel c =
   if fuel <= 0 then
@@ -791,15 +773,6 @@ decAllocResult fuel c =
             IrAllocResultTagConstructed => Just (IrAllocResultConstructed, c1)
             IrAllocResultTagNotConstructed => Just (IrAllocResultNotConstructed, c1))
 
-encRegionConstraint : Int -> IrAllocRegionConstraint -> List String -> List String
-encRegionConstraint fuel constraint acc =
-  if fuel <= 0 then
-    acc
-  else
-    case constraint of
-      IrAllocRegionNone => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagNone acc
-      IrAllocRegionCallerActive => B.encTagAt irAllocRegionConstraintTags IrAllocRegionConstraintTagCallerActive acc
-
 decRegionConstraint : Int -> B.Cur -> Maybe (IrAllocRegionConstraint, B.Cur)
 decRegionConstraint fuel c =
   if fuel <= 0 then
@@ -812,21 +785,6 @@ decRegionConstraint fuel c =
           case rtag of
             IrAllocRegionConstraintTagNone => Just (IrAllocRegionNone, c1)
             IrAllocRegionConstraintTagCallerActive => Just (IrAllocRegionCallerActive, c1))
-
-encAllocClass : Int -> IrAllocClass -> List String -> List String
-encAllocClass fuel cls acc =
-  if fuel <= 0 then
-    acc
-  else
-    case cls of
-      IrAllocClassConstructor => B.encTagAt irAllocClassTags IrAllocClassTagConstructor acc
-      IrAllocClassClosureEnv => B.encTagAt irAllocClassTags IrAllocClassTagClosureEnv acc
-      IrAllocClassRuntimeString => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeString acc
-      IrAllocClassRuntimeArray => B.encTagAt irAllocClassTags IrAllocClassTagRuntimeArray acc
-      IrAllocClassRuntimePrimitive => B.encTagAt irAllocClassTags IrAllocClassTagRuntimePrimitive acc
-      IrAllocClassBorrowMaterialize => B.encTagAt irAllocClassTags IrAllocClassTagBorrowMaterialize acc
-      IrAllocClassPromoteCopy => B.encTagAt irAllocClassTags IrAllocClassTagPromoteCopy acc
-      IrAllocClassOwned => B.encTagAt irAllocClassTags IrAllocClassTagOwned acc
 
 decAllocClass : Int -> B.Cur -> Maybe (IrAllocClass, B.Cur)
 decAllocClass fuel c =
@@ -846,26 +804,6 @@ decAllocClass fuel c =
             IrAllocClassTagBorrowMaterialize => Just (IrAllocClassBorrowMaterialize, c1)
             IrAllocClassTagPromoteCopy => Just (IrAllocClassPromoteCopy, c1)
             IrAllocClassTagOwned => Just (IrAllocClassOwned, c1))
-
-encAllocFunctionSummary : Int -> IrAllocFunctionSummary -> List String -> List String
-encAllocFunctionSummary fuel s acc =
-  if fuel <= 0 then
-    acc
-  else
-    B.encStr
-      s.iafsName
-      (B.encInt s.iafsRuntimeArity
-        (B.encInt s.iafsRegionArity
-          (encAllocResult (fuel - 1) s.iafsResult
-            (B.encList B.encInt s.iafsParamSharing
-              (encRegionConstraint (fuel - 1) s.iafsRegionConstraint
-                (B.encMaybe (encRegionRef (fuel - 1)) s.iafsResultRegion
-                  (B.encList (B.encPair B.encInt (encRegionRef (fuel - 1))) s.iafsParamRegions
-                    (B.encList (B.encPair (encRegionRef (fuel - 1)) (encRegionRef (fuel - 1))) s.iafsOutlives
-                      (B.encList (encRegionRef (fuel - 1)) s.iafsCaptureRegions
-                        (B.encList (encBorrowConstraint (fuel - 1)) s.iafsBorrowConstraints
-                          (B.encList (encAllocClass (fuel - 1)) s.iafsAllocClasses
-                            (B.encStr s.iafsValueLayout acc))))))))))))
 
 decAllocFunctionSummary : Int -> B.Cur -> Maybe (IrAllocFunctionSummary, B.Cur)
 decAllocFunctionSummary fuel c =
@@ -887,15 +825,6 @@ decAllocFunctionSummary fuel c =
                             B.thenPair (B.decStr (fuel - 1) c12) (\layout, c13 =>
                               Just (IrAllocFunctionSummary name arity regionArity result sharing constraint resultRegion paramRegions outlives captures borrowConstraints classes layout, c13))))))))))))))
 
-encAllocModuleSummary : Int -> IrAllocModuleSummary -> List String -> List String
-encAllocModuleSummary fuel s acc =
-  if fuel <= 0 then
-    acc
-  else
-    B.encInt
-      s.iamsVersion
-      (B.encList (encAllocFunctionSummary (fuel - 1)) s.iamsFunctions acc)
-
 decAllocModuleSummary : Int -> B.Cur -> Maybe (IrAllocModuleSummary, B.Cur)
 decAllocModuleSummary fuel c =
   if fuel <= 0 then
@@ -906,7 +835,185 @@ decAllocModuleSummary fuel c =
         Just (IrAllocModuleSummary version funcs, c2)))
 
 export encodeAllocModuleSummary : IrAllocModuleSummary -> String
-encodeAllocModuleSummary s = B.encTop (\x, acc => encAllocModuleSummary irEncoderFuel x acc) s
+encodeAllocModuleSummary summary =
+  Session.withSession (\sess => Session.textToString sess (encodeAllocModuleSummaryText sess summary))
+
+-- ---------------------------------------------------------------
+-- 分配摘要的会话 arena 直写编码（iface 哈希热段）
+-- ---------------------------------------------------------------
+encAllocResultText : {s : Region} -> Session.Session s -> IrAllocResultSummary ->{st s} Unit
+encAllocResultText sess result =
+  case result of
+    IrAllocResultConstructed => B.encTagAtText sess irAllocResultTags IrAllocResultTagConstructed
+    IrAllocResultNotConstructed => B.encTagAtText sess irAllocResultTags IrAllocResultTagNotConstructed
+
+encRegionConstraintText : {s : Region} -> Session.Session s -> IrAllocRegionConstraint ->{st s} Unit
+encRegionConstraintText sess constraint =
+  case constraint of
+    IrAllocRegionNone => B.encTagAtText sess irAllocRegionConstraintTags IrAllocRegionConstraintTagNone
+    IrAllocRegionCallerActive => B.encTagAtText sess irAllocRegionConstraintTags IrAllocRegionConstraintTagCallerActive
+
+encRegionRefText : {s : Region} -> Session.Session s -> IrRegionRef ->{st s} Unit
+encRegionRefText sess ref =
+  case ref of
+    IrRegionLocal sid =>
+      let
+        _ = B.encTagAtText sess irRegionRefTags IrRegionRefTagLocal
+      in B.encIntText sess sid
+    IrRegionParam i =>
+      let
+        _ = B.encTagAtText sess irRegionRefTags IrRegionRefTagParam
+      in B.encIntText sess i
+    IrRegionCaller => B.encTagAtText sess irRegionRefTags IrRegionRefTagCaller
+    IrRegionBorrow sid =>
+      let
+        _ = B.encTagAtText sess irRegionRefTags IrRegionRefTagBorrow
+      in B.encIntText sess sid
+
+encBorrowConstraintText : {s : Region} -> Session.Session s -> IrBorrowConstraint ->{st s} Unit
+encBorrowConstraintText sess bc =
+  case bc of
+    IrBorrowConstraintNoEscape region =>
+      let
+        _ = B.encTagAtText sess irBorrowConstraintTags IrBorrowConstraintTagNoEscape
+      in encRegionRefText sess region
+    IrBorrowConstraintKind region kind =>
+      let
+        _ = B.encTagAtText sess irBorrowConstraintTags IrBorrowConstraintTagKind
+        _ = encRegionRefText sess region
+      in B.encIntText sess (irBorrowScopeKindCode kind)
+
+encAllocClassText : {s : Region} -> Session.Session s -> IrAllocClass ->{st s} Unit
+encAllocClassText sess cls =
+  case cls of
+    IrAllocClassConstructor => B.encTagAtText sess irAllocClassTags IrAllocClassTagConstructor
+    IrAllocClassClosureEnv => B.encTagAtText sess irAllocClassTags IrAllocClassTagClosureEnv
+    IrAllocClassRuntimeString => B.encTagAtText sess irAllocClassTags IrAllocClassTagRuntimeString
+    IrAllocClassRuntimeArray => B.encTagAtText sess irAllocClassTags IrAllocClassTagRuntimeArray
+    IrAllocClassRuntimePrimitive => B.encTagAtText sess irAllocClassTags IrAllocClassTagRuntimePrimitive
+    IrAllocClassBorrowMaterialize => B.encTagAtText sess irAllocClassTags IrAllocClassTagBorrowMaterialize
+    IrAllocClassPromoteCopy => B.encTagAtText sess irAllocClassTags IrAllocClassTagPromoteCopy
+    IrAllocClassOwned => B.encTagAtText sess irAllocClassTags IrAllocClassTagOwned
+
+encIntListGoText : {s : Region} -> Session.Session s -> List Int ->{st s} Unit
+encIntListGoText sess [] = MkUnit
+encIntListGoText sess (x :: rest) =
+  let
+    _ = B.encIntText sess x
+  in encIntListGoText sess rest
+
+encIntListText : {s : Region} -> Session.Session s -> List Int ->{st s} Unit
+encIntListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encIntListGoText sess xs
+
+encIntRegionPairListGoText : {s : Region} -> Session.Session s -> List (Int, IrRegionRef) ->{st s} Unit
+encIntRegionPairListGoText sess [] = MkUnit
+encIntRegionPairListGoText sess (p :: rest) =
+  let
+    _ = B.encIntText sess (firstOf p)
+    _ = encRegionRefText sess (secondOf p)
+  in encIntRegionPairListGoText sess rest
+
+encIntRegionPairListText : {s : Region} -> Session.Session s -> List (Int, IrRegionRef) ->{st s} Unit
+encIntRegionPairListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encIntRegionPairListGoText sess xs
+
+encRegionPairListGoText : {s : Region} -> Session.Session s -> List (IrRegionRef, IrRegionRef) ->{st s} Unit
+encRegionPairListGoText sess [] = MkUnit
+encRegionPairListGoText sess (p :: rest) =
+  let
+    _ = encRegionRefText sess (firstOf p)
+    _ = encRegionRefText sess (secondOf p)
+  in encRegionPairListGoText sess rest
+
+encRegionPairListText : {s : Region} -> Session.Session s -> List (IrRegionRef, IrRegionRef) ->{st s} Unit
+encRegionPairListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encRegionPairListGoText sess xs
+
+encRegionRefListGoText : {s : Region} -> Session.Session s -> List IrRegionRef ->{st s} Unit
+encRegionRefListGoText sess [] = MkUnit
+encRegionRefListGoText sess (r :: rest) =
+  let
+    _ = encRegionRefText sess r
+  in encRegionRefListGoText sess rest
+
+encRegionRefListText : {s : Region} -> Session.Session s -> List IrRegionRef ->{st s} Unit
+encRegionRefListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encRegionRefListGoText sess xs
+
+encBorrowConstraintListGoText : {s : Region} -> Session.Session s -> List IrBorrowConstraint ->{st s} Unit
+encBorrowConstraintListGoText sess [] = MkUnit
+encBorrowConstraintListGoText sess (c :: rest) =
+  let
+    _ = encBorrowConstraintText sess c
+  in encBorrowConstraintListGoText sess rest
+
+encBorrowConstraintListText : {s : Region} -> Session.Session s -> List IrBorrowConstraint ->{st s} Unit
+encBorrowConstraintListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encBorrowConstraintListGoText sess xs
+
+encAllocClassListGoText : {s : Region} -> Session.Session s -> List IrAllocClass ->{st s} Unit
+encAllocClassListGoText sess [] = MkUnit
+encAllocClassListGoText sess (c :: rest) =
+  let
+    _ = encAllocClassText sess c
+  in encAllocClassListGoText sess rest
+
+encAllocClassListText : {s : Region} -> Session.Session s -> List IrAllocClass ->{st s} Unit
+encAllocClassListText sess xs =
+  let
+    _ = B.encListHeadText sess (B.lenOf xs)
+  in encAllocClassListGoText sess xs
+
+encMaybeRegionRefText : {s : Region} -> Session.Session s -> Maybe IrRegionRef ->{st s} Unit
+encMaybeRegionRefText sess Nothing = Session.appendArenaByte sess 48
+encMaybeRegionRefText sess (Just r) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encRegionRefText sess r
+
+encAllocFunctionSummaryText : {s : Region} -> Session.Session s -> IrAllocFunctionSummary ->{st s} Unit
+encAllocFunctionSummaryText sess f =
+  let
+    _ = B.encStringText sess f.iafsName
+    _ = B.encIntText sess f.iafsRuntimeArity
+    _ = B.encIntText sess f.iafsRegionArity
+    _ = encAllocResultText sess f.iafsResult
+    _ = encIntListText sess f.iafsParamSharing
+    _ = encRegionConstraintText sess f.iafsRegionConstraint
+    _ = encMaybeRegionRefText sess f.iafsResultRegion
+    _ = encIntRegionPairListText sess f.iafsParamRegions
+    _ = encRegionPairListText sess f.iafsOutlives
+    _ = encRegionRefListText sess f.iafsCaptureRegions
+    _ = encBorrowConstraintListText sess f.iafsBorrowConstraints
+    _ = encAllocClassListText sess f.iafsAllocClasses
+  in B.encStringText sess f.iafsValueLayout
+
+encAllocFunctionSummaryListGoText : {s : Region} -> Session.Session s -> List IrAllocFunctionSummary ->{st s} Unit
+encAllocFunctionSummaryListGoText sess [] = MkUnit
+encAllocFunctionSummaryListGoText sess (f :: rest) =
+  let
+    _ = encAllocFunctionSummaryText sess f
+  in encAllocFunctionSummaryListGoText sess rest
+
+export encodeAllocModuleSummaryText : {s : Region} -> Session.Session s -> IrAllocModuleSummary ->{st s} Text.Text
+encodeAllocModuleSummaryText sess summary =
+  let
+    start = B.encBegin sess
+    _ = B.encIntText sess summary.iamsVersion
+    _ = B.encListHeadText sess (B.lenOf summary.iamsFunctions)
+    _ = encAllocFunctionSummaryListGoText sess summary.iamsFunctions
+  in B.encFinish sess start
 
 export decodeAllocModuleSummaryComplete : String -> Maybe IrAllocModuleSummary
 decodeAllocModuleSummaryComplete s =

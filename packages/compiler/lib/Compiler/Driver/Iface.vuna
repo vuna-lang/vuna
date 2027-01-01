@@ -644,7 +644,14 @@ hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macro
 
 -- 函数级 region / 分配摘要进接口哈希：摘要变化会使依赖方接口失效并换代缓存。
 export hashAllocSummary : IrAllocModuleSummary -> String
-hashAllocSummary s = payloadDigest (IrCodec.encodeAllocModuleSummary s)
+hashAllocSummary summary =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = IrCodec.encodeAllocModuleSummaryText sess summary
+      payload = encFinish sess start
+    in Session.textToString sess (Compiler.Common.Hash.contentAddressText sess payload)
+  )
 
 -- 族声明（含 record 字段）：下游从 `euPrepared`/源码声明消费的字段名、顺序、字段
 -- 类型表达式、构造子、参数、deriving / via / linear 都在 `encDecl` 的 DFamily 编码里。
