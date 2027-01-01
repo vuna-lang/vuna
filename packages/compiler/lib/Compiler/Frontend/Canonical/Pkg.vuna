@@ -3,22 +3,20 @@
 --
 -- 两种摘要，输入面不同（这是 D5「内容哈希 / 逻辑指纹 / 身份模型分开」的落地）：
 --
---   * **内容摘要**（`contentHashOf`）= `encPackageContent` 的 SHA-256：只含
---     `(相对路径, 文件字节)`，按路径升序。它是不可变源的完整性校验（`hash` 字段），
---     改注释/测试都会改变它——这是"取到的字节是否就是我声明的字节"。
---   * **语义身份**（`identityHashOf`）= `encPackageIdentity` 的 SHA-256：包名 +
---     `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)`。它用于分发 /
---     pin：manifest 的 `identity`（`vuna deps pin` 写回）、registry 条目与 `vuna deps fetch`/`check`
---     的校验；**不参与缓存失效**。依赖有声明身份时优先用身份，否则退回内容摘要；
---     `path` 依赖两者都没有时记 `"path"`（可变输入，工作树共变）。
+--   * **内容摘要**（`contentHashOf`）= 包含 `(相对路径, 文件字节)` 的规范编码摘要，
+--     按路径升序；它是不可变源的完整性校验（`hash` 字段），改注释/测试都会改变它。
+--   * **语义身份**（`identityHashOf`）= 包名 + `[export]` + 各依赖的 `(别名, 摘要)` +
+--     每个文件的 `(路径, 内容摘要)` 的规范编码摘要；用于分发 / pin，不参与缓存失效。
 --
--- 规范编码沿用 `Compiler.Common.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
--- 在 `cli/steps_native/64_infra`（`pkg-canon-rt` 断言）。
+-- 编码直接写会话 arena，摘要读取 arena 区间，不再构造完整的 GC 字节串；对外字符串
+-- 入口仅在边界转换一次。
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
 
 -- | 包内一个文件：相对包根的路径（正斜杠、无 `..`）+ 原始字节。
 export record PackageFile(..) where
@@ -46,15 +44,41 @@ identityTag : Int
 identityTag = 2
 
 -- ---------------------------------------------------------------- 内容编码
-encFile : PackageFile -> List String -> List String
-encFile f acc = encStr f.pfPath (encStr f.pfContent acc)
+encFileGoText : {s : Region} -> Session.Session s -> List PackageFile ->{st s} Unit
+encFileGoText sess [] = MkUnit
+encFileGoText sess (f :: rest) =
+  let
+    _ = encStringText sess f.pfPath
+    _ = encStringText sess f.pfContent
+  in encFileGoText sess rest
 
-encFiles : List PackageFile -> List String -> List String
-encFiles files acc = encTag contentTag (encList encFile files acc)
+encPackageContentText : {s : Region} -> Session.Session s -> List PackageFile ->{st s} Unit
+encPackageContentText sess files =
+  let
+    _ = encTagText sess contentTag
+    _ = encListHeadText sess (lenOf files)
+  in encFileGoText sess files
 
--- | 内容编码：`#1;[n:(path, bytes)*]`。
+-- | 内容编码的边界字节串入口（测试 / 诊断用）。
 export encPackageContent : List PackageFile -> String
-encPackageContent files = encTop encFiles files
+encPackageContent files =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encPackageContentText sess files
+    in Session.textToString sess (encFinish sess start)
+  )
+
+-- | 内容编码的规范摘要（写侧热路径，直接对 arena 区间取内容地址）。
+export packageContentAddress : List PackageFile -> String
+packageContentAddress files =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encPackageContentText sess files
+      payload = encFinish sess start
+    in Session.textToString sess (Hash.contentAddressText sess payload)
+  )
 
 -- ---------------------------------------------------------------- 身份编码
 export identityOfSource : PackageSource -> PackageIdentity
@@ -63,17 +87,59 @@ identityOfSource ps = PackageIdentity ps.psName ps.psExports ps.psDeps (map hash
 hashFile : PackageFile -> (String, String)
 hashFile f = (f.pfPath, contentAddress f.pfContent)
 
-encStrPair : (String, String) -> List String -> List String
-encStrPair p acc = encStr (firstOf p) (encStr (secondOf p) acc)
+encStringListGoText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStringListGoText sess [] = MkUnit
+encStringListGoText sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in encStringListGoText sess rest
 
-encIdentity : PackageIdentity -> List String -> List String
-encIdentity pi acc =
-  encTag
-    identityTag
-    (encStr pi.piName $ encList encStr pi.piExports $ encList encStrPair pi.piDeps $ encList encStrPair pi.piFiles acc)
+encStringListText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStringListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStringListGoText sess xs
 
--- | 身份编码：`#2;(name, exports, (alias, hash)*, (path, hash)*)`。
+encStrPairListGoText : {s : Region} -> Session.Session s -> List (String, String) ->{st s} Unit
+encStrPairListGoText sess [] = MkUnit
+encStrPairListGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encStringText sess (secondOf p)
+  in encStrPairListGoText sess rest
+
+encStrPairListText : {s : Region} -> Session.Session s -> List (String, String) ->{st s} Unit
+encStrPairListText sess ps =
+  let
+    _ = encListHeadText sess (lenOf ps)
+  in encStrPairListGoText sess ps
+
+encIdentityText : {s : Region} -> Session.Session s -> PackageIdentity ->{st s} Unit
+encIdentityText sess pi =
+  let
+    _ = encTagText sess identityTag
+    _ = encStringText sess pi.piName
+    _ = encStringListText sess pi.piExports
+    _ = encStrPairListText sess pi.piDeps
+  in encStrPairListText sess pi.piFiles
+
+-- | 身份编码的边界字节串入口（测试 / 诊断用）。
 export encPackageIdentity : PackageIdentity -> String
-encPackageIdentity pi = encTop encIdentity pi
+encPackageIdentity pi =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encIdentityText sess pi
+    in Session.textToString sess (encFinish sess start)
+  )
 
--- ---------------------------------------------------------------- 解码
+-- | 身份编码的规范摘要（直接对 arena 区间取内容地址）。
+export packageIdentityAddress : PackageIdentity -> String
+packageIdentityAddress pi =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encIdentityText sess pi
+      payload = encFinish sess start
+    in Session.textToString sess (Hash.contentAddressText sess payload)
+  )

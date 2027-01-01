@@ -181,8 +181,8 @@ depKeyOf dep =
 
 -- | 内容摘要：只含 `(相对路径, 字节)`。
 export contentHashOf : PackageSource -> String
-contentHashOf ps = contentAddress (encPackageContent ps.psFiles)
+contentHashOf ps = packageContentAddress ps.psFiles
 
 -- | 语义身份：包名 + 导出 + 依赖摘要 + 文件内容摘要。
 export identityHashOf : PackageSource -> String
-identityHashOf ps = contentAddress $ encPackageIdentity $ identityOfSource ps
+identityHashOf ps = packageIdentityAddress (identityOfSource ps)

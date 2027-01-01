@@ -1,0 +1,47 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Encoding
+import Compiler.Common.Hash as Hash
+import Compiler.Frontend.Canonical.Pkg as Pkg
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+oldFile : Pkg.PackageFile -> List String -> List String
+oldFile f acc = encStr f.pfPath (encStr f.pfContent acc)
+
+oldContent : List Pkg.PackageFile -> List String -> List String
+oldContent files acc = encTag 1 (encList oldFile files acc)
+
+oldPair : (String, String) -> List String -> List String
+oldPair p acc = encStr (firstOf p) (encStr (secondOf p) acc)
+
+oldIdentity : Pkg.PackageIdentity -> List String -> List String
+oldIdentity pi acc =
+  encTag
+    2
+    (encStr pi.piName (encList encStr pi.piExports (encList oldPair pi.piDeps (encList oldPair pi.piFiles acc))))
+
+pkgFiles : List Pkg.PackageFile
+pkgFiles = [Pkg.PackageFile "a.vuna" "module A\n", Pkg.PackageFile "中文/b.vuna" "module B\n"]
+
+pkgIdentity : Pkg.PackageIdentity
+pkgIdentity =
+  Pkg.PackageIdentity "pkg" (["A", "B"] : List String) ([("dep", "sha256:abc")] : List (String, String)) ([("a.vuna", "h1"), ("中文/b.vuna", "h2")] : List (String, String))
+
+pkgTextSmoke : () -> Bool
+pkgTextSmoke () =
+  let
+    oldContentBytes = encTop oldContent pkgFiles
+    oldIdentityBytes = encTop oldIdentity pkgIdentity
+  in Pkg.encPackageContent pkgFiles == oldContentBytes
+    && Pkg.packageContentAddress pkgFiles == Hash.contentAddress oldContentBytes
+    && Pkg.encPackageIdentity pkgIdentity == oldIdentityBytes
+    && Pkg.packageIdentityAddress pkgIdentity == Hash.contentAddress oldIdentityBytes
+
+-- | @name canonical-pkg-text-encoding
+export case_canonical_pkg_text_encoding : () ->{TEnv.testenv} Unit
+case_canonical_pkg_text_encoding () =
+  checkCase "pkg-text" (pkgTextSmoke ()) "package content/identity arena encoding matches legacy bytes"
