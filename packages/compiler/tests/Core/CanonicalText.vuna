@@ -3,6 +3,7 @@ import Base.Data.List
 import Base.Effect.St
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Compiler.Common.Encoding
 import Compiler.Common.Loc
 import Compiler.Common.Session as Session
 import Compiler.Core.Canonical as Canonical
@@ -30,7 +31,7 @@ bytesOk : {s : Region} -> Session.Session s -> Term ->{st s} Bool
 bytesOk sess t =
   let
     got = Session.textToString sess (Canonical.encTermTextBytes sess t)
-  in got == Canonical.encTermBytes t
+  in got == encTop Canonical.encTerm t
 
 allBytesOk : {s : Region} -> Session.Session s -> List Term ->{st s} Bool
 allBytesOk sess [] = True

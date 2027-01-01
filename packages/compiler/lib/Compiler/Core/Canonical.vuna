@@ -173,9 +173,10 @@ encTerm (TFloat bits) acc = encTagAt termTags TagFloat (encInt bits acc)
 encTerm (TNat n) acc = encTagAt termTags TagNat (encInt n acc)
 encTerm (TProjAt base offset fieldTy) acc = encTagAt termTags TagProjAt $ encTerm base $ encTerm offset $ encTerm fieldTy acc
 
--- | 整项编码成一个字节串（供 SHA-256 直接取摘要）。
+-- | 整项编码成一个边界字节串（内部走会话 arena 直写，返回时一次转 String）。
 export encTermBytes : Term -> String
-encTermBytes t = encTop encTerm t
+encTermBytes t =
+  Session.withSession (\sess => Session.textToString sess (encTermTextBytes sess t))
 
 -- ---------------------------------------------------------------
 -- 编码（会话 arena 直写版；与旧累积器编码字节一致）

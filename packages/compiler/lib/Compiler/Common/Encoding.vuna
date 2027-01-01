@@ -298,7 +298,12 @@ export encIntText : {s : Region} -> Session.Session s -> Int ->{st s} Unit
 encIntText sess n =
   let
     _ = Session.appendArenaByte sess 105
-    _ = if n < 0 then
+    _ = if n == minInt then
+          let
+            _ = Session.appendArenaByte sess 45
+            digits = Session.registerBoundaryString sess "9223372036854775808"
+          in Session.appendText sess digits
+        else if n < 0 then
           let
             _ = Session.appendArenaByte sess 45
           in Session.appendNatDecimal sess (0 - n)
