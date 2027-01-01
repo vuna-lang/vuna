@@ -14,7 +14,9 @@
 -- 也不改产物。
 
 import Base
+import Base.Effect.St
 import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Session as Session
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
@@ -34,15 +36,16 @@ elemReg r (x :: rest) = sameReg r x || elemReg r rest
 -- ---------------------------------------------------------------
 -- | 一个函数的全部结构违反（空 = 通过）。
 export verifyFunc : NativeFunc -> List String
-verifyFunc f = verifyFuncWith (NameSet.empty) f
+verifyFunc f =
+  Session.withSession (\sess => verifyFuncWithSess sess (NameSet.pEmpty ()) f)
 
 -- | 程序级校验时，堆降级互递归组会跨函数跳到同模块的 `vuna_heap_loop_*` 局部标签；
 --   `extraLabels` 收入同模块其它函数的局部标签，组内跳转因此可验证且仍要求标签存在。
-verifyFuncWith : NameSet.NameSet -> NativeFunc -> List String
-verifyFuncWith extraLabels f =
+verifyFuncWithSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NativeFunc ->{st s} List String
+verifyFuncWithSess sess extraLabels f =
   append
     (verifySlots f)
-    (append (verifyCalleeSaved f) $ append (verifyLocalLabelsWith extraLabels f) $ append (verifyExits f) (verifyObligations f))
+    (append (verifyCalleeSaved f) $ append (verifyLocalLabelsWithSess sess extraLabels f) $ append (verifyExits f) (verifyObligations f))
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
@@ -167,15 +170,52 @@ labelOf : Instr -> Maybe String
 labelOf ((IOp (ILabel l))) = Just (labelString l)
 labelOf _ = Nothing
 
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterNotMember : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} List String
+filterNotMember sess set xs =
+  case xs of
+    [] => []
+    x :: rest =>
+      if NameSet.pMember sess x set then
+        filterNotMember sess set rest
+      else
+        x :: filterNotMember sess set rest
+
+filterNotMember2 : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List String ->{st s} List String
+filterNotMember2 sess a b xs =
+  case xs of
+    [] => []
+    x :: rest =>
+      if not (NameSet.pMember sess x a) && not (NameSet.pMember sess x b) then
+        x :: filterNotMember2 sess a b rest
+      else
+        filterNotMember2 sess a b rest
+
+filterMissing : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List String ->{st s} List String
+filterMissing sess labelSet extraLabels xs =
+  case xs of
+    [] => []
+    x :: rest =>
+      if not (NameSet.pMember sess x labelSet) && not (NameSet.pMember sess x extraLabels) then
+        x :: filterMissing sess labelSet extraLabels rest
+      else
+        filterMissing sess labelSet extraLabels rest
+
 -- | 局部标签：不得重号，跳转目标必须存在。
-verifyLocalLabelsWith : NameSet.NameSet -> NativeFunc -> List String
-verifyLocalLabelsWith extraLabels f =
+verifyLocalLabelsWithSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NativeFunc ->{st s} List String
+verifyLocalLabelsWithSess sess extraLabels f =
   let
     labels = mapMaybe labelOf f.nfBody
-    labelSet = NameSet.fromFoldable labels
-    dups = duplicates labels
+    labelSet = pNameSetFromList sess labels
+    dups = duplicatesSess sess labels
     refs = concatMap localRefs f.nfBody
-    missing = filter (\l => not (NameSet.member l labelSet) && not (NameSet.member l extraLabels)) refs
+    missing = filterMissing sess labelSet extraLabels refs
   in append
     (map (\l => funcErr f ("局部标签重复定义 `" ++ l ++ "`")) dups)
     (map (\l => funcErr f ("跳转到未定义的局部标签 `" ++ l ++ "`")) missing)
@@ -189,17 +229,22 @@ localRefs ((IOp (ILeaLocal _ l))) = [labelString l]
 localRefs _ = []
 
 -- | 重复出现的元素（保留首次重复）。
-duplicates : List String -> List String
-duplicates xs = dupGo NameSet.empty xs []
+duplicatesSess : {s : Region} -> Session.Session s -> List String ->{st s} List String
+duplicatesSess sess xs = dupGoSess (length xs + 1) sess (NameSet.pEmpty ()) xs []
 
 -- | `duplicates` 的累加过程。
-dupGo : NameSet.NameSet -> List String -> List String -> List String
-dupGo _ [] acc = reverse acc
-dupGo seen (x :: rest) acc =
-  if NameSet.member x seen then
-    dupGo seen rest (x :: acc)
+dupGoSess : {s : Region} -> Int -> Session.Session s -> NameSet.PNameSet s -> List String -> List String ->{st s} List String
+dupGoSess fuel sess seen xs acc =
+  if fuel <= 0 then
+    reverse acc
   else
-    dupGo (NameSet.insert x seen) rest acc
+    case xs of
+      [] => reverse acc
+      x :: rest =>
+        if NameSet.pMember sess x seen then
+          dupGoSess (fuel - 1) sess seen rest (x :: acc)
+        else
+          dupGoSess (fuel - 1) sess (NameSet.pInsert sess x seen) rest acc
 
 -- ---------------------------------------------------------------
 -- 出口形态
@@ -237,10 +282,17 @@ hasRet (_ :: rest) = hasRet rest
 -- | 程序级校验：数据表（`.bss` / 标签唯一）、逐函数层结构、跨函数引用。
 --   顺序固定，第一个违反由调用方转成 `NativeInternal`。
 export verifyProgram : NativeProgram -> List String
-verifyProgram p =
-  concatMap
-    (\x => x)
-    [uniqueErrs "函数" (allFuncLabels p), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), verifyAllFuncs p, verifyDropProtocol p.npFuncs, verifyRefs p]
+verifyProgram p = Session.withSession (\sess => verifyProgramSess sess p)
+
+verifyProgramSess : {s : Region} -> Session.Session s -> NativeProgram ->{st s} List String
+verifyProgramSess sess p =
+  append
+    (uniqueErrsSess sess "函数" (allFuncLabels p))
+    (append
+      (uniqueErrsSess sess "`bss`" (map bssLabelOf p.npBss))
+      (append
+        (map bssNegErr (filter bssNegative p.npBss))
+        (append (verifyAllFuncsSess sess p) (append (verifyDropProtocol p.npFuncs) (verifyRefsSess sess p)))))
 
 -- | 运行时 drop 协议的生产校验：只检查当前程序实际包含的运行时函数（剪枝后未包含的
 --   site 不需要存在），确保 handler abort / 一次性续延 / fiber 切换 / 释放路径的显式
@@ -277,43 +329,48 @@ allFuncLabels p = append (map funcLabelOf p.npFuncs) (concatMap renderedFuncLabe
 
 -- | 一批同模块函数的结构与义务检查（提前渲染后丢弃指令树前调用）。
 export verifyModuleFuncs : List NativeFunc -> List String
-verifyModuleFuncs funcs =
-  let
-    tbl = moduleLabelsTbl funcs
-  in concatMap
-       (\f => verifyFuncWith (moduleLabelsOf (funcModuleName f) tbl) f)
-       funcs
+verifyModuleFuncs funcs = Session.withSession (\sess => verifyAllFuncsListSess sess funcs)
 
 funcModuleName : NativeFunc -> String
 funcModuleName f = join "." f.nfModule
 
-funcLocalLabels : NativeFunc -> NameSet.NameSet
-funcLocalLabels f = NameSet.fromFoldable (mapMaybe labelOf f.nfBody)
+putModuleLabels : {s : Region} -> Session.Session s -> String -> NameSet.PNameSet s -> List (String, NameSet.PNameSet s) ->{st s} List (String, NameSet.PNameSet s)
+putModuleLabels sess key labels [] = [(key, labels)]
+putModuleLabels sess key labels ((k, ls) :: rest) =
+  if k == key then
+    (k, NameSet.pAppend sess ls labels) :: rest
+  else
+    (k, ls) :: putModuleLabels sess key labels rest
 
-putModuleLabels : String -> NameSet.NameSet -> List (String, NameSet.NameSet) -> List (String, NameSet.NameSet)
-putModuleLabels key labels [] = [(key, labels)]
-putModuleLabels key labels ((k, ls) :: rest) =
-  if k == key then (k, NameSet.append ls labels) :: rest else (k, ls) :: putModuleLabels key labels rest
+moduleLabelsOf : {s : Region} -> Session.Session s -> String -> List (String, NameSet.PNameSet s) ->{st s} NameSet.PNameSet s
+moduleLabelsOf sess _ [] = NameSet.pEmpty ()
+moduleLabelsOf sess key ((k, ls) :: rest) = if k == key then ls else moduleLabelsOf sess key rest
 
-moduleLabelsOf : String -> List (String, NameSet.NameSet) -> NameSet.NameSet
-moduleLabelsOf _ [] = NameSet.empty
-moduleLabelsOf key ((k, ls) :: rest) = if k == key then ls else moduleLabelsOf key rest
+moduleLabelsTblGo : {s : Region} -> Session.Session s -> List NativeFunc -> List (String, NameSet.PNameSet s) ->{st s} List (String, NameSet.PNameSet s)
+moduleLabelsTblGo sess [] acc = acc
+moduleLabelsTblGo sess (f :: rest) acc =
+  let
+    labels = pNameSetFromList sess (mapMaybe labelOf f.nfBody)
+    acc2 = putModuleLabels sess (funcModuleName f) labels acc
+  in moduleLabelsTblGo sess rest acc2
 
-moduleLabelsTbl : List NativeFunc -> List (String, NameSet.NameSet)
-moduleLabelsTbl funcs =
-  foldl
-    (\acc, f => putModuleLabels (funcModuleName f) (funcLocalLabels f) acc)
-    ([] : List (String, NameSet.NameSet))
-    funcs
+moduleLabelsTbl : {s : Region} -> Session.Session s -> List NativeFunc ->{st s} List (String, NameSet.PNameSet s)
+moduleLabelsTbl sess funcs = moduleLabelsTblGo sess funcs ([] : List (String, NameSet.PNameSet s))
+
+verifyAllFuncsListSess : {s : Region} -> Session.Session s -> List NativeFunc ->{st s} List String
+verifyAllFuncsListSess sess funcs =
+  let
+    tbl = moduleLabelsTbl sess funcs
+  in verifyFuncsWithTbl sess tbl funcs
+
+verifyFuncsWithTbl : {s : Region} -> Session.Session s -> List (String, NameSet.PNameSet s) -> List NativeFunc ->{st s} List String
+verifyFuncsWithTbl sess _ [] = []
+verifyFuncsWithTbl sess tbl (f :: rest) =
+  append (verifyFuncWithSess sess (moduleLabelsOf sess (funcModuleName f) tbl) f) (verifyFuncsWithTbl sess tbl rest)
 
 -- | 同模块跨函数局部标签（堆降级组的循环头）对模块内全部函数可见。
-verifyAllFuncs : NativeProgram -> List String
-verifyAllFuncs p =
-  let
-    tbl = moduleLabelsTbl p.npFuncs
-  in concatMap
-       (\f => verifyFuncWith (moduleLabelsOf (funcModuleName f) tbl) f)
-       p.npFuncs
+verifyAllFuncsSess : {s : Region} -> Session.Session s -> NativeProgram ->{st s} List String
+verifyAllFuncsSess sess p = verifyAllFuncsListSess sess p.npFuncs
 
 -- | 函数的标签名。
 funcLabelOf : NativeFunc -> String
@@ -332,40 +389,48 @@ bssNegErr : NativeBss -> String
 bssNegErr b = "bss `${dataSymText b.nbLabel}`: 负尺寸"
 
 -- | 一组标签里的重号报告。
-uniqueErrs : String -> List String -> List String
-uniqueErrs kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicates labels)
+uniqueErrsSess : {s : Region} -> Session.Session s -> String -> List String ->{st s} List String
+uniqueErrsSess sess kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicatesSess sess labels)
+
+funcCodeMissingAll : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List NativeFunc ->{st s} List String
+funcCodeMissingAll sess _ _ [] = []
+funcCodeMissingAll sess codeDefs dataDefs (f :: rest) =
+  append (funcCodeMissingSess sess codeDefs dataDefs f) (funcCodeMissingAll sess codeDefs dataDefs rest)
+
+funcDataMissingAll : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List NativeFunc ->{st s} List String
+funcDataMissingAll sess _ _ [] = []
+funcDataMissingAll sess codeDefs dataDefs (f :: rest) =
+  append (funcDataMissingSess sess codeDefs dataDefs f) (funcDataMissingAll sess codeDefs dataDefs rest)
 
 -- | 每个跨函数 / 数据引用都要有定义，且符号类别不能混用（模块内 `.L` 局部标签由
 --   `verifyFunc` 单独判）。代码与数据定义分集合核对：引用落在另一类定义上就是跨类引用。
-verifyRefs : NativeProgram -> List String
-verifyRefs p =
+verifyRefsSess : {s : Region} -> Session.Session s -> NativeProgram ->{st s} List String
+verifyRefsSess sess p =
   let
-    codeDefs = NameSet.fromFoldable (definedCodeLabels p)
-    dataDefs = NameSet.fromFoldable (definedDataLabels p)
+    codeDefs = pNameSetFromList sess (definedCodeLabels p)
+    dataDefs = pNameSetFromList sess (definedDataLabels p)
     renderedCodeRefList = concatMap renderedCodeRefs p.npRenderedModules
     renderedDataRefList = concatMap renderedDataRefs p.npRenderedModules
     codeErrs =
-      dedupe
+      dedupeSess sess
         (append
-          (concatMap (funcCodeMissing codeDefs dataDefs) p.npFuncs)
-          (filter (\l => not (NameSet.member l codeDefs)) renderedCodeRefList))
+          (funcCodeMissingAll sess codeDefs dataDefs p.npFuncs)
+          (filterNotMember sess codeDefs renderedCodeRefList))
     dataErrs =
-      dedupe
+      dedupeSess sess
         (append
-          (concatMap (funcDataMissing codeDefs dataDefs) p.npFuncs)
-          (filter (\l => not (NameSet.member l dataDefs)) renderedDataRefList))
+          (funcDataMissingAll sess codeDefs dataDefs p.npFuncs)
+          (filterNotMember sess dataDefs renderedDataRefList))
   in append
     (map (\l => "引用了未定义的代码符号 `${l}`") codeErrs)
     (map (\l => "引用了未定义的数据符号 `${l}`") dataErrs)
 
 -- | 函数的外部代码引用（排除函数体内定义的局部标签）。
 export funcCodeRefs : NativeFunc -> List String
-funcCodeRefs f =
+funcCodeRefs f = Session.withSession (\sess =>
   let
-    local = NameSet.fromFoldable (mapMaybe labelOf f.nfBody)
-  in filter
-       (\l => not (NameSet.member l local))
-       (concatMap codeRefsOfInstr f.nfBody)
+    local = pNameSetFromList sess (mapMaybe labelOf f.nfBody)
+  in filterNotMember sess local (concatMap codeRefsOfInstr f.nfBody))
 
 -- | 函数的非局部数据引用。
 export funcDataRefs : NativeFunc -> List String
@@ -373,23 +438,19 @@ funcDataRefs f = concatMap dataRefsOfInstr f.nfBody
 
 -- | 跨函数代码引用：同函数体内定义的局部标签不算缺失；`rt_*` 运行时符号必须有定义，
 --   其余用户代码符号可能来自已缓存的模块产物，只在落到数据定义上时报跨类引用。
-funcCodeMissing : NameSet.NameSet -> NameSet.NameSet -> NativeFunc -> List String
-funcCodeMissing codeDefs _ f =
+funcCodeMissingSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> NativeFunc ->{st s} List String
+funcCodeMissingSess sess codeDefs _ f =
   let
-    local = NameSet.fromFoldable (mapMaybe labelOf f.nfBody)
+    local = pNameSetFromList sess (mapMaybe labelOf f.nfBody)
     refs = concatMap codeRefsOfInstr f.nfBody
-  in filter
-    (\l => not (NameSet.member l local) && not (NameSet.member l codeDefs))
-    refs
+  in filterNotMember2 sess local codeDefs refs
 
 -- | 数据引用必须指向本次程序里的数据定义。
-funcDataMissing : NameSet.NameSet -> NameSet.NameSet -> NativeFunc -> List String
-funcDataMissing _ dataDefs f =
+funcDataMissingSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> NativeFunc ->{st s} List String
+funcDataMissingSess sess _ dataDefs f =
   let
     refs = concatMap dataRefsOfInstr f.nfBody
-  in filter
-    (\l => not (NameSet.member l dataDefs))
-    refs
+  in filterNotMember sess dataDefs refs
 
 -- | 本次产物里定义的代码符号集合。
 definedCodeLabels : NativeProgram -> List String
@@ -449,14 +510,19 @@ operandRip (MkAnyOperand (OpRip l)) = [dataSymText l]
 operandRip (MkAnyOperand _) = []
 
 -- | 按首次出现去重。
-dedupe : List String -> List String
-dedupe xs = dedupeGo NameSet.empty xs []
+dedupeSess : {s : Region} -> Session.Session s -> List String ->{st s} List String
+dedupeSess sess xs = dedupeGoSess (length xs + 1) sess (NameSet.pEmpty ()) xs []
 
 -- | `dedupe` 的累加过程。
-dedupeGo : NameSet.NameSet -> List String -> List String -> List String
-dedupeGo _ [] acc = reverse acc
-dedupeGo seen (x :: rest) acc =
-  if NameSet.member x seen then
-    dedupeGo seen rest acc
+dedupeGoSess : {s : Region} -> Int -> Session.Session s -> NameSet.PNameSet s -> List String -> List String ->{st s} List String
+dedupeGoSess fuel sess seen xs acc =
+  if fuel <= 0 then
+    reverse acc
   else
-    dedupeGo (NameSet.insert x seen) rest (x :: acc)
+    case xs of
+      [] => reverse acc
+      x :: rest =>
+        if NameSet.pMember sess x seen then
+          dedupeGoSess (fuel - 1) sess seen rest acc
+        else
+          dedupeGoSess (fuel - 1) sess (NameSet.pInsert sess x seen) rest (x :: acc)
