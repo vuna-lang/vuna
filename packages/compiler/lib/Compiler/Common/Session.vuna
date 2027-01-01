@@ -1,12 +1,12 @@
 -- | 一次编译会话的非 GC 存储：字节 arena、边界 String 表、名字驻留表。
 --
--- 会话由 `withSession` 在 `withSTPure` 内创建；作用域退出后所有 owned 缓冲区回收。
+-- 会话由 `withSession` 在 `St.withSTPure` 内创建；作用域退出后所有 owned 缓冲区回收。
 -- 文本与名字的字节内容只存在会话中，宿主边界才转换为独立 `String`。
 
 import Base
 import Base.Data.List as List
 import Base.Container.MutDynArray as MutDynArray
-import Base.Effect.St
+import Base.Effect.St as St
 import Base.Data.Bits as Bits
 import Compiler.Common.Text
 import Compiler.Common.ByteBuf
@@ -20,14 +20,14 @@ nameIdToInt (MkNameId n) = n
 export nameIdFromInt : Int -> NameId
 nameIdFromInt n = MkNameId n
 
--- 固定桶数：2.1 先验证文本/驻留语义，后续按 profile 扩容或换持久表。
+-- 初始桶数；超过 2 倍后按倍数扩容（重链到新桶，名字表项不变）。
 nameBucketCount : Int
 nameBucketCount = 1024
 
 export record Session (s : Region) where
   sessArena : ByteBuf.ByteBuf s
   sessBoundary : MutDynArray.MutDynArray s String
-  sessNameBuckets : MutDynArray.MutDynArray s Int
+  sessNameBuckets : St.STRef s (MutDynArray.MutDynArray s Int)
   sessNameTexts : MutDynArray.MutDynArray s Text.Text
   sessNameNext : MutDynArray.MutDynArray s Int
 
@@ -47,11 +47,12 @@ newSession () =
     boundary = MutDynArray.new ()
     buckets = MutDynArray.newWithCapacity (natFromInt nameBucketCount) ()
     _ = fillMinusOne nameBucketCount buckets
-  in Session arena boundary buckets (MutDynArray.new ()) (MutDynArray.new ())
+    bucketRef = St.new buckets
+  in Session arena boundary bucketRef (MutDynArray.new ()) (MutDynArray.new ())
 
 -- | 引入一次会话作用域。
 export withSession : ({s : Region} -> Session s ->{st s} b) -> b
-withSession body = withSTPure (\_ => body (newSession ()))
+withSession body = St.withSTPure (\_ => body (newSession ()))
 
 -- | 把宿主边界 String 注册成 blob；后续切片不拷贝源串。
 export registerBoundaryString : {s : Region} -> Session s -> String ->{st s} Text.Text
@@ -120,6 +121,12 @@ appendTextBytes fuel sess t i =
       _ = ByteBuf.pushByte sess.sessArena (textByteAt sess t i)
     in appendTextBytes (fuel - 1) sess t (i + 1)
 
+export arenaLength : {s : Region} -> Session s ->{st s} Int
+arenaLength sess = ByteBuf.length sess.sessArena
+
+export appendArenaByte : {s : Region} -> Session s -> Int ->{st s} Unit
+appendArenaByte sess b = ByteBuf.pushByte sess.sessArena b
+
 -- | 把两段文本拼进会话字节 arena；结果不经过 GC 字符串。
 export textConcat : {s : Region} -> Session s -> Text.Text -> Text.Text ->{st s} Text.Text
 textConcat sess a b =
@@ -164,18 +171,52 @@ findNameInChain fuel sess target id =
        else
          findNameInChain (fuel - 1) sess target (MutDynArray.get sess.sessNameNext (natFromInt id))
 
-bucketOfHash : Int -> Int
-bucketOfHash h =
+bucketOfHash : Int -> Int -> Int
+bucketOfHash h count =
   let
     x = Bits.band h 4611686018427387903
-  in x - (x / nameBucketCount) * nameBucketCount
+  in x - (x / count) * count
+
+rehashNames : {s : Region} -> Int -> Session s -> MutDynArray.MutDynArray s Int -> Int ->{st s} Unit
+rehashNames fuel sess buckets id =
+  if fuel <= 0 then
+    MkUnit
+  else if id >= natToInt (MutDynArray.size sess.sessNameTexts) then
+    MkUnit
+  else
+    let
+      text = MutDynArray.get sess.sessNameTexts (natFromInt id)
+      count = natToInt (MutDynArray.size buckets)
+      bucket = bucketOfHash (textHash sess text) count
+      head = MutDynArray.get buckets (natFromInt bucket)
+      _ = MutDynArray.set sess.sessNameNext (natFromInt id) head
+      _ = MutDynArray.set buckets (natFromInt bucket) id
+    in rehashNames (fuel - 1) sess buckets (id + 1)
+
+growBucketsIfNeeded : {s : Region} -> Session s -> Int ->{st s} Unit
+growBucketsIfNeeded sess namesCount =
+  let
+    buckets = St.read sess.sessNameBuckets
+    count = natToInt (MutDynArray.size buckets)
+  in if namesCount <= count * 2 then
+       MkUnit
+     else
+       let
+         nextCount = count * 2
+         buckets2 = MutDynArray.newWithCapacity (natFromInt nextCount) ()
+         _ = fillMinusOne nextCount buckets2
+         _ = rehashNames (namesCount + 1) sess buckets2 0
+         _ = St.write sess.sessNameBuckets buckets2
+       in MkUnit
 
 -- | 名字驻留：同名文本返回同一 NameId。
 export internName : {s : Region} -> Session s -> Text.Text ->{st s} NameId
 internName sess target =
   let
-    bucket = bucketOfHash (textHash sess target)
-    head = MutDynArray.get sess.sessNameBuckets (natFromInt bucket)
+    buckets = St.read sess.sessNameBuckets
+    bucketCount = natToInt (MutDynArray.size buckets)
+    bucket = bucketOfHash (textHash sess target) bucketCount
+    head = MutDynArray.get buckets (natFromInt bucket)
     count = natToInt (MutDynArray.size sess.sessNameTexts)
   in case findNameInChain (count + 1) sess target head of
        Just id => id
@@ -184,7 +225,12 @@ internName sess target =
            id = count
            _ = MutDynArray.push sess.sessNameTexts target
            _ = MutDynArray.push sess.sessNameNext head
-           _ = MutDynArray.set sess.sessNameBuckets (natFromInt bucket) id
+           _ = growBucketsIfNeeded sess (id + 1)
+           buckets2 = St.read sess.sessNameBuckets
+           bucket2 = bucketOfHash (textHash sess target) (natToInt (MutDynArray.size buckets2))
+           head2 = MutDynArray.get buckets2 (natFromInt bucket2)
+           _ = MutDynArray.set sess.sessNameNext (natFromInt id) head2
+           _ = MutDynArray.set buckets2 (natFromInt bucket2) id
          in MkNameId id
 
 export internString : {s : Region} -> Session s -> String ->{st s} NameId

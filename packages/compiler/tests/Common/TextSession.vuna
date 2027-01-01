@@ -1,8 +1,10 @@
 import Base
+import Base.Effect.St
 import Base.Data.List
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Compiler.Common.Text as Text
+import Base.Effect.St
 import Compiler.Common.Session as Session
 
 checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
@@ -31,10 +33,43 @@ textSessionSmoke () =
       internOk = Session.nameIdToInt id1 == Session.nameIdToInt id2 && Session.textEquals sess (Session.nameText sess id2) emptyConcat
       distinctOk = Session.nameIdToInt id3 /= Session.nameIdToInt id1 && n1 == 2
       stableOk = Session.nameIdToInt id4 == Session.nameIdToInt id1 && n2 == n1
-    in sliceOk && concatOk && hashOk && internOk && distinctOk && stableOk
+      start = Session.arenaLength sess
+      _ = Session.appendArenaByte sess 65
+      _ = Session.appendArenaByte sess 66
+      byteText = Text.textArenaRange start 2
+      byteOk = Session.textToString sess byteText == "AB"
+    in sliceOk && concatOk && hashOk && internOk && distinctOk && stableOk && byteOk
+  )
+
+bulkIntern : {s : Region} -> Int -> Int -> Session.Session s ->{st s} Unit
+bulkIntern i k sess =
+  if k <= 0 then
+    MkUnit
+  else
+    let
+      _ = Session.internString sess "n${strFromInt i}"
+    in bulkIntern (i + 1) (k - 1) sess
+
+nameGrowSmoke : () -> Bool
+nameGrowSmoke () =
+  Session.withSession (\sess =>
+    let
+      _ = bulkIntern 0 2100 sess
+      c1 = Session.nameCount sess
+      id1 = Session.internString sess "n5"
+      id2 = Session.internString sess "n2099"
+      c2 = Session.nameCount sess
+      t1 = Session.nameText sess id1
+      t2 = Session.nameText sess id2
+    in c1 == 2100 && c2 == 2100
+      && Session.textToString sess t1 == "n5"
+      && Session.textToString sess t2 == "n2099"
   )
 
 -- | @name session-text-and-name
 export case_session_text_and_name : () ->{TEnv.testenv} Unit
 case_session_text_and_name () =
-  checkCase "text-name" (textSessionSmoke ()) "boundary slices, arena concat, interning"
+  let
+    _ = checkCase "text-name" (textSessionSmoke ()) "boundary slices, arena concat, interning"
+    _ = checkCase "name-grow" (nameGrowSmoke ()) "name table rehashes past initial buckets"
+  in MkUnit
