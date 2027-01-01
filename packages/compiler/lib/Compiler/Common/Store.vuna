@@ -29,8 +29,11 @@
 -- split/unit 载荷只在 miss 路径写。
 
 import Base
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Compiler.Common.Loc as Loc
 import Base.Effect.Process as EffProcess
 import Compiler.Common.CompilerObs
@@ -50,19 +53,30 @@ export record Frame(..) where
 -- 头与载荷一次 `strConcatMany` 拼接，不先建头再 `++` 整段拷贝。
 export storeEncode : String -> String -> String -> String
 storeEncode tag codec payload =
-  strConcatMany
-    [ storeMagic
-    , "|"
-    , tag
-    , "|"
-    , codec
-    , "|"
-    , strFromInt (strLength payload)
-    , "|"
-    , Compiler.Common.Hash.contentAddress payload
-    , "\n"
-    , payload
-    ]
+  Session.withSession (\sess =>
+    let
+      magicT = Session.registerBoundaryString sess storeMagic
+      sepT = Session.registerBoundaryString sess "|"
+      tagT = Session.registerBoundaryString sess tag
+      codecT = Session.registerBoundaryString sess codec
+      nlT = Session.registerBoundaryString sess "\n"
+      payloadT = Session.registerBoundaryString sess payload
+      digestT = Compiler.Common.Hash.contentAddressText sess payloadT
+      start = Session.arenaLength sess
+      _ = Session.appendText sess magicT
+      _ = Session.appendText sess sepT
+      _ = Session.appendText sess tagT
+      _ = Session.appendText sess sepT
+      _ = Session.appendText sess codecT
+      _ = Session.appendText sess sepT
+      _ = Session.appendNatDecimal sess (Text.textLength payloadT)
+      _ = Session.appendText sess sepT
+      _ = Session.appendText sess digestT
+      _ = Session.appendText sess nlT
+      _ = Session.appendText sess payloadT
+      out = Text.textArenaRange start (Session.arenaLength sess - start)
+    in Session.textToString sess out
+  )
 
 
 -- | 对象库的域：`Store` framing 的 tag 族。闭合集合——新增域必须加构造子，
@@ -92,94 +106,128 @@ export storeObjectTag : StoreDomain -> String
 storeObjectTag d = "vuna-object 1/${storeDomainName d}"
 
 
--- 从头行里找分隔符 `|`（124）；找不到返回 -1。直接按字节下标扫描，不建拆分列表。
-findPipe : String -> Int -> Int -> Int -> Int
-findPipe line i n fuel =
+-- 从头行里找分隔符 `|`（124）；找不到返回 -1。按 Text 区间读字节，不切片/不分配。
+findPipeText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} Int
+findPipeText sess line i n fuel =
   if fuel <= 0 then
     -1
   else if i >= n then
     -1
-  else if strAt line i == 124 then
+  else if Session.textByteAt sess line i == 124 then
     i
   else
-    findPipe line (i + 1) n (fuel - 1)
+    findPipeText sess line (i + 1) n (fuel - 1)
 
 -- 头行字段拆分：恰好 5 段（magic/tag/codec/len/digest）。多一段 / 少一段都拒绝。
--- 只切出 5 个字段，不走 `split` 建中间列表。
-headerFields : String -> Maybe (String, String, String, String, String)
-headerFields line =
+headerFieldsText : {s : Region} -> Session.Session s -> Text.Text ->{st s} (Maybe (Text.Text, Text.Text, Text.Text, Text.Text, Text.Text))
+headerFieldsText sess line =
   let
-    n = strLength line
+    n = Text.textLength line
     fuel = n + 1
-    p1 = findPipe line 0 n fuel
+    p1 = findPipeText sess line 0 n fuel
   in if p1 < 0 then
       Nothing
     else
       let
-        p2 = findPipe line (p1 + 1) n fuel
+        p2 = findPipeText sess line (p1 + 1) n fuel
       in if p2 < 0 then
           Nothing
         else
           let
-            p3 = findPipe line (p2 + 1) n fuel
+            p3 = findPipeText sess line (p2 + 1) n fuel
           in if p3 < 0 then
               Nothing
             else
               let
-                p4 = findPipe line (p3 + 1) n fuel
+                p4 = findPipeText sess line (p3 + 1) n fuel
               in if p4 < 0 then
                   Nothing
-                else if findPipe line (p4 + 1) n fuel >= 0 then
+                else if findPipeText sess line (p4 + 1) n fuel >= 0 then
                   Nothing
                 else
                   Just
-                    ( strSubstring 0 p1 line
-                    , strSubstring (p1 + 1) (p2 - p1 - 1) line
-                    , strSubstring (p2 + 1) (p3 - p2 - 1) line
-                    , strSubstring (p3 + 1) (p4 - p3 - 1) line
-                    , strSubstring (p4 + 1) (n - p4 - 1) line
+                    ( Text.textSlice line 0 p1
+                    , Text.textSlice line (p1 + 1) (p2 - p1 - 1)
+                    , Text.textSlice line (p2 + 1) (p3 - p2 - 1)
+                    , Text.textSlice line (p3 + 1) (p4 - p3 - 1)
+                    , Text.textSlice line (p4 + 1) (n - p4 - 1)
                     )
 
-breakFirstNewline : Int -> Int -> Int -> String -> Maybe Int
-breakFirstNewline fuel i limit raw =
+breakFirstNewlineText : {s : Region} -> Int -> Int -> Int -> Session.Session s -> Text.Text ->{st s} (Maybe Int)
+breakFirstNewlineText fuel i limit sess raw =
   if fuel <= 0 then
     Nothing
   else if i >= limit then
     Nothing
-  else if strAt raw i == 10 then
+  else if Session.textByteAt sess raw i == 10 then
     Just i
   else
-    breakFirstNewline (fuel - 1) (i + 1) limit raw
+    breakFirstNewlineText (fuel - 1) (i + 1) limit sess raw
 
--- 头行 + 载荷切分：只在**前 512 字节**里找换行（头行约 160 字节，远小于上限）。
--- 不能对整段载荷做 `strUnpack`：5 MB 载荷会建 500 万个 cons cell 再把列表拼回字符串。
--- 头行在前缀里按字节索引找换行，载荷用 `strSubstring` 切一次（一次内存拷贝）。
-frameSplit : String -> Maybe (String, String)
-frameSplit raw =
+-- 头行 + 载荷切分：只在前 512 字节里找换行；载荷取原 Text 的切片视图，不拷贝。
+frameSplitText : {s : Region} -> Session.Session s -> Text.Text ->{st s} (Maybe (Text.Text, Text.Text))
+frameSplitText sess raw =
   let
-    n = strLength raw
+    n = Text.textLength raw
     headLen = if n < 512 then n else 512
-  in case breakFirstNewline (headLen + 1) 0 headLen raw of
+  in case breakFirstNewlineText (headLen + 1) 0 headLen sess raw of
     Nothing => Nothing
-    Just nl => Just (strSubstring 0 nl raw, strSubstring (nl + 1) (n - nl - 1) raw)
+    Just nl => Just (Text.textSlice raw 0 nl, Text.textSlice raw (nl + 1) (n - nl - 1))
+
+parseNatTextGo : {s : Region} -> Int -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} (Maybe Int)
+parseNatTextGo fuel sess t i n acc =
+  if fuel <= 0 then
+    Nothing
+  else if i >= n then
+    Just acc
+  else
+    let
+      c = Session.textByteAt sess t i
+    in if c < 48 || c > 57 then
+         Nothing
+       else
+         parseNatTextGo (fuel - 1) sess t (i + 1) n (acc * 10 + (c - 48))
+
+parseNatText : {s : Region} -> Session.Session s -> Text.Text ->{st s} (Maybe Int)
+parseNatText sess t =
+  let n = Text.textLength t
+  in if n <= 0 then Nothing else parseNatTextGo (n + 1) sess t 0 n 0
+
+digitCountNatGo : Int -> Int -> Int
+digitCountNatGo fuel n =
+  if fuel <= 0 then
+    0
+  else if n < 10 then
+    1
+  else
+    1 + digitCountNatGo (fuel - 1) (n / 10)
+
+digitCountNat : Int -> Int
+digitCountNat n = digitCountNatGo 20 n
 
 -- 头行必须同时命中 magic / tag / codec / 长度 / 内容地址；任一不符即拒绝（不解码任何字节）。
--- 头只解析一次；头不匹配时不算内容地址。
-decodeFrame : String -> String -> String -> String -> Maybe String
-decodeFrame tag codec header payload =
-  case headerFields header of
+decodeFrameText : {s : Region} -> Session.Session s -> Text.Text -> Text.Text -> Text.Text -> Text.Text ->{st s} (Maybe Text.Text)
+decodeFrameText sess tag codec header payload =
+  case headerFieldsText sess header of
     Nothing => Nothing
     Just (magic, gotTag, gotCodec, gotLen, digest) =>
-      if magic
-        == storeMagic
-        && gotTag == tag
-        && gotCodec == codec
-        && gotLen == strFromInt (strLength payload)
-        && digest == (obsSpan "vuna.cache.digest" "vuna.cache" (\_ => Compiler.Common.Hash.contentAddress payload))
-      then
-        Just payload
-      else
-        Nothing
+      let
+        magicT = Session.registerBoundaryString sess storeMagic
+        n = Text.textLength payload
+        lenOk =
+          case parseNatText sess gotLen of
+            Just gotN => gotN == n && Text.textLength gotLen == digitCountNat n
+            Nothing => False
+      in if Session.textEquals sess magic magicT
+          && Session.textEquals sess gotTag tag
+          && Session.textEquals sess gotCodec codec
+          && lenOk
+        then
+          let
+            expected = obsSpanEff "vuna.cache.digest" "vuna.cache" (\_ => Compiler.Common.Hash.contentAddressText sess payload)
+          in if Session.textEquals sess digest expected then Just payload else Nothing
+        else
+          Nothing
 
 -- | 一帧的**头**（不含载荷）。`hLen` 是载荷字节数，`hDigest` 是载荷内容地址。
 --
@@ -194,18 +242,30 @@ export record Header(..) where
 -- | 从「至少包含完整头行」的字节串解析帧头。magic / 长度字段不合法 ⇒ `Nothing`。
 export storeHeaderOfRaw : String -> Maybe Header
 storeHeaderOfRaw raw =
-  case frameSplit raw of
-    Nothing => Nothing
-    Just p =>
-      case headerFields (firstOf p) of
-        Nothing => Nothing
-        Just (magic, tag, codec, lenText, digest) =>
-          if magic == storeMagic then
-            case parseInt lenText of
-              Just n => Just (Header tag codec n digest)
-              Nothing => Nothing
-          else
-            Nothing
+  Session.withSession (\sess =>
+    let
+      rawT = Session.registerBoundaryString sess raw
+      magicT = Session.registerBoundaryString sess storeMagic
+    in case frameSplitText sess rawT of
+         Nothing => Nothing
+         Just p =>
+           case headerFieldsText sess (firstOf p) of
+             Nothing => Nothing
+             Just (magic, tag, codec, lenText, digest) =>
+               if Session.textEquals sess magic magicT then
+                 case parseNatText sess lenText of
+                   Just n =>
+                     Just
+                       ( Header
+                           (Session.textToString sess tag)
+                           (Session.textToString sess codec)
+                           n
+                           (Session.textToString sess digest)
+                       )
+                   Nothing => Nothing
+               else
+                 Nothing
+  )
 
 -- | 只读帧头：有界前缀读（512 字节），不读载荷。缺失 / 头不完整 ⇒ `Nothing`。
 export storeReadHeaderEff : String ->{fs} (Maybe Header)
@@ -222,11 +282,18 @@ storeReadHeaderEff path =
 -- | 解码 + **完整校验**（含内容地址）。任一不符 ⇒ `Nothing`（调用方回退重算）。
 export storeDecode : String -> String -> String -> Maybe String
 storeDecode tag codec raw =
-  case frameSplit raw of
-    Nothing => Nothing
-    -- 载荷自证（`contentAddress` 要跑一遍预折叠 + SHA）单独成段：热 check 的
-    -- 主要成本之一藏在这里。头只解析一次；头不匹配时不算内容地址。
-    Just p => decodeFrame tag codec (firstOf p) (secondOf p)
+  Session.withSession (\sess =>
+    let
+      rawT = Session.registerBoundaryString sess raw
+      tagT = Session.registerBoundaryString sess tag
+      codecT = Session.registerBoundaryString sess codec
+    in case frameSplitText sess rawT of
+         Nothing => Nothing
+         Just p =>
+           case decodeFrameText sess tagT codecT (firstOf p) (secondOf p) of
+             Nothing => Nothing
+             Just payload => Just (Session.textToString sess payload)
+  )
 
 
 -- | 内容不变就不写：避免无意义地刷新 mtime / 制造写放大。
