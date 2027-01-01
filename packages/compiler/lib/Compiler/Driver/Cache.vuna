@@ -16,10 +16,13 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Compiler.Common.Loc
 import Compiler.Core.Canonical
 import Compiler.Elab.Canonical
@@ -492,14 +495,6 @@ freezeCachedProgram modName (CachedProgram datas effects defs globals insts clas
 -- body 内所有 `TApp` 的源码 span（位置表 / 运行时错误位置要在缓存命中后仍可用；
 -- span 不进 iface 哈希，移动代码不改变依赖方摘要）。写侧 `Iface` 先用 `norm` 归一
 -- 路径；读侧还原 span 列表并重新挂回 TApp。
-encDefAppSpans : Term -> List String -> List String
-encDefAppSpans t acc = encList encSpan (termAppSpans t) acc
-
-encDtDefWithSpans : DtDef -> List String -> List String
-encDtDefWithSpans (DtDef@{ name, ty, body, .. }) acc =
-  encTagAt dtDefTags DtDefTagDef $ encStr name $ encTerm ty $ encTerm body $ encDefAppSpans body acc
-encDtDefWithSpans (DtAxiom name ty _) acc = encTagAt dtDefTags DtDefTagAxiom $ encStr name $ encTerm ty acc
-
 decDtDefWithSpans : Int -> Cur -> Maybe (DtDef, Cur)
 decDtDefWithSpans fuel bytes =
   if fuel <= 0 then
@@ -689,16 +684,18 @@ normalizeCachedProgramSpans norm (CachedProgram datas effects defs globals insts
     classes
     names
 
--- | `CachedProgram` 的规范编码。
+-- | `CachedProgram` 的规范编码（边界字符串入口；内部走会话 arena）。
 export encCachedProgram : CachedProgram -> List String -> List String
-encCachedProgram cp acc =
-  encList
-    encDtData
-    cp.cachedDatas
-    (encList encDtEffect cp.cachedEffects $ encList encDtDefWithSpans cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
+encCachedProgram cp acc = append [encCachedProgramBoundary cp] acc
 
-encGlobalPair : (String, Term) -> List String -> List String
-encGlobalPair (n, t) acc = encStr n (encTerm t acc)
+encCachedProgramBoundary : CachedProgram -> String
+encCachedProgramBoundary cp =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encCachedProgramText sess cp
+    in Session.textToString sess (encFinish sess start)
+  )
 
 
 export decCachedProgram : Int -> Cur -> Maybe (CachedProgram, Cur)
@@ -735,3 +732,106 @@ decGlobalPair fuel c =
   thenPair
     (decStr (fuel - 1) c)
     (\n, b1 => thenPair (decTerm (fuel - 1) b1) (\t, b2 => Just ((n, t), b2)))
+
+
+-- ---------------------------------------------------------------
+-- CachedProgram 会话 arena 直写编码
+-- ---------------------------------------------------------------
+encSpansGoText : {s : Region} -> Session.Session s -> List Span ->{st s} Unit
+encSpansGoText sess [] = MkUnit
+encSpansGoText sess (sp :: rest) =
+  let
+    _ = encSpanText sess sp
+  in encSpansGoText sess rest
+
+encDefAppSpansText : {s : Region} -> Session.Session s -> Term ->{st s} Unit
+encDefAppSpansText sess t =
+  let
+    sps = termAppSpans t
+    _ = encListHeadText sess (lenOf sps)
+  in encSpansGoText sess sps
+
+encDtDefWithSpansText : {s : Region} -> Session.Session s -> DtDef ->{st s} Unit
+encDtDefWithSpansText sess d =
+  case d of
+    DtDef@{ name, ty, body, .. } =>
+      let
+        _ = encTagAtText sess dtDefTags DtDefTagDef
+        _ = encStringText sess name
+        _ = encTermText sess ty
+        _ = encTermText sess body
+      in encDefAppSpansText sess body
+    DtAxiom name ty _ =>
+      let
+        _ = encTagAtText sess dtDefTags DtDefTagAxiom
+        _ = encStringText sess name
+      in encTermText sess ty
+
+encDtDataListGoText : {s : Region} -> Session.Session s -> List DtData ->{st s} Unit
+encDtDataListGoText sess [] = MkUnit
+encDtDataListGoText sess (d :: rest) =
+  let
+    _ = encDtDataText sess d
+  in encDtDataListGoText sess rest
+
+encDtEffectListGoText : {s : Region} -> Session.Session s -> List DtEffect ->{st s} Unit
+encDtEffectListGoText sess [] = MkUnit
+encDtEffectListGoText sess (e :: rest) =
+  let
+    _ = encDtEffectText sess e
+  in encDtEffectListGoText sess rest
+
+encDtDefListGoText : {s : Region} -> Session.Session s -> List DtDef ->{st s} Unit
+encDtDefListGoText sess [] = MkUnit
+encDtDefListGoText sess (d :: rest) =
+  let
+    _ = encDtDefWithSpansText sess d
+  in encDtDefListGoText sess rest
+
+encGlobalPairGoText : {s : Region} -> Session.Session s -> List (String, Term) ->{st s} Unit
+encGlobalPairGoText sess [] = MkUnit
+encGlobalPairGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encTermText sess (secondOf p)
+  in encGlobalPairGoText sess rest
+
+encDtInstListGoText : {s : Region} -> Session.Session s -> List DtInst ->{st s} Unit
+encDtInstListGoText sess [] = MkUnit
+encDtInstListGoText sess (i :: rest) =
+  let
+    _ = encDtInstText sess i
+  in encDtInstListGoText sess rest
+
+encDtClassListGoText : {s : Region} -> Session.Session s -> List DtClass ->{st s} Unit
+encDtClassListGoText sess [] = MkUnit
+encDtClassListGoText sess (c :: rest) =
+  let
+    _ = encDtClassText sess c
+  in encDtClassListGoText sess rest
+
+encStringListGoText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStringListGoText sess [] = MkUnit
+encStringListGoText sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in encStringListGoText sess rest
+
+export encCachedProgramText : {s : Region} -> Session.Session s -> CachedProgram ->{st s} Unit
+encCachedProgramText sess cp =
+  let
+    _ = encListHeadText sess (lenOf cp.cachedDatas)
+    _ = encDtDataListGoText sess cp.cachedDatas
+    _ = encListHeadText sess (lenOf cp.cachedEffects)
+    _ = encDtEffectListGoText sess cp.cachedEffects
+    _ = encListHeadText sess (lenOf cp.cachedDefs)
+    _ = encDtDefListGoText sess cp.cachedDefs
+    _ = encListHeadText sess (lenOf cp.cachedGlobals)
+    _ = encGlobalPairGoText sess cp.cachedGlobals
+    _ = encListHeadText sess (lenOf cp.cachedInsts)
+    _ = encDtInstListGoText sess cp.cachedInsts
+    _ = encListHeadText sess (lenOf cp.cachedClasses)
+    _ = encDtClassListGoText sess cp.cachedClasses
+    _ = encListHeadText sess (lenOf cp.cachedOpaque)
+    _ = encStringListGoText sess cp.cachedOpaque
+  in MkUnit

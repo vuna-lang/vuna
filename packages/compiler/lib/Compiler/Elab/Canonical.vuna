@@ -482,3 +482,62 @@ encExportEntryText sess e =
     _ = encStringText sess e.public
     _ = encStringText sess e.target
   in encStringText sess e.parent
+
+
+export encSpanText : {s : Region} -> Session.Session s -> Span ->{st s} Unit
+encSpanText sess sp =
+  let
+    _ = encStringText sess sp.spanFile
+    _ = encIntText sess sp.spanStartLine
+    _ = encIntText sess sp.spanStartCol
+    _ = encIntText sess sp.spanEndLine
+    _ = encIntText sess sp.spanEndCol
+    _ = encIntText sess sp.spanStartOffset
+  in encIntText sess sp.spanEndOffset
+
+encMaybeSpanText : {s : Region} -> Session.Session s -> Maybe Span ->{st s} Unit
+encMaybeSpanText sess Nothing = Session.appendArenaByte sess 48
+encMaybeSpanText sess (Just sp) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encSpanText sess sp
+
+export encDtInstText : {s : Region} -> Session.Session s -> DtInst ->{st s} Unit
+encDtInstText sess (DtInst name sym key tele ctxE head sp) =
+  let
+    _ = encStringText sess name
+    _ = encStringText sess sym
+    _ = encStringText sess key
+    _ = encTelePairListText sess tele
+    _ = encTermListText sess ctxE
+    _ = encTermText sess head
+  in encMaybeSpanText sess sp
+
+encStrSpanPairText : {s : Region} -> Session.Session s -> (String, Span) ->{st s} Unit
+encStrSpanPairText sess (n, sp) =
+  let
+    _ = encStringText sess n
+  in encSpanText sess sp
+
+encStrSpanPairListGoText : {s : Region} -> Session.Session s -> List (String, Span) ->{st s} Unit
+encStrSpanPairListGoText sess [] = MkUnit
+encStrSpanPairListGoText sess (p :: rest) =
+  let
+    _ = encStrSpanPairText sess p
+  in encStrSpanPairListGoText sess rest
+
+encStrSpanPairListText : {s : Region} -> Session.Session s -> List (String, Span) ->{st s} Unit
+encStrSpanPairListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStrSpanPairListGoText sess xs
+
+export encDtClassText : {s : Region} -> Session.Session s -> DtClass ->{st s} Unit
+encDtClassText sess (DtClass name params supers projs fieldTys spans) =
+  let
+    _ = encStringText sess name
+    _ = encStringListText sess params
+    _ = encTermListText sess supers
+    _ = encTelePairListText sess projs
+    _ = encTermListText sess fieldTys
+  in encStrSpanPairListText sess spans
