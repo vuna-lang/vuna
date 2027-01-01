@@ -2,7 +2,11 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
+import Base.Container.MutDynArray as MutDynArray
 import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 
 -- 位置/路径层。
 --
@@ -373,3 +377,222 @@ prefixLen2 (x :: xs) (y :: ys) = if x == y then 1 + prefixLen2 xs ys else 0
 -- | 两个长度的差是否 ≤ n（无符号比较的安全写法）。
 lengthDiffLE : Int -> Int -> Int -> Bool
 lengthDiffLE la lb n = if la >= lb then la - lb <= n else lb - la <= n
+
+-- ---------------------------------------------------------------
+-- 会话 Text 路径工具（内部不复制 String，边界再转回）
+-- ---------------------------------------------------------------
+export containsDotText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Bool
+containsDotText sess t = scanForText 46 sess t 0 (Text.textLength t) (Text.textLength t + 1)
+
+scanForText : {s : Region} -> Int -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} Bool
+scanForText c sess t i n fuel =
+  if fuel <= 0 then
+    False
+  else if i >= n then
+    False
+  else if Session.textByteAt sess t i == c then
+    True
+  else
+    scanForText c sess t (i + 1) n (fuel - 1)
+
+lastSlashIndexText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int ->{st s} Int
+lastSlashIndexText sess t i fuel =
+  if fuel <= 0 then
+    -1
+  else if i < 0 then
+    -1
+  else if Session.textByteAt sess t i == 47 then
+    i
+  else
+    lastSlashIndexText sess t (i - 1) (fuel - 1)
+
+export baseNameText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+baseNameText sess path =
+  let
+    n = Text.textLength path
+    i = lastSlashIndexText sess path (n - 1) (n + 1)
+  in if i < 0 then path else Text.textSlice path (i + 1) (n - i - 1)
+
+export parentOfPathText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+parentOfPathText sess path =
+  let
+    n = Text.textLength path
+    i = lastSlashIndexText sess path (n - 1) (n + 1)
+  in if i < 0 then
+       Session.registerBoundaryString sess "."
+     else if i == 0 then
+       Text.textSlice path 0 1
+     else
+       Text.textSlice path 0 i
+
+lastDotIndexText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int ->{st s} Int
+lastDotIndexText sess t i fuel =
+  if fuel <= 0 then
+    -1
+  else if i < 0 then
+    -1
+  else if Session.textByteAt sess t i == 46 then
+    i
+  else
+    lastDotIndexText sess t (i - 1) (fuel - 1)
+
+export lastSegText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+lastSegText sess name =
+  let
+    n = Text.textLength name
+    i = lastDotIndexText sess name (n - 1) (n + 1)
+  in if i < 0 then name else Text.textSlice name (i + 1) (n - i - 1)
+
+export prefixOfNameText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+prefixOfNameText sess name =
+  let
+    n = Text.textLength name
+    i = lastDotIndexText sess name (n - 1) (n + 1)
+  in if i < 0 then Text.textSlice name 0 0 else Text.textSlice name 0 i
+
+export splitPathText : {s : Region} -> Session.Session s -> Text.Text ->{st s} (Text.Text, Text.Text)
+splitPathText sess path =
+  let
+    n = Text.textLength path
+    i = firstSlashIndexText sess path 0 n (n + 1)
+  in if i < 0 then
+       (Text.textSlice path 0 0, path)
+     else
+       (Text.textSlice path 0 i, Text.textSlice path (i + 1) (n - i - 1))
+
+firstSlashIndexText : {s : Region} -> Session.Session s -> Text.Text -> Int -> Int -> Int ->{st s} Int
+firstSlashIndexText sess path i n fuel =
+  if fuel <= 0 then
+    -1
+  else if i >= n then
+    -1
+  else if Session.textByteAt sess path i == 47 then
+    i
+  else
+    firstSlashIndexText sess path (i + 1) n (fuel - 1)
+
+-- | 内部：压入/覆盖段栈的逻辑位置（弹栈只减逻辑长度，不释放槽）。
+pathStackWrite : {s : Region} -> {s2 : Region} -> MutDynArray.MutDynArray s2 Text.Text -> Int -> Text.Text ->{st s2} Unit
+pathStackWrite stack idx seg =
+  let
+    sz = natToInt (MutDynArray.size stack)
+  in if idx < sz then MutDynArray.set stack (natFromInt idx) seg else MutDynArray.push stack seg
+
+segmentEqualsDots : {s : Region} -> Session.Session s -> Text.Text -> Int ->{st s} Bool
+segmentEqualsDots sess path segStart =
+  let
+    n = Text.textLength path
+  in if segStart + 1 >= n then
+       False
+     else if Session.textByteAt sess path segStart == 46
+       && Session.textByteAt sess path (segStart + 1) == 46
+       && (segStart + 2 >= n || Session.textByteAt sess path (segStart + 2) == 47)
+     then
+       True
+     else
+       False
+
+prevIsDotDot : {s : Region} -> {s2 : Region} -> Session.Session s -> MutDynArray.MutDynArray s2 Text.Text -> Int ->{st s, st s2} Bool
+prevIsDotDot sess stack len =
+  let
+    prev = MutDynArray.get stack (natFromInt (len - 1))
+  in Text.textLength prev == 2
+    && Session.textByteAt sess prev 0 == 46
+    && Session.textByteAt sess prev 1 == 46
+
+processPathSegment : {s : Region} -> {s2 : Region} -> Session.Session s -> MutDynArray.MutDynArray s2 Text.Text -> Int -> Text.Text -> Int -> Int -> Bool ->{st s, st s2} Int
+processPathSegment sess stack len path segStart segLen absolute =
+  if segLen <= 0 then
+    len
+  else if segLen == 1 && Session.textByteAt sess path segStart == 46 then
+    len
+  else if segLen == 2
+    && Session.textByteAt sess path segStart == 46
+    && Session.textByteAt sess path (segStart + 1) == 46
+  then
+    if len <= 0 then
+      if absolute then
+        len
+      else
+        let
+          _ = pathStackWrite stack 0 (Text.textSlice path segStart 2)
+        in 1
+    else if prevIsDotDot sess stack len then
+      let
+        _ = pathStackWrite stack len (Text.textSlice path segStart 2)
+      in len + 1
+    else
+      len - 1
+  else
+    let
+      _ = pathStackWrite stack len (Text.textSlice path segStart segLen)
+    in len + 1
+
+normalizeScan : {s : Region} -> {s2 : Region} -> Int -> Session.Session s -> MutDynArray.MutDynArray s2 Text.Text -> Int -> Text.Text -> Int -> Int -> Int -> Bool ->{st s, st s2} Int
+normalizeScan fuel sess stack len path segStart i n absolute =
+  if fuel <= 0 then
+    len
+  else if i >= n then
+    processPathSegment sess stack len path segStart (n - segStart) absolute
+  else if Session.textByteAt sess path i == 47 then
+    let
+      len2 = processPathSegment sess stack len path segStart (i - segStart) absolute
+    in normalizeScan (fuel - 1) sess stack len2 path (i + 1) (i + 1) n absolute
+  else
+    normalizeScan (fuel - 1) sess stack len path segStart (i + 1) n absolute
+
+emitPathSegment : {s : Region} -> {s2 : Region} -> Session.Session s -> Text.Text ->{st s} Unit
+emitPathSegment sess seg = Session.appendText sess seg
+
+emitPathStack : {s : Region} -> {s2 : Region} -> Int -> Session.Session s -> MutDynArray.MutDynArray s2 Text.Text -> Int -> Int ->{st s, st s2} Unit
+emitPathStack fuel sess stack len i =
+  if fuel <= 0 then
+    MkUnit
+  else if i >= len then
+    MkUnit
+  else
+    let
+      seg = MutDynArray.get stack (natFromInt i)
+      _ = if i > 0 then Session.appendArenaByte sess 47 else MkUnit
+      _ = emitPathSegment sess seg
+    in emitPathStack (fuel - 1) sess stack len (i + 1)
+
+-- | 目录 Text 的 lexical 规范化；结果写入会话 arena 并返回区间视图。
+export normalizePathText : {s : Region} -> Session.Session s -> Text.Text ->{st s} Text.Text
+normalizePathText sess path =
+  MutDynArray.withMutDynArray (\stack =>
+    let
+      n = Text.textLength path
+      absolute = n > 0 && Session.textByteAt sess path 0 == 47
+      len = normalizeScan (n + 2) sess stack 0 path 0 0 n absolute
+      start = Session.arenaLength sess
+      _ = if len == 0 then
+            if absolute then
+              Session.appendArenaByte sess 47
+            else
+              Session.appendArenaByte sess 46
+          else
+            let
+              _ = if absolute then Session.appendArenaByte sess 47 else MkUnit
+              _ = emitPathStack (len + 1) sess stack len 0
+            in MkUnit
+      outLen = Session.arenaLength sess - start
+    in Text.textArenaRange start outLen
+  )
+
+-- | 路径拼接 + 归一；`rel` 是绝对路径时忽略 `base`。
+export joinPathText : {s : Region} -> Session.Session s -> Text.Text -> Text.Text ->{st s} Text.Text
+joinPathText sess base rel =
+  let
+    rn = Text.textLength rel
+    relAbsolute = rn > 0 && Session.textByteAt sess rel 0 == 47
+  in if relAbsolute then
+       normalizePathText sess rel
+     else
+       let
+         start = Session.arenaLength sess
+         _ = Session.appendText sess base
+         _ = Session.appendArenaByte sess 47
+         _ = Session.appendText sess rel
+         combined = Text.textArenaRange start (Session.arenaLength sess - start)
+       in normalizePathText sess combined

@@ -334,4 +334,10 @@ storeEnsureDirFuel fuel path =
 
 -- | 文件路径的父目录（`/a/b` → `/a`；`a` → `.`；`/a` → `/`）。对外导出给缓存路径使用。
 export storeParentPathOf : String -> String
-storeParentPathOf path = Loc.parentOfPath path
+storeParentPathOf path =
+  Session.withSession (\sess =>
+    let
+      p = Session.registerBoundaryString sess path
+      parent = Loc.parentOfPathText sess p
+    in Session.textToString sess parent
+  )

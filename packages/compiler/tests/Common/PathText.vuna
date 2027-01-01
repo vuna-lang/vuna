@@ -1,0 +1,93 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Loc as Loc
+import Compiler.Common.Session as Session
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+normOk : {s : Region} -> Session.Session s -> String ->{st s} Bool
+normOk sess s =
+  let
+    t = Session.registerBoundaryString sess s
+    got = Session.textToString sess (Loc.normalizePathText sess t)
+  in got == Loc.normalizePath s
+
+allNorm : {s : Region} -> Session.Session s -> List String ->{st s} Bool
+allNorm sess [] = True
+allNorm sess (x :: rest) = if normOk sess x then allNorm sess rest else False
+
+baseOk : {s : Region} -> Session.Session s -> String ->{st s} Bool
+baseOk sess s =
+  let
+    t = Session.registerBoundaryString sess s
+    got = Session.textToString sess (Loc.baseNameText sess t)
+  in got == Loc.baseName s
+
+allBase : {s : Region} -> Session.Session s -> List String ->{st s} Bool
+allBase sess [] = True
+allBase sess (x :: rest) = if baseOk sess x then allBase sess rest else False
+
+parentOk : {s : Region} -> Session.Session s -> String ->{st s} Bool
+parentOk sess s =
+  let
+    t = Session.registerBoundaryString sess s
+    got = Session.textToString sess (Loc.parentOfPathText sess t)
+  in got == Loc.parentOfPath s
+
+allParent : {s : Region} -> Session.Session s -> List String ->{st s} Bool
+allParent sess [] = True
+allParent sess (x :: rest) = if parentOk sess x then allParent sess rest else False
+
+nameOk : {s : Region} -> Session.Session s -> String ->{st s} Bool
+nameOk sess s =
+  let
+    t = Session.registerBoundaryString sess s
+    seg = Session.textToString sess (Loc.lastSegText sess t)
+    pre = Session.textToString sess (Loc.prefixOfNameText sess t)
+    sp = Loc.splitPathText sess t
+    splitGot = (Session.textToString sess (firstOf sp), Session.textToString sess (secondOf sp))
+  in seg == Loc.lastSeg s
+    && pre == Loc.prefixOfName s
+    && splitGot == Loc.splitPath s
+    && Loc.containsDotText sess t == Loc.containsDot s
+
+allNames : {s : Region} -> Session.Session s -> List String ->{st s} Bool
+allNames sess [] = True
+allNames sess (x :: rest) = if nameOk sess x then allNames sess rest else False
+
+joinOk : {s : Region} -> Session.Session s -> String -> String ->{st s} Bool
+joinOk sess a b =
+  let
+    at = Session.registerBoundaryString sess a
+    bt = Session.registerBoundaryString sess b
+    got = Session.textToString sess (Loc.joinPathText sess at bt)
+  in got == Loc.joinPath a b
+
+joinCases : {s : Region} -> Session.Session s -> List (String, String) ->{st s} Bool
+joinCases sess [] = True
+joinCases sess (p :: rest) =
+  if joinOk sess (firstOf p) (secondOf p) then joinCases sess rest else False
+
+pathTextSmoke : () -> Bool
+pathTextSmoke () =
+  Session.withSession (\sess =>
+    let
+      norms = (["", ".", "/", "a/./b/../c/", "/a/../../b", "../a", "a//b", "a/b/", "//", "a/..", "/a/..", ".../x", "../../a/../b"] : List String)
+      bases = (["", "a", "a/b/c", "/a/b", "a/b/", "/"] : List String)
+      names = (["", "abc", "A.B.C", "A.B", "foo", ".hidden", "a..b"] : List String)
+      joins = ([("a", "b"), ("a/b", "../c"), ("/a", "b"), ("a", "/b"), ("", "x"), ("a/", "./../b"), ("/", "..")] : List (String, String))
+    in allNorm sess norms
+      && allBase sess bases
+      && allParent sess bases
+      && allNames sess names
+      && joinCases sess joins
+  )
+
+-- | @name path-text-utils
+export case_path_text_utils : () ->{TEnv.testenv} Unit
+case_path_text_utils () =
+  checkCase "path-text" (pathTextSmoke ()) "Session Text path helpers match String semantics"
