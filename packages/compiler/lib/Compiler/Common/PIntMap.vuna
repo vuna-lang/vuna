@@ -35,6 +35,7 @@ priorityOf key =
 export empty : {s : Region} -> {a : Type} -> () ->{st s} PIntMap s a
 empty () =
   let
+    arena : Arena.Arena s (PNode a)
     arena = Arena.new ()
   in MkPIntMap (PMapState arena (0 - 1) 0)
 

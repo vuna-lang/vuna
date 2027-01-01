@@ -36,6 +36,7 @@ priorityOf key =
 export empty : {s : Region} -> () ->{st s} PMap s
 empty () =
   let
+    a : Arena.Arena s PNode
     a = Arena.new ()
   in MkPMap (PMapState a (0 - 1) 0)
 

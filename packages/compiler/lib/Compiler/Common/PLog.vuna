@@ -18,7 +18,11 @@ export newtype PLog (s : Region) : Type where
   MkPLog : PLogState s -> PLog s
 
 export empty : {s : Region} -> () ->{st s} PLog s
-empty () = MkPLog (PLogState (Arena.new ()) (0 - 1) 0)
+empty () =
+  let
+    arena : Arena.Arena s LNode
+    arena = Arena.new ()
+  in MkPLog (PLogState arena (0 - 1) 0)
 
 export size : {s : Region} -> PLog s -> Int
 size (MkPLog st) = st.plsSize
