@@ -13,9 +13,10 @@
   （`A -> B` ≡ `A ->{} B`，`() -> a` ≡ `() ->{} a`）。零参效应函数 `() ->{r} a` 与多参
   效应函数使用同一套箭头表示，调用/执行才发生效应。入口是 `main : () ->{r} a`；未处理的
   非标准效应是类型错误。`io` 是编译器内部原语效应标记，不可被 handler 消去，只在入口执行；
-  标准效应（`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`）是普通效应，
-  入口自动安装编译器内部默认实现把剩余标准效应转成 `{io}`；用户 handler 可先拦截，纯子句
-  处理后的结果类型是 `() ->{} a`。入口执行是 lowering 的隐藏边界，源码没有通用行擦除或
+  标准效应（`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`）是用户面效应；
+  `console` / `clock` / `env` / `fs` / `stdin` / `tty` 为 tail-resumptive `linear effect`（操作均为
+  `fun`），含 aborting 操作的 `process` 保持普通 `effect`。入口自动安装编译器内部默认实现把剩余
+  标准效应转成 `{io}`；用户 handler 可先拦截，纯子句处理后的结果类型是 `() ->{} a`。入口执行是 lowering 的隐藏边界，源码没有通用行擦除或
   `runMain`；普通用户面只有标准效应声明与 handler，io 原语与默认实现不可见。
   常用标准效应组合由 `Base.Effect.cli` 提供（`console` / `fs` / `env` / `clock` / `process`），
   无特殊要求时入口写 `main : () ->{cli} a`；`stdin` / `tty` 等能力按需追加。普通函数的签名
@@ -35,9 +36,10 @@
   effect 的 flow 逐条判定；阶段 1 开尾 / 未解行保守非线性，无 qualified row）；若线性值跨过
   整个 `handle`，被处理 effect 与 residual row 都必须线性，handler 子句体同规则。`io` 与 `st`
   由编译器内部身份标为线性（仓库没有独立 `mut` effect：`Base.Mut` 是纯 owned 类型，作用域可变
-  状态用 `st s`）；标准效应仍为普通 `effect`（锚点支持 `linear effect` 语法后再迁移）。
+  状态用 `st s`）；标准效应按操作形状区分：tail-resumptive 的 `console` / `clock` / `env` / `fs` /
+  `stdin` / `tty` 为 `linear effect` + `fun`，含 aborting 操作的 `process` 保持普通 `effect`。
   handler `handle` / `handler` 统一接受 `fun` / `ctl` / `linear ctl` / `final ctl` 子句头，
-  子句直接写小写操作名（`ctl print s k -> ...`），并与声明 op kind 交叉校验；handler 的
+  子句直接写小写操作名（如 `fun print s -> ...` / `ctl ask s k -> ...`），并与声明 op kind 交叉校验；handler 的
   `return` / op 子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留 direct
   效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。实例 tag 与 `mask @tag` 机制已删除。
 - **direct style**：带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置

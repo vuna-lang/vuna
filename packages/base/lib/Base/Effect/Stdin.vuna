@@ -1,9 +1,9 @@
 -- | 标准输入效应：行标签是 `stdin`，操作显式声明、可被用户 handler 拦截。
 import Prelude.Io
 
-export effect stdin
-  ctl readLine : () -> Maybe String
-  ctl readBytes : Nat -> Maybe String
+export linear effect stdin
+  fun readLine : () -> Maybe String
+  fun readBytes : Nat -> Maybe String
 
 -- | 内部：结构化读取结果 → `Maybe String`。
 stdinReadResult : IoRead -> Maybe String

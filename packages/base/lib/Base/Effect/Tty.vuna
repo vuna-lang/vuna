@@ -1,5 +1,5 @@
 -- | 终端能力效应：行标签是 `tty`，操作显式声明、可被用户 handler 拦截。
 import Prelude.Io
 
-export effect tty
-  ctl isTty : () -> Bool
+export linear effect tty
+  fun isTty : () -> Bool

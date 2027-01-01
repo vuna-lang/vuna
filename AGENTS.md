@@ -17,7 +17,8 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
    `scripts/release/pin-bootstrap.sh` 更新。
 2. 自举链 fixed point：stage2 与 stage3 二进制逐字节一致；发布前必须用 stage2 检查源码通过。
 3. 唯一动作类型是箭头行 `() ->{r} a`（动作值边界），入口 `main : () ->{r} a`；`() ->{} a` 就是纯。
-   `io` 是编译器内部原语效应标记，不可被 handler 消去，只在入口执行；标准效应是普通效应：
+   `io` 是编译器内部原语效应标记，不可被 handler 消去，只在入口执行；标准效应是用户面效应（tail-resumptive 的 `console` / `clock` / `env` / `fs` / `stdin` / `tty`
+   为 `linear effect`，含 aborting 操作的 `process` 保持普通 `effect`）：
    `console` / `clock` / `env` / `fs` 声明在 Prelude，`process` / `stdin` / `tty` 声明在 Base；
    默认实现由编译器内部运行时提供并在入口安装。不得在源码隐藏执行动作，不得在 Base 之外
    关闭宿主行；普通用户面只有标准效应 + handler，io 原语与默认实现不可见。

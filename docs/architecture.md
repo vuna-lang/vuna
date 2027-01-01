@@ -94,5 +94,6 @@ effect` 与内部标签 `io` / `st` 为线性；普通 `effect` 即使只有 `fu
   跨 `handle` 时被处理 effect 与 residual row 都必须线性。默认内部 handler 模板无线性资源跨过
   时不触发拒绝。
 - **非目标**：专门的 one-shot continuation 类型、`linear ctl` continuation 捕获 / 逃逸规则与
-  effect 行多态（`LinRow` / qualified row）属于阶段 2；标准效应迁移待锚点支持 `linear effect`
-  语法后按 tail-resumptive / aborting 审计拆分。
+  effect 行多态（`LinRow` / qualified row）属于阶段 2；标准效应已按 tail-resumptive / aborting 拆分：
+  `console` / `clock` / `env` / `fs` / `stdin` / `tty` 为 `linear effect` + `fun`，`process` 保持普通
+  `effect`。

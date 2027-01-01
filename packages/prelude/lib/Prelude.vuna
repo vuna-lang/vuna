@@ -49,33 +49,33 @@ export module Prelude.Internal.ExtraInstances
 export module Prelude.Internal.Int
 export module Prelude.Internal.Combinator
 
-export effect console
-  ctl print : String -> Nat
-  ctl eprint : String -> Int
+export linear effect console
+  fun print : String -> Nat
+  fun eprint : String -> Int
 
-export effect clock
-  ctl now : () -> Int
-  ctl sleepMicros : Int -> Int
+export linear effect clock
+  fun now : () -> Int
+  fun sleepMicros : Int -> Int
 
-export effect env
-  ctl getEnv : String -> String
-  ctl getCwd : () -> String
-  ctl execPath : () -> String
-  ctl realPath : String -> String
+export linear effect env
+  fun getEnv : String -> String
+  fun getCwd : () -> String
+  fun execPath : () -> String
+  fun realPath : String -> String
 
-export effect fs
-  ctl readFile : String -> String
-  ctl readFileRange : String -> Int -> Int -> String
-  ctl writeFile : String -> String -> Nat
-  ctl writeFileAtomic : String -> String -> Int
-  ctl readDir : String -> Array String
-  ctl isDirectory : String -> Bool
-  ctl makeDir : String -> Int
-  ctl removeFile : String -> Int
-  ctl fileExists : String -> Bool
-  ctl fileMtime : String -> Maybe Int
-  ctl fileSize : String -> Maybe Nat
-  ctl removeTree : String -> Int
-  ctl rename : String -> String -> Int
-  ctl symlink : String -> String -> Int
-  ctl makeDirExclusive : String -> Bool
+export linear effect fs
+  fun readFile : String -> String
+  fun readFileRange : String -> Int -> Int -> String
+  fun writeFile : String -> String -> Nat
+  fun writeFileAtomic : String -> String -> Int
+  fun readDir : String -> Array String
+  fun isDirectory : String -> Bool
+  fun makeDir : String -> Int
+  fun removeFile : String -> Int
+  fun fileExists : String -> Bool
+  fun fileMtime : String -> Maybe Int
+  fun fileSize : String -> Maybe Nat
+  fun removeTree : String -> Int
+  fun rename : String -> String -> Int
+  fun symlink : String -> String -> Int
+  fun makeDirExclusive : String -> Bool
