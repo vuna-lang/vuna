@@ -252,6 +252,72 @@ internName sess target =
            _ = MutDynArray.set buckets2 (natFromInt bucket2) id
          in MkNameId id
 
+stringHashGo : Int -> String -> Int -> Int -> Int
+stringHashGo fuel raw i h =
+  if fuel <= 0 then
+    Bits.band h 4611686018427387903
+  else if i >= strLength raw then
+    Bits.band h 4611686018427387903
+  else
+    stringHashGo (fuel - 1) raw (i + 1) (h * 131 + strAt raw i)
+
+stringHash : String -> Int
+stringHash raw = stringHashGo (strLength raw + 1) raw 0 0
+
+stringEqualsTextGo : {s : Region} -> Int -> Session s -> String -> Text.Text -> Int ->{st s} Bool
+stringEqualsTextGo fuel sess raw t i =
+  if fuel <= 0 then
+    False
+  else if i >= strLength raw then
+    True
+  else if strAt raw i == textByteAt sess t i then
+    stringEqualsTextGo (fuel - 1) sess raw t (i + 1)
+  else
+    False
+
+stringEqualsText : {s : Region} -> Session s -> String -> Text.Text ->{st s} Bool
+stringEqualsText sess raw t =
+  if strLength raw /= textLength t then
+    False
+  else
+    stringEqualsTextGo (textLength t + 1) sess raw t 0
+
+findNameInChainString : {s : Region} -> Int -> Session s -> String -> Int ->{st s} (Maybe NameId)
+findNameInChainString fuel sess target id =
+  if fuel <= 0 then
+    Nothing
+  else if id < 0 then
+    Nothing
+  else
+    let
+      prior = MutDynArray.get sess.sessNameTexts (natFromInt id)
+    in if stringEqualsText sess target prior then
+         Just (MkNameId id)
+       else
+         findNameInChainString (fuel - 1) sess target (MutDynArray.get sess.sessNameNext (natFromInt id))
+
+-- | 仅查询已驻留名字，不新增边界 String 表项（集合成员判定热路径）。
+export lookupString : {s : Region} -> Session s -> String ->{st s} (Maybe NameId)
+lookupString sess target =
+  let
+    buckets = St.read sess.sessNameBuckets
+    bucketCount = natToInt (MutDynArray.size buckets)
+    bucket = bucketOfHash (stringHash target) bucketCount
+    head = MutDynArray.get buckets (natFromInt bucket)
+    count = natToInt (MutDynArray.size sess.sessNameTexts)
+  in findNameInChainString (count + 1) sess target head
+
+-- | 仅查询已驻留的文本名字，不插入。
+export lookupName : {s : Region} -> Session s -> Text.Text ->{st s} (Maybe NameId)
+lookupName sess target =
+  let
+    buckets = St.read sess.sessNameBuckets
+    bucketCount = natToInt (MutDynArray.size buckets)
+    bucket = bucketOfHash (textHash sess target) bucketCount
+    head = MutDynArray.get buckets (natFromInt bucket)
+    count = natToInt (MutDynArray.size sess.sessNameTexts)
+  in findNameInChain (count + 1) sess target head
+
 export internString : {s : Region} -> Session s -> String ->{st s} NameId
 internString sess s = internName sess (registerBoundaryString sess s)
 

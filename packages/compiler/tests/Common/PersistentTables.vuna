@@ -1,0 +1,144 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.IntIndex as IntIndex
+import Compiler.Common.IntSet as IntSet
+import Compiler.Common.NameIndex as NameIndex
+import Compiler.Common.NameSet as NameSet
+import Compiler.Common.PIntMap as PIntMap
+import Compiler.Common.Session as Session
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+pintMapSmoke : () -> Bool
+pintMapSmoke () =
+  Session.withSession (\sess =>
+    let
+      _ = sess
+      m0 = PIntMap.empty ()
+      m1 = PIntMap.insert 3 "three" m0
+      m2 = PIntMap.insert 1 "one" m1
+      m3 = PIntMap.insert 2 "two" m2
+      old = m1
+      m4 = PIntMap.remove 3 m3
+      m5 = PIntMap.insertIfAbsent 1 "nope" m4
+      m6 = PIntMap.insertIfAbsent 4 "four" m5
+      oldOk = PIntMap.lookup 3 old == Just "three"
+        && PIntMap.lookup 1 old == Nothing
+        && PIntMap.size old == 1
+      newOk = PIntMap.lookup 3 m4 == Nothing
+        && PIntMap.lookup 1 m5 == Just "one"
+        && PIntMap.lookup 4 m6 == Just "four"
+        && PIntMap.size m6 == 3
+      ordered = PIntMap.foldl (\acc, k, v => acc ++ strFromInt k ++ ":" ++ v ++ ",") "" m6
+    in oldOk && newOk && ordered == "1:one,2:two,4:four,"
+  )
+
+pintSetSmoke : () -> Bool
+pintSetSmoke () =
+  Session.withSession (\sess =>
+    let
+      _ = sess
+      a = IntSet.pFromList [3, 1, 2, 1]
+      old = a
+      b = IntSet.pFromList [2, 4]
+      u = IntSet.pUnion a b
+      d = IntSet.pDifference a b
+      f = IntSet.pFilter (\x => x >= 2) a
+      aInsert = IntSet.pInsert 9 old
+      orderU = IntSet.pFoldl (\acc, x => acc ++ "${strFromInt x},") "" u
+      orderD = IntSet.pFoldl (\acc, x => acc ++ "${strFromInt x},") "" d
+      orderF = IntSet.pFoldl (\acc, x => acc ++ "${strFromInt x},") "" f
+      oldUnchanged = IntSet.pSize old == 3 && IntSet.pMember 1 old && (not (IntSet.pMember 4 old))
+      snapshotFresh = IntSet.pSize aInsert == 4 && IntSet.pMember 9 aInsert
+      equalOk = IntSet.pEqual a (IntSet.pFromList [1, 2, 3]) && not (IntSet.pEqual a u)
+    in orderU == "1,2,3,4," && orderD == "1,3," && orderF == "2,3,"
+      && oldUnchanged && snapshotFresh && equalOk
+  )
+
+pintIndexSmoke : () -> Bool
+pintIndexSmoke () =
+  Session.withSession (\sess =>
+    let
+      _ = sess
+      i0 = IntIndex.pEmpty ()
+      i1 = IntIndex.pInsert 2 "b" i0
+      i2 = IntIndex.pInsert 1 "a" i1
+      old = i1
+      i3 = IntIndex.pInsertIfAbsent 2 "x" i2
+      i4 = IntIndex.pRemove 1 i3
+      order = IntIndex.pFoldl (\acc, k, v => acc ++ strFromInt k ++ ":" ++ v ++ ",") "" i3
+    in IntIndex.pLookup 2 old == Just "b"
+      && IntIndex.pLookup 1 old == Nothing
+      && IntIndex.pLookup 2 i3 == Just "b"
+      && IntIndex.pLookup 1 i4 == Nothing
+      && IntIndex.pSize i4 == 1
+      && order == "1:a,2:b,"
+  )
+
+pnameIndexSmoke : () -> Bool
+pnameIndexSmoke () =
+  Session.withSession (\sess =>
+    let
+      idx0 = NameIndex.pEmpty ()
+      idx1 = NameIndex.pInsert sess "beta" 2 idx0
+      idx2 = NameIndex.pInsert sess "alpha" 1 idx1
+      old = idx1
+      idx3 = NameIndex.pInsertIfAbsent sess "alpha" 99 idx2
+      idx4 = NameIndex.pInsert sess "alpha" 10 idx3
+      idx5 = NameIndex.pRemove sess "beta" idx4
+      countBefore = Session.nameCount sess
+      missing = NameIndex.pLookup sess "missing" idx5
+      countAfter = Session.nameCount sess
+      order = NameIndex.pFoldl sess (\acc, t, v => acc ++ Session.textToString sess t ++ "=${strFromInt v};") "" idx4
+    in NameIndex.pLookup sess "beta" old == Just 2
+      && NameIndex.pLookup sess "alpha" old == Nothing
+      && NameIndex.pLookup sess "alpha" idx3 == Just 1
+      && NameIndex.pLookup sess "alpha" idx4 == Just 10
+      && NameIndex.pLookup sess "beta" idx5 == Nothing
+      && NameIndex.pSize idx4 == 2
+      && order == "beta=2;alpha=10;"
+      && missing == Nothing
+      && countBefore == countAfter
+  )
+
+pnameSetSmoke : () -> Bool
+pnameSetSmoke () =
+  Session.withSession (\sess =>
+    let
+      set0 = NameSet.pEmpty ()
+      set1 = NameSet.pInsert sess "b" set0
+      set2 = NameSet.pInsert sess "a" set1
+      set3 = NameSet.pInsert sess "b" set2
+      old = set2
+      right = NameSet.pFromList sess ["c", "a"]
+      appended = NameSet.pAppend sess set3 right
+      filtered = NameSet.pFilter sess (\t => Session.textToString sess t /= "b") appended
+      orderOld = NameSet.pFoldl sess (\acc, t => acc ++ Session.textToString sess t ++ ",") "" old
+      orderApp = NameSet.pFoldl sess (\acc, t => acc ++ Session.textToString sess t ++ ",") "" appended
+      orderFil = NameSet.pFoldl sess (\acc, t => acc ++ Session.textToString sess t ++ ",") "" filtered
+      countBefore = Session.nameCount sess
+      miss = NameSet.pMember sess "zzz" filtered
+      countAfter = Session.nameCount sess
+    in orderOld == "b,a,"
+      && orderApp == "b,a,c,"
+      && orderFil == "a,c,"
+      && NameSet.pMember sess "b" old
+      && NameSet.pMember sess "c" appended
+      && miss == False
+      && countBefore == countAfter
+  )
+
+-- | @name persistent-arena-tables
+export case_persistent_arena_tables : () ->{TEnv.testenv} Unit
+case_persistent_arena_tables () =
+  let
+    _ = checkCase "pmap-generic" (pintMapSmoke ()) "persistent generic int map snapshot and order"
+    _ = checkCase "pint-set" (pintSetSmoke ()) "persistent int set union/diff/filter snapshots"
+    _ = checkCase "pint-index" (pintIndexSmoke ()) "persistent int index snapshot and replacement"
+    _ = checkCase "pname-index" (pnameIndexSmoke ()) "persistent name index uses interned ids without lookup growth"
+    _ = checkCase "pname-set" (pnameSetSmoke ()) "persistent name set preserves insertion order and snapshots"
+  in MkUnit

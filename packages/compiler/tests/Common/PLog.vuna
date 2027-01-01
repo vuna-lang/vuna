@@ -17,7 +17,8 @@ plogSmoke () =
       l3 = PLog.push 3 l2
       oldOrder = PLog.foldFront (\acc, v => acc ++ "${strFromInt v},") "" l2
       newOrder = PLog.foldFront (\acc, v => acc ++ "${strFromInt v},") "" l3
-    in PLog.size l3 == 3 && oldOrder == "2,1," && newOrder == "3,2,1," && PLog.isEmpty l0
+      backOrder = PLog.foldBack (\acc, v => acc ++ "${strFromInt v},") "" l3
+    in PLog.size l3 == 3 && oldOrder == "2,1," && newOrder == "3,2,1," && backOrder == "1,2,3," && PLog.isEmpty l0
   )
 
 -- | @name persistent-log-snapshot

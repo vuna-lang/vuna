@@ -3,6 +3,11 @@
 
 import Base
 import Base.Container.Set as Set
+import Base.Effect.St
+import Compiler.Common.IntSet as IntSet
+import Compiler.Common.PLog as PLog
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
@@ -94,3 +99,89 @@ toList (MkNameSet _ orderRev) =
 export toSequence : NameSet -> Sequence String
 toSequence (MkNameSet _ orderRev) =
   Sequence.foldl (\acc, name => Sequence.prepend name acc) Sequence.empty orderRev
+
+-- ---------------------------------------------------------------
+-- 持久 arena 名字集合（Session 驻留 NameId + 持久成员表/前插顺序日志）
+-- ---------------------------------------------------------------
+record PNameSetState (s : Region) where
+  pnssMembers : IntSet.PIntSet s
+  pnssOrder : PLog.PLog s
+
+export newtype PNameSet (s : Region) : Type where
+  MkPNameSet : PNameSetState s -> PNameSet s
+
+export pEmpty : {s : Region} -> () ->{st s} PNameSet s
+pEmpty () =
+  let
+    members = IntSet.pEmpty ()
+    order = PLog.empty ()
+  in MkPNameSet (PNameSetState members order)
+
+pInsertId : {s : Region} -> Int -> PNameSet s ->{st s} PNameSet s
+pInsertId id set@(MkPNameSet st) =
+  if IntSet.pMember id st.pnssMembers then
+    set
+  else
+    MkPNameSet (PNameSetState (IntSet.pInsert id st.pnssMembers) (PLog.push id st.pnssOrder))
+
+export pInsert : {s : Region} -> Session.Session s -> String -> PNameSet s ->{st s} PNameSet s
+pInsert sess name set =
+  let
+    nid = Session.internString sess name
+  in pInsertId (Session.nameIdToInt nid) set
+
+pInsertText : {s : Region} -> Session.Session s -> Text.Text -> PNameSet s ->{st s} PNameSet s
+pInsertText sess nameText set =
+  let
+    nid = Session.internName sess nameText
+  in pInsertId (Session.nameIdToInt nid) set
+
+export pMember : {s : Region} -> Session.Session s -> String -> PNameSet s ->{st s} Bool
+pMember sess name (MkPNameSet st) =
+  case Session.lookupString sess name of
+    Nothing => False
+    Just nid => IntSet.pMember (Session.nameIdToInt nid) st.pnssMembers
+
+export pSize : {s : Region} -> PNameSet s -> Int
+pSize (MkPNameSet st) = IntSet.pSize st.pnssMembers
+
+export pIsEmpty : {s : Region} -> PNameSet s -> Bool
+pIsEmpty s = pSize s == 0
+
+export pAppend : {s : Region} -> Session.Session s -> PNameSet s -> PNameSet s ->{st s} PNameSet s
+pAppend sess left right =
+  PLog.foldBackSt (\acc, id =>
+    let
+      nameText = Session.nameText sess (Session.nameIdFromInt id)
+    in pInsertText sess nameText acc) left (pnssOrderOf right)
+
+pnssOrderOf : {s : Region} -> PNameSet s -> PLog.PLog s
+pnssOrderOf (MkPNameSet st) = st.pnssOrder
+
+export pFoldl : {s : Region} -> Session.Session s -> (b -> Text.Text ->{st s} b) -> b -> PNameSet s ->{st s} b
+pFoldl sess f acc (MkPNameSet st) =
+  PLog.foldBackSt (\a, id =>
+    let
+      nameText = Session.nameText sess (Session.nameIdFromInt id)
+    in f a nameText) acc st.pnssOrder
+
+export pFoldr : {s : Region} -> Session.Session s -> (Text.Text -> b ->{st s} b) -> b -> PNameSet s ->{st s} b
+pFoldr sess f acc (MkPNameSet st) =
+  PLog.foldFrontSt (\b, id =>
+    let
+      nameText = Session.nameText sess (Session.nameIdFromInt id)
+    in f nameText b) acc st.pnssOrder
+
+export pFilter : {s : Region} -> Session.Session s -> (Text.Text ->{st s} Bool) -> PNameSet s ->{st s} PNameSet s
+pFilter sess pred (MkPNameSet st) =
+  PLog.foldBackSt (\acc, id =>
+    let
+      nameText = Session.nameText sess (Session.nameIdFromInt id)
+    in if pred nameText then pInsertId id acc else acc) (pEmpty ()) st.pnssOrder
+
+export pFromList : {s : Region} -> Session.Session s -> List String ->{st s} PNameSet s
+pFromList sess names = pFromListGo sess names (pEmpty ())
+
+pFromListGo : {s : Region} -> Session.Session s -> List String -> PNameSet s ->{st s} PNameSet s
+pFromListGo sess [] acc = acc
+pFromListGo sess (name :: rest) acc = pFromListGo sess rest (pInsert sess name acc)

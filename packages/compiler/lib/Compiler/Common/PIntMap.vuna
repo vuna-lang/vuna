@@ -1,0 +1,229 @@
+-- | 持久 `Int -> a` 映射：节点放在作用域 arena 中，插入/删除路径复制，快照即旧根。
+--
+-- 与 `PMap` 的 `Int -> Int` 专用版平行，供 `IntIndex` / `NameIndex` 的持久 arena 表
+-- 承载任意值类型；根节点 id `-1` 表示空，所有操作都在 `st s` 作用域内。
+
+import Base
+import Base.Container.Arena as Arena
+import Base.Effect.St
+import Base.Data.Bits as Bits
+
+record PNode (a : Type) where
+  pnKey : Int
+  pnVal : a
+  pnPrio : Int
+  pnLeft : Int
+  pnRight : Int
+
+record PMapState (s : Region) (a : Type) where
+  pmsArena : Arena.Arena s (PNode a)
+  pmsRoot : Int
+  pmsSize : Int
+
+export newtype PIntMap (s : Region) (a : Type) : Type where
+  MkPIntMap : PMapState s a -> PIntMap s a
+
+priorityOf : Int -> Int
+priorityOf key =
+  let
+    h0 = key * 2654435761
+    h1 = Bits.bxor h0 (Bits.shr h0 16)
+    h2 = h1 * 40503
+    h3 = Bits.bxor h2 (Bits.shr h2 13)
+  in Bits.band h3 4611686018427387903
+
+export empty : {s : Region} -> {a : Type} -> () ->{st s} PIntMap s a
+empty () =
+  let
+    arena = Arena.new ()
+  in MkPIntMap (PMapState arena (0 - 1) 0)
+
+export size : {s : Region} -> {a : Type} -> PIntMap s a -> Int
+size (MkPIntMap st) = st.pmsSize
+
+export isEmpty : {s : Region} -> {a : Type} -> PIntMap s a -> Bool
+isEmpty m = size m == 0
+
+readNode : {s : Region} -> {a : Type} -> Arena.Arena s (PNode a) -> Int ->{st s} (PNode a)
+readNode a id = Arena.get a (Arena.nodeIdFromInt id)
+
+allocNode : {s : Region} -> {a : Type} -> Arena.Arena s (PNode a) -> Int -> a -> Int -> Int -> Int ->{st s} Int
+allocNode a key val prio left right =
+  let
+    nid = Arena.alloc a (PNode key val prio left right)
+  in Arena.nodeIdToInt nid
+
+nodePrio : {s : Region} -> {a : Type} -> Arena.Arena s (PNode a) -> Int ->{st s} Int
+nodePrio a id =
+  if id < 0 then
+    (0 - 1)
+  else
+    let
+      n = readNode a id
+    in n.pnPrio
+
+export lookup : {s : Region} -> {a : Type} -> Int -> PIntMap s a ->{st s} (Maybe a)
+lookup key (MkPIntMap st) = lookupGo (st.pmsSize + 1) st.pmsArena st.pmsRoot key
+
+lookupGo : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> Int ->{st s} (Maybe a)
+lookupGo fuel a root key =
+  if fuel <= 0 then
+    Nothing
+  else if root < 0 then
+    Nothing
+  else
+    let
+      n = readNode a root
+    in if key == n.pnKey then
+         Just n.pnVal
+       else if key < n.pnKey then
+         lookupGo (fuel - 1) a n.pnLeft key
+       else
+         lookupGo (fuel - 1) a n.pnRight key
+
+export member : {s : Region} -> {a : Type} -> Int -> PIntMap s a ->{st s} Bool
+member key m =
+  case lookup key m of
+    Just _ => True
+    Nothing => False
+
+export insert : {s : Region} -> {a : Type} -> Int -> a -> PIntMap s a ->{st s} PIntMap s a
+insert key val (MkPIntMap st) =
+  let
+    p = insertGo (st.pmsSize * 2 + 8) st.pmsArena st.pmsRoot key val
+    root2 = firstOf p
+    grew = secondOf p
+    sz = if grew then st.pmsSize + 1 else st.pmsSize
+  in MkPIntMap (PMapState st.pmsArena root2 sz)
+
+insertGo : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> Int -> a ->{st s} (Int, Bool)
+insertGo fuel a root key val =
+  if fuel <= 0 then
+    (root, False)
+  else if root < 0 then
+    let
+      nid = allocNode a key val (priorityOf key) (0 - 1) (0 - 1)
+    in (nid, True)
+  else
+    let
+      n = readNode a root
+    in if key == n.pnKey then
+         let
+           nid = allocNode a key val n.pnPrio n.pnLeft n.pnRight
+         in (nid, False)
+       else if key < n.pnKey then
+         let
+           p = insertGo (fuel - 1) a n.pnLeft key val
+           l2 = firstOf p
+           lp = nodePrio a l2
+         in if lp > n.pnPrio then
+              let
+                c = readNode a l2
+                nr = allocNode a n.pnKey n.pnVal n.pnPrio c.pnRight n.pnRight
+              in (allocNode a c.pnKey c.pnVal c.pnPrio c.pnLeft nr, secondOf p)
+            else
+              (allocNode a n.pnKey n.pnVal n.pnPrio l2 n.pnRight, secondOf p)
+       else
+         let
+           p = insertGo (fuel - 1) a n.pnRight key val
+           r2 = firstOf p
+           rp = nodePrio a r2
+         in if rp > n.pnPrio then
+              let
+                c = readNode a r2
+                nl = allocNode a n.pnKey n.pnVal n.pnPrio n.pnLeft c.pnLeft
+              in (allocNode a c.pnKey c.pnVal c.pnPrio nl c.pnRight, secondOf p)
+            else
+              (allocNode a n.pnKey n.pnVal n.pnPrio n.pnLeft r2, secondOf p)
+
+export insertIfAbsent : {s : Region} -> {a : Type} -> Int -> a -> PIntMap s a ->{st s} PIntMap s a
+insertIfAbsent key val m =
+  case lookup key m of
+    Just _ => m
+    Nothing => insert key val m
+
+mergeNodes : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> Int ->{st s} Int
+mergeNodes fuel a left right =
+  if fuel <= 0 then
+    (0 - 1)
+  else if left < 0 then
+    right
+  else if right < 0 then
+    left
+  else
+    let
+      l = readNode a left
+      r = readNode a right
+    in if l.pnPrio > r.pnPrio then
+         let
+           nr = mergeNodes (fuel - 1) a l.pnRight right
+         in allocNode a l.pnKey l.pnVal l.pnPrio l.pnLeft nr
+       else
+         let
+           nl = mergeNodes (fuel - 1) a left r.pnLeft
+         in allocNode a r.pnKey r.pnVal r.pnPrio nl r.pnRight
+
+export remove : {s : Region} -> {a : Type} -> Int -> PIntMap s a ->{st s} PIntMap s a
+remove key (MkPIntMap st) =
+  let
+    p = removeGo (st.pmsSize * 2 + 8) st.pmsArena st.pmsRoot key
+    sz = if secondOf p then st.pmsSize - 1 else st.pmsSize
+  in MkPIntMap (PMapState st.pmsArena (firstOf p) sz)
+
+removeGo : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> Int ->{st s} (Int, Bool)
+removeGo fuel a root key =
+  if fuel <= 0 then
+    (root, False)
+  else if root < 0 then
+    (root, False)
+  else
+    let
+      n = readNode a root
+    in if key == n.pnKey then
+         (mergeNodes (fuel - 1) a n.pnLeft n.pnRight, True)
+       else if key < n.pnKey then
+         let
+           p = removeGo (fuel - 1) a n.pnLeft key
+         in if secondOf p then
+              (allocNode a n.pnKey n.pnVal n.pnPrio (firstOf p) n.pnRight, True)
+            else
+              (root, False)
+       else
+         let
+           p = removeGo (fuel - 1) a n.pnRight key
+         in if secondOf p then
+              (allocNode a n.pnKey n.pnVal n.pnPrio n.pnLeft (firstOf p), True)
+            else
+              (root, False)
+
+export foldl : {s : Region} -> {a : Type} -> (b -> Int -> a -> b) -> b -> PIntMap s a ->{st s} b
+foldl f acc (MkPIntMap st) = foldGo (st.pmsSize * 2 + 4) st.pmsArena st.pmsRoot f acc
+
+foldGo : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> (b -> Int -> a -> b) -> b ->{st s} b
+foldGo fuel a root f acc =
+  if fuel <= 0 then
+    acc
+  else if root < 0 then
+    acc
+  else
+    let
+      n = readNode a root
+      acc1 = foldGo (fuel - 1) a n.pnLeft f acc
+      acc2 = f acc1 n.pnKey n.pnVal
+    in foldGo (fuel - 1) a n.pnRight f acc2
+
+export foldlSt : {s : Region} -> {a : Type} -> (b -> Int -> a ->{st s} b) -> b -> PIntMap s a ->{st s} b
+foldlSt f acc (MkPIntMap st) = foldStGo (st.pmsSize * 2 + 4) st.pmsArena st.pmsRoot f acc
+
+foldStGo : {s : Region} -> {a : Type} -> Int -> Arena.Arena s (PNode a) -> Int -> (b -> Int -> a ->{st s} b) -> b ->{st s} b
+foldStGo fuel a root f acc =
+  if fuel <= 0 then
+    acc
+  else if root < 0 then
+    acc
+  else
+    let
+      n = readNode a root
+      acc1 = foldStGo (fuel - 1) a n.pnLeft f acc
+      acc2 = f acc1 n.pnKey n.pnVal
+    in foldStGo (fuel - 1) a n.pnRight f acc2

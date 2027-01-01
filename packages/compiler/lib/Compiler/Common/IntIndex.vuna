@@ -3,6 +3,8 @@
 
 import Base
 import Base.Container.Map as Map
+import Base.Effect.St
+import Compiler.Common.PIntMap as PIntMap
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
@@ -61,3 +63,46 @@ pairCons pair acc = pair :: acc
 export foldl : (b -> Int -> a -> b) -> b -> IntIndex a -> b
 foldl f acc (MkIntIndex m) =
   Sequence.foldl (\acc2, p => f acc2 (firstOf p) (secondOf p)) acc (Map.entries m)
+
+-- ---------------------------------------------------------------
+-- 持久 arena 索引（快照即旧根）
+-- ---------------------------------------------------------------
+export newtype PIntIndex (s : Region) (a : Type) : Type where
+  MkPIntIndex : PIntMap.PIntMap s a -> PIntIndex s a
+
+export pEmpty : {s : Region} -> {a : Type} -> () ->{st s} PIntIndex s a
+pEmpty () = MkPIntIndex (PIntMap.empty ())
+
+export pInsert : {s : Region} -> {a : Type} -> Int -> a -> PIntIndex s a ->{st s} PIntIndex s a
+pInsert key value (MkPIntIndex m) = MkPIntIndex (PIntMap.insert key value m)
+
+export pInsertIfAbsent : {s : Region} -> {a : Type} -> Int -> a -> PIntIndex s a ->{st s} PIntIndex s a
+pInsertIfAbsent key value (MkPIntIndex m) = MkPIntIndex (PIntMap.insertIfAbsent key value m)
+
+export pLookup : {s : Region} -> {a : Type} -> Int -> PIntIndex s a ->{st s} (Maybe a)
+pLookup key (MkPIntIndex m) = PIntMap.lookup key m
+
+export pMember : {s : Region} -> {a : Type} -> Int -> PIntIndex s a ->{st s} Bool
+pMember key (MkPIntIndex m) = PIntMap.member key m
+
+export pRemove : {s : Region} -> {a : Type} -> Int -> PIntIndex s a ->{st s} PIntIndex s a
+pRemove key (MkPIntIndex m) = MkPIntIndex (PIntMap.remove key m)
+
+export pSize : {s : Region} -> {a : Type} -> PIntIndex s a -> Int
+pSize (MkPIntIndex m) = PIntMap.size m
+
+export pIsEmpty : {s : Region} -> {a : Type} -> PIntIndex s a -> Bool
+pIsEmpty idx = pSize idx == 0
+
+export pFoldl : {s : Region} -> {a : Type} -> (b -> Int -> a -> b) -> b -> PIntIndex s a ->{st s} b
+pFoldl f acc (MkPIntIndex m) = PIntMap.foldl f acc m
+
+export pFoldlSt : {s : Region} -> {a : Type} -> (b -> Int -> a ->{st s} b) -> b -> PIntIndex s a ->{st s} b
+pFoldlSt f acc (MkPIntIndex m) = PIntMap.foldlSt f acc m
+
+export pFromList : {s : Region} -> {a : Type} -> List (Int, a) ->{st s} PIntIndex s a
+pFromList entries = pFromListGo entries (pEmpty ())
+
+pFromListGo : {s : Region} -> {a : Type} -> List (Int, a) -> PIntIndex s a ->{st s} PIntIndex s a
+pFromListGo [] acc = acc
+pFromListGo (p :: rest) acc = pFromListGo rest (pInsert (firstOf p) (secondOf p) acc)

@@ -47,3 +47,49 @@ foldGo fuel arena id f acc =
     let
       n = Arena.get arena (Arena.nodeIdFromInt id)
     in foldGo (fuel - 1) arena n.lnNext f (f acc n.lnVal)
+
+-- | 从最早（尾部）到最近折叠，保持插入顺序；O(n) 栈深。
+export foldBack : {s : Region} -> (b -> Int -> b) -> b -> PLog s ->{st s} b
+foldBack f acc (MkPLog st) = foldBackGo (st.plsSize + 1) st.plsArena st.plsHead f acc
+
+foldBackGo : {s : Region} -> Int -> Arena.Arena s LNode -> Int -> (b -> Int -> b) -> b ->{st s} b
+foldBackGo fuel arena id f acc =
+  if fuel <= 0 then
+    acc
+  else if id < 0 then
+    acc
+  else
+    let
+      n = Arena.get arena (Arena.nodeIdFromInt id)
+      acc1 = foldBackGo (fuel - 1) arena n.lnNext f acc
+    in f acc1 n.lnVal
+
+export foldFrontSt : {s : Region} -> (b -> Int ->{st s} b) -> b -> PLog s ->{st s} b
+foldFrontSt f acc (MkPLog st) = foldFrontStGo (st.plsSize + 1) st.plsArena st.plsHead f acc
+
+foldFrontStGo : {s : Region} -> Int -> Arena.Arena s LNode -> Int -> (b -> Int ->{st s} b) -> b ->{st s} b
+foldFrontStGo fuel arena id f acc =
+  if fuel <= 0 then
+    acc
+  else if id < 0 then
+    acc
+  else
+    let
+      n = Arena.get arena (Arena.nodeIdFromInt id)
+      acc1 = f acc n.lnVal
+    in foldFrontStGo (fuel - 1) arena n.lnNext f acc1
+
+export foldBackSt : {s : Region} -> (b -> Int ->{st s} b) -> b -> PLog s ->{st s} b
+foldBackSt f acc (MkPLog st) = foldBackStGo (st.plsSize + 1) st.plsArena st.plsHead f acc
+
+foldBackStGo : {s : Region} -> Int -> Arena.Arena s LNode -> Int -> (b -> Int ->{st s} b) -> b ->{st s} b
+foldBackStGo fuel arena id f acc =
+  if fuel <= 0 then
+    acc
+  else if id < 0 then
+    acc
+  else
+    let
+      n = Arena.get arena (Arena.nodeIdFromInt id)
+      acc1 = foldBackStGo (fuel - 1) arena n.lnNext f acc
+    in f acc1 n.lnVal

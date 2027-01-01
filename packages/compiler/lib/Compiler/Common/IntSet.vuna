@@ -3,6 +3,9 @@
 
 import Base
 import Base.Container.Set as Set
+import Base.Data.List
+import Base.Effect.St
+import Compiler.Common.PIntMap as PIntMap
 
 export newtype IntSet : Type where
   MkIntSet : Set Int -> IntSet
@@ -51,3 +54,50 @@ isEmpty s = natToInt (size s) == 0
 -- | 按底层哈希枚举顺序从左到右折叠元素（顺序未定义），O(n)。
 export foldl : (b -> Int -> b) -> b -> IntSet -> b
 foldl f acc (MkIntSet s) = Set.foldl f acc s
+
+-- ---------------------------------------------------------------
+-- 持久 arena 集合（快照即旧根）
+-- ---------------------------------------------------------------
+export newtype PIntSet (s : Region) : Type where
+  MkPIntSet : PIntMap.PIntMap s Int -> PIntSet s
+
+export pEmpty : {s : Region} -> () ->{st s} PIntSet s
+pEmpty () = MkPIntSet (PIntMap.empty ())
+
+export pInsert : {s : Region} -> Int -> PIntSet s ->{st s} PIntSet s
+pInsert n (MkPIntSet m) = MkPIntSet (PIntMap.insert n 0 m)
+
+export pMember : {s : Region} -> Int -> PIntSet s ->{st s} Bool
+pMember n (MkPIntSet m) = PIntMap.member n m
+
+export pSize : {s : Region} -> PIntSet s -> Int
+pSize (MkPIntSet m) = PIntMap.size m
+
+export pIsEmpty : {s : Region} -> PIntSet s -> Bool
+pIsEmpty s = pSize s == 0
+
+export pUnion : {s : Region} -> PIntSet s -> PIntSet s ->{st s} PIntSet s
+pUnion (MkPIntSet a) (MkPIntSet b) =
+  MkPIntSet (PIntMap.foldlSt (\acc, k, _ => PIntMap.insert k 0 acc) a b)
+
+export pDifference : {s : Region} -> PIntSet s -> PIntSet s ->{st s} PIntSet s
+pDifference (MkPIntSet a) (MkPIntSet b) =
+  MkPIntSet (PIntMap.foldlSt (\acc, k, _ => PIntMap.remove k acc) a b)
+
+export pFilter : {s : Region} -> (Int -> Bool) -> PIntSet s ->{st s} PIntSet s
+pFilter pred (MkPIntSet a) =
+  MkPIntSet (PIntMap.foldlSt (\acc, k, _ => if pred k then PIntMap.insert k 0 acc else acc) (PIntMap.empty ()) a)
+
+export pEqual : {s : Region} -> PIntSet s -> PIntSet s ->{st s} Bool
+pEqual (MkPIntSet a) (MkPIntSet b) =
+  PIntMap.foldlSt (\ok, k, _ => if ok then PIntMap.member k b else False) (PIntMap.size a == PIntMap.size b) a
+
+export pFromList : {s : Region} -> List Int ->{st s} PIntSet s
+pFromList xs = pFromListGo xs (pEmpty ())
+
+pFromListGo : {s : Region} -> List Int -> PIntSet s ->{st s} PIntSet s
+pFromListGo [] acc = acc
+pFromListGo (x :: rest) acc = pFromListGo rest (pInsert x acc)
+
+export pFoldl : {s : Region} -> (b -> Int -> b) -> b -> PIntSet s ->{st s} b
+pFoldl f acc (MkPIntSet m) = PIntMap.foldl (\a, k, _ => f a k) acc m

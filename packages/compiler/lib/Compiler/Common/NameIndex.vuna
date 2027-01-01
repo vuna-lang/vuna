@@ -3,6 +3,10 @@
 
 import Base
 import Base.Container.Map as Map
+import Base.Effect.St
+import Compiler.Common.PIntMap as PIntMap
+import Compiler.Common.Session as Session
+import Compiler.Common.Text as Text
 import Base.Container.Sequence as Sequence
 import Base.Data.List as List
 
@@ -68,3 +72,66 @@ foldr f acc (MkNameIndex m) =
 -- | 内部：按原顺序前插条目（fold 累加器辅助）。
 pairCons : (String, a) -> List (String, a) -> List (String, a)
 pairCons pair acc = pair :: acc
+
+-- ---------------------------------------------------------------
+-- 持久 arena 名字索引（Session 驻留 NameId 作键，快照即旧根）
+-- ---------------------------------------------------------------
+export newtype PNameIndex (s : Region) (a : Type) : Type where
+  MkPNameIndex : PIntMap.PIntMap s a -> PNameIndex s a
+
+export pEmpty : {s : Region} -> {a : Type} -> () ->{st s} PNameIndex s a
+pEmpty () = MkPNameIndex (PIntMap.empty ())
+
+export pInsert : {s : Region} -> {a : Type} -> Session.Session s -> String -> a -> PNameIndex s a ->{st s} PNameIndex s a
+pInsert sess name value (MkPNameIndex m) =
+  let
+    nid = Session.internString sess name
+  in MkPNameIndex (PIntMap.insert (Session.nameIdToInt nid) value m)
+
+export pInsertIfAbsent : {s : Region} -> {a : Type} -> Session.Session s -> String -> a -> PNameIndex s a ->{st s} PNameIndex s a
+pInsertIfAbsent sess name value (MkPNameIndex m) =
+  let
+    nid = Session.internString sess name
+  in MkPNameIndex (PIntMap.insertIfAbsent (Session.nameIdToInt nid) value m)
+
+export pLookup : {s : Region} -> {a : Type} -> Session.Session s -> String -> PNameIndex s a ->{st s} (Maybe a)
+pLookup sess name (MkPNameIndex m) =
+  case Session.lookupString sess name of
+    Nothing => Nothing
+    Just nid => PIntMap.lookup (Session.nameIdToInt nid) m
+
+export pMember : {s : Region} -> {a : Type} -> Session.Session s -> String -> PNameIndex s a ->{st s} Bool
+pMember sess name (MkPNameIndex m) =
+  case Session.lookupString sess name of
+    Nothing => False
+    Just nid => PIntMap.member (Session.nameIdToInt nid) m
+
+export pRemove : {s : Region} -> {a : Type} -> Session.Session s -> String -> PNameIndex s a ->{st s} PNameIndex s a
+pRemove sess name m@(MkPNameIndex mp) =
+  case Session.lookupString sess name of
+    Nothing => m
+    Just nid => MkPNameIndex (PIntMap.remove (Session.nameIdToInt nid) mp)
+
+export pSize : {s : Region} -> {a : Type} -> PNameIndex s a -> Int
+pSize (MkPNameIndex m) = PIntMap.size m
+
+export pIsEmpty : {s : Region} -> {a : Type} -> PNameIndex s a -> Bool
+pIsEmpty idx = pSize idx == 0
+
+export pFoldl : {s : Region} -> {a : Type} -> Session.Session s -> (b -> Text.Text -> a ->{st s} b) -> b -> PNameIndex s a ->{st s} b
+pFoldl sess f acc (MkPNameIndex m) =
+  PIntMap.foldlSt (\a, k, v =>
+    let
+      nameText = Session.nameText sess (Session.nameIdFromInt k)
+    in f a nameText v) acc m
+
+export pFoldlIds : {s : Region} -> {a : Type} -> (b -> Int -> a -> b) -> b -> PNameIndex s a ->{st s} b
+pFoldlIds f acc (MkPNameIndex m) = PIntMap.foldl f acc m
+
+export pFromList : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) ->{st s} PNameIndex s a
+pFromList sess entries = pFromListGo sess entries (pEmpty ())
+
+pFromListGo : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) -> PNameIndex s a ->{st s} PNameIndex s a
+pFromListGo sess [] acc = acc
+pFromListGo sess (p :: rest) acc =
+  pFromListGo sess rest (pInsert sess (firstOf p) (secondOf p) acc)
