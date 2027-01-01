@@ -14,7 +14,9 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Session as Session
 import Compiler.Common.Encoding
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
@@ -26,11 +28,34 @@ addrSchema = "vuna-addr 1"
 
 -- | 内容摘要（小输入：SHA-256 十六进制）。
 export hashHex : String -> String
-hashHex s = digestHex (digestOfString s)
+hashHex raw =
+  Session.withSession (\sess =>
+    let
+      t = Session.registerBoundaryString sess raw
+      d = digestOfText sess t
+    in Session.textToString sess (digestHexText sess d)
+  )
 
--- | 输入摘要：域分隔的规范编码后取 SHA-256。
+addrPartGoText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+addrPartGoText sess [] = MkUnit
+addrPartGoText sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in addrPartGoText sess rest
+
+-- | 输入摘要：域分隔的规范编码后取 SHA-256（encoding 直接写会话 arena）。
 export addrOf : List String -> String
-addrOf parts = hashHex (encTop (encList encStr) (addrSchema :: parts))
+addrOf parts =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encListHeadText sess (1 + lenOf parts)
+      _ = encStringText sess addrSchema
+      _ = addrPartGoText sess parts
+      payload = encFinish sess start
+      d = digestOfText sess payload
+    in Session.textToString sess (digestHexText sess d)
+  )
 
 -- ---------------------------------------------------------------
 -- 源码头（import 区）的依赖边

@@ -1,0 +1,29 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Encoding
+import Compiler.Common.Hash as Hash
+import Compiler.Loader.ContentAddress as ContentAddress
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+oldAddr : List String -> String
+oldAddr parts =
+  let
+    encoded = encTop (encList encStr) (ContentAddress.addrSchema :: parts)
+  in Hash.digestHex (Hash.digestOfString encoded)
+
+addrTextSmoke : () -> Bool
+addrTextSmoke () =
+  let
+    parts = (["pkg", "A.B", "v1"] : List String)
+  in ContentAddress.addrOf parts == oldAddr parts
+    && ContentAddress.hashHex "hello" == Hash.digestHex (Hash.digestOfString "hello")
+    && ContentAddress.addrOf [] == oldAddr []
+
+-- | @name content-address-text-encoding
+export case_content_address_text_encoding : () ->{TEnv.testenv} Unit
+case_content_address_text_encoding () =
+  checkCase "addr-text" (addrTextSmoke ()) "address hashing encodes into session arena with identical bytes"
