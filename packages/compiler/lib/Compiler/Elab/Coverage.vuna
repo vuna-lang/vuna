@@ -30,10 +30,12 @@
 -- 参数个数用**显式** Pi binder 数（模式只写显式子模式，隐式族参数由精化器插入）。
 
 import Base
+import Base.Effect.St
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast
@@ -76,9 +78,25 @@ headCtorName (p :: _) =
     PCtorFields@{ name = c, .. } => Just (c)
     _ => Nothing
 
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+pNameSetToList : {s : Region} -> Session.Session s -> NameSet.PNameSet s ->{st s} List String
+pNameSetToList sess set =
+  NameSet.pFoldr sess (\t, acc => Session.textToString sess t :: acc) [] set
+
 -- 该列出现的构造子名（保序、去重）。
 ctorHeadsOf : List (List Pat) -> List String
-ctorHeadsOf rows = NameSet.toList (NameSet.fromFoldableLast (mapMaybe headCtorName rows))
+ctorHeadsOf rows =
+  Session.withSession (\sess =>
+    let
+      names = List.nubNames (mapMaybe headCtorName rows)
+      set = pNameSetFromList sess names
+    in pNameSetToList sess set)
 
 -- 该列的构造子头是否属于 canonical Nat。Nat 字面量模式在矩阵/覆盖率里按
 -- `Zero` / `Succ` 视图参与，不需要先展开成构造子链。
@@ -272,31 +290,53 @@ sentinelCtorIn ctors h =
 -- | 重载标记的候选 target 里属于本族的那一个；没有则无法在本族内规范化。
 firstTargetIn : List (String, Int) -> List String -> Maybe String
 firstTargetIn ctors targets =
-  let names = NameSet.fromFoldable (map firstOf ctors)
-  in firstTargetInGo names targets
+  Session.withSession (\sess =>
+    let
+      names = pNameSetFromList sess (map firstOf ctors)
+    in firstTargetInGo sess names targets)
 
-firstTargetInGo : NameSet.NameSet -> List String -> Maybe String
-firstTargetInGo names [] = Nothing
-firstTargetInGo names (t :: rest) =
-  if NameSet.member t names then Just t else firstTargetInGo names rest
+firstTargetInGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} Maybe String
+firstTargetInGo sess names [] = Nothing
+firstTargetInGo sess names (t :: rest) =
+  if NameSet.pMember sess t names then Just t else firstTargetInGo sess names rest
 
 findShortCtor : List (String, Int) -> List String -> Maybe String
 findShortCtor ctors shorts =
-  let shortSet = NameSet.fromFoldable shorts
-  in findShortCtorGo ctors shortSet
+  Session.withSession (\sess =>
+    let
+      shortSet = pNameSetFromList sess shorts
+    in findShortCtorGo sess ctors shortSet)
 
-findShortCtorGo : List (String, Int) -> NameSet.NameSet -> Maybe String
-findShortCtorGo [] shorts = Nothing
-findShortCtorGo (p :: rest) shorts =
-  if NameSet.member (ctorShortName (firstOf p)) shorts then Just (firstOf p) else findShortCtorGo rest shorts
+findShortCtorGo : {s : Region} -> Session.Session s -> List (String, Int) -> NameSet.PNameSet s ->{st s} Maybe String
+findShortCtorGo sess [] shorts = Nothing
+findShortCtorGo sess (p :: rest) shorts =
+  if NameSet.pMember sess (ctorShortName (firstOf p)) shorts then Just (firstOf p) else findShortCtorGo sess rest shorts
+
+filterNotInSess : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterNotInSess sess names key [] = []
+filterNotInSess sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    filterNotInSess sess names key rest
+  else
+    x :: filterNotInSess sess names key rest
+
+filterInSess : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterInSess sess names key [] = []
+filterInSess sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    x :: filterInSess sess names key rest
+  else
+    filterInSess sess names key rest
 
 -- 构造子尝试顺序：本列没出现的在前（见证更具体），已出现的在后。
 orderedCtors : List (String, Int) -> List String -> List (String, Int)
 orderedCtors ctors heads =
-  let headSet = NameSet.fromFoldable heads
-  in append
-    (filter (\e => not (NameSet.member (firstOf e) headSet)) ctors)
-    (filter (\e => NameSet.member (firstOf e) headSet) ctors)
+  Session.withSession (\sess =>
+    let
+      headSet = pNameSetFromList sess heads
+      absent = filterNotInSess sess headSet (\e => firstOf e) ctors
+      present = filterInSess sess headSet (\e => firstOf e) ctors
+    in append absent present)
 
 takePats : Int -> List Pat -> List Pat
 takePats n xs =
@@ -481,18 +521,17 @@ clauseCoverRootReach ln ctors reachable table fuel rows qsRest =
   case ctorHeadsOf rows of
     [] => clauseCover ln table fuel (defaultRows rows) qsRest
     heads =>
-      case filterReachable (NameSet.fromFoldable reachable) ctors of
+      case filterReachable reachable ctors of
         [] => CoverUnknown
         liveCtors =>
           clauseCoverCtorsGo ln table fuel (orderedCtors liveCtors heads) rows qsRest CoverProved
 
-filterReachable : NameSet.NameSet -> List (String, Int) -> List (String, Int)
-filterReachable reachable [] = []
-filterReachable reachable (e :: rest) =
-  if NameSet.member (firstOf e) reachable then
-    e :: filterReachable reachable rest
-  else
-    filterReachable reachable rest
+filterReachable : List String -> List (String, Int) -> List (String, Int)
+filterReachable reachable ctors =
+  Session.withSession (\sess =>
+    let
+      set = pNameSetFromList sess reachable
+    in filterInSess sess set (\e => firstOf e) ctors)
 
 export clauseCoverWith : LangNames -> Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
 clauseCoverWith ln Nothing table fuel rows qs = clauseCover ln table fuel rows qs

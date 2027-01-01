@@ -6,9 +6,11 @@
 -- 只吃 `List Module` / `List Decl`，不加载、不读盘。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Frontend.Ast
 import Compiler.Loader.Load
 import Compiler.Loader.Modules
@@ -31,18 +33,29 @@ sealModule m =
 
 -- | 在每个 abstract 名字的 `DFun` 之后插入它的 seal 声明。
 export sealAbstractAfter : List Decl -> List String -> List Decl
-sealAbstractAfter decls names = sealAbstractAfterGo decls (NameSet.fromFoldable names)
+sealAbstractAfter decls names =
+  Session.withSession (\sess =>
+    sealAbstractAfterGo sess decls (pNameSetFromList sess names))
 
-sealAbstractAfterGo : List Decl -> NameSet.NameSet -> List Decl
-sealAbstractAfterGo [] names = []
-sealAbstractAfterGo (d :: rest) names =
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+sealAbstractAfterGo : {s : Region} -> Session.Session s -> List Decl -> NameSet.PNameSet s ->{st s} List Decl
+sealAbstractAfterGo sess [] names = []
+sealAbstractAfterGo sess (d :: rest) names =
   case d of
     DFun@{ name = n, .. } =>
-      if NameSet.member n names then
-        (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfterGo rest names))
+      if NameSet.pMember sess n names then
+        let tailDecls = sealAbstractAfterGo sess rest names
+        in (::) d ((::) (sealDeclOf (d :: rest) n) tailDecls)
       else
-        (::) d (sealAbstractAfterGo rest names)
-    _ => (::) d (sealAbstractAfterGo rest names)
+        let tailDecls2 = sealAbstractAfterGo sess rest names
+        in (::) d tailDecls2
+    _ => let tailDecls3 = sealAbstractAfterGo sess rest names in (::) d tailDecls3
 
 -- | 单个名字的 seal 声明：类型取同名 `DSig`，缺失时退回 `Type`。
 export sealDeclOf : List Decl -> String -> Decl

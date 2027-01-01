@@ -12,9 +12,11 @@
 --      任何重编号。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Core.Term
 import Compiler.Elab.Types
 import Compiler.Elab.BuiltinEnv
@@ -32,32 +34,44 @@ import Compiler.Common.LangItem
 -- ---------------------------------------------------------------
 -- | 从依赖接口拼 `Ec` 与 globals 表。摘要里的擦除位残 meta 已在写侧冻结成负编号
 --   （`Driver/Cache.freezeCachedProgram`）⇒ fresh 编号从 0 起，不需要任何重编号。
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterNotInPNameSet : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterNotInPNameSet sess names key [] = []
+filterNotInPNameSet sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    filterNotInPNameSet sess names key rest
+  else
+    x :: filterNotInPNameSet sess names key rest
+
 export depStartOfWith : LangNames -> List CachedProgram -> (Ec, List (String, Term))
 depStartOfWith ln progs =
-  let
-    datas = dedupDatas (concatMap cachedDatas progs)
-    dataKeys =
-      NameSet.fromFoldable (append (map dtDataName datas) (concatMap (\d => map dtCtorName (dtDataCtors d)) datas))
-    defGlobals =
-      filter
-        (\p => not (NameSet.member (firstOf p) dataKeys))
-        (dedupGlobals $ append (builtinGlobals ln) $ concatMap cachedGlobals progs)
-    globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
-    opaqueNames = NameSet.fromFoldable (map opaqueBaseName (concatMap cachedOpaqueOf progs))
-    bodies =
-      filter
-        (\p => not (NameSet.member (firstOf p) opaqueNames))
-        (dedupDefBodies (concatMap cachedDefs progs))
-    effects = dedupEffects $ concatMap cachedEffects progs
-    ec0 = ecEmptyFor ln
-    ec0b = addEffectsEc ec0 effects
-    ec1 = addDatasEc ec0b datas
-    ec2 = addInstsEc ec1 $ dedupInsts $ concatMap cachedInsts progs
-    ec3 = addClassesEc ec2 $ dedupClasses $ concatMap cachedClasses progs
-    ec4 = ecPutNext ec3 0
-    ec5 = ecPutGlobalsTbl ec4 (termEnvOf globals)
-    ec6 = ecPutDefTbl ec5 (termEnvOf bodies)
-  in (ec6, globals)
+  Session.withSession (\sess =>
+    let
+      datas = dedupDatas (concatMap cachedDatas progs)
+      dataKeys =
+        pNameSetFromList sess (append (map dtDataName datas) (concatMap (\d => map dtCtorName (dtDataCtors d)) datas))
+      allGlobals = dedupGlobals $ append (builtinGlobals ln) $ concatMap cachedGlobals progs
+      defGlobals = filterNotInPNameSet sess dataKeys (\p => firstOf p) allGlobals
+      globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
+      opaqueNames = pNameSetFromList sess (map opaqueBaseName (concatMap cachedOpaqueOf progs))
+      allBodies = dedupDefBodies (concatMap cachedDefs progs)
+      bodies = filterNotInPNameSet sess opaqueNames (\p => firstOf p) allBodies
+      effects = dedupEffects $ concatMap cachedEffects progs
+      ec0 = ecEmptyFor ln
+      ec0b = addEffectsEc ec0 effects
+      ec1 = addDatasEc ec0b datas
+      ec2 = addInstsEc ec1 $ dedupInsts $ concatMap cachedInsts progs
+      ec3 = addClassesEc ec2 $ dedupClasses $ concatMap cachedClasses progs
+      ec4 = ecPutNext ec3 0
+      ec5 = ecPutGlobalsTbl ec4 (termEnvOf globals)
+      ec6 = ecPutDefTbl ec5 (termEnvOf bodies)
+    in (ec6, globals))
 
 dedupEffects : List DtEffect -> List DtEffect
 dedupEffects = dedupKeepLast dtEffectName
@@ -69,17 +83,20 @@ dedupEffects = dedupKeepLast dtEffectName
 -- 表可达上万项）。这里从右往左一次走完，用 `NameSet` 记已见名 ⇒ O(n)。
 -- 同名只保留**最后一次**出现，其余元素相对顺序不变。
 dedupKeepLast : (a -> String) -> List a -> List a
-dedupKeepLast key xs = dedupKeepLastGo key (reverse xs) NameSet.empty []
+dedupKeepLast key xs =
+  Session.withSession (\sess => dedupKeepLastGo sess key (reverse xs) (NameSet.pEmpty ()) [])
 
-dedupKeepLastGo : (a -> String) -> List a -> NameSet.NameSet -> List a -> List a
-dedupKeepLastGo key [] seen acc = acc
-dedupKeepLastGo key (x :: rest) seen acc =
+dedupKeepLastGo : {s : Region} -> Session.Session s -> (a -> String) -> List a -> NameSet.PNameSet s -> List a ->{st s} List a
+dedupKeepLastGo sess key [] seen acc = acc
+dedupKeepLastGo sess key (x :: rest) seen acc =
   let
     k = key x
-  in if NameSet.member k seen then
-    dedupKeepLastGo key rest seen acc
+  in if NameSet.pMember sess k seen then
+    dedupKeepLastGo sess key rest seen acc
   else
-    dedupKeepLastGo key rest (NameSet.insert k seen) (x :: acc)
+    let
+      seen2 = NameSet.pInsert sess k seen
+    in dedupKeepLastGo sess key rest seen2 (x :: acc)
 
 -- 定义体表（delta 展开的唯一来源）：只取有体的 `DtDef`（axiom / extern 跳过）；
 -- 依赖包之间的共享声明按名字去重（后出现者胜，与 datas/insts/classes 一致）。

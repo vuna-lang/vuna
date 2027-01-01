@@ -4,42 +4,52 @@
 -- `opaque` 只允许落在类型层 axiom 上。字段唯一来源是统一族声明的 `FamilyRecord`。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast
 
 -- | 校验一个模块的全部 `metric` 子句；返回校验通过的条数（观测计数用）。
 export checkMetrics : List Decl -> Check Int
-checkMetrics decls = checkMetricsGo decls 0
+checkMetrics decls = Session.withSession (\sess => checkMetricsGo sess decls 0)
 
-checkMetricsGo : List Decl -> Int -> Check Int
-checkMetricsGo [] n = OkC n
-checkMetricsGo (decl :: rest) n =
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+checkMetricsGo : {s : Region} -> Session.Session s -> List Decl -> Int ->{st s} Check Int
+checkMetricsGo sess [] n = OkC n
+checkMetricsGo sess (decl :: rest) n =
   case metricOwner decl of
-    Nothing => checkMetricsGo rest n
+    Nothing => checkMetricsGo sess rest n
     Just name =>
       case declMetric decl of
-        Nothing => checkMetricsGo rest n
-        Just kind => checkOne decl name kind (nodeRefSpan (declRef decl)) rest n
+        Nothing => checkMetricsGo sess rest n
+        Just kind => checkOne sess decl name kind (nodeRefSpan (declRef decl)) rest n
 
 -- | 单条 `metric` 的语义检查：按宿主声明种类分派。
-checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> Int -> Check Int
-checkOne (DFamily@{ form = FamilyRecord fields, .. }) name kind sp rest n =
+checkOne : {s : Region} -> Session.Session s -> Decl -> String -> MetricKind -> Span -> List Decl -> Int ->{st s} Check Int
+checkOne sess (DFamily@{ form = FamilyRecord fields, .. }) name kind sp rest n =
   let
-    names = NameSet.fromFoldable (map fieldName fields)
-  in case missingMetricField kind names of
-       Nothing => checkMetricsGo rest (n + 1)
+    names = pNameSetFromList sess (map fieldName fields)
+    missing = missingMetricField sess kind names
+  in case missing of
+       Nothing => checkMetricsGo sess rest (n + 1)
        Just bad => tcErr2 sp (MetricBadField name bad) name bad
-checkOne (DAxiom@{ .. }) name kind sp rest n =
+checkOne sess (DAxiom@{ .. }) name kind sp rest n =
   if kindIsOpaque kind then
-    checkMetricsGo rest (n + 1)
+    checkMetricsGo sess rest (n + 1)
   else
     tcErr1 sp (MetricMisplaced name) name
-checkOne _decl name kind sp rest n =
+checkOne sess _decl name kind sp rest n =
   case fieldOnNonRecord kind of
-    Nothing => checkMetricsGo rest (n + 1)
+    Nothing => checkMetricsGo sess rest (n + 1)
     Just bad => tcErr2 sp (MetricBadField name bad) name bad
 
 -- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
@@ -53,14 +63,14 @@ kindIsOpaque MetricOpaque = True
 kindIsOpaque _ = False
 
 -- | `field` / `sum` 在 record 上：第一个不存在的字段。
-missingMetricField : MetricKind -> NameSet.NameSet -> Maybe String
-missingMetricField (MetricField f) names = if NameSet.member f names then Nothing else Just f
-missingMetricField (MetricSum fs) names = firstMissingSum fs names
-missingMetricField _ _names = Nothing
+missingMetricField : {s : Region} -> Session.Session s -> MetricKind -> NameSet.PNameSet s ->{st s} Maybe String
+missingMetricField sess (MetricField f) names = if NameSet.pMember sess f names then Nothing else Just f
+missingMetricField sess (MetricSum fs) names = firstMissingSum sess fs names
+missingMetricField sess _ _names = Nothing
 
-firstMissingSum : List String -> NameSet.NameSet -> Maybe String
-firstMissingSum [] _names = Nothing
-firstMissingSum (f :: rest) names = if NameSet.member f names then firstMissingSum rest names else Just f
+firstMissingSum : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} Maybe String
+firstMissingSum sess [] _names = Nothing
+firstMissingSum sess (f :: rest) names = if NameSet.pMember sess f names then firstMissingSum sess rest names else Just f
 
 -- | `field` / `sum` 落在非 record 上：第一个字段就是坏字段（data/newtype 没有命名字段表）。
 fieldOnNonRecord : MetricKind -> Maybe String

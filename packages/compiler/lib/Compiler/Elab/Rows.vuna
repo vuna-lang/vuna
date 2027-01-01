@@ -3,6 +3,7 @@
 -- 纯行级逻辑，不调用项检查互递归核心；供 `Elab.Term.Impl` 与 `Elab.Driver` 共用。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
@@ -15,6 +16,7 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Elab.Meta
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Elab.Types
 import Compiler.Elab.Term.Plans
 import Compiler.Elab.BuiltinEnv
@@ -222,10 +224,11 @@ rowEntriesNotIn ec entries expected =
 -- ---------------------------------------------------------------
 -- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
 checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
-checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries NameSet.empty
+checkStructRowEntries ec sp entries =
+  Session.withSession (\sess => checkStructRowEntriesGo sess ec sp entries (NameSet.pEmpty ()))
 
-checkStructRowEntriesGo : Ec -> Span -> List Value -> NameSet.NameSet -> Check Unit
-checkStructRowEntriesGo ec sp entries seen =
+checkStructRowEntriesGo : {s : Region} -> Session.Session s -> Ec -> Span -> List Value -> NameSet.PNameSet s ->{st s} Check Unit
+checkStructRowEntriesGo sess ec sp entries seen =
   case entries of
     [] => OkC MkUnit
     e :: rest =>
@@ -238,10 +241,10 @@ checkStructRowEntriesGo ec sp entries seen =
             Just p =>
               let
                 label = firstOf p
-              in if NameSet.member label seen then
+              in if NameSet.pMember sess label seen then
                    tcErr1 sp (DuplicateField label) label
                  else
-                   checkStructRowEntriesGo ec sp rest (NameSet.insert label seen)
+                   checkStructRowEntriesGo sess ec sp rest (NameSet.pInsert sess label seen)
         _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
 
 checkStructRowValue : Ec -> Span -> Value -> Check Unit
@@ -575,24 +578,40 @@ structRowMismatch ec depth fuel expected actual =
                 _ => Nothing
             _ => Nothing
 
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterNotInSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} List String
+filterNotInSess sess names [] = []
+filterNotInSess sess names (x :: rest) =
+  if NameSet.pMember sess x names then
+    filterNotInSess sess names rest
+  else
+    x :: filterNotInSess sess names rest
+
 structFieldSetMismatchText : List StructField -> List StructField -> Maybe String
 structFieldSetMismatchText expectedFields actualFields =
-  let
-    expectedSet = NameSet.fromFoldable (structFieldLabels expectedFields)
-    actualSet = NameSet.fromFoldable (structFieldLabels actualFields)
-    extras = filter (\label => not (NameSet.member label expectedSet)) (structFieldLabels actualFields)
-    missing = filter (\label => not (NameSet.member label actualSet)) (structFieldLabels expectedFields)
-  in if isNilListV extras && isNilListV missing then
-       Nothing
-     else
-       let
-         extraPart = if isNilListV extras then "" else "has extra fields " ++ joinStructFieldNames extras
-         missingPart = if isNilListV missing then "" else "missing fields " ++ joinStructFieldNames missing
-         detail =
-           if extraPart == "" then missingPart
-           else if missingPart == "" then extraPart
-           else extraPart ++ "; " ++ missingPart
-       in Just detail
+  Session.withSession (\sess =>
+    let
+      expectedSet = pNameSetFromList sess (structFieldLabels expectedFields)
+      actualSet = pNameSetFromList sess (structFieldLabels actualFields)
+      extras = filterNotInSess sess expectedSet (structFieldLabels actualFields)
+      missing = filterNotInSess sess actualSet (structFieldLabels expectedFields)
+    in if isNilListV extras && isNilListV missing then
+         Nothing
+       else
+         let
+           extraPart = if isNilListV extras then "" else "has extra fields " ++ joinStructFieldNames extras
+           missingPart = if isNilListV missing then "" else "missing fields " ++ joinStructFieldNames missing
+           detail =
+             if extraPart == "" then missingPart
+             else if missingPart == "" then extraPart
+             else extraPart ++ "; " ++ missingPart
+         in Just detail)
 
 structFieldTypeMismatch : Ec -> Int -> List StructField -> List StructField -> Maybe (String, String)
 structFieldTypeMismatch ec depth expectedFields actualFields =

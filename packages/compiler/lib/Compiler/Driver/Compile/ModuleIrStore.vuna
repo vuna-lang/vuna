@@ -8,7 +8,6 @@
 
 import Base
 import Base.Data.List as List
-import qualified Compiler.Common.NameSet as NameSet
 import Compiler.Common.Artifact
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs

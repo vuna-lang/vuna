@@ -4,9 +4,11 @@
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Parser.State
@@ -297,8 +299,8 @@ dtIncrementalSetup inp =
     pkgName = contextPackageName ctx
     modules = moduleTopoOrder (secondOf parts)
     ours = filter (\m => modulePackageOf m == pkgName) modules
-    cleanNames = NameSet.fromFoldable (moduleNamesOf cleanIfaces)
-    dirtyOurs = filter (\m => not (NameSet.member (moduleNameOf m) cleanNames)) ours
+    cleanNames = moduleNamesOf cleanIfaces
+    dirtyOurs = dirtyModulesOf ours cleanNames
     decls = append (concatMap sealModule dirtyOurs) (firstOf parts)
     -- 归因（Chrome Trace 的 counter 表）：增量装配实际预置了几个干净模块、
     -- 本次要精化几个模块 / 多少条 decl。clean=0 而 dirty=整包 ⇒ 干净模块判定失效。
@@ -612,3 +614,25 @@ dtCheckLibraryRecovering ctx names =
           ErrC e => ErrC e
           OkC resolved => elabProgramErrors resolved.rpLangNames (dtProjectDecls (resolvedParts resolved))
       )
+
+dirtyModulesOf : List Module -> List String -> List Module
+dirtyModulesOf ours cleanNames =
+  Session.withSession (\sess =>
+    let
+      cleanSet = pNameSetFromList sess cleanNames
+    in filterDirtyModules sess cleanSet ours)
+
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterDirtyModules : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List Module ->{st s} List Module
+filterDirtyModules sess clean [] = []
+filterDirtyModules sess clean (m :: rest) =
+  if NameSet.pMember sess (moduleNameOf m) clean then
+    filterDirtyModules sess clean rest
+  else
+    m :: filterDirtyModules sess clean rest

@@ -15,8 +15,10 @@
 -- 放行索引族。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -762,18 +764,34 @@ checkCovered ctx ec _dd idxs written _alts sp ctors =
     (\missing => if length missing == 0 then OkC CoverProved else tcCoverageMissing sp missing)
 
 missingCtors : Ctx -> Ec -> List Value -> List String -> List DtCtor -> Check (List (String, Maybe Span))
-missingCtors ctx ec idxs written =
-  missingCtorsSet ctx ec idxs (NameSet.fromFoldable written)
+missingCtors ctx ec idxs written ctors =
+  Session.withSession (\sess =>
+    let
+      writtenSet = pNameSetFromList sess written
+      candidates = filterCtorsNotInSess sess writtenSet ctors
+    in missingCtorsSet ctx ec idxs candidates)
 
-missingCtorsSet : Ctx -> Ec -> List Value -> NameSet.NameSet -> List DtCtor -> Check (List (String, Maybe Span))
-missingCtorsSet ctx ec idxs written [] = OkC []
-missingCtorsSet ctx ec idxs written (ctor :: rest) =
-  if NameSet.member (dtCtorName ctor) written then
-    missingCtorsSet ctx ec idxs written rest
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterCtorsNotInSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List DtCtor ->{st s} List DtCtor
+filterCtorsNotInSess sess written [] = []
+filterCtorsNotInSess sess written (ctor :: rest) =
+  if NameSet.pMember sess (dtCtorName ctor) written then
+    filterCtorsNotInSess sess written rest
   else
-    Compiler.Common.Check.bind
-      (branchReachable ctx ec idxs ctor)
-      (\reachable => if reachable then Compiler.Common.Check.bind (missingCtorsSet ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtorsSet ctx ec idxs written rest)
+    ctor :: filterCtorsNotInSess sess written rest
+
+missingCtorsSet : Ctx -> Ec -> List Value -> List DtCtor -> Check (List (String, Maybe Span))
+missingCtorsSet ctx ec idxs [] = OkC []
+missingCtorsSet ctx ec idxs (ctor :: rest) =
+  Compiler.Common.Check.bind
+    (branchReachable ctx ec idxs ctor)
+    (\reachable => if reachable then Compiler.Common.Check.bind (missingCtorsSet ctx ec idxs rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtorsSet ctx ec idxs rest)
 
 -- | case 收尾：有兜底分支时正常返回；否则跑覆盖率检查。
 export checkCaseDone : Ec -> Ctx -> DtData -> List Value -> List (Pat, Expr) -> Value -> Span -> Term -> List CaseAlt -> Check (Term, Ec)

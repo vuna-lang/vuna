@@ -1,6 +1,7 @@
 -- | 目标后端驱动：检查 + Lowering 之后，把 IR 交给进程内 native 后端。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Capabilities
@@ -11,6 +12,7 @@ import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.Walk
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Driver.Compile
 import Compiler.Driver.Compile.ModuleIrStore
 import Compiler.Driver.Compile.ModuleIrFacts
@@ -72,11 +74,12 @@ targetInput ctx entry =
                       else
                         [])
                     modSummaries
-                foreignModules = NameSet.fromFoldable (map firstOf modSummaries)
                 loweredDefs = concatMap irGroupDefs loweredProgram.irProgUnit.irUnitGroups
                 requiredNames =
-                  map irDefName
-                    (filter (\d => NameSet.member (irDefUnit d) foreignModules) loweredDefs)
+                  Session.withSession (\sess =>
+                    let
+                      foreignModules = pNameSetFromList sess (map firstOf modSummaries)
+                    in map irDefName (filterIrDefsByPNameSet sess foreignModules loweredDefs))
                 program0 =
                   normalizeRtLocPathsProgram
                     (nativeLocNorm ctx entry)
@@ -199,8 +202,11 @@ lowerModulesProgramCachedEff ln ctx env owners allDatas allDefs allGlobals =
     cacheEnabled = ifaceWriteEnabled () && contextPackageName ctx /= ""
     mods = if cacheEnabled then ifaceModsWithoutClockEff ctx else ([] : List ClosureMod)
     graph = moduleGraphOf mods
-    envDefNames = NameSet.fromFoldable (map dtDefName env.lwDefs)
-    rawDefs = filter (\d => NameSet.member (dtDefName d) envDefNames) allDefs
+    rawDefs =
+      Session.withSession (\sess =>
+        let
+          envDefNames = pNameSetFromList sess (map dtDefName env.lwDefs)
+        in filterDtDefsByPNameSet sess envDefNames allDefs)
   in case moduleBucketsOf owners env.lwDatas rawDefs of
       ErrC e => ErrC e
       OkC buckets =>
@@ -394,3 +400,26 @@ writeNativeFiles outDir (f :: rest) =
     _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
     _ = writeFile "${outDir}/${firstOf f}" (secondOf f)
   in writeNativeFiles outDir rest
+
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterIrDefsByPNameSet : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List IrDef ->{st s} List IrDef
+filterIrDefsByPNameSet sess names [] = []
+filterIrDefsByPNameSet sess names (d :: rest) =
+  if NameSet.pMember sess (irDefUnit d) names then
+    d :: filterIrDefsByPNameSet sess names rest
+  else
+    filterIrDefsByPNameSet sess names rest
+
+filterDtDefsByPNameSet : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List DtDef ->{st s} List DtDef
+filterDtDefsByPNameSet sess names [] = []
+filterDtDefsByPNameSet sess names (d :: rest) =
+  if NameSet.pMember sess (dtDefName d) names then
+    d :: filterDtDefsByPNameSet sess names rest
+  else
+    filterDtDefsByPNameSet sess names rest

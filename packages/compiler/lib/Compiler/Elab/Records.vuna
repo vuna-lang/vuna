@@ -5,8 +5,10 @@
 -- 在精化期由同一声明一次性派生进 `DtDataRecord`，不再有独立持久化的 `RecordMeta`。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Elab
 import Compiler.Common.ErrorCatalog.CatalogSupport
@@ -30,13 +32,26 @@ export lookupProvided : String -> List (String, a) -> Maybe a
 lookupProvided fname [] = Nothing
 lookupProvided fname ((n, e) :: rest) = if n == fname then Just e else lookupProvided fname rest
 
-export hasDuplicateFieldNames : List (String, a) -> Bool
-hasDuplicateFieldNames fields = hasDuplicateFieldNamesGo fields NameSet.empty
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
 
-hasDuplicateFieldNamesGo : List (String, a) -> NameSet.NameSet -> Bool
-hasDuplicateFieldNamesGo [] _ = False
-hasDuplicateFieldNamesGo ((n, _) :: rest) seen =
-  if NameSet.member n seen then True else hasDuplicateFieldNamesGo rest (NameSet.insert n seen)
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+export hasDuplicateFieldNames : List (String, a) -> Bool
+hasDuplicateFieldNames fields =
+  Session.withSession (\sess => hasDuplicateFieldNamesGo sess fields (NameSet.pEmpty ()))
+
+hasDuplicateFieldNamesGo : {s : Region} -> Session.Session s -> List (String, a) -> NameSet.PNameSet s ->{st s} Bool
+hasDuplicateFieldNamesGo sess [] _ = False
+hasDuplicateFieldNamesGo sess ((n, _) :: rest) seen =
+  if NameSet.pMember sess n seen then
+    True
+  else
+    let
+      seen2 = NameSet.pInsert sess n seen
+    in hasDuplicateFieldNamesGo sess rest seen2
 
 export missingFieldMsg : Span -> String -> Diagnostic
 missingFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordMissingField fname) [fname])
@@ -47,15 +62,29 @@ unknownFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordUnknownField fname) [fn
 export duplicateFieldMsg : Span -> Diagnostic
 duplicateFieldMsg sp = withDiagSpan sp (tcMsg RecordDuplicateField [])
 
-hasUnknownFields : NameSet.NameSet -> List (String, a) -> Bool
-hasUnknownFields fieldNames [] = False
-hasUnknownFields fieldNames ((n, v) :: rest) =
-  if NameSet.member n fieldNames then hasUnknownFields fieldNames rest else True
+hasUnknownFieldsSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List (String, a) ->{st s} Bool
+hasUnknownFieldsSess sess fieldNames [] = False
+hasUnknownFieldsSess sess fieldNames ((n, _) :: rest) =
+  if NameSet.pMember sess n fieldNames then hasUnknownFieldsSess sess fieldNames rest else True
 
-export firstUnknownFieldMsg : Span -> NameSet.NameSet -> List (String, a) -> Diagnostic
-firstUnknownFieldMsg sp fieldNames [] = unknownFieldMsg sp ""
-firstUnknownFieldMsg sp fieldNames ((n, v) :: rest) =
-  if NameSet.member n fieldNames then firstUnknownFieldMsg sp fieldNames rest else unknownFieldMsg sp n
+hasUnknownFields : List String -> List (String, a) -> Bool
+hasUnknownFields fieldNames fields =
+  Session.withSession (\sess =>
+    let
+      set = pNameSetFromList sess fieldNames
+    in hasUnknownFieldsSess sess set fields)
+
+firstUnknownFieldMsgSess : {s : Region} -> Session.Session s -> Span -> NameSet.PNameSet s -> List (String, a) ->{st s} Diagnostic
+firstUnknownFieldMsgSess sess sp fieldNames [] = unknownFieldMsg sp ""
+firstUnknownFieldMsgSess sess sp fieldNames ((n, _) :: rest) =
+  if NameSet.pMember sess n fieldNames then firstUnknownFieldMsgSess sess sp fieldNames rest else unknownFieldMsg sp n
+
+export firstUnknownFieldMsg : Span -> List String -> List (String, a) -> Diagnostic
+firstUnknownFieldMsg sp fieldNames fields =
+  Session.withSession (\sess =>
+    let
+      set = pNameSetFromList sess fieldNames
+    in firstUnknownFieldMsgSess sess sp set fields)
 
 -- 从统一族声明收集记录字段名表（源码侧派生视图，不持久化）。
 export recordTablesOfDecls : List Decl -> List (String, List String)
@@ -160,9 +189,7 @@ desugarPatternFuel fuel records pat =
           case lookupRecordFields name records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
             Just fnames =>
-              let
-                fnameSet = NameSet.fromFoldable fnames
-              in if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnameSet fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnameSet fields) else Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\ps => OkC (PCon name ps sp))
+              if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\ps => OkC (PCon name ps sp))
 
 desugarRecordPatternFieldsFuel : Int -> List (String, List String) -> List String -> List (String, Pat) -> Span -> Check (List Pat)
 desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
@@ -203,9 +230,7 @@ desugarExprFuel fuel records e =
           case lookupRecordFields name records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
             Just fnames =>
-              let
-                fnameSet = NameSet.fromFoldable fnames
-              in if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnameSet fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnameSet fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
+              if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
       ERecUpdate base fields sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarFieldValueFuel (fuel - 1) records) fields)) (\fs => OkC (ERecUpdate b fs sp)))
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarDoStmtFuel (fuel - 1) records) stmts)) (\s2 => OkC (EDo s2 sp))
       -- 箭头类型的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。

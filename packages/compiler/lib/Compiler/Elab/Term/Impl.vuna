@@ -6,8 +6,10 @@
 -- 提前降级会复制解析/诊断逻辑，违反单一 DT 路径。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Core.Term
@@ -914,18 +916,28 @@ checkUnknownProvided ops clauses =
             label = lastSeg (providedCtorOf c)
           in tcErr1 (providedSpanOf c) (RecordUnknownField label) label
 
-checkDuplicateProvided : List String -> List ProvidedClause -> Check Unit
-checkDuplicateProvided seen = checkDuplicateProvidedSet (NameSet.fromFoldable seen)
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
 
-checkDuplicateProvidedSet : NameSet.NameSet -> List ProvidedClause -> Check Unit
-checkDuplicateProvidedSet _ [] = OkC MkUnit
-checkDuplicateProvidedSet seen (c :: rest) =
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+checkDuplicateProvided : List String -> List ProvidedClause -> Check Unit
+checkDuplicateProvided seen clauses =
+  Session.withSession (\sess => checkDuplicateProvidedSet sess (pNameSetFromList sess seen) clauses)
+
+checkDuplicateProvidedSet : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List ProvidedClause ->{st s} Check Unit
+checkDuplicateProvidedSet sess _ [] = OkC MkUnit
+checkDuplicateProvidedSet sess seen (c :: rest) =
   let
     ctor = providedCtorOf c
-  in if NameSet.member ctor seen then
+  in if NameSet.pMember sess ctor seen then
        tcErr0 (providedSpanOf c) RecordDuplicateField
      else
-       checkDuplicateProvidedSet (NameSet.insert ctor seen) rest
+       let
+         seen2 = NameSet.pInsert sess ctor seen
+       in checkDuplicateProvidedSet sess seen2 rest
 
 checkMissingProvided : List DtEffOp -> List ProvidedClause -> Span -> Check Unit
 checkMissingProvided [] _ _ = OkC MkUnit
@@ -1207,7 +1219,7 @@ elabCtorFieldsFuel fuel globals ctx ec name fields sp =
             case firstDuplicateFieldName fields of
               Just dup => tcErr2 sp (CtorDuplicateField name dup) name dup
               Nothing =>
-                case firstUnknownCtorField (ctorLabelSet labels) fields of
+                case firstUnknownCtorFieldFor labels fields of
                   Just unknown => tcErr2 sp (CtorUnknownField name unknown) name unknown
                   Nothing =>
                     case firstMissingCtorLabel labels fields of
@@ -4920,13 +4932,17 @@ ctorLabelNames : List CtorFieldLabel -> List String
 ctorLabelNames [] = []
 ctorLabelNames (l :: rest) = l.ctorFieldLabelName :: ctorLabelNames rest
 
-ctorLabelSet : List CtorFieldLabel -> NameSet.NameSet
-ctorLabelSet labels = NameSet.fromFoldable (ctorLabelNames labels)
+firstUnknownCtorFieldSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List (String, a) ->{st s} Maybe String
+firstUnknownCtorFieldSess sess labels [] = Nothing
+firstUnknownCtorFieldSess sess labels ((name, _) :: rest) =
+  if NameSet.pMember sess name labels then firstUnknownCtorFieldSess sess labels rest else Just name
 
-firstUnknownCtorField : NameSet.NameSet -> List (String, a) -> Maybe String
-firstUnknownCtorField labels [] = Nothing
-firstUnknownCtorField labels ((name, _) :: rest) =
-  if NameSet.member name labels then firstUnknownCtorField labels rest else Just name
+firstUnknownCtorFieldFor : List CtorFieldLabel -> List (String, a) -> Maybe String
+firstUnknownCtorFieldFor labels provided =
+  Session.withSession (\sess =>
+    let
+      labelSet = pNameSetFromList sess (ctorLabelNames labels)
+    in firstUnknownCtorFieldSess sess labelSet provided)
 
 firstMissingCtorLabel : List CtorFieldLabel -> List (String, a) -> Maybe String
 firstMissingCtorLabel [] provided = Nothing
@@ -4969,9 +4985,7 @@ lowerCtorFieldsPat fuel ec pat =
                     else
                       tcErr2 (nodeRefSpan sp) (CtorPatternMissingDots cname "0") cname "0"
                   Just labels =>
-                    let
-                      names = ctorLabelSet labels
-                    in case firstUnknownCtorField names fields of
+                    case firstUnknownCtorFieldFor labels fields of
                       Just unknown => tcErr2 (nodeRefSpan sp) (CtorUnknownField cname unknown) cname unknown
                       Nothing =>
                         if not rest then

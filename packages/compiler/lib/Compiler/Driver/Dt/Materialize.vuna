@@ -5,42 +5,75 @@
 -- 不做 I/O。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Driver.Iface
 import Compiler.Frontend.Ast
 import Compiler.Loader.Modules
 
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+filterNotInPNameSet : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterNotInPNameSet sess names key [] = []
+filterNotInPNameSet sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    filterNotInPNameSet sess names key rest
+  else
+    x :: filterNotInPNameSet sess names key rest
+
+filterInPNameSet : {s : Region} -> {a : Type} -> Session.Session s -> NameSet.PNameSet s -> (a -> String) -> List a ->{st s} List a
+filterInPNameSet sess names key [] = []
+filterInPNameSet sess names key (x :: rest) =
+  if NameSet.pMember sess (key x) names then
+    x :: filterInPNameSet sess names key rest
+  else
+    filterInPNameSet sess names key rest
+
 -- | 依赖包里缺接口产物的模块名（非空 ⇒ 调用方回退全量路径，避免假 `TC_UnknownName`）。
 export missingDepModules : String -> List Module -> List String -> List String
 missingDepModules pkg mods ifaceNames =
-  missingDepModulesGo pkg mods (NameSet.fromFoldable ifaceNames)
+  Session.withSession (\sess =>
+    let
+      known = pNameSetFromList sess ifaceNames
+    in missingDepModulesGo sess pkg mods known)
 
-missingDepModulesGo : String -> List Module -> NameSet.NameSet -> List String
-missingDepModulesGo pkg [] _ = []
-missingDepModulesGo pkg (m :: rest) ifaceNames =
-  if modulePackageOf m /= pkg && not (NameSet.member (moduleNameOf m) ifaceNames) then
-    (::) (moduleNameOf m) (missingDepModulesGo pkg rest ifaceNames)
+missingDepModulesGo : {s : Region} -> Session.Session s -> String -> List Module -> NameSet.PNameSet s ->{st s} List String
+missingDepModulesGo sess pkg [] _ = []
+missingDepModulesGo sess pkg (m :: rest) ifaceNames =
+  if modulePackageOf m /= pkg && not (NameSet.pMember sess (moduleNameOf m) ifaceNames) then
+    (::) (moduleNameOf m) (missingDepModulesGo sess pkg rest ifaceNames)
   else
-    missingDepModulesGo pkg rest ifaceNames
+    missingDepModulesGo sess pkg rest ifaceNames
 
 -- | 预置模块表里仍在加载闭包中的模块名（顺序随 `ifaces`）。
 export preloadKeepOf : List ElabUnit -> List Module -> List String
 preloadKeepOf ifaces mods =
-  let
-    names = NameSet.fromFoldable (map moduleNameOf mods)
-  in map euNameOf (filter (\mi => NameSet.member (euNameOf mi) names) ifaces)
+  Session.withSession (\sess =>
+    let
+      names = pNameSetFromList sess (map moduleNameOf mods)
+    in map euNameOf (filterInPNameSet sess names euNameOf ifaces))
 
 -- | `parts` 里属于依赖包的接口状态。
 export materializedDeps : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedDeps pkg parts ifaces =
-  let
-    depNames = NameSet.fromFoldable (map moduleNameOf $ filter (\m => modulePackageOf m /= pkg) $ secondOf parts)
-  in filter (\mi => NameSet.member (euNameOf mi) depNames) ifaces
+  Session.withSession (\sess =>
+    let
+      depMods = filter (\m => modulePackageOf m /= pkg) (secondOf parts)
+      depNames = pNameSetFromList sess (map moduleNameOf depMods)
+    in filterInPNameSet sess depNames euNameOf ifaces)
 
 -- | `parts` 里属于本包的接口状态。
 export materializedOwn : String -> (List Decl, List Module) -> List ElabUnit -> List ElabUnit
 materializedOwn pkg parts ifaces =
-  let
-    ourNames = NameSet.fromFoldable (map moduleNameOf $ filter (\m => modulePackageOf m == pkg) $ secondOf parts)
-  in filter (\mi => NameSet.member (euNameOf mi) ourNames) ifaces
+  Session.withSession (\sess =>
+    let
+      ourMods = filter (\m => modulePackageOf m == pkg) (secondOf parts)
+      ourNames = pNameSetFromList sess (map moduleNameOf ourMods)
+    in filterInPNameSet sess ourNames euNameOf ifaces)

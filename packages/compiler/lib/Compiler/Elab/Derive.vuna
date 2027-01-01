@@ -18,8 +18,10 @@
 --   Ord ：先按**声明顺序**比构造子索引，同构造子再逐字段比。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
@@ -92,19 +94,36 @@ collectDerivings ln (d :: rest) =
     DEffect@{ .. } => collectDerivings ln rest
 
 -- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
-recordFieldDependsOn : NameSet.NameSet -> FieldDecl -> Bool
-recordFieldDependsOn prev f =
-  foldExpr (\acc, e => case e of
-    EVar name _ => acc || NameSet.member name prev
-    _ => acc) False f.fieldType
+exprVarNames : Expr -> List String
+exprVarNames e =
+  foldExpr (\acc, x => case x of
+    EVar name _ => name :: acc
+    _ => acc) ([] : List String) e
 
-recordFieldsDependentGo : NameSet.NameSet -> List FieldDecl -> Bool
-recordFieldsDependentGo prev [] = False
-recordFieldsDependentGo prev (f :: rest) =
-  recordFieldDependsOn prev f || recordFieldsDependentGo (NameSet.insert f.fieldName prev) rest
+anyInSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} Bool
+anyInSess sess prev [] = False
+anyInSess sess prev (x :: rest) =
+  if NameSet.pMember sess x prev then
+    True
+  else
+    anyInSess sess prev rest
+
+recordFieldDependsOnSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> FieldDecl ->{st s} Bool
+recordFieldDependsOnSess sess prev f = anyInSess sess prev (exprVarNames f.fieldType)
+
+recordFieldsDependentGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List FieldDecl ->{st s} Bool
+recordFieldsDependentGo sess prev [] = False
+recordFieldsDependentGo sess prev (f :: rest) =
+  if recordFieldDependsOnSess sess prev f then
+    True
+  else
+    let
+      prev2 = NameSet.pInsert sess f.fieldName prev
+    in recordFieldsDependentGo sess prev2 rest
 
 recordFieldsDependent : List FieldDecl -> Bool
-recordFieldsDependent fields = recordFieldsDependentGo NameSet.empty fields
+recordFieldsDependent fields =
+  Session.withSession (\sess => recordFieldsDependentGo sess (NameSet.pEmpty ()) fields)
 
 checkRecordDerivings : List FieldDecl -> List String -> NodeRef -> Check Unit
 checkRecordDerivings fields derivings sp =
