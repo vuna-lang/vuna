@@ -1,0 +1,98 @@
+import Base
+import Base.Data.List
+import Base.Effect.St
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Check
+import Compiler.Common.Encoding
+import Compiler.Common.Session as Session
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Canonical.Ast as Canonical
+import Compiler.Frontend.Parser as Parser
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+sampleSource : String
+sampleSource = """
+data Color : Type where
+  Red : Color
+  Blue : Color
+
+record Point where
+  x : Int
+  y : Int
+
+class Pretty a where
+  pretty : a -> String
+
+instance Pretty Color where
+  pretty c = case c of
+    Red => "red"
+    Blue => "blue"
+
+effect log
+  fun emit : String -> Unit
+
+f : Int -> Int
+f x = let y = x in y
+
+g : Maybe Int -> Int
+g m = do
+  x <- m
+  case x of
+    0 => 1
+    _ => x
+
+macro twice x = x
+"""
+
+parsedFile : Maybe SourceFile
+parsedFile =
+  case Parser.parseSource "CanonicalAstText.vuna" sampleSource of
+    OkC sf => Just sf
+    ErrC _ => Nothing
+
+parsedDecls : List Decl
+parsedDecls =
+  case parsedFile of
+    Just sf => sf.sourceFileDecls
+    Nothing => []
+
+parsedMacros : List MacroDecl
+parsedMacros =
+  case parsedFile of
+    Just sf => sf.sourceFileMacros
+    Nothing => []
+
+astTextSmoke : () -> Bool
+astTextSmoke () =
+  case parsedFile of
+    Nothing => False
+    Just _ =>
+      Session.withSession (\sess =>
+        let
+          start = encBegin sess
+          _ = Canonical.encDeclsText sess parsedDecls
+          newDecls = Session.textToString sess (encFinish sess start)
+          oldDecls = encTop (encList Canonical.encDecl) parsedDecls
+          startM = encBegin sess
+          _ = encListHeadText sess (lenOf parsedMacros)
+          _ = encMacroListGoForTest sess parsedMacros
+          newMacros = Session.textToString sess (encFinish sess startM)
+          oldMacros = encTop (encList Canonical.encMacroDecl) parsedMacros
+        in newDecls == oldDecls && newMacros == oldMacros
+      )
+
+-- 测试内逐项写宏列表，避免额外导出测试专用入口。
+encMacroListGoForTest : {s : Region} -> Session.Session s -> List MacroDecl ->{st s} Unit
+encMacroListGoForTest sess [] = MkUnit
+encMacroListGoForTest sess (m :: rest) =
+  let
+    _ = Canonical.encMacroDeclText sess m
+  in encMacroListGoForTest sess rest
+
+-- | @name frontend-canonical-ast-text-encoding
+export case_frontend_canonical_ast_text_encoding : () ->{TEnv.testenv} Unit
+case_frontend_canonical_ast_text_encoding () =
+  checkCase "ast-text" (astTextSmoke ()) "arena Expr/Pat/Decl/Macro encoding matches legacy accumulator bytes"

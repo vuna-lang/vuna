@@ -1284,3 +1284,639 @@ encFixityText sess f =
     _ = encStringText sess f.fixityOp
     _ = encIntText sess f.fixityLevel
   in encIntText sess f.fixityAssoc
+
+
+-- ---------------------------------------------------------------
+-- 会话 arena 直写编码：Expr / Pat / Decl / Macro（iface 与载荷热路径）
+-- ---------------------------------------------------------------
+encQtyText : {s : Region} -> Session.Session s -> Qty ->{st s} Unit
+encQtyText sess Q0 = encTagAtText sess qtyTags QtyTagZero
+encQtyText sess Q1 = encTagAtText sess qtyTags QtyTagOne
+encQtyText sess QAtMost1 = encTagAtText sess qtyTags QtyTagAtMost1
+
+encDataKindText : {s : Region} -> Session.Session s -> DataKind ->{st s} Unit
+encDataKindText sess DataPlain = encTagAtText sess dataKindTags DataKindTagPlain
+encDataKindText sess DataNewtype = encTagAtText sess dataKindTags DataKindTagNewtype
+
+encDataStyleText : {s : Region} -> Session.Session s -> DataStyle ->{st s} Unit
+encDataStyleText sess DataFull = encTagAtText sess dataStyleTags DataStyleTagFull
+encDataStyleText sess DataCompact = encTagAtText sess dataStyleTags DataStyleTagCompact
+
+encStrListGoText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStrListGoText sess [] = MkUnit
+encStrListGoText sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in encStrListGoText sess rest
+
+encStrListText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStrListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStrListGoText sess xs
+
+encMetricKindText : {s : Region} -> Session.Session s -> MetricKind ->{st s} Unit
+encMetricKindText sess kind =
+  case kind of
+    MetricStruct => encTagAtText sess metricKindTags MetricKindTagStruct
+    MetricField f =>
+      let
+        _ = encTagAtText sess metricKindTags MetricKindTagField
+      in encStringText sess f
+    MetricSum fs =>
+      let
+        _ = encTagAtText sess metricKindTags MetricKindTagSum
+      in encStrListText sess fs
+    MetricSize => encTagAtText sess metricKindTags MetricKindTagSize
+    MetricIndex => encTagAtText sess metricKindTags MetricKindTagIndex
+    MetricOpaque => encTagAtText sess metricKindTags MetricKindTagOpaque
+
+encMaybeQtyText : {s : Region} -> Session.Session s -> Maybe Qty ->{st s} Unit
+encMaybeQtyText sess Nothing = Session.appendArenaByte sess 48
+encMaybeQtyText sess (Just q) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encQtyText sess q
+
+encMaybeExprText : {s : Region} -> Session.Session s -> Maybe Expr ->{st s} Unit
+encMaybeExprText sess Nothing = Session.appendArenaByte sess 48
+encMaybeExprText sess (Just x) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encExprText sess x
+
+encMaybeMetricText : {s : Region} -> Session.Session s -> Maybe MetricKind ->{st s} Unit
+encMaybeMetricText sess Nothing = Session.appendArenaByte sess 48
+encMaybeMetricText sess (Just kind) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encMetricKindText sess kind
+
+encEntryExprListGoText : {s : Region} -> Session.Session s -> List (Expr, Expr) ->{st s} Unit
+encEntryExprListGoText sess [] = MkUnit
+encEntryExprListGoText sess (p :: rest) =
+  let
+    _ = encExprText sess (firstOf p)
+    _ = encExprText sess (secondOf p)
+  in encEntryExprListGoText sess rest
+
+encEntryExprListText : {s : Region} -> Session.Session s -> List (Expr, Expr) ->{st s} Unit
+encEntryExprListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encEntryExprListGoText sess xs
+
+encExprListGoText : {s : Region} -> Session.Session s -> List Expr ->{st s} Unit
+encExprListGoText sess [] = MkUnit
+encExprListGoText sess (x :: rest) =
+  let
+    _ = encExprText sess x
+  in encExprListGoText sess rest
+
+encExprListText : {s : Region} -> Session.Session s -> List Expr ->{st s} Unit
+encExprListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encExprListGoText sess xs
+
+encPatListGoText : {s : Region} -> Session.Session s -> List Pat ->{st s} Unit
+encPatListGoText sess [] = MkUnit
+encPatListGoText sess (x :: rest) =
+  let
+    _ = encPatText sess x
+  in encPatListGoText sess rest
+
+encPatListText : {s : Region} -> Session.Session s -> List Pat ->{st s} Unit
+encPatListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encPatListGoText sess xs
+
+encPatExprListGoText : {s : Region} -> Session.Session s -> List Binding ->{st s} Unit
+encPatExprListGoText sess [] = MkUnit
+encPatExprListGoText sess (b :: rest) =
+  let
+    _ = encPatText sess b.bindPat
+    _ = encBindingSigText sess b
+    _ = encBindingValueText sess b.bindValue
+  in encPatExprListGoText sess rest
+
+encPatExprListText : {s : Region} -> Session.Session s -> List Binding ->{st s} Unit
+encPatExprListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encPatExprListGoText sess xs
+
+encBindingSigText : {s : Region} -> Session.Session s -> Binding ->{st s} Unit
+encBindingSigText sess b =
+  case b.bindSig of
+    Nothing => encTagAtText sess bindSigTags BindSigTagNone
+    Just sig =>
+      let
+        _ = encTagAtText sess bindSigTags BindSigTagSome
+        _ = encExprListText sess sig.sigCtx
+      in encExprText sess sig.sigType
+
+encBindingValueText : {s : Region} -> Session.Session s -> BindingValue ->{st s} Unit
+encBindingValueText sess value =
+  case value of
+    BVal e =>
+      let
+        _ = encTagAtText sess bindingValueTags BindingValueTagVal
+      in encExprText sess e
+    BClauses clauses =>
+      let
+        _ = encTagAtText sess bindingValueTags BindingValueTagClauses
+      in encClausesText sess clauses
+
+encAltListGoText : {s : Region} -> Session.Session s -> List Alt ->{st s} Unit
+encAltListGoText sess [] = MkUnit
+encAltListGoText sess (a :: rest) =
+  let
+    _ = encPatText sess a.altPat
+    _ = encExprText sess a.altBody
+  in encAltListGoText sess rest
+
+encAltListText : {s : Region} -> Session.Session s -> List Alt ->{st s} Unit
+encAltListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encAltListGoText sess xs
+
+encClausesGoText : {s : Region} -> Session.Session s -> List LocalClause ->{st s} Unit
+encClausesGoText sess [] = MkUnit
+encClausesGoText sess (clause :: rest) =
+  let
+    _ = encPatListText sess clause.lcPats
+    _ = encExprText sess clause.lcBody
+  in encClausesGoText sess rest
+
+encClausesText : {s : Region} -> Session.Session s -> List LocalClause ->{st s} Unit
+encClausesText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encClausesGoText sess xs
+
+encStmtListGoText : {s : Region} -> Session.Session s -> List DoStmt ->{st s} Unit
+encStmtListGoText sess [] = MkUnit
+encStmtListGoText sess (x :: rest) =
+  let
+    _ = encDoStmtText sess x
+  in encStmtListGoText sess rest
+
+encStmtListText : {s : Region} -> Session.Session s -> List DoStmt ->{st s} Unit
+encStmtListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStmtListGoText sess xs
+
+encPartListGoText : {s : Region} -> Session.Session s -> List InterpPart ->{st s} Unit
+encPartListGoText sess [] = MkUnit
+encPartListGoText sess (x :: rest) =
+  let
+    _ = encInterpPartText sess x
+  in encPartListGoText sess rest
+
+encPartListText : {s : Region} -> Session.Session s -> List InterpPart ->{st s} Unit
+encPartListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encPartListGoText sess xs
+
+encStrExprListGoText : {s : Region} -> Session.Session s -> List (String, Expr) ->{st s} Unit
+encStrExprListGoText sess [] = MkUnit
+encStrExprListGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encExprText sess (secondOf p)
+  in encStrExprListGoText sess rest
+
+encStrExprListText : {s : Region} -> Session.Session s -> List (String, Expr) ->{st s} Unit
+encStrExprListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStrExprListGoText sess xs
+
+encStrPatListGoText : {s : Region} -> Session.Session s -> List (String, Pat) ->{st s} Unit
+encStrPatListGoText sess [] = MkUnit
+encStrPatListGoText sess (p :: rest) =
+  let
+    _ = encStringText sess (firstOf p)
+    _ = encPatText sess (secondOf p)
+  in encStrPatListGoText sess rest
+
+encStrPatListText : {s : Region} -> Session.Session s -> List (String, Pat) ->{st s} Unit
+encStrPatListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStrPatListGoText sess xs
+
+encCtorListGoText : {s : Region} -> Session.Session s -> List Ctor ->{st s} Unit
+encCtorListGoText sess [] = MkUnit
+encCtorListGoText sess (x :: rest) =
+  let
+    _ = encCtorText sess x
+  in encCtorListGoText sess rest
+
+encCtorListText : {s : Region} -> Session.Session s -> List Ctor ->{st s} Unit
+encCtorListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encCtorListGoText sess xs
+
+encEffOpText : {s : Region} -> Session.Session s -> EffOp ->{st s} Unit
+encEffOpText sess (EffOp kind name ty _) =
+  let
+    _ = encTagAtText sess effectOpKindTags (effOpKindTag kind)
+    _ = encStringText sess name
+  in encExprText sess ty
+
+encEffOpListGoText : {s : Region} -> Session.Session s -> List EffOp ->{st s} Unit
+encEffOpListGoText sess [] = MkUnit
+encEffOpListGoText sess (x :: rest) =
+  let
+    _ = encEffOpText sess x
+  in encEffOpListGoText sess rest
+
+encEffOpListText : {s : Region} -> Session.Session s -> List EffOp ->{st s} Unit
+encEffOpListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encEffOpListGoText sess xs
+
+encFieldText : {s : Region} -> Session.Session s -> FieldDecl ->{st s} Unit
+encFieldText sess (FieldDecl name ty _) =
+  let
+    _ = encTagText sess 0
+    _ = encStringText sess name
+  in encExprText sess ty
+
+encFieldListGoText : {s : Region} -> Session.Session s -> List FieldDecl ->{st s} Unit
+encFieldListGoText sess [] = MkUnit
+encFieldListGoText sess (x :: rest) =
+  let
+    _ = encFieldText sess x
+  in encFieldListGoText sess rest
+
+encFieldListText : {s : Region} -> Session.Session s -> List FieldDecl ->{st s} Unit
+encFieldListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encFieldListGoText sess xs
+
+encRecordParamText : {s : Region} -> Session.Session s -> RecordParam ->{st s} Unit
+encRecordParamText sess (RecordParam name ty) =
+  let
+    _ = encTagText sess 0
+    _ = encStringText sess name
+  in encMaybeExprText sess ty
+
+encRecordParamListGoText : {s : Region} -> Session.Session s -> List RecordParam ->{st s} Unit
+encRecordParamListGoText sess [] = MkUnit
+encRecordParamListGoText sess (x :: rest) =
+  let
+    _ = encRecordParamText sess x
+  in encRecordParamListGoText sess rest
+
+encRecordParamListText : {s : Region} -> Session.Session s -> List RecordParam ->{st s} Unit
+encRecordParamListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encRecordParamListGoText sess xs
+
+encClassParamText : {s : Region} -> Session.Session s -> ClassParam ->{st s} Unit
+encClassParamText sess (ClassParam name kind) =
+  let
+    _ = encTagText sess 0
+    _ = encStringText sess name
+  in encMaybeExprText sess kind
+
+encClassParamListGoText : {s : Region} -> Session.Session s -> List ClassParam ->{st s} Unit
+encClassParamListGoText sess [] = MkUnit
+encClassParamListGoText sess (x :: rest) =
+  let
+    _ = encClassParamText sess x
+  in encClassParamListGoText sess rest
+
+encClassParamListText : {s : Region} -> Session.Session s -> List ClassParam ->{st s} Unit
+encClassParamListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encClassParamListGoText sess xs
+
+encClassMethodText : {s : Region} -> Session.Session s -> ClassMethod ->{st s} Unit
+encClassMethodText sess (ClassMethod name ctx ty _) =
+  let
+    _ = encTagText sess 0
+    _ = encStringText sess name
+    _ = encExprListText sess ctx
+  in encExprText sess ty
+
+encClassMethodListGoText : {s : Region} -> Session.Session s -> List ClassMethod ->{st s} Unit
+encClassMethodListGoText sess [] = MkUnit
+encClassMethodListGoText sess (x :: rest) =
+  let
+    _ = encClassMethodText sess x
+  in encClassMethodListGoText sess rest
+
+encClassMethodListText : {s : Region} -> Session.Session s -> List ClassMethod ->{st s} Unit
+encClassMethodListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encClassMethodListGoText sess xs
+
+encDeclsGoText : {s : Region} -> Session.Session s -> List Decl ->{st s} Unit
+encDeclsGoText sess [] = MkUnit
+encDeclsGoText sess (x :: rest) =
+  let
+    _ = encDeclText sess x
+  in encDeclsGoText sess rest
+
+export encDeclsText : {s : Region} -> Session.Session s -> List Decl ->{st s} Unit
+encDeclsText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encDeclsGoText sess xs
+
+encInterpPartText : {s : Region} -> Session.Session s -> InterpPart ->{st s} Unit
+encInterpPartText sess part =
+  case part of
+    IPText s0 =>
+      let
+        _ = encTagAtText sess interpPartTags InterpPartTagText
+      in encStringText sess s0
+    IPHole expr =>
+      let
+        _ = encTagAtText sess interpPartTags InterpPartTagHole
+      in encExprText sess expr
+
+export encPatText : {s : Region} -> Session.Session s -> Pat ->{st s} Unit
+encPatText sess pat =
+  case pat of
+    PVar name _ =>
+      let
+        _ = encTagAtText sess patTags PatTagVar
+      in encStringText sess name
+    PAs name inner _ =>
+      let
+        _ = encTagAtText sess patTags PatTagAs
+        _ = encStringText sess name
+      in encPatText sess inner
+    PWild _ => encTagAtText sess patTags PatTagWild
+    PCon name pats _ =>
+      let
+        _ = encTagAtText sess patTags PatTagCon
+        _ = encStringText sess name
+      in encPatListText sess pats
+    PInt n _ =>
+      let
+        _ = encTagAtText sess patTags PatTagInt
+      in encIntText sess n
+    PStr s0 _ =>
+      let
+        _ = encTagAtText sess patTags PatTagStr
+      in encStringText sess s0
+    PRecord name fields _ =>
+      let
+        _ = encTagAtText sess patTags PatTagRecord
+        _ = encStringText sess name
+      in encStrPatListText sess fields
+    PCtorFields@{ name, fields, dots = rest, .. } =>
+      let
+        _ = encTagAtText sess patTags PatTagCtorFields
+        _ = encStringText sess name
+        _ = encStrPatListText sess fields
+      in encBoolText sess rest
+
+encDoStmtText : {s : Region} -> Session.Session s -> DoStmt ->{st s} Unit
+encDoStmtText sess stmt =
+  case stmt of
+    DBind pat expr _ =>
+      let
+        _ = encTagAtText sess doStmtTags DoStmtTagBind
+        _ = encPatText sess pat
+      in encExprText sess expr
+    DExpr expr _ =>
+      let
+        _ = encTagAtText sess doStmtTags DoStmtTagExpr
+      in encExprText sess expr
+    DLet binds _ =>
+      let
+        _ = encTagAtText sess doStmtTags DoStmtTagLet
+      in encPatExprListText sess binds
+
+encLamNamesGoText : {s : Region} -> Session.Session s -> List (String, a) ->{st s} Unit
+encLamNamesGoText sess [] = MkUnit
+encLamNamesGoText sess (x :: rest) =
+  let
+    _ = encStringText sess (firstOf x)
+  in encLamNamesGoText sess rest
+
+export encExprText : {s : Region} -> Session.Session s -> Expr ->{st s} Unit
+encExprText sess expr =
+  case expr of
+    EVar name _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagVar
+      in encStringText sess name
+    EInt n _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagInt
+      in encIntText sess n
+    EStr s0 _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagStr
+      in encStringText sess s0
+    ELam names body _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagLam
+        _ = encListHeadText sess (lenOf names)
+        _ = encLamNamesGoText sess names
+      in encExprText sess body
+    EApp fn args _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagApp
+        _ = encExprText sess fn
+      in encExprListText sess args
+    EArrow@{ name, implicit, qty, row, dom, cod, .. } =>
+      let
+        _ = encTagAtText sess exprTags ExprTagArrow
+        _ = encStringText sess name
+        _ = encBoolText sess implicit
+        _ = encMaybeQtyText sess qty
+        _ = encMaybeExprText sess row
+        _ = encExprText sess dom
+      in encExprText sess cod
+    ELet@{ binds, body, rec = recursive, .. } =>
+      let
+        _ = encTagAtText sess exprTags ExprTagLet
+        _ = encPatExprListText sess binds
+        _ = encExprText sess body
+      in encBoolText sess recursive
+    ECase scrut alts _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagCase
+        _ = encExprText sess scrut
+      in encAltListText sess alts
+    EIf@{ cond = c, thenBranch = t, elseBranch = e, .. } =>
+      let
+        _ = encTagAtText sess exprTags ExprTagIf
+        _ = encExprText sess c
+        _ = encExprText sess t
+      in encExprText sess e
+    EField base field _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagField
+        _ = encExprText sess base
+      in encStringText sess field
+    ERecord name fields _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagRecord
+        _ = encStringText sess name
+      in encStrExprListText sess fields
+    ERecUpdate base fields _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagRecUpdate
+        _ = encExprText sess base
+      in encStrExprListText sess fields
+    EDo stmts _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagDo
+      in encStmtListText sess stmts
+    EInterp parts _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagInterp
+      in encPartListText sess parts
+    EFloat raw _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagFloat
+      in encStringText sess raw
+    ECtorFieldGroup fields cod _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagCtorFieldGroup
+        _ = encStrExprListText sess fields
+      in encExprText sess cod
+    ECtorFields name fields _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagCtorFields
+        _ = encStringText sess name
+      in encStrExprListText sess fields
+    EListLit elems _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagListLit
+      in encExprListText sess elems
+    EEntryLit entries _ =>
+      let
+        _ = encTagAtText sess exprTags ExprTagEntryLit
+      in encEntryExprListText sess entries
+
+encCtorFieldLabelText : {s : Region} -> Session.Session s -> CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelText sess l =
+  let
+    _ = encStringText sess l.ctorFieldLabelName
+  in encIntText sess l.ctorFieldIndex
+
+encCtorFieldLabelListGoText : {s : Region} -> Session.Session s -> List CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelListGoText sess [] = MkUnit
+encCtorFieldLabelListGoText sess (l :: rest) =
+  let
+    _ = encCtorFieldLabelText sess l
+  in encCtorFieldLabelListGoText sess rest
+
+encCtorFieldLabelListText : {s : Region} -> Session.Session s -> List CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encCtorFieldLabelListGoText sess xs
+
+encMaybeCtorFieldLabelsAstText : {s : Region} -> Session.Session s -> Maybe (List CtorFieldLabel) ->{st s} Unit
+encMaybeCtorFieldLabelsAstText sess Nothing = encBoolText sess False
+encMaybeCtorFieldLabelsAstText sess (Just xs) =
+  let
+    _ = encBoolText sess True
+  in encCtorFieldLabelListText sess xs
+
+encCtorText : {s : Region} -> Session.Session s -> Ctor ->{st s} Unit
+encCtorText sess (Ctor name ty arity labels _) =
+  let
+    _ = encTagText sess 0
+    _ = encStringText sess name
+    _ = encExprText sess ty
+    _ = encIntText sess arity
+  in encMaybeCtorFieldLabelsAstText sess labels
+
+export encDeclText : {s : Region} -> Session.Session s -> Decl ->{st s} Unit
+encDeclText sess decl =
+  case decl of
+    DFamily@{ name, params, kind, form, derivings, viaField, lin, mkind, .. } =>
+      case form of
+        FamilyVariants dataKind ctors style =>
+          let
+            _ = encTagAtText sess declTags DeclTagData
+            _ = encStringText sess name
+            _ = encRecordParamListText sess params
+            _ = encExprText sess kind
+            _ = encCtorListText sess ctors
+            _ = encStrListText sess derivings
+            _ = encBoolText sess viaField
+            _ = encDataKindText sess dataKind
+            _ = encDataStyleText sess style
+            _ = encBoolText sess lin
+          in encMaybeMetricText sess mkind
+        FamilyRecord fields =>
+          let
+            _ = encTagAtText sess declTags DeclTagRecord
+            _ = encStringText sess name
+            _ = encRecordParamListText sess params
+            _ = encExprText sess kind
+            _ = encFieldListText sess fields
+            _ = encStrListText sess derivings
+            _ = encBoolText sess viaField
+            _ = encBoolText sess lin
+          in encMaybeMetricText sess mkind
+    DAxiom@{ name, ty, mkind, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagAxiom
+        _ = encStringText sess name
+        _ = encExprText sess ty
+      in encMaybeMetricText sess mkind
+    DSig@{ name, ctx, ty, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagSig
+        _ = encStringText sess name
+        _ = encExprListText sess ctx
+      in encExprText sess ty
+    DFun@{ name, pats, body, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagFun
+        _ = encStringText sess name
+        _ = encPatListText sess pats
+      in encExprText sess body
+    DClass@{ name, params, supers, methods, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagClass
+        _ = encStringText sess name
+        _ = encClassParamListText sess params
+        _ = encExprListText sess supers
+      in encClassMethodListText sess methods
+    DInstance@{ ctx = ctxE, head, methods, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagInstance
+        _ = encExprListText sess ctxE
+        _ = encExprText sess head
+      in encDeclsText sess methods
+    DEffect@{ name, params, cls, flow, ops, .. } =>
+      let
+        _ = encTagAtText sess declTags DeclTagEffect
+        _ = encStringText sess name
+        _ = encRecordParamListText sess params
+        _ = encEffectClassText sess cls
+        _ = encEffectFlowText sess flow
+      in encEffOpListText sess ops
+
+export encMacroDeclText : {s : Region} -> Session.Session s -> MacroDecl ->{st s} Unit
+encMacroDeclText sess m =
+  let
+    _ = encStringText sess m.macroName
+    _ = encStrListText sess m.macroParams
+  in encExprText sess m.macroBody
