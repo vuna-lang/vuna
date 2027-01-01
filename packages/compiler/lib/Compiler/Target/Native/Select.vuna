@@ -10,7 +10,9 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Common.Session as Session
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Builder as Builder
 import Compiler.Target.Native.Layout as NativeLayout
@@ -633,12 +635,15 @@ isScratchReg r = sameReg r R10 || sameReg r R11
 --   `rax` 是生成器的 scratch，常数除法的符号修正会 `add rax, s` 继续读它。
 export cleanup : List Instr -> List Instr
 cleanup instrs =
-  let
-    folded = cleanupFix 8 instrs
-    copied = copyProp folded
-    switched = switchCopy copied
-    tested = dropRedundantTests (jumpTargets switched) switched
-  in if hasJumpTable tested then tested else dropUnreachable tested
+  Session.withSession (\sess =>
+    let
+      folded = cleanupFix 8 instrs
+      copied = copyProp folded
+      switched = switchCopy copied
+      targets = jumpTargetsSess sess switched
+      tested = dropRedundantTestsGo (length switched + 1) sess targets switched
+    in if hasJumpTable tested then tested else dropUnreachableSess sess tested
+  )
 
 -- | 复制传播：`mov d, s` 后面紧跟的指令只读 `d`（不写 `d`、不写 `s`）、且 `d` 在那条
 --   指令之后不再被读时，把读点换成 `s` 并删掉搬运。槽提升会留下
@@ -772,24 +777,43 @@ substReadReg d s x = if sameReg d x then s else x
 --   * 标签是跳转目标：别的路径跳到这里时上一条指令没执行过，`test` 必须重建标志位；
 --   * `add`/`sub` 的 OF 与 `test`（恒 0）不同，读 OF 的 `jg`/`jge`/`jl`/`jle` 不折；
 --     逻辑运算同样把 OF 清 0，四类条件都可以折。
-dropRedundantTests : NameSet.NameSet -> List Instr -> List Instr
-dropRedundantTests targets [] = []
-dropRedundantTests targets (i :: rest) =
-  case rest of
-    ((IOp (ILabel l))) :: more =>
-      case more of
-        ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
-          if sameReg r1 r2 && not (NameSet.member (labelString l) targets) && flagReuseSafe cc i r1 then
-            i :: (IOp (ILabel l)) :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
-          else
-            i :: dropRedundantTests targets rest
-        _ => i :: dropRedundantTests targets rest
-    ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
-      if sameReg r1 r2 && flagReuseSafe cc i r1 then
-        i :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
-      else
-        i :: dropRedundantTests targets rest
-    _ => i :: dropRedundantTests targets rest
+dropRedundantTestsGo : {s : Region} -> Int -> Session.Session s -> NameSet.PNameSet s -> List Instr ->{st s} List Instr
+dropRedundantTestsGo fuel sess targets instrs =
+  if fuel <= 0 then
+    instrs
+  else
+    case instrs of
+      [] => []
+      i :: rest =>
+        case rest of
+          ((IOp (ILabel l))) :: more =>
+            case more of
+              ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
+                if sameReg r1 r2 && not (NameSet.pMember sess (labelString l) targets) && flagReuseSafe cc i r1 then
+                  let
+                    dropped = dropRedundantTestsGo (fuel - 1) sess targets tail
+                  in i :: (IOp (ILabel l)) :: (IOp (IJcc cc target)) :: dropped
+                else
+                  let
+                    dropped = dropRedundantTestsGo (fuel - 1) sess targets rest
+                  in i :: dropped
+              _ =>
+                let
+                  dropped = dropRedundantTestsGo (fuel - 1) sess targets rest
+                in i :: dropped
+          ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
+            if sameReg r1 r2 && flagReuseSafe cc i r1 then
+              let
+                dropped = dropRedundantTestsGo (fuel - 1) sess targets tail
+              in i :: (IOp (IJcc cc target)) :: dropped
+            else
+              let
+                dropped = dropRedundantTestsGo (fuel - 1) sess targets rest
+              in i :: dropped
+          _ =>
+            let
+              dropped = dropRedundantTestsGo (fuel - 1) sess targets rest
+            in i :: dropped
 
 -- | `test r, r` 之后的 jcc 能否直接复用上一条指令的标志位。
 flagReuseSafe : Cond -> Instr -> Reg -> Bool
@@ -975,45 +999,82 @@ switchIndexOk r = not (sameReg r R11) && not (sameReg r Rsp) && not (sameReg r R
 
 -- | 删掉 `jmp` / `ret` / `jmp reg` 之后、下一个被引用标签之前的指令。
 --   未被引用的标签本身也可以删；它们只可能是不可达尾部的 fallthrough。
-dropUnreachable : List Instr -> List Instr
-dropUnreachable instrs = dropUnreachableGo False (jumpTargets instrs) instrs
+dropUnreachableSess : {s : Region} -> Session.Session s -> List Instr ->{st s} List Instr
+dropUnreachableSess sess instrs =
+  let
+    targets = jumpTargetsSess sess instrs
+  in dropUnreachableGo (length instrs + 1) False sess targets instrs
 
-dropUnreachableGo : Bool -> NameSet.NameSet -> List Instr -> List Instr
-dropUnreachableGo _ _ [] = []
-dropUnreachableGo dead targets (i :: rest) =
-  case i of
-    (IOp (ILabel l)) =>
-      if dead && not (NameSet.member (labelString l) targets) then
-        dropUnreachableGo True targets rest
-      else
-        i :: dropUnreachableGo False targets rest
-    (IOp (IAlign _)) => i :: dropUnreachableGo dead targets rest
-    -- 不可达删除：`ILabel` / `IAlign` 之外的指令在不可达态下直接丢弃。
-    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-    _ =>
-      if dead then
-        dropUnreachableGo True targets rest
-      else
+dropUnreachableGo : {s : Region} -> Int -> Bool -> Session.Session s -> NameSet.PNameSet s -> List Instr ->{st s} List Instr
+dropUnreachableGo fuel dead sess targets instrs =
+  if fuel <= 0 then
+    instrs
+  else
+    case instrs of
+      [] => []
+      i :: rest =>
         case i of
-          (IOp (IJmp _)) => i :: dropUnreachableGo True targets rest
-          (IOp (IJmpFn _)) => i :: dropUnreachableGo True targets rest
-          (IOp (IJmpReg _)) => i :: dropUnreachableGo True targets rest
-          (IOp IRet) => i :: dropUnreachableGo True targets rest
-          -- 不可达删除内层：只有 `IJmp` / `IJmpReg` / `IRet` 是终止点，其余指令继续直线执行。
+          (IOp (ILabel l)) =>
+            if dead && not (NameSet.pMember sess (labelString l) targets) then
+              dropUnreachableGo (fuel - 1) True sess targets rest
+            else
+              let
+                dropped = dropUnreachableGo (fuel - 1) False sess targets rest
+              in i :: dropped
+          (IOp (IAlign _)) =>
+            let
+              dropped = dropUnreachableGo (fuel - 1) dead sess targets rest
+            in i :: dropped
+          -- 不可达删除：`ILabel` / `IAlign` 之外的指令在不可达态下直接丢弃。
           -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-          _ => i :: dropUnreachableGo False targets rest
+          _ =>
+            if dead then
+              dropUnreachableGo (fuel - 1) True sess targets rest
+            else
+              case i of
+                (IOp (IJmp _)) =>
+                  let
+                    dropped = dropUnreachableGo (fuel - 1) True sess targets rest
+                  in i :: dropped
+                (IOp (IJmpFn _)) =>
+                  let
+                    dropped = dropUnreachableGo (fuel - 1) True sess targets rest
+                  in i :: dropped
+                (IOp (IJmpReg _)) =>
+                  let
+                    dropped = dropUnreachableGo (fuel - 1) True sess targets rest
+                  in i :: dropped
+                (IOp IRet) =>
+                  let
+                    dropped = dropUnreachableGo (fuel - 1) True sess targets rest
+                  in i :: dropped
+                -- 不可达删除内层：只有 `IJmp` / `IJmpReg` / `IRet` 是终止点，其余指令继续直线执行。
+                -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+                _ =>
+                  let
+                    dropped = dropUnreachableGo (fuel - 1) False sess targets rest
+                  in i :: dropped
 
--- | 被引用的标签集合（`jmp` / `jcc` / `lea` / 跳转表项）。单趟左折建表：
+-- | 被引用的标签集合（`jmp` / `jcc` / `lea` / 跳转表项）。单趟建表：
 --   逐项「先算子结果、再判重、再取一次子结果」会把每层算两遍，标签一多就指数增长。
-jumpTargets : List Instr -> NameSet.NameSet
-jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) NameSet.empty instrs
+jumpTargetsSess : {s : Region} -> Session.Session s -> List Instr ->{st s} NameSet.PNameSet s
+jumpTargetsSess sess instrs = jumpTargetsGo (length instrs + 1) sess (NameSet.pEmpty ()) instrs
 
-addJumpTarget : Instr -> NameSet.NameSet -> NameSet.NameSet
-addJumpTarget ((IOp (IJmp l))) acc = NameSet.insert (labelString l) acc
-addJumpTarget ((IOp (IJcc _ l))) acc = NameSet.insert (labelString l) acc
-addJumpTarget ((IOp (ILeaLocal _ l))) acc = NameSet.insert (labelString l) acc
-addJumpTarget ((IOp (IQuadLabel l))) acc = NameSet.insert (labelString l) acc
-addJumpTarget _ acc = acc
+jumpTargetsGo : {s : Region} -> Int -> Session.Session s -> NameSet.PNameSet s -> List Instr ->{st s} NameSet.PNameSet s
+jumpTargetsGo fuel sess acc instrs =
+  if fuel <= 0 then
+    acc
+  else
+    case instrs of
+      [] => acc
+      i :: rest => jumpTargetsGo (fuel - 1) sess (addJumpTargetSess sess i acc) rest
+
+addJumpTargetSess : {s : Region} -> Session.Session s -> Instr -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+addJumpTargetSess sess ((IOp (IJmp l))) acc = NameSet.pInsert sess (labelString l) acc
+addJumpTargetSess sess ((IOp (IJcc _ l))) acc = NameSet.pInsert sess (labelString l) acc
+addJumpTargetSess sess ((IOp (ILeaLocal _ l))) acc = NameSet.pInsert sess (labelString l) acc
+addJumpTargetSess sess ((IOp (IQuadLabel l))) acc = NameSet.pInsert sess (labelString l) acc
+addJumpTargetSess sess _ acc = acc
 
 immFits32 : Int -> Bool
 immFits32 n = n >= 0 - 2147483648 && n <= 2147483647
