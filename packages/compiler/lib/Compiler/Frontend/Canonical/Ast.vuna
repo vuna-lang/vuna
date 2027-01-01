@@ -38,7 +38,9 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
 import Compiler.Common.Encoding
+import Compiler.Common.Session as Session
 import Compiler.Frontend.Ast
 import Compiler.Common.Loc
 
@@ -1245,3 +1247,40 @@ decMacroDecl fuel c =
   thenPair
     (decStr (fuel - 1) c)
     (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decExpr (fuel - 1) b2) (\body, b3 => Just (MacroDecl name params body noNodeRef, b3))))
+
+-- ---------------------------------------------------------------
+-- 会话 arena 直写编码（iface 哈希热段；与累积器编码字节一致）
+-- ---------------------------------------------------------------
+export encEffectClassText : {s : Region} -> Session.Session s -> EffectClass ->{st s} Unit
+encEffectClassText sess cls =
+  case cls of
+    EffectHandled => encTagAtText sess effectClassTags EffectClassTagHandled
+    EffectLabelOnly => encTagAtText sess effectClassTags EffectClassTagLabelOnly
+
+export encEffectFlowText : {s : Region} -> Session.Session s -> EffectFlow ->{st s} Unit
+encEffectFlowText sess flow =
+  case flow of
+    EffectUnrestricted => encTagAtText sess effectFlowTags EffectFlowTagUnrestricted
+    EffectLinear => encTagAtText sess effectFlowTags EffectFlowTagLinear
+
+export encEffectOpKindText : {s : Region} -> Session.Session s -> EffectOpKind ->{st s} Unit
+encEffectOpKindText sess kind = encTagAtText sess effectOpKindTags (effOpKindTag kind)
+
+export encImportText : {s : Region} -> Session.Session s -> Import ->{st s} Unit
+encImportText sess i =
+  let
+    _ = encStringText sess i.importName
+    _ = encBoolText sess i.importIsQualified
+  in case i.importAlias of
+       Nothing => Session.appendArenaByte sess 48
+       Just alias =>
+         let
+           _ = Session.appendArenaByte sess 49
+         in encStringText sess alias
+
+export encFixityText : {s : Region} -> Session.Session s -> FixityDecl ->{st s} Unit
+encFixityText sess f =
+  let
+    _ = encStringText sess f.fixityOp
+    _ = encIntText sess f.fixityLevel
+  in encIntText sess f.fixityAssoc

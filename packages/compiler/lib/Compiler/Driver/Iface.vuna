@@ -26,6 +26,7 @@
 -- （接口哈希、覆盖性检查、布局计算）保持纯函数。
 
 import Base
+import Base.Effect.St
 import Compiler.Frontend.Canonical.Ast
 import Compiler.Common.DepHash
 import Compiler.Common.Encoding
@@ -35,6 +36,7 @@ import Compiler.Elab.Meta
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Common.Hash
+import Compiler.Common.Session as Session
 import Compiler.Common.Store
 import qualified Compiler.Common.NameIndex as NameIndex
 import qualified Compiler.Common.NameSet as NameSet
@@ -431,9 +433,6 @@ sortByText key xs = map secondOf $ sortTextPairs $ map (\x => (key x, x)) xs
 -- ---------------------------------------------------------------
 -- 段输入先规范化顺序（`sortByText`），再由 `Canonical.*` 编码：span / 路径不参与，
 -- 读方消费的字段全部覆盖（含 `ExportEntry.parent`、fixity 别名目标、record 字段类型）。
-encDefView : (String, Term, Maybe Term) -> List String -> List String
-encDefView (name, ty, body) acc = encStr name $ encTerm ty $ encMaybe encTerm body acc
-
 hashDefView : NameSet.NameSet -> DtDef -> (String, Term, Maybe Term)
 hashDefView names d =
   let
@@ -441,44 +440,203 @@ hashDefView names d =
     body = if NameSet.member name names then Nothing else dtDefBody d
   in (name, dtDefType d, body)
 
+encMaybeTermHashText : {s : Region} -> Session.Session s -> Maybe Term ->{st s} Unit
+encMaybeTermHashText sess Nothing = Session.appendArenaByte sess 48
+encMaybeTermHashText sess (Just t) =
+  let
+    _ = Session.appendArenaByte sess 49
+  in encTermText sess t
+
+encDefViewText : {s : Region} -> Session.Session s -> (String, Term, Maybe Term) ->{st s} Unit
+encDefViewText sess (name, ty, body) =
+  let
+    _ = encStringText sess name
+    _ = encTermText sess ty
+  in encMaybeTermHashText sess body
+
+encDefViewsGo : {s : Region} -> Session.Session s -> List (String, Term, Maybe Term) ->{st s} Unit
+encDefViewsGo sess [] = MkUnit
+encDefViewsGo sess (x :: rest) =
+  let
+    _ = encDefViewText sess x
+  in encDefViewsGo sess rest
+
 export hashDefs : NameSet.NameSet -> List DtDef -> String
 hashDefs names ds =
-  payloadDigest $ encTop (encList encDefView) $ sortByText defViewName $ map (hashDefView names) ds
+  Session.withSession (\sess =>
+    let
+      rows = sortByText defViewName (map (hashDefView names) ds)
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDefViewsGo sess rows
+      payload = encFinish sess start
+    in Session.textToString sess (Compiler.Common.Hash.contentAddressText sess payload)
+  )
+
+encOpaqueGo : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encOpaqueGo sess [] = MkUnit
+encOpaqueGo sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in encOpaqueGo sess rest
 
 hashOpaque : List String -> String
-hashOpaque names = payloadDigest $ encTop (encList encStr) $ sortByText (\n => n) names
+hashOpaque names =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText (\n => n) names
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encOpaqueGo sess rows
+      payload = encFinish sess start
+    in Session.textToString sess (Compiler.Common.Hash.contentAddressText sess payload)
+  )
+
+-- 会话编码收束：当前 arena 区间作为 payload 取内容地址，仅在返回边界转 String。
+finishHashPayload : {s : Region} -> Session.Session s -> Int ->{st s} String
+finishHashPayload sess start =
+  let
+    payload = encFinish sess start
+  in Session.textToString sess (Compiler.Common.Hash.contentAddressText sess payload)
+
+encDtDataListGoText : {s : Region} -> Session.Session s -> List DtData ->{st s} Unit
+encDtDataListGoText sess [] = MkUnit
+encDtDataListGoText sess (d :: rest) =
+  let
+    _ = encDtDataText sess d
+  in encDtDataListGoText sess rest
 
 -- 数据族 + 构造子 / effect 元数据 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
 export hashDatas : List DtData -> String
-hashDatas ds = payloadDigest $ encTop (encList encDtData) $ sortByText (\d => dtDataName d) ds
+hashDatas ds =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText (\d => dtDataName d) ds
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDtDataListGoText sess rows
+    in finishHashPayload sess start
+  )
+
+encDtEffectListGoText : {s : Region} -> Session.Session s -> List DtEffect ->{st s} Unit
+encDtEffectListGoText sess [] = MkUnit
+encDtEffectListGoText sess (e :: rest) =
+  let
+    _ = encDtEffectText sess e
+  in encDtEffectListGoText sess rest
 
 export hashEffects : List DtEffect -> String
-hashEffects es = payloadDigest $ encTop (encList encDtEffect) $ sortByText (\e => dtEffectName e) es
+hashEffects es =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText (\e => dtEffectName e) es
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDtEffectListGoText sess rows
+    in finishHashPayload sess start
+  )
+
+encDtInstSemListGoText : {s : Region} -> Session.Session s -> List DtInst ->{st s} Unit
+encDtInstSemListGoText sess [] = MkUnit
+encDtInstSemListGoText sess (i :: rest) =
+  let
+    _ = encDtInstSemText sess i
+  in encDtInstSemListGoText sess rest
 
 hashInsts : List DtInst -> String
-hashInsts is = payloadDigest $ encTop (encList encDtInstSem) $ sortByText dtInstKey is
+hashInsts is =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText dtInstKey is
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDtInstSemListGoText sess rows
+    in finishHashPayload sess start
+  )
+
+encDtClassSemListGoText : {s : Region} -> Session.Session s -> List DtClass ->{st s} Unit
+encDtClassSemListGoText sess [] = MkUnit
+encDtClassSemListGoText sess (c :: rest) =
+  let
+    _ = encDtClassSemText sess c
+  in encDtClassSemListGoText sess rest
 
 hashClasses : List DtClass -> String
 hashClasses cs =
-  payloadDigest $ encTop (encList encDtClassSem) $ sortByText (\c => dtClassName c) cs
+  Session.withSession (\sess =>
+    let
+      rows = sortByText (\c => dtClassName c) cs
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encDtClassSemListGoText sess rows
+    in finishHashPayload sess start
+  )
 
 -- | globals 的（名字, 项）对。
-encGlobal : (String, Term) -> List String -> List String
-encGlobal (n, t) acc = encStr n (encTerm t acc)
+encGlobalText : {s : Region} -> Session.Session s -> (String, Term) ->{st s} Unit
+encGlobalText sess (n, t) =
+  let
+    _ = encStringText sess n
+  in encTermText sess t
+
+encGlobalsGo : {s : Region} -> Session.Session s -> List (String, Term) ->{st s} Unit
+encGlobalsGo sess [] = MkUnit
+encGlobalsGo sess (g :: rest) =
+  let
+    _ = encGlobalText sess g
+  in encGlobalsGo sess rest
 
 export hashGlobals : List (String, Term) -> String
-hashGlobals gs = payloadDigest $ encTop (encList encGlobal) $ sortByText (\p => firstOf p) gs
+hashGlobals gs =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText (\p => firstOf p) gs
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encGlobalsGo sess rows
+      payload = encFinish sess start
+    in Session.textToString sess (Compiler.Common.Hash.contentAddressText sess payload)
+  )
 
 -- 导出条目：ctor 条目的 `parent`（所属类型）也参与键与编码。
 exportKeyOf : ExportEntry -> String
 exportKeyOf e = "${e.public}|${e.kind}|${e.target}|${e.parent}"
 
+encExportEntryListGoText : {s : Region} -> Session.Session s -> List ExportEntry ->{st s} Unit
+encExportEntryListGoText sess [] = MkUnit
+encExportEntryListGoText sess (e :: rest) =
+  let
+    _ = encExportEntryText sess e
+  in encExportEntryListGoText sess rest
+
 hashExports : List ExportEntry -> String
-hashExports es = payloadDigest $ encTop (encList encExportEntry) $ sortByText exportKeyOf es
+hashExports es =
+  Session.withSession (\sess =>
+    let
+      rows = sortByText exportKeyOf es
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf rows)
+      _ = encExportEntryListGoText sess rows
+    in finishHashPayload sess start
+  )
+
+encFixityListGoText : {s : Region} -> Session.Session s -> List FixityDecl ->{st s} Unit
+encFixityListGoText sess [] = MkUnit
+encFixityListGoText sess (f :: rest) =
+  let
+    _ = encFixityText sess f
+  in encFixityListGoText sess rest
 
 -- fixity 带 span：编码器丢弃 span，只写操作符 / 级别 / 结合性 / 别名目标。
 hashFixities : List FixityDecl -> String
-hashFixities fs = payloadDigest (encTop (encList encFixity) fs)
+hashFixities fs =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf fs)
+      _ = encFixityListGoText sess fs
+    in finishHashPayload sess start
+  )
 
 -- 宏模板进下游可见语义面：定义变了，下游展开结果就变，缓存必须失效。
 hashMacros : List MacroDecl -> String
@@ -501,9 +659,23 @@ familyNameOf _ = ""
 hashFamilies : List Decl -> String
 hashFamilies ds = payloadDigest (encTop (encList encDecl) (sortByText familyNameOf (filter isFamilyDecl ds)))
 
+encImportListGoText : {s : Region} -> Session.Session s -> List Import ->{st s} Unit
+encImportListGoText sess [] = MkUnit
+encImportListGoText sess (i :: rest) =
+  let
+    _ = encImportText sess i
+  in encImportListGoText sess rest
+
 -- 模块图数据（import 名 / alias / 限定标志；span 不参与）。
 hashImports : List Import -> String
-hashImports is = payloadDigest (encTop (encList encImport) is)
+hashImports is =
+  Session.withSession (\sess =>
+    let
+      start = encBegin sess
+      _ = encListHeadText sess (lenOf is)
+      _ = encImportListGoText sess is
+    in finishHashPayload sess start
+  )
 
 -- 模块接口摘要：`defs` 是最贵的一项。`opaque` 体在摘要里不可见，签名参与。
 moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List MacroDecl -> List Decl -> List ExportEntry -> CachedProgram -> IrAllocModuleSummary -> String

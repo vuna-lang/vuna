@@ -1,0 +1,95 @@
+import Base
+import Base.Data.List
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Compiler.Common.Encoding
+import Compiler.Common.Loc
+import qualified Compiler.Common.NameSet as NameSet
+import Compiler.Core.Canonical as Canonical
+import Compiler.Core.Term
+import Compiler.Driver.Iface as Iface
+import Compiler.Elab.Types
+import Compiler.Elab.Canonical
+import Compiler.Frontend.Ast
+
+checkCase : String -> Bool -> String ->{TEnv.testenv} Unit
+checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
+
+sortByText : (a -> String) -> List a -> List a
+sortByText key xs = map secondOf $ sortBy (\a, b => firstOf a <= firstOf b) $ map (\x => (key x, x)) xs
+
+rowKey : (String, Term, Maybe Term) -> String
+rowKey (n, _, _) = n
+
+oldDefView : (String, Term, Maybe Term) -> List String -> List String
+oldDefView (name, ty, body) acc = encStr name $ Canonical.encTerm ty $ encMaybe Canonical.encTerm body acc
+
+oldHashDefs : NameSet.NameSet -> List DtDef -> String
+oldHashDefs names ds =
+  let
+    rows = sortByText rowKey (map (\d => (dtDefName d, dtDefType d, if NameSet.member (dtDefName d) names then Nothing else dtDefBody d)) ds)
+  in Iface.payloadDigest $ encTop (encList oldDefView) rows
+
+oldGlobal : (String, Term) -> List String -> List String
+oldGlobal (n, t) acc = encStr n (Canonical.encTerm t acc)
+
+oldHashGlobals : List (String, Term) -> String
+oldHashGlobals gs =
+  Iface.payloadDigest $ encTop (encList oldGlobal) (sortByText (\p => firstOf p) gs)
+
+defA : DtDef
+defA = DtDef@{ name = "f", ty = TPi@{ name = "x", implicit = False, rig = Rig1, row = TType levelZero, dom = TInt 0, cod = TInt 1 }, body = TInt 2, span = Nothing }
+
+defB : DtDef
+defB = DtAxiom "g" (TStr "abc") Nothing
+
+defC : DtDef
+defC = DtDef@{ name = "h", ty = TGlobal "Ty", body = TInt 9, span = Nothing }
+
+termA : Term
+termA = TApp@{ fn = TGlobal "f", arg = TInt 3, rig = Rig1, span = spanEmpty }
+
+opaqueSet : NameSet.NameSet
+opaqueSet = NameSet.insert "h" NameSet.empty
+
+ctorA : DtCtor
+ctorA = DtCtor "C" "T" [("a", Rig1)] (TInt 1) (Just [CtorFieldLabel "f" 0]) Nothing
+
+dataA : DtData
+dataA = DtData "T" [("a", Rig0)] (DtDataVariants [ctorA]) (TType levelZero) (["Show"] : List String) False
+
+dataB : DtData
+dataB = DtData "R" [] (DtDataRecord [DtFieldMeta "f" 0 (TInt 1)] ctorA) (TType levelZero) [] True
+
+opA : DtEffOp
+opA = DtEffOp "ask" EffOpFun 0 "Op0" ([TInt 1] : List Term) (TInt 2)
+
+effectA : DtEffect
+effectA = DtEffect "e" EffectHandled EffectLinear [("a", TType levelZero)] (TType levelZero) [opA]
+
+oldHashDatas : List DtData -> String
+oldHashDatas ds =
+  Iface.payloadDigest $ encTop (encList encDtData) (sortByText (\d => dtDataName d) ds)
+
+oldHashEffects : List DtEffect -> String
+oldHashEffects es =
+  Iface.payloadDigest $ encTop (encList encDtEffect) (sortByText (\e => dtEffectName e) es)
+
+ifaceHashSmoke : () -> Bool
+ifaceHashSmoke () =
+  let
+    defs = ([defC, defA, defB] : List DtDef)
+    globals = ([("z", TInt 1), ("a", termA)] : List (String, Term))
+    sameDefs = Iface.hashDefs NameSet.empty defs == oldHashDefs NameSet.empty defs
+    sameOpaque = Iface.hashDefs (opaqueSet) defs == oldHashDefs (opaqueSet) defs
+    sameGlobals = Iface.hashGlobals globals == oldHashGlobals globals
+    datas = ([dataB, dataA] : List DtData)
+    effects = ([effectA] : List DtEffect)
+    sameDatas = Iface.hashDatas datas == oldHashDatas datas
+    sameEffects = Iface.hashEffects effects == oldHashEffects effects
+  in sameDefs && sameOpaque && sameGlobals && sameDatas && sameEffects
+
+-- | @name iface-hash-text-encoding
+export case_iface_hash_text_encoding : () ->{TEnv.testenv} Unit
+case_iface_hash_text_encoding () =
+  checkCase "iface-hash-text" (ifaceHashSmoke ()) "arena iface hash segments match legacy encoding bytes"

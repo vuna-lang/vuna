@@ -16,6 +16,8 @@
 
 import Base
 import Base.Data.List as List
+import Base.Effect.St
+import Compiler.Common.Session as Session
 import Compiler.Frontend.Canonical.Ast
 import Compiler.Common.Encoding
 import Compiler.Core.Canonical
@@ -277,3 +279,206 @@ decExportEntry fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
     (\kind, b1 => thenPair (decStr (fuel - 1) b1) (\public, b2 => thenPair (decStr (fuel - 1) b2) (\target, b3 => thenPair (decStr (fuel - 1) b3) (\parent, b4 => Just (ExportEntry kind public target parent, b4)))))
+
+-- ---------------------------------------------------------------
+-- 会话 arena 直写编码（iface 哈希热段；与累积器编码字节一致）
+-- ---------------------------------------------------------------
+encStringListGoText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStringListGoText sess [] = MkUnit
+encStringListGoText sess (x :: rest) =
+  let
+    _ = encStringText sess x
+  in encStringListGoText sess rest
+
+encStringListText : {s : Region} -> Session.Session s -> List String ->{st s} Unit
+encStringListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encStringListGoText sess xs
+
+encTermListGoText : {s : Region} -> Session.Session s -> List Term ->{st s} Unit
+encTermListGoText sess [] = MkUnit
+encTermListGoText sess (t :: rest) =
+  let
+    _ = encTermText sess t
+  in encTermListGoText sess rest
+
+encTermListText : {s : Region} -> Session.Session s -> List Term ->{st s} Unit
+encTermListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encTermListGoText sess xs
+
+encTelePairText : {s : Region} -> Session.Session s -> (String, Term) ->{st s} Unit
+encTelePairText sess (n, t) =
+  let
+    _ = encStringText sess n
+  in encTermText sess t
+
+encTelePairListGoText : {s : Region} -> Session.Session s -> List (String, Term) ->{st s} Unit
+encTelePairListGoText sess [] = MkUnit
+encTelePairListGoText sess (p :: rest) =
+  let
+    _ = encTelePairText sess p
+  in encTelePairListGoText sess rest
+
+encTelePairListText : {s : Region} -> Session.Session s -> List (String, Term) ->{st s} Unit
+encTelePairListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encTelePairListGoText sess xs
+
+encCtorFieldLabelText : {s : Region} -> Session.Session s -> CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelText sess l =
+  let
+    _ = encStringText sess l.ctorFieldLabelName
+  in encIntText sess l.ctorFieldIndex
+
+encCtorFieldLabelListGoText : {s : Region} -> Session.Session s -> List CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelListGoText sess [] = MkUnit
+encCtorFieldLabelListGoText sess (l :: rest) =
+  let
+    _ = encCtorFieldLabelText sess l
+  in encCtorFieldLabelListGoText sess rest
+
+encCtorFieldLabelListText : {s : Region} -> Session.Session s -> List CtorFieldLabel ->{st s} Unit
+encCtorFieldLabelListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encCtorFieldLabelListGoText sess xs
+
+encMaybeCtorFieldLabelsText : {s : Region} -> Session.Session s -> Maybe (List CtorFieldLabel) ->{st s} Unit
+encMaybeCtorFieldLabelsText sess Nothing = encBoolText sess False
+encMaybeCtorFieldLabelsText sess (Just labels) =
+  let
+    _ = encBoolText sess True
+  in encCtorFieldLabelListText sess labels
+
+encDtCtorText : {s : Region} -> Session.Session s -> DtCtor ->{st s} Unit
+encDtCtorText sess (DtCtor name family tele ty labels _) =
+  let
+    _ = encStringText sess name
+    _ = encStringText sess family
+    _ = encBindersText sess tele
+    _ = encTermText sess ty
+  in encMaybeCtorFieldLabelsText sess labels
+
+encDtCtorListGoText : {s : Region} -> Session.Session s -> List DtCtor ->{st s} Unit
+encDtCtorListGoText sess [] = MkUnit
+encDtCtorListGoText sess (c :: rest) =
+  let
+    _ = encDtCtorText sess c
+  in encDtCtorListGoText sess rest
+
+encDtCtorListText : {s : Region} -> Session.Session s -> List DtCtor ->{st s} Unit
+encDtCtorListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encDtCtorListGoText sess xs
+
+encDtFieldMetaText : {s : Region} -> Session.Session s -> DtFieldMeta ->{st s} Unit
+encDtFieldMetaText sess (DtFieldMeta name idx ty) =
+  let
+    _ = encStringText sess name
+    _ = encIntText sess idx
+  in encTermText sess ty
+
+encDtFieldMetaListGoText : {s : Region} -> Session.Session s -> List DtFieldMeta ->{st s} Unit
+encDtFieldMetaListGoText sess [] = MkUnit
+encDtFieldMetaListGoText sess (f :: rest) =
+  let
+    _ = encDtFieldMetaText sess f
+  in encDtFieldMetaListGoText sess rest
+
+encDtFieldMetaListText : {s : Region} -> Session.Session s -> List DtFieldMeta ->{st s} Unit
+encDtFieldMetaListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encDtFieldMetaListGoText sess xs
+
+encDtDataShapeText : {s : Region} -> Session.Session s -> DtDataShape ->{st s} Unit
+encDtDataShapeText sess shape =
+  case shape of
+    DtDataVariants cs =>
+      let
+        _ = encTagAtText sess dtDataShapeTags DtDataShapeTagVariants
+      in encDtCtorListText sess cs
+    DtDataNewtype cs =>
+      let
+        _ = encTagAtText sess dtDataShapeTags DtDataShapeTagNewtype
+      in encDtCtorListText sess cs
+    DtDataRecord fields c =>
+      let
+        _ = encTagAtText sess dtDataShapeTags DtDataShapeTagRecord
+        _ = encDtFieldMetaListText sess fields
+      in encDtCtorText sess c
+
+export encDtDataText : {s : Region} -> Session.Session s -> DtData ->{st s} Unit
+encDtDataText sess d =
+  let
+    _ = encStringText sess d.dtDataName
+    _ = encBindersText sess d.dtDataParams
+    _ = encDtDataShapeText sess d.dtDataShape
+    _ = encTermText sess d.dtDataKind
+    _ = encStringListText sess d.dtDataViaClasses
+  in encBoolText sess d.dtDataLinear
+
+export encDtEffectOpText : {s : Region} -> Session.Session s -> DtEffOp ->{st s} Unit
+encDtEffectOpText sess op =
+  let
+    _ = encStringText sess op.dtEffOpName
+    _ = encEffectOpKindText sess op.dtEffOpKind
+    _ = encIntText sess op.dtEffOpIndex
+    _ = encStringText sess op.dtEffOpCtor
+    _ = encTermListText sess op.dtEffOpArgs
+  in encTermText sess op.dtEffOpResult
+
+encDtEffectOpListGoText : {s : Region} -> Session.Session s -> List DtEffOp ->{st s} Unit
+encDtEffectOpListGoText sess [] = MkUnit
+encDtEffectOpListGoText sess (op :: rest) =
+  let
+    _ = encDtEffectOpText sess op
+  in encDtEffectOpListGoText sess rest
+
+encDtEffectOpListText : {s : Region} -> Session.Session s -> List DtEffOp ->{st s} Unit
+encDtEffectOpListText sess xs =
+  let
+    _ = encListHeadText sess (lenOf xs)
+  in encDtEffectOpListGoText sess xs
+
+export encDtEffectText : {s : Region} -> Session.Session s -> DtEffect ->{st s} Unit
+encDtEffectText sess eff =
+  let
+    _ = encStringText sess eff.dtEffectName
+    _ = encTelePairListText sess eff.dtEffectParams
+    _ = encEffectClassText sess eff.dtEffectClass
+    _ = encEffectFlowText sess eff.dtEffectFlow
+    _ = encTermText sess eff.dtEffectKind
+  in encDtEffectOpListText sess eff.dtEffectOps
+
+export encDtInstSemText : {s : Region} -> Session.Session s -> DtInst ->{st s} Unit
+encDtInstSemText sess (DtInst name sym key tele ctxE head _) =
+  let
+    _ = encStringText sess name
+    _ = encStringText sess sym
+    _ = encStringText sess key
+    _ = encTelePairListText sess tele
+    _ = encTermListText sess ctxE
+  in encTermText sess head
+
+export encDtClassSemText : {s : Region} -> Session.Session s -> DtClass ->{st s} Unit
+encDtClassSemText sess (DtClass name params supers projs fieldTys _) =
+  let
+    _ = encStringText sess name
+    _ = encStringListText sess params
+    _ = encTermListText sess supers
+    _ = encTelePairListText sess projs
+  in encTermListText sess fieldTys
+
+export encExportEntryText : {s : Region} -> Session.Session s -> ExportEntry ->{st s} Unit
+encExportEntryText sess e =
+  let
+    _ = encStringText sess e.kind
+    _ = encStringText sess e.public
+    _ = encStringText sess e.target
+  in encStringText sess e.parent
