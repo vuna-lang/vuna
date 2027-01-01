@@ -3,8 +3,10 @@
 -- 目标中立；native 与共享分配规划共用这一份展开逻辑。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameIndex as NameIndex
+import qualified Compiler.Common.Session as Session
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 
@@ -47,8 +49,13 @@ wrapperDefOf d =
         _ => Nothing
     _ => Nothing
 
-wrapperTblOf : List IrDef -> NameIndex.NameIndex ScopeWrapper
-wrapperTblOf defs = NameIndex.fromFoldable (mapSomeDef defs)
+wrapperTblOf : {s : Region} -> Session.Session s -> List IrDef ->{st s} NameIndex.PNameIndex s ScopeWrapper
+wrapperTblOf sess defs = pNameIndexFromListIfAbsent sess (mapSomeDef defs) (NameIndex.pEmpty ())
+
+pNameIndexFromListIfAbsent : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) -> NameIndex.PNameIndex s a ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromListIfAbsent sess [] acc = acc
+pNameIndexFromListIfAbsent sess (entry :: rest) acc =
+  pNameIndexFromListIfAbsent sess rest (NameIndex.pInsertIfAbsent sess (firstOf entry) (secondOf entry) acc)
 
 mapSomeDef : List IrDef -> List (String, ScopeWrapper)
 mapSomeDef [] = []
@@ -57,34 +64,36 @@ mapSomeDef (d :: rest) =
     Nothing => mapSomeDef rest
     Just w => (irDefName d, w) :: mapSomeDef rest
 
-lookupWrapper : String -> NameIndex.NameIndex ScopeWrapper -> Maybe ScopeWrapper
-lookupWrapper = NameIndex.lookup
+lookupWrapper : {s : Region} -> Session.Session s -> String -> NameIndex.PNameIndex s ScopeWrapper ->{st s} Maybe ScopeWrapper
+lookupWrapper sess name tbl = NameIndex.pLookup sess name tbl
 
 -- | 调用点展开 `st` 作用域包装，并为每个调用点分配新鲜作用域标记 id。
 export expandScopeWrappers : List IrDef -> List IrDef
 expandScopeWrappers defs =
-  let
-    wrappers = wrapperTblOf defs
-    p = expandDefs wrappers 0 defs
-  in firstOf p
+  Session.withSession (\sess =>
+    let
+      wrappers = wrapperTblOf sess defs
+      p = expandDefs sess wrappers 0 defs
+    in firstOf p
+  )
 
-expandDefs : NameIndex.NameIndex ScopeWrapper -> Int -> List IrDef -> (List IrDef, Int)
-expandDefs _ next [] = ([], next)
-expandDefs wrappers next (d :: rest) =
+expandDefs : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s ScopeWrapper -> Int -> List IrDef ->{st s} (List IrDef, Int)
+expandDefs sess _ next [] = ([], next)
+expandDefs sess wrappers next (d :: rest) =
   let
-    pd = expandDef wrappers next d
-    pr = expandDefs wrappers (secondOf pd) rest
+    pd = expandDef sess wrappers next d
+    pr = expandDefs sess wrappers (secondOf pd) rest
   in (firstOf pd :: firstOf pr, secondOf pr)
 
-expandDef : NameIndex.NameIndex ScopeWrapper -> Int -> IrDef -> (IrDef, Int)
-expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+expandDef : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s ScopeWrapper -> Int -> IrDef ->{st s} (IrDef, Int)
+expandDef sess wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
-    p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
+    p = expandIr sess (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
     d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p) body.defUnit body.defRegionSig, recOk = recOk, initGuard = initGuard, span = span }
   in (d, secondOf p)
 
-expandIr : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> Ir -> (Ir, Int)
-expandIr fuel wrappers next ir =
+expandIr : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> Ir ->{st s} (Ir, Int)
+expandIr sess fuel wrappers next ir =
   if fuel <= 0 then
     (ir, next)
   else
@@ -97,103 +106,102 @@ expandIr fuel wrappers next ir =
       IrBool _ => (ir, next)
       IrFloatLit _ => (ir, next)
       IrCtor@{ family, ctor, tys, args } =>
-        let p = expandList fuel wrappers next args in (IrCtor@{ family = family, ctor = ctor, tys = tys, args = firstOf p }, secondOf p)
+        let p = expandList sess fuel wrappers next args in (IrCtor@{ family = family, ctor = ctor, tys = tys, args = firstOf p }, secondOf p)
       IrAllocPlaced place inner =>
-        let p = expandIr (fuel - 1) wrappers next inner in (IrAllocPlaced place (firstOf p), secondOf p)
+        let p = expandIr sess (fuel - 1) wrappers next inner in (IrAllocPlaced place (firstOf p), secondOf p)
       IrProj@{ base, family, field, resTy } =>
-        let p = expandIr (fuel - 1) wrappers next base in (IrProj@{ base = firstOf p, family = family, field = field, resTy = resTy }, secondOf p)
+        let p = expandIr sess (fuel - 1) wrappers next base in (IrProj@{ base = firstOf p, family = family, field = field, resTy = resTy }, secondOf p)
       IrRecUpd@{ base, family, fields, resTy } =>
         let
-          pb = expandIr (fuel - 1) wrappers next base
-          pf = expandFields (fuel - 1) wrappers (secondOf pb) fields
+          pb = expandIr sess (fuel - 1) wrappers next base
+          pf = expandFields sess (fuel - 1) wrappers (secondOf pb) fields
         in (IrRecUpd@{ base = firstOf pb, family = family, fields = firstOf pf, resTy = resTy }, secondOf pf)
       IrRtApp (RtM RtIrStScope) [_oldSid, body] =>
         let
-          pb = expandIr (fuel - 1) wrappers next body
+          pb = expandIr sess (fuel - 1) wrappers next body
           sid = secondOf pb
         in (IrRtApp (RtM RtIrStScope) [IrInt sid, firstOf pb], sid + 1)
       IrRtApp sym args =>
-        let p = expandList (fuel - 1) wrappers next args in (IrRtApp sym (firstOf p), secondOf p)
+        let p = expandList sess (fuel - 1) wrappers next args in (IrRtApp sym (firstOf p), secondOf p)
       IrCast from to inner =>
-        let p = expandIr (fuel - 1) wrappers next inner in (IrCast from to (firstOf p), secondOf p)
+        let p = expandIr sess (fuel - 1) wrappers next inner in (IrCast from to (firstOf p), secondOf p)
       IrLet bs scrut body =>
         let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pb = expandIr (fuel - 1) wrappers (secondOf ps) body
+          ps = expandIr sess (fuel - 1) wrappers next scrut
+          pb = expandIr sess (fuel - 1) wrappers (secondOf ps) body
         in (IrLet bs (firstOf ps) (firstOf pb), secondOf pb)
       IrLam bs spec body =>
-        let p = expandIr (fuel - 1) wrappers next body in (IrLam bs spec (firstOf p), secondOf p)
+        let p = expandIr sess (fuel - 1) wrappers next body in (IrLam bs spec (firstOf p), secondOf p)
       IrApp ty f a =>
         case stripScopeCast f of
           IrGlobal name =>
-            case lookupWrapper name wrappers of
+            case lookupWrapper sess name wrappers of
               Just w =>
                 let
-                  pa = expandIr (fuel - 1) wrappers next a
+                  pa = expandIr sess (fuel - 1) wrappers next a
                   sid = secondOf pa
                 in (IrRtApp (RtM RtIrStScope) [IrInt sid, IrApp w.swAppTy (firstOf pa) w.swArg], sid + 1)
               Nothing =>
                 let
-                  pf = expandIr (fuel - 1) wrappers next f
-                  pa = expandIr (fuel - 1) wrappers (secondOf pf) a
+                  pf = expandIr sess (fuel - 1) wrappers next f
+                  pa = expandIr sess (fuel - 1) wrappers (secondOf pf) a
                 in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
           _ =>
             let
-              pf = expandIr (fuel - 1) wrappers next f
-              pa = expandIr (fuel - 1) wrappers (secondOf pf) a
+              pf = expandIr sess (fuel - 1) wrappers next f
+              pa = expandIr sess (fuel - 1) wrappers (secondOf pf) a
             in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
       IrIf c t e =>
         let
-          pc = expandIr (fuel - 1) wrappers next c
-          pt = expandIr (fuel - 1) wrappers (secondOf pc) t
-          pe = expandIr (fuel - 1) wrappers (secondOf pt) e
+          pc = expandIr sess (fuel - 1) wrappers next c
+          pt = expandIr sess (fuel - 1) wrappers (secondOf pc) t
+          pe = expandIr sess (fuel - 1) wrappers (secondOf pt) e
         in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pe)
       IrCase@{ scrutTy, resTy, scrut, alts } =>
         let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pa = expandAlts (fuel - 1) wrappers (secondOf ps) alts
+          ps = expandIr sess (fuel - 1) wrappers next scrut
+          pa = expandAlts sess (fuel - 1) wrappers (secondOf ps) alts
         in (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = firstOf ps, alts = firstOf pa }, secondOf pa)
       IrNatCase@{ scrut, fresh, zero, succ, catch } =>
         let
-          ps = expandIr (fuel - 1) wrappers next scrut
-          pz = expandAltM (fuel - 1) wrappers (secondOf ps) zero
-          psu = expandAltM (fuel - 1) wrappers (secondOf pz) succ
-          pca = expandAltM (fuel - 1) wrappers (secondOf psu) catch
+          ps = expandIr sess (fuel - 1) wrappers next scrut
+          pz = expandAltM sess (fuel - 1) wrappers (secondOf ps) zero
+          psu = expandAltM sess (fuel - 1) wrappers (secondOf pz) succ
+          pca = expandAltM sess (fuel - 1) wrappers (secondOf psu) catch
         in (IrNatCase@{ scrut = firstOf ps, fresh = fresh, zero = firstOf pz, succ = firstOf psu, catch = firstOf pca }, secondOf pca)
       IrConcatMany parts =>
-        let p = expandList (fuel - 1) wrappers next parts in (IrConcatMany (firstOf p), secondOf p)
+        let p = expandList sess (fuel - 1) wrappers next parts in (IrConcatMany (firstOf p), secondOf p)
 
-expandList : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List Ir -> (List Ir, Int)
-expandList _ _ next [] = ([], next)
-expandList fuel wrappers next (x :: rest) =
+expandList : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> List Ir ->{st s} (List Ir, Int)
+expandList sess _ _ next [] = ([], next)
+expandList sess fuel wrappers next (x :: rest) =
   let
-    px = expandIr fuel wrappers next x
-    pr = expandList fuel wrappers (secondOf px) rest
+    px = expandIr sess fuel wrappers next x
+    pr = expandList sess fuel wrappers (secondOf px) rest
   in (firstOf px :: firstOf pr, secondOf pr)
 
-expandFields : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List (String, Ir) -> (List (String, Ir), Int)
-expandFields _ _ next [] = ([], next)
-expandFields fuel wrappers next (p :: rest) =
+expandFields : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> List (String, Ir) ->{st s} (List (String, Ir), Int)
+expandFields sess _ _ next [] = ([], next)
+expandFields sess fuel wrappers next (p :: rest) =
   let
-    pv = expandIr fuel wrappers next (secondOf p)
-    pr = expandFields fuel wrappers (secondOf pv) rest
+    pv = expandIr sess fuel wrappers next (secondOf p)
+    pr = expandFields sess fuel wrappers (secondOf pv) rest
   in ((firstOf p, firstOf pv) :: firstOf pr, secondOf pr)
 
-expandAlts : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> List IrAlt -> (List IrAlt, Int)
-expandAlts _ _ next [] = ([], next)
-expandAlts fuel wrappers next (a :: rest) =
+expandAlts : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> List IrAlt ->{st s} (List IrAlt, Int)
+expandAlts sess _ _ next [] = ([], next)
+expandAlts sess fuel wrappers next (a :: rest) =
   let
-    pa = expandAlt fuel wrappers next a
-    pr = expandAlts fuel wrappers (secondOf pa) rest
+    pa = expandAlt sess fuel wrappers next a
+    pr = expandAlts sess fuel wrappers (secondOf pa) rest
   in (firstOf pa :: firstOf pr, secondOf pr)
 
-expandAlt : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> IrAlt -> (IrAlt, Int)
-expandAlt fuel wrappers next alt =
-  let p = expandIr (fuel - 1) wrappers next alt.irAltBody
+expandAlt : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> IrAlt ->{st s} (IrAlt, Int)
+expandAlt sess fuel wrappers next alt =
+  let p = expandIr sess (fuel - 1) wrappers next alt.irAltBody
   in (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p), secondOf p)
 
-expandAltM : Int -> NameIndex.NameIndex ScopeWrapper -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
-expandAltM _ _ next Nothing = (Nothing, next)
-expandAltM fuel wrappers next (Just alt) =
-  let p = expandAlt fuel wrappers next alt in (Just (firstOf p), secondOf p)
-
+expandAltM : {s : Region} -> Session.Session s -> Int -> NameIndex.PNameIndex s ScopeWrapper -> Int -> Maybe IrAlt ->{st s} (Maybe IrAlt, Int)
+expandAltM sess _ _ next Nothing = (Nothing, next)
+expandAltM sess fuel wrappers next (Just alt) =
+  let p = expandAlt sess fuel wrappers next alt in (Just (firstOf p), secondOf p)

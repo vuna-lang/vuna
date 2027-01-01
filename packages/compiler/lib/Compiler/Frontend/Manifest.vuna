@@ -18,9 +18,11 @@
 -- 本模块不做文件 I/O：调用方用自己的 readFile 读入内容后传入。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import Compiler.Frontend.Toml
 import Compiler.Frontend.Name
 import Compiler.Common.ErrorCatalog.Package
@@ -712,18 +714,31 @@ validateDependency path (Dependency alias source hashArg identityArg) =
               Nothing => pkgPath1 path (MissingHash alias) alias
               Just _h => if u == "" then pkgPath1 path (DependencySourceMissing alias) alias else checkHashForm path alias hashArg
 
-validateDepsSeen : String -> NameSet.NameSet -> List Dependency -> Check Int
-validateDepsSeen path seen [] = OkC 0
-validateDepsSeen path seen (dep :: rest) =
-  if NameSet.member (depAliasOf dep) seen then
-    pkgPath1 path (DuplicateDependency (depAliasOf dep)) (depAliasOf dep)
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+validateDepsSeen : {s : Region} -> Session.Session s -> String -> NameSet.PNameSet s -> List Dependency ->{st s} Check Int
+validateDepsSeen sess path seen [] = OkC 0
+validateDepsSeen sess path seen (dep :: rest) =
+  let
+    alias = depAliasOf dep
+  in if NameSet.pMember sess alias seen then
+    pkgPath1 path (DuplicateDependency alias) alias
   else
     case validateDependency path dep of
       ErrC e => ErrC e
-      OkC _ok => validateDepsSeen path (NameSet.insert (depAliasOf dep) seen) rest
+      OkC _ok =>
+        let
+          seen2 = NameSet.pInsert sess alias seen
+        in validateDepsSeen sess path seen2 rest
 
 validateDependencies : String -> List Dependency -> Check Int
-validateDependencies path deps = validateDepsSeen path NameSet.empty deps
+validateDependencies path deps =
+  Session.withSession (\sess => validateDepsSeen sess path (NameSet.pEmpty ()) deps)
 
 isOverrideRoleName : String -> Bool
 isOverrideRoleName name = name == "prelude" || name == "base" || name == "test"
@@ -736,10 +751,17 @@ validateOverrideRoleNames path (dep :: rest) =
   else
     pkgPath1 path (OverrideUnknownRole (depAliasOf dep)) (depAliasOf dep)
 
-overrideRoleMissing : NameSet.NameSet -> List String -> List String
-overrideRoleMissing have [] = []
-overrideRoleMissing have (name :: rest) =
-  if NameSet.member name have then overrideRoleMissing have rest else name :: overrideRoleMissing have rest
+overrideRoleMissingSess : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> List String ->{st s} List String
+overrideRoleMissingSess sess have [] = []
+overrideRoleMissingSess sess have (name :: rest) =
+  if NameSet.pMember sess name have then overrideRoleMissingSess sess have rest else name :: overrideRoleMissingSess sess have rest
+
+overrideRoleMissing : List String -> List String -> List String
+overrideRoleMissing have names =
+  Session.withSession (\sess =>
+    let
+      haveSet = pNameSetFromList sess have
+    in overrideRoleMissingSess sess haveSet names)
 
 validateOverrideDependencies : String -> List Dependency -> Check Int
 validateOverrideDependencies path [] = OkC 0
@@ -752,7 +774,7 @@ validateOverrideDependencies path deps =
         OkC _ =>
           let
             have = map depAliasOf deps
-            missing = overrideRoleMissing (NameSet.fromFoldable have) ["prelude", "base", "test"]
+            missing = overrideRoleMissing have ["prelude", "base", "test"]
           in if missing == ([] : List String) then OkC 0 else pkgPath1 path (OverrideIncomplete (join ", " missing)) (join ", " missing)
 
 -- ---------------------------------------------------------------- 构造

@@ -9,8 +9,10 @@
 -- 数据定义在 `Ir.Model`，运行时符号契约在 `Ir.Runtime`，SCC 分组在 `Ir.Analysis`。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 import qualified Compiler.Common.NameSet as NameSet
+import qualified Compiler.Common.Session as Session
 import qualified Compiler.Common.NameIndex as NameIndex
 import Compiler.Ir.Model
 import Compiler.Ir.FamilyShape as Family
@@ -37,53 +39,70 @@ verifyCtxOf shared decls =
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
 -- 运行时符号已声明且 arity 一致。分组自洽用一次线性扫描，不重跑 SCC。
 export validateUnit : IrShared -> IrUnit -> Check Int
-validateUnit shared u = validateUnitWith (verifyCtxOf shared u.irUnitTyDecls) u
+validateUnit shared u =
+  Session.withSession (\sess => validateUnitWith sess (verifyCtxOf shared u.irUnitTyDecls) u)
 
-validateUnitWith : VerifyCtx -> IrUnit -> Check Int
-validateUnitWith ctx u =
+validateUnitWith : {s : Region} -> Session.Session s -> VerifyCtx -> IrUnit ->{st s} Check Int
+validateUnitWith sess ctx u =
   let
     defs = concatMap irGroupDefs u.irUnitGroups
-    nameTbl = NameSet.fromFoldable (map irDefName defs)
+    nameTbl = pNameSetFromList sess (map irDefName defs)
+    groupCheck = checkGroupOrder sess u.irUnitGroups nameTbl
   in Compiler.Common.Check.bind
     (checkUniqueDefNames defs)
-    (\_ => Compiler.Common.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Compiler.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Compiler.Common.Check.bind (checkScopedUnit u) (\_ => Compiler.Common.Check.bind (validateTyDeclsIn ctx.vcDecls u.irUnitTyDecls) (\_ => checkBinderTys ctx u.irUnitTyDecls defs)))))
+    (\_ => Compiler.Common.Check.bind groupCheck (\_ => Compiler.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Compiler.Common.Check.bind (checkScopedUnit u) (\_ => Compiler.Common.Check.bind (validateTyDeclsIn ctx.vcDecls u.irUnitTyDecls) (\_ => checkBinderTys ctx u.irUnitTyDecls defs)))))
+
+pNameSetFromList : {s : Region} -> Session.Session s -> List String ->{st s} NameSet.PNameSet s
+pNameSetFromList sess xs = pNameSetFromListGo sess xs (NameSet.pEmpty ())
+
+pNameSetFromListGo : {s : Region} -> Session.Session s -> List String -> NameSet.PNameSet s ->{st s} NameSet.PNameSet s
+pNameSetFromListGo sess [] acc = acc
+pNameSetFromListGo sess (x :: rest) acc = pNameSetFromListGo sess rest (NameSet.pInsert sess x acc)
+
+pNameIndexFromList : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromList sess xs = pNameIndexFromListGo sess xs (NameIndex.pEmpty ())
+
+pNameIndexFromListGo : {s : Region} -> {a : Type} -> Session.Session s -> List (String, a) -> NameIndex.PNameIndex s a ->{st s} NameIndex.PNameIndex s a
+pNameIndexFromListGo sess [] acc = acc
+pNameIndexFromListGo sess (entry :: rest) acc =
+  pNameIndexFromListGo sess rest (NameIndex.pInsert sess (firstOf entry) (secondOf entry) acc)
 
 -- 依赖可见性：组内成员可以互引；跨组引用只能指向已经产出的组。
-checkGroupOrder : List IrGroup -> NameSet.NameSet -> Check Int
-checkGroupOrder groups nameTbl = checkGroupOrderGo groups NameSet.empty nameTbl
+checkGroupOrder : {s : Region} -> Session.Session s -> List IrGroup -> NameSet.PNameSet s ->{st s} Check Int
+checkGroupOrder sess groups nameTbl = checkGroupOrderGo sess groups (NameSet.pEmpty ()) nameTbl
 
-checkGroupOrderGo : List IrGroup -> NameSet.NameSet -> NameSet.NameSet -> Check Int
-checkGroupOrderGo [] seen nameTbl = OkC 0
-checkGroupOrderGo (g :: rest) seen nameTbl =
+checkGroupOrderGo : {s : Region} -> Session.Session s -> List IrGroup -> NameSet.PNameSet s -> NameSet.PNameSet s ->{st s} Check Int
+checkGroupOrderGo sess [] seen nameTbl = OkC 0
+checkGroupOrderGo sess (g :: rest) seen nameTbl =
   let
     members = irGroupDefs g
-    visible = foldl (\acc, d => NameSet.insert (irDefName d) acc) seen members
-  in case firstUnorderedDep nameTbl visible members of
-    Nothing => checkGroupOrderGo rest visible nameTbl
+    visible = NameSet.pAppend sess seen (pNameSetFromList sess (map irDefName members))
+  in case firstUnorderedDep sess nameTbl visible members of
+    Nothing => checkGroupOrderGo sess rest visible nameTbl
     Just bad =>
       icInternal
         "IR group order is inconsistent: `${secondOf bad}` referenced before it is defined (group of `${firstOf bad}`)"
 
-firstUnorderedDep : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> Maybe (String, String)
-firstUnorderedDep nameTbl visible defs = firstUnorderedDepGo nameTbl visible defs
+firstUnorderedDep : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List IrDef ->{st s} Maybe (String, String)
+firstUnorderedDep sess nameTbl visible defs = firstUnorderedDepGo sess nameTbl visible defs
 
-firstUnorderedDepGo : NameSet.NameSet -> NameSet.NameSet -> List IrDef -> Maybe (String, String)
-firstUnorderedDepGo nameTbl visible [] = Nothing
-firstUnorderedDepGo nameTbl visible (d :: rest) =
-  case firstMissingDep nameTbl visible (irDefName d) (irDefDeps d) of
+firstUnorderedDepGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> List IrDef ->{st s} Maybe (String, String)
+firstUnorderedDepGo sess nameTbl visible [] = Nothing
+firstUnorderedDepGo sess nameTbl visible (d :: rest) =
+  case firstMissingDep sess nameTbl visible (irDefName d) (irDefDeps d) of
     Just bad => Just bad
-    Nothing => firstUnorderedDepGo nameTbl visible rest
+    Nothing => firstUnorderedDepGo sess nameTbl visible rest
 
-firstMissingDep : NameSet.NameSet -> NameSet.NameSet -> String -> List String -> Maybe (String, String)
-firstMissingDep nameTbl visible self [] = Nothing
-firstMissingDep nameTbl visible self (dep :: rest) =
-  if NameSet.member dep nameTbl then
-    if NameSet.member dep visible then
-      firstMissingDep nameTbl visible self rest
+firstMissingDep : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameSet.PNameSet s -> String -> List String ->{st s} Maybe (String, String)
+firstMissingDep sess nameTbl visible self [] = Nothing
+firstMissingDep sess nameTbl visible self (dep :: rest) =
+  if NameSet.pMember sess dep nameTbl then
+    if NameSet.pMember sess dep visible then
+      firstMissingDep sess nameTbl visible self rest
     else
       Just (self, dep)
   else
-    firstMissingDep nameTbl visible self rest
+    firstMissingDep sess nameTbl visible self rest
 
 -- | 饱和应用的实参个数必须与 `irInlineArity` 一致；符号本身由 `IrRtSym` 类型保证闭合。
 -- 违反即编译器 bug（内部错），不是用户面诊断。
@@ -107,22 +126,25 @@ irSaturatedArity sym = irInlineArity (irRtSymText sym)
 
 -- | 程序级校验：单元级校验 + 入口引用的 main 必须在本单元定义里。
 export validateProgram : IrProgram -> Check Int
-validateProgram p =
+validateProgram p = Session.withSession (\sess => validateProgramSess sess p)
+
+validateProgramSess : {s : Region} -> Session.Session s -> IrProgram ->{st s} Check Int
+validateProgramSess sess p =
   let
     u = p.irProgUnit
     shared = p.irProgShared
     ctx = verifyCtxOf shared u.irUnitTyDecls
     defs = concatMap irGroupDefs u.irUnitGroups
-    defNames = NameSet.fromFoldable (map irDefName defs)
+    defNames = pNameSetFromList sess (map irDefName defs)
   in case u.irUnitEntry of
-    Nothing => validateUnitWith ctx u
+    Nothing => validateUnitWith sess ctx u
     Just e =>
-      if not (NameSet.member e.irEntryMain defNames) then
+      if not (NameSet.pMember sess e.irEntryMain defNames) then
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
       else if not e.irEntryIsAction && (not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
         icInternal "IR entry is classified as a value but carries action metadata"
       else
-        validateUnitWith ctx u
+        validateUnitWith sess ctx u
 
 isEmptyStrList : List String -> Bool
 isEmptyStrList [] = True
@@ -448,29 +470,37 @@ checkDeclLayout declIdx d =
     IrVariantDecl name n _ => checkLayoutGeometry declIdx name n
 
 recordFieldNamesUnique : List (Int, String) -> Bool
-recordFieldNamesUnique fields = recordFieldNamesUniqueGo fields NameSet.empty
+recordFieldNamesUnique fields =
+  Session.withSession (\sess => recordFieldNamesUniqueGo sess fields (NameSet.pEmpty ()))
 
-recordFieldNamesUniqueGo : List (Int, String) -> NameSet.NameSet -> Bool
-recordFieldNamesUniqueGo [] _ = True
-recordFieldNamesUniqueGo (p :: rest) seen =
+recordFieldNamesUniqueGo : {s : Region} -> Session.Session s -> List (Int, String) -> NameSet.PNameSet s ->{st s} Bool
+recordFieldNamesUniqueGo sess [] seen = True
+recordFieldNamesUniqueGo sess (p :: rest) seen =
   let
     label = secondOf p
-  in if NameSet.member label seen then
+  in if NameSet.pMember sess label seen then
        False
      else
-       recordFieldNamesUniqueGo rest (NameSet.insert label seen)
+       let
+         seen2 = NameSet.pInsert sess label seen
+       in recordFieldNamesUniqueGo sess rest seen2
 
 unboxedAliasCycle : Family.IrDeclIndex -> String -> Int -> Bool
 unboxedAliasCycle declIdx name n =
+  Session.withSession (\sess => unboxedAliasCycleSess sess declIdx name n)
+
+unboxedAliasCycleSess : {s : Region} -> Session.Session s -> Family.IrDeclIndex -> String -> Int ->{st s} Bool
+unboxedAliasCycleSess sess declIdx name n =
   case Family.irDeclOfIndex name declIdx of
     Just (IrUnboxedDecl _ _ fieldTy) =>
       let
         args = declVarArgs n
-      in unboxedAliasFollow (Family.irDeclCount declIdx + 1) declIdx (NameSet.insert name NameSet.empty) (irTySubstVars args fieldTy)
+        seen0 = pNameSetFromList sess [name]
+      in unboxedAliasFollow sess (Family.irDeclCount declIdx + 1) declIdx seen0 (irTySubstVars args fieldTy)
     _ => False
 
-unboxedAliasFollow : Int -> Family.IrDeclIndex -> NameSet.NameSet -> IrTy -> Bool
-unboxedAliasFollow fuel declIdx seen ty =
+unboxedAliasFollow : {s : Region} -> Session.Session s -> Int -> Family.IrDeclIndex -> NameSet.PNameSet s -> IrTy ->{st s} Bool
+unboxedAliasFollow sess fuel declIdx seen ty =
   if fuel <= 0 then
     True
   else
@@ -478,10 +508,12 @@ unboxedAliasFollow fuel declIdx seen ty =
       IrTyData fam args =>
         case Family.irDeclOfIndex fam declIdx of
           Just (IrUnboxedDecl _ _ fieldTy) =>
-            if NameSet.member fam seen then
+            if NameSet.pMember sess fam seen then
               True
             else
-              unboxedAliasFollow (fuel - 1) declIdx (NameSet.insert fam seen) (irTySubstVars args fieldTy)
+              let
+                seen2 = NameSet.pInsert sess fam seen
+              in unboxedAliasFollow sess (fuel - 1) declIdx seen2 (irTySubstVars args fieldTy)
           _ => False
       _ => False
 
@@ -857,39 +889,40 @@ checkPlace regArity scopes place =
 -- ---------------------------------------------------------------
 -- 目的地分配调用点校验
 -- ---------------------------------------------------------------
-defTblOfAlloc : List IrDef -> NameIndex.NameIndex IrDef
-defTblOfAlloc defs =
-  NameIndex.fromFoldableLast (map (\d => (irDefName d, d)) defs)
+defTblOfAlloc : {s : Region} -> Session.Session s -> List IrDef ->{st s} NameIndex.PNameIndex s IrDef
+defTblOfAlloc sess defs =
+  pNameIndexFromList sess (map (\d => (irDefName d, d)) defs)
 
 runtimeBindersOfAlloc : List IrBinder -> List IrBinder
 runtimeBindersOfAlloc [] = []
 runtimeBindersOfAlloc (b :: rest) =
   if b.irBinderErased then runtimeBindersOfAlloc rest else b :: runtimeBindersOfAlloc rest
 
-runtimeArityOfAllocDef : NameIndex.NameIndex IrDef -> String -> Int
-runtimeArityOfAllocDef tbl name =
-  case NameIndex.lookup name tbl of
+runtimeArityOfAllocDef : {s : Region} -> Session.Session s -> NameIndex.PNameIndex s IrDef -> String ->{st s} Int
+runtimeArityOfAllocDef sess tbl name =
+  case NameIndex.pLookup sess name tbl of
     Just d => length (runtimeBindersOfAlloc (irDefParams d))
     Nothing => -1
 
 checkDestCallSiteDefs : List (IrDef, Int) -> Check Int
 checkDestCallSiteDefs sizedDefs =
-  let
-    defs = map firstOf sizedDefs
-    destDefs = Alloc.destinationDefNameSet defs
-    tbl = defTblOfAlloc defs
-  in checkDestCallSiteDefsGo destDefs tbl sizedDefs
+  Session.withSession (\sess =>
+    let
+      defs = map firstOf sizedDefs
+      destDefs = pNameSetFromList sess (NameSet.toList (Alloc.destinationDefNameSet defs))
+      tbl = defTblOfAlloc sess defs
+    in checkDestCallSiteDefsGo sess destDefs tbl sizedDefs)
 
-checkDestCallSiteDefsGo : NameSet.NameSet -> NameIndex.NameIndex IrDef -> List (IrDef, Int) -> Check Int
-checkDestCallSiteDefsGo _ _ [] = OkC 0
-checkDestCallSiteDefsGo destDefs tbl ((d, fuel) :: rest) =
+checkDestCallSiteDefsGo : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameIndex.PNameIndex s IrDef -> List (IrDef, Int) ->{st s} Check Int
+checkDestCallSiteDefsGo sess _ _ [] = OkC 0
+checkDestCallSiteDefsGo sess destDefs tbl ((d, fuel) :: rest) =
   let body = (irDefBodyParts d).defExpr in
-  Compiler.Common.Check.bind
-    (checkDestCallSites destDefs tbl fuel False body)
-    (\_ => checkDestCallSiteDefsGo destDefs tbl rest)
+  Compiler.Common.Check.bindSt
+    (checkDestCallSites sess destDefs tbl fuel False body)
+    (\_ => checkDestCallSiteDefsGo sess destDefs tbl rest)
 
-checkDestCallSites : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Int -> Bool -> Ir -> Check Int
-checkDestCallSites destDefs tbl fuel inScope ir =
+checkDestCallSites : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameIndex.PNameIndex s IrDef -> Int -> Bool -> Ir ->{st s} Check Int
+checkDestCallSites sess destDefs tbl fuel inScope ir =
   if fuel <= 0 then
     icInternal "destination call-site validation fuel exhausted"
   else
@@ -901,40 +934,39 @@ checkDestCallSites destDefs tbl fuel inScope ir =
           args = secondOf p
         in case head of
              IrGlobal name =>
-               if NameSet.member name destDefs then
+               if NameSet.pMember sess name destDefs then
                  if not inScope then
                    icInternal "destination function `${name}` called outside an enclosing scope"
-                 else if length args /= runtimeArityOfAllocDef tbl name then
+                 else if length args /= runtimeArityOfAllocDef sess tbl name then
                    icInternal "destination function `${name}` reference is not a saturated direct call"
                  else
-                   checkDestCallList destDefs tbl (fuel - 1) inScope args
+                   checkDestCallList sess destDefs tbl (fuel - 1) inScope args
                else
-                 Compiler.Common.Check.bind
-                   (checkDestCallSites destDefs tbl (fuel - 1) inScope head)
-                   (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope args)
+                 Compiler.Common.Check.bindSt
+                   (checkDestCallSites sess destDefs tbl (fuel - 1) inScope head)
+                   (\_ => checkDestCallList sess destDefs tbl (fuel - 1) inScope args)
              _ =>
-               Compiler.Common.Check.bind
-                 (checkDestCallSites destDefs tbl (fuel - 1) inScope head)
-                 (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope args)
+               Compiler.Common.Check.bindSt
+                 (checkDestCallSites sess destDefs tbl (fuel - 1) inScope head)
+                 (\_ => checkDestCallList sess destDefs tbl (fuel - 1) inScope args)
       IrGlobal name =>
-        if NameSet.member name destDefs then
+        if NameSet.pMember sess name destDefs then
           icInternal "destination function `${name}` referenced as a value"
         else
           OkC 0
       IrRtApp (RtM RtIrStScope) [_sid, body] =>
-        checkDestCallSites destDefs tbl (fuel - 1) True body
+        checkDestCallSites sess destDefs tbl (fuel - 1) True body
       IrLam _ _ body =>
-        checkDestCallSites destDefs tbl (fuel - 1) False body
+        checkDestCallSites sess destDefs tbl (fuel - 1) False body
       _ =>
-        checkDestCallList destDefs tbl (fuel - 1) inScope (irChildren ir)
+        checkDestCallList sess destDefs tbl (fuel - 1) inScope (irChildren ir)
 
-checkDestCallList : NameSet.NameSet -> NameIndex.NameIndex IrDef -> Int -> Bool -> List Ir -> Check Int
-checkDestCallList _ _ fuel _ [] = OkC 0
-checkDestCallList destDefs tbl fuel inScope (x :: rest) =
+checkDestCallList : {s : Region} -> Session.Session s -> NameSet.PNameSet s -> NameIndex.PNameIndex s IrDef -> Int -> Bool -> List Ir ->{st s} Check Int
+checkDestCallList sess _ _ fuel _ [] = OkC 0
+checkDestCallList sess destDefs tbl fuel inScope (x :: rest) =
   if fuel <= 0 then
     icInternal "destination call-site validation fuel exhausted"
   else
-    Compiler.Common.Check.bind
-      (checkDestCallSites destDefs tbl (fuel - 1) inScope x)
-      (\_ => checkDestCallList destDefs tbl (fuel - 1) inScope rest)
-
+    Compiler.Common.Check.bindSt
+      (checkDestCallSites sess destDefs tbl (fuel - 1) inScope x)
+      (\_ => checkDestCallList sess destDefs tbl (fuel - 1) inScope rest)
