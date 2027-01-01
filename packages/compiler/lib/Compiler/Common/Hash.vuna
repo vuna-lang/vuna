@@ -34,12 +34,12 @@ export record Digest(..) where
 -- 数 MB，逐字节建 cons 会让 iface 哈希成为 check 的新热点。语义与 `digestOfBytes
 -- (strUnpack s)` 完全相同（同一组字节、同一算法）。
 export digestOfString : String -> Digest
-digestOfString s = sha256OfString s
+digestOfString raw =
+  Session.withSession (\sess => digestOfText sess (Session.registerBoundaryString sess raw))
 
 -- | 渲染成小写十六进制：每条 lane 8 位，共 64 位。
 export digestHex : Digest -> String
-digestHex (Digest a b c d e f g h) =
-  strConcatMany [hex8 a, hex8 b, hex8 c, hex8 d, hex8 e, hex8 f, hex8 g, hex8 h]
+digestHex d = Session.withSession (\sess => Session.textToString sess (digestHexText sess d))
 
 -- | 摘要 → 62-bit 非负派生键（`Int`）：8 条 lane 依次滚动折叠后掩到 `2^62-1`。
 --
@@ -71,12 +71,15 @@ digestIntOf s = digestInt (digestOfString s)
 -- 再对折叠串跑 SHA-256 并取 62-bit 派生键——因此**不再**对每个源文件逐字节跑语言内
 -- SHA（那会让 `check` 的缓存 key 计算从 ~20ms 抬到数百 ms）。
 export contentKey : String -> Int
-contentKey s = digestIntOf (prehashOfString s)
+contentKey raw =
+  Session.withSession (\sess => contentKeyText sess (Session.registerBoundaryString sess raw))
 
 -- | **内容地址**（64 位十六进制）：`digestHex (digestOfString (prehashOfString s))`。
 -- 与 `contentKey` 同一折叠，输出可展示/可比较的地址（ast 缓存 key、内容寻址文件名）。
 export contentAddress : String -> String
-contentAddress s = digestHex $ digestOfString $ prehashOfString s
+contentAddress raw =
+  Session.withSession (\sess =>
+    Session.textToString sess (contentAddressText sess (Session.registerBoundaryString sess raw)))
 
 -- | 一次预折叠同时给出内容键与内容地址：`(contentKey s, contentAddress s)`。
 --
@@ -84,10 +87,11 @@ contentAddress s = digestHex $ digestOfString $ prehashOfString s
 -- 对大输入分别调用会把 O(n) 的预折叠做两遍（源扫描每模块正是这样）。语义与分别
 -- 调用完全相同：预折叠只做一次，SHA 只对折叠后的短串跑一次。
 export contentKeyAndAddress : String -> (Int, String)
-contentKeyAndAddress s =
-  let
-    d = digestOfString (prehashOfString s)
-  in (digestInt d, digestHex d)
+contentKeyAndAddress raw =
+  Session.withSession (\sess =>
+    let
+      ka = contentKeyAndAddressText sess (Session.registerBoundaryString sess raw)
+    in (firstOf ka, Session.textToString sess (secondOf ka)))
 
 -- ---------------------------------------------------------------
 -- SHA-256（FIPS 180-4）
@@ -471,28 +475,6 @@ addShaState old fresh =
         ShaState fa fb fc fd fe ff fg fh =>
           ShaState (add32 oa fa) (add32 ob fb) (add32 oc fc) (add32 od fd) (add32 oe fe) (add32 ofx ff) (add32 og fg) (add32 oh fh)
 
--- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
-sha256OfString : String -> Digest
-sha256OfString s =
-  let
-    n = strLength s
-    total = paddedLen n
-    st = blocksGo s n total (total / 64) 0 shaInitState
-  in
-    case st of
-      ShaState a b c d e f g h => Digest a b c d e f g h
-
--- | 逐块压缩（`k` 为剩余块数，守卫 Int 递减证明终止）。
-blocksGo : String -> Int -> Int -> Int -> Int -> ShaState -> ShaState
-blocksGo s n total k b st =
-  if k <= 0 then
-    st
-  else
-    blocksGo s n total (k - 1) (b + 1) (addShaState st (compress st (chunkWordsString s n total b)))
-
--- ---------------------------------------------------------------
--- SHA-256（字符串直读版：不建逐字节列表）
--- ---------------------------------------------------------------
 -- | 填充后总长（字节）：`0x80` + 若干 0 + 8 字节大端比特长度，使总长为 64 的倍数。
 paddedLen : Int -> Int
 paddedLen n =
@@ -500,50 +482,6 @@ paddedLen n =
     r = n + 1 - (n + 1) / 64 * 64
     z = if r <= 56 then 56 - r else 120 - r
   in n + 1 + z + 8
-
--- | 填充后第 `i` 个字节（`i < total`）。
-paddedByte : String -> Int -> Int -> Int -> Int
-paddedByte s n total i =
-  if i < n then
-    strAt s i
-  else if i == n then
-    128
-  else if i < total - 8 then
-    0
-  else
-    band (shr (n * 8) (8 * (7 - (i - (total - 8))))) 255
-
--- | 块 `b` 的第 `j` 个 32-bit 大端字。
-wordAtString : String -> Int -> Int -> Int -> Int -> Int
-wordAtString s n total b j =
-  let
-    base = b * 64 + j * 4
-    b0 = paddedByte s n total base
-    b1 = paddedByte s n total (base + 1)
-    b2 = paddedByte s n total (base + 2)
-    b3 = paddedByte s n total (base + 3)
-  in bor (bor (shl32 b0 24) (shl32 b1 16)) (bor (shl32 b2 8) b3)
-
--- | 块 `b` → 16 个 32-bit 字。
-chunkWordsString : String -> Int -> Int -> Int -> Words16
-chunkWordsString s n total b =
-  Words16
-    (wordAtString s n total b 0)
-    (wordAtString s n total b 1)
-    (wordAtString s n total b 2)
-    (wordAtString s n total b 3)
-    (wordAtString s n total b 4)
-    (wordAtString s n total b 5)
-    (wordAtString s n total b 6)
-    (wordAtString s n total b 7)
-    (wordAtString s n total b 8)
-    (wordAtString s n total b 9)
-    (wordAtString s n total b 10)
-    (wordAtString s n total b 11)
-    (wordAtString s n total b 12)
-    (wordAtString s n total b 13)
-    (wordAtString s n total b 14)
-    (wordAtString s n total b 15)
 
 -- ---------------------------------------------------------------
 -- SHA-256（会话 Text 直读版）
@@ -654,21 +592,13 @@ hexByte d = if d < 10 then 48 + d else 87 + d
 -- lane 每步显式掩到 `2^62-1`：低位 62 bit 与宿主宽度无关（63/64 位回绕在低 62 位
 -- 上一致），所以预哈希串跨编译器宽度逐字节相同。
 export prehashOfString : String -> String
-prehashOfString s = prehashGo (strLength s) 0 1 2 3 4 s
+prehashOfString raw =
+  Session.withSession (\sess =>
+    Session.textToString sess (prehashOfText sess (Session.registerBoundaryString sess raw)))
 
 -- | 固定 lane 掩码；与 `digestInt` 的派生键掩码同一口径。
 laneMask : Int
 laneMask = 4611686018427387903
-
--- | 逐字节滚动（`k` 为剩余字节数，守卫 Int 递减）。
-prehashGo : Int -> Int -> Int -> Int -> Int -> Int -> String -> String
-prehashGo k i h0 h1 h2 h3 s =
-  if k <= 0 then
-    "${strFromInt h0},${strFromInt h1},${strFromInt h2},${strFromInt h3}"
-  else
-    let
-      b = strAt s i + 1
-    in prehashGo (k - 1) (i + 1) (band (h0 * 131 + b) laneMask) (band (h1 * 137 + b) laneMask) (band (h2 * 139 + b) laneMask) (band (h3 * 149 + b) laneMask) s
 
 record Lanes where
   l0 : Int
@@ -719,32 +649,10 @@ contentKeyAndAddressText sess t =
 -- ---------------------------------------------------------------
 -- 十六进制渲染
 -- ---------------------------------------------------------------
--- | 一个 lane 的 8 位十六进制（16^7 … 16^0）。
-hex8 : Int -> String
-hex8 v =
-  strConcatMany
-    [hexDigit (digitAt v 268435456), hexDigit (digitAt v 16777216), hexDigit (digitAt v 1048576), hexDigit (digitAt v 65536), hexDigit (digitAt v 4096), hexDigit (digitAt v 256), hexDigit (digitAt v 16), hexDigit (digitAt v 1)]
-
+-- ---------------------------------------------------------------
+-- 十六进制渲染辅助
+-- ---------------------------------------------------------------
 -- | 取第 `p` 位（十六进制位）。
 digitAt : Int -> Int -> Int
 digitAt v p = band (v / p) 15
 
--- | 十六进制数字 → 字符（0-9 → '0'-'9'；10-15 → 'a'-'f'）。常量串直接返回，不分配。
-hexDigit : Int -> String
-hexDigit d =
-  if d == 0 then "0"
-  else if d == 1 then "1"
-  else if d == 2 then "2"
-  else if d == 3 then "3"
-  else if d == 4 then "4"
-  else if d == 5 then "5"
-  else if d == 6 then "6"
-  else if d == 7 then "7"
-  else if d == 8 then "8"
-  else if d == 9 then "9"
-  else if d == 10 then "a"
-  else if d == 11 then "b"
-  else if d == 12 then "c"
-  else if d == 13 then "d"
-  else if d == 14 then "e"
-  else "f"
