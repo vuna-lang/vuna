@@ -12,6 +12,7 @@
 -- 动作类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
 
 import Base
+import Base.Effect.St
 import Base.Data.List as List
 export module Compiler.Common.Loc
 export module Compiler.Common.Diagnostic
@@ -21,6 +22,11 @@ export module Compiler.Common.Diagnostic
 export bind : Check a -> (a -> Check b) -> Check b
 bind (OkC x) k = k x
 bind (ErrC e) k = ErrC e
+
+-- | 带 `st` 作用的 `Check` 绑定：回调内允许执行会话 arena 操作。
+export bindSt : {s : Region} -> Check a -> (a ->{st s} Check b) ->{st s} Check b
+bindSt (OkC x) k = k x
+bindSt (ErrC e) _ = ErrC e
 
 -- | 处理 `Check (Pair a b)` 的双参数绑定（状态传递用）。
 export step : Check (a, b) -> (a -> b -> Check c) -> Check c
