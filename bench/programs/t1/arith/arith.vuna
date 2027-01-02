@@ -1,8 +1,0 @@
-import Base
-
--- 算术基准：尾递归 + 整数算术。
-loop : Int -> Int -> Int
-loop acc n = if n <= 0 then acc else loop (acc + n * 3 - n / 2) (n - 1)
-
-main : Int
-main = loop 0 3000000

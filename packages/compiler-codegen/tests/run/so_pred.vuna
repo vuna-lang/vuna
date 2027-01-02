@@ -1,0 +1,19 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+proof : So True
+proof = Oh
+
+use : So True -> Int
+use Oh = 7
+
+refine : {b : Bool} -> So b -> Int
+refine Oh = 1
+
+unreachable : So False -> Int
+unreachable Oh = impossible
+
+main : () ->{io} ()
+main () = println (strFromInt (use proof + refine proof))

@@ -1,0 +1,7 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import qualified Leaf.LeafVal as LV
+main : () ->{io} ()
+main () = println (strFromInt LV.value)

@@ -1,0 +1,21 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+effect ask
+  ctl ask : Int -> Int
+
+run : (() ->{ask} Int) -> Int
+run comp = handle (comp ())
+  return x -> x
+  ctl ask n k -> k (n + 5)
+
+main : () ->{io} ()
+main () =
+  let
+    h = handler
+          return x -> x * 2
+          ctl ask n k -> k (n + 1)
+    a = run (\() => ask 10)
+    b = with h (ask 7)
+  in println (strFromInt a ++ "," ++ strFromInt b)

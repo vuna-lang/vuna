@@ -1,0 +1,13 @@
+[executors]
+codegen-run = "Tests.Executors.run"
+
+[case]
+name = "codegen/run"
+
+[family]
+executor = "codegen-run"
+entry = "${case_name}.vuna"
+expected = "${case_name}.out"
+args_file = "${case_name}.args"
+root = "../.."
+timeout = 30

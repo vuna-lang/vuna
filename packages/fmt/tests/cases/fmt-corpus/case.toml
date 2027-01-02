@@ -1,9 +1,0 @@
-# 格式化器 golden/幂等/行宽回归夹具。
-# CORPUS-TRANSITIONAL purpose=锁定 Fmt.formatSourceWith 的规范输出、幂等与 100 字节行宽（含当前语法 fixture） destination=packages/vuna/apps/Test/App/FmtExecutor（fmt family 执行器） remove-when=格式化规则或语料集合重构时同步改写/删除
-[case]
-name = "fmt-corpus"
-
-[family]
-executor = "fmt"
-entry = "${case_name}.vuna"
-expected = "${case_name}.fmt"

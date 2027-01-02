@@ -1,0 +1,32 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+effect tick
+  fun tock : Int -> Int
+
+step : Int ->{tick} Int
+step n =
+  if n <= 0 then 0
+  else
+    let x = tock n
+    in x + step (n - 1)
+
+runOne : Int -> Int
+runOne n =
+  handle (step n)
+    return x -> x
+    fun tock v -> v + 1
+
+runMany : Int -> Int -> Int
+runMany count n =
+  if count <= 0 then 0
+  else
+    let r = runOne n
+    in r + runMany (count - 1) n
+
+main : () ->{io} ()
+main () =
+  let r = runMany 5 5
+  in println (strFromInt r)

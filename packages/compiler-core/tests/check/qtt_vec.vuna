@@ -1,0 +1,46 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+data Vec(..) : Nat -> Type -> Type where
+  VNil : {a : Type} -> Vec Zero a
+  VCons : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
+
+vhead : {n : Nat} -> {a : Type} -> Vec (Succ n) a -> a
+vhead (VCons x xs) = x
+
+vtail : {n : Nat} -> {a : Type} -> Vec (Succ n) a -> Vec n a
+vtail (VCons x xs) = xs
+
+vlen : {n : Nat} -> {a : Type} -> Vec n a -> Int
+vlen VNil = 0
+vlen (VCons x xs) = 1 + vlen xs
+
+vmap : {a : Type} -> {b : Type} -> (a -> b) -> {n : Nat} -> Vec n a -> Vec n b
+vmap f VNil = VNil
+vmap f (VCons x xs) = VCons (f x) (vmap f xs)
+
+replicate : (n : Nat) -> {a : Type} -> a -> Vec n a
+replicate Zero _ = VNil
+replicate (Succ n) x = VCons x (replicate n x)
+
+consume : (1 x : Int) -> Int
+consume x = x + 1
+
+ignoreErased : (0 x : Int) -> Int
+ignoreErased x = 7
+
+main : () ->{io} ()
+main () =
+  let
+    v = replicate (Succ (Succ Zero)) 9
+    w = vmap (\x => consume x) v
+    a = vhead w
+    b = vhead (vtail w)
+    c = vlen w
+    d = ignoreErased 123
+  in println (strFromInt (a + b + c + d))

@@ -326,7 +326,27 @@ async function buildPackage(resource?: vscode.Uri): Promise<void> {
     buildTerminal = vscode.window.createTerminal({ name: BUILD_TERMINAL_NAME, cwd: packageDir });
   }
   buildTerminal.show(false);
-  const commandLine = [quoteShell(resolution.command), 'build', quoteShell(packageDir)].join(' ');
+  const activeUri = vscode.window.activeTextEditor?.document.uri;
+  const active = activeUri?.fsPath;
+  const activeDir = activeUri ? findPackageDir(activeUri) : undefined;
+  const entry =
+    active && active.endsWith('.vuna') && activeDir === packageDir
+      ? active
+      : path.join(packageDir, 'apps', 'Main.vuna');
+  const manifest = fs.existsSync(path.join(packageDir, 'vuna.toml'))
+    ? fs.readFileSync(path.join(packageDir, 'vuna.toml'), 'utf8')
+    : '';
+  const nameMatch = /\[package\][\s\S]*?^\s*name\s*=\s*"([^"]+)"/m.exec(manifest);
+  const out = path.join(packageDir, '.output', 'bin', nameMatch?.[1] ?? 'app');
+  const commandLine = [
+    quoteShell(resolution.command),
+    'build',
+    quoteShell(entry),
+    '--root',
+    quoteShell(packageDir),
+    '-o',
+    quoteShell(out),
+  ].join(' ');
   log(`[vuna] terminal: ${commandLine}`);
   buildTerminal.sendText(commandLine, true);
 }

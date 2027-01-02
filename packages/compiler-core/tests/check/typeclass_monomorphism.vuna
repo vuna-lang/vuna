@@ -1,0 +1,62 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Monomorphization coverage: Num/FromInt/Eq/Ord over a newtype and
+-- Functor/Applicative/Monad over Maybe and List, with inherited methods.
+
+newtype Mod = MkMod Int
+
+instance Num Mod where
+  (+) (MkMod a) (MkMod b) = MkMod (a + b)
+  (-) (MkMod a) (MkMod b) = MkMod (a - b)
+  (*) (MkMod a) (MkMod b) = MkMod (a * b)
+  (/) (MkMod a) (MkMod b) = MkMod (a / b)
+
+instance FromInt Mod where
+  fromInt n = MkMod n
+
+instance Eq Mod where
+  (==) (MkMod a) (MkMod b) = a == b
+  (/=) (MkMod a) (MkMod b) = a /= b
+
+instance Ord Mod where
+  (<) (MkMod a) (MkMod b) = a < b
+  (<=) (MkMod a) (MkMod b) = a <= b
+  (>) (MkMod a) (MkMod b) = a > b
+  (>=) (MkMod a) (MkMod b) = a >= b
+
+step : Num a, FromInt a => a -> a
+step x =
+  let
+    y = x * 5 + 3
+  in y - y / 16 * 16
+
+run : Num a, FromInt a => Int -> a -> a
+run n x = if n <= 0 then x else run (n - 1) (step x)
+
+pipe : Monad m => m Int -> m Int
+pipe m =
+  let
+    a = fmap (\x => x * 2 + 1) m
+    b = liftA2 (\x, y => x + y) a a
+  in b >>= (\x => pure (x + 3))
+
+maybeVal : Maybe Int -> Int
+maybeVal Nothing = 0
+maybeVal (Just v) = v
+
+listVal : List Int -> Int
+listVal xs = foldl (\a, x => a + x) 0 xs
+
+main : () ->{io} ()
+main () =
+  let
+    r = run 7 (MkMod 1)
+    rv = case r of
+      MkMod v => v
+    eqOk = if r == MkMod 14 then 1 else 0
+    ltOk = if r < MkMod 20 then 2 else 0
+    mv = maybeVal (pipe (Just 3))
+    lv = listVal (pipe [1, 2])
+  in println (strFromInt (rv + eqOk + ltOk + mv + lv))

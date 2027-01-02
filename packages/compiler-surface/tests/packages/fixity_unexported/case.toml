@@ -1,0 +1,9 @@
+[executors]
+surface-check-error = "Tests.Executors.checkError"
+
+[case]
+name = "surface/packages/fixity_unexported"
+executor = "surface-check-error"
+entry = "apps/Main.vuna"
+expected = "error.txt"
+timeout = 30

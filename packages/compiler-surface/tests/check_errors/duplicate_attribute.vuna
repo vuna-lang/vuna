@@ -1,0 +1,9 @@
+import Base.Prelude
+
+@role("core.bool")
+@role("core.nat")
+data T(..) : Type where
+  C : T
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,26 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import qualified Types as T
+
+unbox : T.Item -> String
+unbox (T.Box@{ label = l, count = c }) = l ++ ":" ++ strFromInt c
+
+pointSum : T.Point -> Int
+pointSum (T.Point@{ x = px, y = py }) = px + py
+
+pointSumPos : T.Point -> Int
+pointSumPos (T.Point px py) = px + py
+
+pointX : T.Point -> Int
+pointX = T.Point.x
+
+main : () ->{io} ()
+main () =
+  let
+    i = T.Box@{ count = 3, label = "a" }
+    p = T.Point@{ y = 2, x = 1 }
+    q = T.Point { x = 4, y = 5 }
+    r = T.Point 6 7
+  in println (unbox i ++ "," ++ strFromInt (pointSum p) ++ "," ++ strFromInt (pointSum q) ++ "," ++ strFromInt (pointSumPos r + pointX r))

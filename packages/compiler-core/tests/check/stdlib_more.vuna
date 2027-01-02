@@ -1,0 +1,13 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+main : () ->{io} ()
+main () =
+  let
+    a1 = all (\x => x > 0) [1, 2, 3]
+    a2 = any (\x => x == 2) [1, 2, 3]
+    s = sum [1, 2, 3, 4]
+    p = product [2, 3, 4]
+    lk = lookup (\a b => a == b) 2 [(1, 10), (2, 20), (3, 30)]
+  in println (strFromInt (s + p + fromMaybe 0 lk) ++ "," ++ (if a1 then "T" else "F") ++ "," ++ (if a2 then "T" else "F"))

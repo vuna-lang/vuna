@@ -1,0 +1,50 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Typed Surface AST shape checks: mutually recursive ADTs, Array/Maybe
+-- constructor fields and recursive named-field constructors.
+
+data Expr where
+  EInt : Int -> Expr
+  EBlock : Array Decl -> Expr
+  EOpt : Maybe Expr -> Expr
+
+data Decl where
+  DLet : String -> Expr -> Decl
+  DSeq : Array Decl -> Decl
+
+readInt : Expr -> Int
+readInt e = case e of
+  EInt n => n
+  EBlock _ => 10
+  EOpt (Just _) => 20
+  EOpt Nothing => 30
+
+evalDecl : Decl -> Int
+evalDecl d = case d of
+  DLet _ e => readInt e
+  DSeq _ => 40
+
+sumDecls : Array Decl -> Int
+sumDecls ds = if arrayLength ds == 0 then 0 else evalDecl (arrayGet ds 0)
+
+data Node where
+  Leaf : Int -> Node
+  Branch@{ left : Node, right : Node, label : String } : Node
+
+nodeSum : Node -> Int
+nodeSum n = case n of
+  Leaf v => v
+  Branch@{ left = l, right = r, .. } => nodeSum l + nodeSum r
+
+mkNode : Node
+mkNode = Branch@{ right = Leaf 3, left = Leaf 4, label = "x" }
+
+main : () ->{io} ()
+main () = do
+  let ds = arrayNew ()
+  arrayPush ds (DLet "a" (EInt 1))
+  arrayPush ds (DLet "b" (EOpt (Just (EInt 2))))
+  let e = EBlock ds
+  println (strFromInt (sumDecls ds + nodeSum mkNode) ++ "|" ++ strFromInt (readInt e))

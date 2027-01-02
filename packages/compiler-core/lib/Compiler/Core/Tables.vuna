@@ -1,0 +1,49 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Ids
+import Compiler.Core.Syntax
+import Compiler.Surface.Ast
+-- | Program-wide core entity tables and field interning.
+
+export gCtors : Array CtorInfo
+export gCtors = arrayNew ()
+export gOps : Array OpInfo
+export gOps = arrayNew ()
+export gFuncs : Array FuncInfo
+export gFuncs = arrayNew ()
+export gVals : Array ValInfo
+export gVals = arrayNew ()
+export gModules : Array SurfaceModule
+export gModules = arrayNew ()
+export gFields : Map String Int
+export gFields = mapNew ()
+export gModulesInfo : Map String ModuleInfo
+export gModulesInfo = mapNew ()
+export gClasses : Map String ClassInfo
+export gClasses = mapNew ()
+export gInstances : Map String InstanceInfo
+export gInstances = mapNew ()
+
+export fieldId : String -> Int
+export fieldId label =
+  if mapHas gFields label then
+    mapGet gFields label 0
+  else do
+    let id = freshFieldId ()
+    mapSet gFields label id
+    id
+
+export gRoleCtors : Map String Int
+export gRoleCtors = mapNew ()
+export gRoleTypes : Map String String
+export gRoleTypes = mapNew ()
+export gTypeRoles : Map String String
+export gTypeRoles = mapNew ()
+export gRoleClasses : Map String String
+export gRoleClasses = mapNew ()
+export gRoleMethodClass : Map String String
+export gRoleMethodClass = mapNew ()
+export gRoleMethodName : Map String String
+export gRoleMethodName = mapNew ()
+export gClassRoles : Map String String
+export gClassRoles = mapNew ()

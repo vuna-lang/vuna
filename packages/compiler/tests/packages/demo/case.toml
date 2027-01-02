@@ -1,0 +1,9 @@
+[executors]
+compiler-package = "Tests.Executors.package"
+
+[case]
+name = "compiler/packages/demo"
+executor = "compiler-package"
+entry = "apps/Main.vuna"
+expected = "expected.out"
+timeout = 30

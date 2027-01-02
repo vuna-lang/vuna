@@ -1,0 +1,21 @@
+-- | Curated explicit prelude for Vuna programs.
+
+export module Base.Basic
+export module Base.Function
+export module Base.Data.Bool
+export module Base.Data.Tuple
+export module Base.Data.List
+export module Base.Data.Maybe
+export module Base.Data.Result
+export module Base.Data.Nat
+export module Base.Class.Eq
+export module Base.Class.Ord
+export module Base.Class.Num
+export module Base.Class.FromInt
+export module Base.Class.Show
+export module Base.Class.Functor
+export module Base.Class.Applicative
+export module Base.Class.Monad
+export module Base.Instances.Primitive
+export module Base.Instances.Maybe
+export module Base.Instances.List

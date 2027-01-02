@@ -1,0 +1,9 @@
+[package]
+name = "compiler-surface"
+
+[dependencies]
+base = { path = "../base" }
+compiler-common = { path = "../compiler-common" }
+
+[test-dependencies]
+test = { path = "../test" }

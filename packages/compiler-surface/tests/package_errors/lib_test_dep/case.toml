@@ -1,0 +1,9 @@
+[executors]
+surface-check-error = "Tests.Executors.checkError"
+
+[case]
+name = "surface/package_errors/lib_test_dep"
+executor = "surface-check-error"
+entry = "apps/Main.vuna"
+expected = "expected.err"
+timeout = 30

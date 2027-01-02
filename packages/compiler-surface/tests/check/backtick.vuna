@@ -1,0 +1,17 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+plus : Int -> Int -> Int
+plus a b = a + b
+
+compose : (Int -> Int) -> (Int -> Int) -> Int -> Int
+compose f g x = f (g x)
+
+main : () ->{io} ()
+main () =
+  let
+    a = 20 `plus` 22
+    b = 1 `plus` 2 `plus` 3
+    c = compose (\x => x + 1) (\x => x * 2) 20 `plus` 1
+  in println (strFromInt a ++ "," ++ strFromInt b ++ "," ++ strFromInt c)

@@ -1,0 +1,55 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Color(..) : Type where
+  Red : Color
+  Green : Color
+  Blue : Color
+
+record Point where
+  x : Int
+  y : Int
+
+describe : Color -> String
+describe Red = "red"
+describe Green = "green"
+describe _ = "other"
+
+addPoints : Point -> Point -> Point
+addPoints a b = { x = a.x + b.x, y = a.y + b.y }
+
+shift : Point -> Point
+shift p = { p | x = p.x + 10 }
+
+getX : Point -> Int
+getX { x = v, y = _ } = v
+
+mkPoint : Int -> Int -> Point
+mkPoint x y = Point x y
+
+sumPoint : Point -> Int
+sumPoint (Point x y) = x + y
+
+pointX : Point -> Int
+pointX = Point.x
+
+pointXArg : Point -> Int
+pointXArg p = Point.x p
+
+main : () ->{io} ()
+main () = do
+  let p = { x = 1, y = 2 }
+  let q = addPoints p { x = 3, y = 4 }
+  let r = shift q
+  let pos = mkPoint 5 6
+  let c = case Green of
+    Red => "r"
+    Green => "g"
+    Blue => "b"
+  println (describe Red)
+  println (describe Blue)
+  println c
+  println (strFromInt (getX r))
+  println (strConcat "x=" (strFromInt r.x))
+  println (strFromInt (sumPoint pos + pointX pos + pointXArg pos))

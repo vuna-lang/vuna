@@ -1,0 +1,35 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Data.Vec
+import Base.Prelude
+type Pair a b = (a, b)
+type NatList = List Nat
+
+swap : Pair a b -> Pair b a
+swap (x, y) = (y, x)
+
+lenNat : NatList -> Int
+lenNat xs = length xs
+
+pairVec : (n : Nat) ** Vec n Int
+pairVec = (Succ (Succ Zero), VCons 1 (VCons 2 VNil))
+
+eqZero : Zero = Zero
+eqZero = refl ()
+
+eqVar : {n : Nat} -> n = n
+eqVar = refl ()
+
+vappendLocal : {m : Nat} -> {n : Nat} -> {a : Type} -> Vec m a -> Vec n a -> Vec (Plus m n) a
+vappendLocal VNil ys = ys
+vappendLocal (VCons x xs) ys = VCons x (vappendLocal xs ys)
+
+main : () ->{io} ()
+main () =
+  let
+    p = swap (1, "x")
+    v = vappendLocal (VCons 10 VNil) (VCons 20 (VCons 30 VNil))
+    vals = vfoldr (\x acc => x + acc) 0 v
+    l = lenNat [Zero, Succ Zero]
+  in println (strFromInt (snd p) ++ "," ++ strFromInt vals ++ "," ++ strFromInt (vlen v) ++ "," ++ strFromInt l)

@@ -1,0 +1,16 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+even : Nat -> Int
+even n = odd n
+
+odd : Nat -> Int
+odd n = even n
+
+main : () ->{io} ()
+main () = println (strFromInt (even Zero))

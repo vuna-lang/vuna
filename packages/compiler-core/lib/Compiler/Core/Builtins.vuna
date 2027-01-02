@@ -1,0 +1,88 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Core.Syntax
+-- ---------------------------------------------------------------
+-- Intrinsic implementation table (keyed by compiler-owned dotted IDs).
+-- ---------------------------------------------------------------
+
+export makeBuiltins : () -> Map String BuiltinInfo
+export makeBuiltins () = do
+  let m = mapNew ()
+  addBuiltin m "string.length" 1 RbInt "rt_str_length"
+  addBuiltin m "string.at" 2 RbInt "rt_str_at"
+  addBuiltin m "string.substring" 3 RbStr "rt_str_substring"
+  addBuiltin m "string.fromInt" 1 RbStr "rt_str_from_int"
+  addBuiltin m "string.toInt" 1 RbInt "rt_str_to_int"
+  addBuiltin m "string.fromCode" 1 RbStr "rt_str_from_code"
+  addBuiltin m "string.concat" 2 RbStr "rt_str_concat"
+  addBuiltin m "string.concatArray" 1 RbStr "rt_str_concat_arr"
+  addBuiltin m "string.eq" 2 RbBool "rt_str_eq"
+  addBuiltin m "show.value" 1 RbStr "rt_show_val"
+  addBuiltin m "panic" 1 RbAny "rt_panic_val"
+  addBuiltin m "char.toInt" 1 RbInt "rt_char_to_int"
+  addBuiltin m "char.fromInt" 1 RbAny "rt_int_to_char"
+  addBuiltin m "char.toString" 1 RbStr "rt_char_to_string"
+  addBuiltin m "int.toFloat" 1 RbAny "rt_int_to_float"
+  addBuiltin m "float.toInt" 1 RbInt "rt_float_to_int"
+  addBuiltin m "float.fromString" 1 RbStr "rt_str_from_float"
+  addBuiltin m "float.parse" 1 RbAny "rt_str_to_float"
+  addBuiltin m "logic.refl" 1 RbUnit "rt_refl"
+  addBuiltin m "logic.transport" 2 RbAny "rt_transport"
+  addBuiltin m "logic.eqSym" 1 RbUnit "rt_refl"
+  addBuiltin m "logic.eqTrans" 2 RbUnit "rt_eq_trans"
+  addBuiltin m "io.print" 1 RbUnit "rt_print"
+  addBuiltin m "io.println" 1 RbUnit "rt_println"
+  addBuiltin m "io.eprint" 1 RbUnit "rt_eprint"
+  addBuiltin m "io.eprintln" 1 RbUnit "rt_eprintln"
+  addBuiltin m "io.readFile" 1 RbStr "rt_read_file"
+  addBuiltin m "io.writeFile" 2 RbUnit "rt_write_file"
+  addBuiltin m "io.fileExists" 1 RbBool "rt_file_exists"
+  addBuiltin m "io.system" 1 RbInt "rt_system"
+  addBuiltin m "io.exit" 1 RbUnit "rt_exit"
+  addBuiltin m "io.argCount" 1 RbInt "rt_arg_count"
+  addBuiltin m "io.argAt" 1 RbStr "rt_arg_at"
+  addBuiltin m "io.spawnProcess" 4 RbInt "rt_spawn_process"
+  addBuiltin m "io.waitProcessAny" 1 RbAny "rt_wait_process_any"
+  addBuiltin m "io.selfExe" 1 RbStr "rt_self_exe"
+  addBuiltin m "io.cpuCount" 1 RbInt "rt_cpu_count"
+  addBuiltin m "array.new" 1 RbAny "rt_array_new"
+  addBuiltin m "array.push" 2 RbUnit "rt_array_push"
+  addBuiltin m "array.get" 2 RbAny "rt_array_get"
+  addBuiltin m "array.set" 3 RbUnit "rt_array_set"
+  addBuiltin m "array.setRaw" 3 RbUnit "rt_array_set"
+  addBuiltin m "array.clear" 1 RbUnit "rt_array_clear"
+  addBuiltin m "array.length" 1 RbInt "rt_array_length"
+  addBuiltin m "map.new" 1 RbAny "rt_map_new"
+  addBuiltin m "map.set" 3 RbUnit "rt_map_set"
+  addBuiltin m "map.get" 3 RbAny "rt_map_get"
+  addBuiltin m "map.has" 2 RbBool "rt_map_has"
+  addBuiltin m "map.remove" 2 RbUnit "rt_map_remove"
+  addBuiltin m "map.keys" 1 RbAny "rt_map_keys"
+  addBuiltin m "tuple.first" 1 RbAny "rt_first"
+  addBuiltin m "tuple.second" 1 RbAny "rt_second"
+  addBuiltin m "nat.fromInt" 1 RbAny "rt_nat_from_int"
+  addBuiltin m "io.now" 1 RbInt "rt_now"
+  addBuiltin m "io.getEnv" 1 RbStr "rt_get_env"
+  addBuiltin m "io.removeFile" 1 RbInt "rt_remove_file"
+  addBuiltin m "bit.and" 2 RbInt "rt_bit_and"
+  addBuiltin m "bit.or" 2 RbInt "rt_bit_or"
+  addBuiltin m "bit.xor" 2 RbInt "rt_bit_xor"
+  addBuiltin m "bit.not" 1 RbInt "rt_bit_not"
+  addBuiltin m "bit.shl" 2 RbInt "rt_bit_shl"
+  addBuiltin m "bit.shr" 2 RbInt "rt_bit_shr"
+  addBuiltin m "nat.toInt" 1 RbInt "rt_nat_to_int"
+  addBuiltin m "nat.add" 2 RbAny "rt_nat_add"
+  addBuiltin m "nat.sub" 2 RbAny "rt_nat_sub"
+  addBuiltin m "nat.mul" 2 RbAny "rt_nat_mul"
+  addBuiltin m "math.sqrt" 1 RbAny "rt_sqrt"
+  addBuiltin m "math.abs" 1 RbAny "rt_abs"
+  addBuiltin m "float.toIntTrunc" 1 RbInt "rt_float_to_int"
+  addBuiltin m "record.replace" 3 RbAny "rt_rec_replace_value"
+  m
+
+export addBuiltin : Map String BuiltinInfo -> String -> Int -> BuiltinResultKind -> String -> Unit
+export addBuiltin m name arity result cfunc =
+  mapSet m name (BuiltinInfo name arity result cfunc (arrayNew ()))
+
+export gBuiltins : Map String BuiltinInfo
+export gBuiltins = makeBuiltins ()

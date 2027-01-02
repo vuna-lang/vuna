@@ -1,0 +1,17 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+bad : Nat2 -> Int
+bad n =
+  let
+    go Z2 = 0
+  in go n
+
+main : () ->{io} ()
+main () = println (strFromInt (bad Z2))

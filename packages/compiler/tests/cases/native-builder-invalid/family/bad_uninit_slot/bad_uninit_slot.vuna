@@ -1,8 +1,0 @@
-import Base
-import Base.Data.List
-import Compiler.Target.Native.Builder as Builder
-import Compiler.Target.Native.Model as Model
-import Compiler.Target.Native.Symbol as Symbol
-
-bad : List Model.Instr
-bad = Builder.erase (Builder.loadSlot Builder.beginPlan Model.Rax (Model.slotRefAt 0) Builder.isOk)

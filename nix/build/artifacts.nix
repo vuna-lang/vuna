@@ -1,37 +1,12 @@
-# 构建期生成的版本模块（发布序列上的版本号）。
-#
-# 编译器内建 `Prelude` 已改为运行时从随安装分发的 prelude 源码读取，不再生成
-# `PreludeState` / `PreludeSurface` 内嵌产物。
-{
-  pkgs,
-  buildInfo,
-  source,
-}:
+# 构建版本串（`<version>[.local.<源身份>]`）：发布流水线读它，写入产物 `lib/vuna/build-version`。
+{ pkgs, buildInfo }:
 let
-  inherit (buildInfo) version;
+  buildVersionFile = pkgs.writeText "src-vuna-build-version" "${buildInfo.full}\n";
 in
-rec {
-  src-vuna-version-module = pkgs.runCommand "src-vuna-version-module" { } ''
-    mkdir -p "$out"
-    cp ${pkgs.writeText "Version.vuna" buildInfo.module} "$out/Version.vuna"
-  '';
-
-  # 把生成的版本模块装回被拷贝的包源码树。
-  installVersionModule = ''
-    if [ -d packages/compiler ]; then
-      mkdir -p packages/compiler/lib/Compiler/Common
-      cp ${src-vuna-version-module}/Version.vuna packages/compiler/lib/Compiler/Common/Version.vuna
-      chmod u+w packages/compiler/lib/Compiler/Common/Version.vuna
-    fi
-  '';
-
-  # 完整构建串（`<version>[.local.<日期>]`）：发布流水线在小步骤里读它。
-  src-vuna-build-version = pkgs.writeText "src-vuna-build-version" "${buildInfo.full}\n";
+{
+  src-vuna-build-version = buildVersionFile;
 
   packages = {
-    inherit
-      src-vuna-version-module
-      src-vuna-build-version
-      ;
+    src-vuna-build-version = buildVersionFile;
   };
 }

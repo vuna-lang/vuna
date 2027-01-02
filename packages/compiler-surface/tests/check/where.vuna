@@ -1,0 +1,24 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+double : Int -> Int
+double x = y + y
+  where
+    y = x * 2
+
+triple : Int -> Int
+triple x = helper x + offset
+  where
+    helper n = n * 3
+    offset = 1
+
+quad : Int -> Int
+quad x =
+  helper x
+  where
+    helper n = n * 4
+
+main : () ->{io} ()
+main () =
+  println (strFromInt (double 21) ++ "," ++ strFromInt (triple 5) ++ "," ++ strFromInt (quad 10))

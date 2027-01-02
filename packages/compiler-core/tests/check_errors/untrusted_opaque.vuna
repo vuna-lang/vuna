@@ -1,0 +1,8 @@
+import Base.IO
+import Base.Prelude
+
+@opaque("array")
+export type MyArray a
+
+main : () ->{io} ()
+main () = println "x"

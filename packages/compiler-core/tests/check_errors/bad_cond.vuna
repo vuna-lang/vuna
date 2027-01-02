@@ -1,0 +1,6 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+main : () ->{io} ()
+main () =
+  if 1 then println "a" else println "b"

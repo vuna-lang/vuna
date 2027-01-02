@@ -2,22 +2,12 @@
 #
 # 只做「摆好依赖 + 调 `vuna build`」，不重新实现包解析 / 缓存（那些在编译器里）。
 # `deps` 的键是 `vuna.toml` 里写的**相对路径**（相对包目录），值是对应的派生；构建时把每个
-# 依赖原样摆到那个相对位置，manifest 不需要改写。`compiler` 是带 `bin/vuna` 的派生。
+# 依赖原样摆到那个相对位置，manifest 不需要改写。`compiler` 是带 `bin/vuna` 与 vuna home 的派生。
 { lib }:
 let
   inherit (lib) concatStringsSep mapAttrsToList;
 in
 {
-  # pkgs 显式传入：三方仓库用哪个 nixpkgs 由它决定。
-  #
-  # 例：
-  #   inputs.vuna.lib.mkVunaPackage {
-  #     pkgs = pkgs;                       # 三方仓库自己的 nixpkgs
-  #     pname = "hello";                   # 与 vuna.toml 的 [package] name 一致
-  #     src = ./hello;                     # 含 vuna.toml + apps/Main.vuna
-  #     compiler = inputs.vuna.packages.${system}.src-vuna;
-  #     deps = { "../base" = inputs.vuna.packages.${system}.src-base; };
-  #   }
   mkVunaPackage =
     {
       pkgs,
@@ -31,7 +21,7 @@ in
     pkgs.runCommand "${pname}-${version}"
       {
         nativeBuildInputs = [
-          pkgs.stdenv.cc
+          pkgs.clang
           pkgs.binutils
         ];
         meta = {
@@ -41,7 +31,7 @@ in
         };
       }
       ''
-        mkdir -p "$TMPDIR/pkg" "$TMPDIR/state"
+        mkdir -p "$TMPDIR/pkg" "$out/bin"
         cp -r ${src}/. "$TMPDIR/pkg/"
         chmod -R u+w "$TMPDIR/pkg"
         ${concatStringsSep "\n" (
@@ -52,18 +42,12 @@ in
             chmod -R u+w "$dest"
           '') deps
         )}
-        # 干净对象库：产物只由输入（源码 + 依赖 + 编译器）决定。
-        export VUNA_PKG_STATE="$TMPDIR/state"
-        export VUNA_ELAB_FULL=1
         ${concatStringsSep "\n" (mapAttrsToList (k: v: "export ${k}=${v}") env)}
         vuna=${compiler}/bin/vuna
-        "$vuna" build "$TMPDIR/pkg" --out "$out"
-        # `build` 按 manifest 的包名安装；pname 不同的时候按调用方给的名字落盘。
-        if [ ! -f "$out/bin/${pname}" ]; then
-          set -- "$out"/bin/*
-          if [ "$#" -eq 1 ] && [ -f "$1" ]; then
-            mv "$1" "$out/bin/${pname}"
-          fi
-        fi
+        entry="$TMPDIR/pkg/apps/Main.vuna"
+        [ -f "$entry" ] || { echo "mkVunaPackage: missing apps/Main.vuna in ${pname}" >&2; exit 1; }
+        "$vuna" build "$entry" --root "$TMPDIR/pkg" -o "$out/bin/${pname}" \
+          --cc ${pkgs.clang}/bin/clang
+        rm -f "$out/bin/${pname}.gen.ll" "$out/bin/${pname}.vn_rt.o" "$out/bin/${pname}.gen.o"
       '';
 }

@@ -1,0 +1,164 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+-- ---------------------------------------------------------------
+-- Core block normalization
+--
+-- RBlock / CoreStmtKind statement lists are lowered to the executable
+-- sequence forms RLet / RStmt / RBind.  Bind statements become RBind and
+-- are still resolved against the Monad instance during specialization.
+-- ---------------------------------------------------------------
+
+export gNormDoneBox = arrayOf1 0
+
+export normalizeProgram () =
+  if arrayGet gNormDoneBox 0 == 1 then 0
+  else do
+    arraySet gNormDoneBox 0 1
+    normalizeAllFuncs 0 (arrayLength gFuncs)
+    normalizeAllVals 0 (arrayLength gVals)
+    0
+
+export normalizeAllFuncs i n =
+  if i >= n then 0
+  else do
+    let fi = arrayGet gFuncs i
+    normalizeFuncClauses fi.fiClauses 0 (arrayLength fi.fiClauses)
+    normalizeAllFuncs (i + 1) n
+
+export normalizeFuncClauses cls i n =
+  if i >= n then 0
+  else do
+    let cl = arrayGet cls i
+    arraySet cls i (RClause cl.rcPats (normalizeExpr cl.rcBody))
+    normalizeFuncClauses cls (i + 1) n
+
+export normalizeAllVals i n =
+  if i >= n then 0
+  else do
+    let vi = arrayGet gVals i
+    arraySet vi.viExprBox 0 (normalizeExpr (arrayGet vi.viExprBox 0))
+    normalizeAllVals (i + 1) n
+
+export normalizeBlock e =
+  normalizeBlockStmts (rxStmts e) 0 (arrayLength (rxStmts e)) (normalizeExpr (rxResult e))
+
+export normalizeBlockStmts stmts i n rest =
+  if i >= n then rest
+  else
+    let st = arrayGet stmts i in
+    let rhs = normalizeExpr st.rhs in
+    let body = normalizeBlockStmts stmts (i + 1) n rest in
+    if st.sk == CsLet then normalizeBlockLet st rhs body
+    else if st.sk == CsExpr then
+      (RStmtE (st.id) (rhs) (body))
+    else if st.sk == CsBind then
+      (RBindE (st.pat) (rhs) (body))
+    else fail "internal: unknown core block statement"
+
+export normalizeBlockLet st rhs body =
+  case st.pat of
+    RPVar vid _ => (RLetE (vid) (rhs) (body))
+    RPWild => (RLetE (st.id) (rhs) (body))
+    _ =>
+      (RCaseE (rhs) (arrayOf (RAlt (st.pat) (body))))
+
+export normalizeExpr e =
+  let k = rxKind e in
+  if k == RBlock then normalizeBlock e
+  else if k == RBind then
+    (RBindE (rxPat e) (normalizeExpr (rxRhs e)) (normalizeExpr (rxBody e)))
+  else if k == RInterp then
+    (RInterpE (normalizeInterpParts (rxParts e) 0 (arrayLength (rxParts e))))
+  else if k == RApp then
+    (RAppE (normalizeExpr (rxFnExpr e)) (normalizeExprList (rxArgs e) 0 (arrayLength (rxArgs e))))
+  else if k == RLam then
+    (RLamE (rxParamIds e) (rxParamMults e) (rxParamAnnots e) (normalizeExpr (rxBody e)) (rxLid e) (rxHandler e))
+  else if k == RLet then
+    (RLetE (rxVarId e) (normalizeExpr (rxRhs e)) (normalizeExpr (rxBody e)))
+  else if k == RStmt then
+    (RStmtE (rxVarId e) (normalizeExpr (rxRhs e)) (normalizeExpr (rxBody e)))
+  else if k == RIf then
+    (RIfE (normalizeExpr (rxCond e)) (normalizeExpr (rxThenE e)) (normalizeExpr (rxElseE e)))
+  else if k == RCase then
+    (RCaseE (normalizeExpr (rxScrut e)) (normalizeAlts (rxAlts e) 0 (arrayLength (rxAlts e))))
+  else if k == RRecord then
+    (RRecordE (normalizeFields (rxFields e) 0 (arrayLength (rxFields e))))
+  else if k == RRecordUpdate then
+    (RRecordUpdateE (normalizeExpr (rxBase e)) (normalizeFields (rxFields e) 0 (arrayLength (rxFields e))))
+  else if k == RProj then
+    (RProjE (normalizeExpr (rxBase e)) (rxFid e) (rxLabel e))
+  else if k == RTuple then
+    (RTupleE (normalizeExprList (rxItems e) 0 (arrayLength (rxItems e))))
+  else if k == RBinOp then
+    (RBinOpE (rxBinOp e) (normalizeExpr (rxLhs e)) (normalizeExpr (rxRhs e)))
+  else if k == RUnOp then
+    (RUnOpE (rxUnOp e) (normalizeExpr (rxOperand e)))
+  else if k == RAnnot then
+    (RAnnotE (normalizeExpr (rxAnnotExpr e)) (rxAnnotTy e))
+  else if k == RHandle then
+    (RHandleE (normalizeExpr (rxCompLam e)) (normalizeExpr (rxRetLam e)) (normalizeHandleClauses (rxClauses e) 0 (arrayLength (rxClauses e))))
+  else e
+
+export normalizeExprList exprs i n = do
+  let out = arrayNew ()
+  normalizeExprListInto exprs i n out
+  out
+
+export normalizeExprListInto exprs i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (normalizeExpr (arrayGet exprs i))
+    normalizeExprListInto exprs (i + 1) n out
+
+export normalizeAlts alts i n = do
+  let out = arrayNew ()
+  normalizeAltsInto alts i n out
+  out
+
+export normalizeAltsInto alts i n out =
+  if i >= n then 0
+  else do
+    let a = arrayGet alts i
+    arrayPush out (RAlt (a.rpat) (normalizeExpr a.rbody))
+    normalizeAltsInto alts (i + 1) n out
+
+export normalizeFields fields i n = do
+  let out = arrayNew ()
+  normalizeFieldsInto fields i n out
+  out
+
+export normalizeFieldsInto fields i n out =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    arrayPush out (RField (f.fid) (f.label) (normalizeExpr f.val))
+    normalizeFieldsInto fields (i + 1) n out
+
+export normalizeInterpParts parts i n = do
+  let out = arrayNew ()
+  normalizeInterpPartsInto parts i n out
+  out
+
+export normalizeInterpPartsInto parts i n out =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    case p of
+      RIPText s => arrayPush out (RIPText s)
+      RIPExpr e => arrayPush out (RIPExpr (normalizeExpr e))
+    normalizeInterpPartsInto parts (i + 1) n out
+
+export normalizeHandleClauses clauses i n = do
+  let out = arrayNew ()
+  normalizeHandleClausesInto clauses i n out
+  out
+
+export normalizeHandleClausesInto clauses i n out =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    arrayPush out (RHandleClause (cl.hcKind) (cl.hcOp) (normalizeExpr cl.hcLambda))
+    normalizeHandleClausesInto clauses (i + 1) n out

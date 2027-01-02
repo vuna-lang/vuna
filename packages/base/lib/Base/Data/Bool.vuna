@@ -1,0 +1,21 @@
+import Base.Prim
+import Base.Basic
+
+export not : Bool -> Bool
+not True = False
+not False = True
+
+export and : Bool -> Bool -> Bool
+and True b = b
+and False _ = False
+
+export or : Bool -> Bool -> Bool
+or True _ = True
+or False b = b
+
+export xor : Bool -> Bool -> Bool
+xor True b = not b
+xor False b = b
+
+export otherwise : Bool
+otherwise = True

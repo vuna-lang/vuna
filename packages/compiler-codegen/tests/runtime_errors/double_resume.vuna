@@ -1,0 +1,19 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+effect choice
+  ctl pick : Int -> Int
+
+prog : () ->{choice} Int
+prog () =
+  let x = pick 0
+  in x + 1
+
+run : (() ->{choice} Int) -> Int
+run comp = handle (comp ())
+  return x -> x
+  ctl pick n k -> k n + k (n + 1)
+
+main : () ->{io} ()
+main () = println (strFromInt (run prog))

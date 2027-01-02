@@ -1,0 +1,8 @@
+import Base.Prelude
+
+infix 4 =~
+
+main : () ->{io} ()
+main () =
+  let z = 1 =~ 2 =~ 3
+  in println "x"

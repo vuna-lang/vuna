@@ -1,0 +1,172 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Surface.Syntax
+-- | Typed Surface AST nodes.
+--
+-- M1: surface type representation shared by Parser and Core.SurfaceTypes.
+
+export record EffRow where
+  erLabels : Array EffLabel
+  erTail : String
+
+export data EffLabel(..) where
+  MkEffLabel : String -> Array SurfaceType -> EffLabel
+
+export data TypeConstraint(..) where
+  MkConstraint : String -> Array SurfaceType -> TypeConstraint
+
+export data TypeField(..) where
+  MkTypeField : String -> SurfaceType -> TypeField
+
+export data SurfaceType(..) where
+  StName : String -> SurfaceType
+  StIntLit : Int -> SurfaceType
+  StUnit : SurfaceType
+  StRow : SurfaceType
+  StTuple : Array SurfaceType -> SurfaceType
+  StApp : SurfaceType -> Array SurfaceType -> SurfaceType
+  StEq : SurfaceType -> SurfaceType -> SurfaceType
+  StQual : Array TypeConstraint -> SurfaceType -> SurfaceType
+  StArrow@{ stArg : SurfaceType, stRet : SurfaceType, stRow : EffRow, stBinder : String, stMult : Int, stImplicit : Bool, stBinderTy : Maybe SurfaceType } : SurfaceType
+  StRecord@{ stFields : Array TypeField, stOpen : Bool, stTail : String } : SurfaceType
+  StSigma@{ stSigmaBinder : String, stSigmaArg : SurfaceType, stSigmaRet : SurfaceType } : SurfaceType
+
+
+export data NamedPatField(..) where
+  MkNamedPatField : String -> Pattern -> NamedPatField
+
+export data Pattern(..) where
+  PWild : Pattern
+  PVar : String -> Pattern
+  PInt : Int -> Pattern
+  PChar : Int -> Pattern
+  PFloat : String -> Pattern
+  PString : String -> Pattern
+  PCon : String -> Array Pattern -> Pattern
+  PTuple : Array Pattern -> Pattern
+  PList : Array Pattern -> Pattern
+  PCons : Pattern -> Pattern -> Pattern
+  PRecord : Array NamedPatField -> Bool -> Pattern
+  PAs : String -> Pattern -> Pattern
+  PUnit : Pattern
+  PNamedCtor : String -> Array NamedPatField -> Bool -> Pattern
+
+
+export data StringPart(..) where
+  SpText : String -> StringPart
+  SpInterp : Expr -> StringPart
+
+export data NamedExprField(..) where
+  MkNamedExprField : String -> Expr -> NamedExprField
+
+export data LetBinding(..) where
+  MkLetBinding : Pattern -> Array Pattern -> Expr -> LetBinding
+
+export data BlockStmt(..) where
+  BlockExpr : Expr -> BlockStmt
+  BlockLet : LetBinding -> BlockStmt
+  BlockBind : Pattern -> Expr -> BlockStmt
+
+export data CaseAlt(..) where
+  MkCaseAlt : Pattern -> Expr -> CaseAlt
+
+export data ReturnClause(..) where
+  MkReturnClause : Pattern -> Expr -> ReturnClause
+
+export data HandlerClause(..) where
+  MkHandlerClause : HandlerKind -> String -> Array Pattern -> Expr -> Int -> HandlerClause
+
+export data LamParam(..) where
+  MkLamParam : Pattern -> Int -> Maybe SurfaceType -> LamParam
+
+export data Expr(..) where
+  EInt : Int -> Expr
+  EChar : Int -> Expr
+  EFloat : String -> Expr
+  EString : Array StringPart -> Expr
+  EVar : String -> Expr
+  EApp : Expr -> Array Expr -> Expr
+  ELam : Array LamParam -> Expr -> Expr
+  ELet : Array LetBinding -> Expr -> Expr
+  EBlock : Array BlockStmt -> Expr
+  EIf : Expr -> Expr -> Expr -> Expr
+  ECase : Expr -> Array CaseAlt -> Expr
+  ERecord : Array NamedExprField -> Expr
+  ERecordUpdate : Expr -> Array NamedExprField -> Expr
+  EProj : Expr -> String -> Expr
+  ETuple : Array Expr -> Expr
+  EUnit : Expr
+  EList : Array Expr -> Expr
+  ECons : Expr -> Expr -> Expr
+  EBinOp : String -> Expr -> Expr -> Expr
+  EUnary : String -> Expr -> Expr
+  EHandle : Expr -> Maybe ReturnClause -> Array HandlerClause -> Expr
+  ENamedCtor : String -> Array NamedExprField -> Expr
+  EAnnot : Expr -> SurfaceType -> Expr
+  EImpossible : Expr
+  EHandler : Maybe ReturnClause -> Array HandlerClause -> Expr
+
+
+export data ImportKind(..) where
+  ImportName : ImportKind
+  ImportAllCtors : ImportKind
+  ImportCtorList : Array String -> ImportKind
+
+export data ImportItem(..) where
+  MkImportItem@{ iiName : String, iiKind : ImportKind } : ImportItem
+
+export data CtorExportMode(..) where
+  ExportNoCtors : CtorExportMode
+  ExportAllCtors : CtorExportMode
+  ExportCtorList : Array String -> CtorExportMode
+
+export data FixityAssoc(..) where
+  AssocLeft : FixityAssoc
+  AssocRight : FixityAssoc
+  AssocNone : FixityAssoc
+
+export data CtorDecl(..) where
+  MkCtorDecl@{ ctName : String, ctArity : Int, ctLine : Int, ctType : SurfaceType, ctFields : Array String, ctRole : String } : CtorDecl
+
+export data FieldDecl(..) where
+  MkFieldDecl@{ fdName : String, fdType : SurfaceType, fdLine : Int } : FieldDecl
+
+export data EffectOpDecl(..) where
+  MkEffectOpDecl@{ eoName : String, eoKind : HandlerKind, eoType : SurfaceType, eoArity : Int, eoLine : Int } : EffectOpDecl
+
+export data ClassMethodDecl(..) where
+  MkClassMethodDecl@{ cmName : String, cmType : SurfaceType, cmArity : Int, cmLine : Int, cmRole : String } : ClassMethodDecl
+
+export data InstanceMethodDecl(..) where
+  MkInstanceMethodDecl@{ imName : String, imPats : Array Pattern, imBody : Expr, imLine : Int } : InstanceMethodDecl
+
+export data Decl(..) where
+  DImport@{ diModule : String, diAlias : String, diQualifiedOnly : Bool, diHasItems : Bool, diItems : Array ImportItem, diExportFlag : Bool, diExportModule : Bool, diLine : Int } : Decl
+  DData@{ ddName : String, ddParams : Array String, ddKind : SurfaceType, ddCtors : Array CtorDecl, ddExportFlag : Bool, ddCtorMode : CtorExportMode, ddIsNewtype : Bool, ddDerivings : Array String, ddRole : String, ddLine : Int } : Decl
+  DRecord@{ drName : String, drParams : Array String, drFields : Array FieldDecl, drExportFlag : Bool, drLine : Int } : Decl
+  DSig@{ dsName : String, dsType : SurfaceType, dsIsAxiom : Bool, dsBuiltin : String, dsExportFlag : Bool, dsLine : Int } : Decl
+  DClause@{ dcName : String, dcPats : Array Pattern, dcBody : Expr, dcExportFlag : Bool, dcLine : Int } : Decl
+  DEffect@{ deName : String, deParams : Array String, deOps : Array EffectOpDecl, deExportFlag : Bool, deIsLinear : Bool, deLine : Int } : Decl
+  DFixity@{ dfName : String, dfOps : Array String, dfPrec : Int, dfAssoc : FixityAssoc, dfExportFlag : Bool, dfLine : Int } : Decl
+  DClass@{ dclName : String, dclParams : Array String, dclParents : Array TypeConstraint, dclMethods : Array ClassMethodDecl, dclRole : String, dclExportFlag : Bool, dclLine : Int } : Decl
+  DInstance@{ dinClass : String, dinType : SurfaceType, dinMethods : Array InstanceMethodDecl, dinExportFlag : Bool, dinLine : Int } : Decl
+  DTypeAlias@{ dtaName : String, dtaParams : Array String, dtaType : SurfaceType, dtaExportFlag : Bool, dtaLine : Int } : Decl
+  DOpaque@{ doName : String, doParams : Array String, doTypeId : String, doRole : String, doExportFlag : Bool, doLine : Int } : Decl
+
+export record SurfaceModule where
+  smName : String
+  smPath : String
+  smDecls : Array Decl
+
+export mkSurfaceModule : String -> String -> Array Decl -> SurfaceModule
+mkSurfaceModule name path decls =
+  { smName = name, smPath = path, smDecls = decls }
+
+-- Counts syntactic arrow arity of a surface type (used by parser/type resolution).
+export arrowChainArity : SurfaceType -> Int
+arrowChainArity ty =
+  case ty of
+    StQual _ body => arrowChainArity body
+    StArrow@{ stRet = ret, stImplicit = implicit, .. } =>
+      if implicit then arrowChainArity ret else 1 + arrowChainArity ret
+    _ => 0

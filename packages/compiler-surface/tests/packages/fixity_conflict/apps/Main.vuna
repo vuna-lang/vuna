@@ -1,0 +1,7 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import A
+import B
+main : () ->{io} ()
+main () = println "x"

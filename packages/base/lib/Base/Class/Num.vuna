@@ -1,0 +1,11 @@
+import Base.Prim
+@role("role.class.num")
+export class Num a where
+  @role("role.num.add")
+  (+) : a -> a -> a
+  @role("role.num.sub")
+  (-) : a -> a -> a
+  @role("role.num.mul")
+  (*) : a -> a -> a
+  @role("role.num.div")
+  (/) : a -> a -> a

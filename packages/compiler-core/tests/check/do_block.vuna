@@ -1,0 +1,40 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Do blocks are general sequencing blocks: effects and monadic binding are
+-- orthogonal, and non-final expressions must be Unit or effectful.
+
+mh : Maybe Int -> () ->{io} Maybe Int
+mh m () = do
+  x <- m
+  println "after-bind"
+  pure (x + 1)
+
+lh : List Int -> () ->{io} List Int
+lh xs () = do
+  x <- xs
+  println "item"
+  pure (x * 2)
+
+arr : () -> Array Int
+arr () = do
+  let a = arrayNew ()
+  arrayPush a 1
+  arrayPush a 2
+  a
+
+pairStep : Maybe (Int, Int) -> () -> Maybe Int
+pairStep m () = do
+  (a, b) <- m
+  pure (a + b)
+
+pairLet : () -> Int
+pairLet () = do
+  let (a, b) = (3, 4)
+  a * b
+
+main : () ->{io} ()
+main () = do
+  let a = arr ()
+  println (strFromInt (arrayLength a))

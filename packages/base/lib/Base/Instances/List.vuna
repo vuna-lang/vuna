@@ -1,0 +1,17 @@
+import Base.Prim
+import Base.Basic
+import Base.Class.Functor
+import Base.Class.Applicative
+import Base.Class.Monad
+import Base.Data.List
+
+instance Functor List where
+  fmap f xs = map f xs
+
+instance Applicative List where
+  pure x = Cons x Nil
+  ap fs xs = flatMap (\f => map f xs) fs
+  liftA2 f xs ys = flatMap (\x => map (\y => f x y) ys) xs
+
+instance Monad List where
+  (>>=) xs f = flatMap f xs

@@ -1,0 +1,12 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+bad : () -> Array Int
+bad () = do
+  let a = arrayNew ()
+  arrayPush a 1
+  arrayPush a "oops"
+  a
+
+main : () ->{io} ()
+main () = println "x"

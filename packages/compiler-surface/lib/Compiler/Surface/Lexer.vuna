@@ -1,0 +1,725 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Surface.Syntax
+-- | Lexer (extracted from Main.vuna).
+
+
+export record LexState where
+  lxSrc : String
+  lxI : Int
+  lxN : Int
+  lxLine : Int
+  lxCol : Int
+  lxTokens : Array Token
+  lxIndentStack : Array Int
+  lxIndentTop : Int
+  lxDepth : Int
+  lxAtLineStart : Int
+  lxLineHadToken : Int
+  lxFilename : String
+
+export makeLex : () -> LexState
+export makeLex () = do
+  let stack = arrayNew ()
+  arrayEnsureSet stack 0 0
+  {
+    lxSrc = "",
+    lxI = 0,
+    lxN = 0,
+    lxLine = 1,
+    lxCol = 1,
+    lxTokens = arrayNew (),
+    lxIndentStack = stack,
+    lxIndentTop = 1,
+    lxDepth = 0,
+    lxAtLineStart = 1,
+    lxLineHadToken = 0,
+    lxFilename = ""
+  }
+
+export gLexBox : Array LexState
+export gLexBox = arrayOf1 (makeLex ())
+
+export lexStateGet : () -> LexState
+export lexStateGet () = arrayGet gLexBox 0
+
+export lexStateSet : LexState -> Unit
+export lexStateSet s = arraySet gLexBox 0 s
+
+export lexSetSrc : String -> Unit
+lexSetSrc v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxSrc = v }
+
+export lexSetI : Int -> Unit
+lexSetI v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxI = v }
+
+export lexSetN : Int -> Unit
+lexSetN v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxN = v }
+
+export lexSetLine : Int -> Unit
+lexSetLine v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxLine = v }
+
+export lexSetCol : Int -> Unit
+lexSetCol v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxCol = v }
+
+export lexSetTokens : Array Token -> Unit
+lexSetTokens v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxTokens = v }
+
+export lexSetIndentStack : Array Int -> Unit
+lexSetIndentStack v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxIndentStack = v }
+
+export lexSetIndentTop : Int -> Unit
+lexSetIndentTop v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxIndentTop = v }
+
+export lexSetDepth : Int -> Unit
+lexSetDepth v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxDepth = v }
+
+export lexSetAtLineStart : Int -> Unit
+lexSetAtLineStart v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxAtLineStart = v }
+
+export lexSetLineHadToken : Int -> Unit
+lexSetLineHadToken v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxLineHadToken = v }
+
+export lexSetFilename : String -> Unit
+lexSetFilename v = do
+  let s = lexStateGet ()
+  lexStateSet { s | lxFilename = v }
+
+export lpeek : Int -> Int
+export lpeek off =
+  let i = (lexStateGet ()).lxI + off in
+  if i >= (lexStateGet ()).lxN then -1 else strAt ((lexStateGet ()).lxSrc) i
+
+export ladvanceOne : () -> Unit
+export ladvanceOne () =
+  let i = (lexStateGet ()).lxI in
+  if i < (lexStateGet ()).lxN then do
+    let ch = strAt ((lexStateGet ()).lxSrc) i
+    if ch == 10 then do
+      lexSetLine ((lexStateGet ()).lxLine + 1)
+      lexSetCol 1
+    else lexSetCol ((lexStateGet ()).lxCol + 1)
+    lexSetI (i + 1)
+  else Unit
+
+export ladvanceN k =
+  if k <= 0 then 0
+  else do
+    ladvanceOne ()
+    ladvanceN (k - 1)
+
+export mkToken : TokenKind -> TokenValue -> Int -> Int -> Token
+export mkToken kind val line col = { tk = kind, tv = val, tl = line, tc = col }
+
+export lpushTok : TokenKind -> TokenValue -> Int -> Int -> ()
+export lpushTok kind val line col =
+  let tokens = (lexStateGet ()).lxTokens in
+  arrayPush tokens (mkToken kind val line col)
+
+export isContentTokenKind : TokenKind -> Int
+export isContentTokenKind kind =
+  if kind == TkIdent then 1
+  else if kind == TkIntLit then 1
+  else if kind == TkStringLit then 1
+  else if kind == TkCharLit then 1
+  else if kind == TkFloatLit then 1
+  else if kind == TkSym then 1
+  else 0
+
+export lemit : TokenKind -> TokenValue -> Int -> Int -> ()
+export lemit kind val line col = do
+  if isContentTokenKind kind == 1 then lexSetLineHadToken 1 else Unit
+  lpushTok kind val line col
+
+export lindentTopLevel : () -> Int
+export lindentTopLevel () =
+  arrayGet ((lexStateGet ()).lxIndentStack) ((lexStateGet ()).lxIndentTop - 1)
+
+export lindentPush : Int -> Unit
+export lindentPush level = do
+  arrayEnsureSet ((lexStateGet ()).lxIndentStack) ((lexStateGet ()).lxIndentTop) level
+  lexSetIndentTop ((lexStateGet ()).lxIndentTop + 1)
+
+export lindentPop : () -> Unit
+export lindentPop () =
+  lexSetIndentTop ((lexStateGet ()).lxIndentTop - 1)
+
+export lpopIndents indent =
+  let top = (lexStateGet ()).lxIndentTop in
+  let topLevel = lindentTopLevel () in
+  if top > 1 && indent < topLevel then do
+    lindentPop ()
+    lpushTok TkDedent TvNone ((lexStateGet ()).lxLine) (indent + 1)
+    lpopIndents indent
+  else if indent != topLevel then
+    fail "inconsistent indentation"
+  else 0
+
+export lapplyIndent : Int -> Int
+export lapplyIndent indent =
+  if (lexStateGet ()).lxDepth != 0 then 0
+  else
+    let topLevel = lindentTopLevel () in
+    if indent > topLevel then do
+      lindentPush indent
+      lpushTok TkIndent TvNone ((lexStateGet ()).lxLine) (indent + 1)
+      0
+    else if indent < topLevel then do
+      lpopIndents indent
+      0
+    else 0
+
+export lcountIndent acc =
+  let ch = lpeek 0 in
+  if ch == 32 then do
+    ladvanceOne ()
+    lcountIndent (acc + 1)
+  else if ch == 9 then
+    fail "tabs are not allowed for indentation"
+  else acc
+
+export lskipComment () =
+  let ch = lpeek 0 in
+  if ch == -1 then 0
+  else if ch == 10 then 0
+  else do
+    ladvanceOne ()
+    lskipComment ()
+
+-- Nested block comments {- ... -}; returns 1 if a newline was crossed.
+export lskipBlockComment : Int -> Int
+export lskipBlockComment depth =
+  lskipBlockCommentGo (depth - 1) 0
+
+export lskipBlockCommentGo depth sawNewline =
+  let ch = lpeek 0 in
+  if ch == -1 then fail "unterminated block comment"
+  else if ch == 123 && lpeek 1 == 45 then do
+    ladvanceN 2
+    lskipBlockCommentGo (depth + 1) sawNewline
+  else if ch == 45 && lpeek 1 == 125 then do
+    ladvanceN 2
+    if depth == 1 then sawNewline
+    else lskipBlockCommentGo (depth - 1) sawNewline
+  else do
+    let nextSaw = if ch == 10 then 1 else sawNewline
+    ladvanceOne ()
+    lskipBlockCommentGo depth nextSaw
+
+export lhandleLineStart () =
+  let indent = lcountIndent 0 in
+  let ch = lpeek 0 in
+  if ch == -1 then do
+    lexSetAtLineStart 0
+    0
+  else if ch == 10 then do
+    ladvanceOne ()
+    lhandleLineStart ()
+  else if ch == 45 && lpeek 1 == 45 then do
+    lskipComment ()
+    if lpeek 0 == 10 then ladvanceOne () else Unit
+    lhandleLineStart ()
+  else if ch == 123 && lpeek 1 == 45 then
+    let saw = lskipBlockComment 1 in
+    if saw == 1 then lhandleLineStart ()
+    else do
+      lapplyIndent indent
+      lexSetAtLineStart 0
+      1
+  else do
+    lapplyIndent indent
+    lexSetAtLineStart 0
+    1
+
+export lscanIdent : Int -> Int -> Unit
+export lscanIdent line col = do
+  let start = (lexStateGet ()).lxI
+  lscanIdentLoop ()
+  let name = strSubstring start ((lexStateGet ()).lxI - start) ((lexStateGet ()).lxSrc)
+  lemit TkIdent (TvStr name) line col
+
+export lscanIdentLoop () =
+  let ch = lpeek 0 in
+  if isIdentChar ch then do
+    ladvanceOne ()
+    lscanIdentLoop ()
+  else 0
+
+export isIdentStart : Int -> Bool
+export isIdentStart ch = (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95
+export isIdentChar : Int -> Bool
+export isIdentChar ch = isIdentStart ch || (ch >= 48 && ch <= 57) || ch == 39
+
+export stripUnderscores : String -> String
+export stripUnderscores text = do
+  let out = arrayNew ()
+  stripUnderscoresGo text 0 (strLength text) out
+  cat out
+
+export stripUnderscoresGo text i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt text i
+    if ch == 95 then 0 else arrayPush out (strFromCode ch)
+    stripUnderscoresGo text (i + 1) n out
+
+export isDigitCh : Int -> Bool
+export isDigitCh ch = ch >= 48 && ch <= 57
+
+export lscanDigitsUnder () =
+  let ch = lpeek 0 in
+  if isDigitCh ch || ch == 95 then do
+    ladvanceOne ()
+    lscanDigitsUnder ()
+  else 0
+
+export lscanIntLoop () =
+  let ch = lpeek 0 in
+  if (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95 then do
+    ladvanceOne ()
+    lscanIntLoop ()
+  else 0
+
+export lscanExponent : () -> Unit
+export lscanExponent () =
+  let ch = lpeek 0 in
+  if ch == 101 || ch == 69 then do
+    ladvanceOne ()
+    if lpeek 0 == 43 || lpeek 0 == 45 then ladvanceOne () else Unit
+    let before = (lexStateGet ()).lxI
+    lscanDigitsUnder ()
+    if (lexStateGet ()).lxI == before then fail "invalid float literal exponent" else Unit
+  else Unit
+
+export lscanIntLit : Int -> Int -> Unit
+export lscanIntLit line col =
+  let start = (lexStateGet ()).lxI in
+  let c0 = lpeek 0 in
+  let c1 = lpeek 1 in
+  if c0 == 48 && (c1 == 120 || c1 == 88 || c1 == 98 || c1 == 66 || c1 == 111 || c1 == 79) then do
+    lscanIntLoop ()
+    let text = strSubstring start ((lexStateGet ()).lxI - start) ((lexStateGet ()).lxSrc)
+    lemit TkIntLit (TvInt (parseIntLiteral text)) line col
+  else do
+    lscanDigitsUnder ()
+    let isFloat =
+      if lpeek 0 == 46 && lpeek 1 >= 48 && lpeek 1 <= 57 then do
+        ladvanceOne ()
+        lscanDigitsUnder ()
+        lscanExponent ()
+        1
+      else if lpeek 0 == 101 || lpeek 0 == 69 then do
+        lscanExponent ()
+        1
+      else 0
+    let text = strSubstring start ((lexStateGet ()).lxI - start) ((lexStateGet ()).lxSrc)
+    if isFloat == 1 then
+      lemit TkFloatLit (TvFloat (stripUnderscores text)) line col
+    else
+      lemit TkIntLit (TvInt (parseIntLiteral text)) line col
+
+export hexDigitVal : Int -> Int
+export hexDigitVal ch =
+  if ch >= 48 && ch <= 57 then ch - 48
+  else if ch >= 65 && ch <= 70 then ch - 65 + 10
+  else if ch >= 97 && ch <= 102 then ch - 97 + 10
+  else 0 - 1
+
+export digitsVal base text i n acc =
+  if i >= n then acc
+  else
+    let ch = strAt text i in
+    if ch == 95 then digitsVal base text (i + 1) n acc
+    else
+      let d = hexDigitVal ch in
+      if d < 0 || d >= base then fail ("invalid integer literal: " ++ text)
+      else digitsVal base text (i + 1) n (acc * base + d)
+
+export parseIntLiteral : String -> Int
+export parseIntLiteral text =
+  let n = strLength text in
+  if n >= 2 && strAt text 0 == 48 then
+    let c = strAt text 1 in
+    if c == 120 || c == 88 then digitsVal 16 text 2 n 0
+    else if c == 98 || c == 66 then digitsVal 2 text 2 n 0
+    else if c == 111 || c == 79 then digitsVal 8 text 2 n 0
+    else digitsVal 10 text 0 n 0
+  else digitsVal 10 text 0 n 0
+
+export lscanHexCode count acc =
+  if count <= 0 then acc
+  else do
+    let ch = lpeek 0
+    let d = hexDigitVal ch
+    if d < 0 then fail "invalid hex escape" else 0
+    ladvanceOne ()
+    lscanHexCode (count - 1) (acc * 16 + d)
+
+export utf8FromCode : Int -> String
+export utf8FromCode code =
+  if code < 128 then strFromCode code
+  else if code < 2048 then strFromCode (192 + code / 64) ++ strFromCode (128 + code % 64)
+  else strFromCode (224 + code / 4096) ++ strFromCode (128 + (code / 64) % 64) ++ strFromCode (128 + code % 64)
+
+export escapeChar : Int -> String
+export escapeChar esc =
+  if esc == 110 then "\n"
+  else if esc == 116 then "\t"
+  else if esc == 114 then "\r"
+  else if esc == 98 then strFromCode 8
+  else if esc == 102 then strFromCode 12
+  else if esc == 118 then strFromCode 11
+  else if esc == 97 then strFromCode 7
+  else if esc == 92 then "\\"
+  else if esc == 34 then "\""
+  else if esc == 39 then "'"
+  else if esc == 48 then strFromCode 0
+  else fail ("unsupported escape \\" ++ strFromCode esc)
+
+export lscanStringEscapePiece : () -> String
+export lscanStringEscapePiece () =
+  let esc = lpeek 0 in
+  if esc == -1 then fail "unterminated escape"
+  else if esc == 120 then do
+    ladvanceOne ()
+    let code = lscanHexCode 2 0
+    strFromCode code
+  else if esc == 117 then do
+    ladvanceOne ()
+    let code = lscanHexCode 4 0
+    utf8FromCode code
+  else do
+    ladvanceOne ()
+    escapeChar esc
+
+export escapeCharCode : Int -> Int
+export escapeCharCode esc =
+  if esc == 110 then 10
+  else if esc == 116 then 9
+  else if esc == 114 then 13
+  else if esc == 98 then 8
+  else if esc == 102 then 12
+  else if esc == 118 then 11
+  else if esc == 97 then 7
+  else if esc == 92 then 92
+  else if esc == 34 then 34
+  else if esc == 39 then 39
+  else if esc == 48 then 0
+  else fail ("unsupported escape \\" ++ strFromCode esc)
+
+export lscanCharLit : Int -> Int -> Unit
+export lscanCharLit line col = do
+  ladvanceOne ()
+  let ch = lpeek 0
+  if ch == -1 || ch == 10 || ch == 39 then fail "invalid character literal" else Unit
+  let code =
+    if ch == 92 then do
+      ladvanceOne ()
+      let esc = lpeek 0
+      if esc == -1 then fail "unterminated character escape" else Unit
+      if esc == 120 then do
+        ladvanceOne ()
+        lscanHexCode 2 0
+      else if esc == 117 then do
+        ladvanceOne ()
+        lscanHexCode 4 0
+      else do
+        ladvanceOne ()
+        escapeCharCode esc
+    else do
+      ladvanceOne ()
+      ch
+  if lpeek 0 != 39 then fail "unterminated character literal" else Unit
+  ladvanceOne ()
+  lemit TkCharLit (TvChar code) line col
+
+export lscanString : Int -> Int -> Unit
+export lscanString line col = do
+  ladvanceOne ()
+  let parts = arrayNew ()
+  let litParts = arrayNew ()
+  lscanStringLoop line col parts litParts
+
+-- Triple-quoted multiline string: triple quote delimited.
+-- Supports the same escapes and ${expr} interpolation as normal strings.
+export lscanTripleString : Int -> Int -> Unit
+export lscanTripleString line col = do
+  ladvanceN 3
+  let parts = arrayNew ()
+  let litParts = arrayNew ()
+  lscanTripleStringLoop line col parts litParts
+
+export lscanTripleStringLoop line col parts litParts =
+  let ch = lpeek 0 in
+  if ch == -1 then
+    fail "unterminated triple-quoted string literal"
+  else if ch == 34 && lpeek 1 == 34 && lpeek 2 == 34 then do
+    ladvanceN 3
+    if arrayLength litParts > 0 then
+      arrayPush parts (RawText (cat litParts))
+    else 0
+    if arrayLength parts == 0 then
+      arrayPush parts (RawText "")
+    else 0
+    lemit TkStringLit (TvParts parts) line col
+  else if ch == 92 then do
+    ladvanceOne ()
+    arrayPush litParts (lscanStringEscapePiece ())
+    lscanTripleStringLoop line col parts litParts
+  else if ch == 36 && lpeek 1 == 123 then do
+    ladvanceOne ()
+    ladvanceOne ()
+    if arrayLength litParts > 0 then
+      arrayPush parts (RawText (cat litParts))
+    else 0
+    let sub = lscanInterpBody ()
+    arrayPush parts (RawInterpSource sub)
+    lscanTripleStringLoop line col parts (arrayNew ())
+  else do
+    arrayPush litParts (strFromCode ch)
+    ladvanceOne ()
+    lscanTripleStringLoop line col parts litParts
+
+export lscanStringLoop line col parts litParts =
+  let ch = lpeek 0 in
+  if ch == -1 || ch == 10 then
+    fail "unterminated string literal"
+  else if ch == 34 then do
+    ladvanceOne ()
+    if arrayLength litParts > 0 then
+      arrayPush parts (RawText (cat litParts))
+    else 0
+    if arrayLength parts == 0 then
+      arrayPush parts (RawText "")
+    else 0
+    lemit TkStringLit (TvParts parts) line col
+  else if ch == 92 then do
+    ladvanceOne ()
+    arrayPush litParts (lscanStringEscapePiece ())
+    lscanStringLoop line col parts litParts
+  else if ch == 36 && lpeek 1 == 123 then do
+    ladvanceOne ()
+    ladvanceOne ()
+    if arrayLength litParts > 0 then
+      arrayPush parts (RawText (cat litParts))
+    else 0
+    let sub = lscanInterpBody ()
+    arrayPush parts (RawInterpSource sub)
+    lscanStringLoop line col parts (arrayNew ())
+  else do
+    arrayPush litParts (strFromCode ch)
+    ladvanceOne ()
+    lscanStringLoop line col parts litParts
+
+export lscanInterpBody : () -> String
+export lscanInterpBody () =
+  let start = (lexStateGet ()).lxI in
+  let src = lscanInterpGo start 1 0 0 in
+  src
+
+-- depth, inStr, escape are loop arguments; start is captured.
+export lscanInterpGo start depth inStr escape =
+  let ch = lpeek 0 in
+  if ch == -1 then
+    fail "unterminated string interpolation"
+  else if inStr == 1 then
+    if escape == 1 then do
+      ladvanceOne ()
+      lscanInterpGo start depth inStr 0
+    else if ch == 92 then do
+      ladvanceOne ()
+      lscanInterpGo start depth inStr 1
+    else if ch == 34 then do
+      ladvanceOne ()
+      lscanInterpGo start depth 0 0
+    else if ch == 10 then
+      fail "newline in interpolation string"
+    else do
+      ladvanceOne ()
+      lscanInterpGo start depth inStr 0
+  else if ch == 34 then do
+    ladvanceOne ()
+    lscanInterpGo start depth 1 0
+  else if ch == 10 then
+    fail "newline in string interpolation"
+  else if ch == 123 then do
+    ladvanceOne ()
+    lscanInterpGo start (depth + 1) 0 0
+  else if ch == 125 then
+    if depth == 1 then do
+      let src = strSubstring start ((lexStateGet ()).lxI - start) ((lexStateGet ()).lxSrc)
+      ladvanceOne ()
+      src
+    else do
+      ladvanceOne ()
+      lscanInterpGo start (depth - 1) 0 0
+  else do
+    ladvanceOne ()
+    lscanInterpGo start depth 0 0
+
+export makeMultiSyms : () -> Array String
+export makeMultiSyms () = do
+  let a = arrayNew ()
+  arrayPush a "->"
+  arrayPush a "=>"
+  arrayPush a "=="
+  arrayPush a "!="
+  arrayPush a "<="
+  arrayPush a ">="
+  arrayPush a "&&"
+  arrayPush a "||"
+  arrayPush a "::"
+  arrayPush a "++"
+  arrayPush a ".."
+  a
+
+export multiSyms : Array String
+export multiSyms = makeMultiSyms ()
+export singleSyms : String
+export singleSyms = "()[]{},:=.|\\+-*/%<>@`"
+
+-- Characters that may form custom symbolic operators.
+export isOperatorChar : Int -> Bool
+export isOperatorChar ch =
+  charInString "!$%&*+-./:<=>?@^|~" ch == 1
+
+export lscanOperatorChars () =
+  if isOperatorChar (lpeek 0) then do
+    ladvanceOne ()
+    lscanOperatorChars ()
+  else 0
+
+export findMultiSym : Int -> String
+export findMultiSym pos =
+  findMultiSymGo multiSyms pos 0 (arrayLength multiSyms)
+
+export findMultiSymGo syms pos i n =
+  if i >= n then ""
+  else
+    let s = arrayGet syms i in
+    if startsWithAt ((lexStateGet ()).lxSrc) pos s == 1 then s
+    else findMultiSymGo syms pos (i + 1) n
+
+export lscanSymbol : Int -> Int -> Unit
+export lscanSymbol line col =
+  let ch = lpeek 0 in
+  if isOperatorChar ch then do
+    let start = (lexStateGet ()).lxI
+    lscanOperatorChars ()
+    let sym = strSubstring start ((lexStateGet ()).lxI - start) ((lexStateGet ()).lxSrc)
+    lemit TkSym (TvStr sym) line col
+  else if charInString singleSyms ch == 1 then do
+    ladvanceOne ()
+    if ch == 40 || ch == 91 || ch == 123 then
+      lexSetDepth ((lexStateGet ()).lxDepth + 1)
+    else if ch == 41 || ch == 93 || ch == 125 then do
+      let d = (lexStateGet ()).lxDepth - 1
+      if d < 0 then fail "unmatched bracket" else Unit
+      lexSetDepth d
+    else Unit
+    lemit TkSym (TvStr (strFromCode ch)) line col
+  else
+    fail ("unexpected character " ++ strFromCode ch)
+
+export lscanToken : () -> Unit
+export lscanToken () =
+  let line = (lexStateGet ()).lxLine in
+  let col = (lexStateGet ()).lxCol in
+  let ch = lpeek 0 in
+  if isIdentStart ch then lscanIdent line col
+  else if ch >= 48 && ch <= 57 then lscanIntLit line col
+  else if ch == 39 then lscanCharLit line col
+  else if ch == 34 && lpeek 1 == 34 && lpeek 2 == 34 then lscanTripleString line col
+  else if ch == 34 then lscanString line col
+  else lscanSymbol line col
+
+export lpopAllIndents () =
+  if (lexStateGet ()).lxIndentTop > 1 then do
+    lindentPop ()
+    lpushTok TkDedent TvNone ((lexStateGet ()).lxLine) ((lexStateGet ()).lxCol)
+    lpopAllIndents ()
+  else 0
+
+export lexFinish : () -> Array Token
+export lexFinish () = do
+  if (lexStateGet ()).lxLineHadToken == 1 && (lexStateGet ()).lxDepth == 0 then do
+    lpushTok TkNewline TvNone ((lexStateGet ()).lxLine) ((lexStateGet ()).lxCol)
+    lexSetLineHadToken 0
+  else Unit
+  lpopAllIndents ()
+  lpushTok TkEof TvNone ((lexStateGet ()).lxLine) ((lexStateGet ()).lxCol)
+  (lexStateGet ()).lxTokens
+
+export lexLoop () =
+  if (lexStateGet ()).lxI >= (lexStateGet ()).lxN then lexFinish ()
+  else if (lexStateGet ()).lxAtLineStart == 1 then
+    let ok = lhandleLineStart () in
+    if ok == 0 then lexFinish () else lexLoop ()
+  else lexLoopInner ()
+
+export lexLoopInner () =
+  let ch = lpeek 0 in
+  if ch == -1 then lexFinish ()
+  else if ch == 32 || ch == 9 then do
+    ladvanceOne ()
+    lexLoop ()
+  else if ch == 45 && lpeek 1 == 45 then do
+    lskipComment ()
+    lexLoop ()
+  else if ch == 123 && lpeek 1 == 45 then do
+    lskipBlockComment 1
+    lexLoop ()
+  else if ch == 10 then do
+    let line = (lexStateGet ()).lxLine
+    let col = (lexStateGet ()).lxCol
+    ladvanceOne ()
+    if (lexStateGet ()).lxDepth == 0 && (lexStateGet ()).lxLineHadToken == 1 then do
+      lpushTok TkNewline TvNone line col
+      lexSetLineHadToken 0
+    else 0
+    lexSetAtLineStart 1
+    lexLoop ()
+  else do
+    lscanToken ()
+    lexLoop ()
+
+export lexSource : String -> String -> Array Token
+export lexSource src fname = do
+  lexSetSrc src
+  lexSetI 0
+  lexSetN (strLength src)
+  lexSetLine 1
+  lexSetCol 1
+  lexSetTokens (arrayNew ())
+  let stack = arrayNew ()
+  arrayEnsureSet stack 0 0
+  lexSetIndentStack stack
+  lexSetIndentTop 1
+  lexSetDepth 0
+  lexSetAtLineStart 1
+  lexSetLineHadToken 0
+  lexSetFilename fname
+  lexLoop ()

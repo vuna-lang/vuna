@@ -1,0 +1,46 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+classifyInline : Int -> String
+classifyInline n =
+  case n of
+    x | x < 0 => "neg" | x == 0 => "zero" | otherwise => "pos"
+
+classifyBlock : Int -> String
+classifyBlock n =
+  case n of
+    0 => "zero"
+    x
+      | x < 0 => "neg"
+      | otherwise => "pos"
+
+classifyWithAlt : Int -> String
+classifyWithAlt n =
+  case n of
+    x | x == 0 => "zero"
+    x
+      | x < 0 => "neg"
+      | x > 0 => "pos"
+
+classifyParen : Int -> String
+classifyParen n =
+  (case n of
+     x | x < 0 => "neg"
+     x | otherwise => "pos")
+
+main : () ->{io} ()
+main () =
+  let
+    a = classifyInline (0 - 3)
+    b = classifyInline 0
+    c = classifyInline 4
+    d = classifyBlock 0
+    e = classifyBlock (0 - 2)
+    f = classifyBlock 5
+    g = classifyWithAlt 0
+    h = classifyWithAlt (0 - 1)
+    i = classifyWithAlt 9
+    j = classifyParen (0 - 4)
+    k = classifyParen 6
+  in println (a ++ "," ++ b ++ "," ++ c ++ "," ++ d ++ "," ++ e ++ "," ++ f ++ "," ++ g ++ "," ++ h ++ "," ++ i ++ "," ++ j ++ "," ++ k)

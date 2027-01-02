@@ -1,0 +1,11 @@
+[executors]
+core-check = "Tests.Executors.check"
+
+[case]
+name = "core/check"
+
+[family]
+executor = "core-check"
+entry = "${case_name}.vuna"
+root = "../.."
+timeout = 30

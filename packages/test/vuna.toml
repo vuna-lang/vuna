@@ -1,20 +1,5 @@
-# test：测试夹具库（`Test.*`，默认包角色之一）。
 [package]
 name = "test"
 
-# 测试夹具库公开面：Test.* 叶子可被测试模块与生成 wrapper 跨包 import；新增叶子同步加入。
-[export]
-modules = [
-  "Test.Bundle",
-  "Test.Case",
-  "Test.Driver",
-  "Test.Engine",
-  "Test.Env",
-  "Test.Expect",
-  "Test.Harness",
-  "Test.Observe",
-  "Test.Project",
-  "Test.Report",
-  "Test.Source",
-  "Test.Stage",
-]
+[dependencies]
+base = { path = "../base" }

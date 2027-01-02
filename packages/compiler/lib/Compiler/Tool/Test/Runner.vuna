@@ -1,0 +1,565 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Tuple
+import Base.Prim
+import Base.Prelude
+-- | Native multiprocess test orchestration for package and workspace targets.
+
+import Compiler.Common.Util
+import Compiler.Surface.Manifest
+import Compiler.Tool.Test.Driver
+import Test.Manifest
+import Test.Process
+
+export record TestPackage where
+  tpDir : String
+  tpName : String
+  tpTarget : String
+  tpStdlib : String
+  tpDriver : String
+
+export record ProcessTask where
+  ptArgv : Array String
+  ptCwd : String
+  ptOut : String
+  ptErr : String
+
+export record ProcessResult where
+  prStatus : Int
+  prOut : String
+  prErr : String
+
+export record TestCase where
+  tcName : String
+  tcArgv : Array String
+  tcOut : String
+  tcErr : String
+
+export record CaseResult where
+  crOk : Bool
+  crBody : String
+
+export record ExecInfo where
+  eiPkg : String
+  eiFn : String
+  eiPath : String
+
+export optGet opts key def = if mapHas opts key then mapGet opts key def else def
+
+export optArr opts key = do
+  if mapHas opts key then mapGet opts key (arrayNew ()) else arrayNew ()
+
+export resolveJobs opts =
+  let raw = optStr opts "jobs" "" in
+  if raw == "" then
+    let n = cpuCount () in
+    if n > 8 then 8 else if n < 1 then 1 else n
+  else
+    let j = strToInt raw in
+    if j < 1 then fail "--jobs must be at least 1" else j
+
+export findStdlibUp dir =
+  let p = dir ++ "/packages/base/lib/Base/Prelude.vuna" in
+  if fileExists p then dir ++ "/packages/base/lib"
+  else if dir == "/" then ""
+  else findStdlibUp (pathDirName dir)
+
+export installedStdlib () = do
+  let env = getEnv "VUNA_STDLIB"
+  if env != "" && fileExists (env ++ "/Base/Prelude.vuna") then pathAbsNorm env
+  else
+    let exe = selfExe () in
+    if exe == "" then ""
+    else
+      let exeDir = pathDirName exe in
+      let prefix = pathDirName exeDir in
+      let sd = prefix ++ "/lib/vuna/packages/base/lib" in
+      if fileExists (sd ++ "/Base/Prelude.vuna") then pathAbsNorm sd
+      else
+        let prefix2 = pathDirName prefix in
+        let sd2 = prefix2 ++ "/lib/vuna/packages/base/lib" in
+        if fileExists (sd2 ++ "/Base/Prelude.vuna") then pathAbsNorm sd2 else ""
+
+export findInstalledRuntime () = do
+  let env = getEnv "VUNA_RUNTIME"
+  if env != "" && fileExists (env ++ "/vn_rt.c") then env
+  else
+    let exe = selfExe () in
+    if exe == "" then ""
+    else
+      let exeDir = pathDirName exe in
+      let prefix = pathDirName exeDir in
+      let rt = prefix ++ "/lib/vuna/runtime" in
+      if fileExists (rt ++ "/vn_rt.c") then rt
+      else
+        let prefix2 = pathDirName prefix in
+        let rt2 = prefix2 ++ "/lib/vuna/runtime" in
+        if fileExists (rt2 ++ "/vn_rt.c") then rt2 else ""
+
+export resolveRuntime opts =
+  let explicit = optStr opts "runtime" "" in
+  if explicit != "" then pathAbsNorm explicit
+  else
+    let cwdRt = pathAbsNorm "runtime" in
+    if fileExists (cwdRt ++ "/vn_rt.c") then cwdRt
+    else
+      let installed = findInstalledRuntime () in
+      if installed != "" then pathAbsNorm installed else pathAbsNorm "runtime"
+
+export resolveStdlib opts root =
+  let explicit = optStr opts "stdlib" "" in
+  if explicit != "" then pathAbsNorm explicit
+  else
+    let env = getEnv "VUNA_STDLIB" in
+    if env != "" && fileExists (env ++ "/Base/Prelude.vuna") then pathAbsNorm env
+    else
+      let wsStdlib = findWorkspaceStdlib (pathAbsNorm root) in
+      if wsStdlib != "" then pathAbsNorm wsStdlib
+      else
+        let cwdWs = findWorkspaceStdlib (pathAbsNorm ".") in
+        if cwdWs != "" then pathAbsNorm cwdWs
+        else
+          let installed = installedStdlib () in
+          if installed != "" then installed
+          else
+            let up = findStdlibUp (pathAbsNorm root) in
+            if up != "" then pathAbsNorm up
+            else
+              let cwdUp = findStdlibUp (pathAbsNorm ".") in
+              if cwdUp != "" then pathAbsNorm cwdUp else pathAbsNorm "packages/base/lib"
+
+export executorPrefixFor pkgName =
+  if pkgName == "base" then "base-"
+  else if pkgName == "test" then "test-"
+  else if pkgName == "compiler-common" then "common-"
+  else if pkgName == "compiler-surface" then "surface-"
+  else if pkgName == "compiler-core" then "core-"
+  else if pkgName == "compiler-codegen" then "codegen-"
+  else if pkgName == "compiler" then "compiler-"
+  else ""
+
+export validateExecutors packages = do
+  let seen = mapNew ()
+  validateExecutorsGo packages 0 (arrayLength packages) seen
+
+export validateExecutorsGo packages i n seen =
+  if i >= n then 0
+  else do
+    let pkg = arrayGet packages i
+    validatePackageExecutors pkg.tpName (pkg.tpDir) seen
+    validateExecutorsGo packages (i + 1) n seen
+
+export validatePackageExecutors pkgName pkgDir seen = do
+  let prefix = executorPrefixFor pkgName
+  let files = findCaseManifests pkgDir
+  validateManifestExecutors files pkgName prefix seen 0 (arrayLength files)
+
+export validateManifestExecutors files pkgName prefix seen i n =
+  if i >= n then 0
+  else do
+    let file = arrayGet files i
+    let refs = parseExecutorRefs file
+    validateRefs refs pkgName prefix seen file 0 (arrayLength refs)
+    validateManifestExecutors files pkgName prefix seen (i + 1) n
+
+export validateRefs refs pkgName prefix seen file i n =
+  if i >= n then 0
+  else do
+    let ref = arrayGet refs i
+    if prefix != "" && stringStartsWith ref.xrName prefix != 1 then
+      fail (file ++ ": executor '" ++ ref.xrName ++ "' in package '" ++ pkgName ++ "' must start with '" ++ prefix ++ "'")
+    else 0
+    if mapHas seen ref.xrName then
+      let old = mapGet seen ref.xrName (ExecInfo "" "" "") in
+      if old.eiPkg != pkgName then
+        fail ("duplicate executor name '" ++ ref.xrName ++ "': " ++ old.eiPath ++ " (" ++ old.eiFn ++ ") and " ++ file ++ " (" ++ ref.xrFunc ++ ")")
+      else if old.eiFn != ref.xrFunc then
+        fail ("executor '" ++ ref.xrName ++ "' maps to different functions in " ++ old.eiPath ++ " (" ++ old.eiFn ++ ") and " ++ file ++ " (" ++ ref.xrFunc ++ ")")
+      else 0
+    else
+      mapSet seen ref.xrName (ExecInfo pkgName ref.xrFunc file)
+    validateRefs refs pkgName prefix seen file (i + 1) n
+
+export collectWorkspacePackages opts root = do
+  let wsFile = root ++ "/vuna.toml"
+  let dirs = validateWorkspace wsFile
+  let out = arrayNew ()
+  collectWorkspacePackagesGo opts dirs 0 (arrayLength dirs) out
+  out
+
+export collectWorkspacePackagesGo opts dirs i n out =
+  if i >= n then 0
+  else do
+    let dir = arrayGet dirs i
+    let testsDir = dir ++ "/tests"
+    if pathIsDir testsDir && arrayLength (findCaseManifests testsDir) > 0 then do
+      let pkgName = (parsePackageManifest (dir ++ "/vuna.toml")).pmName
+      arrayPush out (TestPackage dir pkgName dir (resolveStdlib opts dir) "")
+    else 0
+    collectWorkspacePackagesGo opts dirs (i + 1) n out
+
+export singlePackage opts target = do
+  let pkgDir = packageRootFor target
+  let pkgName = (parsePackageManifest (pkgDir ++ "/vuna.toml")).pmName
+  let out = arrayNew ()
+  arrayPush out (TestPackage pkgDir pkgName target (resolveStdlib opts pkgDir) "")
+  out
+
+export makeTempRoot prefix = do
+  let base = getEnv "TMPDIR"
+  let root = if base == "" then "/tmp" else base
+  makeUniqueDirGo root prefix 0
+
+export cleanupDir dir =
+  system ("rm -rf " ++ shellQuote dir)
+
+export makeIntArray n value = do
+  let out = arrayNew ()
+  fillIntArray out n 0 value
+  out
+
+export fillIntArray out n i value =
+  if i >= n then 0
+  else do
+    arrayPush out value
+    fillIntArray out n (i + 1) value
+
+export runProcessPool jobs tasks = do
+  let total = arrayLength tasks
+  let results = arrayNew ()
+  fillProcessResults results total 0
+  if total == 0 then results
+  else do
+    let slotPids = makeIntArray jobs 0
+    let slotTasks = makeIntArray jobs (-1)
+    poolLoop jobs tasks total results slotPids slotTasks 0
+    results
+
+export fillProcessResults results total i =
+  if i >= total then 0
+  else do
+    arrayPush results (ProcessResult 127 "" "")
+    fillProcessResults results total (i + 1)
+
+export poolLoop jobs tasks total results slotPids slotTasks next = do
+  let next2 = fillPoolSlots jobs tasks total slotPids slotTasks next 0
+  let active = activeSlotCount slotPids 0 jobs 0
+  if next2 >= total && active == 0 then 0
+  else do
+    let p = waitProcessAny ()
+    let pid = firstOf p
+    let status = secondOf p
+    if pid < 0 then fail "test runner: waitProcessAny failed with no active children" else 0
+    let slot = findSlotByPid slotPids pid 0 jobs
+    if slot < 0 then fail ("test runner: unknown child pid " ++ strFromInt pid) else 0
+    let idx = arrayGet slotTasks slot
+    arraySet slotPids slot 0
+    arraySet slotTasks slot (-1)
+    let task = arrayGet tasks idx
+    let outText = if fileExists task.ptOut then readFile task.ptOut else ""
+    let errText = if fileExists task.ptErr then readFile task.ptErr else ""
+    arraySet results idx (ProcessResult status outText errText)
+    poolLoop jobs tasks total results slotPids slotTasks next2
+
+export fillPoolSlots jobs tasks total slotPids slotTasks next slot =
+  if next >= total then next
+  else if slot >= jobs then next
+  else if arrayGet slotPids slot != 0 then
+    fillPoolSlots jobs tasks total slotPids slotTasks next (slot + 1)
+  else do
+    let task = arrayGet tasks next
+    let pid = spawnProcess task.ptArgv task.ptCwd task.ptOut task.ptErr
+    if pid <= 0 then fail ("test runner: cannot spawn " ++ arrayGet task.ptArgv 0) else 0
+    arraySet slotPids slot pid
+    arraySet slotTasks slot next
+    fillPoolSlots jobs tasks total slotPids slotTasks (next + 1) (slot + 1)
+
+export activeSlotCount slotPids i n count =
+  if i >= n then count
+  else
+    let pid = arrayGet slotPids i in
+    activeSlotCount slotPids (i + 1) n (if pid != 0 then count + 1 else count)
+
+export findSlotByPid slotPids pid i n =
+  if i >= n then -1
+  else if arrayGet slotPids i == pid then i
+  else findSlotByPid slotPids pid (i + 1) n
+
+export trimOutputTail text =
+  let n = strLength text in
+  let endIdx = trimOutputTailGo text n in
+  if endIdx <= 0 then ""
+  else if endIdx >= n then text
+  else strSubstring 0 endIdx text
+
+export trimOutputTailGo text i =
+  if i <= 0 then 0
+  else
+    let ch = strAt text (i - 1) in
+    if ch == 10 || ch == 13 || ch == 32 || ch == 9 then trimOutputTailGo text (i - 1)
+    else i
+
+export combineOutput outText errText =
+  let body = trimOutputTail outText in
+  let err = trimText errText in
+  if err == "" then body
+  else if body == "" then err
+  else body ++ "\n" ++ err
+
+export makeShellTask cmd cwd out err = do
+  let argv = arrayNew ()
+  arrayPush argv "/bin/sh"
+  arrayPush argv "-c"
+  arrayPush argv cmd
+  ProcessTask argv cwd out err
+
+export ensureRuntimeObject opts workDir runCwd runtimePath cc = do
+  let provided = optStr opts "runtimeObj" ""
+  if provided != "" then pathAbsNorm provided
+  else do
+    let rtObj = workDir ++ "/vn_rt.o"
+    let cmd = cc ++ " -O2 -std=gnu11 -w -I " ++ shellQuote runtimePath ++ " -c " ++ shellQuote (runtimePath ++ "/vn_rt.c") ++ " -o " ++ shellQuote rtObj
+    let outPath = workDir ++ "/rt-build.out"
+    let errPath = workDir ++ "/rt-build.err"
+    let tasks = arrayOf1 (makeShellTask cmd runCwd outPath errPath)
+    let results = runProcessPool 1 tasks
+    let res = arrayGet results 0
+    if res.prStatus != 0 then do
+      let detail = trimText (if trimText res.prErr != "" then res.prErr else res.prOut)
+      fail ("cannot build runtime object (exit " ++ strFromInt res.prStatus ++ "): " ++ detail)
+    else rtObj
+
+export driverBaseArgv pkg compilerPath runtimePath rtObj cc opts = do
+  let argv = arrayNew ()
+  arrayPush argv pkg.tpDriver
+  arrayPush argv pkg.tpTarget
+  arrayPush argv "--compiler"
+  arrayPush argv compilerPath
+  arrayPush argv "--stdlib"
+  arrayPush argv pkg.tpStdlib
+  arrayPush argv "--runtime"
+  arrayPush argv runtimePath
+  arrayPush argv "--cc"
+  arrayPush argv cc
+  if rtObj != "" then do
+    arrayPush argv "--runtime-obj"
+    arrayPush argv rtObj
+  else 0
+  if mapHas opts "timeout" then do
+    arrayPush argv "--timeout"
+    arrayPush argv (optStr opts "timeout" "")
+  else 0
+  if mapHas opts "backend" then do
+    arrayPush argv "--backend"
+    arrayPush argv (optStr opts "backend" "")
+  else 0
+  argv
+
+export appendListSelection opts argv = do
+  let only = optArr opts "only"
+  appendRepeated argv "--only" only 0 (arrayLength only)
+  let names = optArr opts "name"
+  appendRepeated argv "--name" names 0 (arrayLength names)
+
+export appendRepeated argv flag values i n =
+  if i >= n then 0
+  else do
+    arrayPush argv flag
+    arrayPush argv (arrayGet values i)
+    appendRepeated argv flag values (i + 1) n
+
+export runBuildDrivers jobs packages workDir runCwd compilerPath runtimePath rtObj cc backend = do
+  let tasks = arrayNew ()
+  buildDriverTasksWithPaths packages workDir tasks 0 (arrayLength packages) runCwd compilerPath runtimePath rtObj cc backend
+  let results = runProcessPool jobs tasks
+  checkBuildResults results packages workDir 0 (arrayLength results)
+
+export buildDriverTasksWithPaths packages workDir tasks i n runCwd compilerPath runtimePath rtObj cc backend =
+  if i >= n then 0
+  else do
+    let pkg = arrayGet packages i
+    let outPath = workDir ++ "/driver-build-" ++ strFromInt i ++ ".out"
+    let errPath = workDir ++ "/driver-build-" ++ strFromInt i ++ ".err"
+    let argv = arrayNew ()
+    arrayPush argv compilerPath
+    arrayPush argv "test"
+    arrayPush argv pkg.tpDir
+    arrayPush argv "--build-driver"
+    arrayPush argv pkg.tpDriver
+    arrayPush argv "--stdlib"
+    arrayPush argv pkg.tpStdlib
+    arrayPush argv "--runtime"
+    arrayPush argv runtimePath
+    arrayPush argv "--cc"
+    arrayPush argv cc
+    if backend != "llvm" then do
+      arrayPush argv "--backend"
+      arrayPush argv backend
+    else 0
+    if rtObj != "" then do
+      arrayPush argv "--runtime-obj"
+      arrayPush argv rtObj
+    else 0
+    arrayPush tasks (ProcessTask argv runCwd outPath errPath)
+    buildDriverTasksWithPaths packages workDir tasks (i + 1) n runCwd compilerPath runtimePath rtObj cc backend
+
+export checkBuildResults results packages workDir i n =
+  if i >= n then 0
+  else do
+    let res = arrayGet results i
+    if res.prStatus != 0 then do
+      let pkg = arrayGet packages i
+      let rel = pathRelTo (pathAbsNorm ".") pkg.tpDir
+      let detail = trimText (if trimText res.prErr != "" then res.prErr else res.prOut)
+      cleanupDir workDir
+      cleanupTestRoot ()
+      fail ("cannot build test driver for " ++ rel ++ " (exit " ++ strFromInt res.prStatus ++ "): " ++ detail)
+    else 0
+    checkBuildResults results packages workDir (i + 1) n
+
+export listTasks packages workDir runCwd opts compilerPath runtimePath rtObj cc = do
+  let tasks = arrayNew ()
+  listTasksGo packages workDir tasks 0 (arrayLength packages) runCwd opts compilerPath runtimePath rtObj cc
+  tasks
+
+export listTasksGo packages workDir tasks i n runCwd opts compilerPath runtimePath rtObj cc =
+  if i >= n then 0
+  else do
+    let pkg = arrayGet packages i
+    let argv = driverBaseArgv pkg compilerPath runtimePath rtObj cc opts
+    arrayPush argv "--list"
+    appendListSelection opts argv
+    let outPath = workDir ++ "/list-" ++ strFromInt i ++ ".out"
+    let errPath = workDir ++ "/list-" ++ strFromInt i ++ ".err"
+    arrayPush tasks (ProcessTask argv runCwd outPath errPath)
+    listTasksGo packages workDir tasks (i + 1) n runCwd opts compilerPath runtimePath rtObj cc
+
+export collectCases packages listResults workDir runCwd opts compilerPath runtimePath rtObj cc = do
+  let cases = arrayNew ()
+  collectCasesGo packages listResults cases 0 (arrayLength packages) workDir runCwd opts compilerPath runtimePath rtObj cc
+  cases
+
+export collectCasesGo packages listResults cases i n workDir runCwd opts compilerPath runtimePath rtObj cc =
+  if i >= n then 0
+  else do
+    let res = arrayGet listResults i
+    let pkg = arrayGet packages i
+    if res.prStatus != 0 then do
+      let rel = pathRelTo (pathAbsNorm ".") pkg.tpDir
+      let detail = trimText (if trimText res.prErr != "" then res.prErr else res.prOut)
+      cleanupDir workDir
+      cleanupTestRoot ()
+      fail ("cannot list cases for " ++ rel ++ ": " ++ detail)
+    else 0
+    let lines = splitLines res.prOut
+    let baseArgv = driverBaseArgv pkg compilerPath runtimePath rtObj cc opts
+    addCaseLines lines cases baseArgv workDir pkg 0 (arrayLength lines)
+    collectCasesGo packages listResults cases (i + 1) n workDir runCwd opts compilerPath runtimePath rtObj cc
+
+export addCaseLines lines cases baseArgv workDir pkg i n =
+  if i >= n then 0
+  else do
+    let name = trimText (arrayGet lines i)
+    if name == "" then 0
+    else do
+      let argv = copyStrings baseArgv
+      arrayPush argv "--name"
+      arrayPush argv name
+      arrayPush argv "--no-summary"
+      let idx = arrayLength cases
+      let outPath = workDir ++ "/case-" ++ strFromInt idx ++ ".out"
+      let errPath = workDir ++ "/case-" ++ strFromInt idx ++ ".err"
+      arrayPush cases (TestCase name argv outPath errPath)
+    addCaseLines lines cases baseArgv workDir pkg (i + 1) n
+
+export copyStrings src = do
+  let out = arrayNew ()
+  copyStringsGo src out 0 (arrayLength src)
+  out
+
+export copyStringsGo src out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet src i)
+    copyStringsGo src out (i + 1) n
+
+export printCaseNames cases i n =
+  if i >= n then 0
+  else do
+    println (arrayGet cases i).tcName
+    printCaseNames cases (i + 1) n
+
+export makeCaseTasks cases workDir runCwd = do
+  let tasks = arrayNew ()
+  makeCaseTasksGo cases tasks workDir 0 (arrayLength cases) runCwd
+  tasks
+
+export makeCaseTasksGo cases tasks workDir i n runCwd =
+  if i >= n then 0
+  else do
+    let c = arrayGet cases i
+    arrayPush tasks (ProcessTask c.tcArgv runCwd c.tcOut c.tcErr)
+    makeCaseTasksGo cases tasks workDir (i + 1) n runCwd
+
+export printCaseResults cases results i n failed =
+  if i >= n then failed
+  else do
+    let res = arrayGet results i
+    let ok = res.prStatus == 0
+    let body = combineOutput res.prOut res.prErr
+    if body == "" then 0 else println body
+    printCaseResults cases results (i + 1) n (if ok then failed else failed + 1)
+
+export runTest opts target = do
+  let jobs = resolveJobs opts
+  let absTarget = pathAbsNorm target
+  let wsFile = absTarget ++ "/vuna.toml"
+  let isWs = fileExists wsFile && manifestIsWorkspace wsFile
+  let runCwd = if isWs then pathAbsNorm absTarget else pathAbsNorm "."
+  let packages = if isWs then collectWorkspacePackages opts runCwd else singlePackage opts target
+  validateExecutors packages
+  let workDir = makeTempRoot "vuna-test-run"
+  let compilerArg = optStr opts "compiler" ""
+  let compilerPath0 = if compilerArg == "" then selfExe () else pathAbsNorm compilerArg
+  if compilerPath0 == "" then fail "test runner: cannot determine compiler executable" else 0
+  let compilerPath = compilerPath0
+  let runtimePath = resolveRuntime opts
+  let cc = optStr opts "cc" "clang"
+  let rtObj = ensureRuntimeObject opts workDir runCwd runtimePath cc
+  let packagesWithDrivers = assignDriverPaths packages workDir
+  let backend = optStr opts "backend" "llvm"
+  runBuildDrivers jobs packagesWithDrivers workDir runCwd compilerPath runtimePath rtObj cc backend
+  let ltasks = listTasks packagesWithDrivers workDir runCwd opts compilerPath runtimePath rtObj cc
+  let lresults = runProcessPool jobs ltasks
+  let cases = collectCases packagesWithDrivers lresults workDir runCwd opts compilerPath runtimePath rtObj cc
+  let total = arrayLength cases
+  if mapHas opts "list" then do
+    printCaseNames cases 0 total
+    cleanupDir workDir
+    cleanupTestRoot ()
+    0
+  else if total == 0 then do
+    cleanupDir workDir
+    cleanupTestRoot ()
+    println "\n0/0 passed"
+    0
+  else do
+    let tasks = makeCaseTasks cases workDir runCwd
+    let results = runProcessPool jobs tasks
+    let failed = printCaseResults cases results 0 total 0
+    cleanupDir workDir
+    cleanupTestRoot ()
+    println ("\n" ++ strFromInt (total - failed) ++ "/" ++ strFromInt total ++ " passed")
+    if failed > 0 then 1 else 0
+
+export assignDriverPaths packages workDir = do
+  assignDriverPathsGo packages workDir 0 (arrayLength packages)
+  packages
+
+export assignDriverPathsGo packages workDir i n =
+  if i >= n then 0
+  else do
+    let pkg = arrayGet packages i
+    let pkg2 = TestPackage pkg.tpDir pkg.tpName pkg.tpTarget pkg.tpStdlib (workDir ++ "/driver-" ++ strFromInt i)
+    arraySet packages i pkg2
+    assignDriverPathsGo packages workDir (i + 1) n

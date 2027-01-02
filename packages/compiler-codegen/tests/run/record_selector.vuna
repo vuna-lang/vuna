@@ -1,0 +1,22 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+record Point where
+  x : Int
+  y : Int
+
+mkPoint : Int -> Int -> Point
+mkPoint x y = Point x y
+
+sumPoint : Point -> Int
+sumPoint (Point x y) = x + y
+
+getX : Point -> Int
+getX = Point.x
+
+main : () ->{io} ()
+main () =
+  let p = mkPoint 3 4
+  in println (strFromInt (sumPoint p + getX p + Point.y p))

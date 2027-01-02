@@ -1,0 +1,11 @@
+import Base.Prim
+import Base.Basic
+
+@role("role.class.eq")
+export class Eq a where
+  @role("role.eq.eq")
+  eq : a -> a -> Bool
+  @role("role.eq.eqop")
+  (==) : a -> a -> Bool
+  @role("role.eq.neq")
+  (/=) : a -> a -> Bool

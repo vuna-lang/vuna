@@ -1,0 +1,9 @@
+[executors]
+surface-check = "Tests.Executors.check"
+
+[case]
+name = "surface/packages/workspace_deps"
+executor = "surface-check"
+entry = "app/apps/Main.vuna"
+root = "app"
+timeout = 30

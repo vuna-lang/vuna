@@ -210,7 +210,7 @@ fi
 if [ -f scripts/check-grammar.ts ]; then
   # In-tree check compares the hard-keyword table against the compiler lexer;
   # standalone Nix store copies lack the compiler tree and only check grammar shape.
-  LEXER=../packages/compiler/lib/Compiler/Frontend/Lexer.vuna
+  LEXER=../packages/compiler-surface/lib/Compiler/Surface/Lexer.vuna
   if [ -f "$LEXER" ]; then
     if ! bun scripts/check-grammar.ts syntaxes/vuna.tmLanguage.json --lexer "$LEXER"; then
       fail 'check-grammar.ts: grammar rules do not compile or the grammar shape is wrong'

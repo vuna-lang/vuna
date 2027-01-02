@@ -1,0 +1,37 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Nat
+import Base.Prim
+import Base.Data.Fin
+import Base.Data.Vec
+import Base.Prelude
+twice : Int -> Int
+twice x = x + x
+
+main : () ->{io} ()
+main () =
+  let
+    n3 = Succ (Succ (Succ Zero))
+    v = replicate n3 7
+    w = vmap twice v
+    a = vhead w
+    b = vhead (vtail w)
+    c = vlen w
+    z = vfoldr (\x acc => x + acc) 0 w
+    f = finToInt (FSucc FZero)
+    ix = index (FSucc FZero) w
+    vs = vzipWith (\x y => x + y) w (replicate n3 1)
+    vsum = vfoldr (\x acc => x + acc) 0 vs
+    xs = take 2 [10, 20, 30]
+    s = concat [[1, 2], [3]]
+    d = drop 2 [10, 20, 30]
+    found = ask20 [10, 20, 30]
+    natSum = natToInt (addNat (Succ Zero) (Succ (Succ Zero)))
+  in println (strFromInt a ++ "," ++ strFromInt b ++ "," ++ strFromInt c ++ "," ++ strFromInt z ++ "," ++ strFromInt f ++ "," ++ strFromInt ix ++ "," ++ strFromInt vsum ++ "," ++ strFromInt (length xs) ++ "," ++ strFromInt (length s) ++ "," ++ strFromInt (length d) ++ "," ++ strFromInt found ++ "," ++ strFromInt natSum)
+
+ask20 : List Int -> Int
+ask20 xs =
+  let r = find (\x => x == 20) xs
+  in case r of
+       Just v => v
+       Nothing => 0

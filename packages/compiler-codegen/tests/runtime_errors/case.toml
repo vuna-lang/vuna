@@ -1,0 +1,12 @@
+[executors]
+codegen-runtime-error = "Tests.Executors.runtimeError"
+
+[case]
+name = "codegen/runtime_errors"
+
+[family]
+executor = "codegen-runtime-error"
+entry = "${case_name}.vuna"
+expected = "${case_name}.err"
+root = "../.."
+timeout = 30

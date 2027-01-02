@@ -1,0 +1,9 @@
+import Base.IO
+import Base.Prim
+import Base.Data.List
+
+f : List Int
+f = Nil
+
+main : () ->{io} ()
+main () = println "x"

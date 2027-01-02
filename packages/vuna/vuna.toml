@@ -2,8 +2,11 @@
 [package]
 name = "vuna"
 
-[apps.default]
-
 [app-dependencies]
-compiler = "../compiler"
-fmt = "../fmt"
+base = { path = "../base" }
+compiler-common = { path = "../compiler-common" }
+compiler-surface = { path = "../compiler-surface" }
+compiler-core = { path = "../compiler-core" }
+compiler-codegen = { path = "../compiler-codegen" }
+compiler = { path = "../compiler" }
+test = { path = "../test" }

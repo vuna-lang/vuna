@@ -1,58 +1,68 @@
+import Base.Data.Nat
+import Base.Prim
+-- | Length-indexed vectors.
 
-export import Prelude (Vec(..))
-import Base.Container.Array as Array
+import Base.Basic
+import Base.Class.Num
 import Base.Data.List
+import Base.Data.Fin
 
--- | 内部：向量转结构列表，仅用于底层模板替换桥接。
-vecToList : {n : Nat} -> Vec n a -> List a
-vecToList Nil = Nil
-vecToList (x :: xs) = x :: vecToList xs
+@role("core.vec")
+export data Vec(..) : Nat -> Type -> Type where
+  VNil : {a : Type} -> Vec Zero a
+  VCons : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
 
--- | 取首元素（长度非零由类型保证）。
-export vhead : {n : Nat} -> Vec (Succ n) a -> a
-vhead xs = arrayGet (@vuna@prim_vecToArray xs) 0
+export vhead : {n : Nat} -> {a : Type} -> Vec (Succ n) a -> a
+vhead (VCons x xs) = x
 
--- | 去掉首元素。
-export vtail : {n : Nat} -> Vec (Succ n) a -> Vec n a
-vtail xs = @vuna@prim_vecFromArray (arrayRemoveAt (@vuna@prim_vecToArray xs) 0)
+export vtail : {n : Nat} -> {a : Type} -> Vec (Succ n) a -> Vec n a
+vtail (VCons x xs) = xs
 
--- | 向量长度。
-export vlen : {n : Nat} -> Vec n a -> Nat
-vlen xs = natFromInt (arrayLength (@vuna@prim_vecToArray xs))
+export vlen : {n : Nat} -> {a : Type} -> Vec n a -> Int
+vlen VNil = 0
+vlen (VCons x xs) = 1 + vlen xs
 
--- | 按下标取元素。
-export get : {n : Nat} -> Vec n a -> Fin n -> a
-get xs i = arrayGet (@vuna@prim_vecToArray xs) $ natToInt $ finToNat i
+export vmap : {a : Type} -> {b : Type} -> (a -> b) -> {n : Nat} -> Vec n a -> Vec n b
+vmap f VNil = VNil
+vmap f (VCons x xs) = VCons (f x) (vmap f xs)
 
--- | 按 `Nat` 取元素，越界给 `Nothing`。
-export getMaybe : {n : Nat} -> Vec n a -> Nat -> Maybe a
-getMaybe xs n =
-  if natToInt n < arrayLength (@vuna@prim_vecToArray xs) then
-    Just $ arrayGet (@vuna@prim_vecToArray xs) $ natToInt n
-  else
-    Nothing
+export vzipWith : {a : Type} -> {b : Type} -> {c : Type} -> (a -> b -> c) -> {n : Nat} -> Vec n a -> Vec n b -> Vec n c
+vzipWith f VNil VNil = VNil
+vzipWith f (VCons x xs) (VCons y ys) = VCons (f x y) (vzipWith f xs ys)
 
--- | 按函数生成定长向量。
-export tabulate : (n : Nat) -> (Fin n -> a) -> Vec n a
-tabulate 0 _ = []
-tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\i => f (finOfNatSucc k i)))
+export vfoldr : {a : Type} -> {b : Type} -> (a -> b -> b) -> b -> {n : Nat} -> Vec n a -> b
+vfoldr _ z VNil = z
+vfoldr f z (VCons x xs) = f x (vfoldr f z xs)
 
--- | `Nat` 转 `Fin (Succ k)`（越界夹到最后）。
-export finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
-finOfNatSucc _ 0 = FZero
-finOfNatSucc 0 (Succ _) = FZero
-finOfNatSucc (Succ j) (Succ i) = FSucc (finOfNatSucc j i)
+export replicate : (n : Nat) -> {a : Type} -> a -> Vec n a
+replicate Zero _ = VNil
+replicate (Succ n) x = VCons x (replicate n x)
 
--- | 用向量中的参数替换模板占位符。
-export substTemplate : {n : Nat} -> String -> Vec n String -> String
-substTemplate template args = strSubstTemplate template (vecToList args)
+export index : {n : Nat} -> {a : Type} -> Fin n -> Vec n a -> a
+index FZero (VCons x xs) = x
+index (FSucc i) (VCons x xs) = index i xs
 
-instance Functor (Vec n) where
-  fmap f xs = @vuna@prim_vecFromArray (Array.map f (@vuna@prim_vecToArray xs))
+export vtoList : {n : Nat} -> {a : Type} -> Vec n a -> List a
+vtoList VNil = Nil
+vtoList (VCons x xs) = Cons x (vtoList xs)
 
-instance Foldable (Vec n) where
-  fold f z xs = Array.foldr f z (@vuna@prim_vecToArray xs)
+export vfoldl : {a : Type} -> {b : Type} -> (b -> a -> b) -> b -> {n : Nat} -> Vec n a -> b
+vfoldl _ acc VNil = acc
+vfoldl f acc (VCons x xs) = vfoldl f (f acc x) xs
 
-instance Eq a => Eq (Vec n a) where
-  (==) xs ys = (@vuna@prim_vecToArray xs) == (@vuna@prim_vecToArray ys)
-  (/=) xs ys = if xs == ys then False else True
+export vzip : {a : Type} -> {b : Type} -> {n : Nat} -> Vec n a -> Vec n b -> Vec n (a, b)
+vzip VNil VNil = VNil
+vzip (VCons x xs) (VCons y ys) = VCons (x, y) (vzip xs ys)
+
+export vappend : {m : Nat} -> {n : Nat} -> {a : Type} -> Vec m a -> Vec n a -> Vec (Plus m n) a
+vappend VNil ys = ys
+vappend (VCons x xs) ys = VCons x (vappend xs ys)
+
+listNth k xs =
+  case xs of
+    Nil => 0
+    Cons x rest => if k <= 0 then x else listNth (k - 1) rest
+
+export get xs i = listNth (finToInt i) xs
+
+export getMaybe xs n = if n < 0 then Nothing else Just (listNth n xs)

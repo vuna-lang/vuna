@@ -1,0 +1,10 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+bad : (1 x : Int) -> Bool -> Int
+bad x c = if c then x else 0
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,43 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+record Pair2 where
+  fst : Int
+  snd : String
+
+main : () ->{io} ()
+main () = do
+  let s = "abc" ++ "def"
+  let n = strLength s
+  let c = strAt s 1
+  let sub = strSubstring 2 3 s
+  let txt = "len=${strFromInt n} sub=${sub}"
+  let xs = [10, 20, 30]
+  let xs2 = 5 :: xs
+  let total = foldl (\a x => a + x) 0 xs2
+  let rev = reverse xs2
+  let mem1 = mem (\a b => a == b) 20 xs2
+  let hd = case head rev of
+    Just v => strFromInt v
+    Nothing => "none"
+  let p = { fst = total, snd = hd }
+  println txt
+  println (strFromInt c)
+  println (strFromInt (length xs2))
+  println (strFromInt total)
+  println p.snd
+  println (if mem1 then "yes" else "no")
+  let arr = arrayNew ()
+  arrayPush arr "a"
+  arrayPush arr "b"
+  let m = mapNew ()
+  mapSet m "k1" 7
+  mapSet m "k2" 9
+  println (strFromInt (arrayLength arr))
+  println (arrayGet arr 1)
+  println (strFromInt (mapGet m "k1" 0))
+  println (strFromInt (mapGet m "missing" 42))
+  println (if mapHas m "k2" then "has" else "no")
+  mapRemove m "k2"
+  println (if mapHas m "k2" then "still" else "removed")

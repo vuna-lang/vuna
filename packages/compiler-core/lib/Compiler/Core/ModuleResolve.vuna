@@ -1,0 +1,656 @@
+import Base.Data.String
+import Base.Class.Show
+import Base.Prim
+import Base.Prelude
+import Compiler.Core.Builtins
+import Compiler.Surface.Ast
+import Compiler.Common.Ids
+import Compiler.Common.Util
+import Compiler.Core.ModuleCheck
+import Compiler.Core.Resolve.Expr
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Resolve.Pattern
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Schemes
+import Compiler.Core.SurfaceTypes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Syntax
+import Compiler.Surface.Loader
+-- ---------------------------------------------------------------
+-- Module resolution
+-- ---------------------------------------------------------------
+
+export data LocalRaw(..) where
+  LrVal : ValInfo -> Array Decl -> LocalRaw
+  LrFn : FuncInfo -> Array Decl -> LocalRaw
+
+export makeValInfo name modName vid = do
+  let box = arrayNew ()
+  arrayPush box RImpossibleE
+  ValInfo vid name modName box (arrayNew ()) ("get_" ++ strFromInt vid ++ "_" ++ sanitizeC name)
+
+export makeFuncInfo name modName arity fid =
+  FuncInfo fid name modName arity (arrayNew ()) (arrayNew ()) 0 ("fn_" ++ strFromInt fid ++ "_" ++ sanitizeC name)
+
+export makeTemplateBox () = do
+  let a = arrayNew ()
+  arrayPush a (TypeTemplate 0 (arrayNew ()))
+  a
+
+export makeModuleInfo name path =
+  MkModuleInfo name path (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ()) (mapNew ())
+
+export clausePats c =
+  case c of
+    DClause@{ dcPats = pats, .. } => pats
+    _ => arrayNew ()
+
+export clauseBody c =
+  case c of
+    DClause@{ dcBody = body, .. } => body
+    _ => EUnit
+
+export clauseExport c =
+  case c of
+    DClause@{ dcExportFlag = flag, .. } => if flag then 1 else 0
+    _ => 0
+
+export clauseWithPats c pats =
+  case c of
+    DClause@{ dcName = name, dcBody = body, dcExportFlag = flag, dcLine = line, .. } =>
+      DClause@{ dcName = name, dcPats = pats, dcBody = body, dcExportFlag = flag, dcLine = line }
+    _ => c
+
+export pushClauseDecl clausesMap clauseNames decl =
+  case decl of
+    DClause@{ dcName = name, .. } =>
+      if mapHas clausesMap name then
+        arrayPush (mapGet clausesMap name 0) decl
+      else do
+        let a = arrayNew ()
+        arrayPush a decl
+        mapSet clausesMap name a
+        arrayPush clauseNames name
+    _ => 0
+
+export exportCtorNamesForMode mode ctors out =
+  case mode of
+    ExportAllCtors => iterateCtorNames ctors 0 (arrayLength ctors) out
+    ExportCtorList names => iterateCtorList ctors 0 (arrayLength ctors) names out
+    ExportNoCtors => 0
+
+export dataExportCtorNames decl ctors =
+  case decl of
+    DData@{ ddExportFlag = exportFlag, ddCtorMode = mode, .. } => do
+      let out = arrayNew ()
+      if exportFlag then exportCtorNamesForMode mode ctors out else 0
+      out
+    _ => arrayNew ()
+
+export iterateCtorNames ctors i n out =
+  if i >= n then 0
+  else do
+    case arrayGet ctors i of
+      MkCtorDecl@{ ctName = cname, .. } => arrayPush out cname
+    iterateCtorNames ctors (i + 1) n out
+
+export iterateCtorList ctors i n names out =
+  if i >= n then 0
+  else do
+    let cn =
+      case arrayGet ctors i of
+        MkCtorDecl@{ ctName = cname, .. } => cname
+    if arrayHasStr names cn == 1 then arrayPush out cn else 0
+    iterateCtorList ctors (i + 1) n names out
+
+export makeDataParams decl =
+  case decl of
+    DData@{ ddParams = header, ddKind = kindAst, .. } => do
+      let hlen = arrayLength header
+      let kArity = arrowChainArity kindAst
+      let n = if kArity > hlen then kArity else hlen
+      let out = arrayCopy header
+      fillSyntheticParams out hlen n
+      out
+    _ => arrayNew ()
+
+export fillSyntheticParams out i n =
+  if i >= n then 0
+  else do
+    arrayPush out ("$" ++ strFromInt i)
+    fillSyntheticParams out (i + 1) n
+
+export isTrustedStdlibModule () =
+  let p = pathAbsNorm (rPath ()) in
+  let root = stdlibPath () ++ "/" in
+  stringStartsWith p root == 1
+
+export requireTrustedAttr attr =
+  if isTrustedStdlibModule () then 0
+  else rFail (attr ++ " is only allowed in trusted standard library modules")
+
+export resolveDataDecl info decl =
+  case decl of
+    DData@{ ddName = name, ddIsNewtype = isNewtype, ddCtors = ctors, ddExportFlag = exportFlag, ddRole = drole, .. } => do
+      let canonical = rName () ++ "." ++ name
+      if drole != "" then do
+        requireTrustedAttr "@role"
+        mapSet gRoleTypes drole canonical
+      else 0
+      let tinfo = TypeInfo name (rName ()) isNewtype (arrayNew ()) (arrayNew ()) (makeDataParams decl) canonical 0 0 Nothing (makeTemplateBox ())
+      let n = arrayLength ctors
+      resolveDataCtors info tinfo ctors 0 n
+      let exportedNames = dataExportCtorNames decl ctors
+      if exportFlag then do
+        exportCtorNames info name exportedNames
+        addExport info name (exportEntry EkType (EtType tinfo) name exportedNames)
+      else 0
+      mapSet (miLocalTypeOf info) name tinfo
+      mapSet (rScopeT ()) name tinfo
+      0
+    _ => 0
+
+export resolveDataCtors info tinfo ctors i n =
+  if i >= n then 0
+  else
+    case arrayGet ctors i of
+      MkCtorDecl@{ ctName = cname, ctArity = arity, ctFields = cfields, ctRole = crole, .. } => do
+        if mapHas (miLocalCtorOf info) cname then rFail ("duplicate constructor '" ++ cname ++ "'") else 0
+        let cid = freshCtorId ()
+        let ci = CtorInfo cid cname (rName ()) arity tinfo.tiCanonical cfields (arrayNew ())
+        mapSet (miLocalCtorOf info) cname ci
+        mapSet (rScopeC ()) cname ci
+        arrayPush gCtors ci
+        if crole != "" then do
+          requireTrustedAttr "@role"
+          mapSet gRoleCtors crole cid
+        else 0
+        arrayPush tinfo.tiCtors cname
+        resolveDataCtors info tinfo ctors (i + 1) n
+
+export exportCtorNames info typeName names = do
+  exportCtorNamesGo info typeName names 0 (arrayLength names)
+  0
+
+export exportCtorNamesGo info typeName names i n =
+  if i >= n then 0
+  else do
+    let cn = arrayGet names i
+    let ci = mapGet (miLocalCtorOf info) cn 0
+    addExport info cn (exportEntry EkCtor (EtCtor ci) typeName (arrayNew ()))
+    exportCtorNamesGo info typeName names (i + 1) n
+
+export resolveOpaqueDecl info decl =
+  case decl of
+    DOpaque@{ doName = name, doParams = params, doTypeId = tid, doRole = drole, doExportFlag = exportFlag, .. } => do
+      requireTrustedAttr "@opaque"
+      let canonical = if tid == "array" then "Array" else if tid == "map" then "Map" else rName () ++ "." ++ name
+      if drole != "" then do
+        requireTrustedAttr "@role"
+        mapSet gTypeRoles canonical drole
+        mapSet gRoleTypes drole canonical
+      else 0
+      let tinfo = TypeInfo name (rName ()) False (arrayNew ()) (arrayNew ()) params canonical 0 2 Nothing (makeTemplateBox ())
+      mapSet (miLocalTypeOf info) name tinfo
+      mapSet (rScopeT ()) name tinfo
+      if exportFlag then addExport info name (exportEntry EkType (EtType tinfo) name (arrayNew ())) else 0
+      0
+    _ => 0
+
+export createBuiltinValues info decls i n =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DSig@{ dsName = name, dsBuiltin = bid, dsExportFlag = exportFlag, .. } =>
+        if bid == "" then 0
+        else do
+          requireTrustedAttr "@builtin"
+          if mapHas gBuiltins bid then do
+            let bi = mapGet gBuiltins bid 0
+            let wrapper = VrBuiltin bi
+            mapSet (miLocalValOf info) name wrapper
+            mapSet (rScopeV ()) name wrapper
+            if exportFlag then addExport info name (exportEntry EkValue (EtValue wrapper) "" (arrayNew ())) else 0
+            0
+          else rFail ("unknown intrinsic '" ++ bid ++ "'")
+      _ => 0
+    createBuiltinValues info decls (i + 1) n
+
+export resolveTypeAliasDecl info decl =
+  case decl of
+    DTypeAlias@{ dtaName = name, dtaParams = params, dtaType = ty, dtaExportFlag = exportFlag, .. } => do
+      let canonical = rName () ++ "." ++ name
+      let tinfo = TypeInfo name (rName ()) False (arrayNew ()) (arrayNew ()) params canonical 0 1 (Just ty) (makeTemplateBox ())
+      mapSet (miLocalTypeOf info) name tinfo
+      mapSet (rScopeT ()) name tinfo
+      if exportFlag then addExport info name (exportEntry EkType (EtType tinfo) name (arrayNew ())) else 0
+      0
+    _ => 0
+
+export resolveRecordDecl info decl =
+  case decl of
+    DRecord@{ drName = name, drParams = params, drFields = fields, drExportFlag = exportFlag, .. } => do
+      let canonical = rName () ++ "." ++ name
+      let tinfo = TypeInfo name (rName ()) False (arrayNew ()) (arrayNew ()) params canonical 1 0 Nothing (makeTemplateBox ())
+      resolveRecordDeclFields tinfo fields 0 (arrayLength fields)
+      mapSet (miLocalTypeOf info) name tinfo
+      mapSet (rScopeT ()) name tinfo
+      if exportFlag then addExport info name (exportEntry EkType (EtType tinfo) name (arrayNew ())) else 0
+      0
+    _ => 0
+
+export resolveRecordDeclFields tinfo fields i n =
+  if i >= n then 0
+  else do
+    case arrayGet fields i of
+      MkFieldDecl@{ fdName = fname, .. } => arrayPush tinfo.tiFields fname
+    resolveRecordDeclFields tinfo fields (i + 1) n
+
+export declareEffectDecl info decl =
+  case decl of
+    DEffect@{ deName = name, deParams = params, deOps = ops, deExportFlag = exportFlag, .. } => do
+      let ef = MkEffectInfo name name params (arrayNew ())
+      declareEffectOps ef info ops 0 (arrayLength ops)
+      mapSet (miLocalEffOf info) name ef
+      mapSet (rScopeEff ()) name ef
+      if exportFlag then do
+        addExport info name (exportEntry EkEffect (EtEffect ef) "" (arrayNew ()))
+        exportEffectOps info (efOpsOf ef) 0 (arrayLength (efOpsOf ef))
+      else 0
+      0
+    _ => 0
+
+export exportEffectOps info ops i n =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    addExport info op.opName (exportEntry EkOp (EtOp op) "" (arrayNew ()))
+    exportEffectOps info ops (i + 1) n
+
+export declareEffectOps ef info ops i n =
+  if i >= n then 0
+  else
+    case arrayGet ops i of
+      MkEffectOpDecl@{ eoName = oname, eoKind = okind, eoArity = oarity, .. } => do
+        if mapHas (miLocalOpOf info) oname then rFail ("duplicate effect operation '" ++ oname ++ "'") else 0
+        let opId = arrayLength gOps
+        let op = OpInfo opId oname (declEffectName ef) okind oarity ef (arrayNew ()) (arrayOf1 (arrayNew ()))
+        arrayPush gOps op
+        mapSet (miLocalOpOf info) oname op
+        mapSet (rScopeOps ()) oname op
+        arrayPush (efOpsOf ef) op
+        declareEffectOps ef info ops (i + 1) n
+
+export declEffectName ef = efNameOf ef
+
+export sigExportMark sigExport name flag =
+  if mapHas sigExport name then
+    if flag == 1 then mapSet sigExport name 1 else 0
+  else mapSet sigExport name flag
+
+export clauseExported sigExport cls name =
+  if mapHas sigExport name && mapGet sigExport name 0 == 1 then 1
+  else anyClauseExported cls 0 (arrayLength cls)
+
+export anyClauseExported cls i n =
+  if i >= n then 0
+  else if clauseExport (arrayGet cls i) == 1 then 1
+  else anyClauseExported cls (i + 1) n
+
+
+export resolveParentConstraint pc =
+  case pc of
+    MkConstraint clsName _ => lookupClassInfo clsName
+
+export declareClassDecl info decl =
+  case decl of
+    DClass@{ dclName = name, dclParams = params, dclParents = pcs, dclMethods = methods, dclExportFlag = exportFlag, dclRole = crole, .. } => do
+      if crole != "" then do
+        requireTrustedAttr "@role"
+        mapSet gRoleClasses crole name
+        mapSet gClassRoles name crole
+      else 0
+      let pname = arrayGet params 0
+      let parents = arrayNew ()
+      resolveParentConstraintList pcs parents 0 (arrayLength pcs)
+      let cl = MkClassInfo name pname (rName ()) (arrayNew ()) parents
+      let flag = if exportFlag then 1 else 0
+      declareClassMethods cl info methods 0 (arrayLength methods) flag
+      mapSet gClasses name cl
+      0
+    _ => 0
+
+export resolveParentConstraintList pcs out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (resolveParentConstraint (arrayGet pcs i))
+    resolveParentConstraintList pcs out (i + 1) n
+
+export declareClassMethods cl info methods i n exportFlag =
+  if i >= n then 0
+  else
+    case arrayGet methods i of
+      MkClassMethodDecl@{ cmName = mname, cmType = mtype, cmArity = marity, cmRole = mrole, .. } => do
+        if mrole != "" then do
+          requireTrustedAttr "@role"
+          mapSet gRoleMethodClass mrole (ciNameOf cl)
+          mapSet gRoleMethodName mrole mname
+        else 0
+        let m = MkMethodInfo mname cl mtype marity (arrayNew ()) (0 - 1)
+        let varmap = mapNew ()
+        let cp = tyFreshVar ()
+        mapSet varmap (ciParamOf cl) cp
+        let ty = resolveTyAst mtype varmap
+        let sc = tyGeneralize ty
+        let m2 = MkMethodInfo (miNameOf m) (miClassOf m) (miTypeAstOf m) (miArityOf m) (miRawBoxOf m) cp
+        schemeBoxSet (miRawBoxOf m2) sc
+        let wrapper = wrapMethod m2
+        arrayPush (ciMethodsOf cl) m2
+        mapSet (rScopeV ()) mname wrapper
+        if exportFlag == 1 then addExport info mname (exportEntry EkValue (EtValue wrapper) "" (arrayNew ())) else 0
+        declareClassMethods cl info methods (i + 1) n exportFlag
+
+export declareLocalClasses info decls i n =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DClass@{ .. } => declareClassDecl info d
+      _ => 0
+    declareLocalClasses info decls (i + 1) n
+
+export instanceMethodMatch im name =
+  let eqName = roleMethodNameSafe "role.eq.eq" in
+  let eqOpName = roleMethodNameSafe "role.eq.eqop" in
+  let neqName = roleMethodNameSafe "role.eq.neq" in
+  if im == name then 1
+  else if eqName != "" && name == eqName && im == eqOpName then 1
+  else if eqOpName != "" && name == eqOpName && im == eqName then 1
+  else if neqName != "" && name == neqName && im == "!=" then 1
+  else if neqName != "" && name == "!=" && im == neqName then 1
+  else 0
+
+export filterInstanceClauses entries name i n out =
+  if i >= n then 0
+  else
+    case arrayGet entries i of
+      MkInstanceMethodDecl@{ imName = mname, imPats = pats, imBody = body, imLine = line } => do
+        let match = instanceMethodMatch mname name
+        if match == 1 then
+          arrayPush out (DClause@{ dcName = name, dcPats = pats, dcBody = body, dcExportFlag = False, dcLine = line })
+        else 0
+        filterInstanceClauses entries name (i + 1) n out
+
+export createInstanceMethod info cl inst headTy method entries = do
+  let mname = miNameOf method
+  let clauses = arrayNew ()
+  filterInstanceClauses entries mname 0 (arrayLength entries) clauses
+  if arrayLength clauses == 0 then
+    rFail ("instance for class '" ++ ciNameOf cl ++ "' is missing method '" ++ mname ++ "'")
+  else 0
+  let arity = arrayLength (clausePats (arrayGet clauses 0))
+  if arity != miArityOf method then
+    rFail ("instance method '" ++ mname ++ "' has arity " ++ strFromInt arity ++ ", expected " ++ strFromInt (miArityOf method))
+  else 0
+  checkInstanceClauseArity clauses mname arity 0 (arrayLength clauses)
+  let fi0 = makeFuncInfo ("$inst_" ++ ciNameOf cl ++ "_" ++ sanitizeC (typeKeyOf headTy) ++ "_" ++ mname) (rName ()) arity (freshFnId ())
+  let fi = { fi0 | fiCheck = 1 }
+  let varmap = mapNew ()
+  mapSet varmap (ciParamOf cl) headTy
+  let ty = resolveTyAst (miTypeAstOf method) varmap
+  let sc = tyGeneralize ty
+  schemeBoxSet fi.fiSchemeBox sc
+  let wrapper = wrapFunc fi
+  mapSet inst.inMethods mname wrapper
+  arrayPush gFuncs fi
+  mapSet (miLocalValOf info) fi.fiName wrapper
+  resolveFuncClauses fi clauses 0 (arrayLength clauses)
+  0
+
+export checkInstanceClauseArity clauses name arity i n =
+  if i >= n then 0
+  else do
+    let c = arrayGet clauses i
+    if arrayLength (clausePats c) != arity then rFail ("clauses of instance method '" ++ name ++ "' have different arity") else 0
+    checkInstanceClauseArity clauses name arity (i + 1) n
+
+export createInstanceMethods info cl inst headTy entries i n =
+  if i >= n then 0
+  else do
+    createInstanceMethod info cl inst headTy (arrayGet (ciMethodsOf cl) i) entries
+    createInstanceMethods info cl inst headTy entries (i + 1) n
+
+export createInstanceFromEntries info cl headTy entries = do
+  let key = ciNameOf cl ++ "|" ++ typeKeyOf headTy
+  if charInString key 63 == 1 then rFail ("instance head for class '" ++ ciNameOf cl ++ "' must be a concrete type, got " ++ typeKeyOf headTy) else 0
+  if mapHas gInstances key then rFail ("duplicate instance for class '" ++ ciNameOf cl ++ "' and type '" ++ typeKeyOf headTy ++ "'") else 0
+  let inst = { inClass = cl, inKey = key, inMethods = mapNew (), inHeadTy = headTy }
+  createInstanceMethods info cl inst headTy entries 0 (arrayLength (ciMethodsOf cl))
+  mapSet gInstances key inst
+
+export createInstanceDecl info decl =
+  case decl of
+    DInstance@{ dinClass = clsName, dinType = instType, dinMethods = methods, .. } =>
+      let cl = lookupClassInfo clsName in
+      let headTy = resolveTyAst instType (mapNew ()) in
+      createInstanceFromEntries info cl headTy methods
+    _ => 0
+
+export createDerivingList info declLine headTy derivings i n =
+  if i >= n then 0
+  else do
+    let cname = arrayGet derivings i
+    let cl = lookupClassInfo cname
+    let entries = arrayNew ()
+    let px = PVar "x"
+    let py = PVar "y"
+    let crole = if mapHas gClassRoles cname then mapGet gClassRoles cname "" else ""
+    if crole == "role.class.eq" then do
+      let body = EBinOp "==" (EVar "x") (EVar "y")
+      let neqbody = EBinOp "!=" (EVar "x") (EVar "y")
+      arrayPush entries (MkInstanceMethodDecl@{ imName = roleMethodName "role.eq.eq", imPats = arrayOf2 px py, imBody = body, imLine = declLine })
+      arrayPush entries (MkInstanceMethodDecl@{ imName = roleMethodName "role.eq.neq", imPats = arrayOf2 px py, imBody = neqbody, imLine = declLine })
+    else if crole == "role.class.show" then
+      let body = EApp (EVar "__vn_derived_show") (arrayOf1 (EVar "x")) in
+      arrayPush entries (MkInstanceMethodDecl@{ imName = roleMethodName "role.show.show", imPats = arrayOf1 px, imBody = body, imLine = declLine })
+    else rFail ("deriving '" ++ cname ++ "' is not supported")
+    createInstanceFromEntries info cl headTy entries
+    createDerivingList info declLine headTy derivings (i + 1) n
+
+export createDerivingInstances info decl =
+  case decl of
+    DData@{ ddName = name, ddDerivings = derivings, ddLine = declLine, .. } =>
+      if arrayLength derivings == 0 then 0
+      else
+        let headTy = resolveTyAst (StName name) (mapNew ()) in
+        createDerivingList info declLine headTy derivings 0 (arrayLength derivings)
+    _ => 0
+
+export createAllInstances info decls i n =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DInstance@{ .. } => createInstanceDecl info d
+      DData@{ .. } => createDerivingInstances info d
+      _ => 0
+    createAllInstances info decls (i + 1) n
+
+export bindInternalBuiltins () = do
+  if mapHas gBuiltins "panic" then mapSet (rScopeV ()) "__vn_panic" (VrBuiltin (mapGet gBuiltins "panic" 0)) else 0
+  if mapHas gBuiltins "show.value" then mapSet (rScopeV ()) "__vn_derived_show" (VrBuiltin (mapGet gBuiltins "show.value" 0)) else 0
+  0
+
+export resolveModule ast = do
+  setRModule ast.smName ast.smPath
+  let info = makeModuleInfo ast.smName ast.smPath
+  let decls = ast.smDecls
+  processImports ast decls 0 (arrayLength decls) info
+  bindInternalBuiltins ()
+  createBuiltinValues info decls 0 (arrayLength decls)
+  let clausesMap = mapNew ()
+  let clauseNames = arrayNew ()
+  let sigExport = mapNew ()
+  collectLocalDecls decls 0 (arrayLength decls) info clausesMap clauseNames sigExport
+  let localRaw = mapNew ()
+  let localRawNames = arrayNew ()
+  let sigs = mapNew ()
+  collectModuleSigs decls 0 (arrayLength decls) sigs
+  -- Declare top-level value/function symbols before resolving data constructor
+  -- signatures so type-level index expressions can refer to functions in scope.
+  createLocalValues info clauseNames clausesMap sigExport sigs localRaw localRawNames
+  finishLocalTypeDecls info decls
+  declareLocalClasses info decls 0 (arrayLength decls)
+  createAllInstances info decls 0 (arrayLength decls)
+  resolveLocalBodies localRawNames localRaw
+  typeCheckModule ast info
+  mapSet gModulesInfo ast.smName info
+  arrayPush gModules ast
+
+export processImports ast decls i n info =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DImport@{ .. } => handleOneImport ast d info
+      _ => 0
+    processImports ast decls (i + 1) n info
+
+export handleOneImport ast d info =
+  case d of
+    DImport@{ diModule = moduleName, diAlias = alias, diQualifiedOnly = qualifiedOnly, diHasItems = hasItems, diItems = items, diExportFlag = exportFlag, diExportModule = exportModule, .. } => do
+      let minfo =
+        if mapHas gModulesInfo moduleName then mapGet gModulesInfo moduleName 0
+        else rFail ("module '" ++ moduleName ++ "' was not loaded")
+      let entries = selectEntries minfo hasItems items
+      if exportFlag && exportModule && alias != "" then
+        mapSet (miExpModsOf info) alias minfo
+      else if exportFlag then addExportEntries info entries
+      else 0
+      if qualifiedOnly then 0 else bindEntries entries
+      if alias != "" then mapSet (rQuals ()) alias minfo else 0
+      mapSet (rQuals ()) moduleName minfo
+      let last = lastDottedSegment moduleName
+      if mapHas (rQuals ()) last then 0 else mapSet (rQuals ()) last minfo
+      bindSubmoduleQuals minfo
+      0
+    _ => 0
+
+export bindSubmoduleQuals minfo = do
+  let keys = mapKeys (miExpModsOf minfo)
+  bindSubmoduleQualsGo keys 0 (arrayLength keys) minfo
+  0
+
+export bindSubmoduleQualsGo keys i n minfo =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet (rQuals ()) k (mapGet (miExpModsOf minfo) k 0)
+    bindSubmoduleQualsGo keys (i + 1) n minfo
+
+export collectLocalDecls decls i n info clausesMap clauseNames sigExport =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DData@{ .. } => resolveDataDecl info d
+      DRecord@{ .. } => resolveRecordDecl info d
+      DTypeAlias@{ .. } => resolveTypeAliasDecl info d
+      DOpaque@{ .. } => resolveOpaqueDecl info d
+      DEffect@{ .. } => declareEffectDecl info d
+      DSig@{ dsName = name, dsExportFlag = exportFlag, .. } =>
+        sigExportMark sigExport name (if exportFlag then 1 else 0)
+      DClause@{ .. } => pushClauseDecl clausesMap clauseNames d
+      _ => 0
+    collectLocalDecls decls (i + 1) n info clausesMap clauseNames sigExport
+
+export clausesAsUnit cls = do
+  let out = arrayNew ()
+  clausesAsUnitGo cls out 0 (arrayLength cls)
+  out
+
+export clausesAsUnitGo cls out i n =
+  if i >= n then 0
+  else do
+    let c = arrayGet cls i
+    let pats = arrayNew ()
+    arrayPush pats PUnit
+    arrayPush out (clauseWithPats c pats)
+    clausesAsUnitGo cls out (i + 1) n
+
+export createLocalValues info clauseNames clausesMap sigExport sigs localRaw localRawNames = do
+  createLocalValuesGo info clauseNames clausesMap sigExport sigs localRaw localRawNames 0 (arrayLength clauseNames)
+  0
+
+export createLocalValuesGo info clauseNames clausesMap sigExport sigs localRaw localRawNames i n =
+  if i >= n then 0
+  else do
+    let name = arrayGet clauseNames i
+    let cls = mapGet clausesMap name 0
+    let first = arrayGet cls 0
+    let arity = arrayLength (clausePats first)
+    checkClauseArity name cls 0 (arrayLength cls) arity
+    let exported = clauseExported sigExport cls name
+    if arity == 0 then do
+      if arrayLength cls > 1 then rFail ("value '" ++ name ++ "' has multiple defining clauses") else 0
+      let vi = makeValInfo name (rName ()) (freshValId ())
+      let wrapper = wrapVal vi
+      mapSet (miLocalValOf info) name wrapper
+      mapSet (rScopeV ()) name wrapper
+      arrayPush gVals vi
+      mapSet localRaw name (LrVal vi cls)
+      arrayPush localRawNames name
+      if exported == 1 then addExport info name (exportEntry EkValue (EtValue wrapper) "" (arrayNew ())) else 0
+      0
+    else do
+      let fi = makeFuncInfo name (rName ()) arity (freshFnId ())
+      let wrapper = wrapFunc fi
+      mapSet (miLocalValOf info) name wrapper
+      mapSet (rScopeV ()) name wrapper
+      arrayPush gFuncs fi
+      mapSet localRaw name (LrFn fi cls)
+      arrayPush localRawNames name
+      if exported == 1 then addExport info name (exportEntry EkValue (EtValue wrapper) "" (arrayNew ())) else 0
+      0
+    createLocalValuesGo info clauseNames clausesMap sigExport sigs localRaw localRawNames (i + 1) n
+
+export checkClauseArity name cls i n arity =
+  if i >= n then 0
+  else do
+    let c = arrayGet cls i
+    if arrayLength (clausePats c) != arity then rFail ("clauses of '" ++ name ++ "' have different arity") else 0
+    checkClauseArity name cls (i + 1) n arity
+
+export resolveLocalBodies localRawNames localRaw = do
+  resolveLocalBodiesGo localRawNames localRaw 0 (arrayLength localRawNames)
+  0
+
+export resolveLocalBodiesGo localRawNames localRaw i n =
+  if i >= n then 0
+  else do
+    let name = arrayGet localRawNames i
+    let raw = mapGet localRaw name 0
+    case raw of
+      LrVal vi cls =>
+        let expr = resolveExpr (clauseBody (arrayGet cls 0)) (mapNew ()) in
+        arraySet vi.viExprBox 0 expr
+      LrFn fi cls =>
+        resolveFuncClauses fi cls 0 (arrayLength cls)
+    resolveLocalBodiesGo localRawNames localRaw (i + 1) n
+
+export resolveFuncClauses fi cls i n =
+  if i >= n then 0
+  else do
+    let c = arrayGet cls i
+    let scope = mapNew ()
+    let seen = mapNew ()
+    let rpats = arrayNew ()
+    let pats = clausePats c
+    resolvePatList pats 0 (arrayLength pats) scope seen rpats
+    let body = resolveExpr (clauseBody c) scope
+    arrayPush fi.fiClauses (RClause rpats body)
+    resolveFuncClauses fi cls (i + 1) n
+

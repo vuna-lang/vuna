@@ -1,0 +1,523 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Codegen.Common
+import Compiler.Codegen.Rep
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+-- ---------------------------------------------------------------
+-- LLVM IR backend: state, runtime declarations and IR helpers.
+--
+-- Phase 1 keeps the boxed Val representation (Val = i64) and the
+-- existing runtime ABI.  Explicit allocas are emitted in the entry
+-- block; ownership is tracked in a drop stack and released on every
+-- control-flow exit edge (replacing C cleanup attributes).
+-- ---------------------------------------------------------------
+
+export gLlvmOut = arrayNew ()
+export gLlvmGlobals = arrayNew ()
+export gLlvmAllocas = arrayNew ()
+export gLlvmBody = arrayNew ()
+export gLlvmDrops = arrayNew ()
+export gLlvmDropReps = arrayNew ()
+export gLlvmDropLen = arrayOf1 0
+export gLlvmTerm = arrayOf1 0
+export gLlvmStrCount = arrayOf1 0
+export gLlvmStrMapBox = arrayOf1 (mapNew ())
+export gLlvmVarSlotsBox = arrayOf1 (mapNew ())
+export gLlvmVarRepsBox = arrayOf1 (mapNew ())
+export gLlvmFnLa = arrayOf1 ""
+export gLlvmFnArity = arrayOf1 0
+export gLlvmLoopTop = arrayOf1 ""
+export gLlvmLoopDone = arrayOf1 ""
+export gLlvmResultSlot = arrayOf1 ""
+export gLlvmCurFnId = arrayOf1 (0 - 1)
+export gLlvmFnTyped = arrayOf1 0
+export gLlvmFnTypedReps = arrayOf1 (arrayNew ())
+export gLlvmFnTypedSlots = arrayOf1 (arrayNew ())
+export gLlvmFnRetRep = arrayOf1 RepBoxed
+
+export resetLlvmProgram () = do
+  arrayClear gLlvmOut
+  arrayClear gLlvmGlobals
+  arraySet gLlvmStrCount 0 0
+  arraySet gLlvmStrMapBox 0 (mapNew ())
+
+export resetLlvmFunction () = do
+  arrayClear gLlvmAllocas
+  arrayClear gLlvmBody
+  arrayClear gLlvmDrops
+  arrayClear gLlvmDropReps
+  arraySet gLlvmDropLen 0 0
+  arraySet gLlvmTerm 0 0
+  arraySet gLlvmVarSlotsBox 0 (mapNew ())
+  arraySet gLlvmVarRepsBox 0 (mapNew ())
+  arraySet gLlvmFnTyped 0 0
+  arraySet gLlvmFnTypedReps 0 (arrayNew ())
+  arraySet gLlvmFnTypedSlots 0 (arrayNew ())
+  arraySet gLlvmFnRetRep 0 RepBoxed
+
+export appendOut text = arrayPush gLlvmOut text
+export appendGlobal text = arrayPush gLlvmGlobals text
+export appendAlloca text = arrayPush gLlvmAllocas text
+
+export llTerm () = arrayGet gLlvmTerm 0
+export llSetTerm v = arraySet gLlvmTerm 0 v
+
+export llInstr line =
+  if llTerm () == 1 then fail ("llvm: instruction emitted in terminated block: " ++ line)
+  else arrayPush gLlvmBody ("  " ++ line ++ "\n")
+
+export llRaw line = arrayPush gLlvmBody line
+
+export llTermInstr line = do
+  llInstr line
+  llSetTerm 1
+  0
+
+export freshLabel () = "L_" ++ freshTmp ()
+export freshSsa () = "%" ++ freshTmp ()
+
+export llLabel name = do
+  arrayPush gLlvmBody (name ++ ":\n")
+  llSetTerm 0
+
+export llBr target = llTermInstr ("br label %" ++ target)
+
+export llCondBr cond trueL falseL =
+  llTermInstr ("br i1 " ++ cond ++ ", label %" ++ trueL ++ ", label %" ++ falseL)
+
+export llUnreachable () = llTermInstr "unreachable"
+
+export llCallVoid fn argStr = llInstr ("call void @" ++ fn ++ "(" ++ argStr ++ ")")
+
+export llCallI64 fn argStr = do
+  let t = freshSsa ()
+  llInstr (t ++ " = call i64 @" ++ fn ++ "(" ++ argStr ++ ")")
+  t
+
+export llCallI32 fn argStr = do
+  let t = freshSsa ()
+  llInstr (t ++ " = call i32 @" ++ fn ++ "(" ++ argStr ++ ")")
+  t
+
+export llCallF64 fn argStr = do
+  let t = freshSsa ()
+  llInstr (t ++ " = call double @" ++ fn ++ "(" ++ argStr ++ ")")
+  t
+
+export llCallPtr fn argStr = do
+  let t = freshSsa ()
+  llInstr (t ++ " = call ptr @" ++ fn ++ "(" ++ argStr ++ ")")
+  t
+
+export llRetI64 v = llTermInstr ("ret i64 " ++ v)
+export llRetTyped rep v = llTermInstr ("ret " ++ repLlvmTy rep ++ " " ++ v)
+export llRetI32 v = llTermInstr ("ret i32 " ++ v)
+export llRetVoid () = llTermInstr "ret void"
+
+export llCmpI32NeZero v = do
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp ne i32 " ++ v ++ ", 0")
+  t
+
+export llCmpI64Eq a b = do
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp eq i64 " ++ a ++ ", " ++ b ++ "")
+  t
+
+export llCmpI64Ne a b = do
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp ne i64 " ++ a ++ ", " ++ b ++ "")
+  t
+
+export llCmpI64Sgt a b = do
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp sgt i64 " ++ a ++ ", " ++ b ++ "")
+  t
+
+export allocSlot () = do
+  let t = freshSsa ()
+  appendAlloca ("  " ++ t ++ " = alloca i64\n")
+  t
+
+export allocArrayI64 n = do
+  let t = freshSsa ()
+  appendAlloca ("  " ++ t ++ " = alloca [" ++ strFromInt n ++ " x i64]\n")
+  t
+
+export allocArrayI32 n = do
+  let t = freshSsa ()
+  appendAlloca ("  " ++ t ++ " = alloca [" ++ strFromInt n ++ " x i32]\n")
+  t
+
+export allocSlotRep rep = do
+  let t = freshSsa ()
+  appendAlloca ("  " ++ t ++ " = alloca " ++ repLlvmTy rep ++ "\n")
+  t
+
+export loadSlotRep slot rep = do
+  let t = freshSsa ()
+  llInstr (t ++ " = load " ++ repLlvmTy rep ++ ", ptr " ++ slot)
+  t
+
+export storeSlotRep slot rep val = llInstr ("store " ++ repLlvmTy rep ++ " " ++ val ++ ", ptr " ++ slot)
+
+export extractAggField rep val idx = do
+  let layout = aggLayout rep
+  let t = freshSsa ()
+  llInstr (t ++ " = extractvalue " ++ layout.alTy ++ " " ++ val ++ ", " ++ strFromInt idx)
+  t
+
+export insertAggField rep base fieldRep fieldVal idx = do
+  let layout = aggLayout rep
+  let t = freshSsa ()
+  llInstr (t ++ " = insertvalue " ++ layout.alTy ++ " " ++ base ++ ", " ++ repLlvmTy fieldRep ++ " " ++ fieldVal ++ ", " ++ strFromInt idx)
+  t
+
+export retainByRepVal rep val =
+  if rep == RepBoxed then llCallI64 "rt_retain" ("i64 " ++ val)
+  else if repIsAgg rep == 1 then do
+    retainAggFields rep val
+    val
+  else val
+
+export releaseByRepVal rep val =
+  if rep == RepBoxed then do
+    llCallVoid "rt_release" ("i64 " ++ val)
+    0
+  else if repIsAgg rep == 1 then do
+    releaseAggFields rep val
+    0
+  else 0
+
+export retainAggFields rep val = do
+  let layout = aggLayout rep
+  let reps = layout.alFieldReps
+  retainAggFieldsGo rep val reps 0 (arrayLength reps)
+
+export retainAggFieldsGo rep val reps i n =
+  if i >= n then 0
+  else do
+    let fr = arrayGet reps i
+    let fv = extractAggField rep val i
+    let rv = retainByRepVal fr fv
+    retainAggFieldsGo rep val reps (i + 1) n
+
+export releaseAggFields rep val = do
+  let layout = aggLayout rep
+  let reps = layout.alFieldReps
+  releaseAggFieldsGo rep val reps 0 (arrayLength reps)
+
+export releaseAggFieldsGo rep val reps i n =
+  if i >= n then 0
+  else do
+    let fr = arrayGet reps i
+    let fv = extractAggField rep val i
+    let rv = releaseByRepVal fr fv
+    releaseAggFieldsGo rep val reps (i + 1) n
+
+export loadSlot slot = loadSlotRep slot RepBoxed
+
+export storeSlot slot val = storeSlotRep slot RepBoxed val
+
+export loadPtrI64 ptrExp = do
+  let t = freshSsa ()
+  llInstr (t ++ " = load i64, ptr " ++ ptrExp)
+  t
+
+export storePtrI64 ptrExp val = llInstr ("store i64 " ++ val ++ ", ptr " ++ ptrExp)
+
+export ptrElem ptrExp idx = do
+  let t = freshSsa ()
+  llInstr (t ++ " = getelementptr i64, ptr " ++ ptrExp ++ ", i64 " ++ strFromInt idx)
+  t
+
+export arrayElemPtr arrTy arr idx = do
+  let t = freshSsa ()
+  llInstr (t ++ " = getelementptr " ++ arrTy ++ ", ptr " ++ arr ++ ", i64 0, i64 " ++ strFromInt idx)
+  t
+
+export storeArrayI64 arr n idx val = do
+  let ty = "[" ++ strFromInt n ++ " x i64]"
+  let p = arrayElemPtr ty arr idx
+  llInstr ("store i64 " ++ val ++ ", ptr " ++ p)
+
+export storeArrayI32 arr n idx val = do
+  let ty = "[" ++ strFromInt n ++ " x i32]"
+  let p = arrayElemPtr ty arr idx
+  llInstr ("store i32 " ++ val ++ ", ptr " ++ p)
+
+export loadArrayI64 arr n idx = do
+  let ty = "[" ++ strFromInt n ++ " x i64]"
+  let p = arrayElemPtr ty arr idx
+  let t = freshSsa ()
+  llInstr (t ++ " = load i64, ptr " ++ p)
+  t
+
+export loadArrayI32 arr n idx = do
+  let ty = "[" ++ strFromInt n ++ " x i32]"
+  let p = arrayElemPtr ty arr idx
+  let t = freshSsa ()
+  llInstr (t ++ " = load i32, ptr " ++ p)
+  t
+
+-- ---------------- drop stack / ownership ----------------
+
+export dropLenGet () = arrayGet gLlvmDropLen 0
+export setDropLen n = arraySet gLlvmDropLen 0 n
+
+export dropPushRep slot rep = do
+  let n = dropLenGet ()
+  if n < arrayLength gLlvmDrops then do
+    arraySet gLlvmDrops n slot
+    arraySet gLlvmDropReps n rep
+  else do
+    arrayPush gLlvmDrops slot
+    arrayPush gLlvmDropReps rep
+  setDropLen (n + 1)
+
+export dropPush slot = dropPushRep slot RepBoxed
+
+export emitReleaseSlotRep slot rep = do
+  if rep == RepBoxed then do
+    let v = loadSlot slot
+    llCallVoid "rt_release" ("i64 " ++ v)
+  else if repIsAgg rep == 1 then do
+    let v = loadSlotRep slot rep
+    releaseByRepVal rep v
+  else 0
+
+export emitReleaseSlot slot = emitReleaseSlotRep slot RepBoxed
+
+export releaseDropsTo n = do
+  let cur = dropLenGet ()
+  if cur <= n then 0
+  else do
+    let slot = arrayGet gLlvmDrops (cur - 1)
+    let rep = if cur - 1 < arrayLength gLlvmDropReps then arrayGet gLlvmDropReps (cur - 1) else RepBoxed
+    setDropLen (cur - 1)
+    emitReleaseSlotRep slot rep
+    releaseDropsTo n
+
+export releaseDropsAll () = releaseDropsTo 0
+
+export pushOwnedValRep rep val = do
+  let slot = allocSlotRep rep
+  storeSlotRep slot rep val
+  dropPushRep slot rep
+  slot
+
+export pushOwnedVal val = pushOwnedValRep RepBoxed val
+
+export varSlotName pid = "%v_" ++ strFromInt pid
+
+export varDeclRep pid = do
+  let reps = arrayGet gLlvmVarRepsBox 0
+  let key = strFromInt pid
+  if mapHas reps key then mapGet reps key RepBoxed
+  else RepBoxed
+
+export ensureVarSlotRep pid rep = do
+  let slots = arrayGet gLlvmVarSlotsBox 0
+  let key = strFromInt pid
+  if mapHas slots key then mapGet slots key ""
+  else do
+    mapSet (arrayGet gLlvmVarRepsBox 0) key rep
+    let name = varSlotName pid
+    appendAlloca ("  " ++ name ++ " = alloca " ++ repLlvmTy rep ++ "\n")
+    mapSet slots key name
+    name
+
+export ensureVarSlot pid = ensureVarSlotRep pid RepBoxed
+
+-- ---------------- string constants / escaping ----------------
+
+export hexDigit n =
+  if n < 10 then strFromCode (48 + n)
+  else strFromCode (55 + n)
+
+export llvmHexByte ch =
+  let hi = ch / 16 in
+  let lo = ch % 16 in
+  "\\" ++ hexDigit hi ++ hexDigit lo
+
+export llvmStrBytesGo s i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt s i
+    let piece =
+      if ch >= 32 && ch < 127 && ch != 34 && ch != 92 then strFromCode ch
+      else llvmHexByte ch
+    arrayPush out piece
+    llvmStrBytesGo s (i + 1) n out
+
+export llvmStrBytes s = do
+  let out = arrayNew ()
+  llvmStrBytesGo s 0 (strLength s) out
+  cat out
+
+export emitStringConst s = do
+  let m = arrayGet gLlvmStrMapBox 0
+  if mapHas m s then mapGet m s ""
+  else do
+    let id = arrayGet gLlvmStrCount 0
+    arraySet gLlvmStrCount 0 (id + 1)
+    let name = "@.vnstr." ++ strFromInt id
+    let bytes = llvmStrBytes s
+    let size = strLength s + 1
+    appendGlobal (name ++ " = private unnamed_addr constant [" ++ strFromInt size ++ " x i8] c\"" ++ bytes ++ "\\00\"\n")
+    mapSet m s name
+    name
+
+-- ---------------- runtime declarations ----------------
+
+export emitLlvmPreamble () = do
+  appendOut "; generated by vuna-next LLVM backend (boxed Val ABI)\n"
+  appendOut "source_filename = \"vuna\"\n\n"
+  emitRuntimeDecls ()
+  emitBuiltinPrototypes ()
+  0
+
+export emitRuntimeDecls () = do
+  declsGo ()
+
+export declsGo () = do
+  emitDecl "declare i64 @rt_retain(i64)"
+  emitDecl "declare double @llvm.sqrt.f64(double)"
+  emitDecl "declare double @llvm.fabs.f64(double)"
+  emitDecl "declare void @rt_release(i64)"
+  emitDecl "declare i64 @rt_int(i64)"
+  emitDecl "declare i32 @rt_is_int(i64)"
+  emitDecl "declare i64 @rt_as_int(i64)"
+  emitDecl "declare i64 @rt_char_new(i32)"
+  emitDecl "declare i32 @rt_is_char(i64)"
+  emitDecl "declare i64 @rt_char_code(i64)"
+  emitDecl "declare i64 @rt_char_to_int(i64)"
+  emitDecl "declare i64 @rt_int_to_char(i64)"
+  emitDecl "declare i64 @rt_char_to_string(i64)"
+  emitDecl "declare i64 @rt_float_new(double)"
+  emitDecl "declare i32 @rt_is_float(i64)"
+  emitDecl "declare double @rt_float_as_double(i64)"
+  emitDecl "declare i64 @rt_int_to_float(i64)"
+  emitDecl "declare i64 @rt_float_to_int(i64)"
+  emitDecl "declare i64 @rt_str_from_float(i64)"
+  emitDecl "declare i64 @rt_str_to_float(i64)"
+  emitDecl "declare i64 @rt_alloc_adt(i32, i32, ptr)"
+  emitDecl "declare i32 @rt_is_adt(i64)"
+  emitDecl "declare i32 @rt_adt_tag(i64)"
+  emitDecl "declare i64 @rt_adt_field(i64, i32)"
+  emitDecl "declare i32 @rt_is_ctor(i64, i32)"
+  emitDecl "declare i64 @rt_pair_make(i64, i64)"
+  emitDecl "declare i64 @rt_tuple_make(i32, ptr)"
+  emitDecl "declare i32 @rt_is_pair(i64)"
+  emitDecl "declare i32 @rt_pair_count(i64)"
+  emitDecl "declare i64 @rt_pair_field(i64, i32)"
+  emitDecl "declare i64 @rt_first(i64)"
+  emitDecl "declare i64 @rt_second(i64)"
+  emitDecl "declare i64 @rt_alloc_rec(i32, ptr, ptr)"
+  emitDecl "declare i32 @rt_is_rec(i64)"
+  emitDecl "declare i32 @rt_rec_count(i64)"
+  emitDecl "declare i32 @rt_rec_has(i64, i32)"
+  emitDecl "declare i64 @rt_rec_get(i64, i32)"
+  emitDecl "declare i64 @rt_rec_set(i64, i32, i64)"
+  emitDecl "declare i64 @rt_str_new(ptr, i64)"
+  emitDecl "declare i32 @rt_is_str(i64)"
+  emitDecl "declare i64 @rt_str_concat(i64, i64)"
+  emitDecl "declare i64 @rt_str_concat_many(i32, ptr)"
+  emitDecl "declare i64 @rt_str_concat_arr(i64)"
+  emitDecl "declare i32 @rt_str_eq(i64, i64)"
+  emitDecl "declare i32 @rt_str_eq_cstr(i64, ptr, i64)"
+  emitDecl "declare i64 @rt_str_of_val(i64)"
+  emitDecl "declare i64 @rt_show_val(i64)"
+  emitDecl "declare void @rt_register_ctor(i32, ptr, i32)"
+  emitDecl "declare i64 @rt_closure(ptr, i32, i32, ptr)"
+  emitDecl "declare i64 @rt_apply(i64, i32, ptr)"
+  emitDecl "declare i64 @rt_tail_make(ptr, i32, ptr)"
+  emitDecl "declare i64 @rt_force(i64)"
+  emitDecl "declare i64 @rt_call_top(ptr, i32, ptr)"
+  emitDecl "declare i64 @rt_rec_replace_value(i64, i64, i64)"
+  emitDecl "declare i64 @rt_add(i64, i64)"
+  emitDecl "declare i64 @rt_sub(i64, i64)"
+  emitDecl "declare i64 @rt_mul(i64, i64)"
+  emitDecl "declare i64 @rt_div(i64, i64)"
+  emitDecl "declare i64 @rt_mod(i64, i64)"
+  emitDecl "declare i64 @rt_neg(i64)"
+  emitDecl "declare i64 @rt_bit_and(i64, i64)"
+  emitDecl "declare i64 @rt_bit_or(i64, i64)"
+  emitDecl "declare i64 @rt_bit_xor(i64, i64)"
+  emitDecl "declare i64 @rt_bit_not(i64)"
+  emitDecl "declare i64 @rt_bit_shl(i64, i64)"
+  emitDecl "declare i64 @rt_bit_shr(i64, i64)"
+  emitDecl "declare i32 @rt_eq(i64, i64)"
+  emitDecl "declare i32 @rt_ne(i64, i64)"
+  emitDecl "declare i32 @rt_lt(i64, i64)"
+  emitDecl "declare i32 @rt_le(i64, i64)"
+  emitDecl "declare i32 @rt_gt(i64, i64)"
+  emitDecl "declare i32 @rt_ge(i64, i64)"
+  emitDecl "declare i64 @rt_str_length(i64)"
+  emitDecl "declare i64 @rt_str_at(i64, i64)"
+  emitDecl "declare i64 @rt_str_substring(i64, i64, i64)"
+  emitDecl "declare i64 @rt_str_from_int(i64)"
+  emitDecl "declare i64 @rt_str_to_int(i64)"
+  emitDecl "declare i64 @rt_str_from_code(i64)"
+  emitDecl "declare void @rt_print(i64)"
+  emitDecl "declare void @rt_println(i64)"
+  emitDecl "declare void @rt_eprint(i64)"
+  emitDecl "declare void @rt_eprintln(i64)"
+  emitDecl "declare i64 @rt_read_file(i64)"
+  emitDecl "declare void @rt_write_file(i64, i64)"
+  emitDecl "declare i32 @rt_file_exists(i64)"
+  emitDecl "declare i64 @rt_remove_file(i64)"
+  emitDecl "declare i64 @rt_get_env(i64)"
+  emitDecl "declare i64 @rt_now(i64)"
+  emitDecl "declare i64 @rt_nat_from_int(i64, i32, i32)"
+  emitDecl "declare i64 @rt_nat_to_int(i64)"
+  emitDecl "declare i64 @rt_nat_add(i64, i64)"
+  emitDecl "declare i64 @rt_nat_sub(i64, i64)"
+  emitDecl "declare i64 @rt_nat_mul(i64, i64)"
+  emitDecl "declare i64 @rt_nat_succ_fn(ptr, ptr)"
+  emitDecl "declare i64 @rt_sqrt(i64)"
+  emitDecl "declare i64 @rt_abs(i64)"
+  emitDecl "declare void @rt_print_main_result(i64)"
+  emitDecl "declare i64 @rt_system(i64)"
+  emitDecl "declare void @rt_exit(i64)"
+  emitDecl "declare void @rt_set_args(i32, ptr)"
+  emitDecl "declare i64 @rt_arg_count(i64)"
+  emitDecl "declare i64 @rt_arg_at(i64)"
+  emitDecl "declare i64 @rt_spawn_process(i64, i64, i64, i64)"
+  emitDecl "declare i64 @rt_wait_process_any(i64)"
+  emitDecl "declare i64 @rt_self_exe(i64)"
+  emitDecl "declare i64 @rt_cpu_count(i64)"
+  emitDecl "declare i64 @rt_array_new(i64)"
+  emitDecl "declare void @rt_array_push(i64, i64)"
+  emitDecl "declare i64 @rt_array_get(i64, i64)"
+  emitDecl "declare void @rt_array_set(i64, i64, i64)"
+  emitDecl "declare void @rt_array_clear(i64)"
+  emitDecl "declare i64 @rt_array_length(i64)"
+  emitDecl "declare i64 @rt_map_new(i64)"
+  emitDecl "declare void @rt_map_set(i64, i64, i64)"
+  emitDecl "declare i64 @rt_map_get(i64, i64, i64)"
+  emitDecl "declare i32 @rt_map_has(i64, i64)"
+  emitDecl "declare void @rt_map_remove(i64, i64)"
+  emitDecl "declare i64 @rt_map_keys(i64)"
+  emitDecl "declare i64 @rt_perform(i32, i32, ptr)"
+  emitDecl "declare i64 @rt_handle_run(i64, i64, i32, ptr, ptr, ptr)"
+  emitDecl "declare void @rt_init()"
+  emitDecl "declare void @rt_panic(ptr)"
+  emitDecl "declare void @rt_match_fail()"
+  emitDecl "declare i64 @rt_panic_val(i64)"
+  emitDecl "declare void @rt_refl(i64)"
+  emitDecl "declare void @rt_eq_trans(i64, i64)"
+  emitDecl "declare i64 @rt_transport(i64, i64)"
+  emitDecl "declare void @rt_stats_reset()"
+  emitDecl "declare void @rt_stats_dump()"
+  0
+
+export emitDecl d = appendOut (d ++ "\n")
+
+-- Placeholder retained for future typed runtime declarations.
+export emitBuiltinPrototypes () = 0

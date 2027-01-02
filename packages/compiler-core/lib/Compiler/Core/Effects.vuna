@@ -1,0 +1,74 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Syntax
+import Compiler.Core.Types
+-- ---------------- effect collectors ----------------
+
+export makeEffFrame : () -> EffFrame
+export makeEffFrame () = EffFrame (mapNew ()) (arrayNew ())
+
+export effPush : () -> EffFrame
+export effPush () = do
+  let f = makeEffFrame ()
+  let top = arrayGet gEffTopBox 0
+  arrayEnsureSet gEffStack top f
+  arraySet gEffTopBox 0 (top + 1)
+  f
+
+export effPop : () -> Unit
+export effPop () =
+  let top = arrayGet gEffTopBox 0 in
+  if top <= 0 then rFail "internal: effect stack underflow"
+  else arraySet gEffTopBox 0 (top - 1)
+
+export effCurrent : () -> EffFrame
+export effCurrent () =
+  let top = arrayGet gEffTopBox 0 in
+  if top <= 0 then rFail "internal: effect stack empty"
+  else arrayGet gEffStack (top - 1)
+
+export effMergeInto : EffFrame -> EffFrame -> Int
+export effMergeInto outer inner = do
+  let keys = mapKeys inner.efLabels
+  effMergeLabels keys 0 (arrayLength keys) inner.efLabels outer.efLabels
+  effMergeTails inner.efTails 0 (arrayLength inner.efTails) outer.efTails
+  0
+
+export effMergeLabels keys i n src dst =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet dst k (mapGet src k 0)
+    effMergeLabels keys (i + 1) n src dst
+
+export effMergeTails tails i n dst =
+  if i >= n then 0
+  else do
+    let t = arrayGet tails i
+    if rowArrayHasId dst t == 1 then 0 else arrayPush dst t
+    effMergeTails tails (i + 1) n dst
+
+export effFrameAddRow : EffFrame -> Int -> Int
+export effFrameAddRow frame rowId = do
+  let f = rowFlatten rowId
+  let keys = mapKeys f.frLabels
+  effMergeLabels keys 0 (arrayLength keys) f.frLabels frame.efLabels
+  effMergeTails f.frTails 0 (arrayLength f.frTails) frame.efTails
+  0
+
+export effAddRow : Int -> Int
+export effAddRow rowId = effFrameAddRow (effCurrent ()) rowId
+
+export effAddLabel : String -> Int -> Unit
+export effAddLabel label payload =
+  let f = effCurrent () in
+  mapSet f.efLabels label payload
+
+export effFrameToRow : EffFrame -> Int
+export effFrameToRow frame =
+  let lm = mapCopy frame.efLabels in
+  let ts = arrayCopy frame.efTails in
+  tyRowId lm ts
+

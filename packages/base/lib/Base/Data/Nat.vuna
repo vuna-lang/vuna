@@ -1,0 +1,56 @@
+import Base.Data.String
+import Base.Prim
+-- | Natural number helpers and conversions.
+
+import Base.Basic
+import Base.Class.Eq
+import Base.Class.Ord
+import Base.Class.Num
+
+@opaque("type.plus")
+@role("core.type.nat.plus")
+export type Plus n m
+
+export addNat : Nat -> Nat -> Nat
+addNat a b = natAdd a b
+
+export minus : Nat -> Nat -> Nat
+minus a b = natSub a b
+
+export mult : Nat -> Nat -> Nat
+mult a b = natMul a b
+
+export toInt : Nat -> Int
+toInt x = natToInt x
+
+export plus : Nat -> Nat -> Nat
+plus a b = natAdd a b
+
+export fromIntClamp : Int -> Nat
+fromIntClamp n = natFromInt n
+
+export parseNat s = parseNatGo s 0 (strLength s) 0
+parseNatGo s i n acc =
+  if i >= n then
+    if i == 0 then Nothing else Just (natFromInt acc)
+  else
+    let c = strAt s i in
+    if c < 48 || c > 57 then Nothing
+    else parseNatGo s (i + 1) n (acc * 10 + (c - 48))
+
+-- Intrinsic bindings.
+
+@builtin("nat.fromInt")
+export axiom natFromInt : Int -> Nat
+
+@builtin("nat.toInt")
+export axiom natToInt : Nat -> Int
+
+@builtin("nat.add")
+export axiom natAdd : Nat -> Nat -> Nat
+
+@builtin("nat.sub")
+export axiom natSub : Nat -> Nat -> Nat
+
+@builtin("nat.mul")
+export axiom natMul : Nat -> Nat -> Nat

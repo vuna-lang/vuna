@@ -1,0 +1,30 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Constrained top-level values are specialized per concrete use type.
+
+newtype Wrap = MkWrap Int
+
+instance Num Wrap where
+  (+) (MkWrap a) (MkWrap b) = MkWrap (a + b)
+  (-) (MkWrap a) (MkWrap b) = MkWrap (a - b)
+  (*) (MkWrap a) (MkWrap b) = MkWrap (a * b)
+  (/) (MkWrap a) (MkWrap b) = MkWrap (a / b)
+
+instance FromInt Wrap where
+  fromInt n = MkWrap n
+
+fromZero : FromInt a => a
+fromZero = 1
+
+scale : Num a, FromInt a => a -> a
+scale x = x * 3 + fromZero
+
+main : () ->{io} ()
+main () =
+  let
+    a = strFromInt (scale 4)
+    b = case scale (MkWrap 5) of
+          MkWrap n => strFromInt n
+  in println (a ++ "," ++ b)

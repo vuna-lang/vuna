@@ -1,0 +1,292 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Ids
+import Compiler.Common.Util
+import Compiler.Codegen.Common
+import Compiler.Codegen.Dce
+import Compiler.Codegen.Lambdas
+import Compiler.Codegen.LlvmEmit
+import Compiler.Codegen.LlvmExpr
+import Compiler.Codegen.Rep
+import Compiler.Core.Normalize
+import Compiler.Core.Specialize
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+-- ---------------------------------------------------------------
+-- Top-level LLVM IR generation (phase 1: boxed Val ABI).
+-- ---------------------------------------------------------------
+
+export gLlvmFuncs = arrayNew ()
+
+export setLlvmTpdeMode flag = setRepTpdeMode flag
+
+export generateProgramLlvm () = do
+  normalizeProgram ()
+  monomorphizeProgram ()
+  computeReachability ()
+  collectLambdas ()
+  resetLlvmProgram ()
+  resetLlvmTypedCaches ()
+  arrayClear gLlvmFuncs
+  emitLlvmPreamble ()
+  emitCtorGlobals 0 (arrayLength gCtors)
+  emitCtorFns 0 (arrayLength gCtors)
+  emitReachableFuncs 0 (arrayLength gFuncs)
+  emitReachableVals 0 (arrayLength gVals)
+  emitReachableLambdas 0 (lamCount ())
+  emitInitFunction ()
+  emitMainFunction ()
+  let out = arrayNew ()
+  arrayPush out (cat gLlvmOut)
+  arrayPush out (aggTypeDefsText ())
+  arrayPush out (cat gLlvmGlobals)
+  arrayPush out "\n"
+  arrayPush out (cat gLlvmFuncs)
+  cat out
+
+export assembleFunction header = do
+  let out = arrayNew ()
+  arrayPush out header
+  arrayPush out " {\nentry:\n"
+  arrayPush out (cat gLlvmAllocas)
+  arrayPush out (cat gLlvmBody)
+  arrayPush out "}\n\n"
+  cat out
+
+export emitCtorGlobals i n =
+  if i >= n then 0
+  else do
+    let ci = arrayGet gCtors i
+    appendGlobal ("@g_ctor_" ++ strFromInt ci.ciId ++ " = internal global i64 0\n")
+    emitCtorGlobals (i + 1) n
+
+export emitCtorFns i n =
+  if i >= n then 0
+  else do
+    let ci = arrayGet gCtors i
+    if ci.ciArity > 0 then do
+      let id = strFromInt ci.ciId
+      let r = "%ctor_r_" ++ id
+      let body = "define internal i64 @fn_ctor_" ++ id ++ "(ptr %env, ptr %args) {\nentry:\n  " ++ r ++ " = call i64 @rt_alloc_adt(i32 " ++ id ++ ", i32 " ++ strFromInt ci.ciArity ++ ", ptr %args)\n  ret i64 " ++ r ++ "\n}\n\n"
+      arrayPush gLlvmFuncs body
+    else 0
+    emitCtorFns (i + 1) n
+
+export emitReachableFuncs i n =
+  if i >= n then 0
+  else do
+    let fi = arrayGet gFuncs i
+    if isReachFn fi.fiId != 1 then
+      emitReachableFuncs (i + 1) n
+    else do
+      if fnNeedsTypedAbi fi == 1 then
+        emitTypedFnPair fi
+      else do
+        resetLlvmFunction ()
+        arraySet gLlvmCurFnId 0 fi.fiId
+        emitTailFunctionBody fi
+        arrayPush gLlvmFuncs (assembleFunction ("define internal i64 @" ++ fi.fiCName ++ "(ptr %env, ptr %args)"))
+      emitReachableFuncs (i + 1) n
+
+export emitTypedFnPair fi = do
+  let reps = fnParamReps fi
+  resetLlvmFunction ()
+  arraySet gLlvmCurFnId 0 fi.fiId
+  emitTailFunctionBodyTyped fi reps
+  let coreRet = if fnScalarRet fi == 1 then repLlvmTy (fnReturnRep fi) else "i64"
+  arrayPush gLlvmFuncs (assembleFunction ("define internal " ++ coreRet ++ " @" ++ fi.fiCName ++ "__t(" ++ typedParamList (reps) ++ ")"))
+  resetLlvmFunction ()
+  emitTypedWrapperBody fi reps
+  arrayPush gLlvmFuncs (assembleFunction ("define internal i64 @" ++ fi.fiCName ++ "(ptr %env, ptr %args)"))
+
+export emitTypedWrapperBody fi reps = do
+  let pieces = arrayNew ()
+  emitWrapperArgPieces reps 0 (arrayLength reps) pieces
+  let argStr = cat (joinWith pieces ", ")
+  let r = freshSsa ()
+  if fnScalarRet fi == 1 then do
+    let rr = fnReturnRep fi
+    llInstr (r ++ " = call " ++ repLlvmTy rr ++ " @" ++ fi.fiCName ++ "__t(" ++ argStr ++ ")")
+    let bv = boxTVal (TVal rr r)
+    let ignored = releaseByRepVal rr r
+    llRetI64 bv.tvVal
+  else do
+    llInstr (r ++ " = call i64 @" ++ fi.fiCName ++ "__t(" ++ argStr ++ ")")
+    llRetI64 r
+
+export emitWrapperArgPieces reps i n pieces =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    let p = ptrElem "%args" i
+    let v = loadPtrI64 p
+    if rep == RepBoxed then
+      arrayPush pieces ("i64 " ++ v)
+    else do
+      let uv = unboxBorrowed v rep
+      arrayPush pieces (repLlvmTy rep ++ " " ++ uv.tvVal)
+    emitWrapperArgPieces reps (i + 1) n pieces
+
+export emitReachableVals i n =
+  if i >= n then 0
+  else do
+    let vi = arrayGet gVals i
+    if isReachVal vi.viId != 1 then
+      emitReachableVals (i + 1) n
+    else do
+      resetLlvmFunction ()
+      let cell = "@g_val_" ++ strFromInt vi.viId
+      appendGlobal (cell ++ " = internal global i64 0\n")
+      let cv = freshSsa ()
+      llInstr (cv ++ " = load i64, ptr " ++ cell)
+      let isZero = freshSsa ()
+      llInstr (isZero ++ " = icmp eq i64 " ++ cv ++ ", 0")
+      let initL = freshLabel ()
+      let doneL = freshLabel ()
+      llCondBr isZero initL doneL
+      llLabel initL
+      let v = emitValueBoxed (arrayGet vi.viExprBox 0)
+      llInstr ("store i64 " ++ v ++ ", ptr " ++ cell)
+      llBr doneL
+      llLabel doneL
+      let cv2 = freshSsa ()
+      llInstr (cv2 ++ " = load i64, ptr " ++ cell)
+      let rv = retainVal cv2
+      llRetI64 rv
+      arrayPush gLlvmFuncs (assembleFunction ("define internal i64 @" ++ vi.viCName ++ "()"))
+      emitReachableVals (i + 1) n
+
+export emitReachableLambdas i n =
+  if i >= n then 0
+  else if isReachLam i != 1 then
+    emitReachableLambdas (i + 1) n
+  else do
+    resetLlvmFunction ()
+    let job = arrayGet (cgJobs ()) i
+    emitLamEnvInit job.ljFree 0 (arrayLength job.ljFree)
+    emitLamParamInit job.ljParams job.ljTy 0 (arrayLength job.ljParams)
+    let body = emitValueBoxed job.ljBody
+    releaseDropsAll ()
+    llRetI64 body
+    arrayPush gLlvmFuncs (assembleFunction ("define internal i64 @" ++ job.ljCName ++ "(ptr %env, ptr %args)"))
+    emitReachableLambdas (i + 1) n
+
+export emitLamEnvInit free i n =
+  if i >= n then 0
+  else do
+    let pid = arrayGet free i
+    let p = ptrElem "%env" i
+    let v = loadPtrI64 p
+    let rv = retainVal v
+    let slot = ensureVarSlot pid
+    storeSlot slot rv
+    dropPush slot
+    emitLamEnvInit free (i + 1) n
+
+export emitLamParamInit params ty i n =
+  if i >= n then 0
+  else do
+    let pid = arrayGet params i
+    let rep = repOfTypeId (lambdaParamTy ty i)
+    let p = ptrElem "%args" i
+    let v = loadPtrI64 p
+    let slot = ensureVarSlotRep pid rep
+    if rep == RepBoxed then do
+      let rv = retainVal v
+      storeSlotRep slot RepBoxed rv
+      dropPushRep slot RepBoxed
+    else do
+      let uv = unboxBorrowed v rep
+      let rv = retainByRepVal rep uv.tvVal
+      storeSlotRep slot rep rv
+      dropPushRep slot rep
+    emitLamParamInit params ty (i + 1) n
+
+export lambdaParamTy ty i =
+  if ty < 0 then 0 - 1
+  else
+    let r = tyResolve ty in
+    if tyKind r == TyFun then
+      let node = tyNode r in
+      if i == 0 then nodeFunArg node else lambdaParamTy (nodeFunRet node) (i - 1)
+    else 0 - 1
+
+export emitInitFunction () = do
+  let parts = arrayNew ()
+  arrayPush parts "define internal void @vn_init() {\nentry:\n"
+  emitInitCtors parts 0 (arrayLength gCtors)
+  arrayPush parts "  ret void\n}\n\n"
+  arrayPush gLlvmFuncs (cat parts)
+
+export emitInitCtors parts i n =
+  if i >= n then 0
+  else do
+    let ci = arrayGet gCtors i
+    if ci.ciArity == 0 then do
+      let id = strFromInt ci.ciId
+      let v = "%ctor_init_" ++ id
+      arrayPush parts ("  " ++ v ++ " = call i64 @rt_alloc_adt(i32 " ++ id ++ ", i32 0, ptr null)\n")
+      arrayPush parts ("  store i64 " ++ v ++ ", ptr @g_ctor_" ++ id ++ "\n")
+    else 0
+    let cname = emitStringConst ci.ciName
+    arrayPush parts ("  call void @rt_register_ctor(i32 " ++ strFromInt ci.ciId ++ ", ptr " ++ cname ++ ", i32 " ++ strFromInt ci.ciArity ++ ")\n")
+    emitInitCtors parts (i + 1) n
+
+export emitMainPrint res =
+  if metaPrintMain () == 1 then
+    llCallVoid "rt_print_main_result" ("i64 " ++ res)
+  else 0
+
+export emitMainFunction () = do
+  resetLlvmFunction ()
+  llCallVoid "rt_init" ""
+  llCallVoid "rt_set_args" "i32 %argc, ptr %argv"
+  llCallVoid "vn_init" ""
+  let mainRef = metaMainEntity ()
+  case mainRef of
+    VrFn fi => emitMainFn fi
+    VrVal vi => emitMainVal vi
+    VrMethod _ => fail "main cannot be a class method"
+    VrBuiltin _ => fail "main cannot be a builtin"
+  arrayPush gLlvmFuncs (assembleFunction "define i32 @main(i32 %argc, ptr %argv)")
+
+export emitMainFn fi =
+  if fi.fiArity == 1 then do
+    let unit = loadCtor (metaUnitId ())
+    let marg = retainVal unit
+    let outer = dropLenGet ()
+    let margSlot = pushOwnedVal marg
+    let res = llCallI64 "rt_call_top" ("ptr @" ++ fi.fiCName ++ ", i32 1, ptr " ++ margSlot)
+    emitMainPrint res
+    releaseDropsTo outer
+    releaseVal res
+    llRetI32 "0"
+  else if fi.fiArity == 0 then do
+    let res = llCallI64 "rt_call_top" ("ptr @" ++ fi.fiCName ++ ", i32 0, ptr null")
+    emitMainPrint res
+    releaseVal res
+    llRetI32 "0"
+  else
+    fail "main function arity must be 0 or 1"
+
+export emitMainVal vi =
+  if metaMainValueIsFn () == 1 then do
+    let outer = dropLenGet ()
+    let mfn = llCallI64 vi.viCName ""
+    let mfnSlot = pushOwnedVal mfn
+    let unit = loadCtor (metaUnitId ())
+    let marg = retainVal unit
+    let margSlot = pushOwnedVal marg
+    let t = llCallI64 "rt_apply" ("i64 " ++ mfn ++ ", i32 1, ptr " ++ margSlot)
+    let res = llCallI64 "rt_force" ("i64 " ++ t)
+    emitMainPrint res
+    releaseDropsTo outer
+    releaseVal res
+    llRetI32 "0"
+  else do
+    let res = llCallI64 vi.viCName ""
+    emitMainPrint res
+    releaseVal res
+    llRetI32 "0"

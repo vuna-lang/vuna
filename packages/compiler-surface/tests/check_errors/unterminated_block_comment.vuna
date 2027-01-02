@@ -1,0 +1,6 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+{- this comment never closes
+main : () ->{io} ()
+main () = println "x"

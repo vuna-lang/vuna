@@ -1,0 +1,69 @@
+import Base.Prim
+import Base.Prelude
+-- | Global compiler state (extracted from Main.vuna).
+
+-- ---------------------------------------------------------------
+-- Global compiler state
+-- ---------------------------------------------------------------
+
+-- Typed counter state (previously a magic-indexed array).
+export record Counters where
+  ctorId : Int
+  fnId : Int
+  valId : Int
+  varId : Int
+  lamId : Int
+  fieldId : Int
+
+export makeCounters : () -> Counters
+export makeCounters () =
+  { ctorId = 0, fnId = 0, valId = 0, varId = 0, lamId = 0, fieldId = 1 }
+
+export boxOf x = do
+  let a = arrayNew ()
+  arrayPush a x
+  a
+
+export gCountersBox = boxOf (makeCounters ())
+
+export freshCtorId : () -> Int
+export freshCtorId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | ctorId = c.ctorId + 1 }
+  c.ctorId
+
+export freshFnId : () -> Int
+export freshFnId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | fnId = c.fnId + 1 }
+  c.fnId
+
+export freshValId : () -> Int
+export freshValId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | valId = c.valId + 1 }
+  c.valId
+
+export freshVarId : () -> Int
+export freshVarId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | varId = c.varId + 1 }
+  c.varId
+
+export freshLamId : () -> Int
+export freshLamId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | lamId = c.lamId + 1 }
+  c.lamId
+
+export freshFieldId : () -> Int
+export freshFieldId () = do
+  let c = arrayGet gCountersBox 0
+  arraySet gCountersBox 0 { c | fieldId = c.fieldId + 1 }
+  c.fieldId
+
+export varCount : () -> Int
+export varCount () = (arrayGet gCountersBox 0).varId
+
+export lamCount : () -> Int
+export lamCount () = (arrayGet gCountersBox 0).lamId

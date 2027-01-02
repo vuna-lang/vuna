@@ -1,0 +1,15 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+effect emit
+  fun emit : Int -> Int
+
+runEmit : (() ->{emit} Int) -> Int
+runEmit comp =
+  (handle (comp ())
+     return x -> x
+    fun emit n -> n + 1)
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,31 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Test.Types
+import Test.Process
+
+checkCmd spec ctx =
+  let opts = ctx.ecOpts in
+  let compiler = optStr opts "compiler" "" in
+  let stdlib = optStr opts "stdlib" "packages/base/lib" in
+  compiler ++ " check " ++ shellQuote spec.tsEntry ++ " --root " ++ shellQuote spec.tsRoot ++ " --stdlib " ++ shellQuote stdlib
+
+export check spec ctx =
+  let outPath = ctx.ecWorkDir ++ "/check.out" in
+  let errPath = ctx.ecWorkDir ++ "/check.err" in
+  let res = captureRun (checkCmd spec ctx) "" spec.tsTimeout outPath errPath in
+  if res.ttimeout then ExecOutcome False "check timed out"
+  else if res.trc == 0 then ExecOutcome True ""
+  else ExecOutcome False ("check failed (exit " ++ strFromInt res.trc ++ ")\n" ++ trimText res.terr)
+
+export checkError spec ctx =
+  let outPath = ctx.ecWorkDir ++ "/check.out" in
+  let errPath = ctx.ecWorkDir ++ "/check.err" in
+  let res = captureRun (checkCmd spec ctx) "" spec.tsTimeout outPath errPath in
+  if res.ttimeout then ExecOutcome False "check timed out"
+  else if res.trc == 0 then ExecOutcome False "expected check failure, but check succeeded"
+  else
+    let want = trimText (readFile spec.tsExpected) in
+    if want == "" || containsText res.terr want then ExecOutcome True ""
+    else ExecOutcome False ("error text mismatch\nexpected: " ++ want ++ "\nactual:\n" ++ res.terr)

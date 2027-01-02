@@ -1,0 +1,4 @@
+import Base.Prim
+import Base.Prelude
+export aval : Int
+aval = 1

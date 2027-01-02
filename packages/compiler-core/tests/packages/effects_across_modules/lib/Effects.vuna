@@ -1,0 +1,8 @@
+import Base.Prim
+import Base.Prelude
+export effect ask
+  ctl ask : Int -> Int
+
+export effect state a
+  fun get : () -> a
+  linear ctl put : a -> Unit

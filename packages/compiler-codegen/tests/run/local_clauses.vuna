@@ -1,0 +1,36 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+classify : Nat2 -> String
+classify n =
+  let
+    go Z2 = "z"
+    go (S2 m) = "s"
+  in go n
+
+pick : Maybe Int -> Int
+pick m =
+  let
+    choose Nothing = 0
+    choose (Just x) = x + 1
+  in choose m
+
+sumPair : Nat2 -> Nat2 -> Int
+sumPair a b =
+  let
+    addp Z2 Z2 = 0
+    addp (S2 x) y = 1
+    addp Z2 (S2 y) = 2
+  in addp a b
+
+main : () ->{io} ()
+main () = do
+  println (classify (S2 Z2))
+  println (strFromInt (pick (Just 4)))
+  println (strFromInt (sumPair Z2 (S2 Z2)))

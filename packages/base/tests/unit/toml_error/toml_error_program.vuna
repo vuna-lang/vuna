@@ -1,0 +1,9 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Base.Internal.Toml
+
+main : () ->{io} ()
+main () = do
+  parseToml "bad.toml" "a = [1, 2"
+  println "unexpected success"

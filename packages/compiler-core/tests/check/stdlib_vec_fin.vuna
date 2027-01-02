@@ -1,0 +1,36 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Nat
+import Base.Prim
+import Base.Data.Vec
+import Base.Data.Fin
+import Base.Prelude
+resultVal : Result Int String -> Int
+resultVal r =
+  case r of
+    Ok x => x
+    Err _ => 0
+
+add : Int -> Int -> Int
+add a b = a + b
+
+main : () ->{io} ()
+main () =
+  let
+    m = fromMaybe 0 (Just 7)
+    mm = mapMaybe (\x => x + 1) (Just 4)
+    rb = bindResult (\x => Ok (x * 2)) (Ok 5)
+    zs = zip [1, 2] [10, 20, 30]
+    zs2 = zipWith add [1, 2] [3, 4]
+    fm = flatMap (\x => [x, x + 10]) [1, 2]
+    tw = takeWhile (\x => x < 3) [1, 2, 3, 4]
+    dw = dropWhile (\x => x < 3) [1, 2, 3, 4]
+    ls = last [1, 2, 3]
+    ini = init [1, 2, 3]
+    fn = finToNat (FSucc (FSucc FZero))
+    v = replicate (Succ (Succ Zero)) 8
+    vl = vtoList v
+    vs = vfoldl add 0 v
+    vz = vzip v (replicate (Succ (Succ Zero)) 1)
+    vzs = vmap (\(a, b) => a + b) vz
+  in println (strFromInt m ++ "," ++ strFromInt (fromMaybe 0 mm) ++ "," ++ strFromInt (resultVal rb) ++ "," ++ strFromInt (length zs) ++ "," ++ strFromInt (length zs2) ++ "," ++ strFromInt (length fm) ++ "," ++ strFromInt (length tw) ++ "," ++ strFromInt (length dw) ++ "," ++ strFromInt (fromMaybe 0 ls) ++ "," ++ strFromInt (fromMaybe 0 (mapMaybe length ini)) ++ "," ++ strFromInt (natToInt fn) ++ "," ++ strFromInt (length vl) ++ "," ++ strFromInt vs ++ "," ++ strFromInt (vlen vzs))

@@ -1,54 +1,10 @@
-# compiler：编译器库（前端 / 加载 / 精化 / 降级 / 后端 / 驱动 / 公共 API）。
 [package]
 name = "compiler"
 
-# 跨包可见面：只列 packages/vuna 与 packages/fmt 直接 import 的模块；其余编译器模块是包内私有实现。
-# `elab` 按源码文件检查整个包，不按这份名单裁剪；新增跨包 import 时同步加入。
-[export]
-modules = [
-  "Compiler.Ir.PassTable",
-  "Compiler.Common.Artifact",
-  "Compiler.Common.BuildVersion",
-  "Compiler.Common.Check",
-  "Compiler.Common.CompilerObs",
-  "Compiler.Common.Diagnostic",
-  "Compiler.Common.Diagnostic.Dedupe",
-  "Compiler.Common.Diagnostic.Render",
-  "Compiler.Common.EnvVar",
-  "Compiler.Common.EffectCompat",
-  "Compiler.Common.ErrorCatalog.Usage",
-  "Compiler.Common.Loc",
-  "Compiler.Common.NameIndex",
-  "Compiler.Common.NameSet",
-  "Compiler.Common.SkipDir",
-  "Compiler.Common.Store",
-  "Compiler.Common.TupleArity",
-  "Compiler.Common.Version",
-  "Compiler.Common.Walk",
-  "Compiler.Driver.CheckPolicy",
-  "Compiler.Driver.Compile",
-  "Compiler.Driver.Compile.BuildMeta",
-  "Compiler.Driver.Compile.ToolSession",
-  "Compiler.Driver.Compile.UnitMemo",
-  "Compiler.Driver.Dt.Check",
-  "Compiler.Driver.Dt.SessionCache",
-  "Compiler.Driver.Iface",
-  "Compiler.Driver.NativeBuild",
-  "Compiler.Driver.Target",
-  "Compiler.Frontend.Ast",
-  "Compiler.Frontend.Cst",
-  "Compiler.Frontend.DocComments",
-  "Compiler.Frontend.DocTypes",
-  "Compiler.Frontend.Fixity",
-  "Compiler.Frontend.Lexer",
-  "Compiler.Frontend.Manifest",
-  "Compiler.Frontend.Packages.Pkg",
-  "Compiler.Frontend.Parser",
-  "Compiler.Frontend.Parser.State",
-  "Compiler.Frontend.Toml",
-  "Compiler.Loader.ClosureGraph",
-  "Compiler.Loader.CompilerId",
-  "Compiler.Loader.Modules",
-  "Compiler.Tool.Build",
-  "Compiler.Tool.Session",
-]
+[dependencies]
+base = { path = "../base" }
+compiler-common = { path = "../compiler-common" }
+compiler-surface = { path = "../compiler-surface" }
+compiler-core = { path = "../compiler-core" }
+compiler-codegen = { path = "../compiler-codegen" }
+test = { path = "../test" }

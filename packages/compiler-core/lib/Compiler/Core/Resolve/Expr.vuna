@@ -1,0 +1,851 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Ids
+import Compiler.Common.Util
+import Compiler.Core.Builtins
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Resolve.Pattern
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Schemes
+import Compiler.Core.SurfaceTypes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Ast
+import Compiler.Surface.Syntax
+-- ---------------- expression resolution ----------------
+
+export resolveExpr : Expr -> Map String Int -> RExpr
+export resolveExpr e scope =
+  case e of
+    EInt v => (RIntE (v))
+    EChar v => (RCharE (v))
+    EFloat v => (RFloatE (v))
+    EString parts => resolveString parts scope
+    EUnit =>
+      let ci = lookupUnitCtor () in
+      (RConRefE (ci))
+    EVar name => resolveVar name scope
+    EProj base field => resolveProj base field scope
+    ETuple items => do
+      let ritems = arrayNew ()
+      let uel = resolveExprList items 0 (arrayLength items) scope ritems
+      (RTupleE (ritems))
+    EList items => resolveList items scope
+    ECons head tail => do
+      let cons = lookupConsCtor ()
+      let h = resolveExpr head scope
+      let t = resolveExpr tail scope
+      let args = arrayNew ()
+      arrayPush args h
+      arrayPush args t
+      (RAppE ((RConRefE (cons))) (args))
+    ERecord fields => resolveRecord fields scope
+    ERecordUpdate base fields => resolveRecordUpdate base fields scope
+    EApp fn args => resolveApp fn args scope
+    EIf cond thenE elseE =>
+      (RIfE (resolveExpr cond scope) (resolveExpr thenE scope) (resolveExpr elseE scope))
+    ECase scrut alts => resolveCaseEx scrut alts scope
+    EHandle comp retClause clauses => resolveHandle comp retClause clauses scope
+    ELet bindings body => resolveLetCall bindings body scope
+    EBlock stmts => resolveBlock stmts scope
+    ELam params body => resolveLambda params body scope
+    EBinOp op lhs rhs => do
+      let cop = canonicalBinOp op
+      let uop1 = if cop != "" then 0 else rFail ("unsupported operator '" ++ op ++ "'")
+      (RBinOpE (cop) (resolveExpr lhs scope) (resolveExpr rhs scope))
+    EUnary op operand => do
+      let cop = canonicalUnOp op
+      let uop2 = if cop != "" then 0 else rFail ("unsupported unary operator '" ++ op ++ "'")
+      (RUnOpE (cop) (resolveExpr operand scope))
+    ENamedCtor name fields => resolveNamedCtorExpr name fields scope
+    EAnnot expr ty =>
+      (RAnnotE (resolveExpr expr scope) (ty))
+    EImpossible => (RImpossibleE)
+    EHandler retClause clauses => resolveHandlerLiteral retClause clauses scope
+
+export resolveHandlerLiteral : Maybe ReturnClause -> Array HandlerClause -> Map String Int -> RExpr
+export resolveHandlerLiteral retClause rawClauses scope = do
+  let pid = freshVarId ()
+  let retLam =
+    case retClause of
+      Nothing =>
+        let rpid = freshVarId () in
+        let rbody = (RVarE (rpid) ("_ret")) in
+        (RLamE (arrayOf1 rpid) (lamDefaultMults 1) (arrayNew ()) (rbody) (freshLamId ()) (0))
+      Just rc => resolveHandleReturn rc scope
+  let clauses = arrayNew ()
+  let seen = mapNew ()
+  resolveHandleClauses rawClauses 0 (arrayLength rawClauses) scope clauses seen
+  let unitCtor = lookupUnitCtor ()
+  let unitExpr = (RConRefE (unitCtor))
+  let callArgs = arrayNew ()
+  arrayPush callArgs unitExpr
+  let callComp = (RAppE ((RVarE (pid) ("__handler_comp"))) (callArgs))
+  let compLam = (RLamE (arrayNew ()) (lamDefaultMults 0) (arrayNew ()) (callComp) (freshLamId ()) (0))
+  let hbody = (RHandleE (compLam) (retLam) (clauses))
+  (RLamE (arrayOf1 pid) (lamDefaultMults 1) (arrayNew ()) (hbody) (freshLamId ()) (1))
+
+export namedExprFieldUnique fields seen i n =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkNamedExprField label _ => do
+        if mapHas seen label then rFail ("duplicate named field '" ++ label ++ "'") else 0
+        mapSet seen label 1
+        namedExprFieldUnique fields seen (i + 1) n
+
+export namedExprFieldsKnown fields expected i n what =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkNamedExprField label _ => do
+        if arrayHasStr expected label == 1 then 0 else rFail (what ++ " has no field '" ++ label ++ "'")
+        namedExprFieldsKnown fields expected (i + 1) n what
+
+export findNamedExprFieldIndex fields label i n =
+  if i >= n then 0 - 1
+  else
+    case arrayGet fields i of
+      MkNamedExprField flabel _ =>
+        if flabel == label then i else findNamedExprFieldIndex fields label (i + 1) n
+
+export resolveNamedCtorExpr : String -> Array NamedExprField -> Map String Int -> RExpr
+export resolveNamedCtorExpr name fields scope =
+  if hasCtorName name == 1 then do
+    let ci = resolveCtorName name
+    let cfields = ci.ciFields
+    if arrayLength cfields == 0 then rFail ("constructor '" ++ ci.ciName ++ "' has no named fields") else 0
+    namedExprFieldUnique fields (mapNew ()) 0 (arrayLength fields)
+    namedExprFieldsKnown fields cfields 0 (arrayLength fields) ("constructor '" ++ ci.ciName ++ "'")
+    if arrayLength fields != arrayLength cfields then
+      rFail ("constructor '" ++ ci.ciName ++ "' expects " ++ strFromInt (arrayLength cfields) ++ " named fields, got " ++ strFromInt (arrayLength fields))
+    else 0
+    let args = arrayNew ()
+    resolveNamedCtorArgs cfields fields 0 (arrayLength cfields) scope args
+    (RAppE ((RConRefE (ci))) (args))
+  else if hasTypeInfoName name == 1 then do
+    let tinfo = lookupTypeInfo name
+    if tinfo.tiIsRecord != 1 then rFail ("type '" ++ tinfo.tiName ++ "' is not a record or constructor") else 0
+    namedExprFieldUnique fields (mapNew ()) 0 (arrayLength fields)
+    namedExprFieldsKnown fields tinfo.tiFields 0 (arrayLength fields) ("record '" ++ tinfo.tiName ++ "'")
+    if arrayLength fields != arrayLength tinfo.tiFields then
+      rFail ("record constructor '" ++ tinfo.tiName ++ "' expects all " ++ strFromInt (arrayLength tinfo.tiFields) ++ " fields")
+    else 0
+    let rfields = arrayNew ()
+    resolveNamedRecordExprFields tinfo.tiFields fields 0 (arrayLength tinfo.tiFields) scope rfields
+    (RRecordE (rfields))
+  else rFail ("unknown constructor or record type '" ++ name ++ "'")
+
+export resolveNamedCtorArgs cfields fields i n scope args =
+  if i >= n then 0
+  else do
+    let label = arrayGet cfields i
+    let idx = findNamedExprFieldIndex fields label 0 (arrayLength fields)
+    if idx >= 0 then 0 else rFail ("missing named field '" ++ label ++ "'")
+    case arrayGet fields idx of
+      MkNamedExprField _ val => do
+        arrayPush args (resolveExpr val scope)
+        resolveNamedCtorArgs cfields fields (i + 1) n scope args
+
+export resolveNamedRecordExprFields tfields fields i n scope out =
+  if i >= n then 0
+  else do
+    let label = arrayGet tfields i
+    let idx = findNamedExprFieldIndex fields label 0 (arrayLength fields)
+    if idx >= 0 then 0 else rFail ("missing record field '" ++ label ++ "'")
+    case arrayGet fields idx of
+      MkNamedExprField _ val => do
+        arrayPush out (RField (fieldId label) (label) (resolveExpr val scope))
+        resolveNamedRecordExprFields tfields fields (i + 1) n scope out
+
+export resolveExprList exprs i n scope out =
+  if i >= n then 0
+  else do
+    arrayPush out (resolveExpr (arrayGet exprs i) scope)
+    resolveExprList exprs (i + 1) n scope out
+
+export resolveString : Array StringPart -> Map String Int -> RExpr
+export resolveString parts scope = do
+  let hasInterp = arrayNew ()
+  arrayPush hasInterp 0
+  checkInterp parts 0 (arrayLength parts) hasInterp
+  if arrayGet hasInterp 0 == 0 then do
+    let out = arrayNew ()
+    joinParts parts 0 (arrayLength parts) out
+    (RStringE (cat out))
+  else do
+    let rparts = arrayNew ()
+    resolveStringParts parts 0 (arrayLength parts) scope rparts
+    (RInterpE (rparts))
+
+export checkInterp parts i n box =
+  if i >= n then 0
+  else
+    case arrayGet parts i of
+      SpText _ => checkInterp parts (i + 1) n box
+      SpInterp _ => do
+        arraySet box 0 1
+        checkInterp parts (i + 1) n box
+
+export joinParts parts i n out =
+  if i >= n then 0
+  else
+    case arrayGet parts i of
+      SpText s => do
+        arrayPush out s
+        joinParts parts (i + 1) n out
+      SpInterp _ => joinParts parts (i + 1) n out
+
+export resolveStringParts parts i n scope out =
+  if i >= n then 0
+  else
+    case arrayGet parts i of
+      SpText s => do
+        arrayPush out (RIPText (s))
+        resolveStringParts parts (i + 1) n scope out
+      SpInterp expr => do
+        arrayPush out (RIPExpr (resolveExpr expr scope))
+        resolveStringParts parts (i + 1) n scope out
+
+export resolveVar : String -> Map String Int -> RExpr
+export resolveVar name scope =
+  let local = lookupScopeValue name scope in
+  if local.ok == 1 then
+    (RVarE (local.id) (name))
+  else if mapHas (rScopeV ()) name then
+    resolveValueWrapper name (mapGet (rScopeV ()) name noValueRef)
+  else if mapHas (rScopeC ()) name then
+    (RConRefE (mapGet (rScopeC ()) name noCtorInfo))
+  else if mapHas (rScopeOps ()) name then
+    (ROpE (mapGet (rScopeOps ()) name noOpInfo))
+  else rFail ("unbound name '" ++ name ++ "'")
+
+export resolveValueWrapper : String -> ValueRef -> RExpr
+export resolveValueWrapper name wrapper =
+  case wrapper of
+    VrFn fi => RTopFnE fi
+    VrVal vi => RTopValE vi
+    VrMethod mi => RMethodE mi (arrayNew ())
+    VrBuiltin bi =>
+      if bi.biName == "io.now" then do
+        let u = lookupUnitCtor ()
+        let args = arrayNew ()
+        arrayPush args (RConRefE (u))
+        RAppE (RBuiltinE bi) args
+      else RBuiltinE bi
+
+export flattenProj : Expr -> Array String -> { ok : Int, head : String, fields : Array String }
+export flattenProj e fields =
+  case e of
+    EProj base field => do
+      arrayPush fields field
+      flattenProj base fields
+    EVar name =>
+      { ok = 1, head = name, fields = arrayReverse fields }
+    _ =>
+      { ok = 0, head = "", fields = arrayNew () }
+
+export headResolvable : String -> Map String Int -> Bool
+export headResolvable head scope =
+  mapHas scope head || mapHas (rScopeV ()) head || mapHas (rScopeC ()) head
+
+export tryResolveQualified : Expr -> Map String Int -> { found : Int, expr : RExpr }
+export tryResolveQualified e scope =
+  let flat = flattenProj e (arrayNew ()) in
+  if flat.ok == 0 then { found = 0, expr = RImpossibleE }
+  else if arrayLength flat.fields == 0 then { found = 0, expr = RImpossibleE }
+  else if headResolvable flat.head scope then { found = 0, expr = RImpossibleE }
+  else
+    let head = flat.head in
+    let fields = flat.fields in
+    let m = arrayLength fields in
+    tryQualifierChain head fields m m scope
+
+export tryQualifierChain head fields m k scope =
+  if k < 1 then { found = 0, expr = RImpossibleE }
+  else do
+    let candidParts = arrayNew ()
+    arrayPush candidParts head
+    joinSegsGo fields (k - 1) 0 candidParts
+    let cand = cat (joinWith candidParts ".")
+    if mapHas (rQuals ()) cand then
+      let minfo = mapGet (rQuals ()) cand noModuleInfo in
+      let member = arrayGet fields (k - 1) in
+      let entry = lookupRuntimeExport minfo member in
+      let base = entryToExpr entry in
+      let rest = wrapRemainingProj base fields k m in
+      { found = 1, expr = rest }
+    else
+      tryQualifierChain head fields m (k - 1) scope
+
+export entryToExpr : ExportEntry -> RExpr
+export entryToExpr entry =
+  case entry.eTarget of
+    EtValue w => resolveValueWrapper "" w
+    EtOp o => ROpE o
+    EtCtor c => RConRefE c
+    _ => rFail "internal: non-value module export"
+
+export wrapRemainingProj base fields k m =
+  if k >= m then base
+  else
+    let f = arrayGet fields k in
+    wrapRemainingProj (RProjE (base) (fieldId f) (f)) fields (k + 1) m
+
+export resolveProj baseExpr field scope =
+  let sel = tryRecordSelector baseExpr field in
+  if sel.ok == 1 then sel.expr
+  else
+    let e = EProj baseExpr field in
+    let q = tryResolveQualified e scope in
+    if q.found == 1 then q.expr
+    else
+      let base = resolveExpr baseExpr scope in
+      (RProjE (base) (fieldId field) (field))
+
+export flattenNameExpr : Expr -> { ok : Int, name : String }
+export flattenNameExpr e =
+  case e of
+    EVar name => { ok = 1, name = name }
+    EProj base field => do
+      let f = flattenNameExpr base
+      if f.ok == 1 then { ok = 1, name = f.name ++ "." ++ field }
+      else { ok = 0, name = "" }
+    _ => { ok = 0, name = "" }
+
+-- Record type qualification `Point.x` (or `Mod.Point.x`) denotes a structural
+-- field selector function implemented as `\r => r.x`.
+export tryRecordSelector : Expr -> String -> { ok : Int, expr : RExpr }
+export tryRecordSelector baseExpr field =
+  let f = flattenNameExpr baseExpr in
+  if f.ok == 0 then { ok = 0, expr = RImpossibleE }
+  else if hasTypeInfoName f.name == 0 then { ok = 0, expr = RImpossibleE }
+  else
+    let tinfo = lookupTypeInfo f.name in
+    if tinfo.tiIsRecord != 1 then { ok = 0, expr = RImpossibleE }
+    else if arrayHasStr tinfo.tiFields field == 0 then
+      rFail ("record '" ++ tinfo.tiName ++ "' has no field '" ++ field ++ "'")
+    else
+      let pid = freshVarId () in
+      let body = RProjE (RVarE pid "_rec") (fieldId field) field in
+      let lam = RLamE (arrayOf1 pid) (lamDefaultMults 1) (arrayNew ()) body (freshLamId ()) 0 in
+      { ok = 1, expr = lam }
+
+export resolveList : Array Expr -> Map String Int -> RExpr
+export resolveList items scope = do
+  let nil = lookupNilCtor ()
+  let cons = lookupConsCtor ()
+  let resBox = arrayNew ()
+  arrayPush resBox (RConRefE (nil))
+  resolveListBuild items (arrayLength items - 1) scope cons resBox
+  arrayGet resBox 0
+
+export resolveListBuild items i scope cons resBox =
+  if i < 0 then 0
+  else do
+    let item = resolveExpr (arrayGet items i) scope
+    let args = arrayNew ()
+    arrayPush args item
+    arrayPush args (arrayGet resBox 0)
+    arraySet resBox 0 (RAppE ((RConRefE (cons))) (args))
+    resolveListBuild items (i - 1) scope cons resBox
+
+export resolveRecord : Array NamedExprField -> Map String Int -> RExpr
+export resolveRecord fields scope = do
+  let rfields = arrayNew ()
+  resolveRecordFields fields 0 (arrayLength fields) scope rfields
+  (RRecordE (rfields))
+
+export resolveRecordFields fields i n scope out =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkNamedExprField label val => do
+        let fid = fieldId label
+        let rval = resolveExpr val scope
+        arrayPush out (RField (fid) (label) (rval))
+        resolveRecordFields fields (i + 1) n scope out
+
+export resolveRecordUpdate baseExpr fields scope = do
+  let base = resolveExpr baseExpr scope
+  let rfields = arrayNew ()
+  resolveRecordUpdateFields fields 0 (arrayLength fields) scope rfields
+  (RRecordUpdateE (base) (rfields))
+
+export resolveRecordUpdateFields fields i n scope out =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkNamedExprField label val => do
+        let fid = fieldId label
+        let rval = resolveExpr val scope
+        arrayPush out (RField (fid) (label) (rval))
+        resolveRecordUpdateFields fields (i + 1) n scope out
+
+export resolvePositionalRecord : TypeInfo -> Array Expr -> Map String Int -> RExpr
+export resolvePositionalRecord tinfo args scope = do
+  let fields = tinfo.tiFields
+  let n = arrayLength fields
+  if arrayLength args != n then rFail ("record '" ++ tinfo.tiName ++ "' expects " ++ strFromInt n ++ " positional fields, got " ++ strFromInt (arrayLength args)) else 0
+  let rfields = arrayNew ()
+  resolvePositionalRecordFields fields args 0 n scope rfields
+  (RRecordE (rfields))
+
+export resolvePositionalRecordFields tfields args i n scope out =
+  if i >= n then 0
+  else do
+    let label = arrayGet tfields i
+    let val = resolveExpr (arrayGet args i) scope
+    arrayPush out (RField (fieldId label) (label) (val))
+    resolvePositionalRecordFields tfields args (i + 1) n scope out
+
+export resolveApp : Expr -> Array Expr -> Map String Int -> RExpr
+export resolveApp fnExpr args scope =
+  case fnExpr of
+    EVar name =>
+      if startsUpperIdent name == 1 && hasTypeInfoName name == 1 && (lookupTypeInfo name).tiIsRecord == 1 then
+        resolvePositionalRecord (lookupTypeInfo name) args scope
+      else
+        resolveAppGeneral fnExpr args scope
+    EProj _ _ =>
+      let f = flattenNameExpr fnExpr in
+      if f.ok == 1 && hasTypeInfoName f.name == 1 && (lookupTypeInfo f.name).tiIsRecord == 1 then
+        resolvePositionalRecord (lookupTypeInfo f.name) args scope
+      else resolveAppGeneral fnExpr args scope
+    _ => resolveAppGeneral fnExpr args scope
+
+export resolveAppGeneral fnExpr args scope = do
+  let fn = resolveExpr fnExpr scope
+  let rargs = arrayNew ()
+  resolveExprList args 0 (arrayLength args) scope rargs
+  if rxKind fn == RBuiltin then do
+    let bi = rxBuiltin fn
+    if arrayLength rargs != bi.biArity then rFail ("builtin '" ++ bi.biName ++ "' expects " ++ strFromInt bi.biArity ++ " args") else 0
+    (RAppE (fn) (rargs))
+  else if rxKind fn == RMethod then do
+    let meth = rxMeth fn
+    if arrayLength rargs != miArityOf meth then rFail ("class method '" ++ miNameOf meth ++ "' expects " ++ strFromInt (miArityOf meth) ++ " args") else 0
+    (RAppE (fn) (rargs))
+  else
+    (RAppE (fn) (rargs))
+
+export wrapHandleComp : RExpr -> RExpr
+export wrapHandleComp c =
+  if rxKind c == RLam && arrayLength (rxParamIds c) == 1 then
+    let u = lookupUnitCtor () in
+    let args = arrayOf (RConRefE (u)) in
+    (RAppE (c) (args))
+  else if rxKind c == RTopFn && (rxTopFnInfo c).fiArity == 1 then
+    let u = lookupUnitCtor () in
+    let args = arrayOf (RConRefE (u)) in
+    (RAppE (c) (args))
+  else if rxKind c == RTopVal then
+    let u = lookupUnitCtor () in
+    let args = arrayOf (RConRefE (u)) in
+    (RAppE (c) (args))
+  else c
+
+export resolveHandle compExpr retClause rawClauses scope = do
+  let comp = wrapHandleComp (resolveExpr compExpr scope)
+  let compLam = (RLamE (arrayNew ()) (lamDefaultMults 0) (arrayNew ()) (comp) (freshLamId ()) (0))
+  let retLam =
+    case retClause of
+      Nothing =>
+        let pid = freshVarId () in
+        let body = (RVarE (pid) ("_ret")) in
+        (RLamE (arrayOf1 pid) (lamDefaultMults 1) (arrayNew ()) (body) (freshLamId ()) (0))
+      Just rc => resolveHandleReturn rc scope
+  let clauses = arrayNew ()
+  let seen = mapNew ()
+  resolveHandleClauses rawClauses 0 (arrayLength rawClauses) scope clauses seen
+  (RHandleE (compLam) (retLam) (clauses))
+
+export resolveHandleReturn rc scope =
+  case rc of
+    MkReturnClause pat bodyExpr =>
+      let newScope = mapCopy scope in
+      let seen = mapNew () in
+      let rpat = resolvePat pat newScope seen in
+      let pid =
+        case rpat of
+          RPVar vpid _ => vpid
+          RPWild => freshVarId ()
+          _ => rFail "return clause pattern must be a variable or _"
+      in
+      let body = resolveExpr bodyExpr newScope in
+      (RLamE (arrayOf1 pid) (lamDefaultMults 1) (arrayNew ()) (body) (freshLamId ()) (0))
+
+export resolveHandleClauses raws i n scope clauses seen =
+  if i >= n then 0
+  else
+    case arrayGet raws i of
+      MkHandlerClause kind opName hcPats hcBody _ => do
+        let op = lookupOpForHandler opName
+        if kind != op.opKind then rFail ("handler clause kind mismatch for operation '" ++ op.opName ++ "'") else 0
+        if mapHas seen op.opName then rFail ("duplicate handler clause for operation '" ++ op.opName ++ "'") else 0
+        mapSet seen op.opName 1
+        let expectedPats = if kind == HkFun then op.opArity else if kind == HkCtl || kind == HkLinearCtl then op.opArity + 1 else op.opArity
+        let supplied = arrayLength hcPats
+        let padUnit = if supplied == expectedPats - 1 && opArgIsUnit op == 1 then 1 else 0
+        if supplied != expectedPats && padUnit == 0 then
+          rFail ("handler clause for '" ++ op.opName ++ "' expects " ++ strFromInt expectedPats ++ " patterns, got " ++ strFromInt supplied)
+        else 0
+        let newScope = mapCopy scope
+        let pseen = mapNew ()
+        let paramIds = arrayNew ()
+        if padUnit == 1 then arrayPush paramIds (freshVarId ()) else 0
+        resolveHandleClausePats hcPats 0 supplied newScope pseen paramIds
+        let body = resolveExpr hcBody newScope
+        let lam = (RLamE (paramIds) (lamDefaultMults (arrayLength paramIds)) (arrayNew ()) (body) (freshLamId ()) (0))
+        arrayPush clauses (RHandleClause (kind) (op) (lam))
+        resolveHandleClauses raws (i + 1) n scope clauses seen
+
+export resolveHandleClausePats pats i n scope seen paramIds =
+  if i >= n then 0
+  else do
+    let rpat = resolvePat (arrayGet pats i) scope seen
+    case rpat of
+      RPVar vpid _ => arrayPush paramIds vpid
+      RPWild => arrayPush paramIds (freshVarId ())
+      RPCon cid _ cargs =>
+        if cid == roleCtorId "core.unit.unit" && arrayLength cargs == 0 then arrayPush paramIds (freshVarId ())
+        else rFail "B3 handler clause patterns must be variables, _ or ()"
+      _ => rFail "B3 handler clause patterns must be variables, _ or ()"
+    resolveHandleClausePats pats (i + 1) n scope seen paramIds
+
+export opArgIsUnit : OpInfo -> Int
+export opArgIsUnit op =
+  let cty = tyInstantiate (schemeBoxGet op.opSchemeBox) 0 in
+  let parts = tySplitArrows cty in
+  if arrayLength parts.saArgs != 1 then 0
+  else
+    if tyIsCoreType "core.unit" (arrayGet parts.saArgs 0) then 1 else 0
+
+export lookupOpForHandler : String -> OpInfo
+export lookupOpForHandler name =
+  if stringContainsDot name then
+    let segs = splitDots name in
+    let m = arrayLength segs in
+    let qual = joinSegs segs (m - 1) in
+    let member = arrayGet segs (m - 1) in
+    if mapHas (rQuals ()) qual then
+      let minfo = mapGet (rQuals ()) qual noModuleInfo in
+      if mapHas (miExpOpOf minfo) member then exportOpInfo (mapGet (miExpOpOf minfo) member noExportEntry)
+      else rFail ("module '" ++ miNameOfModule minfo ++ "' does not export effect operation '" ++ member ++ "'")
+    else rFail ("unknown module qualifier '" ++ qual ++ "' in handler")
+  else if mapHas (rScopeOps ()) name then mapGet (rScopeOps ()) name noOpInfo
+  else rFail ("unknown effect operation '" ++ name ++ "'")
+
+export resolveCaseEx scrutExpr alts scope = do
+  let scrut = resolveExpr scrutExpr scope
+  let ralts = arrayNew ()
+  resolveCaseAlts alts 0 (arrayLength alts) scope ralts
+  (RCaseE (scrut) (ralts))
+
+export resolveCaseAlts alts i n scope out =
+  if i >= n then 0
+  else
+    case arrayGet alts i of
+      MkCaseAlt pat bodyExpr => do
+        let newScope = mapCopy scope
+        let seen = mapNew ()
+        let rpat = resolvePat pat newScope seen
+        let rbody = resolveExpr bodyExpr newScope
+        arrayPush out (RAlt (rpat) (rbody))
+        resolveCaseAlts alts (i + 1) n scope out
+
+export resolveBlock : Array BlockStmt -> Map String Int -> RExpr
+export resolveBlock stmts scope = do
+  let n = arrayLength stmts
+  if n <= 0 then rFail "empty do block" else 0
+  let out = arrayNew ()
+  let lastScope = resolveBlockStmts stmts 0 (n - 1) scope out
+  let result = resolveBlockFinal (arrayGet stmts (n - 1)) lastScope
+  (RBlockE (out) (result))
+
+export resolveBlockStmts stmts i last scope out =
+  if i >= last then scope
+  else
+    let cur = arrayGet stmts i in
+    case cur of
+      BlockExpr e => do
+        let rhs = resolveExpr e scope
+        let vid = freshVarId ()
+        arrayPush out (RBlockStmt (CsExpr) (vid) RPWild (rhs))
+        resolveBlockStmts stmts (i + 1) last scope out
+      BlockLet b => do
+        let endIdx = blockLetGroupEnd b stmts i last
+        let newScope = resolveBlockLetStmtGroup stmts i endIdx b scope out
+        resolveBlockStmts stmts endIdx last newScope out
+      BlockBind pat e => do
+        let rhs = resolveExpr e scope
+        let newScope = mapCopy scope
+        let seen = mapNew ()
+        let rpat = resolvePat pat newScope seen
+        let vid = freshVarId ()
+        arrayPush out (RBlockStmt (CsBind) (vid) (rpat) (rhs))
+        resolveBlockStmts stmts (i + 1) last newScope out
+
+export resolveBlockFinal st scope =
+  case st of
+    BlockExpr e => resolveExpr e scope
+    BlockLet _ => rFail "do block must end with an expression"
+    BlockBind _ _ => rFail "do block must end with an expression"
+
+export resolveBlockLetStmt : LetBinding -> Map String Int -> Array RBlockStmt -> Map String Int
+export resolveBlockLetStmt b scope out =
+  case b of
+    MkLetBinding bpat bparams bexpr =>
+      if arrayLength bparams > 0 then do
+        let name = letBindingVarName bpat
+        let lam = resolvePatternLambda bparams bexpr scope
+        let vid = freshVarId ()
+        let newScope = mapCopy scope
+        mapSet newScope name vid
+        arrayPush out (RBlockStmt (CsLet) (vid) (RPVar vid name) (lam))
+        newScope
+      else
+        case bpat of
+          PVar name => do
+            let vid = freshVarId ()
+            let rhs = resolveExpr bexpr scope
+            let newScope = mapCopy scope
+            mapSet newScope name vid
+            arrayPush out (RBlockStmt (CsLet) (vid) (RPVar vid name) (rhs))
+            newScope
+          PWild => do
+            let vid = freshVarId ()
+            let rhs = resolveExpr bexpr scope
+            arrayPush out (RBlockStmt (CsLet) (vid) (RPWild) (rhs))
+            scope
+          _ => do
+            let rhs = resolveExpr bexpr scope
+            let newScope = mapCopy scope
+            let seen = mapNew ()
+            let rpat = resolvePat bpat newScope seen
+            let vid = freshVarId ()
+            arrayPush out (RBlockStmt (CsLet) (vid) (rpat) (rhs))
+            newScope
+
+export blockLetGroupEnd : LetBinding -> Array BlockStmt -> Int -> Int -> Int
+export blockLetGroupEnd b stmts i last =
+  case b of
+    MkLetBinding bpat bparams bexpr =>
+      if arrayLength bparams > 0 then
+        let name = letBindingVarName bpat in
+        let arity = arrayLength bparams in
+        blockLetGroupEndGo stmts (i + 1) last name arity
+      else i + 1
+    _ => i + 1
+
+export blockLetGroupEndGo stmts j last name arity =
+  if j >= last then j
+  else
+    case arrayGet stmts j of
+      BlockLet (MkLetBinding bpat bparams bexpr) =>
+        if arrayLength bparams > 0 then do
+          let nm = letBindingVarName bpat
+          if nm == name then do
+            if arrayLength bparams != arity then
+              rFail ("clauses of local function '" ++ name ++ "' have different arity")
+            else 0
+            blockLetGroupEndGo stmts (j + 1) last name arity
+          else j
+        else j
+      _ => j
+
+export resolveBlockLetStmtGroup : Array BlockStmt -> Int -> Int -> LetBinding -> Map String Int -> Array RBlockStmt -> Map String Int
+export resolveBlockLetStmtGroup stmts i endIdx b scope out =
+  if endIdx == i + 1 then
+    resolveBlockLetStmt b scope out
+  else
+    case b of
+      MkLetBinding bpat bparams bexpr => do
+        let name = letBindingVarName bpat
+        let arity = arrayLength bparams
+        let clauses = arrayNew ()
+        collectBlockLetClauses stmts i endIdx clauses
+        let lam = resolveLocalFunctionLambda clauses 0 (arrayLength clauses) name arity scope
+        let vid = freshVarId ()
+        let newScope = mapCopy scope
+        mapSet newScope name vid
+        arrayPush out (RBlockStmt (CsLet) (vid) (RPVar vid name) (lam))
+        newScope
+      _ => scope
+
+export collectBlockLetClauses stmts i endIdx out =
+  if i >= endIdx then 0
+  else
+    case arrayGet stmts i of
+      BlockLet b => do
+        arrayPush out b
+        collectBlockLetClauses stmts (i + 1) endIdx out
+      _ => collectBlockLetClauses stmts (i + 1) endIdx out
+
+export resolveLetCall : Array LetBinding -> Expr -> Map String Int -> RExpr
+export resolveLetCall bindings bodyAst scope =
+  resolveLet bindings 0 (arrayLength bindings) bodyAst scope
+
+export letBindingVarName : Pattern -> String
+export letBindingVarName pat =
+  case pat of
+    PVar name => name
+    _ => rFail "local function binding must name a variable"
+
+export resolveLet bindings idx n bodyAst scope =
+  if idx >= n then resolveExpr bodyAst scope
+  else
+    case arrayGet bindings idx of
+      MkLetBinding bpat bparams bexpr =>
+        if arrayLength bparams > 0 then do
+          let name = letBindingVarName bpat
+          let arity = arrayLength bparams
+          let endIdx = localClauseGroupEnd bindings (idx + 1) n name arity
+          let lam =
+            if endIdx == idx + 1 then resolvePatternLambda bparams bexpr scope
+            else resolveLocalFunctionLambda bindings idx endIdx name arity scope
+          let vid = freshVarId ()
+          let newScope = mapCopy scope
+          mapSet newScope name vid
+          let rest = resolveLet bindings endIdx n bodyAst newScope
+          (RLetE (vid) (lam) (rest))
+        else
+          case bpat of
+            PVar name => do
+              let vid = freshVarId ()
+              let rhs = resolveExpr bexpr scope
+              let newScope = mapCopy scope
+              mapSet newScope name vid
+              let rest = resolveLet bindings (idx + 1) n bodyAst newScope
+              (RLetE (vid) (rhs) (rest))
+            PWild =>
+              let vid = freshVarId () in
+              let rhs = resolveExpr bexpr scope in
+              let rest = resolveLet bindings (idx + 1) n bodyAst scope in
+              (RLetE (vid) (rhs) (rest))
+            _ =>
+              let rhs = resolveExpr bexpr scope in
+              let newScope = mapCopy scope in
+              let seen = mapNew () in
+              let rpat = resolvePat bpat newScope seen in
+              let rest = resolveLet bindings (idx + 1) n bodyAst newScope in
+              (RCaseE (rhs) (arrayOf ((RAlt (rpat) (rest)))))
+
+export localClauseGroupEnd bindings i n name arity =
+  if i >= n then i
+  else
+    case arrayGet bindings i of
+      MkLetBinding bpat bparams bexpr =>
+        if arrayLength bparams > 0 then do
+          let nm = letBindingVarName bpat
+          if nm == name then do
+            if arrayLength bparams != arity then
+              rFail ("clauses of local function '" ++ name ++ "' have different arity")
+            else 0
+            localClauseGroupEnd bindings (i + 1) n name arity
+          else i
+        else i
+      _ => i
+
+-- Multiple local clauses become one lambda whose body matches the clause tuple
+-- with the shared pattern matrix (coverage/refinement included).
+export resolveLocalFunctionLambda : Array LetBinding -> Int -> Int -> String -> Int -> Map String Int -> RExpr
+export resolveLocalFunctionLambda clauses start end name arity scope = do
+  let paramIds = arrayNew ()
+  fillFreshParamIds paramIds 0 arity
+  let alts = arrayNew ()
+  resolveLocalClauseAlts clauses start end name arity scope alts
+  let scrut =
+    if arity == 1 then (RVarE (arrayGet paramIds 0) "_param")
+    else do
+      let items = arrayNew ()
+      paramVarExprs paramIds items 0 arity
+      (RTupleE items)
+  let lid = freshLamId ()
+  (RLamE (paramIds) (lamDefaultMults (arrayLength paramIds)) (arrayNew ()) ((RCaseE (scrut) (alts))) (lid) (0))
+
+export fillFreshParamIds out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (freshVarId ())
+    fillFreshParamIds out (i + 1) n
+
+export paramVarExprs ids out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (RVarE (arrayGet ids i) "_param")
+    paramVarExprs ids out (i + 1) n
+
+export resolveLocalClauseAlts clauses i end name arity scope alts =
+  if i >= end then 0
+  else
+    case arrayGet clauses i of
+      MkLetBinding bpat bparams bexpr => do
+        if arrayLength bparams != arity then
+          rFail ("clauses of local function '" ++ name ++ "' have different arity")
+        else 0
+        let clauseScope = mapCopy scope
+        let seen = mapNew ()
+        let rpats = arrayNew ()
+        resolvePatList bparams 0 arity clauseScope seen rpats
+        let body = resolveExpr bexpr clauseScope
+        let rpat = if arity == 1 then arrayGet rpats 0 else RPTuple rpats
+        arrayPush alts (RAlt (rpat) (body))
+        resolveLocalClauseAlts clauses (i + 1) end name arity scope alts
+      _ => rFail "internal: expected local clause binding"
+
+export resolvePatternLambda : Array Pattern -> Expr -> Map String Int -> RExpr
+export resolvePatternLambda pats bodyAst scope = do
+  let params = arrayNew ()
+  wrapLambdaPatterns pats 0 (arrayLength pats) params
+  resolveLambda params bodyAst scope
+
+export wrapLambdaPatterns pats i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (MkLamParam (arrayGet pats i) 2 Nothing)
+    wrapLambdaPatterns pats (i + 1) n out
+
+export resolveLambda params bodyAst scope = do
+  let newScope = mapCopy scope
+  let seen = mapNew ()
+  let paramIds = arrayNew ()
+  let mults = arrayNew ()
+  let annots = arrayNew ()
+  let cases = arrayNew ()
+  resolveLambdaParams params 0 (arrayLength params) newScope seen paramIds mults annots cases
+  let body = resolveExpr bodyAst newScope
+  let lid = freshLamId ()
+  let wrapped = wrapLambdaCases cases (arrayLength cases - 1) paramIds body
+  (RLamE (paramIds) (mults) (annots) (wrapped) (lid) (0))
+
+export resolveLambdaParams params i n scope seen paramIds mults annots cases =
+  if i >= n then 0
+  else
+    case arrayGet params i of
+      MkLamParam pat mult annot => do
+        let argId = freshVarId ()
+        arrayPush paramIds argId
+        arrayPush mults mult
+        arrayPush annots annot
+        case pat of
+          PVar name => do
+            if mapHas seen name then rFail ("duplicate parameter '" ++ name ++ "'") else 0
+            mapSet seen name 1
+            mapSet scope name argId
+          PWild => 0
+          _ =>
+            let rpat = resolvePat pat scope seen in
+            arrayPush cases { argId = argId, rpat = rpat }
+        resolveLambdaParams params (i + 1) n scope seen paramIds mults annots cases
+
+export wrapLambdaCases cases i paramIds body =
+  if i < 0 then body
+  else
+    let c = arrayGet cases i in
+    let scrut = (RVarE (c.argId) ("_param")) in
+    let alt = (RAlt (c.rpat) (body)) in
+    wrapLambdaCases cases (i - 1) paramIds (RCaseE (scrut) (arrayOf alt))
+

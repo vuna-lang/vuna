@@ -1,0 +1,12 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+record Point where
+  x : Int
+  y : Int
+
+bad : Point
+bad = { x = 1, y = "two" }
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,551 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Surface.Ast
+import Compiler.Common.Ids
+import Compiler.Common.Util
+import Compiler.Core.Effects
+import Compiler.Core.Exhaustiveness
+import Compiler.Core.Infer
+import Compiler.Core.PatVars
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Schemes
+import Compiler.Core.SurfaceTypes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Syntax
+-- ---------------- module type checks ----------------
+
+export collectModuleSigs decls i n sigs =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DSig@{ dsName = name, dsType = stype, dsIsAxiom = isAxiom, dsBuiltin = bid, .. } =>
+        if isAxiom && bid == "" then 0
+        else if mapHas sigs name then rFail ("duplicate type signature for '" ++ name ++ "'")
+        else mapSet sigs name stype
+      _ => 0
+    collectModuleSigs decls (i + 1) n sigs
+
+export setWrapperScheme wrapper sc =
+  case wrapper of
+    VrFn fi => schemeBoxSet fi.fiSchemeBox sc
+    VrVal vi => schemeBoxSet vi.viSchemeBox sc
+    VrMethod mi => schemeBoxSet (miRawBoxOf mi) sc
+    VrBuiltin bi => schemeBoxSet bi.biSchemeBox sc
+
+export wrapperIsCheckedFn wrapper =
+  case wrapper of
+    VrFn fi => fi.fiCheck
+    _ => 0
+
+export attachModuleSchemes info names sigs i n =
+  if i >= n then 0
+  else do
+    let name = arrayGet names i
+    let wrapper = mapGet (miLocalValOf info) name 0
+    if mapHas sigs name then
+      let sc = resolveTyScheme (mapGet sigs name 0) in
+      setWrapperScheme wrapper sc
+    else if wrapperIsCheckedFn wrapper == 1 then 0
+    else setWrapperScheme wrapper (anyScheme ())
+    attachModuleSchemes info names sigs (i + 1) n
+
+export checkModuleBodies info names sigs i n =
+  if i >= n then 0
+  else do
+    let name = arrayGet names i
+    let wrapper = mapGet (miLocalValOf info) name 0
+    if mapHas sigs name then
+      case wrapper of
+        VrFn fi => checkFuncDef name fi
+        VrVal vi => checkValDef name vi
+        VrMethod _ => 0
+        VrBuiltin _ => 0
+    else if wrapperIsCheckedFn wrapper == 1 then
+      case wrapper of
+        VrFn fi => checkFuncDef name fi
+        _ => 0
+    else 0
+    checkModuleBodies info names sigs (i + 1) n
+
+export checkValDef name vi = do
+  let inst = tyInstantiateScheme (schemeBoxGet vi.viSchemeBox) 1
+  let expected = inst.isTy
+  let prevCtx = tcCtxGet ()
+  tcCtxSet inst.isConstraints
+  let f = effPush ()
+  let actual = inferExpr (arrayGet vi.viExprBox 0) (mapNew ())
+  effPop ()
+  let row = effFrameToRow f
+  if tyIsMainFn expected == 1 then
+    let exp = tyResolve expected in
+    let node = tyNode exp in
+    let retTy = nodeFunRet node in
+    let expRow = nodeFunRow node in
+    let ar = tyResolve actual in
+    if tyKind ar == TyFun then
+      tySubsume actual expected
+    else do
+      tySubsume actual retTy
+      if rowSubsume row expRow == 1 then 0
+      else rFail ("type error: effect mismatch: actual {" ++ tyRowToString row ++ "}, expected {" ++ tyRowToString expRow ++ "}")
+      wrapValueLambda vi
+  else do
+    if rowSubsume row (tyEmptyRowId ()) == 1 then 0 else rFail ("type error: top-level value '" ++ name ++ "' has effects")
+    tySubsume actual expected
+  tcCtxSet prevCtx
+  defaultInferredLits ()
+
+export wrapValueLambda vi =
+  let body = arrayGet vi.viExprBox 0 in
+  let pid = freshVarId () in
+  let lam = (RLamE (arrayOf pid) (lamDefaultMults 1) (arrayNew ()) (body) (freshLamId ()) (0)) in
+  arraySet vi.viExprBox 0 lam
+
+export tyIsMainFn ty =
+  let r = tyResolve ty in
+  if tyKind r != TyFun then 0
+  else
+    let n = tyNode r in
+    if tyIsCoreType "core.unit" (nodeFunArg n) then 1 else 0
+
+export collectStrictPatVars pat out =
+  case pat of
+    RPAs pid _ inner => do
+      if pid >= 0 then arrayPush out pid else 0
+      collectStrictPatVars inner out
+    RPCon _ _ args => do
+      patBoundIdsList args out 0 (arrayLength args)
+      0
+    RPTuple items => do
+      patBoundIdsList items out 0 (arrayLength items)
+      0
+    RPRecord fields _ => do
+      patBoundIdsRecord fields out 0 (arrayLength fields)
+      0
+    _ => 0
+
+export collectTopCalls e out =
+  let k = rxKind e in
+  if k == RApp then do
+    let fn = rxFnExpr e
+    if rxKind fn == RTopFn then arrayPush out { calleeId = (rxTopFnInfo fn).fiId, args = rxArgs e } else 0
+    collectTopCalls fn out
+    collectTopCallsArray (rxArgs e) 0 (arrayLength (rxArgs e)) out
+  else if k == RInterp then do
+    collectTopCallsInterp (rxParts e) 0 (arrayLength (rxParts e)) out
+    0
+  else if k == RLet then do
+    collectTopCalls (rxRhs e) out
+    collectTopCalls (rxBody e) out
+  else if k == RStmt then do
+    collectTopCalls (rxRhs e) out
+    collectTopCalls (rxBody e) out
+  else if k == RBind then do
+    collectTopCalls (rxRhs e) out
+    collectTopCalls (rxBody e) out
+  else if k == RBlock then do
+    collectTopCallsStmts (rxStmts e) 0 (arrayLength (rxStmts e)) out
+    collectTopCalls (rxResult e) out
+  else if k == RIf then do
+    collectTopCalls (rxCond e) out
+    collectTopCalls (rxThenE e) out
+    collectTopCalls (rxElseE e) out
+  else if k == RCase then do
+    collectTopCalls (rxScrut e) out
+    collectTopCallsAlts (rxAlts e) 0 (arrayLength (rxAlts e)) out
+  else if k == RLam then collectTopCalls (rxBody e) out
+  else if k == RRecord then collectTopCallsFields (rxFields e) 0 (arrayLength (rxFields e)) out
+  else if k == RRecordUpdate then do
+    collectTopCalls (rxBase e) out
+    collectTopCallsFields (rxFields e) 0 (arrayLength (rxFields e)) out
+  else if k == RProj then collectTopCalls (rxBase e) out
+  else if k == RTuple then collectTopCallsArray (rxItems e) 0 (arrayLength (rxItems e)) out
+  else if k == RBinOp then do
+    collectTopCalls (rxLhs e) out
+    collectTopCalls (rxRhs e) out
+  else if k == RUnOp then collectTopCalls (rxOperand e) out
+  else if k == RAnnot then collectTopCalls (rxAnnotExpr e) out
+  else if k == RImpossible then 0
+  else if k == RHandle then do
+    collectTopCalls (rxCompLam e) out
+    collectTopCalls (rxRetLam e) out
+    collectTopCallsHandle (rxClauses e) 0 (arrayLength (rxClauses e)) out
+  else 0
+
+export collectTopCallsStmts stmts i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet stmts i).rhs out
+    collectTopCallsStmts stmts (i + 1) n out
+
+export collectTopCallsInterp parts i n out =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    case p of
+      RIPExpr e => collectTopCalls e out
+      RIPText _ => 0
+    collectTopCallsInterp parts (i + 1) n out
+
+export collectTopCallsArray arr i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet arr i) out
+    collectTopCallsArray arr (i + 1) n out
+
+export collectTopCallsAlts alts i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet alts i).rbody out
+    collectTopCallsAlts alts (i + 1) n out
+
+export collectTopCallsFields fields i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet fields i).val out
+    collectTopCallsFields fields (i + 1) n out
+
+export collectTopCallsHandle cls i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet cls i).hcLambda out
+    collectTopCallsHandle cls (i + 1) n out
+
+export collectFuncTopCalls cls i n out =
+  if i >= n then 0
+  else do
+    collectTopCalls (arrayGet cls i).rcBody out
+    collectFuncTopCalls cls (i + 1) n out
+
+export computeTermSccs info names sigs = do
+  let localSet = mapNew ()
+  let adj = mapNew ()
+  buildCallGraph info names sigs 0 (arrayLength names) localSet adj
+  let keys = mapKeys localSet
+  let reach = mapNew ()
+  computeReachAll keys 0 (arrayLength keys) adj localSet reach
+  buildSccMap keys 0 (arrayLength keys) reach
+  0
+
+export buildCallGraph info names sigs i n localSet adj =
+  if i >= n then 0
+  else do
+    let name = arrayGet names i
+    let w = mapGet (miLocalValOf info) name 0
+    let checkedFn =
+      case w of
+        VrFn fi => if mapHas sigs name || fi.fiCheck == 1 then fi else 0
+        _ => 0
+    if checkedFn == 0 then 0 else do
+      let fi = checkedFn
+      let key = strFromInt fi.fiId
+      mapSet localSet key 1
+      let calls = arrayNew ()
+      collectFuncTopCalls fi.fiClauses 0 (arrayLength fi.fiClauses) calls
+      let targets = arrayNew ()
+      callListToTargets calls 0 (arrayLength calls) targets
+      mapSet adj key targets
+    buildCallGraph info names sigs (i + 1) n localSet adj
+
+export callListToTargets calls i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet calls i).calleeId
+    callListToTargets calls (i + 1) n out
+
+export computeReachAll keys i n adj localSet reach =
+  if i >= n then 0
+  else do
+    let id = arrayGet keys i
+    let seen = mapNew ()
+    dfsReach id adj localSet seen
+    mapSet reach id seen
+    computeReachAll keys (i + 1) n adj localSet reach
+
+export dfsReach key adj localSet seen =
+  if mapHas seen key then 0
+  else do
+    mapSet seen key 1
+    let targets = if mapHas adj key then mapGet adj key 0 else arrayNew ()
+    dfsReachList targets 0 (arrayLength targets) adj localSet seen
+
+export dfsReachList targets i n adj localSet seen =
+  if i >= n then 0
+  else do
+    let tk = strFromInt (arrayGet targets i)
+    if mapHas localSet tk then dfsReach tk adj localSet seen else 0
+    dfsReachList targets (i + 1) n adj localSet seen
+
+export buildSccMap keys i n reach =
+  if i >= n then 0
+  else do
+    let id = arrayGet keys i
+    let fromId = mapGet reach id 0
+    let members = mapNew ()
+    collectSccMembers id keys 0 (arrayLength keys) fromId reach members
+    mapSet gTermSccMap id members
+    buildSccMap keys (i + 1) n reach
+
+export collectSccMembers id keys i n fromId reach members =
+  if i >= n then 0
+  else do
+    let other = arrayGet keys i
+    if mapHas fromId other then
+      if mapHas (mapGet reach other 0) id then mapSet members other 1 else 0
+    else 0
+    collectSccMembers id keys (i + 1) n fromId reach members
+
+export termSccMembers id =
+  let key = strFromInt id in
+  if mapHas gTermSccMap key then mapGet gTermSccMap key 0
+  else do
+    let m = mapNew ()
+    mapSet m key 1
+    m
+
+export checkTerminationClause fi clause = do
+  let rpats = clause.rcPats
+  let n = arrayLength rpats
+  let smaller = arrayNew ()
+  buildSmallerMaps rpats 0 n smaller
+  let params = arrayNew ()
+  buildParamMaps rpats 0 n params
+  let extraArr = arrayNew ()
+  collectCaseStrictVars clause.rcBody extraArr
+  let extra = mapNew ()
+  markSmallerVars extraArr 0 (arrayLength extraArr) extra
+  mergeExtraStrict smaller extra 0 n
+  let calls = arrayNew ()
+  collectTopCalls clause.rcBody calls
+  let members = termSccMembers fi.fiId
+  checkRecursiveCalls fi.fiName calls members smaller params fi.fiArity 0 (arrayLength calls)
+
+export mergeExtraStrict smaller extra i n =
+  if i >= n then 0
+  else do
+    let m = arrayGet smaller i
+    let keys = mapKeys extra
+    markKeyStrings keys 0 (arrayLength keys) m
+    mergeExtraStrict smaller extra (i + 1) n
+
+export markKeyStrings keys i n m =
+  if i >= n then 0
+  else do
+    mapSet m (arrayGet keys i) 1
+    markKeyStrings keys (i + 1) n m
+
+export collectCaseStrictVars e out =
+  let k = rxKind e in
+  if k == RCase then do
+    collectCaseAltVars (rxAlts e) 0 (arrayLength (rxAlts e)) out
+    collectCaseStrictVars (rxScrut e) out
+  else if k == RLet then do
+    collectCaseStrictVars (rxRhs e) out
+    collectCaseStrictVars (rxBody e) out
+  else if k == RStmt then do
+    collectCaseStrictVars (rxRhs e) out
+    collectCaseStrictVars (rxBody e) out
+  else if k == RBind then do
+    collectStrictPatVars (rxPat e) out
+    collectCaseStrictVars (rxRhs e) out
+    collectCaseStrictVars (rxBody e) out
+  else if k == RBlock then do
+    collectCaseStrictVarsStmts (rxStmts e) 0 (arrayLength (rxStmts e)) out
+    collectCaseStrictVars (rxResult e) out
+  else if k == RIf then do
+    collectCaseStrictVars (rxCond e) out
+    collectCaseStrictVars (rxThenE e) out
+    collectCaseStrictVars (rxElseE e) out
+  else if k == RApp then do
+    collectCaseStrictVars (rxFnExpr e) out
+    collectCaseStrictVarsList (rxArgs e) 0 (arrayLength (rxArgs e)) out
+  else if k == RLam then
+    collectCaseStrictVars (rxBody e) out
+  else if k == RRecord then
+    collectCaseStrictVarsFields (rxFields e) 0 (arrayLength (rxFields e)) out
+  else if k == RRecordUpdate then do
+    collectCaseStrictVars (rxBase e) out
+    collectCaseStrictVarsFields (rxFields e) 0 (arrayLength (rxFields e)) out
+  else if k == RProj then collectCaseStrictVars (rxBase e) out
+  else if k == RTuple then collectCaseStrictVarsList (rxItems e) 0 (arrayLength (rxItems e)) out
+  else if k == RBinOp then do
+    collectCaseStrictVars (rxLhs e) out
+    collectCaseStrictVars (rxRhs e) out
+  else if k == RUnOp then collectCaseStrictVars (rxOperand e) out
+  else if k == RAnnot then collectCaseStrictVars (rxAnnotExpr e) out
+  else 0
+
+export collectCaseStrictVarsStmts stmts i n out =
+  if i >= n then 0
+  else do
+    let st = arrayGet stmts i
+    if st.sk == CsLet then collectStrictPatVars st.pat out else 0
+    if st.sk == CsBind then collectStrictPatVars st.pat out else 0
+    collectCaseStrictVars st.rhs out
+    collectCaseStrictVarsStmts stmts (i + 1) n out
+
+export collectCaseAltVars alts i n out =
+  if i >= n then 0
+  else do
+    let a = arrayGet alts i
+    collectStrictPatVars a.rpat out
+    collectCaseStrictVars a.rbody out
+    collectCaseAltVars alts (i + 1) n out
+
+export collectCaseStrictVarsList arr i n out =
+  if i >= n then 0
+  else do
+    collectCaseStrictVars (arrayGet arr i) out
+    collectCaseStrictVarsList arr (i + 1) n out
+
+export collectCaseStrictVarsFields fields i n out =
+  if i >= n then 0
+  else do
+    collectCaseStrictVars (arrayGet fields i).val out
+    collectCaseStrictVarsFields fields (i + 1) n out
+
+export buildParamMaps rpats i n out =
+  if i >= n then 0
+  else do
+    let m = mapNew ()
+    let vars = patBoundIds (arrayGet rpats i)
+    markSmallerVars vars 0 (arrayLength vars) m
+    arrayPush out m
+    buildParamMaps rpats (i + 1) n out
+
+export buildSmallerMaps rpats i n out =
+  if i >= n then 0
+  else do
+    let m = mapNew ()
+    let vars = arrayNew ()
+    collectStrictPatVars (arrayGet rpats i) vars
+    markSmallerVars vars 0 (arrayLength vars) m
+    arrayPush out m
+    buildSmallerMaps rpats (i + 1) n out
+
+export markSmallerVars vars i n m =
+  if i >= n then 0
+  else do
+    mapSet m (strFromInt (arrayGet vars i)) 1
+    markSmallerVars vars (i + 1) n m
+
+export checkRecursiveCalls name calls members smaller params arity i n =
+  if i >= n then 0
+  else do
+    let call = arrayGet calls i
+    if mapHas members (strFromInt call.calleeId) then
+      if callDecreases call.args smaller params arity == 1 then
+        checkRecursiveCalls name calls members smaller params arity (i + 1) n
+      else
+        rFail ("termination check failed: recursive call to '" ++ name ++ "' does not structurally decrease")
+    else
+      checkRecursiveCalls name calls members smaller params arity (i + 1) n
+    0
+
+export callDecreases args smaller params arity =
+  let m = if arrayLength args < arity then arrayLength args else arity in
+  callDecreasesGo args smaller params 0 m
+
+export callDecreasesGo args smaller params i n =
+  if i >= n then 0
+  else
+    let a = arrayGet args i in
+    let posMap = arrayGet smaller i in
+    let paramMap = arrayGet params i in
+    if rxKind a == RVar && mapHas posMap (strFromInt (rxVarId a)) then 1
+    else if rxKind a == RBinOp && rxBinOp a == binOpSub && rxKind (rxLhs a) == RVar && mapHas paramMap (strFromInt (rxVarId (rxLhs a))) && rxKind (rxRhs a) == RInt && rxIntVal (rxRhs a) > 0 then 1
+    else callDecreasesGo args smaller params (i + 1) n
+
+export checkFuncDef name fi = do
+  let scheme = schemeBoxGet fi.fiSchemeBox
+  let cls = fi.fiClauses
+  let n = arrayLength cls
+  checkFuncClausesDep name fi scheme cls 0 n
+  let expected = tyInstantiate scheme 1
+  let paramTys = tyArrowArgs expected fi.fiArity
+  let paramTerms = tyArrowBinders expected fi.fiArity
+  checkFunctionExhaustive name cls paramTys paramTerms
+
+export checkFuncClausesDep name fi scheme cls i n =
+  if i >= n then 0
+  else do
+    let inst = tyInstantiateScheme scheme 1
+    let prevCtx = tcCtxGet ()
+    tcCtxSet inst.isConstraints
+    let clause = arrayGet cls i
+    checkFuncClauseDep name fi clause inst.isTy fi.fiArity
+    tcCtxSet prevCtx
+    checkFuncClausesDep name fi scheme cls (i + 1) n
+
+export checkFuncClauseDep name fi clause expected arity =
+  let rpats = clause.rcPats in
+  let n = arrayLength rpats in
+  if rxKind clause.rcBody == RImpossible then
+    if clausePatternsFeasible rpats expected arity == 0 then 0
+    else rFail "impossible function branch is reachable"
+  else checkFuncClauseDepBody name fi clause expected arity rpats n
+
+export checkFuncClauseDepBody name fi clause expected arity rpats n = do
+  let env = mapNew ()
+  let curBox = arrayNew ()
+  arrayPush curBox expected
+  let rowBox = arrayNew ()
+  arrayPush rowBox (tyEmptyRowId ())
+  let mults = arrayNew ()
+  peelClauseParams name rpats 0 n curBox env mults rowBox
+  let expectedRet = tyResolve (arrayGet curBox 0)
+  let expectedRow = arrayGet rowBox 0
+  let bodyFrame = effPush ()
+  let bodyTy = inferExpr clause.rcBody env
+  effPop ()
+  let bodyRow = effFrameToRow bodyFrame
+  tySubsume bodyTy expectedRet
+  if rowSubsume bodyRow expectedRow == 1 then 0
+  else rFail ("type error: effect mismatch: actual {" ++ tyRowToString bodyRow ++ "}, expected {" ++ tyRowToString expectedRow ++ "}")
+  checkClauseMultiplicities clause rpats mults 0 n
+  checkTerminationClause fi clause
+  defaultInferredLits ()
+
+export checkClauseMultiplicities clause rpats mults i n =
+  if i >= n then 0
+  else do
+    let mult = arrayGet mults i
+    let pat = arrayGet rpats i
+    if mult == 0 then do
+      let ids = arrayNew ()
+      patBoundIdsGo pat ids
+      checkErasedVars ids clause.rcBody 0 (arrayLength ids)
+    else if mult == 1 then
+      case pat of
+        RPVar pid pname =>
+          let range = useRangeExpr pid clause.rcBody in
+          if range.urMin == 1 && range.urMax == 1 then 0
+          else if range.urMin == range.urMax then
+            rFail ("type error: linear variable '" ++ pname ++ "' used " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+          else
+            rFail ("type error: linear variable '" ++ pname ++ "' used between " ++ strFromInt range.urMin ++ " and " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+        _ => rFail "linear parameter pattern must be a variable"
+    else 0
+    checkClauseMultiplicities clause rpats mults (i + 1) n
+
+export checkErasedVars ids body i n =
+  if i >= n then 0
+  else do
+    let id = arrayGet ids i
+    let range = useRangeExpr id body
+    if range.urMax == 0 then 0 else rFail "type error: erased (0) variable used in runtime expression"
+    checkErasedVars ids body (i + 1) n
+
+export typeCheckModule ast info = do
+  let sigs = mapNew ()
+  let decls = ast.smDecls
+  collectModuleSigs decls 0 (arrayLength decls) sigs
+  let names = mapKeys (miLocalValOf info)
+  attachModuleSchemes info names sigs 0 (arrayLength names)
+  computeTermSccs info names sigs
+  checkModuleBodies info names sigs 0 (arrayLength names)
+

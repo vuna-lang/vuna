@@ -1,0 +1,16 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+data Vec(..) : Nat -> Type -> Type where
+  VNil : {a : Type} -> Vec Zero a
+  VCons : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
+
+bad : {n : Nat} -> {a : Type} -> Vec n a -> Int
+bad (VCons x xs) = 1
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,7 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import qualified Test.Dep as TD
+main : () ->{io} ()
+main () = println (strFromInt TD.value)

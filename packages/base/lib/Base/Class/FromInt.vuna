@@ -1,0 +1,5 @@
+import Base.Prim
+@role("role.class.fromInt")
+export class FromInt a where
+  @role("role.fromInt.fromInt")
+  fromInt : Int -> a

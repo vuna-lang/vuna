@@ -1,0 +1,7 @@
+import Base.Prim
+import Base.Class.Applicative
+
+@role("role.class.monad")
+export class Applicative m => Monad m where
+  @role("role.monad.bind")
+  (>>=) : m a -> (a ->{e} m b) ->{e} m b

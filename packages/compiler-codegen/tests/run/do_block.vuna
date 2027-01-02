@@ -1,0 +1,76 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Runtime coverage for general do blocks, branch blocks, monadic bind and
+-- effectful continuations.
+
+makeArray : () -> Array Int
+makeArray () = do
+  let a = arrayNew ()
+  arrayPush a 1
+  arrayPush a 2
+  arrayPush a 3
+  arraySet a 1 20
+  a
+
+choose : Int ->{io} Int
+choose n = do
+  if n > 0 then do
+    println "positive"
+    n + 1
+  else
+    n - 1
+
+maybeStep : Maybe Int -> () ->{io} Maybe Int
+maybeStep m () = do
+  x <- m
+  println "just"
+  pure (x * 2)
+
+listStep : List Int -> () ->{io} List Int
+listStep xs () = do
+  x <- xs
+  println "item"
+  pure (x + 10)
+
+pairStep : Maybe (Int, Int) -> Maybe Int
+pairStep m = do
+  (a, b) <- m
+  pure (a + b)
+
+pairLet : () -> Int
+pairLet () = do
+  let (a, b) = (3, 4)
+  a * b
+
+explicitBind : Maybe Int -> Maybe Int
+explicitBind m = m >>= (\x => pure (x + 5))
+
+topMaybe : Maybe Int
+topMaybe = do
+  x <- Just 2
+  pure (x * 10)
+
+sumL : List Int -> Int
+sumL xs = sum xs
+
+showM : Maybe Int -> Int
+showM m = case m of
+  Just v => v
+  Nothing => 0
+
+main : () ->{io} ()
+main () = do
+  let a = makeArray ()
+  println (strFromInt (arrayGet a 1))
+  println (strFromInt (choose 3))
+  println (strFromInt (choose (0 - 2)))
+  println (strFromInt (showM (maybeStep (Just 4) ())))
+  println (strFromInt (showM (maybeStep Nothing ())))
+  println (strFromInt (showM (pairStep (Just (2, 3)))))
+  println (strFromInt (showM (pairStep Nothing)))
+  println (strFromInt (pairLet ()))
+  println (strFromInt (showM (explicitBind (Just 7))))
+  println (strFromInt (showM topMaybe))
+  println (strFromInt (sumL (listStep [1, 2] ())))

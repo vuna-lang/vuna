@@ -1,0 +1,35 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+record Box where
+  value : Int
+
+bump : Box -> Box
+bump b = { b | value = b.value + 1 }
+
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+steps : Nat -> Box -> Box
+steps Zero b = b
+steps (Succ n) b = steps n (bump b)
+
+maker : Int -> (Int -> Int)
+maker k = \x => x + k
+
+churn n =
+  if n == 0 then 0
+  else
+    let s = "abcabcabc"
+    in churn (n - 1)
+
+main : () ->{io} ()
+main () =
+  let
+    b = steps (Succ (Succ (Succ Zero))) { value = 39 }
+    f = maker 2
+    xs = [1, 2, 3]
+    r = churn 200
+  in println (strFromInt b.value ++ "," ++ strFromInt (f 40) ++ "," ++ strFromInt (foldl (\a x => a + x) 0 xs) ++ "," ++ strFromInt r)

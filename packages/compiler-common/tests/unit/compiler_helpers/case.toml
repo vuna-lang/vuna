@@ -1,0 +1,6 @@
+[executors]
+common-unit = "Tests.Executors.utilUnit"
+
+[case]
+name = "compiler-common/util"
+executor = "common-unit"

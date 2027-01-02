@@ -1,5 +1,0 @@
--- | 语义容器：持久有序序列的公开门面。表示与构造在内部模块
--- `Base.Container.Internal.Sequence`；公开面只导出容器类型与稳定操作，不暴露 List 桥接。
--- 枚举顺序为从前到后，`prepend` O(1)，`foldl` / `foldr` 按顺序遍历，`size` O(1)。
-
-export import Base.Container.Internal.Sequence (Sequence, empty, prepend, append, size, isEmpty, getMaybe, map, filter, foldl, foldr, fromFoldable)

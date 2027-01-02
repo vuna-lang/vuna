@@ -1,0 +1,320 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- | vuna.toml package and workspace manifests.
+
+import Compiler.Common.Util
+import Base.Internal.Toml
+
+export data DepScope(..) where
+  ScopeLib : DepScope
+  ScopeApp : DepScope
+  ScopeTest : DepScope
+
+export data ModKind(..) where
+  KindLib : ModKind
+  KindApp : ModKind
+  KindTest : ModKind
+
+export record DepSpec where
+  dsAlias : String
+  dsDir : String
+  dsLine : Int
+
+export record PackageManifest where
+  pmName : String
+  pmDir : String
+  pmFile : String
+  pmLibDeps : Array DepSpec
+  pmAppDeps : Array DepSpec
+  pmTestDeps : Array DepSpec
+
+export record WorkspaceManifest where
+  wmFile : String
+  wmDir : String
+  wmMembers : Array String
+
+export manifestError file line msg =
+  fail (file ++ ":" ++ strFromInt line ++ ": manifest: " ++ msg)
+
+export scopeSectionName : DepScope -> String
+export scopeSectionName scope =
+  case scope of
+    ScopeLib => "dependencies"
+    ScopeApp => "app-dependencies"
+    ScopeTest => "test-dependencies"
+
+export parseScopeName : String -> Maybe DepScope
+export parseScopeName name =
+  if name == "dependencies" then Just ScopeLib
+  else if name == "app-dependencies" then Just ScopeApp
+  else if name == "test-dependencies" then Just ScopeTest
+  else Nothing
+
+export manifestHasPackage : String ->{io} Bool
+export manifestHasPackage file =
+  let doc = parseToml file (readFile file) in
+  manifestHasPackageGo doc 0 (arrayLength doc)
+
+export manifestHasPackageGo doc i n =
+  if i >= n then False
+  else
+    let e = arrayGet doc i in
+    let sec = e.teSection in
+    if arrayLength sec == 1 && arrayGet sec 0 == "package" then True
+    else manifestHasPackageGo doc (i + 1) n
+
+export findPackageRoot entryPath =
+  findRootFrom (pathDirName (pathAbsNorm entryPath))
+
+export findRootFrom dir =
+  let file = if dir == "/" then "/vuna.toml" else dir ++ "/vuna.toml" in
+  if fileExists file then
+    if manifestHasPackage file then dir
+    else if dir == "/" then "" else findRootFrom (pathDirName dir)
+  else
+    if dir == "/" then "" else findRootFrom (pathDirName dir)
+
+export parsePackageManifest : String ->{io} PackageManifest
+export parsePackageManifest file = do
+  let absFile = pathAbsNorm file
+  if fileExists absFile then 0 else fail ("package manifest not found: " ++ absFile)
+  let doc = parseToml absFile (readFile absFile)
+  let dir = pathDirName absFile
+  let libDeps = arrayNew ()
+  let appDeps = arrayNew ()
+  let testDeps = arrayNew ()
+  let aliasDirs = mapNew ()
+  let nameBox = arrayNew ()
+  arrayPush nameBox ""
+  collectPackageEntries absFile dir doc 0 (arrayLength doc) libDeps appDeps testDeps aliasDirs nameBox
+  let name = arrayGet nameBox 0
+  if name == "" then fail (absFile ++ ": manifest: missing [package].name") else 0
+  PackageManifest name dir absFile libDeps appDeps testDeps
+
+export collectPackageEntries file dir doc i n libDeps appDeps testDeps aliasDirs nameBox =
+  if i >= n then 0
+  else do
+    let e = arrayGet doc i
+    let sec = e.teSection
+    if arrayLength sec == 0 then
+      manifestError file e.teLine ("top-level key `" ++ e.teKey ++ "` is not allowed")
+    else if arrayLength sec == 1 && arrayGet sec 0 == "package" then
+      processPackageEntry file e nameBox
+    else if arrayLength sec == 1 then
+      case parseScopeName (arrayGet sec 0) of
+        Just scope => processInlineDep file dir e scope libDeps appDeps testDeps aliasDirs
+        Nothing => manifestError file e.teLine ("unknown section [" ++ arrayGet sec 0 ++ "]")
+    else if arrayLength sec == 2 then
+      case parseScopeName (arrayGet sec 0) of
+        Just scope => processTableDep file dir e (arrayGet sec 1) scope libDeps appDeps testDeps aliasDirs
+        Nothing => manifestError file e.teLine ("unknown section [" ++ tomlSectionText e ++ "]")
+    else
+      manifestError file e.teLine ("unknown section [" ++ tomlSectionText e ++ "]")
+    collectPackageEntries file dir doc (i + 1) n libDeps appDeps testDeps aliasDirs nameBox
+
+export processPackageEntry file e nameBox =
+  if e.teKey != "name" then
+    manifestError file e.teLine ("unknown key `" ++ e.teKey ++ "` in [package]")
+  else
+    case e.teValue of
+      TStr s =>
+        if arrayGet nameBox 0 != "" then manifestError file e.teLine "duplicate [package].name"
+        else arraySet nameBox 0 s
+      _ => manifestError file e.teLine "[package].name must be a string"
+
+export processInlineDep file dir e scope libDeps appDeps testDeps aliasDirs = do
+  let alias = e.teKey
+  if alias == "" then manifestError file e.teLine "empty dependency name" else 0
+  case e.teValue of
+    TTab pairs => do
+      let pathBox = arrayNew ()
+      arrayPush pathBox ""
+      collectInlineDepPairs file e pairs 0 (arrayLength pairs) pathBox
+      let rawPath = arrayGet pathBox 0
+      if rawPath == "" then manifestError file e.teLine ("dependency `" ++ alias ++ "` is missing path") else 0
+      registerDep file dir e alias rawPath scope libDeps appDeps testDeps aliasDirs
+    _ => manifestError file e.teLine ("dependency `" ++ alias ++ "` must be a table with a path field")
+
+export collectInlineDepPairs file e pairs i n pathBox =
+  if i >= n then 0
+  else do
+    let p = arrayGet pairs i
+    case p of
+      MkTomlPair k v =>
+        if k != "path" then
+          manifestError file e.teLine ("unknown key `" ++ k ++ "` in dependency `" ++ e.teKey ++ "`")
+        else
+          case v of
+            TStr s => do
+              if arrayGet pathBox 0 != "" then manifestError file e.teLine ("duplicate path for dependency `" ++ e.teKey ++ "`") else 0
+              arraySet pathBox 0 s
+            _ => manifestError file e.teLine ("dependency `" ++ e.teKey ++ "`.path must be a string")
+    collectInlineDepPairs file e pairs (i + 1) n pathBox
+
+export processTableDep file dir e alias scope libDeps appDeps testDeps aliasDirs =
+  if e.teKey != "path" then
+    manifestError file e.teLine ("unknown key `" ++ e.teKey ++ "` in dependency `" ++ alias ++ "`")
+  else
+    case e.teValue of
+      TStr s => registerDep file dir e alias s scope libDeps appDeps testDeps aliasDirs
+      _ => manifestError file e.teLine ("dependency `" ++ alias ++ "`.path must be a string")
+
+export installedPackagesDir () = do
+  let env = getEnv "VUNA_PACKAGES"
+  if env != "" && fileExists (env ++ "/base/vuna.toml") then env
+  else
+    let exe = selfExe () in
+    if exe == "" then ""
+    else
+      let exeDir = pathDirName exe in
+      let prefix = pathDirName exeDir in
+      let pd = prefix ++ "/lib/vuna/packages" in
+      if fileExists (pd ++ "/base/vuna.toml") then pd
+      else
+        let prefix2 = pathDirName prefix in
+        let pd2 = prefix2 ++ "/lib/vuna/packages" in
+        if fileExists (pd2 ++ "/base/vuna.toml") then pd2 else ""
+
+export defaultPackageDir alias = do
+  let pd = installedPackagesDir ()
+  if pd == "" then ""
+  else if alias == "base" || alias == "test" || alias == "prelude" then
+    let mapped = if alias == "prelude" then "base" else alias in
+    let d = pd ++ "/" ++ mapped in
+    if fileExists (d ++ "/vuna.toml") then d else ""
+  else ""
+
+export registerDep file dir e alias rawPath scope libDeps appDeps testDeps aliasDirs = do
+  if rawPath == "" then manifestError file e.teLine ("dependency `" ++ alias ++ "` has empty path") else 0
+  let rawDepDir = pathJoin dir rawPath
+  let depDir =
+    if fileExists (rawDepDir ++ "/vuna.toml") then rawDepDir
+    else
+      let fallback = defaultPackageDir alias in
+      if fallback != "" then fallback else rawDepDir
+  if mapHas aliasDirs alias then
+    let prev = mapGet aliasDirs alias "" in
+    if prev != depDir then
+      manifestError file e.teLine ("dependency `" ++ alias ++ "` is declared with different paths: " ++ prev ++ " vs " ++ depDir)
+    else 0
+  else
+    mapSet aliasDirs alias depDir
+  let spec = DepSpec alias depDir e.teLine
+  case scope of
+    ScopeLib => arrayPush libDeps spec
+    ScopeApp => arrayPush appDeps spec
+    ScopeTest => arrayPush testDeps spec
+
+export parseWorkspaceManifest : String ->{io} WorkspaceManifest
+export parseWorkspaceManifest file = do
+  let absFile = pathAbsNorm file
+  if fileExists absFile then 0 else fail ("workspace manifest not found: " ++ absFile)
+  let doc = parseToml absFile (readFile absFile)
+  let members = arrayNew ()
+  let seenBox = arrayNew ()
+  arrayPush seenBox 0
+  collectWorkspaceEntries absFile doc 0 (arrayLength doc) members seenBox
+  if arrayGet seenBox 0 == 0 then fail (absFile ++ ": manifest: missing [workspace].members") else 0
+  WorkspaceManifest absFile (pathDirName absFile) members
+
+export collectWorkspaceEntries file doc i n members seenBox =
+  if i >= n then 0
+  else do
+    let e = arrayGet doc i
+    let sec = e.teSection
+    if arrayLength sec == 1 && arrayGet sec 0 == "workspace" then
+      if e.teKey == "version" then
+        case e.teValue of
+          TStr s =>
+            if s == "" then manifestError file e.teLine "[workspace].version must not be empty" else 0
+          _ => manifestError file e.teLine "[workspace].version must be a string"
+      else if e.teKey != "members" then
+        manifestError file e.teLine ("unknown key `" ++ e.teKey ++ "` in [workspace]")
+      else
+        case e.teValue of
+          TArr arr => do
+            if arrayGet seenBox 0 == 1 then manifestError file e.teLine "duplicate [workspace].members" else 0
+            arraySet seenBox 0 1
+            parseMemberArray file e arr 0 (arrayLength arr) members
+          _ => manifestError file e.teLine "[workspace].members must be an array of strings"
+    else
+      manifestError file e.teLine ("unknown section [" ++ tomlSectionText e ++ "] in workspace manifest")
+    collectWorkspaceEntries file doc (i + 1) n members seenBox
+
+export parseMemberArray file e arr i n members =
+  if i >= n then 0
+  else do
+    let v = arrayGet arr i
+    case v of
+      TStr s => do
+        if s == "" then manifestError file e.teLine "workspace member path must not be empty"
+        else if arrayHasStr members s == 1 then manifestError file e.teLine ("duplicate workspace member `" ++ s ++ "`")
+        else 0
+        arrayPush members s
+      _ => manifestError file e.teLine "workspace members must be strings"
+    parseMemberArray file e arr (i + 1) n members
+
+export validateWorkspace : String ->{io} Array String
+export validateWorkspace file = do
+  let ws = parseWorkspaceManifest file
+  let dirs = arrayNew ()
+  let names = mapNew ()
+  loadWorkspaceMembers ws ws.wmMembers 0 (arrayLength ws.wmMembers) dirs names
+  dirs
+
+export loadWorkspaceMembers ws members i n dirs names =
+  if i >= n then 0
+  else do
+    let raw = arrayGet members i
+    let dir = pathJoin ws.wmDir raw
+    let pkgFile = dir ++ "/vuna.toml"
+    if fileExists pkgFile then 0
+    else fail (ws.wmFile ++ ": workspace member not found: " ++ raw ++ " (" ++ dir ++ ")")
+    let pm = parsePackageManifest pkgFile
+    if mapHas names pm.pmName then
+      fail (ws.wmFile ++ ": duplicate workspace package name `" ++ pm.pmName ++ "`")
+    else mapSet names pm.pmName dir
+    arrayPush dirs dir
+    loadWorkspaceMembers ws members (i + 1) n dirs names
+
+export manifestIsWorkspace : String ->{io} Bool
+export manifestIsWorkspace file =
+  let doc = parseToml file (readFile file) in
+  manifestIsWorkspaceGo doc 0 (arrayLength doc)
+
+export manifestIsWorkspaceGo doc i n =
+  if i >= n then False
+  else
+    let sec = (arrayGet doc i).teSection in
+    if arrayLength sec == 1 && arrayGet sec 0 == "workspace" then True
+    else manifestIsWorkspaceGo doc (i + 1) n
+
+
+export findWorkspaceStdlib : String ->{io} String
+export findWorkspaceStdlib startDir =
+  let absStart = pathAbsNorm startDir in
+  findWorkspaceStdlibUp absStart
+
+export findWorkspaceStdlibUp dir =
+  let f = if dir == "/" then "/vuna.toml" else dir ++ "/vuna.toml" in
+  if fileExists f && manifestIsWorkspace f then lookupWorkspaceStdlib f
+  else if dir == "/" then ""
+  else findWorkspaceStdlibUp (pathDirName dir)
+
+export lookupWorkspaceStdlib : String ->{io} String
+export lookupWorkspaceStdlib file =
+  let ws = parseWorkspaceManifest file in
+  findStdlibMember ws ws.wmMembers 0 (arrayLength ws.wmMembers)
+
+export findStdlibMember ws members i n =
+  if i >= n then ""
+  else
+    let dir = pathJoin ws.wmDir (arrayGet members i) in
+    let pkgFile = dir ++ "/vuna.toml" in
+    let pkg = parsePackageManifest pkgFile in
+    if pkg.pmName == "base" then
+      let sd = dir ++ "/lib" in
+      if fileExists (sd ++ "/Base/Prelude.vuna") then sd else ""
+    else findStdlibMember ws members (i + 1) n

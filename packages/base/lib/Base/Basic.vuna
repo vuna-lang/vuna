@@ -1,0 +1,54 @@
+-- | Core data types known to the compiler contract.
+
+@role("core.unit")
+export data Unit(..) : Type where
+  @role("core.unit.unit")
+  Unit : Unit
+
+@role("core.bool")
+export data Bool(..) : Type where
+  @role("core.bool.false")
+  False : Bool
+  @role("core.bool.true")
+  True : Bool
+
+@role("core.maybe")
+export data Maybe a(..) : Type where
+  @role("core.maybe.nothing")
+  Nothing : Maybe a
+  @role("core.maybe.just")
+  Just : a -> Maybe a
+
+@role("core.list")
+export data List a(..) : Type where
+  @role("core.list.nil")
+  Nil : List a
+  @role("core.list.cons")
+  Cons : a -> List a -> List a
+
+@role("core.result")
+export data Result a e(..) : Type where
+  @role("core.result.ok")
+  Ok : a -> Result a e
+  @role("core.result.err")
+  Err : e -> Result a e
+
+@role("core.ordering")
+export data Ordering(..) : Type where
+  @role("core.ordering.lt")
+  LT : Ordering
+  @role("core.ordering.eq")
+  EQ : Ordering
+  @role("core.ordering.gt")
+  GT : Ordering
+
+@role("core.nat")
+export data Nat(..) : Type where
+  @role("core.nat.zero")
+  Zero : Nat
+  @role("core.nat.succ")
+  Succ : Nat -> Nat
+
+-- | Boolean-indexed proof predicate (`So True` is inhabited by `Oh`).
+export data So(..) : Bool -> Type where
+  Oh : So True

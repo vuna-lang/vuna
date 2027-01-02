@@ -1,0 +1,8 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+bad : (1 x : Int) -> Int
+bad x = 0
+
+main : () ->{io} ()
+main () = println "x"

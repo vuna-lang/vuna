@@ -1,0 +1,8 @@
+[executors]
+surface-check = "Tests.Executors.check"
+
+[case]
+name = "surface/packages/test_deps"
+executor = "surface-check"
+entry = "tests/Main.vuna"
+timeout = 30

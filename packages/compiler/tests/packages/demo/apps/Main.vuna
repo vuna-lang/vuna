@@ -1,0 +1,18 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import qualified Util as U
+import Facade
+import qualified Secret as S
+
+main : () ->{io} ()
+main () = do
+  let c = case U.Red of
+    U.Red => "R"
+    U.Blue => "B"
+  println c
+  println (U.describe Blue)
+  println (describe Red)
+  println (strFromInt (U.bump utilVal))
+  println (strFromInt S.answer)

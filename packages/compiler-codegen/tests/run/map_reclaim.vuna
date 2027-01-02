@@ -1,0 +1,34 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+keyOf : Int -> String
+keyOf i = "k" ++ strFromInt i
+
+fillMap i n m =
+  if i >= n then 0
+  else do
+    mapSet m (keyOf i) (i * 3)
+    fillMap (i + 1) n m
+
+removeEven i n m =
+  if i >= n then 0
+  else do
+    mapRemove m (keyOf i)
+    removeEven (i + 2) n m
+
+sumOdd i n m =
+  if i >= n then 0
+  else mapGet m (keyOf i) 0 + sumOdd (i + 2) n m
+
+main : () ->{io} ()
+main () =
+  let
+    m = mapNew ()
+    r = fillMap 0 200 m
+    d = removeEven 0 200 m
+    s = sumOdd 1 200 m
+    ks = mapKeys m
+    missing = mapGet m "k0" (-1)
+  in println (strFromInt s ++ "," ++ strFromInt (arrayLength ks) ++ "," ++ strFromInt missing)

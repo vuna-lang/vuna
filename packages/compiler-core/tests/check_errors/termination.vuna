@@ -1,0 +1,12 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+loop : Nat -> Nat
+loop n = loop n
+
+main : () ->{io} ()
+main () = println "x"

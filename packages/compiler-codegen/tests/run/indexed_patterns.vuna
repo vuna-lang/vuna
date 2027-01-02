@@ -1,0 +1,36 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+data Vec2(..) : Nat2 -> Type -> Type where
+  VNil2 : {a : Type} -> Vec2 Z2 a
+  VCons2 : {n : Nat2} -> {a : Type} -> a -> Vec2 n a -> Vec2 (S2 n) a
+
+nilInt : Vec2 Z2 Int
+nilInt = VNil2
+
+consInt : Vec2 (S2 Z2) Int
+consInt = VCons2 7 VNil2
+
+classifyVec : {n : Nat2} -> Vec2 n Int -> String
+classifyVec v@VNil2 = "nil"
+classifyVec v@(VCons2 x xs) = "cons:" ++ show x
+
+consHead : Vec2 (S2 Z2) Int -> Int
+consHead = \(VCons2 x VNil2) => x
+
+main : () ->{io} ()
+main () =
+  let
+    a = classifyVec nilInt
+    b = classifyVec consInt
+    c = consHead consInt
+    d = case consInt of
+          VCons2 x (VCons2 y ys) => impossible
+          VCons2 x VNil2 => x + 1
+  in println (a ++ "," ++ b ++ "," ++ strFromInt c ++ "," ++ strFromInt d)

@@ -1,0 +1,8 @@
+[executors]
+core-check = "Tests.Executors.check"
+
+[case]
+name = "core/packages/effects_across_modules"
+executor = "core-check"
+entry = "apps/Main.vuna"
+timeout = 30

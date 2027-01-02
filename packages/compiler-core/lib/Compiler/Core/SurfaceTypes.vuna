@@ -1,0 +1,546 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Schemes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Ast
+import Compiler.Surface.Syntax
+-- ---------------- surface type resolution ----------------
+
+export hasTypeInfoName : String -> Int
+export hasTypeInfoName name =
+  if stringContainsDot name then
+    let segs = splitDots name in
+    let m = arrayLength segs in
+    if m < 2 then 0
+    else
+      let qual = joinSegs segs (m - 1) in
+      let member = arrayGet segs (m - 1) in
+      if mapHas (rQuals ()) qual then
+        let minfo = mapGet (rQuals ()) qual noModuleInfo in
+        if mapHas (miExpTypeOf minfo) member then 1 else 0
+      else 0
+  else if mapHas (rScopeT ()) name then 1 else 0
+
+export lookupTypeInfo : String -> TypeInfo
+export lookupTypeInfo name =
+  if stringContainsDot name then
+    let segs = splitDots name in
+    let m = arrayLength segs in
+    if m < 2 then rFail ("invalid qualified type name '" ++ name ++ "'")
+    else
+      let qual = joinSegs segs (m - 1) in
+      let member = arrayGet segs (m - 1) in
+      if mapHas (rQuals ()) qual then
+        let minfo = mapGet (rQuals ()) qual noModuleInfo in
+        if mapHas (miExpTypeOf minfo) member then exportTypeInfo (mapGet (miExpTypeOf minfo) member noExportEntry)
+        else rFail ("module '" ++ (miNameOfModule minfo) ++ "' does not export type '" ++ member ++ "'")
+      else rFail ("unknown module qualifier '" ++ qual ++ "' in type")
+  else if mapHas (rScopeT ()) name then mapGet (rScopeT ()) name noTypeInfo
+  else rFail ("unknown type '" ++ name ++ "'")
+
+export lookupCtorForType : String -> CtorInfo
+export lookupCtorForType name =
+  if stringContainsDot name then resolveCtorName name
+  else if mapHas (rScopeC ()) name then mapGet (rScopeC ()) name noCtorInfo
+  else rFail ("unknown type or constructor '" ++ name ++ "'")
+
+export ctorCanonical : CtorInfo -> String
+export ctorCanonical ci = ci.ciModule ++ "." ++ ci.ciName
+
+export isUniverseTypeAst : SurfaceType -> Int
+export isUniverseTypeAst ast =
+  case ast of
+    StName name => if name == "Type" || name == "Row" || name == "Any" then 1 else 0
+    _ => 0
+
+export typeInfoRole : TypeInfo -> String
+export typeInfoRole ti =
+  if mapHas gTypeRoles ti.tiCanonical then mapGet gTypeRoles ti.tiCanonical "" else ""
+
+export typeNameRole : String -> String
+export typeNameRole name =
+  if hasTypeInfoName name == 1 then typeInfoRole (lookupTypeInfo name) else ""
+
+export resolveTyName : String -> Map String Int -> Int
+export resolveTyName name varmap =
+  if name == "Int" then primInt ()
+  else if name == "Float" then primFloat ()
+  else if name == "Char" then primChar ()
+  else if name == "String" then primString ()
+  else if name == "Any" || name == "Region" then primAny ()
+  else if name == "Type" || name == "Row" then primAny ()
+  else if isLowerIdent name then
+    if mapHas varmap name then mapGet varmap name 0
+    else do
+      let v = tyFreshVar ()
+      mapSet varmap name v
+      v
+  else if hasTypeInfoName name == 1 then
+    let tinfo = lookupTypeInfo name in
+    if typeInfoRole tinfo == "core.type.nat.plus" then rFail ("type-level '" ++ name ++ "' expects 2 arguments")
+    else applyTypeInfoPartial tinfo (arrayNew ())
+  else
+    let ci = lookupCtorForType name in
+    if ci.ciArity != 0 then rFail ("term constructor '" ++ name ++ "' expects " ++ strFromInt ci.ciArity ++ " args")
+    else tyTermConId (ctorCanonical ci) (arrayNew ())
+
+export rowVarForName : String -> Map String Int -> Int
+export rowVarForName name varmap =
+  if mapHas varmap name then mapGet varmap name 0
+  else do
+    let v = tyFreshVar ()
+    mapSet varmap name v
+    v
+
+export resolveEffRowAst : EffRow -> Map String Int -> Int
+export resolveEffRowAst ast varmap = do
+  let labels = mapNew ()
+  let tails = arrayNew ()
+  let elabels = ast.erLabels
+  resolveEffRowLabels elabels 0 (arrayLength elabels) varmap labels tails
+  if ast.erTail != "" then
+    let tv = rowVarForName ast.erTail varmap in
+    if rowArrayHasId tails tv == 1 then Unit else arrayPush tails tv
+  else Unit
+  tyRowId labels tails
+
+export resolveEffRowLabels elabels i n varmap labels tails =
+  if i >= n then 0
+  else do
+    case arrayGet elabels i of
+      MkEffLabel name args =>
+        if lookupEffectLabel name == 1 then do
+          let arity = effectLabelArity name
+          if arity >= 0 && arrayLength args != arity then
+            rFail ("effect '" ++ name ++ "' expects " ++ strFromInt arity ++ " type argument(s), got " ++ strFromInt (arrayLength args))
+          else 0
+          let resolved = arrayNew ()
+          resolveTyAstList args 0 (arrayLength args) varmap resolved
+          let payload = effLabelPayload resolved
+          if mapHas labels name then tyUnify (mapGet labels name 0) payload
+          else mapSet labels name payload
+        else if isLowerIdent name && arrayLength args == 0 then
+          let tv = rowVarForName name varmap in
+          if rowArrayHasId tails tv == 1 then 0 else arrayPush tails tv
+        else rFail ("unknown effect '" ++ name ++ "'")
+      _ => 0
+    resolveEffRowLabels elabels (i + 1) n varmap labels tails
+
+export requireBinderTy : Maybe SurfaceType -> SurfaceType
+export requireBinderTy binderTy =
+  case binderTy of
+    Just ty => ty
+    Nothing => rFail "internal: missing binder type in surface type"
+
+export resolveBinderTyAst bty varmap = resolveTyAst bty varmap
+
+export resolveTyAst : SurfaceType -> Map String Int -> Int
+export resolveTyAst ast varmap =
+  case ast of
+    StName name => resolveTyName name varmap
+    StIntLit n => resolveNatLitType n
+    StUnit => primUnit ()
+    StRow => primAny ()
+    StTuple items => do
+      let out = arrayNew ()
+      resolveTyAstList items 0 (arrayLength items) varmap out
+      tyTupleId out
+    StApp fn args => resolveTyApp fn args varmap
+    StEq lhs rhs =>
+      let l = resolveTyAst lhs varmap in
+      let r = resolveTyAst rhs varmap in
+      tyTermConId "Eq" (arrayOf2 l r)
+    StQual _ body => resolveTyAst body varmap
+    StSigma@{ stSigmaBinder = binder, stSigmaArg = arg, stSigmaRet = ret } => do
+      let a = resolveTyAst arg varmap
+      let bvar = tyFreshVarFlag 1
+      mapSet varmap binder bvar
+      let b = resolveTyAst ret varmap
+      tyTupleId (arrayOf2 a b)
+    StRecord@{ stFields = fields, stOpen = open, stTail = tailName } => do
+      let out = mapNew ()
+      resolveTyRecordFields fields 0 (arrayLength fields) varmap out
+      let openFlag = if open then 1 else 0
+      let tailId =
+        if tailName == "" then 0 - 1
+        else rowVarForName tailName varmap
+      tyRecordIdTail out openFlag tailId
+    StArrow@{ stArg = arg, stRet = ret, stRow = row, stBinder = binder, stMult = mult, stImplicit = implicit, stBinderTy = binderTy } =>
+      if implicit then do
+        let bty = requireBinderTy binderTy
+        let resolvedBty = resolveBinderTyAst bty varmap
+        let flag = if isUniverseTypeAst bty == 1 then 0 else 1
+        let bvar = tyFreshVarFlag flag
+        mapSet varmap binder bvar
+        resolveTyAst ret varmap
+      else
+        let a = resolveTyAst arg varmap in
+        let rowTy = resolveEffRowAst row varmap in
+        if binder != "" then do
+          let bty = requireBinderTy binderTy
+          let flag = if isUniverseTypeAst bty == 1 then 0 else 1
+          let bvar = tyFreshVarFlag flag
+          mapSet varmap binder bvar
+          let r = resolveTyAst ret varmap
+          tyMakePiEff a rowTy r mult bvar
+        else
+          let r = resolveTyAst ret varmap in
+          tyMakeFunEff a rowTy r
+
+export resolveNatLitType : Int -> Int
+export resolveNatLitType n =
+  if n < 0 then rFail "negative integer literal is not supported in type position"
+  else do
+    let zero = roleCtorCanonical "core.nat.zero" "core.nat.zero"
+    let succ = roleCtorCanonical "core.nat.succ" "core.nat.succ"
+    buildNatLitType succ zero n
+
+export buildNatLitType succ zero n =
+  if n <= 0 then tyTermConId zero (arrayNew ())
+  else tyTermConId succ (arrayOf1 (buildNatLitType succ zero (n - 1)))
+
+export resolveTyAstList arr i n varmap out =
+  if i >= n then 0
+  else do
+    arrayPush out (resolveTyAst (arrayGet arr i) varmap)
+    resolveTyAstList arr (i + 1) n varmap out
+
+export resolveConstraintAst : TypeConstraint -> Map String Int -> Constraint
+export resolveConstraintAst ca varmap =
+  case ca of
+    MkConstraint clsName args =>
+      let cl = lookupClassInfo clsName in
+      if arrayLength args < 1 then rFail ("class constraint '" ++ clsName ++ "' requires a type argument")
+      else
+        let argTy = resolveTyAst (arrayGet args 0) varmap in
+        Constraint (ciNameOf cl) argTy
+
+export resolveConstraintAstList arr out varmap i n =
+  if i >= n then 0
+  else do
+    arrayPush out (resolveConstraintAst (arrayGet arr i) varmap)
+    resolveConstraintAstList arr out varmap (i + 1) n
+
+export resolveTyScheme : SurfaceType -> Scheme
+export resolveTyScheme ast =
+  case ast of
+    StQual constraints body => do
+      let varmap = mapNew ()
+      let cs = arrayNew ()
+      resolveConstraintAstList constraints cs varmap 0 (arrayLength constraints)
+      let ty = resolveTyAst body varmap
+      tyGeneralizeConstrained ty cs
+    _ =>
+      let varmap = mapNew () in
+      let ty = resolveTyAst ast varmap in
+      tyGeneralize ty
+
+export resolveTyRecordFields fields i n varmap out =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkTypeField label ty => do
+        mapSet out label (resolveTyAst ty varmap)
+        resolveTyRecordFields fields (i + 1) n varmap out
+
+export resolveTyApp : SurfaceType -> Array SurfaceType -> Map String Int -> Int
+export resolveTyApp fn args varmap =
+  case fn of
+    StName name => resolveTyAppNamed name args varmap
+    _ => rFail "type application requires a named type constructor"
+
+export resolveTyAppNamed : String -> Array SurfaceType -> Map String Int -> Int
+export resolveTyAppNamed name args varmap =
+  if isLowerIdent name then
+    if mapHas varmap name then resolveTyTypeApp name args varmap
+    else if mapHas (rScopeV ()) name then resolveTyTermApp name args varmap
+    else resolveTyTypeApp name args varmap
+  else if typeNameRole name == "core.type.nat.plus" then do
+    let rargs = arrayNew ()
+    resolveTyAstList args 0 (arrayLength args) varmap rargs
+    if arrayLength rargs != 2 then rFail ("type-level '" ++ name ++ "' expects 2 arguments")
+    else tyPlusType (arrayGet rargs 0) (arrayGet rargs 1)
+  else if name == "Int" || name == "Float" || name == "Char" || name == "String" || name == "Any" then
+    rFail ("type '" ++ name ++ "' does not take type arguments")
+  else if hasTypeInfoName name == 1 then do
+    let tinfo = lookupTypeInfo name
+    let rargs = arrayNew ()
+    resolveTyAstList args 0 (arrayLength args) varmap rargs
+    applyTypeInfoPartial tinfo rargs
+  else do
+    let ci = lookupCtorForType name
+    let rargs = arrayNew ()
+    resolveTyAstList args 0 (arrayLength args) varmap rargs
+    if arrayLength rargs != ci.ciArity then
+      rFail ("term constructor '" ++ name ++ "' expects " ++ strFromInt ci.ciArity ++ " args, got " ++ strFromInt (arrayLength rargs))
+    else tyTermConId (ctorCanonical ci) rargs
+
+export resolveTyTypeApp : String -> Array SurfaceType -> Map String Int -> Int
+export resolveTyTypeApp name args varmap = do
+  let head = resolveTyName name varmap
+  let rargs = arrayNew ()
+  resolveTyAstList args 0 (arrayLength args) varmap rargs
+  foldTyApp head rargs 0 (arrayLength rargs)
+
+export valueSymbolName : ValueRef -> String
+export valueSymbolName wrapper =
+  case wrapper of
+    VrFn fi =>
+      if fi.fiModule == "" then fi.fiName else fi.fiModule ++ "." ++ fi.fiName
+    VrVal vi =>
+      if vi.viModule == "" then vi.viName else vi.viModule ++ "." ++ vi.viName
+    VrBuiltin bi => "builtin." ++ bi.biName
+    VrMethod mi => "method." ++ miNameOf mi
+
+export valueSymbolArity : ValueRef -> Int
+export valueSymbolArity wrapper =
+  case wrapper of
+    VrFn fi => fi.fiArity
+    VrBuiltin bi => bi.biArity
+    VrVal _ => 0
+    VrMethod mi => miArityOf mi
+
+export resolveTyTermApp : String -> Array SurfaceType -> Map String Int -> Int
+export resolveTyTermApp name args varmap = do
+  let wrapper = mapGet (rScopeV ()) name noValueRef
+  let rargs = arrayNew ()
+  resolveTyAstList args 0 (arrayLength args) varmap rargs
+  let arity = valueSymbolArity wrapper
+  let isFn =
+    case wrapper of
+      VrFn _ => 1
+      VrBuiltin _ => 1
+      _ => 0
+  if isFn == 0 then
+    rFail ("type-level value '" ++ name ++ "' is not a function")
+  else if arrayLength rargs != arity then
+    rFail ("type-level function '" ++ name ++ "' expects " ++ strFromInt arity ++ " arguments, got " ++ strFromInt (arrayLength rargs))
+  else
+    tyTermConId (valueSymbolName wrapper) rargs
+
+export foldTyApp head args i n =
+  if i >= n then tyNormalize head
+  else foldTyApp (tyAppId head (arrayGet args i)) args (i + 1) n
+
+export applyTypeInfoPartial : TypeInfo -> Array Int -> Int
+export applyTypeInfoPartial tinfo args =
+  let params = tinfo.tiParams in
+  let np = arrayLength params in
+  let na = arrayLength args in
+  if na == np then applyTypeInfo tinfo args
+  else if na < np && (tinfo.tiIsAlias == 0 || tinfo.tiIsAlias == 2) && tinfo.tiIsRecord == 0 then
+    tyConId tinfo.tiCanonical args
+  else
+    rFail ("type '" ++ tinfo.tiName ++ "' expects " ++ strFromInt np ++ " type arguments, got " ++ strFromInt na)
+
+export applyTypeInfo tinfo args =
+  let params = tinfo.tiParams in
+  if arrayLength args != arrayLength params then
+    rFail ("type '" ++ tinfo.tiName ++ "' expects " ++ strFromInt (arrayLength params) ++ " type arguments, got " ++ strFromInt (arrayLength args))
+  else if tinfo.tiIsAlias == 1 then do
+    let varmap = mapNew ()
+    applyTypeAliasParams params args varmap 0 (arrayLength params)
+    resolveTyAst (requireAliasAst tinfo.tiAliasAst) varmap
+  else if tinfo.tiIsRecord == 1 then do
+    let box = tinfo.tiTemplateBox
+    let tmpl = arrayGet box 0
+    let template = tmpl.ttType
+    if template == 0 then rFail ("record type '" ++ tinfo.tiName ++ "' is not finished") else 0
+    let paramVars = tmpl.ttParams
+    if arrayLength params == 0 then template
+    else do
+      let subst = mapNew ()
+      applyTypeSubst paramVars args subst 0 (arrayLength params)
+      tyCloneSubst template subst
+  else
+    tyConId tinfo.tiCanonical args
+
+export requireAliasAst : Maybe SurfaceType -> SurfaceType
+export requireAliasAst ast =
+  case ast of
+    Just ty => ty
+    Nothing => rFail "internal: missing type alias AST"
+
+export applyTypeAliasParams params args varmap i n =
+  if i >= n then 0
+  else do
+    mapSet varmap (arrayGet params i) (arrayGet args i)
+    applyTypeAliasParams params args varmap (i + 1) n
+
+export applyTypeSubst paramVars args subst i n =
+  if i >= n then 0
+  else do
+    mapSet subst (strFromInt (arrayGet paramVars i)) (arrayGet args i)
+    applyTypeSubst paramVars args subst (i + 1) n
+
+export tyArrowResult ty =
+  let r = tyResolve ty in
+  if tyKind r == TyFun then tyArrowResult (nodeFunRet (tyNode r))
+  else r
+
+export tyArrowArgs : Int -> Int -> Array Int
+export tyArrowArgs ty n = do
+  let out = arrayNew ()
+  tyArrowArgsGo ty n out
+  out
+
+export tyArrowArgsGo ty n out =
+  if n <= 0 then 0
+  else
+    let r = tyResolve ty in
+    if tyKind r != TyFun then rFail "function signature has too few arrows for its clauses"
+    else do
+      let node = tyNode r
+      arrayPush out (nodeFunArg node)
+      tyArrowArgsGo (nodeFunRet node) (n - 1) out
+
+export tyArrowBinders : Int -> Int -> Array Int
+export tyArrowBinders ty n = do
+  let out = arrayNew ()
+  tyArrowBindersGo ty n out
+  out
+
+export tyArrowBindersGo ty n out =
+  if n <= 0 then 0
+  else
+    let r = tyResolve ty in
+    if tyKind r != TyFun then rFail "function signature has too few arrows for its clauses"
+    else do
+      let node = tyNode r
+      arrayPush out (nodeFunBinder node)
+      tyArrowBindersGo (nodeFunRet node) (n - 1) out
+
+export finishDataDecl info decl =
+  case decl of
+    DData@{ ddName = name, ddCtors = ctors, .. } => do
+      let tinfo = mapGet (miLocalTypeOf info) name 0
+      finishDataCtors info tinfo ctors 0 (arrayLength ctors)
+      tinfo
+      0
+    _ => 0
+
+export finishDataCtors info tinfo ctors i n =
+  if i >= n then 0
+  else
+    case arrayGet ctors i of
+      MkCtorDecl@{ ctName = cname, ctType = ctype, .. } => do
+        let ci = mapGet (miLocalCtorOf info) cname 0
+        let varmap = mapNew ()
+        let cty = resolveTyAst ctype varmap
+        let ret = tyArrowResult cty
+        let rr = tyResolve ret
+        if tyKind rr != TyCon then
+          rFail ("constructor '" ++ cname ++ "' must return type '" ++ tinfo.tiName ++ "'")
+        else if (nodeConName (tyNode rr)) != tinfo.tiCanonical then
+          rFail ("constructor '" ++ cname ++ "' returns wrong type '" ++ tyToString rr ++ "'")
+        else if arrayLength (nodeConArgs (tyNode rr)) != arrayLength tinfo.tiParams then
+          rFail ("constructor '" ++ cname ++ "' has wrong number of type arguments")
+        else 0
+        let sc = tyGeneralize cty
+        schemeBoxSet ci.ciSchemeBox sc
+        registerExhaustCtor tinfo ci
+        finishDataCtors info tinfo ctors (i + 1) n
+
+export registerExhaustCtor : TypeInfo -> CtorInfo -> Unit
+export registerExhaustCtor tinfo ci =
+  let key = tinfo.tiCanonical in
+  if mapHas gTyCtors key then
+    let arr = mapGet gTyCtors key (arrayNew ()) in
+    arrayPush arr ci
+  else do
+    let arr = arrayNew ()
+    arrayPush arr ci
+    mapSet gTyCtors key arr
+
+export finishRecordDecl info decl =
+  case decl of
+    DRecord@{ drName = name, drFields = fields, .. } => do
+      let tinfo = mapGet (miLocalTypeOf info) name 0
+      let params = tinfo.tiParams
+      let varmap = mapNew ()
+      let paramVars = arrayNew ()
+      finishRecordParams params 0 (arrayLength params) varmap paramVars
+      let fieldsMap = mapNew ()
+      finishRecordFields fields 0 (arrayLength fields) varmap fieldsMap
+      let recTy = tyRecordId fieldsMap 0
+      let box = tinfo.tiTemplateBox
+      arraySet box 0 (TypeTemplate recTy paramVars)
+    _ => 0
+
+export finishRecordParams params i n varmap paramVars =
+  if i >= n then 0
+  else do
+    let p = arrayGet params i
+    let v = tyFreshVar ()
+    mapSet varmap p v
+    arrayPush paramVars v
+    finishRecordParams params (i + 1) n varmap paramVars
+
+export finishRecordFields fields i n varmap out =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkFieldDecl@{ fdName = fname, fdType = ftype, .. } => do
+        mapSet out fname (resolveTyAst ftype varmap)
+        finishRecordFields fields (i + 1) n varmap out
+
+export finishLocalTypeDecls info decls = do
+  finishLocalTypeDeclsGo info decls 0 (arrayLength decls)
+  0
+
+export finishLocalTypeDeclsGo info decls i n =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DData@{ .. } => finishDataDecl info d
+      DRecord@{ .. } => finishRecordDecl info d
+      DEffect@{ .. } => finishEffectDecl info d
+      _ => 0
+    finishLocalTypeDeclsGo info decls (i + 1) n
+
+
+export finishEffectDecl info decl =
+  case decl of
+    DEffect@{ deName = name, deOps = ops, .. } => do
+      let ef = mapGet (miLocalEffOf info) name 0
+      let varmap = mapNew ()
+      let params = efParamsOf ef
+      bindEffectParamTypes params 0 (arrayLength params) varmap
+      let paramVars = arrayNew ()
+      collectEffectParamVars params 0 (arrayLength params) varmap paramVars
+      finishEffectOps info ops varmap paramVars 0 (arrayLength ops)
+      0
+    _ => 0
+
+export collectEffectParamVars params i n varmap out =
+  if i >= n then 0
+  else do
+    arrayPush out (mapGet varmap (arrayGet params i) 0)
+    collectEffectParamVars params (i + 1) n varmap out
+
+export bindEffectParamTypes params i n varmap =
+  if i >= n then 0
+  else do
+    let key = arrayGet params i
+    if mapHas varmap key then 0 else mapSet varmap key (tyFreshVar ())
+    bindEffectParamTypes params (i + 1) n varmap
+
+export finishEffectOps info ops varmap paramVars i n =
+  if i >= n then 0
+  else
+    case arrayGet ops i of
+      MkEffectOpDecl@{ eoName = oname, eoType = ostype, .. } => do
+        let op = mapGet (miLocalOpOf info) oname 0
+        let ty = resolveTyAst ostype varmap
+        let sc = tyGeneralizeWithVars ty paramVars
+        schemeBoxSet op.opSchemeBox sc
+        arraySet op.opParamVarsBox 0 paramVars
+        finishEffectOps info ops varmap paramVars (i + 1) n
+

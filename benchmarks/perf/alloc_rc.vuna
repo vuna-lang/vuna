@@ -1,0 +1,32 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+record Box where
+  value : Int
+
+bump : Box -> Box
+bump b = { b | value = b.value + 1 }
+
+loopBox : Int -> Box -> Box
+loopBox n b =
+  if n <= 0 then b
+  else loopBox (n - 1) (bump b)
+
+makeClosure : Int -> (Int -> Int)
+makeClosure k = \x => x + k
+
+churn : Int -> Int
+churn n =
+  if n <= 0 then 0
+  else churn (n - 1)
+
+main : () ->{io} ()
+main () =
+  let
+    b = loopBox 20000 { value = 0 }
+    f = makeClosure 7
+    r = f b.value
+    c = churn 20000
+  in println (strFromInt b.value ++ "," ++ strFromInt r ++ "," ++ strFromInt c)

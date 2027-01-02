@@ -1,0 +1,31 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+-- | Assertion helpers for in-process package unit tests.
+
+import Test.Types
+
+export expectTrue cond msg =
+  if cond then "" else msg
+
+export expectEqualInt actual expected label =
+  if actual == expected then ""
+  else label ++ ": expected " ++ strFromInt expected ++ ", got " ++ strFromInt actual
+
+export expectEqualStr actual expected label =
+  if actual == expected then ""
+  else label ++ ": expected `" ++ expected ++ "`, got `" ++ actual ++ "`"
+
+export expectEqualBool actual expected label =
+  if actual == expected then ""
+  else if expected then label ++ ": expected True"
+  else label ++ ": expected False"
+
+export combineChecks a b =
+  if a == "" then b
+  else if b == "" then a
+  else a ++ "; " ++ b
+
+export outcomeOf detail =
+  if detail == "" then ExecOutcome True ""
+  else ExecOutcome False detail

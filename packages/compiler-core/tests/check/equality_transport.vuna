@@ -1,0 +1,27 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+cast : {a : Type} -> {b : Type} -> (a = b) -> a -> b
+cast p x = transport p x
+
+symSame : {a : Type} -> (a = a) -> (a = a)
+symSame p = eqSym p
+
+transSame : {a : Type} -> (a = a) -> (a = a) -> (a = a)
+transSame p q = eqTrans p q
+
+proof : Int = Int
+proof = refl ()
+
+sameType : {a : Type} -> (a = a) -> a -> a
+sameType p x = transport p x
+
+main : () ->{io} ()
+main () =
+  let
+    a = cast proof 42
+    b = transport (symSame proof) 3
+    c = sameType (transSame proof proof) 5
+  in println (strFromInt (a + b + c))

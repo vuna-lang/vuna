@@ -1,0 +1,13 @@
+import Base.Prim
+import Base.Basic
+
+@role("role.class.ord")
+export class Ord a where
+  @role("role.ord.lt")
+  (<) : a -> a -> Bool
+  @role("role.ord.le")
+  (<=) : a -> a -> Bool
+  @role("role.ord.gt")
+  (>) : a -> a -> Bool
+  @role("role.ord.ge")
+  (>=) : a -> a -> Bool

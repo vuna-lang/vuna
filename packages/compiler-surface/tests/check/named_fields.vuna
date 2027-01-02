@@ -1,0 +1,30 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Point where
+  Point@{ x : Int, y : Int } : Point
+deriving (Eq, Show)
+
+record Rect where
+  w : Int
+  h : Int
+
+sumP : Point -> Int
+sumP Point@{ x = a, y = b } = a + b
+
+firstX : Point -> Int
+firstX Point@{ x = a, .. } = a
+
+area : Rect -> Int
+area Rect@{ w = ww, h = hh } = ww * hh
+
+leftW : Rect -> Int
+leftW Rect@{ w = ww, .. } = ww
+
+main : () ->{io} ()
+main () =
+  let
+    p = Point@{ y = 20, x = 22 }
+    r = Rect@{ h = 4, w = 3 }
+  in println (strFromInt (sumP p + firstX p + area r + leftW r) ++ "|" ++ show p)

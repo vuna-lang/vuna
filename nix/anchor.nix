@@ -1,8 +1,6 @@
-# 自举锚点（stage0）：`bootstrap.lock` 指向最近一次发布产出的 stage3 的 vuna 二进制。
+# 自举锚点（stage0）：`bootstrap.lock` 指向手动/发布产出的 vuna 归档。
 #
-# nix 只消费打包好的二进制与随附的 prelude / base 源码，不重新编译。
-# 发布产物布局：二进制在 `bin/vuna` 或 `libexec/vuna/vuna`，身份文件在
-# `lib/vuna/` 或产物根。
+# 发布产物布局：`bin/vuna` + `lib/vuna/{packages/{base,test},runtime,default-packages.toml}`。
 {
   pkgs,
   lib,
@@ -32,8 +30,6 @@ in
 {
   inherit version local;
 
-  # stage0（native）：从发布产物解包出的统一二进制。输出形状与 `src-vuna-*` 一致
-  # （`bin/vuna` + `lib/vuna/`）。
   pkg =
     pkgs.runCommand "release-vuna-${version}"
       {
@@ -59,22 +55,21 @@ in
           exit 1
         fi
         chmod 0755 "$out/bin/vuna"
-        ${home.copyIdentity "unpack" "build-id"}
-        ${home.copyIdentity "unpack" "cache-tag"}
-        ${home.copyIdentity "unpack" "build-version"}
         mkdir -p "$out/lib/vuna/packages"
         printf 'layout = 1\n' > "$out/lib/vuna/layout"
-        if [ -d unpack/lib/vuna/packages/prelude ]; then
-          cp -r unpack/lib/vuna/packages/prelude "$out/lib/vuna/packages/prelude"
-        fi
-        if [ -d unpack/lib/vuna/packages/base ]; then
-          cp -r unpack/lib/vuna/packages/base "$out/lib/vuna/packages/base"
-        fi
-        if [ -d unpack/lib/vuna/packages/test ]; then
-          cp -r unpack/lib/vuna/packages/test "$out/lib/vuna/packages/test"
+        for pkg in base test; do
+          if [ -d "unpack/lib/vuna/packages/$pkg" ]; then
+            cp -r "unpack/lib/vuna/packages/$pkg" "$out/lib/vuna/packages/$pkg"
+          fi
+        done
+        if [ -d unpack/lib/vuna/runtime ]; then
+          cp -r unpack/lib/vuna/runtime "$out/lib/vuna/runtime"
         fi
         if [ -f unpack/lib/vuna/default-packages.toml ]; then
           cp unpack/lib/vuna/default-packages.toml "$out/lib/vuna/default-packages.toml"
+        fi
+        if [ -f unpack/lib/vuna/build-version ]; then
+          cp unpack/lib/vuna/build-version "$out/lib/vuna/build-version"
         fi
       '';
 }

@@ -1,0 +1,116 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Base.Internal.Util
+import Base.Internal.Toml
+import Base.Data.List
+import Base.Data.String
+import Test.Types
+import Test.Process
+import Test.Assert
+
+entryStr doc sec key expected =
+  case tomlLookup1 doc sec key of
+    Nothing => False
+    Just e =>
+      case e.teValue of
+        TStr s => s == expected
+        _ => False
+
+entryInt doc sec key expected =
+  case tomlLookup1 doc sec key of
+    Nothing => False
+    Just e =>
+      case e.teValue of
+        TInt n => n == expected
+        _ => False
+
+entryBool doc sec key expected =
+  case tomlLookup1 doc sec key of
+    Nothing => False
+    Just e =>
+      case e.teValue of
+        TBool b => b == expected
+        _ => False
+
+export topEntryStr doc key expected =
+  topEntryStrGo doc key expected 0 (arrayLength doc)
+
+topEntryStrGo doc key expected i n =
+  if i >= n then False
+  else
+    let e = arrayGet doc i in
+    if arrayLength e.teSection == 0 && e.teKey == key then
+      case e.teValue of
+        TStr s => s == expected
+        _ => False
+    else topEntryStrGo doc key expected (i + 1) n
+
+export tomlUnit spec ctx =
+  let sample = """
+# comment
+title = "hello\\nworld"
+lit = 'raw\\t'
+enabled = true
+count = -42
+arr = [1, "two", false, { path = "../greet", deep = { x = 1 } },]
+inline = { path = "../greet" }
+
+[package]
+name = "compiler"
+
+[case]
+name = "01_hello"
+
+[case.sub]
+a.b = 7
+
+[family]
+executor = "run"
+entry = "main.vuna"
+args = ["world", 'x']
+"""
+  in
+    let doc = parseToml "sample.toml" sample in
+    let a1 = expectTrue (entryStr doc "package" "name" "compiler") "package.name lookup failed" in
+    let a2 = expectTrue (topEntryStr doc "title" "hello\nworld") "top-level title lookup failed" in
+    let a3 = expectTrue (entryStr doc "family" "executor" "run") "family.executor lookup failed" in
+    let a4 = expectTrue (arrayLength doc >= 10) "entry count lookup failed" in
+    let a5 = expectTrue (missingEntry doc "case" "missing") "missing lookup failed" in
+    let d = combineChecks a1 (combineChecks a2 (combineChecks a3 (combineChecks a4 a5))) in
+    outcomeOf d
+
+missingEntry doc sec key =
+  case tomlLookup1 doc sec key of
+    Nothing => True
+    Just e => False
+
+export tomlError spec ctx =
+  let opts = ctx.ecOpts in
+  let compiler = optStr opts "compiler" "" in
+  let stdlib = optStr opts "stdlib" "packages/base/lib" in
+  let runtime = optStr opts "runtime" "runtime" in
+  let cc = optStr opts "cc" "clang" in
+  let runtimeObj = optStr opts "runtimeObj" "" in
+  let rtPart = if runtimeObj == "" then "" else " --runtime-obj " ++ shellQuote runtimeObj in
+  let cmd = compiler ++ " run " ++ shellQuote spec.tsEntry ++ " --root " ++ shellQuote spec.tsRoot ++ " --stdlib " ++ shellQuote stdlib ++ " --runtime " ++ shellQuote runtime ++ " --cc " ++ shellQuote cc ++ rtPart in
+  let outPath = ctx.ecWorkDir ++ "/run.out" in
+  let errPath = ctx.ecWorkDir ++ "/run.err" in
+  let res = captureRun cmd "" spec.tsTimeout outPath errPath in
+  if res.ttimeout then ExecOutcome False "run timed out"
+  else if res.trc == 0 then ExecOutcome False "expected parser failure, but run succeeded"
+  else
+    let want = trimText (readFile spec.tsExpected) in
+    if want == "" || containsText res.terr want then ExecOutcome True ""
+    else ExecOutcome False ("error text mismatch\nexpected: " ++ want ++ "\nactual:\n" ++ res.terr)
+
+export stdlibUnit spec ctx =
+  let a1 = expectTrue (range 1 4 == [1, 2, 3]) "range failed" in
+  let a2 = expectTrue (startsWith "ab" "abc") "startsWith failed" in
+  let a3 = expectTrue (trim "  hi  " == "hi") "trim failed" in
+  let a4 = expectTrue (split "," "a,b" == ["a", "b"]) "split failed" in
+  let a5 = expectTrue (substring 1 2 "abcd" == "bc") "substring failed" in
+  let a6 = expectTrue (repeat 3 "a" == "aaa") "repeat failed" in
+  let a7 = expectTrue (mergeSort ["b", "a"] == ["a", "b"]) "mergeSort failed" in
+  let d = combineChecks a1 (combineChecks a2 (combineChecks a3 (combineChecks a4 (combineChecks a5 (combineChecks a6 a7))))) in
+  outcomeOf d

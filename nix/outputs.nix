@@ -28,17 +28,7 @@ let
       };
       anchor = import ./anchor.nix { inherit pkgs lib home; };
       artifacts = import ./build/artifacts.nix {
-        inherit pkgs buildInfo source;
-      };
-      libs = import ./build/libs.nix {
-        inherit
-          buildInfo
-          graph
-          builders
-          source
-          artifacts
-          anchor
-          ;
+        inherit pkgs buildInfo;
       };
       compilers = import ./build/compilers.nix {
         inherit
@@ -49,7 +39,6 @@ let
           graph
           source
           builders
-          artifacts
           anchor
           ;
         budgetEnv = budgets.env;
@@ -58,11 +47,10 @@ let
         artifacts.packages
         // compilers.packages
         // {
-          # 默认 package 是锚点（stage0，`bootstrap.lock` 固定的上一版 vuna 二进制）。
+          # 默认 package 是锚点（stage0，`bootstrap.lock` 固定的已发布 vuna 二进制）。
           default = anchor.pkg;
           release-vuna = anchor.pkg;
           src-base = source.baseSrc;
-          src-prelude = source.preludeSrc;
           src-test = source.testSrc;
         };
 
@@ -70,7 +58,7 @@ let
     in
     {
       inherit packages;
-      libStores = libs.stores;
+      libStores = { };
       devShells.default = import ./build/devshells.nix {
         inherit
           pkgs

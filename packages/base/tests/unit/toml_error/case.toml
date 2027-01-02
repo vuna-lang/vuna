@@ -1,0 +1,10 @@
+[executors]
+base-toml-error = "Tests.Executors.tomlError"
+
+[case]
+name = "base/toml_error"
+executor = "base-toml-error"
+entry = "toml_error_program.vuna"
+expected = "expected.err"
+root = "../../.."
+timeout = 30

@@ -1,0 +1,10 @@
+[executors]
+compiler-build-error = "Tests.Executors.buildError"
+
+[case]
+name = "compiler/check_errors/main_effect"
+executor = "compiler-build-error"
+entry = "main_effect.vuna"
+expected = "main_effect.err"
+root = "../.."
+timeout = 30

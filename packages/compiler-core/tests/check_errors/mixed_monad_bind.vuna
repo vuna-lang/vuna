@@ -1,0 +1,11 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+f : () -> Maybe Int
+f () = do
+  x <- Just 1
+  y <- [2]
+  pure (x + y)
+
+main : () ->{io} ()
+main () = println "x"

@@ -1,0 +1,8 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+bad : Zero = Succ Zero
+bad = refl ()
+
+main : () ->{io} ()
+main () = println "ok"

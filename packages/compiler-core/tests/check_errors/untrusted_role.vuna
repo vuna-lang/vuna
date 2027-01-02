@@ -1,0 +1,9 @@
+import Base.IO
+import Base.Prelude
+
+@role("core.bool")
+export data MyBool(..) : Type where
+  MyFalse : MyBool
+
+main : () ->{io} ()
+main () = println "x"

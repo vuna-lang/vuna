@@ -1,0 +1,18 @@
+import Base.Prim
+import Base.Prelude
+export data Color(..) : Type where
+  Red : Color
+  Blue : Color
+
+export describe : Color -> String
+describe Red = "red"
+describe Blue = "blue"
+
+export utilVal : Int
+utilVal = 40
+
+hidden : Int -> Int
+hidden x = x + 1
+
+export bump : Int -> Int
+bump x = hidden x

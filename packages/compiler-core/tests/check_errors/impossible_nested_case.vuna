@@ -1,0 +1,20 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+data Vec2(..) : Nat2 -> Type -> Type where
+  VNil2 : {a : Type} -> Vec2 Z2 a
+  VCons2 : {n : Nat2} -> {a : Type} -> a -> Vec2 n a -> Vec2 (S2 n) a
+
+bad : Vec2 (S2 Z2) Int -> Int
+bad v =
+  case v of
+    VCons2 x VNil2 => impossible
+    VCons2 x (VCons2 y ys) => x
+
+main : () ->{io} ()
+main () = println "x"

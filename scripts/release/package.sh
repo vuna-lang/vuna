@@ -78,10 +78,6 @@ test -x bootstrap/vuna/bin/vuna || {
   echo "package: bootstrap/vuna 缺少可执行的 bin/vuna" >&2
   exit 1
 }
-test -f bootstrap/vuna/lib/vuna/packages/prelude/vuna.toml || {
-  echo "package: bootstrap/vuna 缺少 lib/vuna/packages/prelude" >&2
-  exit 1
-}
 test -f bootstrap/vuna/lib/vuna/packages/base/vuna.toml || {
   echo "package: bootstrap/vuna 缺少 lib/vuna/packages/base" >&2
   exit 1
@@ -92,6 +88,10 @@ test -f bootstrap/vuna/lib/vuna/packages/test/vuna.toml || {
 }
 test -f bootstrap/vuna/lib/vuna/default-packages.toml || {
   echo "package: bootstrap/vuna 缺少 lib/vuna/default-packages.toml" >&2
+  exit 1
+}
+test -f bootstrap/vuna/lib/vuna/runtime/vn_rt.c || {
+  echo "package: bootstrap/vuna 缺少 lib/vuna/runtime" >&2
   exit 1
 }
 

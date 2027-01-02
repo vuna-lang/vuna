@@ -1,0 +1,6 @@
+[package]
+name = "app"
+[dependencies]
+base = { path = "deps/d1" }
+[app-dependencies]
+base = { path = "deps/d2" }

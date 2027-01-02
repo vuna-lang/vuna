@@ -1,0 +1,265 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Core.Syntax
+import Compiler.Core.Types
+-- ---------------- type schemes ----------------
+
+export makeScheme : Array Int -> Int -> Scheme
+export makeScheme vars ty = Scheme vars ty (arrayNew ())
+
+export tyFreeVars ty vars seen =
+  let r = tyResolve ty in
+  let n = tyNode r in
+  let k = tyKind r in
+  if k == TyVar then
+    let key = strFromInt r in
+    if mapHas seen key then 0
+    else do
+      mapSet seen key 1
+      arrayPush vars r
+  else if k == TyCon then
+    tyFreeVarsList (nodeConArgs n) vars seen 0 (arrayLength (nodeConArgs n))
+  else if k == TyApp then do
+    tyFreeVars (nodeAppFn n) vars seen
+    tyFreeVars (nodeAppArg n) vars seen
+  else if k == TyFun then do
+    tyFreeVars (nodeFunArg n) vars seen
+    tyFreeVars (nodeFunRet n) vars seen
+    tyFreeVars (nodeFunRow n) vars seen
+    let bid = nodeFunBinder n
+    if bid >= 0 then tyFreeVars bid vars seen else 0
+  else if k == TyTuple then
+    tyFreeVarsList (nodeTupleItems n) vars seen 0 (arrayLength (nodeTupleItems n))
+  else if k == TyTermCon then
+    tyFreeVarsList (nodeTermConArgs n) vars seen 0 (arrayLength (nodeTermConArgs n))
+  else if k == TyRecord then do
+    tyFreeVarsRecord (nodeRecordFields n) vars seen
+    let tid = nodeRecordTail n
+    if tid >= 0 then tyFreeVars tid vars seen else 0
+  else if k == TyRow then do
+    let lm = nodeRowLabels n
+    let lkeys = mapKeys lm
+    tyFreeVarsRecordGo lm lkeys vars seen 0 (arrayLength lkeys)
+    tyFreeVarsList (nodeRowTails n) vars seen 0 (arrayLength (nodeRowTails n))
+  else 0
+
+export tyFreeVarsList arr vars seen i n =
+  if i >= n then 0
+  else do
+    tyFreeVars (arrayGet arr i) vars seen
+    tyFreeVarsList arr vars seen (i + 1) n
+
+export tyFreeVarsRecord fields vars seen = do
+  let keys = mapKeys fields
+  tyFreeVarsRecordGo fields keys vars seen 0 (arrayLength keys)
+  0
+
+export tyFreeVarsRecordGo fields keys vars seen i n =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    tyFreeVars (mapGet fields k 0) vars seen
+    tyFreeVarsRecordGo fields keys vars seen (i + 1) n
+
+export tyGeneralize : Int -> Scheme
+export tyGeneralize ty = do
+  let vars = arrayNew ()
+  let seen = mapNew ()
+  tyFreeVars ty vars seen
+  makeScheme vars (tyResolve ty)
+
+export tyGeneralizeWithVars : Int -> Array Int -> Scheme
+export tyGeneralizeWithVars ty extra = do
+  let vars = arrayNew ()
+  let seen = mapNew ()
+  tyFreeVars ty vars seen
+  tyFreeVarsList extra vars seen 0 (arrayLength extra)
+  makeScheme vars (tyResolve ty)
+
+export tyGeneralizeConstrained : Int -> Array Constraint -> Scheme
+export tyGeneralizeConstrained ty cs = do
+  let vars = arrayNew ()
+  let seen = mapNew ()
+  tyFreeVars ty vars seen
+  tyFreeConstraintVars cs vars seen 0 (arrayLength cs)
+  let sc = makeScheme vars (tyResolve ty)
+  { sc | scConstraints = cs }
+
+export tyFreeConstraintVars cs vars seen i n =
+  if i >= n then 0
+  else do
+    tyFreeVars (arrayGet cs i).csArg vars seen
+    tyFreeConstraintVars cs vars seen (i + 1) n
+
+export tyInstantiateScheme scheme mode = do
+  let vars = scheme.scVars
+  let subst = mapNew ()
+  tyInstantiateVars vars 0 (arrayLength vars) mode subst
+  let ty = tyCloneSubst scheme.scType subst
+  let orig = scheme.scConstraints
+  let cs = arrayNew ()
+  tyCloneConstraintList orig cs subst 0 (arrayLength orig)
+  InstantiatedScheme ty subst cs
+
+export tyCloneConstraintList orig out subst i n =
+  if i >= n then 0
+  else do
+    let c = arrayGet orig i
+    arrayPush out (Constraint c.csClass (tyCloneSubst c.csArg subst))
+    tyCloneConstraintList orig out subst (i + 1) n
+
+export tyCloneSubst ty subst =
+  let r = tyResolve ty in
+  let n = tyNode r in
+  let k = tyKind r in
+  if k == TyVar then
+    let key = strFromInt r in
+    if mapHas subst key then mapGet subst key 0 else r
+  else if k == TyCon then do
+    let oldArgs = nodeConArgs n
+    let newArgs = arrayNew ()
+    tyCloneArray oldArgs newArgs subst 0 (arrayLength oldArgs)
+    tyConId (nodeConName n) newArgs
+  else if k == TyApp then
+    let fn = tyCloneSubst (nodeAppFn n) subst in
+    let arg = tyCloneSubst (nodeAppArg n) subst in
+    tyNormalize (tyAppId fn arg)
+  else if k == TyFun then
+    let a = tyCloneSubst (nodeFunArg n) subst in
+    let ret = tyCloneSubst (nodeFunRet n) subst in
+    let row = tyCloneSubstRow (nodeFunRow n) subst in
+    let bid = nodeFunBinder n in
+    let newBid =
+      if bid < 0 then (0 - 1)
+      else
+        let key = strFromInt bid in
+        if mapHas subst key then mapGet subst key 0 else bid
+    in
+    tyMakePiEff a row ret (nodeFunMult n) newBid
+  else if k == TyTermCon then do
+    let oldArgs = nodeTermConArgs n
+    let newArgs = arrayNew ()
+    tyCloneArray oldArgs newArgs subst 0 (arrayLength oldArgs)
+    tyTermConId (nodeTermConName n) newArgs
+  else if k == TyRow then
+    tyCloneSubstRow r subst
+  else if k == TyTuple then do
+    let oldItems = nodeTupleItems n
+    let newItems = arrayNew ()
+    tyCloneArray oldItems newItems subst 0 (arrayLength oldItems)
+    tyTupleId newItems
+  else if k == TyRecord then do
+    let oldFields = nodeRecordFields n
+    let keys = mapKeys oldFields
+    let newFields = mapNew ()
+    tyCloneRecordFields keys 0 (arrayLength keys) oldFields newFields subst
+    let tid = nodeRecordTail n
+    let newTid = if tid >= 0 then tyCloneSubst tid subst else (0 - 1)
+    tyRecordIdTail newFields (nodeRecordOpen n) newTid
+  else r
+
+export tyCloneArray old new subst i n =
+  if i >= n then 0
+  else do
+    arrayPush new (tyCloneSubst (arrayGet old i) subst)
+    tyCloneArray old new subst (i + 1) n
+
+export tyCloneRecordFields keys i n old new subst =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet new k (tyCloneSubst (mapGet old k 0) subst)
+    tyCloneRecordFields keys (i + 1) n old new subst
+
+export tyVarFlag : Int -> Int
+export tyVarFlag id =
+  let n = tyNode (tyResolve id) in
+  nodeVarFlag n
+
+export tyCloneFresh : Int -> Int
+export tyCloneFresh ty = do
+  let vars = arrayNew ()
+  let seen = mapNew ()
+  tyFreeVars ty vars seen
+  let subst = mapNew ()
+  tyCloneFreshVars vars 0 (arrayLength vars) subst
+  tyCloneSubst ty subst
+
+export tyCloneFreshVars vars i n subst =
+  if i >= n then 0
+  else do
+    let old = tyResolve (arrayGet vars i)
+    let flag = tyVarFlag old
+    let fresh = tyFreshVarFlag flag
+    mapSet subst (strFromInt old) fresh
+    tyCloneFreshVars vars (i + 1) n subst
+
+export tyCloneSubstRow rowId subst =
+  let r = tyResolve rowId in
+  if tyKind r == TyRow then do
+    let n = tyNode r
+    let oldLabels = nodeRowLabels n
+    let keys = mapKeys oldLabels
+    let newLabels = mapNew ()
+    tyCloneRowLabels keys 0 (arrayLength keys) oldLabels newLabels subst
+    let oldTails = nodeRowTails n
+    let newTails = arrayNew ()
+    tyCloneRowTails oldTails 0 (arrayLength oldTails) newTails subst
+    tyRowId newLabels newTails
+  else tyCloneSubst r subst
+
+export tyCloneRowLabels keys i n old new subst =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet new k (tyCloneSubst (mapGet old k 0) subst)
+    tyCloneRowLabels keys (i + 1) n old new subst
+
+export tyCloneRowTails tails i n out subst =
+  if i >= n then 0
+  else do
+    let t = arrayGet tails i
+    let tr = tyResolve t
+    if tyKind tr == TyVar then
+      let key = strFromInt tr in
+      if mapHas subst key then arrayPush out (mapGet subst key 0)
+      else arrayPush out tr
+    else arrayPush out tr
+    tyCloneRowTails tails (i + 1) n out subst
+
+export tyInstantiate : Scheme -> Int -> Int
+export tyInstantiate scheme mode = do
+  let vars = scheme.scVars
+  let subst = mapNew ()
+  tyInstantiateVars vars 0 (arrayLength vars) mode subst
+  tyCloneSubst scheme.scType subst
+
+export tyInstantiateVars vars i n mode subst =
+  if i >= n then 0
+  else do
+    let old = arrayGet vars i
+    let oldNode = tyNode old
+    let flag = nodeVarFlag oldNode
+    let fresh =
+      if mode == 1 && flag == 0 then tyFreshRigid ("a" ++ strFromInt i)
+      else if flag == 1 then tyFreshVarFlag 1
+      else tyFreshVar ()
+    mapSet subst (strFromInt old) fresh
+    tyInstantiateVars vars (i + 1) n mode subst
+
+export schemeBoxSet : Array Scheme -> Scheme -> Unit
+export schemeBoxSet box sc =
+  if arrayLength box == 0 then arrayPush box sc else arraySet box 0 sc
+
+export schemeBoxGet : Array Scheme -> Scheme
+export schemeBoxGet box =
+  if arrayLength box == 0 then makeScheme (arrayNew ()) (primAny ())
+  else arrayGet box 0
+
+export schemeBoxHas : Array Scheme -> Int
+export schemeBoxHas box = if arrayLength box > 0 then 1 else 0
+
+export anyScheme : () -> Scheme
+export anyScheme () = makeScheme (arrayNew ()) (primAny ())
+

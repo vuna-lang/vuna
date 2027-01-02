@@ -1,0 +1,27 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+class Describe a where
+  describe : a -> String
+
+instance Describe Bool where
+  describe b = if b then "yes" else "no"
+
+data Color where
+  Red : Color
+  Green : Color
+deriving (Eq, Show)
+
+data Point where
+  Point : Int -> Int -> Point
+  deriving (Eq, Show)
+
+main : () ->{io} ()
+main () =
+  let
+    a = if eq 3 3 then "T" else "F"
+    b = if eq 3 4 then "T" else "F"
+    c = if eq Red Red then "T" else "F"
+    d = if eq Red Green then "T" else "F"
+    e = if eq (Point 1 2) (Point 1 2) then "T" else "F"
+  in println (a ++ b ++ c ++ d ++ e ++ "|" ++ show 42 ++ "|" ++ show Red ++ "|" ++ show (Point 1 2) ++ "|" ++ describe True)

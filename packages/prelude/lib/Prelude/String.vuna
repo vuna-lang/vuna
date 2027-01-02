@@ -1,3 +1,0 @@
--- | 公开路径：String 常用函数与实例。
-import Prelude.Internal.String
-export module Prelude.Internal.String

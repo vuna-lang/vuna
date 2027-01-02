@@ -1,0 +1,211 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- | Generic declarative test runner.
+
+import Base.Internal.Util
+import Test.Types
+import Test.Process
+import Test.Manifest
+
+export resolveSpec md =
+  let entry = if md.tmEntry == "" then "" else joinPath md.tmDir md.tmEntry in
+  let expected = if md.tmExpected == "" then "" else joinPath md.tmDir md.tmExpected in
+  let argsFile = if md.tmArgsFile == "" then "" else joinPath md.tmDir md.tmArgsFile in
+  let root = if md.tmRoot == "" then md.tmDir else joinPath md.tmDir md.tmRoot in
+  let args =
+    if arrayLength md.tmArgs > 0 then md.tmArgs
+    else readArgsFile argsFile
+  in
+  TestSpec md.tmName md.tmExecutor entry expected args argsFile md.tmTimeout root
+
+export specsForManifest path =
+  let md = parseManifestFile path in
+  if md.tmIsFamily then do
+    let files = findFamilyEntries md.tmDir
+    let out = arrayNew ()
+    familySpecsGo md files 0 (arrayLength files) out
+    out
+  else do
+    let out = arrayNew ()
+    arrayPush out (resolveSpec md)
+    out
+
+export familySpecsGo md files i n out =
+  if i >= n then 0
+  else do
+    let member = stripVunaExt (basenameOf (arrayGet files i))
+    let md2 = expandMember md member
+    let spec = resolveSpec md2
+    arrayPush out spec
+    familySpecsGo md files (i + 1) n out
+
+export discoverSpecs target =
+  let out = arrayNew () in
+  if pathIsDir target then do
+    let manifests = findCaseManifests target
+    discoverFromManifests manifests 0 (arrayLength manifests) out
+    out
+  else if pathIsFile target then
+    if basenameOf target == "case.toml" then do
+      let specs = specsForManifest target
+      appendSpecs specs 0 (arrayLength specs) out
+      out
+    else
+      fail ("test target must be a directory or case.toml: " ++ target)
+  else
+    fail ("test: no such file or directory: " ++ target)
+
+export discoverFromManifests manifests i n out =
+  if i >= n then 0
+  else do
+    let specs = specsForManifest (arrayGet manifests i)
+    appendSpecs specs 0 (arrayLength specs) out
+    discoverFromManifests manifests (i + 1) n out
+
+export appendSpecs specs i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet specs i)
+    appendSpecs specs (i + 1) n out
+
+export selectSpecs opts specs =
+  let names = if mapHas opts "name" then mapGet opts "name" (arrayNew ()) else arrayNew () in
+  let patterns = if mapHas opts "only" then mapGet opts "only" (arrayNew ()) else arrayNew () in
+  if arrayLength names > 0 then do
+    let out = arrayNew ()
+    selectByNames specs names 0 (arrayLength specs) out
+    out
+  else if arrayLength patterns == 0 then specs
+  else do
+    let out = arrayNew ()
+    selectSpecsGo specs patterns 0 (arrayLength specs) out
+    out
+
+export selectByNames specs names i n out =
+  if i >= n then 0
+  else
+    let spec = arrayGet specs i in
+    if matchesExact names spec.tsName 0 (arrayLength names) then do
+      arrayPush out spec
+      selectByNames specs names (i + 1) n out
+    else
+      selectByNames specs names (i + 1) n out
+
+export matchesExact names name i n =
+  if i >= n then False
+  else if name == arrayGet names i then True
+  else matchesExact names name (i + 1) n
+
+export selectSpecsGo specs patterns i n out =
+  if i >= n then 0
+  else
+    let spec = arrayGet specs i in
+    if matchesAny patterns spec.tsName 0 (arrayLength patterns) then do
+      arrayPush out spec
+      selectSpecsGo specs patterns (i + 1) n out
+    else
+      selectSpecsGo specs patterns (i + 1) n out
+
+export matchesAny patterns name i n =
+  if i >= n then False
+  else if containsText name (arrayGet patterns i) then True
+  else matchesAny patterns name (i + 1) n
+
+export runOne opts executors spec = do
+  let start = now
+  let workDir = makeTempDir "case"
+  let ctx = ExecContext opts workDir
+  if mapHas executors spec.tsExecutor then 0
+  else fail ("unknown executor `" ++ spec.tsExecutor ++ "` in test `" ++ spec.tsName ++ "`")
+  let out =
+    if mapHas executors spec.tsExecutor then
+      let fn = mapGet executors spec.tsExecutor 0 in
+      fn spec ctx
+    else fail ("unknown executor `" ++ spec.tsExecutor ++ "` in test `" ++ spec.tsName ++ "`")
+  let end = now
+  let ms = (end - start) / 1000000
+  let keep = getEnv "VUNA_TEST_KEEP"
+  if keep == "" then system ("rm -rf " ++ shellQuote workDir) else 0
+  TestResult spec.tsName out.eoOk ms out.eoDetail
+
+export renderResult r =
+  if r.trOk then
+    "ok   " ++ r.trName
+  else
+    "FAIL " ++ r.trName ++ "\n" ++ r.trDetail
+
+export printCaseNames specs i n =
+  if i >= n then 0
+  else do
+    let spec = arrayGet specs i
+    println spec.tsName
+    printCaseNames specs (i + 1) n
+
+export runAll opts executors specs i n results =
+  if i >= n then 0
+  else do
+    let r = runOne opts executors (arrayGet specs i)
+    arrayPush results r
+    runAll opts executors specs (i + 1) n results
+
+export printResults results i n failed =
+  if i >= n then failed
+  else do
+    let r = arrayGet results i
+    println (renderResult r)
+    printResults results (i + 1) n (if r.trOk then failed else failed + 1)
+
+export parseDriverArgs i stop n opts targetBox =
+  if i >= stop then 0
+  else
+    let arg = argAt i in
+    if arg == "--compiler" || arg == "--stdlib" || arg == "--runtime" || arg == "--runtime-obj" || arg == "--cc" || arg == "--backend" || arg == "--timeout" then do
+      let key = if arg == "--runtime-obj" then "runtimeObj" else strSubstring 2 (strLength arg - 2) arg
+      mapSet opts key (argAt (i + 1))
+      parseDriverArgs (i + 2) stop n opts targetBox
+    else if arg == "--name" || arg == "--only" then do
+      let arr =
+        if mapHas opts (strSubstring 2 (strLength arg - 2) arg) then mapGet opts (strSubstring 2 (strLength arg - 2) arg) (arrayNew ())
+        else arrayNew ()
+      arrayPush arr (argAt (i + 1))
+      mapSet opts (strSubstring 2 (strLength arg - 2) arg) arr
+      parseDriverArgs (i + 2) stop n opts targetBox
+    else if arg == "--list" then do
+      mapSet opts "list" "1"
+      parseDriverArgs (i + 1) stop n opts targetBox
+    else if arg == "--no-summary" then do
+      mapSet opts "noSummary" "1"
+      parseDriverArgs (i + 1) stop n opts targetBox
+    else if stringStartsWith arg "--" == 1 then
+      fail ("unknown test runner option: " ++ arg)
+    else do
+      arraySet targetBox 0 arg
+      parseDriverArgs (i + 1) stop n opts targetBox
+
+export runCli executors = do
+  let n = argCount ()
+  let opts = mapNew ()
+  let targetBox = arrayNew ()
+  arrayPush targetBox ""
+  parseDriverArgs 0 n n opts targetBox
+  let target = arrayGet targetBox 0
+  if target == "" then fail "usage: test-runner <target> --compiler <path> [options]" else 0
+  if mapHas opts "compiler" then 0 else fail "test runner requires --compiler"
+  let specs = discoverSpecs target
+  let selected = selectSpecs opts specs
+  let listMode = optStr opts "list" ""
+  if listMode != "" then do
+    printCaseNames selected 0 (arrayLength selected)
+    cleanupTestRoot ()
+    0
+  else do
+    let results = arrayNew ()
+    runAll opts executors selected 0 (arrayLength selected) results
+    let failed = printResults results 0 (arrayLength results) 0
+    cleanupTestRoot ()
+    if optStr opts "noSummary" "" == "" then
+      println ("\n" ++ strFromInt (arrayLength results - failed) ++ "/" ++ strFromInt (arrayLength results) ++ " passed")
+    else 0
+    if failed > 0 then exit 1 else 0

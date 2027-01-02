@@ -50,7 +50,7 @@ let
           true;
     };
 
-  # 单目录源码（base / obs / prelude）：从 git 源取子树，
+  # 单目录源码（base / test / runtime）：从 git 源取子树，
   # 得到与整棵树无关的独立 store 路径。
   dirSrc =
     name: rel:
@@ -66,9 +66,9 @@ in
     dirSrc
     ;
 
-  # 默认包源码树（对外导出为 `.#src-base` / `.#src-prelude` / `.#src-test`）：
+  # 默认包与运行时源码树（对外导出为 `.#src-base` / `.#src-test`）：
   # 构建只取子树，与整棵树解耦。
   baseSrc = dirSrc "base-src" "packages/base";
-  preludeSrc = dirSrc "prelude-src" "packages/prelude";
   testSrc = dirSrc "test-src" "packages/test";
+  runtimeSrc = dirSrc "runtime-src" "runtime";
 }
