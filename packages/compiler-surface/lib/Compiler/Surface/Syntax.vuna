@@ -1,0 +1,81 @@
+import Base.Prim
+import Base.Prelude
+-- | Surface language syntax/token/pattern/declaration kinds.
+
+-- Token kinds (typed ADT; B6 typed front-end rewrite)
+export data TokenKind(..) where
+  TkIdent : TokenKind
+  TkIntLit : TokenKind
+  TkStringLit : TokenKind
+  TkSym : TokenKind
+  TkNewline : TokenKind
+  TkIndent : TokenKind
+  TkDedent : TokenKind
+  TkEof : TokenKind
+  TkCharLit : TokenKind
+  TkFloatLit : TokenKind
+
+export data RawStringPart(..) where
+  RawText : String -> RawStringPart
+  RawInterpSource : String -> RawStringPart
+
+export data TokenValue(..) where
+  TvNone : TokenValue
+  TvStr : String -> TokenValue
+  TvInt : Int -> TokenValue
+  TvChar : Int -> TokenValue
+  TvFloat : String -> TokenValue
+  TvParts : Array RawStringPart -> TokenValue
+
+export record Token where
+  tk : TokenKind
+  tv : TokenValue
+  tl : Int
+  tc : Int
+
+export tokStr : Token -> String
+export tokStr t =
+  case t.tv of
+    TvStr s => s
+    _ => ""
+
+export tokInt : Token -> Int
+export tokInt t =
+  case t.tv of
+    TvInt n => n
+    _ => 0
+
+export tokChar : Token -> Int
+export tokChar t =
+  case t.tv of
+    TvChar n => n
+    _ => 0
+
+export tokFloat : Token -> String
+export tokFloat t =
+  case t.tv of
+    TvFloat s => s
+    _ => ""
+
+export tokParts : Token -> Array RawStringPart
+export tokParts t =
+  case t.tv of
+    TvParts ps => ps
+    _ => arrayNew ()
+
+-- Effect-operation / handler kinds (typed ADT; mapped to ints at runtime ABI)
+export data HandlerKind(..) where
+  HkFun : HandlerKind
+  HkCtl : HandlerKind
+  HkLinearCtl : HandlerKind
+  HkFinalCtl : HandlerKind
+
+
+-- Export entry kinds
+export data ExportKind(..) where
+  EkValue : ExportKind
+  EkCtor : ExportKind
+  EkType : ExportKind
+  EkEffect : ExportKind
+  EkOp : ExportKind
+

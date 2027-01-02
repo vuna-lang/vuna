@@ -1,0 +1,23 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+churnMap : Int -> Int -> Map String Int -> Int
+churnMap n acc m =
+  if n <= 0 then acc
+  else do
+    let k = strFromInt n
+    let v = n * 2
+    mapSet m k v
+    let got = mapGet m k 0
+    mapRemove m k
+    churnMap (n - 1) (acc + got) m
+
+main : () ->{io} ()
+main () =
+  let
+    m = mapNew ()
+    r = churnMap 20000 0 m
+    ks = mapKeys m
+  in println (strFromInt r ++ "," ++ strFromInt (arrayLength ks))

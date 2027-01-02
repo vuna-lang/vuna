@@ -1,0 +1,9 @@
+import Base.Prim
+import Base.Prelude
+export data Color(..) : Type where
+  Red : Color
+  Blue : Color
+
+export describe : Color -> String
+describe Red = "red"
+describe Blue = "blue"

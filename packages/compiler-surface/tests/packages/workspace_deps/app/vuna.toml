@@ -1,0 +1,11 @@
+[package]
+name = "app"
+
+[dependencies.base]
+path = "../libbase"
+
+[app-dependencies]
+appdep = { path = "../libapp" }
+
+[test-dependencies]
+testdep = { path = "../libtest" }

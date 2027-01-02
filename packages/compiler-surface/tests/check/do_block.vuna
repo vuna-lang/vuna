@@ -1,0 +1,25 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Explicit do blocks: function/branch bodies, local let, monadic bind, and
+-- ordinary effect statements in the continuation.
+
+step : Int ->{io} Int
+step x = do
+  let y = x + 1
+  println "step"
+  if y > 0 then do
+    y
+  else
+    0
+
+value : Maybe Int
+value = do
+  n <- Just 3
+  pure (n * 2)
+
+main : () ->{io} ()
+main () = do
+  let a = step 1
+  println (strFromInt a)

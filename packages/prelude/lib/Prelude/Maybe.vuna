@@ -1,3 +1,0 @@
--- | 公开路径：`Maybe` 与常用函数。
-import Prelude.Internal.Maybe
-export module Prelude.Internal.Maybe

@@ -1,0 +1,17 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Test.Types
+import Test.Assert
+
+export utilUnit spec ctx =
+  let a1 = expectEqualStr (moduleRelPath "A.B") "A/B.vuna" "moduleRelPath" in
+  let a2 = expectEqualStr (sanitizeC "x-y!") "x_y_" "sanitizeC" in
+  let a3 = expectEqualStr (octal3 65) "\\101" "octal3" in
+  let a4 = expectEqualStr (boolStr True) "1" "boolStr" in
+  let a5 = expectEqualStr (cat (arrayOf2 "a" "b")) "ab" "arrayOf2/cat" in
+  let a6 = expectEqualInt (arrayLength (arrayReverse (arrayOf3 1 2 3))) 3 "reverse length" in
+  let a7 = expectEqualInt (arrayGet (arrayReverse (arrayOf3 1 2 3)) 0) 3 "reverse first" in
+  let a8 = expectEqualStr (cat (joinWith (arrayOf3 "a" "b" "c") ",")) "a,b,c" "joinWith" in
+  let d = combineChecks a1 (combineChecks a2 (combineChecks a3 (combineChecks a4 (combineChecks a5 (combineChecks a6 (combineChecks a7 a8)))))) in
+  outcomeOf d

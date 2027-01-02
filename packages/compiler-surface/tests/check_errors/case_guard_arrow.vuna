@@ -1,0 +1,10 @@
+import Base.Prelude
+
+classify : Int -> String
+classify n =
+  case n of
+    x | x < 0 = "neg"
+    _ => "other"
+
+main : () ->{io} ()
+main () = println "x"

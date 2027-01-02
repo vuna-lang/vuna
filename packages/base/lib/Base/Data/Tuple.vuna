@@ -1,0 +1,14 @@
+import Base.Prim
+export fst : (a, b) -> a
+fst (x, _) = x
+
+export snd : (a, b) -> b
+snd (_, y) = y
+
+-- Intrinsic bindings.
+
+@builtin("tuple.first")
+export axiom firstOf : (a, b) -> a
+
+@builtin("tuple.second")
+export axiom secondOf : (a, b) -> b

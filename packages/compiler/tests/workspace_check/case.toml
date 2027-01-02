@@ -1,0 +1,9 @@
+[executors]
+compiler-workspace-check = "Tests.Executors.workspaceCheck"
+
+[case]
+name = "compiler/workspace_check"
+executor = "compiler-workspace-check"
+entry = "../packages/workspace_basic"
+root = "../packages/workspace_basic"
+timeout = 30

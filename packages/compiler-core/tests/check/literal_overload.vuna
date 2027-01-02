@@ -1,0 +1,28 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Overloaded integer literals are checked against the expected numeric type
+-- (including FromInt conversion at a non-builtin type).
+
+newtype Wrap = MkWrap Int
+
+instance Num Wrap where
+  (+) (MkWrap a) (MkWrap b) = MkWrap (a + b)
+  (-) (MkWrap a) (MkWrap b) = MkWrap (a - b)
+  (*) (MkWrap a) (MkWrap b) = MkWrap (a * b)
+  (/) (MkWrap a) (MkWrap b) = MkWrap (a / b)
+
+instance FromInt Wrap where
+  fromInt n = MkWrap n
+
+scale : Num a, FromInt a => a -> a
+scale x = x * 3 + 2
+
+main : () ->{io} ()
+main () =
+  let
+    a = strFromInt (scale 4)
+    b = case scale (MkWrap 5) of
+          MkWrap n => strFromInt n
+  in println (a ++ "," ++ b)

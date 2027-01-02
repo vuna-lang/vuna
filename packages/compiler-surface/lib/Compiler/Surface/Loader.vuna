@@ -1,0 +1,402 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Compiler.Surface.Ast
+import Compiler.Common.Util
+import Compiler.Surface.Fixity
+import Compiler.Surface.Lexer
+import Compiler.Surface.Manifest
+import Compiler.Surface.Parser
+import Compiler.Surface.Syntax
+-- | Source module loader and package-aware project root configuration.
+
+-- ---------------------------------------------------------------
+-- Loader
+-- ---------------------------------------------------------------
+
+-- Loader root configuration (typed record instead of magic-indexed array).
+export record RootPaths where
+  rootDir : String
+  stdlibDir : String
+  entryName : String
+
+export record PackageCtx where
+  pcName : String
+  pcDir : String
+  pcFile : String
+  pcLibDeps : Array String
+  pcAppDeps : Array String
+  pcTestDeps : Array String
+
+export record ModuleOrigin where
+  moPkgDir : String
+  moPath : String
+
+export makeRoot : () -> RootPaths
+export makeRoot () =
+  { rootDir = ".", stdlibDir = "packages/base/lib", entryName = "__Entry" }
+
+export gRootBox : Array RootPaths
+export gRootBox = arrayOf1 (makeRoot ())
+export rootPath : () -> String
+export rootPath () = (arrayGet gRootBox 0).rootDir
+export stdlibPath : () -> String
+export stdlibPath () = (arrayGet gRootBox 0).stdlibDir
+export entryModuleName : () -> String
+export entryModuleName () = (arrayGet gRootBox 0).entryName
+
+export setProjectPaths : String -> String -> String -> Unit
+export setProjectPaths root stdlib entryName =
+  let r = arrayGet gRootBox 0 in
+  arraySet gRootBox 0 { r | rootDir = pathAbsNorm root, stdlibDir = pathAbsNorm stdlib, entryName = entryName }
+
+-- Loader state tables (moved from State.vuna)
+export gLoadOrder : Array SurfaceModule
+export gLoadOrder = arrayNew ()
+export gLoaded : Map String Int
+export gLoaded = mapNew ()
+export gVisiting : Map String Int
+export gVisiting = mapNew ()
+export gModuleOrigins : Map String ModuleOrigin
+export gModuleOrigins = mapNew ()
+export gPackages : Map String PackageCtx
+export gPackages = mapNew ()
+export gPkgVisiting : Map String Int
+export gPkgVisiting = mapNew ()
+export gModuleFixities : Map String (Map String Int)
+export gModuleFixities = mapNew ()
+
+export kindName : ModKind -> String
+export kindName kind =
+  case kind of
+    KindLib => "lib"
+    KindApp => "app"
+    KindTest => "test"
+
+export kindForPath : String -> String -> ModKind
+export kindForPath pkgDir file =
+  let rel = pathRelTo pkgDir file in
+  if stringStartsWith rel "tests/" == 1 then KindTest
+  else if stringStartsWith rel "apps/" == 1 then KindApp
+  else KindLib
+
+export ensureProject : String ->{io} Unit
+export ensureProject dir =
+  let absDir = pathAbsNorm dir in
+  loadPackageTree absDir
+
+export loadPackageTree dir =
+  if mapHas gPkgVisiting dir then
+    fail ("package dependency cycle involving " ++ dir)
+  else if mapHas gPackages dir then 0
+  else do
+    let manifestFile = dir ++ "/vuna.toml"
+    mapSet gPkgVisiting dir 1
+    let ctx =
+      if fileExists manifestFile then do
+        let pm = parsePackageManifest manifestFile
+        loadDepSpecs pm.pmName manifestFile pm.pmLibDeps 0 (arrayLength pm.pmLibDeps)
+        loadDepSpecs pm.pmName manifestFile pm.pmAppDeps 0 (arrayLength pm.pmAppDeps)
+        validateTestDepSpecs pm.pmName manifestFile pm.pmTestDeps 0 (arrayLength pm.pmTestDeps)
+        PackageCtx pm.pmName dir manifestFile (depDirs pm.pmLibDeps) (depDirs pm.pmAppDeps) (depDirs pm.pmTestDeps)
+      else
+        PackageCtx "__root" dir manifestFile (arrayNew ()) (arrayNew ()) (arrayNew ())
+    mapRemove gPkgVisiting dir
+    mapSet gPackages dir ctx
+
+export loadDepSpecs pkgName pkgFile deps i n =
+  if i >= n then 0
+  else do
+    let dep = arrayGet deps i
+    let depManifest = dep.dsDir ++ "/vuna.toml"
+    if fileExists depManifest then 0
+    else fail (pkgFile ++ ":" ++ strFromInt dep.dsLine ++ ": dependency `" ++ dep.dsAlias ++ "` of package `" ++ pkgName ++ "` not found at " ++ dep.dsDir)
+    loadPackageTree dep.dsDir
+    loadDepSpecs pkgName pkgFile deps (i + 1) n
+
+
+export validateTestDepSpecs pkgName pkgFile deps i n =
+  if i >= n then 0
+  else do
+    let dep = arrayGet deps i
+    let depManifest = dep.dsDir ++ "/vuna.toml"
+    if fileExists depManifest then 0
+    else fail (pkgFile ++ ":" ++ strFromInt dep.dsLine ++ ": test dependency `" ++ dep.dsAlias ++ "` of package `" ++ pkgName ++ "` not found at " ++ dep.dsDir)
+    validateTestDepSpecs pkgName pkgFile deps (i + 1) n
+
+export depDirs : Array DepSpec -> Array String
+export depDirs deps = do
+  let out = arrayNew ()
+  depDirsGo deps 0 (arrayLength deps) out
+  out
+
+export depDirsGo deps i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet deps i).dsDir
+    depDirsGo deps (i + 1) n out
+
+export packageCtx : String ->{io} PackageCtx
+export packageCtx dir = do
+  let absDir = pathAbsNorm dir
+  ensureProject absDir
+  if mapHas gPackages absDir then mapGet gPackages absDir (PackageCtx "__missing" absDir "" (arrayNew ()) (arrayNew ()) (arrayNew ()))
+  else fail ("internal error: package not loaded: " ++ absDir)
+
+export pathForModuleInRoot : String -> ModKind -> String ->{io} String
+export pathForModuleInRoot rootDir kind modname =
+  if stringStartsWith modname "Apps." == 1 then
+    rootDir ++ "/apps/" ++ moduleRelPath (strSubstring 5 (strLength modname - 5) modname)
+  else
+    let rel = moduleRelPath modname in
+    if kind == KindTest then
+      let p = rootDir ++ "/tests/" ++ rel in
+      if fileExists p then p
+      else
+        let pa = rootDir ++ "/apps/" ++ rel in
+        if fileExists pa then pa
+        else rootDir ++ "/lib/" ++ rel
+    else if kind == KindApp then
+      let pa = rootDir ++ "/apps/" ++ rel in
+      if fileExists pa then pa
+      else rootDir ++ "/lib/" ++ rel
+    else
+      rootDir ++ "/lib/" ++ rel
+
+export existingCandidates : Array String -> String ->{io} Array String
+export existingCandidates dirs modname = do
+  let out = arrayNew ()
+  collectExistingCandidates dirs modname 0 (arrayLength dirs) out
+  out
+
+export collectExistingCandidates dirs modname i n out =
+  if i >= n then 0
+  else do
+    let depDir = arrayGet dirs i
+    let p = depDir ++ "/lib/" ++ moduleRelPath modname
+    if fileExists p && arrayHasStr out p == 0 then arrayPush out p
+    else 0
+    collectExistingCandidates dirs modname (i + 1) n out
+
+export resolveDepTier : String -> String -> ModKind -> String -> Array String -> String ->{io} String
+export resolveDepTier pkgName pkgDir kind modname tierDirs tierName =
+  let cands = existingCandidates tierDirs modname in
+  let count = arrayLength cands in
+  if count == 0 then ""
+  else if count == 1 then arrayGet cands 0
+  else
+    fail ("ambiguous module `" ++ modname ++ "` for package `" ++ pkgName ++ "` in " ++ kindName kind ++ " context: found in " ++ cat (joinWith cands ", "))
+
+export resolveImportPath : String -> ModKind -> String ->{io} String
+export resolveImportPath pkgDir kind modname =
+  if stringStartsWith modname "Apps." == 1 then
+    let p = pkgDir ++ "/apps/" ++ moduleRelPath (strSubstring 5 (strLength modname - 5) modname) in
+    if fileExists p then p
+    else fail ("module `" ++ modname ++ "` not found in package at " ++ pkgDir)
+  else
+    let samePkg = pathForModuleInRoot pkgDir kind modname in
+    if fileExists samePkg then samePkg
+    else
+      let ctx = packageCtx pkgDir in
+      let foundTest =
+        if kind == KindTest then resolveDepTier ctx.pcName pkgDir kind modname ctx.pcTestDeps "test-dependencies"
+        else ""
+      in
+      if foundTest != "" then foundTest
+      else
+        let foundApp =
+          if kind == KindTest || kind == KindApp then resolveDepTier ctx.pcName pkgDir kind modname ctx.pcAppDeps "app-dependencies"
+          else ""
+        in
+        if foundApp != "" then foundApp
+        else
+          let foundLib = resolveDepTier ctx.pcName pkgDir kind modname ctx.pcLibDeps "dependencies" in
+          if foundLib != "" then foundLib
+          else
+            let stdlibFile = stdlibPath () ++ "/" ++ moduleRelPath modname in
+            if fileExists stdlibFile then stdlibFile
+            else fail ("module `" ++ modname ++ "` not found for package `" ++ ctx.pcName ++ "` in " ++ kindName kind ++ " context (searched local roots, direct dependencies, and stdlib)")
+
+export fixityAssocCode : FixityAssoc -> Int
+export fixityAssocCode assoc =
+  case assoc of
+    AssocLeft => 0
+    AssocRight => 1
+    AssocNone => 2
+
+export fixityCode : Int -> FixityAssoc -> Int
+export fixityCode prec assoc = prec * 4 + fixityAssocCode assoc
+
+export fixityOpsApply out origins ops code source =
+  fixityOpsApplyGo out origins ops 0 (arrayLength ops) code source
+
+export fixityOpsApplyGo out origins ops i n code source =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    if mapHas out op then
+      let old = mapGet out op 0 in
+      if old != code then
+        fail ("conflicting fixity for operator `" ++ op ++ "` between " ++ mapGet origins op "" ++ " and " ++ source)
+      else 0
+    else do
+      mapSet out op code
+      mapSet origins op source
+    fixityOpsApplyGo out origins ops (i + 1) n code source
+
+export fixityOpsApplyLocal moduleName out origins ops code i n =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    if mapHas out op && mapGet out op 0 != code then
+      fail ("conflicting fixity for operator `" ++ op ++ "` in module " ++ moduleName)
+    else do
+      mapSet out op code
+      mapSet origins op moduleName
+    fixityOpsApplyLocal moduleName out origins ops code (i + 1) n
+
+export importItemHas items name i n =
+  if i >= n then 0
+  else
+    let item = arrayGet items i in
+    case item of
+      MkImportItem@{ iiName = iname, .. } =>
+        if iname == name then 1 else importItemHas items name (i + 1) n
+
+export importAllowsFixity hasItems items op =
+  if hasItems then
+    importItemHas items op 0 (arrayLength items)
+  else 1
+
+export mergeImportedFixities mf ops i n hasItems items mname out origins =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    if importAllowsFixity hasItems items op == 1 then
+      fixityOpsApply out origins (arrayOf1 op) (mapGet mf op 0) mname
+    else 0
+    mergeImportedFixities mf ops (i + 1) n hasItems items mname out origins
+
+export buildImportedFixities imps i n out origins =
+  if i >= n then 0
+  else do
+    let d = arrayGet imps i
+    case d of
+      DImport@{ diModule = mname, diHasItems = hasItems, diItems = items, .. } =>
+        let mf = if mapHas gModuleFixities mname then mapGet gModuleFixities mname (mapNew ()) else mapNew () in
+        let ops = mapKeys mf in
+        mergeImportedFixities mf ops 0 (arrayLength ops) hasItems items mname out origins
+      _ => 0
+    buildImportedFixities imps (i + 1) n out origins
+
+export collectExportedFixities moduleName decls i n out origins =
+  if i >= n then 0
+  else do
+    let d = arrayGet decls i
+    case d of
+      DFixity@{ dfOps = ops, dfPrec = prec, dfAssoc = assoc, dfExportFlag = exportFlag, .. } =>
+        if exportFlag then fixityOpsApplyLocal moduleName out origins ops (fixityCode prec assoc) 0 (arrayLength ops) else 0
+      DImport@{ diModule = mname, diExportFlag = ef, diExportModule = em, .. } =>
+        if ef && em then
+          let mf = if mapHas gModuleFixities mname then mapGet gModuleFixities mname (mapNew ()) else mapNew () in
+          let ops = mapKeys mf in
+          mergeReexportedFixities mf ops 0 (arrayLength ops) mname out origins
+        else 0
+      _ => 0
+    collectExportedFixities moduleName decls (i + 1) n out origins
+
+export mergeReexportedFixities mf ops i n mname out origins =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    fixityOpsApply out origins (arrayOf1 op) (mapGet mf op 0) mname
+    mergeReexportedFixities mf ops (i + 1) n mname out origins
+
+export loadModuleIn name path pkgDir kind =
+  let absPath = pathAbsNorm path in
+  if mapHas gLoaded name then
+    let origin = mapGet gModuleOrigins name (ModuleOrigin "" "") in
+    if origin.moPath != absPath then
+      fail ("module name `" ++ name ++ "` resolves to multiple files: " ++ origin.moPath ++ " and " ++ absPath)
+    else 0
+  else if mapHas gVisiting name then fail ("import cycle involving " ++ absPath)
+  else do
+    mapSet gVisiting name 1
+    mapSet gModuleOrigins name (ModuleOrigin pkgDir absPath)
+    let tokens = lexSource (readFile absPath) absPath
+    let imps = scanModuleImports tokens absPath
+    loadScannedImports imps 0 (arrayLength imps) pkgDir kind
+    let baseFix = mapNew ()
+    let fixOrigins = mapNew ()
+    buildImportedFixities imps 0 (arrayLength imps) baseFix fixOrigins
+    let savedFix = getFixities ()
+    setFixities baseFix
+    let ast = parseModuleTokens name absPath tokens
+    let exportedFix = mapNew ()
+    let exportedOrigins = mapNew ()
+    collectExportedFixities name ast.smDecls 0 (arrayLength ast.smDecls) exportedFix exportedOrigins
+    setFixities savedFix
+    mapSet gModuleFixities name exportedFix
+    mapRemove gVisiting name
+    mapSet gLoaded name 1
+    arrayPush gLoadOrder ast
+
+export ownerForPath pkgDir path =
+  let absPath = pathAbsNorm path in
+  let absPkg = pathAbsNorm pkgDir in
+  let prefix = absPkg ++ "/" in
+  if absPath == absPkg || stringStartsWith absPath prefix == 1 then pkgDir
+  else do
+    let ctx = packageCtx pkgDir
+    let all = arrayNew ()
+    appendDirs all ctx.pcLibDeps
+    appendDirs all ctx.pcAppDeps
+    appendDirs all ctx.pcTestDeps
+    findOwnerDir all absPath 0 (arrayLength all) pkgDir
+
+export appendDirs : Array String -> Array String -> Int
+export appendDirs out src = do
+  appendDirsGo out src 0 (arrayLength src)
+  0
+
+export appendDirsGo out src i n =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet src i)
+    appendDirsGo out src (i + 1) n
+
+export findOwnerDir dirs absPath i n fallback =
+  if i >= n then fallback
+  else
+    let d = pathAbsNorm (arrayGet dirs i) in
+    let prefix = d ++ "/" in
+    if stringStartsWith absPath prefix == 1 then arrayGet dirs i
+    else findOwnerDir dirs absPath (i + 1) n fallback
+
+export loadScannedImports imps i n pkgDir kind =
+  if i >= n then 0
+  else do
+    let d = arrayGet imps i
+    case d of
+      DImport@{ diModule = mname, .. } =>
+        let path = resolveImportPath pkgDir kind mname in
+        let depPkg = ownerForPath pkgDir path in
+        let depKind = kindForPath depPkg path in
+        loadModuleIn mname path depPkg depKind
+      _ => 0
+    loadScannedImports imps (i + 1) n pkgDir kind
+
+export loadExplicitModule : String -> String -> String ->{io} Unit
+export loadExplicitModule root name path = do
+  let absRoot = pathAbsNorm root
+  ensureProject absRoot
+  let kind = kindForPath absRoot path
+  loadModuleIn name path absRoot kind
+
+export loadProject : String -> String -> String ->{io} Unit
+export loadProject root stdlib entryPath = do
+  let absRoot = pathAbsNorm root
+  setProjectPaths absRoot stdlib (entryModuleName ())
+  let kind = kindForPath absRoot entryPath
+  loadModuleIn (entryModuleName ()) entryPath absRoot kind

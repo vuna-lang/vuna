@@ -1,0 +1,118 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Codegen.Common
+import Compiler.Codegen.Dce
+import Compiler.Codegen.FreeVars
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+-- ---------------- lambda collection ----------------
+
+export collectLambdas () = do
+  collectOverFuncs 0 (arrayLength gFuncs)
+  collectOverVals 0 (arrayLength gVals)
+  0
+
+export collectOverFuncs fiIdx n =
+  if fiIdx >= n then 0
+  else do
+    let fi = arrayGet gFuncs fiIdx
+    if isReachFn fi.fiId == 1 then do
+      let cls = fi.fiClauses
+      collectOverClauses cls 0 (arrayLength cls)
+    else 0
+    collectOverFuncs (fiIdx + 1) n
+
+export collectOverClauses cls i n =
+  if i >= n then 0
+  else do
+    collectExpr (arrayGet cls i).rcBody
+    collectOverClauses cls (i + 1) n
+
+export collectOverVals viIdx n =
+  if viIdx >= n then 0
+  else do
+    let vi = arrayGet gVals viIdx
+    if isReachVal vi.viId == 1 then do
+      collectExpr (arrayGet vi.viExprBox 0)
+    else 0
+    collectOverVals (viIdx + 1) n
+
+export collectExpr e = do
+  if rxKind e == RLam then
+    let job = LambdaJob (rxLid e) (rxParamIds e) (rxBody e) (freeIdsOf e) ("fn_lam_" ++ strFromInt (rxLid e)) (rxTypedTy e) in
+    arrayEnsureSet (cgJobs ()) (rxLid e) job
+  else 0
+  if (rxKind e) == RInterp then collectExprsInterp (rxParts e) 0 (arrayLength (rxParts e))
+  else if (rxKind e) == RApp then do
+    collectExpr (rxFnExpr e)
+    collectExprs (rxArgs e) 0 (arrayLength (rxArgs e))
+  else if (rxKind e) == RLet then do
+    collectExpr (rxRhs e)
+    collectExpr (rxBody e)
+  else if (rxKind e) == RStmt then do
+    collectExpr (rxRhs e)
+    collectExpr (rxBody e)
+  else if (rxKind e) == RIf then do
+    collectExpr (rxCond e)
+    collectExpr (rxThenE e)
+    collectExpr (rxElseE e)
+  else if (rxKind e) == RCase then do
+    collectExpr (rxScrut e)
+    collectOverCaseAlts (rxAlts e) 0 (arrayLength (rxAlts e))
+  else if (rxKind e) == RLam then
+    collectExpr (rxBody e)
+  else if (rxKind e) == RHandle then do
+    collectExpr (rxCompLam e)
+    collectExpr (rxRetLam e)
+    collectHandleClauses (rxClauses e) 0 (arrayLength (rxClauses e))
+  else if (rxKind e) == RRecord then
+    collectOverFieldVals (rxFields e) 0 (arrayLength (rxFields e))
+  else if (rxKind e) == RRecordUpdate then do
+    collectExpr (rxBase e)
+    collectOverFieldVals (rxFields e) 0 (arrayLength (rxFields e))
+  else if (rxKind e) == RProj then collectExpr (rxBase e)
+  else if (rxKind e) == RTuple then collectExprs (rxItems e) 0 (arrayLength (rxItems e))
+  else if (rxKind e) == RBinOp then do
+    collectExpr (rxLhs e)
+    collectExpr (rxRhs e)
+  else if (rxKind e) == RUnOp then collectExpr (rxOperand e)
+  else if (rxKind e) == RAnnot then collectExpr (rxAnnotExpr e)
+  else if (rxKind e) == RImpossible then 0
+  else 0
+  0
+
+export collectHandleClauses clauses i n =
+  if i >= n then 0
+  else do
+    collectExpr (arrayGet clauses i).hcLambda
+    collectHandleClauses clauses (i + 1) n
+
+export collectExprsInterp parts i n =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    case p of
+      RIPExpr e => collectExpr e
+      RIPText _ => 0
+    collectExprsInterp parts (i + 1) n
+
+export collectExprs arr i n =
+  if i >= n then 0
+  else do
+    collectExpr (arrayGet arr i)
+    collectExprs arr (i + 1) n
+
+export collectOverCaseAlts alts i n =
+  if i >= n then 0
+  else do
+    collectExpr (arrayGet alts i).rbody
+    collectOverCaseAlts alts (i + 1) n
+
+export collectOverFieldVals fields i n =
+  if i >= n then 0
+  else do
+    collectExpr (arrayGet fields i).val
+    collectOverFieldVals fields (i + 1) n
+

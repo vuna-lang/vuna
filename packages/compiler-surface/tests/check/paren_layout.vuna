@@ -1,0 +1,23 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+f : Int -> String
+f n = case n of
+  1 => "one"
+  _ => "other"
+
+main : () ->{io} ()
+main () =
+  let
+    b = (let
+           x = 10
+           y = x + 5
+         in x + y)
+    c = (let
+           p = 3
+         in
+           p * 4)
+  in println (strFromInt (case Just 2 of
+                            Just x => x + 1
+                            Nothing => 0) ++ "," ++ strFromInt b ++ "," ++ strFromInt c ++ "|" ++ f 1 ++ "|" ++ f 2)

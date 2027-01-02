@@ -1,0 +1,8 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+wrong : Maybe Int
+wrong = Just "x"
+
+main : () ->{io} ()
+main () = println "x"

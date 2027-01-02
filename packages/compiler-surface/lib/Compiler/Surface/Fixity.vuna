@@ -1,0 +1,13 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+-- | Operator fixity table populated by the parser fixity prescan.
+
+export gFixitiesBox : Array (Map String Int)
+export gFixitiesBox = arrayOf1 (mapNew ())
+
+export getFixities : () -> Map String Int
+export getFixities () = arrayGet gFixitiesBox 0
+
+export setFixities : Map String Int -> Unit
+export setFixities m = arraySet gFixitiesBox 0 m

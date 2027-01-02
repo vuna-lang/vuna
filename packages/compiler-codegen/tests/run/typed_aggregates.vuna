@@ -1,0 +1,47 @@
+import Base.Data.String
+import Base.Data.Tuple
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+record Inner where
+  a : Int
+  s : String
+
+record Outer where
+  n : Int
+  inner : Inner
+  b : Bool
+
+makeInner : Int -> String -> Inner
+makeInner a s = Inner a s
+
+makeOuter : Int -> Inner -> Bool -> Outer
+makeOuter n i b = Outer n i b
+
+sumOuter : Outer -> Int
+sumOuter o =
+  let r = o.inner in
+  if o.b then o.n + r.a + strLength r.s else r.a
+
+bump : Outer -> Int -> Outer
+bump o d = { o | n = o.n + d }
+
+patOuter : Outer -> Int
+patOuter Outer { n = n, inner = Inner { a = a, s = s }, b = b } =
+  if b then n + a + strLength s else a - n
+
+mkPair : Int -> String -> (Int, String)
+mkPair n s = (n, s)
+
+getPair : (Int, String) -> Int
+getPair (n, s) = n + strLength s
+
+main : () ->{io} ()
+main () = do
+  let i = makeInner 5 "hello"
+  let o = makeOuter 10 i True
+  let o2 = bump o 3
+  let p = mkPair 7 "abc"
+  let q = (o2.n, o2.inner.s)
+  println (strFromInt (sumOuter o + sumOuter o2 + patOuter o2 + getPair p + getPair q))

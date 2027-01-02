@@ -1,0 +1,12 @@
+[executors]
+surface-check-error = "Tests.Executors.checkError"
+
+[case]
+name = "surface/check_errors"
+
+[family]
+executor = "surface-check-error"
+entry = "${case_name}.vuna"
+expected = "${case_name}.err"
+root = "../.."
+timeout = 30

@@ -1,0 +1,6 @@
+[executors]
+base-toml = "Tests.Executors.tomlUnit"
+
+[case]
+name = "base/toml"
+executor = "base-toml"

@@ -1,0 +1,500 @@
+import Base.Data.String
+import Base.Prim
+-- | TOML subset parser for vuna.toml / case.toml manifests.
+--
+-- Supported: tables [a] / [a.b], quoted table/key segments, bare keys,
+-- dotted keys, basic and literal strings with common escapes, integers,
+-- booleans, arrays (multi-line, trailing comma), inline tables, comments.
+-- Unsupported constructs fail with file:line:col diagnostics.
+
+import Base.Basic
+import Base.Class.Eq
+import Base.Class.Ord
+import Base.Class.Num
+import Base.Internal.Util
+
+export data TomlValue(..) where
+  TStr : String -> TomlValue
+  TInt : Int -> TomlValue
+  TBool : Bool -> TomlValue
+  TArr : Array TomlValue -> TomlValue
+  TTab : Array TomlPair -> TomlValue
+
+export record TomlEntry where
+  teSection : Array String
+  teKey : String
+  teValue : TomlValue
+  teLine : Int
+
+export data TomlPair(..) where
+  MkTomlPair : String -> TomlValue -> TomlPair
+
+-- Parser state:
+-- 0 src, 1 i, 2 n, 3 line, 4 col, 5 file, 6 entries, 7 section
+export makeTomlState () = do
+  let a = arrayNew ()
+  arrayPush a ""
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 1
+  arrayPush a 1
+  arrayPush a ""
+  arrayPush a (arrayNew ())
+  arrayPush a (arrayNew ())
+  a
+
+export gToml = makeTomlState ()
+
+export tget idx = arrayGet gToml idx
+export tset idx val = arraySet gToml idx val
+
+export tpeek () =
+  if tget 1 >= tget 2 then -1 else strAt (tget 0) (tget 1)
+
+export tpeekAt off =
+  let i = tget 1 + off in
+  if i >= tget 2 then -1 else strAt (tget 0) i
+
+export terr msg =
+  fail (tget 5 ++ ":" ++ strFromInt (tget 3) ++ ":" ++ strFromInt (tget 4) ++ ": TOML: " ++ msg)
+
+export tadvance () =
+  let i = tget 1 in
+  if i >= tget 2 then -1
+  else do
+    let ch = strAt (tget 0) i
+    tset 1 (i + 1)
+    if ch == 10 then do
+      tset 3 (tget 3 + 1)
+      tset 4 1
+    else tset 4 (tget 4 + 1)
+    ch
+
+export tskipSpaces () =
+  let ch = tpeek () in
+  if ch == 32 || ch == 9 then do
+    tadvance ()
+    tskipSpaces ()
+  else 0
+
+export tskipComment () =
+  let ch = tpeek () in
+  if ch == 35 then do
+    tskipCommentGo ()
+    0
+  else 0
+
+export tskipCommentGo () =
+  let ch = tpeek () in
+  if ch == -1 || ch == 10 then 0
+  else do
+    tadvance ()
+    tskipCommentGo ()
+
+export tskipWsAll () =
+  let ch = tpeek () in
+  if ch == 32 || ch == 9 || ch == 10 then do
+    tadvance ()
+    tskipWsAll ()
+  else if ch == 35 then do
+    tskipCommentGo ()
+    tskipWsAll ()
+  else 0
+
+export tstripCR text = do
+  let out = arrayNew ()
+  tstripCRGo text 0 (strLength text) out
+  cat out
+
+export tstripCRGo text i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt text i
+    if ch == 13 then 0 else arrayPush out (strFromCode ch)
+    tstripCRGo text (i + 1) n out
+
+export parseToml file text = do
+  let src = tstripCR text
+  tset 0 src
+  tset 1 0
+  tset 2 (strLength src)
+  tset 3 1
+  tset 4 1
+  tset 5 file
+  tset 6 (arrayNew ())
+  tset 7 (arrayNew ())
+  tparseDoc ()
+  tget 6
+
+export tparseDoc () = do
+  tskipWsAll ()
+  let ch = tpeek ()
+  if ch == -1 then 0
+  else if ch == 91 then do
+    tparseTableHeader ()
+    tparseDoc ()
+  else do
+    tparseKeyValueLine ()
+    tparseDoc ()
+
+export tparseTableHeader () = do
+  tadvance ()
+  tskipSpaces ()
+  let segs = tparseKeySegs 93
+  tskipSpaces ()
+  if tpeek () != 93 then terr "expected ']' after table header" else 0
+  tadvance ()
+  tset 7 segs
+  tskipLineEnd ()
+
+export tparseKeyValueLine () = do
+  let startLine = tget 3
+  let segs = tparseKeySegs 61
+  tskipSpaces ()
+  if tpeek () != 61 then terr "expected '=' after key" else 0
+  tadvance ()
+  tskipSpaces ()
+  let val = tparseValue ()
+  let sec = tmakeEntrySection segs
+  let key = arrayGet segs (arrayLength segs - 1)
+  let entry = { teSection = sec, teKey = key, teValue = val, teLine = startLine }
+  arrayPush (tget 6) entry
+  tskipLineEnd ()
+
+export tmakeEntrySection segs = do
+  let out = arrayNew ()
+  let cur = tget 7
+  tcopyStrings cur 0 (arrayLength cur) out
+  let limit = arrayLength segs - 1
+  tcopyStrings segs 0 limit out
+  out
+
+export tcopyStrings src i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet src i)
+    tcopyStrings src (i + 1) n out
+
+export tparseKeySegs stopCh = do
+  let out = arrayNew ()
+  tparseKeySegsGo stopCh out
+  if arrayLength out == 0 then terr "empty key" else out
+
+export tparseKeySegsGo stopCh out = do
+  tskipSpaces ()
+  let seg = tparseKeySegment stopCh
+  arrayPush out seg
+  tskipSpaces ()
+  if tpeek () == 46 then do
+    tadvance ()
+    tparseKeySegsGo stopCh out
+  else 0
+
+export tparseKeySegment stopCh =
+  let ch = tpeek () in
+  if ch == 34 then tparseBasicString ()
+  else if ch == 39 then tparseLiteralString ()
+  else do
+    let out = arrayNew ()
+    tparseBareKeyGo stopCh out
+    if arrayLength out == 0 then terr "expected key" else cat out
+
+export tparseBareKeyGo stopCh out =
+  let ch = tpeek () in
+  if tbareKeyChar ch then do
+    tadvance ()
+    arrayPush out (strFromCode ch)
+    tparseBareKeyGo stopCh out
+  else 0
+
+export tbareKeyChar ch =
+  (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95 || ch == 45
+
+export tskipLineEnd () = do
+  tskipSpaces ()
+  tskipComment ()
+  let ch = tpeek ()
+  if ch == -1 then 0
+  else if ch == 10 then do
+    tadvance ()
+    0
+  else terr "expected newline after value"
+
+export tparseValue () =
+  let ch = tpeek () in
+  if ch == 34 then
+    if tpeekAt 1 == 34 && tpeekAt 2 == 34 then terr "multiline strings are not supported"
+    else TStr (tparseBasicString ())
+  else if ch == 39 then
+    if tpeekAt 1 == 39 && tpeekAt 2 == 39 then terr "multiline strings are not supported"
+    else TStr (tparseLiteralString ())
+  else if ch == 91 then tparseArray ()
+  else if ch == 123 then tparseInlineTable ()
+  else if ch == 45 || ch == 43 || (ch >= 48 && ch <= 57) then tparseInteger ()
+  else if ch == 116 then
+    tparseWordBool "true" True
+  else if ch == 102 then
+    tparseWordBool "false" False
+  else terr "expected TOML value"
+
+export tparseWordBool word b = do
+  let n = strLength word
+  tconsumeExact word 0 n
+  let ch = tpeek ()
+  if ch == -1 || ch == 32 || ch == 9 || ch == 10 || ch == 35 || ch == 44 || ch == 93 || ch == 125 then
+    TBool b
+  else terr ("unexpected character after " ++ word)
+
+export tconsumeExact word i n =
+  if i >= n then 0
+  else if tpeek () == strAt word i then do
+    tadvance ()
+    tconsumeExact word (i + 1) n
+  else terr ("expected '" ++ word ++ "'")
+
+export tparseBasicString () = do
+  tadvance ()
+  let out = arrayNew ()
+  tparseBasicStringGo out
+  cat out
+
+export tparseBasicStringGo out =
+  let ch = tpeek () in
+  if ch == -1 || ch == 10 then terr "unterminated string"
+  else if ch == 34 then do
+    tadvance ()
+    0
+  else if ch == 92 then do
+    tadvance ()
+    let esc = tparseEscape ()
+    arrayPush out esc
+    tparseBasicStringGo out
+  else do
+    tadvance ()
+    arrayPush out (strFromCode ch)
+    tparseBasicStringGo out
+
+export tparseEscape () = do
+  let ch = tpeek ()
+  tadvance ()
+  if ch == 34 then "\""
+  else if ch == 92 then "\\"
+  else if ch == 110 then strFromCode 10
+  else if ch == 116 then strFromCode 9
+  else if ch == 114 then strFromCode 13
+  else if ch == 98 then strFromCode 8
+  else if ch == 102 then strFromCode 12
+  else if ch == 47 then "/"
+  else if ch == 117 || ch == 85 then terr "unicode escapes are not supported"
+  else terr "invalid string escape"
+
+export tparseLiteralString () = do
+  tadvance ()
+  let out = arrayNew ()
+  tparseLiteralStringGo out
+  cat out
+
+export tparseLiteralStringGo out =
+  let ch = tpeek () in
+  if ch == -1 || ch == 10 then terr "unterminated literal string"
+  else if ch == 39 then do
+    tadvance ()
+    0
+  else do
+    tadvance ()
+    arrayPush out (strFromCode ch)
+    tparseLiteralStringGo out
+
+export tparseInteger () = do
+  let out = arrayNew ()
+  let ch0 = tpeek ()
+  if ch0 == 43 || ch0 == 45 then do
+    tadvance ()
+    arrayPush out (strFromCode ch0)
+  else 0
+  let ch1 = tpeek ()
+  if ch1 >= 48 && ch1 <= 57 then 0 else terr "expected digits after sign"
+  tparseDigits out
+  let next = tpeek ()
+  if next == 46 || next == 101 || next == 69 then terr "float values are not supported" else 0
+  if next == 45 || next == 58 || next == 84 || next == 90 then terr "datetime values are not supported" else 0
+  let text = tstripUnderscores (cat out)
+  TInt (strToInt text)
+
+export tparseDigits out =
+  let ch = tpeek () in
+  if ch >= 48 && ch <= 57 then do
+    tadvance ()
+    arrayPush out (strFromCode ch)
+    tparseDigits out
+  else if ch == 95 then do
+    tadvance ()
+    tparseDigits out
+  else 0
+
+export tstripUnderscores text = do
+  let out = arrayNew ()
+  tstripUnderscoresGo text 0 (strLength text) out
+  cat out
+
+export tstripUnderscoresGo text i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt text i
+    if ch == 95 then 0 else arrayPush out (strFromCode ch)
+    tstripUnderscoresGo text (i + 1) n out
+
+export tparseArray () = do
+  tadvance ()
+  let arr = arrayNew ()
+  tskipWsAll ()
+  tparseArrayItems arr
+  TArr arr
+
+export tparseArrayItems arr = do
+  tskipWsAll ()
+  let ch = tpeek ()
+  if ch == -1 then terr "unterminated array"
+  else if ch == 93 then do
+    tadvance ()
+    0
+  else do
+    let v = tparseValue ()
+    arrayPush arr v
+    tskipWsAll ()
+    let ch2 = tpeek ()
+    if ch2 == 44 then do
+      tadvance ()
+      tparseArrayItems arr
+    else if ch2 == 93 then do
+      tadvance ()
+      0
+    else terr "expected ',' or ']' in array"
+
+export tparseInlineTable () = do
+  tadvance ()
+  let arr = arrayNew ()
+  tskipSpaces ()
+  tparseInlineItems arr
+  TTab arr
+
+export tparseInlineItems arr = do
+  tskipSpaces ()
+  let ch = tpeek ()
+  if ch == -1 then terr "unterminated inline table"
+  else if ch == 125 then do
+    tadvance ()
+    0
+  else do
+    let segs = tparseKeySegs 61
+    tskipSpaces ()
+    if tpeek () != 61 then terr "expected '=' in inline table" else 0
+    tadvance ()
+    tskipSpaces ()
+    let v = tparseValue ()
+    let key = tjoinKeySegs segs
+    let pair = MkTomlPair key v
+    arrayPush arr pair
+    tskipSpaces ()
+    let ch2 = tpeek ()
+    if ch2 == 44 then do
+      tadvance ()
+      tparseInlineItems arr
+    else if ch2 == 125 then do
+      tadvance ()
+      0
+    else terr "expected ',' or '}' in inline table"
+
+export tjoinKeySegs segs = do
+  let out = arrayNew ()
+  tjoinKeySegsGo segs 0 (arrayLength segs) out
+  cat out
+
+export tjoinKeySegsGo segs i n out =
+  if i >= n then 0
+  else do
+    if i > 0 then arrayPush out "." else 0
+    arrayPush out (arrayGet segs i)
+    tjoinKeySegsGo segs (i + 1) n out
+
+export tomlLookupEntry doc section key =
+  tfindEntry doc section key 0
+
+export tfindEntry doc section key i =
+  if i >= arrayLength doc then Nothing
+  else
+    let e = arrayGet doc i in
+    if tSectionEquals e.teSection section && e.teKey == key then Just e
+    else tfindEntry doc section key (i + 1)
+
+export tSectionEquals a b =
+  if arrayLength a != arrayLength b then False
+  else tSectionEqualsGo a b 0 (arrayLength a)
+
+export tSectionEqualsGo a b i n =
+  if i >= n then True
+  else if arrayGet a i == arrayGet b i then tSectionEqualsGo a b (i + 1) n
+  else False
+
+-- Single-level lookup helper: [section] key = value.
+export tomlLookup1 doc section key =
+  tfind1 doc section key 0
+
+export tfind1 doc section key i =
+  if i >= arrayLength doc then Nothing
+  else
+    let e = arrayGet doc i in
+    let sec = e.teSection in
+    if arrayLength sec == 1 && arrayGet sec 0 == section && e.teKey == key then Just e
+    else tfind1 doc section key (i + 1)
+
+export tomlSectionText e = do
+  let sec = e.teSection
+  let out = arrayNew ()
+  tjoinKeySegsGo sec 0 (arrayLength sec) out
+  cat out
+
+export tomlRenderValue v =
+  case v of
+    TStr s => "\"" ++ tomlEscape s ++ "\""
+    TInt n => strFromInt n
+    TBool b => if b then "true" else "false"
+    TArr arr => "[" ++ tomlRenderArray arr 0 (arrayLength arr) ++ "]"
+    TTab arr => "{" ++ tomlRenderTable arr 0 (arrayLength arr) ++ "}"
+
+export tomlRenderArray arr i n =
+  if i >= n then ""
+  else
+    let piece = tomlRenderValue (arrayGet arr i) in
+    if i + 1 >= n then piece
+    else piece ++ ", " ++ tomlRenderArray arr (i + 1) n
+
+export tomlRenderTable arr i n =
+  if i >= n then ""
+  else
+    let p = arrayGet arr i in
+    let piece =
+      case p of
+        MkTomlPair k v => k ++ " = " ++ tomlRenderValue v
+    in
+    if i + 1 >= n then piece
+    else piece ++ ", " ++ tomlRenderTable arr (i + 1) n
+
+export tomlEscape s = do
+  let out = arrayNew ()
+  tomlEscapeGo s 0 (strLength s) out
+  cat out
+
+export tomlEscapeGo s i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt s i
+    let piece =
+      if ch == 34 then "\\\""
+      else if ch == 92 then "\\\\"
+      else if ch == 10 then "\\n"
+      else if ch == 9 then "\\t"
+      else if ch == 13 then "\\r"
+      else strFromCode ch
+    arrayPush out piece
+    tomlEscapeGo s (i + 1) n out

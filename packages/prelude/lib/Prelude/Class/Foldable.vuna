@@ -1,3 +1,0 @@
--- | 公开路径：Foldable / foldMap。
-import Prelude.Internal.Foldable
-export module Prelude.Internal.Foldable

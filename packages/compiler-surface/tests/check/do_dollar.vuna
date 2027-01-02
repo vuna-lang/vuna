@@ -1,0 +1,33 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- do block desugaring (>>= / let) and low-precedence right-associative ($).
+
+bump : Int -> Int
+bump n = n * 2
+
+sub : Int -> Int -> Int
+sub a b = a - b
+
+maybeRun : Maybe Int
+maybeRun = do
+  x <- Just 3
+  let y = x + 1
+  pure (y * 2)
+
+listRun : List Int
+listRun = do
+  n <- [1, 2, 3]
+  pure (n * 10)
+
+main : () ->{io} ()
+main () =
+  let
+    a = bump $ 1 + 2 + 3
+    d = sub 20 $ sub 10 $ 1
+    mr = case maybeRun of
+      Just v => v
+      Nothing => 0
+    lr = foldl (\acc, x => acc + x) 0 listRun
+  in println (strFromInt (a + d + mr + lr))

@@ -1,0 +1,12 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+
+export infixr 5 <+>
+export infixl 5 <->
+
+export (<+>) : Int -> String -> String
+(<+>) a s = strFromInt a ++ s
+
+export (<->) : String -> Int -> String
+(<->) s a = s ++ strFromInt a

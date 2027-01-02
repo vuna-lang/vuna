@@ -1,0 +1,20 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+useIf : (1 x : Int) -> Bool -> Int
+useIf x c = if c then x else x
+
+useCase : (1 x : Int) -> Maybe Int -> Int
+useCase x m =
+  case m of
+    Nothing => x
+    Just y => x + y
+
+main : () ->{io} ()
+main () =
+  let
+    a = useIf 4 True
+    b = useCase 5 (Just 2)
+  in println (strFromInt (a + b))

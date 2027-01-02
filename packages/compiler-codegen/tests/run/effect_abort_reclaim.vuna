@@ -1,0 +1,45 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+effect halt
+  final ctl stop : Int -> Int
+
+effect ask
+  ctl ask : Int -> Int
+
+progHalt : Int ->{halt} Int
+progHalt n =
+  if n <= 0 then 0
+  else
+    let x = stop n
+    in x + 1
+
+progAsk : Int ->{ask} Int
+progAsk n =
+  let x = ask n
+  in x + 1
+
+runHalt : Int -> Int
+runHalt n =
+  handle (progHalt n)
+    return x -> x
+    final ctl stop v -> v * 3
+
+runAsk : Int -> Int
+runAsk n =
+  handle (progAsk n)
+    return x -> x
+    ctl ask v k -> v * 10
+
+runMany : Int -> Int -> Int
+runMany c n =
+  if c <= 0 then 0
+  else
+    let r = runHalt n + runAsk n
+    in r + runMany (c - 1) n
+
+main : () ->{io} ()
+main () =
+  println (strFromInt (runMany 5 5))

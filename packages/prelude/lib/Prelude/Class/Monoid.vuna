@@ -1,3 +1,0 @@
--- | 公开路径：Semigroup / Monoid。
-import Prelude.Internal.Monoid
-export module Prelude.Internal.Monoid

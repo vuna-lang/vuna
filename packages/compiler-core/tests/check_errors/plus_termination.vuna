@@ -1,0 +1,9 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+loop : Int -> Int
+loop n = loop (n + 1)
+
+main : () ->{io} ()
+main () = println (strFromInt (loop 0))

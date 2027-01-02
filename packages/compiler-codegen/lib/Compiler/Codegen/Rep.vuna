@@ -1,0 +1,294 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+-- ---------------------------------------------------------------
+-- Typed representation model for the LLVM backend.
+--
+-- Scalars:
+--   Int/Nat -> i64, Float -> double, Char -> i32, Bool -> i1, Unit -> i8
+-- Aggregates:
+--   closed tuples and records whose fields are scalar, boxed, or nested
+--   aggregates are lowered to LLVM first-class aggregate values.  Boxed
+--   fields inside an inline aggregate are owned by the aggregate value and
+--   retained/released recursively.
+-- Everything else stays on the boxed Val = i64 ABI.
+-- ---------------------------------------------------------------
+
+export data Rep(..) where
+  RepBoxed : Rep
+  RepI64 : Rep
+  RepF64 : Rep
+  RepChar : Rep
+  RepBool : Rep
+  RepUnit : Rep
+  RepAgg : Int -> Rep
+
+export record AggLayout where
+  alKey : String
+  alKind : Int
+  alFieldReps : Array Rep
+  alFieldIds : Array Int
+  alTy : String
+
+export gAggLayouts = arrayNew ()
+export gAggMapBox = arrayOf1 (mapNew ())
+export gAggTypeDefs = arrayNew ()
+export gRepTypeCacheBox = arrayOf1 (mapNew ())
+export gAggInProgressBox = arrayOf1 (mapNew ())
+export gRepTpdeModeBox = arrayOf1 0
+
+export setRepTpdeMode flag = arraySet gRepTpdeModeBox 0 flag
+export repTpdeMode () = arrayGet gRepTpdeModeBox 0
+
+export resetRepState () = do
+  arrayClear gAggLayouts
+  arrayClear gAggTypeDefs
+  arraySet gAggMapBox 0 (mapNew ())
+  arraySet gRepTypeCacheBox 0 (mapNew ())
+  arraySet gAggInProgressBox 0 (mapNew ())
+
+export repOfTypeId tyId =
+  if tyId < 0 then RepBoxed
+  else
+    let r = tyResolve tyId in
+    let key = strFromInt r in
+    let cache = arrayGet gRepTypeCacheBox 0 in
+    if mapHas cache key then
+      mapGet cache key RepBoxed
+    else do
+      let active = arrayGet gAggInProgressBox 0
+      if mapHas active key then
+        RepBoxed
+      else do
+        mapSet active key 1
+        let rep = computeRepOfResolved r
+        mapRemove active key
+        mapSet cache key rep
+        rep
+
+export computeRepOfResolved r =
+  let k = tyKind r in
+  if k == TyCon then
+    if tyIsPrimName "Int" r then RepI64
+    else if tyIsCoreType "core.nat" r then RepI64
+    else if tyIsPrimName "Float" r then RepF64
+    else if tyIsPrimName "Char" r then RepChar
+    else if tyIsCoreType "core.bool" r then RepBool
+    else if tyIsCoreType "core.unit" r then RepUnit
+    else RepBoxed
+  else if k == TyTuple then
+    let items = nodeTupleItems (tyNode r) in
+    if arrayLength items == 0 then RepBoxed
+    else registerTupleRep items
+  else if k == TyRecord then
+    let node = tyNode r in
+    let fields = nodeRecordFields node in
+    if tyRecordFieldCount fields == 0 then RepBoxed
+    else if nodeRecordOpen node == 1 then RepBoxed
+    else if nodeRecordTail node >= 0 then RepBoxed
+    else registerRecordRep fields
+  else RepBoxed
+
+export tyRecordFieldCount fields = arrayLength (mapKeys fields)
+
+export registerTupleRep items = do
+  let n = arrayLength items
+  let reps = arrayNew ()
+  let keyParts = arrayNew ()
+  collectTupleFieldReps items 0 n reps keyParts
+  let key = "T(" ++ cat (joinWith keyParts ",") ++ ")"
+  registerLayout key 1 reps (arrayNew ())
+
+export collectTupleFieldReps items i n reps keyParts =
+  if i >= n then 0
+  else do
+    let fr = repOfTypeId (arrayGet items i)
+    arrayPush reps fr
+    arrayPush keyParts (repKey fr)
+    collectTupleFieldReps items (i + 1) n reps keyParts
+
+export registerRecordRep fieldsMap = do
+  let keys = mapKeys fieldsMap
+  let n = arrayLength keys
+  let srcIds = arrayNew ()
+  let srcReps = arrayNew ()
+  collectRecordFieldReps keys fieldsMap 0 n srcIds srcReps
+  let ids = arrayNew ()
+  let reps = arrayNew ()
+  sortRecordFieldReps srcIds srcReps 0 n ids reps
+  let keyParts = arrayNew ()
+  buildRecordKeyParts ids reps 0 n keyParts
+  let key = "R(" ++ cat (joinWith keyParts ",") ++ ")"
+  registerLayout key 2 reps ids
+
+export collectRecordFieldReps keys fieldsMap i n srcIds srcReps =
+  if i >= n then 0
+  else do
+    let label = arrayGet keys i
+    let fid = fieldId label
+    let ty = mapGet fieldsMap label 0
+    let fr = repOfTypeId ty
+    arrayPush srcIds fid
+    arrayPush srcReps fr
+    collectRecordFieldReps keys fieldsMap (i + 1) n srcIds srcReps
+
+export sortRecordFieldReps srcIds srcReps i n outIds outReps =
+  if i >= n then 0
+  else do
+    insertRecordFieldRep (arrayGet srcIds i) (arrayGet srcReps i) outIds outReps
+    sortRecordFieldReps srcIds srcReps (i + 1) n outIds outReps
+
+export insertRecordFieldRep fid rep outIds outReps = do
+  let m = arrayLength outIds
+  let pos = findRecordInsertPos outIds fid 0 m
+  arrayPush outIds 0
+  arrayPush outReps RepBoxed
+  shiftRecordFieldReps outIds outReps m pos
+  arraySet outIds pos fid
+  arraySet outReps pos rep
+  0
+
+export findRecordInsertPos ids fid i n =
+  if i >= n then i
+  else if fid < arrayGet ids i then i
+  else findRecordInsertPos ids fid (i + 1) n
+
+export shiftRecordFieldReps outIds outReps k pos =
+  if k <= pos then 0
+  else do
+    arraySet outIds k (arrayGet outIds (k - 1))
+    arraySet outReps k (arrayGet outReps (k - 1))
+    shiftRecordFieldReps outIds outReps (k - 1) pos
+
+export buildRecordKeyParts ids reps i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (strFromInt (arrayGet ids i) ++ ":" ++ repKey (arrayGet reps i))
+    buildRecordKeyParts ids reps (i + 1) n out
+
+export registerLayout key kind reps ids = do
+  let map = arrayGet gAggMapBox 0
+  if mapHas map key then
+    RepAgg (mapGet map key 0)
+  else do
+    let id = arrayLength gAggLayouts
+    let ty = "%vn_agg_" ++ strFromInt id
+    let tyParts = arrayNew ()
+    appendFieldLlmvTys reps 0 (arrayLength reps) tyParts
+    let def = ty ++ " = type { " ++ cat (joinWith tyParts ", ") ++ " }\n"
+    arrayPush gAggTypeDefs def
+    arrayPush gAggLayouts (AggLayout key kind reps ids ty)
+    mapSet map key id
+    RepAgg id
+
+export appendFieldLlmvTys reps i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (repLlvmTy (arrayGet reps i))
+    appendFieldLlmvTys reps (i + 1) n out
+
+export aggTypeDefsText () = cat gAggTypeDefs
+
+export repKey rep =
+  if rep == RepBoxed then "b"
+  else if rep == RepI64 then "i64"
+  else if rep == RepF64 then "f64"
+  else if rep == RepChar then "i32"
+  else if rep == RepBool then "i1"
+  else if rep == RepUnit then "i8"
+  else if repIsAgg rep == 1 then "a" ++ strFromInt (repAggId rep)
+  else "b"
+
+export repOfExpr e = repOfTypeId (rxTypedTy e)
+
+export repIsScalar rep =
+  if rep == RepI64 || rep == RepF64 || rep == RepChar || rep == RepBool || rep == RepUnit then 1 else 0
+
+export repIsAgg rep =
+  case rep of
+    RepAgg _ => 1
+    _ => 0
+
+export repAggId rep =
+  case rep of
+    RepAgg id => id
+    _ => 0
+
+export repIsTrivial rep =
+  if repIsScalar rep == 1 then 1
+  else if repIsAgg rep == 1 then 1
+  else 0
+
+export repLlvmTy rep =
+  if rep == RepI64 then "i64"
+  else if rep == RepF64 then "double"
+  else if rep == RepChar then "i32"
+  else if rep == RepBool then "i1"
+  else if rep == RepUnit then "i8"
+  else if repIsAgg rep == 1 then (aggLayout rep).alTy
+  else "i64"
+
+export repZero rep =
+  if rep == RepF64 then "0.0"
+  else if repIsAgg rep == 1 then "zeroinitializer"
+  else "0"
+
+export aggLayout rep = arrayGet gAggLayouts (repAggId rep)
+
+export aggFieldIndex rep fid =
+  let layout = aggLayout rep in
+  aggFieldIndexGo layout.alFieldIds fid 0 (arrayLength layout.alFieldIds)
+
+export aggFieldIndexGo ids fid i n =
+  if i >= n then 0 - 1
+  else if arrayGet ids i == fid then i
+  else aggFieldIndexGo ids fid (i + 1) n
+
+-- ABI helpers for TPDe: TPDe-LLVM currently handles aggregate function
+-- parameters/returns that fit in SysV/AAPCS register pairs (<=16 bytes).
+-- Larger aggregates stay inline inside functions but cross function
+-- boundaries as boxed values in TPDe mode.
+export alignUpBytes x a = ((x + a - 1) / a) * a
+
+export repAlignBytes rep =
+  if rep == RepI64 || rep == RepF64 || rep == RepBoxed then 8
+  else if rep == RepChar then 4
+  else if rep == RepBool || rep == RepUnit then 1
+  else if repIsAgg rep == 1 then
+    let layout = aggLayout rep in
+    maxAlignBytes layout.alFieldReps 0 (arrayLength layout.alFieldReps)
+  else 1
+
+export maxAlignBytes reps i n =
+  if i >= n then 1
+  else
+    let a = repAlignBytes (arrayGet reps i) in
+    let b = maxAlignBytes reps (i + 1) n in
+    if a > b then a else b
+
+export repSizeBytes rep =
+  if rep == RepI64 || rep == RepF64 || rep == RepBoxed then 8
+  else if rep == RepChar then 4
+  else if rep == RepBool || rep == RepUnit then 1
+  else if repIsAgg rep == 1 then
+    let layout = aggLayout rep in
+    let reps = layout.alFieldReps in
+    aggSizeGo rep reps 0 (arrayLength reps) 0 (repAlignBytes rep)
+  else 1
+
+export aggSizeGo rep reps i n offset align =
+  if i >= n then alignUpBytes offset align
+  else
+    let fr = arrayGet reps i in
+    let fa = repAlignBytes fr in
+    let fs = repSizeBytes fr in
+    aggSizeGo rep reps (i + 1) n (alignUpBytes offset fa + fs) align
+
+export abiRepOfTypeId tyId =
+  let r = repOfTypeId tyId in
+  if repTpdeMode () == 1 && repIsAgg r == 1 && repSizeBytes r > 16 then RepBoxed
+  else r

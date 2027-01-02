@@ -1,6 +1,0 @@
-import Base
-import Compiler.Target.Native.Model
-import Compiler.Target.Native.Symbol as Symbol
-
-bad : Op
-bad = IJcc "jzz" (Symbol.runtimeTemplateLabel ".Lx")

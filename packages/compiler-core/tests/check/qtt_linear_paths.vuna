@@ -1,0 +1,25 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+useIf : (1 x : Int) -> Bool -> Int
+useIf x c = if c then x else x
+
+useCase : (1 x : Int) -> Maybe Int -> Int
+useCase x m =
+  case m of
+    Nothing => x
+    Just y => x + y
+
+useNested : (1 x : Int) -> Bool -> Bool -> Int
+useNested x a b =
+  if a then
+    if b then x else x + 1
+  else
+    case b of
+      True => x + 2
+      False => x + 3
+
+main : () ->{io} ()
+main () = println (strFromInt (useIf 1 True + useCase 2 Nothing + useNested 3 True False))

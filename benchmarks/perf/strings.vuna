@@ -1,0 +1,21 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+repeatConcat : Int -> String -> String
+repeatConcat n acc =
+  if n <= 0 then acc
+  else repeatConcat (n - 1) (acc ++ "abc")
+
+repeatInterp : Int -> String
+repeatInterp n =
+  if n <= 0 then ""
+  else strFromInt n ++ "," ++ repeatInterp (n - 1)
+
+main : () ->{io} ()
+main () =
+  let
+    s = repeatConcat 2000 ""
+    t = repeatInterp 300
+  in println (strFromInt (strLength s) ++ "," ++ strFromInt (strLength t))

@@ -1,24 +1,12 @@
-# vuna 仓库自身是 workspace 根：只有 [workspace] 与工具配置，没有 [package]。
-# 成员固定为六个包：五个库与一个统一入口应用。
 [workspace]
-version = "0.1.1-alpha.19"
+version = "0.2.0-alpha.0"
 members = [
-  "packages/prelude",
   "packages/base",
-  "packages/compiler",
-  "packages/fmt",
   "packages/test",
+  "packages/compiler-common",
+  "packages/compiler-surface",
+  "packages/compiler-core",
+  "packages/compiler-codegen",
+  "packages/compiler",
   "packages/vuna",
 ]
-
-# 仓库自身用源码包覆盖三个默认包角色；对整棵依赖闭包生效。
-[override.dependencies]
-prelude = { path = "packages/prelude" }
-base = { path = "packages/base" }
-test = { path = "packages/test" }
-
-
-# 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
-[test]
-jobs = 0
-timeout = 300

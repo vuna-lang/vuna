@@ -1,0 +1,96 @@
+-- | Compiler intrinsic contract: opaque primitive types and builtin declarations.
+
+import Base.Basic
+
+@opaque("array")
+export type Array a
+
+@opaque("map")
+export type Map k v
+
+@builtin("panic")
+export axiom __vn_panic : String -> a
+
+@builtin("char.toInt")
+export axiom charToInt : Char -> Int
+
+@builtin("char.fromInt")
+export axiom intToChar : Int -> Char
+
+@builtin("char.toString")
+export axiom charToString : Char -> String
+
+@builtin("int.toFloat")
+export axiom intToFloat : Int -> Float
+
+@builtin("float.toInt")
+export axiom floatToInt : Float -> Int
+
+@builtin("float.fromString")
+export axiom strFromFloat : Float -> String
+
+@builtin("float.parse")
+export axiom strToFloat : String -> Float
+
+@builtin("float.toIntTrunc")
+export axiom floatToIntTrunc : Float -> Int
+
+@builtin("math.sqrt")
+export axiom sqrt : Float -> Float
+
+@builtin("math.abs")
+export axiom abs : Float -> Float
+
+@builtin("logic.refl")
+export axiom refl : Unit -> Unit
+
+@builtin("logic.transport")
+export axiom transport : {a : Type} -> {b : Type} -> (a = b) -> a -> b
+
+@builtin("logic.eqSym")
+export axiom eqSym : {a : Type} -> {b : Type} -> (a = b) -> (b = a)
+
+@builtin("logic.eqTrans")
+export axiom eqTrans : {a : Type} -> {b : Type} -> {c : Type} -> (a = b) -> (b = c) -> (a = c)
+
+@builtin("array.new")
+export axiom arrayNew : Unit -> Array a
+
+@builtin("array.push")
+export axiom arrayPush : Array a -> a -> Unit
+
+@builtin("array.get")
+export axiom arrayGet : Array a -> Int -> a
+
+@builtin("array.set")
+export axiom arraySet : Array a -> Int -> a -> Unit
+
+@builtin("array.setRaw")
+export axiom arraySetRaw : Array a -> Int -> a -> Unit
+
+@builtin("array.clear")
+export axiom arrayClear : Array a -> Unit
+
+@builtin("array.length")
+export axiom arrayLength : Array a -> Int
+
+@builtin("map.new")
+export axiom mapNew : Unit -> Map String v
+
+@builtin("map.set")
+export axiom mapSet : Map String v -> String -> v -> Unit
+
+@builtin("map.get")
+export axiom mapGet : Map String v -> String -> v -> v
+
+@builtin("map.has")
+export axiom mapHas : Map String v -> String -> Bool
+
+@builtin("map.remove")
+export axiom mapRemove : Map String v -> String -> Unit
+
+@builtin("map.keys")
+export axiom mapKeys : Map String v -> Array String
+
+@builtin("record.replace")
+export axiom recReplaceValue : Any -> Any -> Any -> Any

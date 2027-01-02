@@ -1,0 +1,30 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Data.Vec
+import Base.Prelude
+vheadI : {n : Nat} -> {a : Type} -> Vec (Succ n) a -> a
+vheadI VNil = impossible
+vheadI (VCons x xs) = x
+
+classify : Int -> String
+classify n
+  | n < 0 = "neg"
+  | n == 0 = "zero"
+  | otherwise = "pos"
+
+absolute : Int -> Int
+absolute n | n >= 0 = n | otherwise = 0 - n
+
+annot : Int -> Int
+annot x = (x + 1 : Int)
+
+main : () ->{io} ()
+main () =
+  let
+    v = replicate (Succ (Succ Zero)) 9
+    a = vheadI v
+    b = annot (case v of
+                 VNil => impossible
+                 VCons x xs => x)
+  in println (strFromInt (a + b) ++ "|" ++ classify (0 - 2) ++ "," ++ classify 0 ++ "," ++ classify 5 ++ "|" ++ strFromInt (absolute (0 - 7)))

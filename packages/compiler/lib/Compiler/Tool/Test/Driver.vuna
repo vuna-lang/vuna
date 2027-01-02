@@ -1,0 +1,134 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- | Bootstrap generated package test drivers from case.toml executor mappings.
+
+import Compiler.Common.Util
+import Compiler.Surface.Manifest
+import Test.Manifest
+import Test.Process
+
+export packageRootFor target =
+  let absTarget = pathAbsNorm target in
+  if fileExists (absTarget ++ "/vuna.toml") then absTarget
+  else
+    let dir = if fileExists absTarget then pathDirName absTarget else absTarget in
+    let found = findPackageRoot dir in
+    if found == "" then fail ("test: cannot find package root for " ++ target) else found
+
+export lastDotIndex s i n last =
+  if i >= n then last
+  else if strAt s i == 46 then lastDotIndex s (i + 1) n i
+  else lastDotIndex s (i + 1) n last
+
+export funcModule ref =
+  let idx = lastDotIndex ref 0 (strLength ref) (-1) in
+  if idx <= 0 || idx + 1 >= strLength ref then
+    fail ("test: executor function must be module-qualified: " ++ ref)
+  else strSubstring 0 idx ref
+
+export funcName ref =
+  let idx = lastDotIndex ref 0 (strLength ref) (-1) in
+  strSubstring (idx + 1) (strLength ref - idx - 1) ref
+
+export discoverManifestFiles target =
+  let absTarget = pathAbsNorm target in
+  if pathIsDir absTarget then findCaseManifests absTarget
+  else if fileExists absTarget then
+    if basenameOf absTarget == "case.toml" then arrayOf1 absTarget
+    else fail ("test target must be a directory or case.toml: " ++ target)
+  else fail ("test: no such file or directory: " ++ target)
+
+export collectExecutorMap target = do
+  let files = discoverManifestFiles target
+  let execMap = mapNew ()
+  collectRefs files 0 (arrayLength files) execMap
+  execMap
+
+export collectRefs files i n execMap =
+  if i >= n then 0
+  else do
+    let path = arrayGet files i
+    let refs = parseExecutorRefs path
+    collectRefsIn refs path 0 (arrayLength refs) execMap
+    collectRefs files (i + 1) n execMap
+
+export collectRefsIn refs path i n execMap =
+  if i >= n then 0
+  else do
+    let ref = arrayGet refs i
+    if mapHas execMap ref.xrName then
+      let prev = mapGet execMap ref.xrName "" in
+      if prev != ref.xrFunc then
+        fail ("test: executor `" ++ ref.xrName ++ "` in " ++ path ++ " maps to both " ++ prev ++ " and " ++ ref.xrFunc)
+      else 0
+    else mapSet execMap ref.xrName ref.xrFunc
+    collectRefsIn refs path (i + 1) n execMap
+
+export collectModules execMap keys i n modules =
+  if i >= n then 0
+  else do
+    let ref = mapGet execMap (arrayGet keys i) ""
+    let mod = funcModule ref
+    if arrayHasStr modules mod == 0 then arrayPush modules mod else 0
+    collectModules execMap keys (i + 1) n modules
+
+export aliasFor modules mod =
+  let idx = arrayIndexStr modules mod 0 (arrayLength modules) in
+  "VnExec" ++ strFromInt idx
+
+export arrayIndexStr arr s i n =
+  if i >= n then 0
+  else if arrayGet arr i == s then i
+  else arrayIndexStr arr s (i + 1) n
+
+export generateDriverSource target = do
+  let execMap = collectExecutorMap target
+  let keys = mapKeys execMap
+  if arrayLength keys == 0 then fail ("test: no [executors] mappings found under " ++ target) else 0
+  let modules = arrayNew ()
+  collectModules execMap keys 0 (arrayLength keys) modules
+  let parts = arrayNew ()
+  arrayPush parts "import Base.Prelude\n"
+  arrayPush parts "import Base.Prim\n"
+  arrayPush parts "import Base.Internal.Util\n"
+  arrayPush parts "import Test.Runner\n"
+  emitModuleImports parts modules 0 (arrayLength modules)
+  arrayPush parts "main : () ->{io} ()\n"
+  arrayPush parts "main () =\n"
+  arrayPush parts "  let\n"
+  arrayPush parts "    execs = mapNew ()\n"
+  emitExecutorSets parts execMap keys modules 0 (arrayLength keys)
+  arrayPush parts "  in Test.Runner.runCli execs\n"
+  cat parts
+
+export emitModuleImports parts modules i n =
+  if i >= n then 0
+  else do
+    let m = arrayGet modules i
+    let alias = aliasFor modules m
+    arrayPush parts ("import qualified " ++ m ++ " as " ++ alias ++ "\n")
+    emitModuleImports parts modules (i + 1) n
+
+export emitExecutorSets parts execMap keys modules i n =
+  if i >= n then 0
+  else do
+    let name = arrayGet keys i
+    let ref = mapGet execMap name ""
+    let mod = funcModule ref
+    let fn = funcName ref
+    let alias = aliasFor modules mod
+    arrayPush parts ("    _ = mapSet execs \"" ++ name ++ "\" " ++ alias ++ "." ++ fn ++ "\n")
+    emitExecutorSets parts execMap keys modules (i + 1) n
+
+export writeDriverSource pkgRoot target = do
+  let testsDir = pkgRoot ++ "/tests"
+  system ("mkdir -p " ++ shellQuote testsDir)
+  let srcPath = testsDir ++ "/__vn_test_driver.vuna"
+  writeFile srcPath (generateDriverSource target)
+  srcPath
+
+export removeFileIfExists path = do
+  if fileExists path then removeFile path else 0
+  0

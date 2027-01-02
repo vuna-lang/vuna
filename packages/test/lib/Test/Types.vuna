@@ -1,0 +1,31 @@
+import Base.Prim
+import Base.Prelude
+-- | Shared types for declarative tests and executors.
+
+export record TestSpec where
+  tsName : String
+  tsExecutor : String
+  tsEntry : String
+  tsExpected : String
+  tsArgs : Array String
+  tsArgsFile : String
+  tsTimeout : Int
+  tsRoot : String
+
+export record ExecContext where
+  ecOpts : Any
+  ecWorkDir : String
+
+export record ExecOutcome where
+  eoOk : Bool
+  eoDetail : String
+
+export record TestResult where
+  trName : String
+  trOk : Bool
+  trMs : Int
+  trDetail : String
+
+export okOutcome () = ExecOutcome True ""
+
+export failOutcome detail = ExecOutcome False detail

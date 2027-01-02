@@ -1,3 +1,0 @@
--- | 公开路径：Convert / ConvertMaybe。
-import Prelude.Internal.Convert
-export module Prelude.Internal.Convert

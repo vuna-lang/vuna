@@ -1,0 +1,6 @@
+import Base.IO
+import Base.Prelude
+
+@mystery("x")
+main : () ->{io} ()
+main () = println "x"

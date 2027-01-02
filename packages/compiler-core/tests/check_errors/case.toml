@@ -1,0 +1,12 @@
+[executors]
+core-check-error = "Tests.Executors.checkError"
+
+[case]
+name = "core/check_errors"
+
+[family]
+executor = "core-check-error"
+entry = "${case_name}.vuna"
+expected = "${case_name}.err"
+root = "../.."
+timeout = 30

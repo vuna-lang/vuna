@@ -1,0 +1,18 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+main : () ->{io} ()
+main () = do
+  let a0 = argAt 0
+  println a0
+  let path = "tmp_test_file.txt"
+  writeFile path ("hello " ++ a0 ++ "\nsecond")
+  let content = readFile path
+  let exists = fileExists path
+  let missing = fileExists "no_such_file_xyz"
+  let st1 = system "exit 0"
+  let st2 = system "exit 3"
+  println content
+  println (if exists && not missing && st1 == 0 then "fsok" else "fsbad")
+  println (strFromInt st2)

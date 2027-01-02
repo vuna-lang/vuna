@@ -1,0 +1,52 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+fromLet : Nat2 -> Int
+fromLet n =
+  let
+    go Z2 = 0
+    go (S2 m) = 1
+  in go n
+
+fromMaybe : Maybe Int -> Int
+fromMaybe m =
+  let
+    pick Nothing = 0
+    pick (Just x) = x + 1
+  in pick m
+
+twoArgs : Nat2 -> Nat2 -> Int
+twoArgs a b =
+  let
+    addp Z2 Z2 = 0
+    addp (S2 x) y = 1
+    addp Z2 (S2 y) = 2
+  in addp a b
+
+fromWhere : Nat2 -> Int
+fromWhere n = go n
+  where
+    go Z2 = 0
+    go (S2 m) = 1
+
+fromDo : Nat2 -> () -> Int
+fromDo n () = do
+  let go Z2 = 0
+  let go (S2 m) = 1
+  go n
+
+main : () ->{io} ()
+main () =
+  let
+    a = fromLet (S2 Z2)
+    b = fromMaybe (Just 4)
+    c = twoArgs (S2 Z2) (S2 Z2) + twoArgs Z2 (S2 Z2)
+    d = fromWhere (S2 Z2)
+    e = fromDo Z2 ()
+  in println (strFromInt (a + b + c + d + e))

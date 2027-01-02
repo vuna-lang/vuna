@@ -1,0 +1,34 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Generic builtin containers: Array a and Map String v track element/value types.
+
+makeInts : () -> Array Int
+makeInts () = do
+  let a = arrayNew ()
+  arrayPush a 1
+  arrayPush a 2
+  arraySet a 0 10
+  a
+
+firstInt : Array Int -> Int
+firstInt a = arrayGet a 0
+
+makeTable : () -> Map String Int
+makeTable () = do
+  let m = mapNew ()
+  mapSet m "a" 1
+  mapSet m "b" 2
+  m
+
+lookupTable : Map String Int -> String -> Int -> Int
+lookupTable m k d = mapGet m k d
+
+main : () ->{io} ()
+main () =
+  let
+    xs = makeInts ()
+    t = makeTable ()
+    ks = mapKeys t
+  in println (strFromInt (firstInt xs) ++ "," ++ strFromInt (lookupTable t "b" 0) ++ "," ++ strFromInt (arrayLength ks))

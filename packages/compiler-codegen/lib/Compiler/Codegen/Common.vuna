@@ -1,0 +1,44 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Program
+import Compiler.Core.Syntax
+-- ---------------------------------------------------------------
+-- Codegen
+-- ---------------------------------------------------------------
+
+export record LambdaJob where
+  ljLid : Int
+  ljParams : Array Int
+  ljBody : RExpr
+  ljFree : Array Int
+  ljCName : String
+  ljTy : Int
+
+-- Codegen state (typed record instead of magic-indexed array).
+export record CgState where
+  csTmp : Int
+  csJobs : Array LambdaJob
+
+export makeCg () = CgState 0 (arrayNew ())
+export gCg = arrayOf1 (makeCg ())
+export cgTmp () = (arrayGet gCg 0).csTmp
+export cgSetTmp v =
+  let r = arrayGet gCg 0 in
+  arraySet gCg 0 { r | csTmp = v }
+export cgJobs () = (arrayGet gCg 0).csJobs
+
+export freshTmp () = do
+  let old = cgTmp ()
+  let next = old + 1
+  cgSetTmp next
+  "vn_t" ++ strFromInt next
+
+export metaMainKind () = vrKind ((arrayGet gProgMeta 0).pmMain)
+export metaMainEntity () = (arrayGet gProgMeta 0).pmMain
+export metaTrueId () = (arrayGet gProgMeta 0).pmTrueId
+export metaFalseId () = (arrayGet gProgMeta 0).pmFalseId
+export metaUnitId () = (arrayGet gProgMeta 0).pmUnitId
+export metaPrintMain () = (arrayGet gProgMeta 0).pmPrintMain
+export metaMainValueIsFn () = (arrayGet gProgMeta 0).pmMainValueIsFn

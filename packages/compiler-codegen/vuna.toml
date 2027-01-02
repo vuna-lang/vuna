@@ -1,0 +1,10 @@
+[package]
+name = "compiler-codegen"
+
+[dependencies]
+base = { path = "../base" }
+compiler-common = { path = "../compiler-common" }
+compiler-core = { path = "../compiler-core" }
+
+[test-dependencies]
+test = { path = "../test" }

@@ -1,0 +1,47 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Core.Syntax
+-- | Pattern-bound identifier collection shared by checking and codegen.
+
+export markIds ids m val = do
+  markIdsGo ids m val 0 (arrayLength ids)
+  0
+
+export markIdsGo ids m val i n =
+  if i >= n then 0
+  else do
+    let k = strFromInt (arrayGet ids i)
+    if val == 0 then mapRemove m k else mapSet m k 1
+    markIdsGo ids m val (i + 1) n
+
+export patBoundIds pat = do
+  let out = arrayNew ()
+  patBoundIdsGo pat out
+  out
+
+export patBoundIdsGo pat out =
+  case pat of
+    RPVar pid _ => arrayPush out pid
+    RPAs pid _ inner => do
+      if pid >= 0 then arrayPush out pid else 0
+      patBoundIdsGo inner out
+    RPCon _ _ args => patBoundIdsList args out 0 (arrayLength args)
+    RPTuple items => patBoundIdsList items out 0 (arrayLength items)
+    RPRecord fields _ => patBoundIdsRecord fields out 0 (arrayLength fields)
+    _ => 0
+
+export patBoundIdsList pats out i n =
+  if i >= n then 0
+  else do
+    patBoundIdsGo (arrayGet pats i) out
+    patBoundIdsList pats out (i + 1) n
+
+export patBoundIdsRecord fields out i n =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField _ _ fp => do
+        patBoundIdsGo fp out
+        patBoundIdsRecord fields out (i + 1) n
+

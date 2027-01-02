@@ -1,0 +1,11 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Foo(..) : Type where
+  Foo : Foo
+
+bad : Foo -> Foo
+bad x = x + 1
+
+main : () ->{io} ()
+main () = println "x"

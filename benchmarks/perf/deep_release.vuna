@@ -1,0 +1,25 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+build : Int -> List Int -> List Int
+build n acc =
+  if n <= 0 then acc
+  else build (n - 1) (Cons n acc)
+
+lenAcc : Int -> List Int -> Int
+lenAcc acc xs =
+  case xs of
+    Nil => acc
+    Cons _ rest => lenAcc (acc + 1) rest
+
+dropBuilt : Int -> Int
+dropBuilt n =
+  let xs = build n Nil
+  in lenAcc 0 xs
+
+main : () ->{io} ()
+main () =
+  let r = dropBuilt 300000
+  in println (strFromInt r)

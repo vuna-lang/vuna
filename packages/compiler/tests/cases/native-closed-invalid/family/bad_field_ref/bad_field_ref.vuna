@@ -1,5 +1,0 @@
-import Base
-import Compiler.Target.Native.Model
-
-bad : MemRef
-bad = PtrRef PRax 0

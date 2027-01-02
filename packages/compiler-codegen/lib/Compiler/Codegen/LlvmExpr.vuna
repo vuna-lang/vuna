@@ -1,0 +1,2439 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Codegen.Common
+import Compiler.Codegen.LlvmEmit
+import Compiler.Codegen.Rep
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Schemes
+import Compiler.Core.SurfaceTypes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+-- ---------------------------------------------------------------
+-- LLVM IR backend: expressions, patterns, ownership and calls.
+-- ---------------------------------------------------------------
+
+export record LlvmArgs where
+  laArr : String
+  laVals : Array String
+  laCount : Int
+
+export retainVal v = llCallI64 "rt_retain" ("i64 " ++ v)
+
+export releaseVal v = llCallVoid "rt_release" ("i64 " ++ v)
+
+export loadCtor id = do
+  let t = freshSsa ()
+  llInstr (t ++ " = load i64, ptr @g_ctor_" ++ strFromInt id)
+  t
+
+export emitBoolFromI32 condVal = do
+  let t = loadCtor (metaTrueId ())
+  let f = loadCtor (metaFalseId ())
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp ne i32 " ++ condVal ++ ", 0")
+  let s = freshSsa ()
+  llInstr (s ++ " = select i1 " ++ c ++ ", i64 " ++ t ++ ", i64 " ++ f)
+  retainVal s
+
+export emitUnitResult () = do
+  let u = loadCtor (metaUnitId ())
+  retainVal u
+
+export emitBoolRetained b = do
+  let v = if b == 1 then loadCtor (metaTrueId ()) else loadCtor (metaFalseId ())
+  retainVal v
+
+export valsArgList vals = do
+  let out = arrayNew ()
+  valsArgListGo vals 0 (arrayLength vals) out
+  cat (joinWith out ", ")
+
+export valsArgListGo vals i n out =
+  if i >= n then 0
+  else do
+    arrayPush out ("i64 " ++ arrayGet vals i)
+    valsArgListGo vals (i + 1) n out
+
+export releaseValList vals = do
+  releaseValListGo vals 0 (arrayLength vals)
+  0
+
+export releaseValListGo vals i n =
+  if i >= n then 0
+  else do
+    releaseVal (arrayGet vals i)
+    releaseValListGo vals (i + 1) n
+
+export buildArgsArray exprs = do
+  let n = arrayLength exprs
+  let vals = arrayNew ()
+  if n == 0 then
+    LlvmArgs "null" vals 0
+  else do
+    let arr = allocArrayI64 n
+    buildArgsArrayGo exprs 0 n arr vals
+    LlvmArgs arr vals n
+
+export buildArgsArrayGo exprs i n arr vals =
+  if i >= n then 0
+  else do
+    let v = emitValueBoxed (arrayGet exprs i)
+    arrayPush vals v
+    storeArrayI64 arr n i v
+    buildArgsArrayGo exprs (i + 1) n arr vals
+
+export evalArgsValues exprs = do
+  let vals = arrayNew ()
+  evalArgsValuesGo exprs 0 (arrayLength exprs) vals
+  vals
+
+export evalArgsValuesGo exprs i n vals =
+  if i >= n then 0
+  else do
+    arrayPush vals (emitValueBoxed (arrayGet exprs i))
+    evalArgsValuesGo exprs (i + 1) n vals
+
+export argsArrOperand a = if a.laCount == 0 then "ptr null" else "ptr " ++ a.laArr
+
+export emitBuiltinCall info args = do
+  if info.biName == "nat.fromInt" then do
+    let a = buildArgsArray args
+    let arg0 = if arrayLength a.laVals > 0 then arrayGet a.laVals 0 else "0"
+    let zi = roleCtorId "core.nat.zero"
+    let si = roleCtorId "core.nat.succ"
+    let call = llCallI64 "rt_nat_from_int" ("i64 " ++ arg0 ++ ", i32 " ++ strFromInt zi ++ ", i32 " ++ strFromInt si)
+    releaseValList a.laVals
+    call
+  else if info.biResult == RbUnit then do
+    let a = buildArgsArray args
+    llCallVoid info.biCfunc (valsArgList a.laVals)
+    releaseValList a.laVals
+    emitUnitResult ()
+  else if info.biResult == RbBool then do
+    let a = buildArgsArray args
+    let call = llCallI32 info.biCfunc (valsArgList a.laVals)
+    let res = emitBoolFromI32 call
+    releaseValList a.laVals
+    res
+  else do
+    let a = buildArgsArray args
+    let call = llCallI64 info.biCfunc (valsArgList a.laVals)
+    releaseValList a.laVals
+    call
+
+export emitCallTopFn fi args = do
+  let a = buildArgsArray args
+  let fnPtr = "ptr @" ++ fi.fiCName
+  let call = llCallI64 "rt_call_top" (fnPtr ++ ", i32 " ++ strFromInt a.laCount ++ ", " ++ argsArrOperand a)
+  releaseValList a.laVals
+  call
+
+export emitCallCtor ci args = do
+  let natZero = roleCtorId "core.nat.zero"
+  let natSucc = roleCtorId "core.nat.succ"
+  if ci.ciId == natZero then
+    llCallI64 "rt_int" "i64 0"
+  else if ci.ciId == natSucc then do
+    let a = buildArgsArray args
+    let arg0 = if arrayLength a.laVals > 0 then arrayGet a.laVals 0 else "0"
+    let iv = llCallI64 "rt_as_int" ("i64 " ++ arg0)
+    let t = freshSsa ()
+    llInstr (t ++ " = add i64 " ++ iv ++ ", 1")
+    let r = llCallI64 "rt_int" ("i64 " ++ t)
+    releaseValList a.laVals
+    r
+  else if ci.ciArity == 0 then
+    retainVal (loadCtor ci.ciId)
+  else do
+    let a = buildArgsArray args
+    let call = llCallI64 "rt_alloc_adt" ("i32 " ++ strFromInt ci.ciId ++ ", i32 " ++ strFromInt ci.ciArity ++ ", " ++ argsArrOperand a)
+    releaseValList a.laVals
+    call
+
+export emitGenericCall fn args = do
+  let callee = emitValueBoxed fn
+  let calleeSlot = pushOwnedVal callee
+  let a = buildArgsArray args
+  let t = llCallI64 "rt_apply" ("i64 " ++ callee ++ ", i32 " ++ strFromInt a.laCount ++ ", " ++ argsArrOperand a)
+  let f = llCallI64 "rt_force" ("i64 " ++ t)
+  releaseValList a.laVals
+  releaseDropsTo (dropLenGet () - 1)
+  0
+  f
+
+export emitOpCall op args = do
+  let a = buildArgsArray args
+  let call = llCallI64 "rt_perform" ("i32 " ++ strFromInt op.opId ++ ", i32 " ++ strFromInt a.laCount ++ ", " ++ argsArrOperand a)
+  releaseValList a.laVals
+  call
+
+export emitHandle e = do
+  let outer = dropLenGet ()
+  let comp = emitValueBoxed (rxCompLam e)
+  let compSlot = pushOwnedVal comp
+  let ret = emitValueBoxed (rxRetLam e)
+  let retSlot = pushOwnedVal ret
+  let clauses = rxClauses e
+  let n = arrayLength clauses
+  let idsArr = if n == 0 then "null" else allocArrayI32 n
+  let kindsArr = if n == 0 then "null" else allocArrayI32 n
+  let clsArr = if n == 0 then "null" else allocArrayI64 n
+  emitHandleClauses clauses 0 n idsArr kindsArr clsArr
+  let idsArg = if n == 0 then "ptr null" else "ptr " ++ idsArr
+  let kindsArg = if n == 0 then "ptr null" else "ptr " ++ kindsArr
+  let clsArg = if n == 0 then "ptr null" else "ptr " ++ clsArr
+  let call = llCallI64 "rt_handle_run" ("i64 " ++ comp ++ ", i64 " ++ ret ++ ", i32 " ++ strFromInt n ++ ", " ++ idsArg ++ ", " ++ kindsArg ++ ", " ++ clsArg)
+  releaseDropsTo outer
+  call
+
+export emitHandleClauses clauses i n idsArr kindsArr clsArr =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    let v = emitValueBoxed cl.hcLambda
+    let slot = pushOwnedVal v
+    storeArrayI32 idsArr n i (strFromIntForI32 cl.hcOp.opId)
+    storeArrayI32 kindsArr n i (strFromIntForI32 (handlerKindToInt cl.hcKind))
+    storeArrayI64 clsArr n i v
+    emitHandleClauses clauses (i + 1) n idsArr kindsArr clsArr
+
+export strFromIntForI32 n = strFromInt n
+
+-- ---------------- dynamic class method dispatch ----------------
+
+export emitDynamicMethod meth args = do
+  let a = buildArgsArray args
+  let resSlot = allocSlot ()
+  storeSlot resSlot "0"
+  let keys = mapKeys gInstances
+  emitDynCandidates keys 0 (arrayLength keys) meth a resSlot
+  let res = loadSlot resSlot
+  let isZero = llCmpI64Eq res "0"
+  let panicL = freshLabel ()
+  let doneL = freshLabel ()
+  llCondBr isZero panicL doneL
+  llLabel panicL
+  let msg = emitStringConst ("no instance for class " ++ ciNameOf (miClassOf meth))
+  llCallVoid "rt_panic" ("ptr " ++ msg)
+  llUnreachable ()
+  llLabel doneL
+  releaseValList a.laVals
+  res
+
+export emitDynCandidates keys i n meth a resSlot =
+  if i >= n then 0
+  else do
+    let key = arrayGet keys i
+    let inst = mapGet gInstances key 0
+    if ciNameOf inst.inClass == ciNameOf (miClassOf meth) && mapHas inst.inMethods (miNameOf meth) then
+      if arrayLength a.laVals > 0 then do
+        let wrapper = mapGet inst.inMethods (miNameOf meth) 0
+        let guard = emitTypeGuard inst.inHeadTy (arrayGet a.laVals 0)
+        let thenL = freshLabel ()
+        let contL = freshLabel ()
+        llCondBr guard thenL contL
+        llLabel thenL
+        let call = llCallI64 "rt_call_top" ("ptr @" ++ (vrFn wrapper).fiCName ++ ", i32 " ++ strFromInt a.laCount ++ ", " ++ argsArrOperand a)
+        storeSlot resSlot call
+        llBr contL
+        llLabel contL
+        emitDynCandidates keys (i + 1) n meth a resSlot
+      else
+        emitDynCandidates keys (i + 1) n meth a resSlot
+    else
+      emitDynCandidates keys (i + 1) n meth a resSlot
+
+export emitTypeGuard ty v = do
+  let r = tyResolve ty
+  let k = tyKind r
+  let fnName =
+    if k == TyCon then
+      let name = lastDottedSegment (nodeConName (tyNode r)) in
+      if name == "Int" || tyIsCoreType "core.nat" r then "rt_is_int"
+      else if name == "String" then "rt_is_str"
+      else if name == "Float" then "rt_is_float"
+      else if name == "Char" then "rt_is_char"
+      else "rt_is_adt"
+    else if k == TyRecord then "rt_is_rec"
+    else "rt_is_adt"
+  let call = llCallI32 fnName ("i64 " ++ v)
+  llCmpI32NeZero call
+
+-- ---------------- expressions ----------------
+
+-- ---------------- typed representation lowering ----------------
+
+export record TVal where
+  tvRep : Rep
+  tvVal : String
+
+export gTypedAbiCacheBox = arrayOf1 (mapNew ())
+export gScalarRetCacheBox = arrayOf1 (mapNew ())
+
+export resetLlvmTypedCaches () = do
+  arraySet gTypedAbiCacheBox 0 (mapNew ())
+  arraySet gScalarRetCacheBox 0 (mapNew ())
+  resetRepState ()
+
+export boxTVal v =
+  if v.tvRep == RepBoxed then v
+  else if v.tvRep == RepI64 then TVal RepBoxed (llCallI64 "rt_int" ("i64 " ++ v.tvVal))
+  else if v.tvRep == RepF64 then TVal RepBoxed (llCallI64 "rt_float_new" ("double " ++ v.tvVal))
+  else if v.tvRep == RepChar then TVal RepBoxed (llCallI64 "rt_char_new" ("i32 " ++ v.tvVal))
+  else if v.tvRep == RepBool then boxBoolVal v.tvVal
+  else if v.tvRep == RepUnit then TVal RepBoxed (emitUnitResult ())
+  else if repIsAgg v.tvRep == 1 then boxAggTVal v
+  else TVal RepBoxed v.tvVal
+
+export boxAggTVal v = do
+  let layout = aggLayout v.tvRep
+  let n = arrayLength layout.alFieldReps
+  let arr = allocArrayI64 n
+  let temps = arrayNew ()
+  boxAggFields v.tvRep layout v.tvVal arr temps 0 n
+  let res =
+    if layout.alKind == 1 then
+      llCallI64 "rt_tuple_make" ("i32 " ++ strFromInt n ++ ", ptr " ++ arr)
+    else do
+      let idsArr = allocArrayI32 n
+      boxAggIds layout.alFieldIds idsArr 0 n
+      llCallI64 "rt_alloc_rec" ("i32 " ++ strFromInt n ++ ", ptr " ++ idsArr ++ ", ptr " ++ arr)
+  releaseValList temps
+  TVal RepBoxed res
+
+export boxAggFields rep layout val arr temps i n =
+  if i >= n then 0
+  else do
+    let fr = arrayGet layout.alFieldReps i
+    let fv = extractAggField rep val i
+    let boxed = boxTVal (TVal fr fv)
+    storeArrayI64 arr n i boxed.tvVal
+    if fr == RepBoxed then 0 else do
+      arrayPush temps boxed.tvVal
+      0
+    boxAggFields rep layout val arr temps (i + 1) n
+
+export boxAggIds ids arr i n =
+  if i >= n then 0
+  else do
+    storeArrayI32 arr n i (strFromInt (arrayGet ids i))
+    boxAggIds ids arr (i + 1) n
+
+export boxBoolVal b = do
+  let t = loadCtor (metaTrueId ())
+  let f = loadCtor (metaFalseId ())
+  let s = freshSsa ()
+  llInstr (s ++ " = select i1 " ++ b ++ ", i64 " ++ t ++ ", i64 " ++ f)
+  TVal RepBoxed (retainVal s)
+
+export unboxBorrowed boxedVal rep =
+  if rep == RepI64 then TVal RepI64 (llCallI64 "rt_as_int" ("i64 " ++ boxedVal))
+  else if rep == RepF64 then TVal RepF64 (llCallF64 "rt_float_as_double" ("i64 " ++ boxedVal))
+  else if rep == RepChar then unboxChar boxedVal
+  else if rep == RepBool then unboxBool boxedVal
+  else if rep == RepUnit then TVal RepUnit "0"
+  else if repIsAgg rep == 1 then unboxAggBorrowed boxedVal rep
+  else TVal RepBoxed boxedVal
+
+export unboxAggBorrowed boxedVal rep = do
+  let layout = aggLayout rep
+  let n = arrayLength layout.alFieldReps
+  unboxAggFields boxedVal rep layout 0 n "zeroinitializer"
+
+export unboxAggFields boxedVal rep layout i n cur =
+  if i >= n then TVal rep cur
+  else do
+    let fr = arrayGet layout.alFieldReps i
+    let raw =
+      if layout.alKind == 1 then
+        llCallI64 "rt_pair_field" ("i64 " ++ boxedVal ++ ", i32 " ++ strFromInt i)
+      else do
+        let fid = arrayGet layout.alFieldIds i
+        llCallI64 "rt_rec_get" ("i64 " ++ boxedVal ++ ", i32 " ++ strFromInt fid)
+    let fv =
+      if fr == RepBoxed then raw
+      else (unboxBorrowed raw fr).tvVal
+    let next = insertAggField rep cur fr fv i
+    unboxAggFields boxedVal rep layout (i + 1) n next
+
+export unboxChar boxedVal = do
+  let c64 = llCallI64 "rt_char_code" ("i64 " ++ boxedVal)
+  let t = freshSsa ()
+  llInstr (t ++ " = trunc i64 " ++ c64 ++ " to i32")
+  TVal RepChar t
+
+export unboxBool boxedVal = do
+  let c = llCallI32 "rt_is_ctor" ("i64 " ++ boxedVal ++ ", i32 " ++ strFromInt (metaTrueId ()))
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp ne i32 " ++ c ++ ", 0")
+  TVal RepBool t
+
+export unboxConsume boxedVal rep = do
+  let v = unboxBorrowed boxedVal rep
+  if repIsAgg rep == 1 then do
+    retainByRepVal rep v.tvVal
+    0
+  else 0
+  releaseVal boxedVal
+  v
+
+export coerceTVal v target =
+  if v.tvRep == target then v
+  else if target == RepBoxed then do
+    let b = boxTVal v
+    let ignored = releaseByRepVal v.tvRep v.tvVal
+    b
+  else if v.tvRep == RepBoxed then unboxConsume v.tvVal target
+  else fail "llvm: unsupported representation coercion"
+
+export emitValue e = do
+  let target = repOfExpr e
+  let k = rxKind e
+  if k == RInt then
+    if target == RepI64 then TVal RepI64 (strFromInt (rxIntVal e))
+    else if target == RepF64 then emitIntAsFloat (rxIntVal e)
+    else emitFallbackValue e target
+  else if k == RChar then
+    if target == RepChar then TVal RepChar (strFromInt (rxIntVal e))
+    else emitFallbackValue e target
+  else if k == RFloat then
+    if target == RepF64 then TVal RepF64 (llFloatLit (rxStrVal e))
+    else emitFallbackValue e target
+  else if k == RVar then emitTypedVar (rxVarId e) target
+  else if k == RLet then emitTypedLet e target
+  else if k == RStmt then emitTypedLet e target
+  else if k == RIf then emitTypedIf e target
+  else if k == RCase then emitTypedCaseExpr e target
+  else if k == RBinOp && target == RepBool then emitTypedBoolBinOp e target
+  else if k == RBinOp && repIsScalar target == 1 then emitTypedNumBinOp e target
+  else if k == RUnOp && repIsScalar target == 1 then emitTypedUnOp e target
+  else if k == RApp && rxKind (rxFnExpr e) == RBuiltin then
+    emitTypedBuiltinOrFallback e target
+  else if k == RApp && rxKind (rxFnExpr e) == RTopFn && arrayLength (rxArgs e) == (rxTopFnInfo (rxFnExpr e)).fiArity && fnNeedsTypedAbi (rxTopFnInfo (rxFnExpr e)) == 1 then
+    emitTypedTopCall (rxTopFnInfo (rxFnExpr e)) (rxArgs e) target
+  else if k == RTuple && repIsAgg target == 1 then
+    emitTypedTuple e target
+  else if k == RRecord && repIsAgg target == 1 then
+    emitTypedRecord e target
+  else if k == RRecordUpdate && repIsAgg (repOfExpr (rxBase e)) == 1 then
+    emitTypedRecordUpdate e target
+  else if k == RProj && repIsAgg (repOfExpr (rxBase e)) == 1 then
+    emitTypedProj e target
+  else emitFallbackValue e target
+
+export emitValueBoxed e = do
+  let v = emitValue e
+  (coerceTVal v RepBoxed).tvVal
+
+export emitFallbackValue e target = do
+  let bv = emitExprBoxed e
+  coerceTVal (TVal RepBoxed bv) target
+
+export emitIntAsFloat n = do
+  let t = freshSsa ()
+  llInstr (t ++ " = sitofp i64 " ++ strFromInt n ++ " to double")
+  TVal RepF64 t
+
+export emitTypedVar pid target = do
+  let rep = varDeclRep pid
+  let slot = varSlotName pid
+  let v = loadSlotRep slot rep
+  let rv = retainByRepVal rep v
+  coerceTVal (TVal rep rv) target
+
+export emitTypedLet e target = do
+  let rhsExpr = rxRhs e
+  let binderRep = repOfExpr rhsExpr
+  let rhsVal = emitValue rhsExpr
+  let rhsC = coerceTVal rhsVal binderRep
+  let pid = rxVarId e
+  let slot = ensureVarSlotRep pid binderRep
+  storeSlotRep slot binderRep rhsC.tvVal
+  dropPushRep slot binderRep
+  let before = dropLenGet ()
+  let bodyVal = emitValue (rxBody e)
+  let bodyC = coerceTVal bodyVal target
+  releaseDropsTo (before - 1)
+  bodyC
+
+export emitTypedIf e target = do
+  let condV = emitBoolValue (rxCond e)
+  let resultSlot = allocSlotRep target
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  let mergeL = freshLabel ()
+  llCondBr condV.tvVal thenL elseL
+  llLabel thenL
+  let tv = emitValue (rxThenE e)
+  let tvc = coerceTVal tv target
+  storeSlotRep resultSlot target tvc.tvVal
+  llBr mergeL
+  llLabel elseL
+  let ev = emitValue (rxElseE e)
+  let evc = coerceTVal ev target
+  storeSlotRep resultSlot target evc.tvVal
+  llBr mergeL
+  llLabel mergeL
+  let rv = loadSlotRep resultSlot target
+  TVal target rv
+
+export emitBoolValue e = do
+  let v = emitValue e
+  coerceTVal v RepBool
+
+export emitTypedBoolBinOp e target =
+  if rxBinOp e == binOpAnd then emitTypedShortCircuit e 1
+  else if rxBinOp e == binOpOr then emitTypedShortCircuit e 0
+  else emitTypedCompare e
+
+export emitTypedShortCircuit e isAnd = do
+  let lhs = emitBoolValue (rxLhs e)
+  let resultSlot = allocSlotRep RepBool
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  let mergeL = freshLabel ()
+  llCondBr lhs.tvVal thenL elseL
+  llLabel thenL
+  if isAnd == 1 then do
+    let rv = emitBoolValue (rxRhs e)
+    storeSlotRep resultSlot RepBool rv.tvVal
+    llBr mergeL
+  else do
+    storeSlotRep resultSlot RepBool "1"
+    llBr mergeL
+  llLabel elseL
+  if isAnd == 1 then do
+    storeSlotRep resultSlot RepBool "0"
+    llBr mergeL
+  else do
+    let rv = emitBoolValue (rxRhs e)
+    storeSlotRep resultSlot RepBool rv.tvVal
+    llBr mergeL
+  llLabel mergeL
+  let res = loadSlotRep resultSlot RepBool
+  TVal RepBool res
+
+export emitTypedCompare e = do
+  let op = rxBinOp e
+  let l = rxLhs e
+  let r = rxRhs e
+  let lrep = repOfExpr l
+  let rrep = repOfExpr r
+  if lrep == rrep && (lrep == RepI64 || lrep == RepChar || lrep == RepF64 || lrep == RepBool || lrep == RepUnit) then do
+    let lv = emitValue l
+    let rv = emitValue r
+    let lc = coerceTVal lv lrep
+    let rc = coerceTVal rv rrep
+    if lrep == RepF64 then TVal RepBool (emitFcmp op lc.tvVal rc.tvVal)
+    else TVal RepBool (emitIcmp op lrep lc.tvVal rc.tvVal)
+  else emitFallbackValue e RepBool
+
+export emitIcmp op rep l r = do
+  let t = freshSsa ()
+  if rep == RepUnit then do
+    let c = if op == binOpEq then "1" else "0"
+    llInstr (t ++ " = and i1 1, " ++ c)
+  else do
+    let pred =
+      if op == binOpEq then "eq"
+      else if op == binOpNe then "ne"
+      else if op == binOpLt then "slt"
+      else if op == binOpLe then "sle"
+      else if op == binOpGt then "sgt"
+      else "sge"
+    let ty = repLlvmTy rep
+    llInstr (t ++ " = icmp " ++ pred ++ " " ++ ty ++ " " ++ l ++ ", " ++ r)
+  t
+
+export emitFcmp op l r = do
+  let t = freshSsa ()
+  let pred =
+    if op == binOpEq then "oeq"
+    else if op == binOpNe then "une"
+    else if op == binOpLt then "olt"
+    else if op == binOpLe then "ole"
+    else if op == binOpGt then "ogt"
+    else "oge"
+  llInstr (t ++ " = fcmp " ++ pred ++ " double " ++ l ++ ", " ++ r)
+  t
+
+export emitTypedNumBinOp e target = do
+  let op = rxBinOp e
+  let l = rxLhs e
+  let r = rxRhs e
+  let lrep = repOfExpr l
+  let rrep = repOfExpr r
+  let supportedOp =
+    if target == RepI64 then
+      (op == binOpAdd || op == binOpSub || op == binOpMul)
+    else if target == RepF64 then
+      (op == binOpAdd || op == binOpSub || op == binOpMul || op == binOpDiv)
+    else 0
+  if supportedOp && lrep == target && rrep == target then do
+    let lv = emitValue l
+    let rv = emitValue r
+    let lc = coerceTVal lv lrep
+    let rc = coerceTVal rv rrep
+    TVal target (emitArithInstr op target lc.tvVal rc.tvVal)
+  else emitFallbackValue e target
+
+export emitArithInstr op rep l r = do
+  let t = freshSsa ()
+  if rep == RepI64 then do
+    let instr =
+      if op == binOpAdd then "add"
+      else if op == binOpSub then "sub"
+      else "mul"
+    llInstr (t ++ " = " ++ instr ++ " i64 " ++ l ++ ", " ++ r)
+  else do
+    let instr =
+      if op == binOpAdd then "fadd"
+      else if op == binOpSub then "fsub"
+      else if op == binOpMul then "fmul"
+      else "fdiv"
+    llInstr (t ++ " = " ++ instr ++ " double " ++ l ++ ", " ++ r)
+  t
+
+export emitTypedUnOp e target = do
+  let op = rxUnOp e
+  let operand = rxOperand e
+  let orep = repOfExpr operand
+  let supported = (target == RepI64 && orep == RepI64 && op == binOpSub)
+  if supported then do
+    let ov = emitValue operand
+    let oc = coerceTVal ov orep
+    let t = freshSsa ()
+    llInstr (t ++ " = sub i64 0, " ++ oc.tvVal)
+    TVal RepI64 t
+  else if target == RepF64 && orep == RepF64 then do
+    let ov = emitValue operand
+    let oc = coerceTVal ov orep
+    let t = freshSsa ()
+    llInstr (t ++ " = fneg double " ++ oc.tvVal)
+    TVal RepF64 t
+  else emitFallbackValue e target
+
+export emitTypedBuiltinOrFallback e target = do
+  let fn = rxFnExpr e
+  let bi = rxBuiltin fn
+  let args = rxArgs e
+  let name = bi.biName
+  if name == "nat.fromInt" && target == RepI64 && arrayLength args == 1 then
+    emitNatFromInt (arrayGet args 0)
+  else if name == "nat.toInt" && target == RepI64 && arrayLength args == 1 then
+    emitCoercedArg (arrayGet args 0) RepI64
+  else if name == "nat.add" && target == RepI64 && arrayLength args == 2 then
+    emitNativeBinary "add" RepI64 (arrayGet args 0) (arrayGet args 1)
+  else if name == "nat.mul" && target == RepI64 && arrayLength args == 2 then
+    emitNativeBinary "mul" RepI64 (arrayGet args 0) (arrayGet args 1)
+  else if name == "nat.sub" && target == RepI64 && arrayLength args == 2 then
+    emitNatSub (arrayGet args 0) (arrayGet args 1)
+  else if name == "char.toInt" && target == RepI64 && arrayLength args == 1 then
+    emitCharToInt (arrayGet args 0)
+  else if name == "char.fromInt" && target == RepChar && arrayLength args == 1 then
+    emitCharFromInt (arrayGet args 0)
+  else if name == "int.toFloat" && target == RepF64 && arrayLength args == 1 then
+    emitIntToFloat (arrayGet args 0)
+  else if name == "float.toInt" && target == RepI64 && arrayLength args == 1 then
+    emitFloatToInt (arrayGet args 0)
+  else if name == "float.toIntTrunc" && target == RepI64 && arrayLength args == 1 then
+    emitFloatToInt (arrayGet args 0)
+  else if name == "bit.and" && target == RepI64 && arrayLength args == 2 then
+    emitNativeBinary "and" RepI64 (arrayGet args 0) (arrayGet args 1)
+  else if name == "bit.or" && target == RepI64 && arrayLength args == 2 then
+    emitNativeBinary "or" RepI64 (arrayGet args 0) (arrayGet args 1)
+  else if name == "bit.xor" && target == RepI64 && arrayLength args == 2 then
+    emitNativeBinary "xor" RepI64 (arrayGet args 0) (arrayGet args 1)
+  else if name == "bit.not" && target == RepI64 && arrayLength args == 1 then
+    emitBitNot (arrayGet args 0)
+  else if name == "bit.shl" && target == RepI64 && arrayLength args == 2 then
+    emitShiftGuarded "shl" (arrayGet args 0) (arrayGet args 1)
+  else if name == "bit.shr" && target == RepI64 && arrayLength args == 2 then
+    emitShiftGuarded "lshr" (arrayGet args 0) (arrayGet args 1)
+  else if name == "math.sqrt" && target == RepF64 && arrayLength args == 1 then
+    emitMathSqrt (arrayGet args 0)
+  else if name == "math.abs" && arrayLength args == 1 && repIsScalar (repOfExpr (arrayGet args 0)) == 1 then
+    emitMathAbs (arrayGet args 0) target
+  else if bi.biResult == RbBool && target == RepBool then
+    emitTypedBoolBuiltin bi args
+  else if bi.biResult == RbUnit && target == RepUnit then
+    emitTypedUnitBuiltin bi args
+  else
+    emitFallbackValue e target
+
+export emitCoercedArg arg rep = do
+  let v = emitValue arg
+  coerceTVal v rep
+
+export emitNativeBinary instr rep a b = do
+  let av = emitCoercedArg a rep
+  let bv = emitCoercedArg b rep
+  let t = freshSsa ()
+  llInstr (t ++ " = " ++ instr ++ " " ++ repLlvmTy rep ++ " " ++ av.tvVal ++ ", " ++ bv.tvVal)
+  TVal rep t
+
+export emitNatFromInt arg = do
+  let av = emitCoercedArg arg RepI64
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp slt i64 " ++ av.tvVal ++ ", 0")
+  let t = freshSsa ()
+  llInstr (t ++ " = select i1 " ++ c ++ ", i64 0, i64 " ++ av.tvVal)
+  TVal RepI64 t
+
+export emitNatSub a b = do
+  let av = emitCoercedArg a RepI64
+  let bv = emitCoercedArg b RepI64
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp sle i64 " ++ av.tvVal ++ ", " ++ bv.tvVal)
+  let d = freshSsa ()
+  llInstr (d ++ " = sub i64 " ++ av.tvVal ++ ", " ++ bv.tvVal)
+  let t = freshSsa ()
+  llInstr (t ++ " = select i1 " ++ c ++ ", i64 0, i64 " ++ d)
+  TVal RepI64 t
+
+export emitCharToInt arg = do
+  let av = emitCoercedArg arg RepChar
+  let t = freshSsa ()
+  llInstr (t ++ " = zext i32 " ++ av.tvVal ++ " to i64")
+  TVal RepI64 t
+
+export emitCharFromInt arg = do
+  let av = emitCoercedArg arg RepI64
+  let c1 = freshSsa ()
+  llInstr (c1 ++ " = icmp sge i64 " ++ av.tvVal ++ ", 0")
+  let c2 = freshSsa ()
+  llInstr (c2 ++ " = icmp sle i64 " ++ av.tvVal ++ ", 1114111")
+  let okc = freshSsa ()
+  llInstr (okc ++ " = and i1 " ++ c1 ++ ", " ++ c2)
+  let okL = freshLabel ()
+  let badL = freshLabel ()
+  llCondBr okc okL badL
+  llLabel badL
+  let msg = emitStringConst "intToChar out of range"
+  llCallVoid "rt_panic" ("ptr " ++ msg)
+  llUnreachable ()
+  llLabel okL
+  let t = freshSsa ()
+  llInstr (t ++ " = trunc i64 " ++ av.tvVal ++ " to i32")
+  TVal RepChar t
+
+export emitIntToFloat arg = do
+  let av = emitCoercedArg arg RepI64
+  let t = freshSsa ()
+  llInstr (t ++ " = sitofp i64 " ++ av.tvVal ++ " to double")
+  TVal RepF64 t
+
+export emitFloatToInt arg = do
+  let av = emitCoercedArg arg RepF64
+  let t = freshSsa ()
+  llInstr (t ++ " = fptosi double " ++ av.tvVal ++ " to i64")
+  TVal RepI64 t
+
+export emitBitNot arg = do
+  let av = emitCoercedArg arg RepI64
+  let t = freshSsa ()
+  llInstr (t ++ " = xor i64 " ++ av.tvVal ++ ", -1")
+  TVal RepI64 t
+
+export emitShiftGuarded instr a b = do
+  let av = emitCoercedArg a RepI64
+  let bv = emitCoercedArg b RepI64
+  let inR = freshSsa ()
+  llInstr (inR ++ " = icmp ult i64 " ++ bv.tvVal ++ ", 64")
+  let okL = freshLabel ()
+  let badL = freshLabel ()
+  let mergeL = freshLabel ()
+  let resultSlot = allocSlotRep RepI64
+  llCondBr inR okL badL
+  llLabel okL
+  let t = freshSsa ()
+  llInstr (t ++ " = " ++ instr ++ " i64 " ++ av.tvVal ++ ", " ++ bv.tvVal)
+  storeSlotRep resultSlot RepI64 t
+  llBr mergeL
+  llLabel badL
+  storeSlotRep resultSlot RepI64 "0"
+  llBr mergeL
+  llLabel mergeL
+  TVal RepI64 (loadSlotRep resultSlot RepI64)
+
+export emitMathSqrt arg = do
+  let av = emitCoercedArg arg RepF64
+  let t = freshSsa ()
+  llInstr (t ++ " = call double @llvm.sqrt.f64(double " ++ av.tvVal ++ ")")
+  TVal RepF64 t
+
+export emitMathAbs arg target = do
+  let arep = repOfExpr arg
+  if arep == RepF64 then do
+    let av = emitCoercedArg arg RepF64
+    let t = freshSsa ()
+    llInstr (t ++ " = call double @llvm.fabs.f64(double " ++ av.tvVal ++ ")")
+    let res = TVal RepF64 t
+    coerceTVal res target
+  else if arep == RepI64 then do
+    let av = emitCoercedArg arg RepI64
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp slt i64 " ++ av.tvVal ++ ", 0")
+    let neg = freshSsa ()
+    llInstr (neg ++ " = sub i64 0, " ++ av.tvVal)
+    let t = freshSsa ()
+    llInstr (t ++ " = select i1 " ++ c ++ ", i64 " ++ neg ++ ", i64 " ++ av.tvVal)
+    coerceTVal (TVal RepI64 t) target
+  else
+    fail "llvm: math.abs requires scalar argument"
+
+export emitTypedBoolBuiltin bi args = do
+  let a = buildArgsArray args
+  let c = llCallI32 bi.biCfunc (valsArgList a.laVals)
+  let t = freshSsa ()
+  llInstr (t ++ " = icmp ne i32 " ++ c ++ ", 0")
+  releaseValList a.laVals
+  TVal RepBool t
+
+export emitTypedUnitBuiltin bi args = do
+  let a = buildArgsArray args
+  llCallVoid bi.biCfunc (valsArgList a.laVals)
+  releaseValList a.laVals
+  TVal RepUnit "0"
+
+export emitTypedTuple e target = do
+  let layout = aggLayout target
+  let items = rxItems e
+  let n = arrayLength items
+  let vals = arrayNew ()
+  emitTypedTupleItems items layout 0 n vals
+  buildAggValue target layout vals 0 n
+
+export emitTypedTupleItems items layout i n vals =
+  if i >= n then 0
+  else do
+    let fr = arrayGet layout.alFieldReps i
+    let v = emitValue (arrayGet items i)
+    let vc = coerceTVal v fr
+    arrayPush vals vc.tvVal
+    emitTypedTupleItems items layout (i + 1) n vals
+
+export emitTypedRecord e target = do
+  let layout = aggLayout target
+  let fields = rxFields e
+  let n = arrayLength fields
+  let vals = arrayNew ()
+  emitTypedRecordFields target layout fields 0 n vals
+  buildAggValue target layout vals 0 n
+
+export emitTypedRecordFields target layout fields i n vals =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    let idx = aggFieldIndex target f.fid
+    let fr = if idx >= 0 then arrayGet layout.alFieldReps idx else RepBoxed
+    let v = emitValue f.val
+    let vc = coerceTVal v fr
+    if idx >= 0 then arrayEnsureSet vals idx vc.tvVal else arrayPush vals vc.tvVal
+    emitTypedRecordFields target layout fields (i + 1) n vals
+
+export buildAggValue target layout vals i n = do
+  let cur = buildAggFields target layout vals 0 n "zeroinitializer"
+  TVal target cur
+
+export buildAggFields target layout vals i n cur =
+  if i >= n then cur
+  else do
+    let fr = arrayGet layout.alFieldReps i
+    let next = insertAggField target cur fr (arrayGet vals i) i
+    buildAggFields target layout vals (i + 1) n next
+
+export emitTypedRecordUpdate e target = do
+  let base = emitValue (rxBase e)
+  let baseC = coerceTVal base target
+  let layout = aggLayout target
+  let fields = rxFields e
+  let cur = emitTypedRecordUpdateFields target layout fields 0 (arrayLength fields) baseC.tvVal
+  TVal target cur
+
+export emitTypedRecordUpdateFields target layout fields i n cur =
+  if i >= n then cur
+  else do
+    let f = arrayGet fields i
+    let idx = aggFieldIndex target f.fid
+    if idx < 0 then
+      emitTypedRecordUpdateFields target layout fields (i + 1) n cur
+    else do
+      let fr = arrayGet layout.alFieldReps idx
+      let oldVal = extractAggField target cur idx
+      let oldRel = releaseByRepVal fr oldVal
+      let nv = emitValue f.val
+      let nvc = coerceTVal nv fr
+      let next = insertAggField target cur fr nvc.tvVal idx
+      emitTypedRecordUpdateFields target layout fields (i + 1) n next
+
+export emitTypedProj e target = do
+  let baseExpr = rxBase e
+  let baseRep = repOfExpr baseExpr
+  let base = emitValue baseExpr
+  let baseC = coerceTVal base baseRep
+  let layout = aggLayout baseRep
+  let idx = aggFieldIndex baseRep (rxFid e)
+  if idx < 0 then
+    fail "llvm: typed record project field missing from layout"
+  else do
+    let slot = pushOwnedValRep baseRep baseC.tvVal
+    let dim = dropLenGet ()
+    let fr = arrayGet layout.alFieldReps idx
+    let fv = extractAggField baseRep baseC.tvVal idx
+    let owned = retainByRepVal fr fv
+    releaseDropsTo (dim - 1)
+    coerceTVal (TVal fr owned) target
+
+export emitNatSubVal val n = do
+  let t = freshSsa ()
+  llInstr (t ++ " = sub i64 " ++ val ++ ", " ++ strFromInt n)
+  t
+
+export emitTVPatTestChain pats tvs i n okL failL =
+  if i >= n then llBr okL
+  else if i + 1 >= n then
+    emitTVPatTest (arrayGet pats i) (arrayGet tvs i) okL failL
+  else do
+    let nextL = freshLabel ()
+    emitTVPatTest (arrayGet pats i) (arrayGet tvs i) nextL failL
+    llLabel nextL
+    emitTVPatTestChain pats tvs (i + 1) n okL failL
+
+export emitTVPatTest pat tv okL failL =
+  if tv.tvRep == RepBoxed then emitPatTest pat tv.tvVal okL failL
+  else
+    case pat of
+      RPWild => llBr okL
+      RPVar _ _ => llBr okL
+      RPAs _ _ inner => emitTVPatTest inner tv okL failL
+      RPInt v => emitTVTestInt tv v okL failL
+      RPChar v => emitTVTestChar tv v okL failL
+      RPFloat v => emitTVTestFloat tv v okL failL
+      RPCon cid _ args =>
+        if cid == roleCtorId "core.nat.zero" then emitTVTestInt tv 0 okL failL
+        else if cid == roleCtorId "core.nat.succ" then emitTVTestNatSucc tv args okL failL
+        else if tv.tvRep == RepBool then emitTVTestBoolCtor tv cid okL failL
+        else if tv.tvRep == RepUnit then llBr okL
+        else llBr failL
+      RPTuple items => emitTVTestTuple tv items okL failL
+      RPRecord fields open => emitTVTestRecord tv fields open okL failL
+      _ => llBr failL
+
+export emitTVTestInt tv v okL failL =
+  if tv.tvRep == RepI64 then do
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp eq i64 " ++ tv.tvVal ++ ", " ++ strFromInt v)
+    llCondBr c okL failL
+  else if tv.tvRep == RepChar then do
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp eq i32 " ++ tv.tvVal ++ ", " ++ strFromInt v)
+    llCondBr c okL failL
+  else if tv.tvRep == RepF64 then do
+    let c = freshSsa ()
+    llInstr (c ++ " = fcmp oeq double " ++ tv.tvVal ++ ", " ++ llFloatLit (strFromInt v))
+    llCondBr c okL failL
+  else llBr failL
+
+export emitTVTestChar tv v okL failL =
+  if tv.tvRep == RepChar then do
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp eq i32 " ++ tv.tvVal ++ ", " ++ strFromInt v)
+    llCondBr c okL failL
+  else llBr failL
+
+export emitTVTestFloat tv v okL failL =
+  if tv.tvRep == RepF64 then do
+    let c = freshSsa ()
+    llInstr (c ++ " = fcmp oeq double " ++ tv.tvVal ++ ", " ++ llFloatLit v)
+    llCondBr c okL failL
+  else llBr failL
+
+export emitTVTestNatSucc tv args okL failL =
+  if tv.tvRep == RepI64 then do
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp sgt i64 " ++ tv.tvVal ++ ", 0")
+    let nextL = freshLabel ()
+    llCondBr c nextL failL
+    llLabel nextL
+    let sub = emitNatSubVal tv.tvVal 1
+    let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild
+    emitTVPatTest argPat (TVal RepI64 sub) okL failL
+  else llBr failL
+
+export emitTVTestBoolCtor tv cid okL failL =
+  if tv.tvRep == RepBool then
+    if cid == metaTrueId () then do
+      let c = freshSsa ()
+      llInstr (c ++ " = icmp eq i1 " ++ tv.tvVal ++ ", true")
+      llCondBr c okL failL
+    else if cid == metaFalseId () then do
+      let c = freshSsa ()
+      llInstr (c ++ " = icmp eq i1 " ++ tv.tvVal ++ ", false")
+      llCondBr c okL failL
+    else llBr failL
+  else llBr failL
+
+export emitTVTestTuple tv items okL failL =
+  if repIsAgg tv.tvRep == 0 then llBr failL
+  else do
+    let layout = aggLayout tv.tvRep
+    if layout.alKind != 1 then llBr failL
+    else if arrayLength layout.alFieldReps != arrayLength items then llBr failL
+    else emitTVTestAggTupleFields tv layout items 0 (arrayLength items) okL failL
+
+export emitTVTestAggTupleFields tv layout items i n okL failL =
+  if i >= n then llBr okL
+  else do
+    let fr = arrayGet layout.alFieldReps i
+    let fv = extractAggField tv.tvRep tv.tvVal i
+    if i + 1 >= n then
+      emitTVPatTest (arrayGet items i) (TVal fr fv) okL failL
+    else do
+      let nextL = freshLabel ()
+      emitTVPatTest (arrayGet items i) (TVal fr fv) nextL failL
+      llLabel nextL
+      emitTVTestAggTupleFields tv layout items (i + 1) n okL failL
+
+export emitTVTestRecord tv fields open okL failL =
+  if repIsAgg tv.tvRep == 0 then llBr failL
+  else do
+    let layout = aggLayout tv.tvRep
+    if layout.alKind != 2 then llBr failL
+    else if open then
+      emitTVTestAggRecordFields tv layout fields 0 (arrayLength fields) okL failL
+    else if arrayLength layout.alFieldReps != arrayLength fields then llBr failL
+    else emitTVTestAggRecordFields tv layout fields 0 (arrayLength fields) okL failL
+
+export emitTVTestAggRecordFields tv layout fields i n okL failL =
+  if i >= n then llBr okL
+  else
+    case arrayGet fields i of
+      MkCorePatField fid label fp => do
+        let idx = aggFieldIndex tv.tvRep fid
+        if idx < 0 then llBr failL
+        else do
+          let fr = arrayGet layout.alFieldReps idx
+          let fv = extractAggField tv.tvRep tv.tvVal idx
+          if i + 1 >= n then
+            emitTVPatTest fp (TVal fr fv) okL failL
+          else do
+            let nextL = freshLabel ()
+            emitTVPatTest fp (TVal fr fv) nextL failL
+            llLabel nextL
+            emitTVTestAggRecordFields tv layout fields (i + 1) n okL failL
+
+export emitTPatBindList pats tvs i n bindings =
+  if i >= n then 0
+  else do
+    emitPatBindTVal (arrayGet pats i) (arrayGet tvs i) bindings
+    emitTPatBindList pats tvs (i + 1) n bindings
+
+export emitLoadParamTVals reps slots i n tvs =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    let lv = loadSlotRep (arrayGet slots i) rep
+    arrayPush tvs (TVal rep lv)
+    emitLoadParamTVals reps slots (i + 1) n tvs
+
+export emitTailTypedClauses clauses i n tvs =
+  if i >= n then do
+    llCallVoid "rt_match_fail" ""
+    llUnreachable ()
+  else do
+    let clause = arrayGet clauses i
+    let failL = freshLabel ()
+    let okL = freshLabel ()
+    emitTVPatTestChain clause.rcPats tvs 0 (arrayLength clause.rcPats) okL failL
+    llLabel okL
+    setDropLen 0
+    let bindings = arrayNew ()
+    emitTPatBindList clause.rcPats tvs 0 (arrayLength clause.rcPats) bindings
+    emitTailStmt clause.rcBody (arrayGet gLlvmCurFnId 0)
+    setDropLen 0
+    llLabel failL
+    setDropLen 0
+    emitTailTypedClauses clauses (i + 1) n tvs
+
+export emitTypedCaseExpr e target = do
+  let sv = emitValue (rxScrut e)
+  let slot = pushOwnedValRep sv.tvRep sv.tvVal
+  let scrutDim = dropLenGet ()
+  let resultSlot = allocSlotRep target
+  let mergeL = freshLabel ()
+  let alts = rxAlts e
+  emitTypedCaseAlts alts 0 (arrayLength alts) sv scrutDim target resultSlot mergeL
+  llLabel mergeL
+  setDropLen scrutDim
+  let rv = loadSlotRep resultSlot target
+  releaseDropsTo (scrutDim - 1)
+  TVal target rv
+
+export emitTypedCaseAlts alts i n scrutTV scrutDim target resultSlot mergeL =
+  if i >= n then do
+    llCallVoid "rt_match_fail" ""
+    llUnreachable ()
+  else do
+    let alt = arrayGet alts i
+    let failL = freshLabel ()
+    let okL = freshLabel ()
+    emitTVPatTest alt.rpat scrutTV okL failL
+    llLabel okL
+    setDropLen scrutDim
+    let bindings = arrayNew ()
+    emitPatBindTVal alt.rpat scrutTV bindings
+    let bodyVal = emitValue alt.rbody
+    let bodyC = coerceTVal bodyVal target
+    storeSlotRep resultSlot target bodyC.tvVal
+    releaseDropsTo scrutDim
+    llBr mergeL
+    llLabel failL
+    setDropLen scrutDim
+    emitTypedCaseAlts alts (i + 1) n scrutTV scrutDim target resultSlot mergeL
+
+export emitTypedTopCall fi args target = do
+  let reps = fnParamReps fi
+  let n = arrayLength args
+  let vals = arrayNew ()
+  evalTypedCallArgs args reps 0 n vals
+  let argStr = typedCallArgStr vals reps 0 n
+  let r = freshSsa ()
+  if fnScalarRet fi == 1 then do
+    let rr = fnReturnRep fi
+    llInstr (r ++ " = call " ++ repLlvmTy rr ++ " @" ++ fi.fiCName ++ "__t(" ++ argStr ++ ")")
+    releaseTypedCallArgs vals reps 0 n
+    coerceTVal (TVal rr r) target
+  else do
+    llInstr (r ++ " = call i64 @" ++ fi.fiCName ++ "__t(" ++ argStr ++ ")")
+    releaseTypedCallArgs vals reps 0 n
+    let f = llCallI64 "rt_force" ("i64 " ++ r)
+    coerceTVal (TVal RepBoxed f) target
+
+export evalTypedCallArgs args reps i n vals =
+  if i >= n then 0
+  else do
+    let v = emitValue (arrayGet args i)
+    let vc = coerceTVal v (arrayGet reps i)
+    arrayPush vals vc
+    evalTypedCallArgs args reps (i + 1) n vals
+
+export typedCallArgStr vals reps i n = do
+  -- build comma-separated typed argument list
+  let out = arrayNew ()
+  typedCallArgStrGo vals reps 0 n out
+  cat (joinWith out ", ")
+
+export typedCallArgStrGo vals reps i n out =
+  if i >= n then 0
+  else do
+    let tv = arrayGet vals i
+    let rep = arrayGet reps i
+    arrayPush out (repLlvmTy rep ++ " " ++ tv.tvVal)
+    typedCallArgStrGo vals reps (i + 1) n out
+
+export releaseTypedCallArgs vals reps i n =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    if rep == RepBoxed then releaseVal (arrayGet vals i).tvVal
+    else if repIsAgg rep == 1 then do
+      let ignored = releaseByRepVal rep (arrayGet vals i).tvVal
+      0
+    else 0
+    releaseTypedCallArgs vals reps (i + 1) n
+
+export emitExprBoxed e =
+  let k = rxKind e in
+  if k == RInt then
+    llCallI64 "rt_int" ("i64 " ++ strFromInt (rxIntVal e))
+  else if k == RChar then
+    llCallI64 "rt_char_new" ("i32 " ++ strFromInt (rxIntVal e))
+  else if k == RFloat then
+    llCallI64 "rt_float_new" ("double " ++ llFloatLit (rxStrVal e))
+  else if k == RString then do
+    let s = rxStrVal e
+    let c = emitStringConst s
+    llCallI64 "rt_str_new" ("ptr " ++ c ++ ", i64 " ++ strFromInt (strLength s))
+  else if k == RInterp then emitInterp (rxParts e)
+  else if k == RVar then do
+    let slot = varSlotName (rxVarId e)
+    let v = loadSlot slot
+    retainVal v
+  else if k == RTopFn then
+    emitClosureConst (rxTopFnInfo e).fiCName (rxTopFnInfo e).fiArity 0
+  else if k == RTopVal then
+    llCallI64 (rxVal e).viCName ""
+  else if k == RConRef then
+    emitConRef (rxCtor e)
+  else if k == RBuiltin then
+    fail ("builtin '" ++ (rxBuiltin e).biName ++ "' must be applied directly")
+  else if k == RMethod then
+    fail ("class method '" ++ miNameOf (rxMeth e) ++ "' must be applied directly")
+  else if k == ROp then
+    fail ("effect operation '" ++ (rxOpInfo e).opName ++ "' must be applied directly")
+  else if k == RHandle then emitHandle e
+  else if k == RApp then emitApp e
+  else if k == RLet then emitLetExpr e
+  else if k == RStmt then emitLetExpr e
+  else if k == RIf then emitIfExpr e
+  else if k == RCase then emitCaseExpr e
+  else if k == RLam then emitLam e
+  else if k == RRecord then emitRecord e
+  else if k == RRecordUpdate then emitRecordUpdate e
+  else if k == RProj then emitProj e
+  else if k == RTuple then emitTuple e
+  else if k == RBinOp then emitBinOp e
+  else if k == RUnOp then emitUnOp e
+  else if k == RArg then emitArg e
+  else if k == RAnnot then emitValueBoxed (rxAnnotExpr e)
+  else if k == RImpossible then do
+    llCallVoid "rt_match_fail" ""
+    "0"
+  else fail ("llvm: unknown resolved expression " ++ strFromInt k)
+
+export llFloatLit s = do
+  let out = arrayNew ()
+  llFloatLitGo s 0 (strLength s) 0 out
+  cat out
+
+export llFloatLitGo s i n hasDot out =
+  if i >= n then do
+    if hasDot == 1 then 0 else arrayPush out ".0"
+    0
+  else do
+    let ch = strAt s i
+    if (ch == 101 || ch == 69) && hasDot == 0 then do
+      arrayPush out ".0"
+      arrayPush out (strFromCode ch)
+      llFloatLitGo s (i + 1) n 1 out
+    else do
+      if ch == 46 then arrayPush out (strFromCode ch)
+      else arrayPush out (strFromCode ch)
+      llFloatLitGo s (i + 1) n (if ch == 46 then 1 else hasDot) out
+
+export emitClosureConst fnName arity nenv =
+  let a = "ptr @" ++ fnName in
+  llCallI64 "rt_closure" (a ++ ", i32 " ++ strFromInt arity ++ ", i32 " ++ strFromInt nenv ++ ", ptr null")
+
+export emitConRef ci =
+  let natZero = roleCtorId "core.nat.zero" in
+  let natSucc = roleCtorId "core.nat.succ" in
+  if ci.ciId == natZero then
+    llCallI64 "rt_int" "i64 0"
+  else if ci.ciId == natSucc then
+    llCallI64 "rt_closure" ("ptr @rt_nat_succ_fn, i32 1, i32 0, ptr null")
+  else if ci.ciArity == 0 then
+    retainVal (loadCtor ci.ciId)
+  else
+    emitClosureConst ("fn_ctor_" ++ strFromInt ci.ciId) ci.ciArity 0
+
+export emitApp e =
+  let fn = rxFnExpr e in
+  let args = rxArgs e in
+  if rxKind fn == RBuiltin then emitBuiltinCall (rxBuiltin fn) args
+  else if rxKind fn == RMethod then
+    if arrayLength (rxImplBox fn) == 0 then
+      emitDynamicMethod (rxMeth fn) args
+    else
+      let impl = arrayGet (rxImplBox fn) 0 in
+      case impl of
+        VrFn fi => emitCallTopFn fi args
+        VrBuiltin bi => emitBuiltinCall bi args
+        _ => fail "internal: class method implementation is not a function"
+  else if rxKind fn == ROp then emitOpCall (rxOpInfo fn) args
+  else if rxKind fn == RConRef && arrayLength args == (rxCtor fn).ciArity then emitCallCtor (rxCtor fn) args
+  else if rxKind fn == RTopFn && arrayLength args == (rxTopFnInfo fn).fiArity then emitCallTopFn (rxTopFnInfo fn) args
+  else emitGenericCall fn args
+
+export emitLetExpr e = do
+  let rhs = emitValueBoxed (rxRhs e)
+  let slot = ensureVarSlot (rxVarId e)
+  storeSlot slot rhs
+  dropPush slot
+  let body = emitValueBoxed (rxBody e)
+  releaseDropsTo (dropLenGet () - 1)
+  body
+
+export emitIfExpr e = do
+  let cond = emitValueBoxed (rxCond e)
+  let condSlot = pushOwnedVal cond
+  let resultSlot = allocSlot ()
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  let mergeL = freshLabel ()
+  emitIfCondBranch cond thenL elseL
+  let base = dropLenGet ()
+  llLabel thenL
+  let tv = emitValueBoxed (rxThenE e)
+  storeSlot resultSlot tv
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  dropPush condSlot
+  llLabel elseL
+  let ev = emitValueBoxed (rxElseE e)
+  storeSlot resultSlot ev
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  llLabel mergeL
+  loadSlot resultSlot
+
+export emitIfCondBranch cond thenL elseL = do
+  let c = llCallI32 "rt_is_ctor" ("i64 " ++ cond ++ ", i32 " ++ strFromInt (metaTrueId ()))
+  let c1 = llCmpI32NeZero c
+  llCondBr c1 thenL elseL
+
+export emitArg e = do
+  let la = arrayGet gLlvmFnLa 0
+  let arity = arrayGet gLlvmFnArity 0
+  let idx = rxIdx e
+  let v = loadArrayI64 la arity idx
+  retainVal v
+
+export emitUnOp e = do
+  let operand = emitValueBoxed (rxOperand e)
+  let slot = pushOwnedVal operand
+  let r = llCallI64 "rt_neg" ("i64 " ++ operand)
+  releaseDropsTo (dropLenGet () - 1)
+  0
+  r
+
+export emitProj e = do
+  let base = emitValueBoxed (rxBase e)
+  let slot = pushOwnedVal base
+  let field = llCallI64 "rt_rec_get" ("i64 " ++ base ++ ", i32 " ++ strFromInt (rxFid e))
+  let r = retainVal field
+  releaseDropsTo (dropLenGet () - 1)
+  0
+  r
+
+export emitTuple e = do
+  let a = buildArgsArray (rxItems e)
+  let call = llCallI64 "rt_tuple_make" ("i32 " ++ strFromInt (arrayLength (rxItems e)) ++ ", " ++ argsArrOperand a)
+  releaseValList a.laVals
+  call
+
+export emitRecord e = do
+  let fields = rxFields e
+  let n = arrayLength fields
+  if n == 0 then
+    llCallI64 "rt_alloc_rec" "i32 0, ptr null, ptr null"
+  else do
+    let idsArr = allocArrayI32 n
+    let exprs = arrayNew ()
+    emitRecordFieldIds fields 0 n idsArr exprs
+    let a = buildArgsArray exprs
+    let call = llCallI64 "rt_alloc_rec" ("i32 " ++ strFromInt n ++ ", ptr " ++ idsArr ++ ", " ++ argsArrOperand a)
+    releaseValList a.laVals
+    call
+
+export emitRecordFieldIds fields i n idsArr exprs =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    storeArrayI32 idsArr n i (strFromInt f.fid)
+    arrayPush exprs f.val
+    emitRecordFieldIds fields (i + 1) n idsArr exprs
+
+export emitRecordUpdate e = do
+  let base = emitValueBoxed (rxBase e)
+  let baseSlot = pushOwnedVal base
+  let startLen = dropLenGet ()
+  let fields = rxFields e
+  let n = arrayLength fields
+  if n == 0 then do
+    let r = retainVal base
+    releaseDropsTo (startLen - 1)
+    r
+  else do
+    let cur = emitRecUpdateFields fields 0 n base startLen
+    let r = retainVal cur
+    releaseDropsTo (startLen - 1)
+    r
+
+export emitRecUpdateFields fields i n cur startLen =
+  if i >= n then cur
+  else do
+    let f = arrayGet fields i
+    let val = emitValueBoxed f.val
+    let vslot = pushOwnedVal val
+    let nt = llCallI64 "rt_rec_set" ("i64 " ++ cur ++ ", i32 " ++ strFromInt f.fid ++ ", i64 " ++ val)
+    let nslot = pushOwnedVal nt
+    emitRecUpdateFields fields (i + 1) n nt startLen
+
+export emitBinOp e =
+  let op = rxBinOp e in
+  if op == binOpAnd then emitShortAnd e
+  else if op == binOpOr then emitShortOr e
+  else do
+    let l = emitValueBoxed (rxLhs e)
+    let lslot = pushOwnedVal l
+    let r = emitValueBoxed (rxRhs e)
+    let rslot = pushOwnedVal r
+    let base = dropLenGet ()
+    let res = emitBinOpCall op l r
+    releaseDropsTo (base - 2)
+    res
+
+export emitBinOpCall op l r =
+  if op == binOpEq then emitCmpBool "rt_eq" l r
+  else if op == binOpNe then emitCmpBool "rt_ne" l r
+  else if op == binOpLt then emitCmpBool "rt_lt" l r
+  else if op == binOpLe then emitCmpBool "rt_le" l r
+  else if op == binOpGt then emitCmpBool "rt_gt" l r
+  else if op == binOpGe then emitCmpBool "rt_ge" l r
+  else if op == binOpAdd then llCallI64 "rt_add" ("i64 " ++ l ++ ", i64 " ++ r)
+  else if op == binOpSub then llCallI64 "rt_sub" ("i64 " ++ l ++ ", i64 " ++ r)
+  else if op == binOpMul then llCallI64 "rt_mul" ("i64 " ++ l ++ ", i64 " ++ r)
+  else if op == binOpDiv then llCallI64 "rt_div" ("i64 " ++ l ++ ", i64 " ++ r)
+  else if op == binOpMod then llCallI64 "rt_mod" ("i64 " ++ l ++ ", i64 " ++ r)
+  else if op == binOpConcat then llCallI64 "rt_str_concat" ("i64 " ++ l ++ ", i64 " ++ r)
+  else fail ("internal: operator " ++ op)
+
+export emitCmpBool fn l r = do
+  let c = llCallI32 fn ("i64 " ++ l ++ ", i64 " ++ r)
+  emitBoolFromI32 c
+
+export emitShortAnd e = do
+  let l = emitValueBoxed (rxLhs e)
+  let lslot = pushOwnedVal l
+  let base = dropLenGet ()
+  let resultSlot = allocSlot ()
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  let mergeL = freshLabel ()
+  let isT = llCallI32 "rt_is_ctor" ("i64 " ++ l ++ ", i32 " ++ strFromInt (metaTrueId ()))
+  let c = llCmpI32NeZero isT
+  llCondBr c thenL elseL
+  llLabel thenL
+  let rv = emitValueBoxed (rxRhs e)
+  storeSlot resultSlot rv
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  dropPush lslot
+  llLabel elseL
+  let fv = emitBoolRetained 0
+  storeSlot resultSlot fv
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  llLabel mergeL
+  loadSlot resultSlot
+
+export emitShortOr e = do
+  let l = emitValueBoxed (rxLhs e)
+  let lslot = pushOwnedVal l
+  let base = dropLenGet ()
+  let resultSlot = allocSlot ()
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  let mergeL = freshLabel ()
+  let isT = llCallI32 "rt_is_ctor" ("i64 " ++ l ++ ", i32 " ++ strFromInt (metaTrueId ()))
+  let c = llCmpI32NeZero isT
+  llCondBr c thenL elseL
+  llLabel thenL
+  let tv = emitBoolRetained 1
+  storeSlot resultSlot tv
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  dropPush lslot
+  llLabel elseL
+  let rv = emitValueBoxed (rxRhs e)
+  storeSlot resultSlot rv
+  releaseDropsTo (base - 1)
+  llBr mergeL
+  setDropLen (base - 1)
+  llLabel mergeL
+  loadSlot resultSlot
+
+export emitInterp parts = do
+  let n = arrayLength parts
+  if n == 0 then do
+    let c = emitStringConst ""
+    llCallI64 "rt_str_new" ("ptr " ++ c ++ ", i64 0")
+  else do
+    let vals = arrayNew ()
+    emitInterpParts parts 0 n vals
+    let arr = allocArrayI64 n
+    storeInterpVals vals 0 n arr
+    let call = llCallI64 "rt_str_concat_many" ("i32 " ++ strFromInt n ++ ", ptr " ++ arr)
+    releaseValList vals
+    call
+
+export emitInterpParts parts i n vals =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    let v =
+      case p of
+        RIPText s => do
+          let c = emitStringConst s
+          llCallI64 "rt_str_new" ("ptr " ++ c ++ ", i64 " ++ strFromInt (strLength s))
+        RIPExpr ex => do
+          let sv = emitValueBoxed ex
+          let slot = pushOwnedVal sv
+          let r = llCallI64 "rt_str_of_val" ("i64 " ++ sv)
+          releaseDropsTo (dropLenGet () - 1)
+          0
+          r
+    arrayPush vals v
+    emitInterpParts parts (i + 1) n vals
+
+export storeInterpVals vals i n arr =
+  if i >= n then 0
+  else do
+    storeArrayI64 arr n i (arrayGet vals i)
+    storeInterpVals vals (i + 1) n arr
+
+export emitLam e = do
+  let job = arrayGet (cgJobs ()) (rxLid e)
+  let free = job.ljFree
+  let n = arrayLength free
+  if n == 0 then
+    emitClosureConst job.ljCName (arrayLength (rxParamIds e)) 0
+  else do
+    let arr = allocArrayI64 n
+    let temps = arrayNew ()
+    emitLamCaps free 0 n arr temps
+    let c = llCallI64 "rt_closure" ("ptr @" ++ job.ljCName ++ ", i32 " ++ strFromInt (arrayLength (rxParamIds e)) ++ ", i32 " ++ strFromInt n ++ ", ptr " ++ arr)
+    releaseValList temps
+    c
+
+export emitLamCaps free i n arr temps =
+  if i >= n then 0
+  else do
+    let pid = arrayGet free i
+    let rep = varDeclRep pid
+    let slot = varSlotName pid
+    let v =
+      if rep == RepBoxed then loadSlotRep slot RepBoxed
+      else do
+        let sv = TVal rep (loadSlotRep slot rep)
+        let bv = boxTVal sv
+        arrayPush temps bv.tvVal
+        bv.tvVal
+    storeArrayI64 arr n i v
+    emitLamCaps free (i + 1) n arr temps
+
+-- ---------------- case/match lowering ----------------
+
+export emitCaseExpr e = do
+  let scrut = emitValueBoxed (rxScrut e)
+  let scrutSlot = pushOwnedVal scrut
+  let scrutDim = dropLenGet ()
+  let resultSlot = allocSlot ()
+  let mergeL = freshLabel ()
+  let alts = rxAlts e
+  emitCaseAlts alts 0 (arrayLength alts) scrut scrutDim resultSlot mergeL
+  llLabel mergeL
+  setDropLen scrutDim
+  let res = loadSlot resultSlot
+  releaseDropsTo (scrutDim - 1)
+  res
+
+export emitCaseAlts alts i n scrut scrutDim resultSlot mergeL =
+  if i >= n then do
+    llCallVoid "rt_match_fail" ""
+    llUnreachable ()
+  else do
+    let alt = arrayGet alts i
+    let failL = freshLabel ()
+    let okL = freshLabel ()
+    let pats = arrayOf alt.rpat
+    let vals = arrayOf scrut
+    emitPatTestChain pats vals 0 1 okL failL
+    llLabel okL
+    setDropLen scrutDim
+    let bindings = arrayNew ()
+    emitPatBind alt.rpat scrut bindings
+    let body = emitValueBoxed alt.rbody
+    storeSlot resultSlot body
+    releaseDropsTo scrutDim
+    llBr mergeL
+    llLabel failL
+    setDropLen scrutDim
+    emitCaseAlts alts (i + 1) n scrut scrutDim resultSlot mergeL
+
+-- ---------------- pattern tests ----------------
+
+export emitPatTestChain pats vals i n okL failL =
+  if i >= n then llBr okL
+  else if i + 1 >= n then
+    emitPatTest (arrayGet pats i) (arrayGet vals i) okL failL
+  else do
+    let nextL = freshLabel ()
+    emitPatTest (arrayGet pats i) (arrayGet vals i) nextL failL
+    llLabel nextL
+    emitPatTestChain pats vals (i + 1) n okL failL
+
+export emitPatTest pat val okL failL =
+  case pat of
+    RPWild => llBr okL
+    RPVar _ _ => llBr okL
+    RPAs pid _ inner =>
+      if pid >= 0 then emitPatTest inner val okL failL
+      else emitPatTest inner val okL failL
+    RPInt v =>
+      if v == 0 then emitPatTestIntZero val okL failL
+      else emitPatTestIntLit val v okL failL
+    RPChar v => emitPatTestChar val v okL failL
+    RPFloat v => emitPatTestFloat val v okL failL
+    RPString v => emitPatTestString val v okL failL
+    RPCon cid _ args =>
+      if cid == roleCtorId "core.nat.zero" then emitPatTestIntZero val okL failL
+      else if cid == roleCtorId "core.nat.succ" then emitPatTestNatSucc val args okL failL
+      else emitPatTestCon val cid args okL failL
+    RPTuple items => emitPatTestTuple val items okL failL
+    RPRecord fields open => emitPatTestRecord val fields open okL failL
+    _ => llBr okL
+
+export emitCondBranchOnI32 i32v okL failL = do
+  let c = llCmpI32NeZero i32v
+  llCondBr c okL failL
+
+export emitPatTestIntZero val okL failL = do
+  let aL = freshLabel ()
+  let bL = freshLabel ()
+  let cL = freshLabel ()
+  let isInt = llCallI32 "rt_is_int" ("i64 " ++ val)
+  emitCondBranchOnI32 isInt aL bL
+  llLabel aL
+  let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+  let eq0 = llCmpI64Eq iv "0"
+  let aOkL = freshLabel ()
+  let aNextL = freshLabel ()
+  llCondBr eq0 aOkL bL
+  llLabel aOkL
+  llBr okL
+  llLabel bL
+  let isAdt = llCallI32 "rt_is_adt" ("i64 " ++ val)
+  emitCondBranchOnI32 isAdt cL failL
+  llLabel cL
+  let tag = llCallI32 "rt_adt_tag" ("i64 " ++ val)
+  let zid = roleCtorId "core.nat.zero"
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp eq i32 " ++ tag ++ ", " ++ strFromInt zid)
+  llCondBr c okL failL
+
+export emitPatTestIntLit val lit okL failL = do
+  let aL = freshLabel ()
+  let isInt = llCallI32 "rt_is_int" ("i64 " ++ val)
+  emitCondBranchOnI32 isInt aL failL
+  llLabel aL
+  let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+  let c = llCmpI64Eq iv (strFromInt lit)
+  llCondBr c okL failL
+
+export emitPatTestChar val lit okL failL = do
+  let aL = freshLabel ()
+  let isC = llCallI32 "rt_is_char" ("i64 " ++ val)
+  emitCondBranchOnI32 isC aL failL
+  llLabel aL
+  let cv = llCallI64 "rt_char_code" ("i64 " ++ val)
+  let c = llCmpI64Eq cv (strFromInt lit)
+  llCondBr c okL failL
+
+export emitPatTestFloat val lit okL failL = do
+  let aL = freshLabel ()
+  let isF = llCallI32 "rt_is_float" ("i64 " ++ val)
+  emitCondBranchOnI32 isF aL failL
+  llLabel aL
+  let dv = llCallF64 "rt_float_as_double" ("i64 " ++ val)
+  let c = freshSsa ()
+  llInstr (c ++ " = fcmp oeq double " ++ dv ++ ", " ++ llFloatLit lit)
+  llCondBr c okL failL
+
+export emitPatTestString val lit okL failL = do
+  let aL = freshLabel ()
+  let isS = llCallI32 "rt_is_str" ("i64 " ++ val)
+  emitCondBranchOnI32 isS aL failL
+  llLabel aL
+  let cname = emitStringConst lit
+  let eq = llCallI32 "rt_str_eq_cstr" ("i64 " ++ val ++ ", ptr " ++ cname ++ ", i64 " ++ strFromInt (strLength lit))
+  emitCondBranchOnI32 eq okL failL
+
+export emitPatTestNatSucc val args okL failL = do
+  let aL = freshLabel ()
+  let isInt = llCallI32 "rt_is_int" ("i64 " ++ val)
+  emitCondBranchOnI32 isInt aL failL
+  llLabel aL
+  let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+  let c = llCmpI64Sgt iv "0"
+  let bL = freshLabel ()
+  llCondBr c bL failL
+  llLabel bL
+  let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild
+  emitPatTestNatOff argPat val 1 okL failL
+
+export emitPatTestNatOff pat val off okL failL =
+  case pat of
+    RPWild => llBr okL
+    RPVar _ _ => llBr okL
+    RPAs pid _ inner =>
+      if pid >= 0 then emitPatTestNatOff inner val off okL failL
+      else emitPatTestNatOff inner val off okL failL
+    RPCon cid _ args =>
+      if cid == roleCtorId "core.nat.succ" then do
+        let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+        let c = llCmpI64Sgt iv (strFromInt off)
+        let nextL = freshLabel ()
+        llCondBr c nextL failL
+        llLabel nextL
+        let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild
+        emitPatTestNatOff argPat val (off + 1) okL failL
+      else emitPatTest (RPCon cid "" args) val okL failL
+    RPInt v =>
+      if v == 0 && off == 0 then emitPatTestIntZero val okL failL
+      else do
+        let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+        let c = llCmpI64Eq iv (strFromInt (v + off))
+        llCondBr c okL failL
+    _ => emitPatTest pat val okL failL
+
+export emitPatTestCon val cid args okL failL = do
+  let aL = freshLabel ()
+  let isAdt = llCallI32 "rt_is_adt" ("i64 " ++ val)
+  emitCondBranchOnI32 isAdt aL failL
+  llLabel aL
+  let tag = llCallI32 "rt_adt_tag" ("i64 " ++ val)
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp eq i32 " ++ tag ++ ", " ++ strFromInt cid)
+  let bL = freshLabel ()
+  llCondBr c bL failL
+  llLabel bL
+  let n = arrayLength args
+  if n == 0 then llBr okL
+  else do
+    let vals = arrayNew ()
+    emitConFieldVals val n vals 0
+    emitPatTestChain args vals 0 n okL failL
+
+export emitConFieldVals val n vals i =
+  if i >= n then 0
+  else do
+    let f = llCallI64 "rt_adt_field" ("i64 " ++ val ++ ", i32 " ++ strFromInt i)
+    arrayPush vals f
+    emitConFieldVals val n vals (i + 1)
+
+export emitPatTestTuple val items okL failL = do
+  let aL = freshLabel ()
+  let isP = llCallI32 "rt_is_pair" ("i64 " ++ val)
+  emitCondBranchOnI32 isP aL failL
+  llLabel aL
+  let n = arrayLength items
+  let cnt = llCallI32 "rt_pair_count" ("i64 " ++ val)
+  let c = freshSsa ()
+  llInstr (c ++ " = icmp eq i32 " ++ cnt ++ ", " ++ strFromInt n)
+  let bL = freshLabel ()
+  llCondBr c bL failL
+  llLabel bL
+  if n == 0 then llBr okL
+  else do
+    let vals = arrayNew ()
+    emitPairFieldVals val n vals 0
+    emitPatTestChain items vals 0 n okL failL
+
+export emitPairFieldVals val n vals i =
+  if i >= n then 0
+  else do
+    let f = llCallI64 "rt_pair_field" ("i64 " ++ val ++ ", i32 " ++ strFromInt i)
+    arrayPush vals f
+    emitPairFieldVals val n vals (i + 1)
+
+export emitPatTestRecord val fields open okL failL = do
+  let aL = freshLabel ()
+  let isR = llCallI32 "rt_is_rec" ("i64 " ++ val)
+  emitCondBranchOnI32 isR aL failL
+  llLabel aL
+  let n = arrayLength fields
+  if open then
+    emitRecordHasChain val fields 0 n okL failL
+  else do
+    let cntL = freshLabel ()
+    let cnt = llCallI32 "rt_rec_count" ("i64 " ++ val)
+    let c = freshSsa ()
+    llInstr (c ++ " = icmp eq i32 " ++ cnt ++ ", " ++ strFromInt n)
+    llCondBr c cntL failL
+    llLabel cntL
+    emitRecordHasChain val fields 0 n okL failL
+
+export emitRecordHasChain val fields i n okL failL =
+  if i >= n then
+    emitRecordFieldTests val fields 0 n okL failL
+  else do
+    let f = arrayGet fields i
+    let fid = case f of
+      MkCorePatField x _ _ => x
+    let has = llCallI32 "rt_rec_has" ("i64 " ++ val ++ ", i32 " ++ strFromInt fid)
+    let nextL = freshLabel ()
+    emitCondBranchOnI32 has nextL failL
+    llLabel nextL
+    emitRecordHasChain val fields (i + 1) n okL failL
+
+export emitRecordFieldTests val fields i n okL failL =
+  if i >= n then llBr okL
+  else do
+    let f = arrayGet fields i
+    let nextL = if i + 1 >= n then okL else freshLabel ()
+    case f of
+      MkCorePatField fid _ fp => do
+        let fv = llCallI64 "rt_rec_get" ("i64 " ++ val ++ ", i32 " ++ strFromInt fid)
+        emitPatTest fp fv nextL failL
+        if i + 1 < n then do
+          llLabel nextL
+          emitRecordFieldTests val fields (i + 1) n okL failL
+        else 0
+
+-- ---------------- pattern binding ----------------
+
+export emitPatBindTyped pat val ty bindings =
+  let rep = repOfTypeId ty in
+  if rep == RepBoxed then emitPatBind pat val bindings
+  else
+    case pat of
+      RPWild => 0
+      RPVar pid _ => bindVarTypedBorrowed pid val rep bindings
+      RPAs pid _ inner => do
+        if pid >= 0 then bindVarTypedBorrowed pid val rep bindings else 0
+        emitPatBindTyped inner val ty bindings
+      RPTuple _ => bindTypedAggPat pat val rep bindings
+      RPRecord _ _ => bindTypedAggPat pat val rep bindings
+      _ => emitPatBind pat val bindings
+
+export bindTypedAggPat pat val rep bindings =
+  if repIsAgg rep == 1 then do
+    let uv = unboxBorrowed val rep
+    emitPatBindTVal pat uv bindings
+  else emitPatBind pat val bindings
+
+export bindVarTypedBorrowed pid val rep bindings = do
+  let slot = ensureVarSlotRep pid rep
+  if rep == RepBoxed then do
+    let rv = retainVal val
+    storeSlotRep slot RepBoxed rv
+    dropPushRep slot RepBoxed
+    arrayPush bindings slot
+  else do
+    let uv = unboxBorrowed val rep
+    let rv = retainByRepVal rep uv.tvVal
+    storeSlotRep slot rep rv
+    dropPushRep slot rep
+    arrayPush bindings slot
+
+export emitPatBindTypedList pats vals tys i n bindings =
+  if i >= n then 0
+  else do
+    let ty = if i < arrayLength tys then arrayGet tys i else 0 - 1
+    emitPatBindTyped (arrayGet pats i) (arrayGet vals i) ty bindings
+    emitPatBindTypedList pats vals tys (i + 1) n bindings
+
+export emitPatBind pat val bindings =
+  case pat of
+    RPWild => 0
+    RPVar pid _ => bindVarFromBorrowed pid val bindings
+    RPAs pid _ inner =>
+      if pid >= 0 then do
+        bindVarFromBorrowed pid val bindings
+        emitPatBind inner val bindings
+      else emitPatBind inner val bindings
+    RPCon cid _ args =>
+      if cid == roleCtorId "core.nat.zero" then 0
+      else if cid == roleCtorId "core.nat.succ" then
+        let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild in
+        emitPatBindNatOff argPat val 1 bindings
+      else do
+        let n = arrayLength args
+        emitPatBindConFields args val n bindings 0
+    RPTuple items => emitPatBindTuple items val bindings 0 (arrayLength items)
+    RPRecord fields _ => emitPatBindRecord fields val bindings 0 (arrayLength fields)
+    _ => 0
+
+export bindVarFromBorrowed pid val bindings = do
+  let slot = ensureVarSlot pid
+  let rv = retainVal val
+  storeSlot slot rv
+  dropPush slot
+  arrayPush bindings slot
+
+export emitPatBindConFields args val n bindings i =
+  if i >= n then 0
+  else do
+    let f = llCallI64 "rt_adt_field" ("i64 " ++ val ++ ", i32 " ++ strFromInt i)
+    emitPatBind (arrayGet args i) f bindings
+    emitPatBindConFields args val n bindings (i + 1)
+
+export emitPatBindTuple items val bindings i n =
+  if i >= n then 0
+  else do
+    let f = llCallI64 "rt_pair_field" ("i64 " ++ val ++ ", i32 " ++ strFromInt i)
+    emitPatBind (arrayGet items i) f bindings
+    emitPatBindTuple items val bindings (i + 1) n
+
+export emitPatBindRecord fields val bindings i n =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField fid _ fp => do
+        let fv = llCallI64 "rt_rec_get" ("i64 " ++ val ++ ", i32 " ++ strFromInt fid)
+        emitPatBind fp fv bindings
+        emitPatBindRecord fields val bindings (i + 1) n
+
+export emitPatBindNatOff pat val off bindings =
+  case pat of
+    RPWild => 0
+    RPVar pid _ =>
+      if off == 0 then bindVarFromBorrowed pid val bindings
+      else do
+        let nv = natSubOwned val off
+        let slot = ensureVarSlot pid
+        storeSlot slot nv
+        dropPush slot
+        arrayPush bindings slot
+    RPAs pid _ inner =>
+      if off == 0 then do
+        bindVarFromBorrowed pid val bindings
+        emitPatBind inner val bindings
+      else do
+        let nv = natSubOwned val off
+        let scratch = pushOwnedVal nv
+        if pid >= 0 then bindVarFromBorrowed pid nv bindings else 0
+        emitPatBind inner nv bindings
+        arrayPush bindings scratch
+    RPCon cid _ args =>
+      if cid == roleCtorId "core.nat.succ" then
+        let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild in
+        emitPatBindNatOff argPat val (off + 1) bindings
+      else emitPatBind pat val bindings
+    RPInt _ => 0
+    _ => emitPatBind pat val bindings
+
+export natSubOwned val off = do
+  let iv = llCallI64 "rt_as_int" ("i64 " ++ val)
+  let t = freshSsa ()
+  llInstr (t ++ " = sub i64 " ++ iv ++ ", " ++ strFromInt off)
+  llCallI64 "rt_int" ("i64 " ++ t)
+
+-- ---------------- tail-position lowering ----------------
+
+export emitTailStmt e fiId =
+  let k = rxKind e in
+  if k == RLet then emitTailLet e fiId
+  else if k == RStmt then emitTailLet e fiId
+  else if k == RIf then emitTailIf e fiId
+  else if k == RCase then emitTailCase e fiId
+  else if k == RAnnot then emitTailStmt (rxAnnotExpr e) fiId
+  else if k == RApp && rxKind (rxFnExpr e) == RTopFn && (rxTopFnInfo (rxFnExpr e)).fiId == fiId && arrayLength (rxArgs e) == (rxTopFnInfo (rxFnExpr e)).fiArity then
+    emitTailSelfCall e
+  else if k == RApp && rxKind (rxFnExpr e) == RTopFn && arrayLength (rxArgs e) == (rxTopFnInfo (rxFnExpr e)).fiArity then
+    emitTailTopCall e
+  else do
+    let retRep = arrayGet gLlvmFnRetRep 0
+    let v = emitValue e
+    let vc = coerceTVal v retRep
+    storeSlotRep (arrayGet gLlvmResultSlot 0) retRep vc.tvVal
+    releaseDropsAll ()
+    llBr (arrayGet gLlvmLoopDone 0)
+
+export emitTailLet e fiId = do
+  let base = dropLenGet ()
+  let rhsExpr = rxRhs e
+  let binderRep = repOfExpr rhsExpr
+  let rhs = emitValue rhsExpr
+  let rhsC = coerceTVal rhs binderRep
+  let slot = ensureVarSlotRep (rxVarId e) binderRep
+  storeSlotRep slot binderRep rhsC.tvVal
+  dropPushRep slot binderRep
+  emitTailStmt (rxBody e) fiId
+  setDropLen base
+  0
+
+export emitTailIf e fiId = do
+  let condV = emitBoolValue (rxCond e)
+  let base = dropLenGet ()
+  let thenL = freshLabel ()
+  let elseL = freshLabel ()
+  llCondBr condV.tvVal thenL elseL
+  llLabel thenL
+  emitTailStmt (rxThenE e) fiId
+  setDropLen base
+  llLabel elseL
+  emitTailStmt (rxElseE e) fiId
+  setDropLen base
+  0
+
+export emitTailSelfCall e =
+  if arrayGet gLlvmFnTyped 0 == 1 then emitTailSelfTyped e
+  else emitTailSelfCallBoxed e
+
+export emitTailSelfCallBoxed e = do
+  let args = rxArgs e
+  let n = arrayLength args
+  let vals = evalArgsValues args
+  let la = arrayGet gLlvmFnLa 0
+  let arity = arrayGet gLlvmFnArity 0
+  emitTailSelfTransfer vals 0 n la arity
+  releaseDropsAll ()
+  llBr (arrayGet gLlvmLoopTop 0)
+  0
+
+export emitTailSelfTransfer vals i n la arity =
+  if i >= n then 0
+  else do
+    let old = loadArrayI64 la arity i
+    llCallVoid "rt_release" ("i64 " ++ old)
+    storeArrayI64 la arity i (arrayGet vals i)
+    emitTailSelfTransfer vals (i + 1) n la arity
+
+export emitTailSelfTyped e = do
+  let args = rxArgs e
+  let reps = arrayGet gLlvmFnTypedReps 0
+  let slots = arrayGet gLlvmFnTypedSlots 0
+  let n = arrayLength args
+  let vals = arrayNew ()
+  evalTypedCallArgs args reps 0 n vals
+  emitTailSelfTypedTransfer vals reps slots 0 n
+  releaseDropsAll ()
+  llBr (arrayGet gLlvmLoopTop 0)
+  0
+
+export emitTailSelfTypedTransfer vals reps slots i n =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    let slot = arrayGet slots i
+    let tv = arrayGet vals i
+    if rep == RepBoxed then do
+      let old = loadSlotRep slot rep
+      releaseVal old
+      storeSlotRep slot rep tv.tvVal
+    else if repIsAgg rep == 1 then do
+      let old = loadSlotRep slot rep
+      let ignored = releaseByRepVal rep old
+      storeSlotRep slot rep tv.tvVal
+    else
+      storeSlotRep slot rep tv.tvVal
+    emitTailSelfTypedTransfer vals reps slots (i + 1) n
+
+export emitTailTopCall e = do
+  let fn = rxTopFnInfo (rxFnExpr e)
+  let a = buildArgsArray (rxArgs e)
+  let t = llCallI64 "rt_tail_make" ("ptr @" ++ fn.fiCName ++ ", i32 " ++ strFromInt a.laCount ++ ", " ++ argsArrOperand a)
+  storeSlot (arrayGet gLlvmResultSlot 0) t
+  releaseValList a.laVals
+  releaseDropsAll ()
+  llBr (arrayGet gLlvmLoopDone 0)
+  0
+
+export emitTailCase e fiId = do
+  let sv = emitValue (rxScrut e)
+  let slot = pushOwnedValRep sv.tvRep sv.tvVal
+  let scrutDim = dropLenGet ()
+  let alts = rxAlts e
+  emitTailCaseAlts alts 0 (arrayLength alts) sv scrutDim fiId
+  setDropLen (scrutDim - 1)
+  0
+
+export emitTailCaseAlts alts i n scrutTV scrutDim fiId =
+  if i >= n then do
+    llCallVoid "rt_match_fail" ""
+    llUnreachable ()
+  else do
+    let alt = arrayGet alts i
+    let failL = freshLabel ()
+    let okL = freshLabel ()
+    emitTVPatTest alt.rpat scrutTV okL failL
+    llLabel okL
+    setDropLen scrutDim
+    let bindings = arrayNew ()
+    emitPatBindTVal alt.rpat scrutTV bindings
+    emitTailStmt alt.rbody fiId
+    setDropLen scrutDim
+    llLabel failL
+    setDropLen scrutDim
+    emitTailCaseAlts alts (i + 1) n scrutTV scrutDim fiId
+
+-- ---------------- function tail-match loop ----------------
+
+export emitTailFunctionBody fi = do
+  let arity = fi.fiArity
+  let laSize = if arity < 1 then 1 else arity
+  let la = allocArrayI64 laSize
+  let resultSlot = allocSlot ()
+  arraySet gLlvmFnLa 0 la
+  arraySet gLlvmFnArity 0 laSize
+  arraySet gLlvmResultSlot 0 resultSlot
+  let loopTop = freshLabel ()
+  let loopDone = freshLabel ()
+  arraySet gLlvmLoopTop 0 loopTop
+  arraySet gLlvmLoopDone 0 loopDone
+  storeSlot resultSlot "0"
+  emitFnArgInit la laSize arity 0
+  llBr loopTop
+  llLabel loopTop
+  let scrutVals = arrayNew ()
+  let scrutDim = emitFnScruts la laSize arity scrutVals 0 (dropLenGet ())
+  let argTys = fnParamTypes fi
+  let clauses = fi.fiClauses
+  let n = arrayLength clauses
+  let patsList = arrayNew ()
+  let bodies = arrayNew ()
+  emitFnClauseParts clauses 0 n patsList bodies
+  setDropLen scrutDim
+  emitTailClauses patsList bodies argTys 0 n scrutVals scrutDim fi.fiId loopDone loopTop
+  llLabel loopDone
+  setDropLen 0
+  emitFnArgRelease la laSize arity 0
+  let rv = loadSlot resultSlot
+  llRetI64 rv
+  0
+
+export fnParamTypes fi = do
+  let out = arrayNew ()
+  if schemeBoxHas fi.fiSchemeBox == 1 then
+    fnParamTypesGo (schemeBoxGet fi.fiSchemeBox).scType fi.fiArity 0 out
+  else 0
+  out
+
+export fnParamTypesGo ty n i out =
+  if i >= n then 0
+  else
+    let r = tyResolve ty in
+    if tyKind r == TyFun then do
+      let node = tyNode r
+      arrayPush out (nodeFunArg node)
+      fnParamTypesGo (nodeFunRet node) n (i + 1) out
+    else 0
+
+export fnParamReps fi = do
+  let tys = fnParamTypes fi
+  let reps = arrayNew ()
+  fnParamRepsGo tys 0 (arrayLength tys) reps
+  reps
+
+export fnParamRepsGo tys i n reps =
+  if i >= n then 0
+  else do
+    arrayPush reps (abiRepOfTypeId (arrayGet tys i))
+    fnParamRepsGo tys (i + 1) n reps
+
+export repListHasScalar reps i n =
+  if i >= n then 0
+  else if repIsTrivial (arrayGet reps i) == 1 then 1
+  else repListHasScalar reps (i + 1) n
+
+export patTrivial p =
+  case p of
+    RPWild => 1
+    RPVar _ _ => 1
+    RPAs _ _ inner => patTrivial inner
+    _ => 0
+
+export patsTrivial pats i n =
+  if i >= n then 1
+  else if patTrivial (arrayGet pats i) == 1 then patsTrivial pats (i + 1) n
+  else 0
+
+export fiClausesSimple fi =
+  fiClausesSimpleGo fi.fiClauses fi.fiArity 0 (arrayLength fi.fiClauses)
+
+export fiClausesSimpleGo cls arity i n =
+  if i >= n then 1
+  else
+    let cl = arrayGet cls i in
+    if arrayLength cl.rcPats == arity && patsTrivial cl.rcPats 0 arity == 1 then
+      fiClausesSimpleGo cls arity (i + 1) n
+    else 0
+
+export fnNeedsTypedAbi fi = do
+  let key = strFromInt fi.fiId
+  let cache = arrayGet gTypedAbiCacheBox 0
+  if mapHas cache key then mapGet cache key 0
+  else do
+    let result = computeFnNeedsTypedAbi fi
+    mapSet cache key result
+    result
+
+export computeFnNeedsTypedAbi fi =
+  if fi.fiArity <= 0 then 0
+  else if schemeBoxHas fi.fiSchemeBox != 1 then 0
+  else
+    let reps = fnParamReps fi in
+    if arrayLength reps != fi.fiArity then 0
+    else if repListHasScalar reps 0 (arrayLength reps) == 0 then 0
+    else if fiClausesArityOk fi == 1 then 1
+    else 0
+
+export fiClausesArityOk fi =
+  fiClausesArityOkGo fi.fiClauses fi.fiArity 0 (arrayLength fi.fiClauses)
+
+export fiClausesArityOkGo cls arity i n =
+  if i >= n then 1
+  else if arrayLength (arrayGet cls i).rcPats == arity then
+    fiClausesArityOkGo cls arity (i + 1) n
+  else 0
+
+export fnReturnTypeId fi =
+  if schemeBoxHas fi.fiSchemeBox != 1 then 0 - 1
+  else walkArrowType (schemeBoxGet fi.fiSchemeBox).scType fi.fiArity
+
+export walkArrowType ty n =
+  if n <= 0 then ty
+  else
+    let r = tyResolve ty in
+    if tyKind r == TyFun then walkArrowType (nodeFunRet (tyNode r)) (n - 1)
+    else 0 - 1
+
+export fnReturnRep fi = abiRepOfTypeId (fnReturnTypeId fi)
+
+export fnScalarRet fi = do
+  let key = strFromInt fi.fiId
+  let cache = arrayGet gScalarRetCacheBox 0
+  if mapHas cache key then mapGet cache key 0
+  else do
+    let result = computeFnScalarRet fi
+    mapSet cache key result
+    result
+
+export computeFnScalarRet fi =
+  if fnNeedsTypedAbi fi != 1 then 0
+  else if repIsTrivial (fnReturnRep fi) == 0 then 0
+  else if hasCrossTailCall fi == 1 then 0
+  else 1
+
+export hasCrossTailCall fi =
+  clausesHaveCrossTail fi.fiId fi.fiClauses 0 (arrayLength fi.fiClauses)
+
+export clausesHaveCrossTail fiId cls i n =
+  if i >= n then 0
+  else if tailExprCross fiId (arrayGet cls i).rcBody == 1 then 1
+  else clausesHaveCrossTail fiId cls (i + 1) n
+
+export tailExprCross fiId e =
+  let k = rxKind e in
+  if k == RLet || k == RStmt then tailExprCross fiId (rxBody e)
+  else if k == RIf then
+    if tailExprCross fiId (rxThenE e) == 1 then 1 else tailExprCross fiId (rxElseE e)
+  else if k == RCase then tailAltsCross fiId (rxAlts e) 0 (arrayLength (rxAlts e))
+  else if k == RAnnot then tailExprCross fiId (rxAnnotExpr e)
+  else if k == RApp && rxKind (rxFnExpr e) == RTopFn && arrayLength (rxArgs e) == (rxTopFnInfo (rxFnExpr e)).fiArity then
+    if (rxTopFnInfo (rxFnExpr e)).fiId == fiId then 0 else 1
+  else 0
+
+export tailAltsCross fiId alts i n =
+  if i >= n then 0
+  else if tailExprCross fiId (arrayGet alts i).rbody == 1 then 1
+  else tailAltsCross fiId alts (i + 1) n
+
+export typedParamList reps = do
+  let out = arrayNew ()
+  typedParamListGo reps 0 (arrayLength reps) out
+  cat (joinWith out ", ")
+
+export typedParamListGo reps i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (repLlvmTy (arrayGet reps i) ++ " %p_" ++ strFromInt i)
+    typedParamListGo reps (i + 1) n out
+
+export bindVarFromTVal pid tv bindings = do
+  let rep = tv.tvRep
+  let slot = ensureVarSlotRep pid rep
+  let stored = retainByRepVal rep tv.tvVal
+  storeSlotRep slot rep stored
+  dropPushRep slot rep
+  arrayPush bindings slot
+
+export emitPatBindTVal pat tv bindings =
+  if tv.tvRep == RepBoxed then emitPatBind pat tv.tvVal bindings
+  else if repIsAgg tv.tvRep == 1 then emitPatBindAggTVal pat tv bindings
+  else
+    case pat of
+      RPWild => 0
+      RPVar pid _ => bindVarFromTVal pid tv bindings
+      RPAs pid _ inner => do
+        if pid >= 0 then bindVarFromTVal pid tv bindings else 0
+        emitPatBindTVal inner tv bindings
+      RPCon cid _ args =>
+        if cid == roleCtorId "core.nat.succ" && tv.tvRep == RepI64 then do
+          let sub = emitNatSubVal tv.tvVal 1
+          let argPat = if arrayLength args > 0 then arrayGet args 0 else RPWild
+          emitPatBindTVal argPat (TVal RepI64 sub) bindings
+        else if cid == roleCtorId "core.nat.zero" || cid == roleCtorId "core.bool.true" || cid == roleCtorId "core.bool.false" || cid == roleCtorId "core.unit.unit" then 0
+        else emitPatBind pat tv.tvVal bindings
+      RPTuple _ => emitPatBind pat tv.tvVal bindings
+      RPRecord _ _ => emitPatBind pat tv.tvVal bindings
+      _ => 0
+
+export emitPatBindAggTVal pat tv bindings =
+  case pat of
+    RPWild => 0
+    RPVar pid _ => bindVarFromTVal pid tv bindings
+    RPAs pid _ inner => do
+      if pid >= 0 then bindVarFromTVal pid tv bindings else 0
+      emitPatBindTVal inner tv bindings
+    RPTuple items => emitPatBindAggTuple tv items bindings 0 (arrayLength items)
+    RPRecord fields _ => emitPatBindAggRecord tv fields bindings 0 (arrayLength fields)
+    _ => 0
+
+export emitPatBindAggTuple tv items bindings i n =
+  if i >= n then 0
+  else do
+    let layout = aggLayout tv.tvRep
+    if layout.alKind != 1 || arrayLength layout.alFieldReps != n then 0
+    else do
+      let fr = arrayGet layout.alFieldReps i
+      let fv = extractAggField tv.tvRep tv.tvVal i
+      emitPatBindTVal (arrayGet items i) (TVal fr fv) bindings
+      emitPatBindAggTuple tv items bindings (i + 1) n
+
+export emitPatBindAggRecord tv fields bindings i n =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField fid label fp => do
+        let idx = aggFieldIndex tv.tvRep fid
+        if idx < 0 then 0
+        else do
+          let layout = aggLayout tv.tvRep
+          let fr = arrayGet layout.alFieldReps idx
+          let fv = extractAggField tv.tvRep tv.tvVal idx
+          emitPatBindTVal fp (TVal fr fv) bindings
+          emitPatBindAggRecord tv fields bindings (i + 1) n
+
+export emitTypedParamSlots reps i n slots =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    let slot = allocSlotRep rep
+    let p = "%p_" ++ strFromInt i
+    let rv = retainByRepVal rep p
+    storeSlotRep slot rep rv
+    arrayPush slots slot
+    emitTypedParamSlots reps (i + 1) n slots
+
+export emitTypedParamSlotReleases reps slots i n =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    if rep == RepBoxed then do
+      let v = loadSlotRep (arrayGet slots i) rep
+      releaseVal v
+    else if repIsAgg rep == 1 then do
+      let v = loadSlotRep (arrayGet slots i) rep
+      let ignored = releaseByRepVal rep v
+      0
+    else 0
+    emitTypedParamSlotReleases reps slots (i + 1) n
+
+export emitTypedClauseBind fi reps slots bindings =
+  let clauses = fi.fiClauses in
+  if arrayLength clauses == 0 then 0
+  else
+    let pats = (arrayGet clauses 0).rcPats in
+    emitTypedClauseBindGo pats reps slots 0 (arrayLength reps) bindings
+
+export emitTypedClauseBindGo pats reps slots i n bindings =
+  if i >= n then 0
+  else do
+    let rep = arrayGet reps i
+    let slot = arrayGet slots i
+    let lv = loadSlotRep slot rep
+    let tv = TVal rep lv
+    emitPatBindTVal (arrayGet pats i) tv bindings
+    emitTypedClauseBindGo pats reps slots (i + 1) n bindings
+
+export emitTailFunctionBodyTyped fi reps = do
+  let n = arrayLength reps
+  arraySet gLlvmFnTyped 0 1
+  arraySet gLlvmFnTypedReps 0 reps
+  let retRep = if fnScalarRet fi == 1 then fnReturnRep fi else RepBoxed
+  arraySet gLlvmFnRetRep 0 retRep
+  let resultSlot = allocSlotRep retRep
+  arraySet gLlvmResultSlot 0 resultSlot
+  let slots = arrayNew ()
+  emitTypedParamSlots reps 0 n slots
+  arraySet gLlvmFnTypedSlots 0 slots
+  storeSlotRep resultSlot retRep (repZero retRep)
+  let loopTop = freshLabel ()
+  let loopDone = freshLabel ()
+  arraySet gLlvmLoopTop 0 loopTop
+  arraySet gLlvmLoopDone 0 loopDone
+  llBr loopTop
+  llLabel loopTop
+  let tvs = arrayNew ()
+  emitLoadParamTVals reps slots 0 n tvs
+  let clauses = fi.fiClauses
+  emitTailTypedClauses clauses 0 (arrayLength clauses) tvs
+  llLabel loopDone
+  setDropLen 0
+  emitTypedParamSlotReleases reps slots 0 n
+  let rv = loadSlotRep resultSlot retRep
+  llRetTyped retRep rv
+  0
+
+export emitFnArgInit la laSize arity i =
+  if i >= arity then 0
+  else do
+    let p = ptrElem "%args" i
+    let v = loadPtrI64 p
+    let rv = retainVal v
+    storeArrayI64 la laSize i rv
+    emitFnArgInit la laSize arity (i + 1)
+
+export emitFnArgRelease la laSize arity i =
+  if i >= arity then 0
+  else do
+    let v = loadArrayI64 la laSize i
+    releaseVal v
+    emitFnArgRelease la laSize arity (i + 1)
+
+export emitFnScruts la laSize arity vals i dim =
+  if i >= arity then dim
+  else do
+    let v = loadArrayI64 la laSize i
+    let rv = retainVal v
+    let slot = allocSlot ()
+    storeSlot slot rv
+    dropPush slot
+    arrayPush vals rv
+    emitFnScruts la laSize arity vals (i + 1) (dim + 1)
+
+export emitFnClauseParts clauses i n patsList bodies =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    arrayPush patsList cl.rcPats
+    arrayPush bodies cl.rcBody
+    emitFnClauseParts clauses (i + 1) n patsList bodies
+
+export emitTailClauses patsList bodies argTys i n scrutVals scrutDim fiId loopDone loopTop =
+  if i >= n then do
+    llCallVoid "rt_match_fail" ""
+    llUnreachable ()
+  else do
+    let failL = freshLabel ()
+    let okL = freshLabel ()
+    let pats = arrayGet patsList i
+    emitPatTestChain pats scrutVals 0 (arrayLength pats) okL failL
+    llLabel okL
+    setDropLen scrutDim
+    let bindings = arrayNew ()
+    emitPatBindTypedList pats scrutVals argTys 0 (arrayLength pats) bindings
+    emitTailStmt (arrayGet bodies i) fiId
+    setDropLen scrutDim
+    llLabel failL
+    setDropLen scrutDim
+    emitTailClauses patsList bodies argTys (i + 1) n scrutVals scrutDim fiId loopDone loopTop
+
+export emitPatBindList pats vals i n bindings =
+  if i >= n then 0
+  else do
+    emitPatBind (arrayGet pats i) (arrayGet vals i) bindings
+    emitPatBindList pats vals (i + 1) n bindings

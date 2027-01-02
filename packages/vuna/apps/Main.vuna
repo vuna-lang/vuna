@@ -1,36 +1,558 @@
--- vuna：统一入口（编译器命令 + `test`）。
--- main : () ->{} Int——由运行时执行；getArgs/exit 走 io 原语 @vuna@io@getArgs / @vuna@prim_eff_exit。
--- 编译器包的跨包可见面由 `compiler/vuna.toml` 的 `[export].modules` 控制；`elab` 按源码
--- 文件检查整个包，不按导出面裁剪。只服务工具链/调试的模块不要从这里 import（也不导出）。
--- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Codegen.Llvm
+import Compiler.Core.Program
+import Compiler.Surface.Loader
+import Compiler.Surface.Manifest
+import Compiler.Tool.Test.Driver
+import qualified Compiler.Tool.Test.Runner as TestRunner
+import qualified Test.Process as TP
+-- ---------------------------------------------------------------
+-- CLI
+-- ---------------------------------------------------------------
 
-import Base.Data.List
-import Base
-import Compiler.Common.EffectCompat
-import Apps.Compiler.Cli
-import Apps.Test.Cli as TestCli
-import Apps.Fmt.Cli as FmtCli
-import Base.Effect
-import Base.Effect.Process as EffProcess
-import Base.Effect.Tty as EffTty
+export compileToLlvm entry root stdlib tpde = do
+  setLlvmTpdeMode tpde
+  loadProject root stdlib entry
+  resolveProject ()
+  let ll = generateProgramLlvm ()
+  ll
 
-main : () ->{cli, EffTty.tty} Int
-main = mainBody
+export backendOf opts = optGet opts "backend" "llvm"
 
--- | 内部：入口主体。
-mainBody : () ->{cli, EffTty.tty} Int
-mainBody = \_ =>
-  let
-    args = effectEntriesToList (selfArgs ())
-    code = runCli args
-  in selfExit code
+export tpdeLlcOf opts =
+  let explicit = optGet opts "tpdeLlc" "" in
+  if explicit != "" then explicit
+  else
+    let env = getEnv "VUNA_TPDE_LLC" in
+    if env != "" then env else "tpde-llc"
 
--- | 统一入口分发：`test` 归测试引擎，其余归编译器 CLI。
-runCli : List String ->{cli, EffTty.tty} Int
-runCli args =
-  case args of
-    "test" :: rest => TestCli.runTestCli rest
-    ["help", "test"] => TestCli.runTestCli ["--help"]
-    "fmt" :: rest => FmtCli.runFmtCli rest
-    ["help", "fmt"] => FmtCli.runFmtCli ["--help"]
-    _ => runCompilerCli args
+export validateBackend opts =
+  let b = backendOf opts in
+  if b == "llvm" || b == "llvm-tpde" then 0
+  else fail ("unknown backend: " ++ b)
+
+export optGet opts key def = if mapHas opts key then mapGet opts key 0 else def
+
+export parseCliArgs i n opts entryBox =
+  parseCliArgsUntil i n n opts entryBox
+
+export parseCliArgsUntil i stop n opts entryBox =
+  if i >= stop then 0
+  else
+    let arg = argAt i in
+    if arg == "-o" || arg == "--out" then do
+      mapSet opts "out" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--emit-llvm" then do
+      mapSet opts "emitLlvm" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--backend" then do
+      mapSet opts "backend" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--tpde-llc" then do
+      mapSet opts "tpdeLlc" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--root" then do
+      mapSet opts "root" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--stdlib" then do
+      mapSet opts "stdlib" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--runtime" then do
+      mapSet opts "runtime" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--runtime-obj" then do
+      mapSet opts "runtimeObj" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--cc" then do
+      mapSet opts "cc" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--only" then do
+      let arr =
+        if mapHas opts "only" then mapGet opts "only" (arrayNew ())
+        else arrayNew ()
+      arrayPush arr (argAt (i + 1))
+      mapSet opts "only" arr
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--name" then do
+      let arr =
+        if mapHas opts "name" then mapGet opts "name" (arrayNew ())
+        else arrayNew ()
+      arrayPush arr (argAt (i + 1))
+      mapSet opts "name" arr
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--list" then do
+      mapSet opts "list" "1"
+      parseCliArgsUntil (i + 1) stop n opts entryBox
+    else if arg == "--timeout" then do
+      mapSet opts "timeout" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--compiler" then do
+      mapSet opts "compiler" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--jobs" then do
+      mapSet opts "jobs" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if arg == "--build-driver" then do
+      mapSet opts "buildDriver" (argAt (i + 1))
+      parseCliArgsUntil (i + 2) stop n opts entryBox
+    else if stringStartsWith arg "--" == 1 then
+      fail ("unknown option: " ++ arg)
+    else do
+      arraySet entryBox 0 arg
+      parseCliArgsUntil (i + 1) stop n opts entryBox
+
+export findDoubleDash i n =
+  if i >= n then n
+  else if argAt i == "--" then i
+  else findDoubleDash (i + 1) n
+
+export resolveProjectRoot opts target =
+  let explicit = optGet opts "root" "" in
+  if explicit != "" then explicit
+  else
+    let absTarget = pathAbsNorm target in
+    if fileExists (absTarget ++ "/vuna.toml") then absTarget
+    else
+      let found = findPackageRoot absTarget in
+      if found != "" then found
+      else
+        if system ("test -d " ++ shellQuote target) == 0 then absTarget
+        else pathDirName absTarget
+
+export findStdlibUp dir =
+  let p = dir ++ "/packages/base/lib/Base/Prelude.vuna" in
+  if fileExists p then dir ++ "/packages/base/lib"
+  else if dir == "/" then ""
+  else findStdlibUp (pathDirName dir)
+
+export installedStdlib () = do
+  let env = getEnv "VUNA_STDLIB"
+  if env != "" && fileExists (env ++ "/Base/Prelude.vuna") then env
+  else
+    let exe = selfExe () in
+    if exe == "" then ""
+    else
+      let exeDir = pathDirName exe in
+      let prefix = pathDirName exeDir in
+      let sd = prefix ++ "/lib/vuna/packages/base/lib" in
+      if fileExists (sd ++ "/Base/Prelude.vuna") then sd
+      else
+        let prefix2 = pathDirName prefix in
+        let sd2 = prefix2 ++ "/lib/vuna/packages/base/lib" in
+        if fileExists (sd2 ++ "/Base/Prelude.vuna") then sd2 else ""
+
+export findInstalledRuntime () = do
+  let env = getEnv "VUNA_RUNTIME"
+  if env != "" && fileExists (env ++ "/vn_rt.c") then env
+  else
+    let exe = selfExe () in
+    if exe == "" then ""
+    else
+      let exeDir = pathDirName exe in
+      let prefix = pathDirName exeDir in
+      let rt = prefix ++ "/lib/vuna/runtime" in
+      if fileExists (rt ++ "/vn_rt.c") then rt
+      else
+        let prefix2 = pathDirName prefix in
+        let rt2 = prefix2 ++ "/lib/vuna/runtime" in
+        if fileExists (rt2 ++ "/vn_rt.c") then rt2 else ""
+
+export resolveRuntime opts =
+  let explicit = optGet opts "runtime" "" in
+  if explicit != "" then explicit
+  else
+    let cwdRt = pathAbsNorm "runtime" in
+    if fileExists (cwdRt ++ "/vn_rt.c") then "runtime"
+    else
+      let installed = findInstalledRuntime () in
+      if installed != "" then installed else "runtime"
+
+export resolveStdlib opts root =
+  let explicit = optGet opts "stdlib" "" in
+  if explicit != "" then explicit
+  else
+    let env = getEnv "VUNA_STDLIB" in
+    if env != "" && fileExists (env ++ "/Base/Prelude.vuna") then env
+    else
+      let wsStdlib = findWorkspaceStdlib (absNormPath root) in
+      if wsStdlib != "" then wsStdlib
+      else
+        let cwdWs = findWorkspaceStdlib (absNormPath ".") in
+        if cwdWs != "" then cwdWs
+        else
+          let installed = installedStdlib () in
+          if installed != "" then installed
+          else
+            let up = findStdlibUp (absNormPath root) in
+            if up != "" then up
+            else
+              let cwdUp = findStdlibUp (absNormPath ".") in
+              if cwdUp != "" then cwdUp else "packages/base/lib"
+
+export singleBuildLlvmCommand genLl outPath runtime cc runtimeObj =
+  if runtimeObj != "" then
+    cc ++ " -O1 -Wno-override-module -I " ++ runtime ++ " " ++ genLl ++ " " ++ runtimeObj ++ " -o " ++ outPath ++ " -lm"
+  else do
+    let rtSrc = runtime ++ "/vn_rt.c"
+    let rtHdr = runtime ++ "/vn_rt.h"
+    let rtObj = outPath ++ ".vn_rt.o"
+    let genObj = outPath ++ ".gen.o"
+    let parts = arrayNew ()
+    arrayPush parts ("if [ ! -f " ++ rtObj ++ " ] || [ " ++ rtSrc ++ " -nt " ++ rtObj ++ " ] || [ " ++ rtHdr ++ " -nt " ++ rtObj ++ " ]; then " ++ cc ++ " -O2 -std=gnu11 -w -I " ++ runtime ++ " -c " ++ rtSrc ++ " -o " ++ rtObj ++ " & p_rt=$!; else p_rt=; fi; ")
+    arrayPush parts (cc ++ " -O1 -Wno-override-module -c " ++ genLl ++ " -o " ++ genObj ++ " & p_gen=$!; ")
+    arrayPush parts "wait $p_gen || exit 1; "
+    arrayPush parts "if [ -n \"$p_rt\" ]; then wait $p_rt || exit 1; fi; "
+    arrayPush parts (cc ++ " " ++ genObj ++ " " ++ rtObj ++ " -o " ++ outPath ++ " -lm; rc=$?; rm -f " ++ genObj ++ "; exit $rc")
+    cat parts
+
+export singleBuildLlvmTpdeCommand genLl outPath runtime cc runtimeObj tpdeLlc = do
+  let outObj = outPath ++ ".gen.o"
+  let tpdeCmd = shellQuote tpdeLlc ++ " -o " ++ shellQuote outObj ++ " " ++ shellQuote genLl ++ " >/dev/null 2>&1"
+  let fallbackCmd = "echo 'warning: tpde-llc failed; falling back to clang -O0' >&2; " ++ cc ++ " -O0 -Wno-override-module -c " ++ shellQuote genLl ++ " -o " ++ shellQuote outObj
+  let compileCmd = "(" ++ tpdeCmd ++ " || { " ++ fallbackCmd ++ "; }) || exit 1"
+  let linkCmd = cc ++ " " ++ shellQuote outObj ++ " " ++ shellQuote runtimeObj ++ " -o " ++ shellQuote outPath ++ " -lm; rc=$?; rm -f " ++ shellQuote outObj ++ "; exit $rc"
+  if runtimeObj != "" then
+    compileCmd ++ "; " ++ linkCmd
+  else do
+    let rtSrc = runtime ++ "/vn_rt.c"
+    let rtHdr = runtime ++ "/vn_rt.h"
+    let rtObj = outPath ++ ".vn_rt.o"
+    let parts = arrayNew ()
+    arrayPush parts ("if [ ! -f " ++ shellQuote rtObj ++ " ] || [ " ++ shellQuote rtSrc ++ " -nt " ++ shellQuote rtObj ++ " ] || [ " ++ shellQuote rtHdr ++ " -nt " ++ shellQuote rtObj ++ " ]; then " ++ cc ++ " -O2 -std=gnu11 -w -I " ++ shellQuote runtime ++ " -c " ++ shellQuote rtSrc ++ " -o " ++ shellQuote rtObj ++ " & p_rt=$!; else p_rt=; fi; ")
+    arrayPush parts (compileCmd ++ "; ")
+    arrayPush parts "if [ -n \"$p_rt\" ]; then wait $p_rt || exit 1; fi; "
+    arrayPush parts (cc ++ " " ++ shellQuote outObj ++ " " ++ shellQuote rtObj ++ " -o " ++ shellQuote outPath ++ " -lm; rc=$?; rm -f " ++ shellQuote outObj ++ "; exit $rc")
+    cat parts
+
+export doBuildLlvm opts entry = do
+  let outPath = optGet opts "out" "a.out"
+  let root = resolveProjectRoot opts entry
+  let stdlib = resolveStdlib opts root
+  let runtime = resolveRuntime opts
+  let cc = optGet opts "cc" "clang"
+  let runtimeObj = optGet opts "runtimeObj" ""
+  let llSource = compileToLlvm entry root stdlib (if backendOf opts == "llvm-tpde" then 1 else 0)
+  let emitLlvm = optGet opts "emitLlvm" ""
+  if emitLlvm != "" then writeFile emitLlvm llSource else 0
+  let genLl = outPath ++ ".gen.ll"
+  writeFile genLl llSource
+  let cmd =
+    if backendOf opts == "llvm-tpde" then singleBuildLlvmTpdeCommand genLl outPath runtime cc runtimeObj (tpdeLlcOf opts)
+    else singleBuildLlvmCommand genLl outPath runtime cc runtimeObj
+  let rc = system cmd
+  if rc != 0 then fail ("llvm compilation failed with exit code " ++ strFromInt rc)
+  else 0
+
+export doBuild opts entry = doBuildLlvm opts entry
+
+export doEmitLlvm opts entry =
+  let root = resolveProjectRoot opts entry in
+  let stdlib = resolveStdlib opts root in
+  let outPath = optGet opts "emitLlvm" (optGet opts "out" "") in
+  let llSource = compileToLlvm entry root stdlib (if backendOf opts == "llvm-tpde" then 1 else 0) in
+  if outPath == "" then do
+    print llSource
+    0
+  else
+    writeFile outPath llSource
+
+-- ---------------------------------------------------------------
+-- check / run helpers
+-- ---------------------------------------------------------------
+
+export shellQuote s = do
+  let out = arrayNew ()
+  arrayPush out "'"
+  shellQuoteGo s 0 (strLength s) out
+  arrayPush out "'"
+  cat out
+
+export shellQuoteGo s i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt s i
+    let piece = if ch == 39 then "'\\''" else strFromCode ch
+    arrayPush out piece
+    shellQuoteGo s (i + 1) n out
+
+export splitOnChar s sep = do
+  let out = arrayNew ()
+  splitOnCharGo s sep 0 0 (strLength s) out
+  out
+
+export splitOnCharGo s sep start i n out =
+  if i >= n then do
+    if i > start then arrayPush out (strSubstring start (i - start) s) else 0
+    0
+  else if strAt s i == sep then do
+    if i > start then arrayPush out (strSubstring start (i - start) s) else 0
+    splitOnCharGo s sep (i + 1) (i + 1) n out
+  else
+    splitOnCharGo s sep start (i + 1) n out
+
+export absNormPath p = do
+  let cwd = getEnv "PWD"
+  let base = if strLength cwd == 0 then "." else cwd
+  let full = if strLength p > 0 && strAt p 0 == 47 then p else base ++ "/" ++ p
+  let segs = splitOnChar full 47
+  let stack = arrayNew ()
+  let depth = normAbsSegs segs stack 0 (arrayLength segs) 0
+  let out = arrayNew ()
+  arrayPush out "/"
+  normJoinSegs stack 0 depth out
+  cat out
+
+export normAbsSegs segs stack i n depth =
+  if i >= n then depth
+  else
+    let seg = arrayGet segs i in
+    if seg == "" || seg == "." then
+      normAbsSegs segs stack (i + 1) n depth
+    else if seg == ".." then
+      normAbsSegs segs stack (i + 1) n (if depth > 0 then depth - 1 else 0)
+    else do
+      if depth < arrayLength stack then arraySet stack depth seg else arrayPush stack seg
+      normAbsSegs segs stack (i + 1) n (depth + 1)
+
+export normJoinSegs stack i depth out =
+  if i >= depth then 0
+  else do
+    if i > 0 then arrayPush out "/" else 0
+    arrayPush out (arrayGet stack i)
+    normJoinSegs stack (i + 1) depth out
+
+export relativeTo root file =
+  let r = absNormPath root in
+  let f = absNormPath file in
+  let prefix = if r == "/" then "/" else r ++ "/" in
+  if f == r then ""
+  else if stringStartsWith f prefix == 1 then
+    strSubstring (strLength prefix) (strLength f - strLength prefix) f
+  else f
+
+export stripVunaExt p =
+  let n = strLength p in
+  if n >= 5 then
+    if strSubstring (n - 5) 5 p == ".vuna" then strSubstring 0 (n - 5) p else p
+  else p
+
+export dotsFromRel p = do
+  let s = stripVunaExt p
+  let out = arrayNew ()
+  dotsFromRelGo s 0 (strLength s) out
+  cat out
+
+export dotsFromRelGo s i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt s i
+    let piece = if ch == 47 then "." else strFromCode ch
+    arrayPush out piece
+    dotsFromRelGo s (i + 1) n out
+
+export moduleNameForTarget root fileAbs fallback =
+  let rel = relativeTo root fileAbs in
+  if stringStartsWith rel "lib/" == 1 then
+    dotsFromRel (strSubstring 4 (strLength rel - 4) rel)
+  else if stringStartsWith rel "apps/" == 1 then
+    "Apps." ++ dotsFromRel (strSubstring 5 (strLength rel - 5) rel)
+  else fallback
+
+export findVunaFiles dirAbs = do
+  let stamp = strFromInt (now)
+  let tmp = "/tmp/vn-check-files-" ++ stamp ++ ".txt"
+  let cmd = "find " ++ shellQuote dirAbs ++ " -type f -name '*.vuna' | LC_ALL=C sort > " ++ shellQuote tmp
+  let rc = system cmd
+  if rc != 0 then fail ("check: cannot scan directory: " ++ dirAbs) else 0
+  let text = readFile tmp
+  removeFile tmp
+  if strLength text == 0 then arrayNew () else splitOnChar text 10
+
+export loadCheckTarget root file fallback =
+  let name = moduleNameForTarget root file fallback in
+  loadExplicitModule root name file
+
+export loadCheckFiles root files i n =
+  if i >= n then 0
+  else do
+    let f = arrayGet files i
+    let fallback = "__Check" ++ strFromInt i
+    loadCheckTarget root f fallback
+    loadCheckFiles root files (i + 1) n
+
+export fileSegments rel =
+  splitOnChar rel 47
+
+export nestedManifestAt segments i stop dir =
+  if i >= stop then 0
+  else
+    let seg = arrayGet segments i in
+    if i == 0 then nestedManifestAt segments (i + 1) stop (dir ++ "/" ++ seg)
+    else
+      let next = dir ++ "/" ++ seg in
+      if fileExists (next ++ "/vuna.toml") then 1
+      else nestedManifestAt segments (i + 1) stop next
+
+export hasNestedManifest rootAbs file =
+  let rel = relativeTo rootAbs file in
+  let segs = fileSegments rel in
+  let n = arrayLength segs in
+  if n <= 1 then 0
+  else nestedManifestAt segs 0 (n - 1) rootAbs
+
+export isTestFixtureFile rootAbs file =
+  let rel = relativeTo rootAbs file in
+  if stringStartsWith rel "tests/" != 1 then 0
+  else if stringStartsWith rel "tests/Tests/" == 1 then 0
+  else 1
+
+export filterNonNested rootAbs files i n out =
+  if i >= n then 0
+  else do
+    let f = arrayGet files i
+    if hasNestedManifest rootAbs f == 0 && isTestFixtureFile rootAbs f == 0 then arrayPush out f else 0
+    filterNonNested rootAbs files (i + 1) n out
+
+export checkDirectory root dirAbs = do
+  let files0 = findVunaFiles dirAbs
+  let files = arrayNew ()
+  filterNonNested (absNormPath root) files0 0 (arrayLength files0) files
+  let n = arrayLength files
+  loadCheckFiles root files 0 n
+  n
+
+export selfCompilerPath () = do
+  let p = selfExe ()
+  if p == "" then fail "check: cannot determine compiler executable" else p
+
+export checkWorkspaceMembers self stdlib dirs i n =
+  if i >= n then 0
+  else do
+    let dir = arrayGet dirs i
+    let cmd = shellQuote self ++ " check " ++ shellQuote dir ++ " --root " ++ shellQuote dir ++ " --stdlib " ++ shellQuote stdlib
+    let rc = system cmd
+    if rc != 0 then exit rc else 0
+    checkWorkspaceMembers self stdlib dirs (i + 1) n
+
+export doCheck opts path =
+  let absPath = absNormPath path in
+  let wsFile = absPath ++ "/vuna.toml" in
+  let isWs = fileExists wsFile && manifestIsWorkspace wsFile in
+  if isWs then
+    let wsDirs = validateWorkspace wsFile in
+    let stdlib = absNormPath (resolveStdlib opts absPath) in
+    let self = selfCompilerPath () in
+    checkWorkspaceMembers self stdlib wsDirs 0 (arrayLength wsDirs)
+  else do
+    let root = resolveProjectRoot opts path
+    let stdlib = resolveStdlib opts root
+    setProjectPaths root stdlib "__Check"
+    let targets =
+      if system ("test -d " ++ shellQuote path) == 0 then
+        checkDirectory root (absNormPath path)
+      else if system ("test -f " ++ shellQuote path) == 0 then do
+        loadCheckTarget root path "__Check0"
+        1
+      else
+        fail ("check: no such file or directory: " ++ path)
+    resolveAllModules 0 (arrayLength gLoadOrder)
+    println ("check ok: " ++ strFromInt targets ++ " file(s), " ++ strFromInt (arrayLength gLoadOrder) ++ " module(s)")
+    0
+
+export shellArgsFrom i n = do
+  let out = arrayNew ()
+  shellArgsFromGo i n out
+  cat out
+
+export shellArgsFromGo i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (shellQuote (argAt i))
+    arrayPush out " "
+    shellArgsFromGo (i + 1) n out
+
+export doRun opts entry sep n = do
+  let outPath = "/tmp/vuna-run-" ++ strFromInt (now)
+  mapSet opts "out" outPath
+  doBuild opts entry
+  let args = shellArgsFrom (sep + 1) n
+  let cmd = shellQuote outPath ++ (if args == "" then "" else " " ++ args)
+  let rc = system cmd
+  system ("rm -rf " ++ shellQuote outPath ++ " " ++ shellQuote (outPath ++ ".gen.ll") ++ " " ++ shellQuote (outPath ++ ".vn_rt.o"))
+  if rc != 0 then exit rc else 0
+  0
+
+export buildTestDriver opts target outPath = do
+  let pkgRoot = packageRootFor target
+  let stdlib = resolveStdlib opts pkgRoot
+  let srcPath = writeDriverSource pkgRoot target
+  let bopts = mapNew ()
+  mapSet bopts "out" outPath
+  mapSet bopts "root" pkgRoot
+  mapSet bopts "stdlib" stdlib
+  mapSet bopts "runtime" (resolveRuntime opts)
+  mapSet bopts "cc" (optGet opts "cc" "clang")
+  mapSet bopts "backend" (backendOf opts)
+  if optGet opts "runtimeObj" "" != "" then mapSet bopts "runtimeObj" (optGet opts "runtimeObj" "") else 0
+  if optGet opts "tpdeLlc" "" != "" then mapSet bopts "tpdeLlc" (optGet opts "tpdeLlc" "") else 0
+  doBuild bopts srcPath
+  removeFileIfExists srcPath
+  removeFileIfExists (outPath ++ ".gen.ll")
+  system ("rm -rf " ++ shellQuote (outPath ++ ".gen"))
+  0
+
+export runTestCommand opts target =
+  let buildOut = optGet opts "buildDriver" "" in
+  if buildOut != "" then do
+    buildTestDriver opts target buildOut
+    TP.cleanupTestRoot ()
+    0
+  else do
+    let rc = TestRunner.runTest opts target
+    if rc != 0 then exit rc else 0
+    0
+
+export usageText () =
+  "usage: vuna <check|emit-llvm|build|run|test|version> <path> [options]"
+
+export main () = do
+  let n = argCount ()
+  if n < 1 then fail (usageText ()) else 0
+  let cmd = argAt 0
+  if cmd == "--version" || cmd == "version" then do
+    println ("vuna 0.2.0-alpha.0")
+    0
+  else if cmd == "--help" || cmd == "help" then do
+    println (usageText ())
+    0
+  else do
+    mainRun n cmd
+    0
+
+export mainRun n cmd = do
+  let opts = mapNew ()
+  let entryBox = arrayNew ()
+  arrayPush entryBox ""
+  let sep = if cmd == "run" then findDoubleDash 1 n else n
+  parseCliArgsUntil 1 sep n opts entryBox
+  validateBackend opts
+  if cmd == "emit-llvm" then do
+    let defaultBackend = if mapHas opts "backend" then 0 else mapSet opts "backend" "llvm"
+    defaultBackend
+  else 0
+  let rawEntry = arrayGet entryBox 0
+  let entry = if rawEntry == "" && cmd == "test" then "tests" else rawEntry
+  if entry == "" then fail "missing entry file" else 0
+  if cmd == "check" then doCheck opts entry
+  else if cmd == "run" then doRun opts entry sep n
+  else if cmd == "build" then doBuild opts entry
+  else if cmd == "emit-llvm" then doEmitLlvm opts entry
+  else if cmd == "test" then runTestCommand opts entry
+  else fail ("unknown command: " ++ cmd)
+  0
+

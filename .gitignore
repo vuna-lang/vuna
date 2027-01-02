@@ -39,3 +39,9 @@ packages/*/*/tests/fixtures/**/main
 .vuna-web
 .vuna-web/
 .local-tmp/
+
+# Python / 本仓库工具生成物
+__pycache__/
+*.pyc
+a.out
+/tmp/

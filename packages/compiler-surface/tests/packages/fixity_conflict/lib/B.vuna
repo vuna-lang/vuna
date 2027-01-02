@@ -1,0 +1,5 @@
+import Base.Prim
+import Base.Prelude
+export infixr 5 <+>
+export (<+>) : Int -> Int -> Int
+(<+>) a b = a + b

@@ -1,0 +1,24 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Mutually recursive structurally decreasing functions are accepted.
+
+data Nat3(..) : Type where
+  Z3 : Nat3
+  S3 : Nat3 -> Nat3
+
+even3 : Nat3 -> Bool
+even3 Z3 = True
+even3 (S3 n) = odd3 n
+
+odd3 : Nat3 -> Bool
+odd3 Z3 = False
+odd3 (S3 n) = even3 n
+
+main : () ->{io} ()
+main () =
+  let
+    a = if even3 (S3 (S3 Z3)) then 1 else 0
+    b = if odd3 (S3 (S3 Z3)) then 1 else 0
+  in println (strFromInt a ++ "," ++ strFromInt b)

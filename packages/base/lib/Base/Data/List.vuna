@@ -1,332 +1,161 @@
--- | 内部结构存储模块：List 类型、构造子与常用操作；不通过 `Base` / `Base.Data` 公共门面重导出。
--- 新代码优先使用 `Base.Container` 的语义容器，只有确需归纳结构/显式结构递归时直接 import 本模块。
--- `List(..)` 导出构造子（`Nil` / `(::)`），可直接模式匹配与结构递归；所有操作都是持久、不可变的，返回新列表而不修改入参。`Semigroup` / `Monoid` 以 `append` 为拼接、`[]` 为单位元；`Eq` / `Ord`（字典序）/ `Show` / `Hashable` / `Foldable` / `Traversable` / `Monad` 实例落在本模块。
--- `mem` 的 `==` 在刚性类型上提升成 Dict_Eq；显式 import 保证类存在与单元顺序。
--- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Prelude，需要它们可见。
+import Base.Prim
+-- | List helpers for the standard base library.
 
-export import Prelude.ListCore (List(..))
--- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
+import Base.Basic
+import Base.Class.Eq
+import Base.Class.Ord
+import Base.Class.Num
+import Base.Data.Tuple
+
 export append : List a -> List a -> List a
-append [] ys = ys
-append (x :: xs) ys = x :: append xs ys
+append Nil ys = ys
+append (Cons x xs) ys = Cons x (append xs ys)
 
--- | 内部：把 `xs` 逆序前插到 `acc` 上（尾递归，供 `reverse` / `concatMapGo` 复用）。
-reverseOnto : List a -> List a -> List a
-reverseOnto [] acc = acc
-reverseOnto (x :: xs) acc = reverseOnto xs (x :: acc)
-
--- | 反转列表。
-export reverse : List a -> List a
-reverse xs = reverseOnto xs []
-
--- | 对每个元素应用函数。
 export map : (a -> b) -> List a -> List b
-map f [] = []
-map f (x :: xs) = f x :: map f xs
+map _ Nil = Nil
+map f (Cons x xs) = Cons (f x) (map f xs)
 
--- 度量是 Nat；内部用 Int 累加，末尾一次 `natFromInt`，避免逐元素 Nat 加法。
--- | 列表长度（`Nat`，线性）。
-export length : List a -> Nat
-length xs = natFromInt (lengthInt xs)
-
--- | 内部：以 `Int` 累加的列表长度（`length` 的实现，末尾一次 `natFromInt`，避免逐元素 Nat 加法）。
-lengthInt : List a -> Int
-lengthInt [] = 0
-lengthInt (x :: xs) = 1 + lengthInt xs
-
--- | 保留满足谓词的元素。
 export filter : (a -> Bool) -> List a -> List a
-filter p [] = []
-filter p (x :: xs) = if p x then x :: filter p xs else filter p xs
+filter _ Nil = Nil
+filter p (Cons x xs) = if p x then Cons x (filter p xs) else filter p xs
 
--- | 左折叠。
 export foldl : (b -> a -> b) -> b -> List a -> b
-foldl f acc [] = acc
-foldl f acc (x :: xs) = foldl f (f acc x) xs
+foldl _ acc Nil = acc
+foldl f acc (Cons x xs) = foldl f (f acc x) xs
 
--- | 右折叠。
 export foldr : (a -> b -> b) -> b -> List a -> b
-foldr f acc [] = acc
-foldr f acc (x :: xs) = f x (foldr f acc xs)
+foldr _ acc Nil = acc
+foldr f acc (Cons x xs) = f x (foldr f acc xs)
 
--- 尾递归 accumulator + 末尾 reverse：每段只复制一次，总代价 O(所有段长之和)。
--- | 对每个元素执行返回列表的函数并按序拼接。
-export concatMap : (a -> List b) -> List a -> List b
-concatMap f xs = concatMapGo f xs []
+export length : List a -> Int
+length Nil = 0
+length (Cons _ xs) = 1 + length xs
 
--- | 内部：`concatMap` 的尾递归 accumulator 实现。每段逆序前插进 `acc`，最后整体 `reverse`，总代价 O(所有段长之和)。
-concatMapGo : (a -> List b) -> List a -> List b -> List b
-concatMapGo f [] acc = reverse acc
-concatMapGo f (x :: rest) acc = concatMapGo f rest (append (reverse (f x)) acc)
+export reverse : List a -> List a
+reverse xs = reverseOnto xs Nil
 
--- | 列表成员判断（`Eq` 字典）。
-export mem : Eq a => a -> List a -> Bool
-mem x [] = False
-mem x (y :: rest) = x == y || mem x rest
+reverseOnto : List a -> List a -> List a
+reverseOnto Nil acc = acc
+reverseOnto (Cons x xs) acc = reverseOnto xs (Cons x acc)
 
--- | 字符串列表成员判断（`Eq` 的 String 特化）。
-export memName : String -> List String -> Bool
-memName name [] = False
-memName name (x :: rest) = x == name || memName name rest
+export mem : (a -> a -> Bool) -> a -> List a -> Bool
+mem _ _ Nil = False
+mem eq x (Cons y ys) = eq x y || mem eq x ys
 
--- | 按键查找 `Pair` 列表中的值。
-export lookupPair : String -> List (String, v) -> Maybe v
-lookupPair name [] = Nothing
-lookupPair name (p :: rest) = if firstOf p == name then Just (secondOf p) else lookupPair name rest
+export head : List a -> Maybe a
+head Nil = Nothing
+head (Cons x _) = Just x
 
--- 名字去重/包含判定都是字符串列表上的线性扫描：调用点分布在预精化热路径，
--- 常数比建表更重要。
--- | 保序字符串去重：重复的名字只保留**最后一次**出现（`[a, b, a]` → `[b, a]`）。
-export nubNames : List String -> List String
-nubNames [] = []
-nubNames (x :: rest) = if memName x rest then nubNames rest else x :: nubNames rest
+export tail : List a -> Maybe (List a)
+tail Nil = Nothing
+tail (Cons _ xs) = Just xs
 
--- | `allMem xs ys`：`xs` 里每个名字都在 `ys` 里。
-export allMem : List String -> List String -> Bool
-allMem [] ys = True
-allMem (x :: rest) ys = memName x ys && allMem rest ys
+export concat : List (List a) -> List a
+concat Nil = Nil
+concat (Cons xs xss) = append xs (concat xss)
 
--- | `anyMem xs ys`：`xs` 里至少有一个名字在 `ys` 里。
-export anyMem : List String -> List String -> Bool
-anyMem [] ys = False
-anyMem (x :: rest) ys = memName x ys || anyMem rest ys
+export find : (a -> Bool) -> List a -> Maybe a
+find _ Nil = Nothing
+find p (Cons x xs) = if p x then Just x else find p xs
 
--- | 字符串列表里是否有重复名字。
-export hasDupNames : List String -> Bool
-hasDupNames [] = False
-hasDupNames (x :: rest) = memName x rest || hasDupNames rest
-
--- | 把两个列表逐项配对；长度取较短者。
-export zip : List a -> List b -> List (a, b)
-zip (x :: xs) (y :: ys) = (x, y) :: zip xs ys
-zip _ _ = []
-
--- | 取前 `n` 个元素（不足则返回全部）。
 export take : Int -> List a -> List a
-take n [] = []
-take n (x :: xs) = if n <= 0 then [] else x :: take (n - 1) xs
+take _ Nil = Nil
+take n (Cons x xs) = if n <= 0 then Nil else Cons x (take (n - 1) xs)
 
--- | 丢弃前 `n` 个元素。
 export drop : Int -> List a -> List a
-drop n [] = []
-drop n (x :: xs) = if n <= 0 then x :: xs else drop (n - 1) xs
+drop _ Nil = Nil
+drop n (Cons x xs) = if n <= 0 then Cons x xs else drop (n - 1) xs
 
--- | 按下标取元素（负数与越界返回 `Nothing`）；线性走一遍，不分配。
-export nth : Int -> List a -> Maybe a
-nth n xs = if n < 0 then Nothing else nthGo n xs
+export zip : List a -> List b -> List (a, b)
+zip Nil _ = Nil
+zip _ Nil = Nil
+zip (Cons x xs) (Cons y ys) = Cons (x, y) (zip xs ys)
 
--- | 内部：`nth` 的非负实现（`n` 递减，`n <= 0` 守卫终止）。
-nthGo : Int -> List a -> Maybe a
-nthGo n [] = Nothing
-nthGo n (x :: xs) = if n <= 0 then Just x else nthGo (n - 1) xs
+export zipWith : (a -> b -> c) -> List a -> List b -> List c
+zipWith _ Nil _ = Nil
+zipWith _ _ Nil = Nil
+zipWith f (Cons x xs) (Cons y ys) = Cons (f x y) (zipWith f xs ys)
 
--- 按「剩余个数」倒计数（`k = n - i`，`k <= 0` 守卫），终止性由「守卫 Int」判据直接可证。
--- | 从 `from` 到 `to`（不含 `to`）的整数列表；`to <= from` 时为空。
-export range : Int -> Int -> List Int
-range i n = rangeFrom i (n - i)
+export flatMap : (a ->{e} List b) -> List a ->{e} List b
+flatMap _ Nil = Nil
+flatMap f (Cons x xs) = append (f x) (flatMap f xs)
 
--- | 内部：从 `i` 开始、长度为 `k` 的整数列表；`k <= 0` 时为空。
-rangeFrom : Int -> Int -> List Int
-rangeFrom i k = if k <= 0 then [] else i :: rangeFrom (i + 1) (k - 1)
+export takeWhile : (a -> Bool) -> List a -> List a
+takeWhile _ Nil = Nil
+takeWhile p (Cons x xs) = if p x then Cons x (takeWhile p xs) else Nil
 
--- | 映射并丢弃 `Nothing` 元素。
-export mapMaybe : (a -> Maybe b) -> List a -> List b
-mapMaybe f [] = []
-mapMaybe f (x :: xs) =
-  case f x of
-    Nothing => mapMaybe f xs
-    Just y => y :: mapMaybe f xs
+export dropWhile : (a -> Bool) -> List a -> List a
+dropWhile _ Nil = Nil
+dropWhile p (Cons x xs) = if p x then dropWhile p xs else Cons x xs
 
--- | 首个有值的候选；全部无值即 `Nothing`。顺序决定优先级。
-export firstJust : List (Maybe a) -> Maybe a
-firstJust [] = Nothing
-firstJust (x :: rest) =
-  case x of
-    Just v => Just v
-    Nothing => firstJust rest
+export last : List a -> Maybe a
+last Nil = Nothing
+last (Cons x Nil) = Just x
+last (Cons _ xs) = last xs
 
--- Functor / Monad 实例（class 来自 Prelude.Monad，List 定义在本模块）。
-instance Functor List where
-  fmap f xs = map f xs
+export init : List a -> Maybe (List a)
+init Nil = Nothing
+init (Cons _ Nil) = Just Nil
+init (Cons x xs) =
+  case init xs of
+    Just ys => Just (Cons x ys)
+    Nothing => Nothing
 
-instance Monad List where
-  (>>=) xs f = concatMap f xs
+export all : (a -> Bool) -> List a -> Bool
+all _ Nil = True
+all p (Cons x xs) = p x && all p xs
 
-instance Applicative List where
-  pure x = [x]
-  ap mf mx = concatMap (\g => map g mx) mf
-  liftA2 f xs ys = concatMap (\a => map (\b => f a b) ys) xs
+export any : (a -> Bool) -> List a -> Bool
+any _ Nil = False
+any p (Cons x xs) = p x || any p xs
 
--- 容器 `Show` 实例：元素逐个 `show`，拼接只用 `++` intrinsic（`strConcatMany` 会触发
--- split 自依赖）；`List` 不能 import `Prelude.String`，故用反引号形式。
-showParts : Show a => List a -> String
-showParts Nil = "]"
-showParts (x :: Nil) = show x `++` "]"
-showParts (x :: rest) = show x `++` ", " `++` showParts rest
+export sum : List Int -> Int
+sum Nil = 0
+sum (Cons x xs) = x + sum xs
 
-instance Show a => Show (List a) where
-  show xs = "[" `++` showParts xs
+export product : List Int -> Int
+product Nil = 1
+product (Cons x xs) = x * product xs
 
--- 逐元素相等；`[]` 只等于 `[]`。
-instance Eq a => Eq (List a) where
-  (==) [] [] = True
-  (==) (x :: xs) (y :: ys) = x == y && xs == ys
-  (==) _ _ = False
-  (/=) xs ys = if xs == ys then False else True
+export lookup : (a -> a -> Bool) -> a -> List (a, b) -> Maybe b
+lookup _ _ Nil = Nothing
+lookup eq k (Cons (x, y) xs) = if eq k x then Just y else lookup eq k xs
 
--- 字典序：`[]` 最小，同头再比尾。
-instance Ord a => Ord (List a) where
-  (<) [] [] = False
-  (<) [] (_ :: _) = True
-  (<) (_ :: _) [] = False
-  (<) (x :: xs) (y :: ys) = if x < y then True else if y < x then False else xs < ys
-  (<=) xs ys = xs < ys || not (ys < xs)
-  (>) xs ys = ys < xs
-  (>=) xs ys = ys <= xs
+export range i n = if n <= i then Nil else Cons i (range (i + 1) n)
 
--- 哈希：`[]` = 0，非空为 head/tail 的结构组合。
-instance Hashable a => Hashable (List a) where
-  hash xs =
-    case xs of
-      [] => 0
-      x :: rest => hashCombine (hash x) (hash rest)
+export concatMap : (a -> List b) -> List a -> List b
+concatMap f xs = flatMap f xs
 
--- 列表拼接是自由 monoid：`Semigroup` 用 `append`，`Monoid` 单位元是 `[]`。
-instance Semigroup (List a) where
-  mappend = append
-
-instance Monoid (List a) where
-  mempty = []
-
--- 右折叠与可遍历：`fold` 直接复用 `foldr`；`mapM` 用 Applicative 的 `liftA2`。
-instance Foldable List where
-  fold f z xs = foldr f z xs
-
--- 容器收集协议：让 `split` / `lines` 等协议化 helper 仍可定向构造 `List`。
-instance Collection List a where
-  collectionEmpty = []
-  collectionCons x xs = x :: xs
-
-instance Applicative f => Traversable List f where
-  mapM fun xs =
-    case xs of
-      [] => pure []
-      x :: rest => liftA2 (\y, ys => y :: ys) (fun x) (mapM fun rest)
-
--- | 内部：以 `Int` 计长度（尾递归，避免深栈）。
-lenInt : List a -> Int
-lenInt xs = lenIntGo 0 xs
-
--- | 内部：`lenInt` 的累加实现。
-lenIntGo : Int -> List a -> Int
-lenIntGo acc [] = acc
-lenIntGo acc (_ :: xs) = lenIntGo (acc + 1) xs
-
--- | 内部：相邻两两按 `le` 比较是否已有序；空表与单元素恒真。
-sortedBy : (a -> a -> Bool) -> List a -> Bool
-sortedBy le [] = True
-sortedBy le [_] = True
-sortedBy le (x :: rest) = sortedFrom le x rest
-
-sortedFrom : (a -> a -> Bool) -> a -> List a -> Bool
-sortedFrom le _ [] = True
-sortedFrom le x (y :: rest) = le x y && sortedFrom le y rest
-
--- | 内部：长度是否不超过 `k`（最多走 `k` 步；走满仍未到表尾即 `False`）。
-shortList : Int -> List a -> Bool
-shortList k [] = True
-shortList k (_ :: rest) = if k <= 0 then False else shortList (k - 1) rest
-
--- | 内部：把 `y` 插到已排序列表的第一个「不小于它」的位置之前，保持稳定。
-insertBy : (a -> a -> Bool) -> a -> List a -> List a
-insertBy le y [] = [y]
-insertBy le y (x :: xs) = if le y x then y :: x :: xs else x :: insertBy le y xs
-
--- | 内部：插入排序（小表与已有序输入的常数更优）。
-insertionSortBy : (a -> a -> Bool) -> List a -> List a
-insertionSortBy le [] = []
-insertionSortBy le (y :: ys) = insertBy le y (insertionSortBy le ys)
-
--- | 内部：把 `xs` 的尾前插到 `acc`（尾递归）。
-revOnto : List a -> List a -> List a
-revOnto [] acc = acc
-revOnto (x :: xs) acc = revOnto xs (x :: acc)
-
--- | 内部：把 `y` 插到已排序列表里所有 `<= y` 的元素之后（与 `insertBy` 方向相反，
---   用于从左到右消费输入时保持相等元素的输入顺序）。
-insertAfterEqual : (a -> a -> Bool) -> a -> List a -> List a
-insertAfterEqual le y [] = [y]
-insertAfterEqual le y (x :: xs) =
-  if le x y then x :: insertAfterEqual le y xs else y :: x :: xs
-
--- | 内部：从输入头取最多 `n` 个元素，边取边插入已排序累加器（省掉先取块再整块排序的
---   一份 cons 复制），返回（排好的小段, 剩余尾）。
-insertChunk : (a -> a -> Bool) -> Int -> List a -> List a -> (List a, List a)
-insertChunk le n xs acc =
-  if n <= 0 then
-    (acc, xs)
+splitAtList k xs =
+  if k <= 0 then
+    (Nil, xs)
   else
     case xs of
-      [] => (acc, [])
-      x :: rest => insertChunk le (n - 1) rest (insertAfterEqual le x acc)
+      Nil => (Nil, Nil)
+      Cons y ys =>
+        case splitAtList (k - 1) ys of
+          (a, b) => (Cons y a, b)
 
--- | 内部：切成固定大小的小段并各自插入排序；保持稳定性。
-chunkSort : (a -> a -> Bool) -> Int -> Int -> List a -> List (List a)
-chunkSort le fuel size xs =
-  if fuel <= 0 then
-    []
-  else
-    case xs of
-      [] => []
-      _ =>
-        let
-          p = insertChunk le size xs []
-        in firstOf p :: chunkSort le (fuel - 1) size (secondOf p)
-
--- | 内部：直接按序构造结果的归并；每层只分配一份结果 cons。
-mergeDirect : (a -> a -> Bool) -> List a -> List a -> List a
-mergeDirect le a b =
+mergeBy le a b =
   case a of
-    [] => b
-    x :: xs =>
+    Nil => b
+    Cons x xs =>
       case b of
-        [] => a
-        y :: ys =>
-          if le x y then x :: mergeDirect le xs b else y :: mergeDirect le a ys
+        Nil => a
+        Cons y ys =>
+          if le x y then Cons x (mergeBy le xs b) else Cons y (mergeBy le a ys)
 
--- | 内部：相邻两段两路归并（尾递归，每层一次）。
-mergePairs : (a -> a -> Bool) -> List (List a) -> List (List a)
-mergePairs le [] = []
-mergePairs le [r] = [r]
-mergePairs le (a :: b :: rest) = mergeDirect le a b :: mergePairs le rest
-
--- | 内部：自底向上归并所有已排序段；每层段数至少减半，`fuel` 封顶。
-mergeRuns : (a -> a -> Bool) -> Int -> List (List a) -> List a
-mergeRuns le fuel runs =
-  if fuel <= 0 then
-    case runs of
-      [] => []
-      r :: _ => r
+sortByGo le xs =
+  let n = length xs in
+  if n <= 1 then xs
   else
-    case runs of
-      [] => []
-      [r] => r
-      _ => mergeRuns le (fuel - 1) (mergePairs le runs)
+    let p = splitAtList (n / 2) xs in
+    mergeBy le (sortByGo le (fst p)) (sortByGo le (snd p))
 
--- | 自定义比较函数的**稳定**升序排序；`le` 表示 `<=`。已有序输入原样返回，长度 ≤ 4
---   用插入排序；更长时一次切成 4 元小段排好，再自底向上归并（不再每层拆半复制）。
 export sortBy : (a -> a -> Bool) -> List a -> List a
-sortBy le xs =
-  if sortedBy le xs then
-    xs
-  else if shortList 4 xs then
-    insertionSortBy le xs
-  else
-    let
-      n = lenInt xs
-      chunks = chunkSort le n 4 xs
-    in mergeRuns le n chunks
+sortBy le xs = sortByGo le xs
 
--- | 用 `Ord` 的 `<=` 排序的稳定升序排序；等价于 `sortBy (\x, y => x <= y)`。
-export mergeSort : Ord a => List a -> List a
-mergeSort xs = sortBy (\x, y => x <= y) xs
+strLe a b = a <= b
+
+export mergeSort : List String -> List String
+mergeSort xs = sortBy strLe xs

@@ -1,0 +1,28 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+infixl 6 <+>
+infixl 7 <*>
+infixr 8 **
+infix 4 =~
+
+(<+>) : Int -> Int -> Int
+(<+>) a b = a + b
+
+(<*>) : Int -> Int -> Int
+(<*>) a b = a * b
+
+(**) : Int -> Int -> Int
+(**) a b = a * 100 + b
+
+(=~) : Int -> Int -> Bool
+(=~) a b = a == b
+
+main : () ->{io} ()
+main () =
+  let
+    x = 1 <+> 2 <*> 3
+    y = 2 ** 3 ** 2
+    z = 5 =~ 5
+  in println (strFromInt x ++ "," ++ strFromInt y ++ "," ++ (if z then "yes" else "no"))

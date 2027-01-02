@@ -1,0 +1,17 @@
+import Base.Prim
+-- | Finite sets indexed by Nat.
+
+import Base.Basic
+import Base.Class.Num
+
+export data Fin(..) : Nat -> Type where
+  FZero : {n : Nat} -> Fin (Succ n)
+  FSucc : {n : Nat} -> Fin n -> Fin (Succ n)
+
+export finToInt : {n : Nat} -> Fin n -> Int
+finToInt FZero = 0
+finToInt (FSucc i) = 1 + finToInt i
+
+export finToNat : {n : Nat} -> Fin n -> Nat
+finToNat FZero = Zero
+finToNat (FSucc i) = Succ (finToNat i)

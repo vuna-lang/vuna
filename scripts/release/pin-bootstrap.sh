@@ -7,7 +7,7 @@
 # 摘要从该版本的 GitHub Release 资产 `SHA256SUMS` 里取，nix 侧用 SRI（`sha256-<base64>`）
 # 校验，所以这里做 hex → SRI 的转换。需要 `gh` 已认证（CI 用 `GH_TOKEN`）。
 #
-# 口径见 docs/compiler.md。
+# 口径见 docs/process.md。
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
@@ -48,8 +48,8 @@ sri=$(nix hash convert --hash-algo sha256 --to sri "$hex")
 cat >bootstrap.lock <<EOF
 # 自举锚点：最近一次发布产出的 stage3 编译器（stage0）。
 #
-# nix 只消费这个打包好的 vuna 二进制与随附的 prelude/base 源码，不重新编译。更新走 \`scripts/release/pin-bootstrap.sh\`，
-# 口径见 docs/compiler.md。
+# nix 只消费这个打包好的 vuna 二进制与随附的 base/test 源码与运行时，不重新编译。更新走 \`scripts/release/pin-bootstrap.sh\`，
+# 口径见 docs/process.md。
 version = "${version}"
 url = "${url}"
 sha256 = "${sri}"

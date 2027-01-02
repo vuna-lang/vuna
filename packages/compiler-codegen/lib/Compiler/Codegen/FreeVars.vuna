@@ -1,0 +1,113 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Ids
+import Compiler.Core.PatVars
+import Compiler.Core.Syntax
+export freeIdsOf expr = do
+  let free = mapNew ()
+  let bound = mapNew ()
+  fvWalk expr bound free
+  let out = arrayNew ()
+  let maxId = varCount ()
+  freeScan free 0 maxId out
+  out
+
+export freeScan free i maxId out =
+  if i >= maxId then 0
+  else do
+    if mapHas free (strFromInt i) then arrayPush out i else 0
+    freeScan free (i + 1) maxId out
+
+export fvWalk e bound free =
+  if (rxKind e) == RVar then
+    let k = strFromInt (rxVarId e) in
+    if mapHas bound k then 0 else mapSet free k 1
+  else if (rxKind e) == RInterp then
+    fvWalkInterp (rxParts e) bound free 0 (arrayLength (rxParts e))
+  else if (rxKind e) == RApp then do
+    fvWalk (rxFnExpr e) bound free
+    fvWalkExprs (rxArgs e) bound free 0 (arrayLength (rxArgs e))
+  else if (rxKind e) == RLet then do
+    fvWalk (rxRhs e) bound free
+    let k = strFromInt (rxVarId e)
+    mapSet bound k 1
+    fvWalk (rxBody e) bound free
+    mapRemove bound k
+  else if (rxKind e) == RStmt then do
+    fvWalk (rxRhs e) bound free
+    fvWalk (rxBody e) bound free
+  else if (rxKind e) == RIf then do
+    fvWalk (rxCond e) bound free
+    fvWalk (rxThenE e) bound free
+    fvWalk (rxElseE e) bound free
+  else if (rxKind e) == RCase then do
+    fvWalk (rxScrut e) bound free
+    fvWalkAlts (rxAlts e) bound free 0 (arrayLength (rxAlts e))
+  else if (rxKind e) == RLam then do
+    let ids = (rxParamIds e)
+    markIds ids bound 1
+    fvWalk (rxBody e) bound free
+    markIds ids bound 0
+  else if (rxKind e) == RRecord then
+    fvWalkFieldVals (rxFields e) bound free 0 (arrayLength (rxFields e))
+  else if (rxKind e) == RRecordUpdate then do
+    fvWalk (rxBase e) bound free
+    fvWalkFieldVals (rxFields e) bound free 0 (arrayLength (rxFields e))
+  else if (rxKind e) == RProj then
+    fvWalk (rxBase e) bound free
+  else if (rxKind e) == RTuple then
+    fvWalkExprs (rxItems e) bound free 0 (arrayLength (rxItems e))
+  else if (rxKind e) == RBinOp then do
+    fvWalk (rxLhs e) bound free
+    fvWalk (rxRhs e) bound free
+  else if (rxKind e) == RUnOp then
+    fvWalk (rxOperand e) bound free
+  else if (rxKind e) == RAnnot then
+    fvWalk (rxAnnotExpr e) bound free
+  else if (rxKind e) == RImpossible then 0
+  else if (rxKind e) == RHandle then do
+    fvWalk (rxCompLam e) bound free
+    fvWalk (rxRetLam e) bound free
+    fvWalkHandleClauses (rxClauses e) bound free 0 (arrayLength (rxClauses e))
+  else 0
+
+export fvWalkHandleClauses clauses bound free i n =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    fvWalk cl.hcLambda bound free
+    fvWalkHandleClauses clauses bound free (i + 1) n
+
+export fvWalkInterp parts bound free i n =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    case p of
+      RIPExpr e => fvWalk e bound free
+      RIPText _ => 0
+    fvWalkInterp parts bound free (i + 1) n
+
+export fvWalkExprs exprs bound free i n =
+  if i >= n then 0
+  else do
+    fvWalk (arrayGet exprs i) bound free
+    fvWalkExprs exprs bound free (i + 1) n
+
+export fvWalkAlts alts bound free i n =
+  if i >= n then 0
+  else do
+    let a = arrayGet alts i
+    let ids = patBoundIds a.rpat
+    markIds ids bound 1
+    fvWalk a.rbody bound free
+    markIds ids bound 0
+    fvWalkAlts alts bound free (i + 1) n
+
+export fvWalkFieldVals fields bound free i n =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    fvWalk f.val bound free
+    fvWalkFieldVals fields bound free (i + 1) n
+

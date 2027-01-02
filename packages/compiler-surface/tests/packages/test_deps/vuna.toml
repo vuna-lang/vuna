@@ -1,0 +1,11 @@
+[package]
+name = "testpkg"
+
+[dependencies]
+base = { path = "../workspace_deps/libbase" }
+
+[app-dependencies]
+appdep = { path = "../workspace_deps/libapp" }
+
+[test-dependencies]
+testdep = { path = "../workspace_deps/libtest" }

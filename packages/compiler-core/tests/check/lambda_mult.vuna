@@ -1,0 +1,17 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+apply : (Int -> Int) -> Int -> Int
+apply f x = f x
+
+main : () ->{io} ()
+main () =
+  let
+    a = (\x => x + 1) 1
+    b = (\(x : Int) => x + 2) 2
+    c = (\(1 x : Int) => x + 3) 3
+    d = (\(0 x : Int) => 7) 4
+    e = apply (\(1 x : Int) => x * 2) 5
+  in println (strFromInt (a + b + c + d + e))

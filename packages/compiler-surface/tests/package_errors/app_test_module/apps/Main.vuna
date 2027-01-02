@@ -1,0 +1,6 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Hidden
+main : () ->{io} ()
+main () = println Hidden.secret

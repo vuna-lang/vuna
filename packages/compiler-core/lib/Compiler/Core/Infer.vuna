@@ -1,0 +1,1004 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.BuiltinSchemes
+import Compiler.Core.Effects
+import Compiler.Core.Exhaustiveness
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Schemes
+import Compiler.Core.SurfaceTypes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Syntax
+-- ---------------- pattern and expression typing ----------------
+
+export record UseRange where
+  urMin : Int
+  urMax : Int
+
+export rangeMin a b = if a < b then a else b
+export rangeMax a b = if a > b then a else b
+export rangeZero () = UseRange 0 0
+export rangeOne () = UseRange 1 1
+export rangeAdd a b = UseRange (a.urMin + b.urMin) (a.urMax + b.urMax)
+export rangeUnion a b = UseRange (rangeMin a.urMin b.urMin) (rangeMax a.urMax b.urMax)
+
+export envGet env id =
+  let key = strFromInt id in
+  if mapHas env key then mapGet env key 0
+  else rFail ("internal: unbound typed variable " ++ key)
+
+export tyRequireStringable ty =
+  let r = tyResolve ty in
+  let k = tyKind r in
+  if k == TyAny then 0
+  else if k == TyVar then tyUnify r (primString ())
+  else if k == TyCon then
+    let name = lastDottedSegment (nodeConName (tyNode r)) in
+    if name == "Int" || name == "String" || name == "Float" || name == "Char" then 0
+    else rFail ("type error: string interpolation expects String, Int, Float or Char, got " ++ tyToString r)
+  else rFail ("type error: string interpolation expects String or Int, got " ++ tyToString r)
+
+export tyRequireOrdered ty =
+  let r = tyResolve ty in
+  let k = tyKind r in
+  if k == TyAny then 0
+  else if k == TyVar then tyUnify r (primInt ())
+  else if k == TyCon then
+    let name = lastDottedSegment (nodeConName (tyNode r)) in
+    if name == "Int" || name == "String" || name == "Float" || name == "Char" then 0
+    else rFail ("type error: ordered comparison expects Int, String, Float or Char, got " ++ tyToString r)
+  else rFail ("type error: ordered comparison expects Int or String, got " ++ tyToString r)
+
+export tyProjField baseTy label =
+  let r = tyResolve baseTy in
+  let k = tyKind r in
+  if k == TyAny then primAny ()
+  else if k == TyVar then do
+    let fmap = mapNew ()
+    let ft = tyFreshVar ()
+    mapSet fmap label ft
+    let recTy = tyRecordId fmap 1
+    tyUnify r recTy
+    ft
+  else if k == TyRecord then
+    let node = tyNode r in
+    let fields = nodeRecordFields node in
+    if mapHas fields label then mapGet fields label 0
+    else if nodeRecordOpen node == 1 then do
+      let ft = tyFreshVar ()
+      mapSet fields label ft
+      ft
+    else rFail ("type error: record has no field '" ++ label ++ "' in " ++ tyToString r)
+  else rFail ("type error: field projection '" ++ label ++ "' requires a record, got " ++ tyToString r)
+
+export inferPat pat expected env =
+  case pat of
+    RPWild => 0
+    RPVar pid _ => do
+      mapSet env (strFromInt pid) expected
+      0
+    RPInt v =>
+      if v == 0 && tyIsCoreType "core.nat" expected then 0
+      else tyUnify expected (primInt ())
+    RPChar _ => tyUnify expected (primChar ())
+    RPFloat _ => tyUnify expected (primFloat ())
+    RPString _ => tyUnify expected (primString ())
+    RPAs pid _ inner => do
+      if pid >= 0 then mapSet env (strFromInt pid) expected else 0
+      inferPat inner expected env
+    RPTuple items => inferPatTuple items expected env
+    RPRecord fields open => inferPatRecord fields open expected env
+    RPCon cid _ args => inferPatCon cid args expected env
+
+export inferPatTuple items expected env = do
+  let n = arrayLength items
+  let r = tyResolve expected
+  let k = tyKind r
+  let itemTys = arrayNew ()
+  if k == TyAny then do
+    fillTyArray itemTys (primAny ()) 0 n
+    inferPatList items itemTys 0 n env
+  else if k == TyVar then do
+    fillFreshTyArray itemTys 0 n
+    tyUnify r (tyTupleId itemTys)
+    inferPatList items itemTys 0 n env
+  else if k == TyTuple then do
+    let existing = nodeTupleItems (tyNode r)
+    if arrayLength existing != n then
+      tyFail ("type error: tuple pattern has " ++ strFromInt n ++ " fields, expected " ++ strFromInt (arrayLength existing))
+    else do
+      fillTyArrayFrom itemTys existing 0 n
+      inferPatList items itemTys 0 n env
+  else tyFail ("type error: tuple pattern does not match type " ++ tyToString r)
+
+export fillTyArray out val i n =
+  if i >= n then 0
+  else do
+    arrayPush out val
+    fillTyArray out val (i + 1) n
+
+export fillFreshTyArray out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (tyFreshVar ())
+    fillFreshTyArray out (i + 1) n
+
+export fillTyArrayFrom out src i n =
+  if i >= n then 0
+  else do
+    arrayPush out (arrayGet src i)
+    fillTyArrayFrom out src (i + 1) n
+
+export inferPatRecord fields open expected env =
+  let n = arrayLength fields in
+  let r = tyResolve expected in
+  let k = tyKind r in
+  if k == TyAny then do
+    inferPatRecordAny fields 0 n env
+    0
+  else do
+    let fmap = mapNew ()
+    inferPatRecordFresh fields 0 n fmap
+    let recTy = tyRecordId fmap (if open then 1 else 0)
+    tyUnify expected recTy
+    inferPatRecordTyped fields 0 n fmap env
+
+export inferPatRecordAny fields i n env =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField _ _ fp => do
+        inferPat fp (primAny ()) env
+        inferPatRecordAny fields (i + 1) n env
+
+export inferPatRecordFresh fields i n fmap =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField _ label _ => do
+        mapSet fmap label (tyFreshVar ())
+        inferPatRecordFresh fields (i + 1) n fmap
+
+export inferPatRecordTyped fields i n fmap env =
+  if i >= n then 0
+  else
+    case arrayGet fields i of
+      MkCorePatField _ label fp => do
+        inferPat fp (mapGet fmap label 0) env
+        inferPatRecordTyped fields (i + 1) n fmap env
+
+export inferPatCon cid args expected env =
+  let ci = arrayGet gCtors cid in
+  let cty = tyInstantiate (schemeBoxGet ci.ciSchemeBox) 0 in
+  let n = arrayLength args in
+  if n == 0 then tyUnify cty expected
+  else do
+    let argTys = arrayNew ()
+    fillFreshTyArray argTys 0 n
+    let result = tyFreshVar ()
+    let fnTy = tyArrowChain argTys result 0
+    tyUnify cty fnTy
+    tyUnify result expected
+    inferPatList args argTys 0 n env
+
+export inferPatList pats tys i n env =
+  if i >= n then 0
+  else do
+    inferPat (arrayGet pats i) (arrayGet tys i) env
+    inferPatList pats tys (i + 1) n env
+
+-- Dependent Pi pattern terms: bind an explicit term-level binder to the term
+-- denoted by its pattern (constructor trees with pattern variables as leaves).
+export tcTermVar id =
+  let key = strFromInt id in
+  if mapHas gTcTermVarMap key then mapGet gTcTermVarMap key 0
+  else do
+    let v = tyFreshVarFlag 1
+    mapSet gTcTermVarMap key v
+    v
+
+export patTerm pat =
+  case pat of
+    RPVar pid _ => tcTermVar pid
+    RPWild => tyFreshVarFlag 1
+    RPAs _ _ inner => patTerm inner
+    RPInt _ => tyTermConId "Int" (arrayOf1 (tyTermConId "Lit" (arrayNew ())))
+    RPChar _ => tyTermConId "Char" (arrayOf1 (tyTermConId "Lit" (arrayNew ())))
+    RPFloat _ => tyTermConId "Float" (arrayOf1 (tyTermConId "Lit" (arrayNew ())))
+    RPString _ => tyTermConId "String" (arrayNew ())
+    RPCon cid _ pargs => do
+      let ci = arrayGet gCtors cid
+      let args = arrayNew ()
+      patTermList pargs 0 (arrayLength pargs) args
+      tyTermConId (ctorCanonical ci) args
+    RPTuple items => do
+      let args = arrayNew ()
+      patTermList items 0 (arrayLength items) args
+      tyTermConId "Tuple" args
+    _ => tyFreshVarFlag 1
+
+export patTermList arr i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (patTerm (arrayGet arr i))
+    patTermList arr (i + 1) n out
+
+-- Peel function parameter types and bind patterns in one place. Both body
+-- checking and impossibility/feasibility probes use this exact refinement path.
+export peelClauseParams name rpats i n curBox env mults rowBox =
+  if i >= n then 0
+  else do
+    let r = tyResolve (arrayGet curBox 0)
+    if tyKind r != TyFun then tyFail ("function '" ++ name ++ "' has too many patterns in a clause") else 0
+    let node = tyNode r
+    let argTy = nodeFunArg node
+    let retTy = nodeFunRet node
+    let row = nodeFunRow node
+    let mult = nodeFunMult node
+    let bid = nodeFunBinder node
+    if i == n - 1 then arraySet rowBox 0 row else 0
+    let pat = arrayGet rpats i
+    inferPat pat argTy env
+    arrayPush mults mult
+    refineDependentBinder pat bid
+    arraySet curBox 0 retTy
+    peelClauseParams name rpats (i + 1) n curBox env mults rowBox
+
+export refineDependentBinder pat bid =
+  if bid >= 0 then
+    let br = tyResolve bid in
+    if tyKind br == TyVar && tyVarFlag br == 1 then
+      tyUnify bid (patTerm pat)
+    else 0
+  else 0
+
+-- Trial-check a clause's patterns against a fresh copy of its signature.
+export clausePatternsFeasible rpats expected arity = do
+  let t = tyCloneFresh expected
+  let snap = tyProbeBegin ()
+  let env = mapNew ()
+  let curBox = arrayOf1 t
+  let rowBox = arrayOf1 (tyEmptyRowId ())
+  let mults = arrayNew ()
+  peelClauseParams "<impossible>" rpats 0 (arrayLength rpats) curBox env mults rowBox
+  tyProbeEnd snap
+
+export inferExpr e env =
+  let k = rxKind e in
+  if k == RInt then newInferLit ()
+  else if k == RChar then primChar ()
+  else if k == RFloat then primFloat ()
+  else if k == RString then primString ()
+  else if k == RInterp then inferInterp (rxParts e) env
+  else if k == RVar then envGet env (rxVarId e)
+  else if k == RTopFn then tyInstantiate (schemeBoxGet (rxTopFnInfo e).fiSchemeBox) 0
+  else if k == RTopVal then tyInstantiate (schemeBoxGet (rxVal e).viSchemeBox) 0
+  else if k == RConRef then tyInstantiate (schemeBoxGet (rxCtor e).ciSchemeBox) 0
+  else if k == RBuiltin then tyInstantiate (builtinScheme (rxBuiltin e)) 0
+  else if k == RMethod then rFail ("class method '" ++ miNameOf (rxMeth e) ++ "' must be applied to arguments")
+  else if k == ROp then rFail ("effect operation '" ++ (rxOpInfo e).opName ++ "' must be applied directly")
+  else if k == RHandle then inferHandle e env
+  else if k == RApp then inferApp e env
+  else if k == RLam then if rxHandler e == 1 then inferHandlerLam e env else inferLam e env
+  else if k == RLet then inferLet e env
+  else if k == RStmt then inferStmt e env
+  else if k == RBind then inferRBind e env
+  else if k == RBlock then inferBlock e env
+  else if k == RIf then inferIf e env
+  else if k == RCase then inferCase e env
+  else if k == RRecord then inferRecord e env
+  else if k == RRecordUpdate then inferRecordUpdate e env
+  else if k == RProj then tyProjField (inferExpr (rxBase e) env) (rxLabel e)
+  else if k == RTuple then inferTuple e env
+  else if k == RBinOp then inferBinOp e env
+  else if k == RUnOp then inferUnOp e env
+  else if k == RArg then primAny ()
+  else if k == RAnnot then do
+    let actual = inferExpr (rxAnnotExpr e) env
+    let expected = resolveTyAst (rxAnnotTy e) (mapNew ())
+    tySubsume actual expected
+    expected
+  else if k == RImpossible then rFail "impossible expression used in a reachable branch"
+  else rFail ("internal: unsupported resolved expression in type checker " ++ strFromInt k)
+
+export inferInterp parts env = do
+  inferInterpGo parts 0 (arrayLength parts) env
+  primString ()
+
+export inferInterpGo parts i n env =
+  if i >= n then 0
+  else do
+    let p = arrayGet parts i
+    case p of
+      RIPExpr e =>
+        let t = inferExpr e env in
+        tyRequireStringable t
+      RIPText _ => 0
+    inferInterpGo parts (i + 1) n env
+
+export inferApp e env =
+  let fn = rxFnExpr e in
+  if rxKind fn == ROp then inferOpApp e env
+  else if rxKind fn == RMethod then inferMethodApp e env
+  else if rxKind fn == RBuiltin && (rxBuiltin fn).biName == "logic.refl" then inferReflApp e env
+  else
+    let fty = inferExpr fn env in
+    inferApplyArgs fty (rxArgs e) 0 (arrayLength (rxArgs e)) env
+
+export inferReflApp e env = do
+  let args = rxArgs e
+  if arrayLength args != 1 then rFail "refl expects one Unit argument" else 0
+  let aty = inferExpr (arrayGet args 0) env
+  tySubsume aty (primUnit ())
+  let t = tyFreshVarFlag 1
+  tyTermConId "Eq" (arrayOf2 t t)
+
+export lookupInstanceFor classInfo key =
+  let full = ciNameOf classInfo ++ "|" ++ key in
+  if mapHas gInstances full then mapGet gInstances full 0
+  else rFail ("no instance for class '" ++ ciNameOf classInfo ++ "' at type '" ++ key ++ "'")
+
+export inferMethodApp e env = do
+  let fn = rxFnExpr e
+  let meth = rxMeth fn
+  let args = rxArgs e
+  let n = arrayLength args
+  if n == 0 then rFail ("class method '" ++ miNameOf meth ++ "' needs at least one argument") else 0
+  let argTys = arrayNew ()
+  inferMethodArgTys args argTys 0 n env
+  let firstTy = arrayGet argTys 0
+  let key = typeKeyOf firstTy
+  if charInString key 63 == 1 then
+    let fty = tyInstantiate (schemeBoxGet (miRawBoxOf meth)) 0 in
+    applyMethodTypes fty argTys 0 n
+  else
+    let full = ciNameOf (miClassOf meth) ++ "|" ++ key in
+    let fty = tyInstantiate (schemeBoxGet (miRawBoxOf meth)) 0 in
+    if mapHas gInstances full then
+      let inst = mapGet gInstances full 0 in
+      if mapHas inst.inMethods (miNameOf meth) then do
+        let wrapper = mapGet inst.inMethods (miNameOf meth) 0
+        arrayEnsureSet (rxImplBox fn) 0 wrapper
+        applyMethodTypes fty argTys 0 n
+      else applyMethodTypes fty argTys 0 n
+    else applyMethodTypes fty argTys 0 n
+
+export inferMethodArgTys args out i n env =
+  if i >= n then 0
+  else do
+    let t = inferExpr (arrayGet args i) env
+    arrayPush out t
+    inferMethodArgTys args out (i + 1) n env
+
+export applyMethodTypes fty argTys i n =
+  if i >= n then fty
+  else do
+    let info = tyApplyTypeInfo fty (arrayGet argTys i)
+    effAddRow info.apRow
+    applyMethodTypes info.apRet argTys (i + 1) n
+
+export inferApplyArgs fty args i n env =
+  if i >= n then fty
+  else do
+    let aty = inferExpr (arrayGet args i) env
+    let info = tyApplyTypeInfo fty aty
+    effAddRow info.apRow
+    inferApplyArgs info.apRet args (i + 1) n env
+
+export inferOpApp e env = do
+  let fn = rxFnExpr e
+  let op = rxOpInfo fn
+  let inst = tyInstantiateScheme (schemeBoxGet op.opSchemeBox) 0
+  let cty = inst.isTy
+  let parts = tySplitArrows cty
+  let argTys = parts.saArgs
+  let n = arrayLength argTys
+  let args = rxArgs e
+  if arrayLength args != n then
+    rFail ("effect operation '" ++ op.opName ++ "' expects " ++ strFromInt n ++ " args, got " ++ strFromInt (arrayLength args))
+  else 0
+  inferOpArgs args argTys 0 n env
+  let labelArgs = instantiateEffectParams (arrayGet op.opParamVarsBox 0) inst.isSubst 0 (arrayLength (arrayGet op.opParamVarsBox 0))
+  effAddLabel op.opEffect (effLabelPayload labelArgs)
+  parts.saRet
+
+export instantiateEffectParams pvars subst i n = do
+  let out = arrayNew ()
+  instantiateEffectParamsGo pvars subst out i n
+  out
+
+export instantiateEffectParamsGo pvars subst out i n =
+  if i >= n then 0
+  else do
+    let pv = arrayGet pvars i
+    let key = strFromInt pv
+    let fresh = if mapHas subst key then mapGet subst key 0 else pv
+    arrayPush out fresh
+    instantiateEffectParamsGo pvars subst out (i + 1) n
+
+export inferOpArgs args argTys i n env =
+  if i >= n then 0
+  else do
+    let aty = inferExpr (arrayGet args i) env
+    tySubsume aty (arrayGet argTys i)
+    inferOpArgs args argTys (i + 1) n env
+
+export inferHandlerLam e env = do
+  let pid = arrayGet (rxParamIds e) 0
+  let env2 = mapCopy env
+  let labels = mapNew ()
+  let hbody = rxBody e
+  collectHandlerLabels (rxClauses hbody) 0 (arrayLength (rxClauses hbody)) labels
+  let handledRow = tyRowId labels (arrayOf1 (tyFreshVar ()))
+  let compTy = tyFreshVar ()
+  let paramTy = tyMakeFunEff (primUnit ()) handledRow compTy
+  mapSet env2 (strFromInt pid) paramTy
+  let bodyFrame = effPush ()
+  let bodyTy = inferExpr hbody env2
+  effPop ()
+  let row = effFrameToRow bodyFrame
+  tyArrowChainEff (arrayOf1 paramTy) bodyTy row 0
+
+export collectHandlerLabels clauses i n labels =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    let l = efLabelOf cl.hcOp.opEffectInfo
+    if mapHas labels l then 0 else mapSet labels l (tyFreshVar ())
+    collectHandlerLabels clauses (i + 1) n labels
+
+export inferLam e env = do
+  let env2 = mapCopy env
+  let paramIds = rxParamIds e
+  let mults = rxParamMults e
+  let annots = rxParamAnnots e
+  let n = arrayLength paramIds
+  let tys = arrayNew ()
+  inferLamParams paramIds annots tys 0 n env2
+  let bodyFrame = effPush ()
+  let bodyTy = inferExpr (rxBody e) env2
+  effPop ()
+  let row = effFrameToRow bodyFrame
+  checkLamMultiplicities paramIds mults (rxBody e) 0 n
+  tyArrowChainEffMults tys mults bodyTy row 0
+
+export inferLamParams ids annots tys i n env =
+  if i >= n then 0
+  else do
+    let id = arrayGet ids i
+    let t = tyFreshVar ()
+    let annot = if i < arrayLength annots then arrayGet annots i else Nothing
+    case annot of
+      Just ast =>
+        let expected = resolveTyAst ast (mapNew ()) in
+        tyUnify t expected
+      Nothing => 0
+    arrayPush tys t
+    mapSet env (strFromInt id) t
+    inferLamParams ids annots tys (i + 1) n env
+
+export tyArrowChainEffMults args mults ret row i =
+  let n = arrayLength args in
+  if i >= n then ret
+  else if i == n - 1 then tyMakePiEff (arrayGet args i) row ret (arrayGet mults i) (0 - 1)
+  else tyMakePiEff (arrayGet args i) (tyEmptyRowId ()) (tyArrowChainEffMults args mults ret row (i + 1)) (arrayGet mults i) (0 - 1)
+
+export checkLamMultiplicities ids mults body i n =
+  if i >= n then 0
+  else do
+    let id = arrayGet ids i
+    let mult = arrayGet mults i
+    if mult == 0 then
+      let range = useRangeExpr id body in
+      if range.urMax == 0 then 0 else rFail "type error: erased (0) lambda variable used in runtime expression"
+    else if mult == 1 then
+      let range = useRangeExpr id body in
+      if range.urMin == 1 && range.urMax == 1 then 0
+      else if range.urMin == range.urMax then
+        rFail ("type error: linear lambda variable used " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+      else
+        rFail ("type error: linear lambda variable used between " ++ strFromInt range.urMin ++ " and " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+    else 0
+    checkLamMultiplicities ids mults body (i + 1) n
+
+export inferLet e env = do
+  let rhsTy = inferExpr (rxRhs e) env
+  let env2 = mapCopy env
+  mapSet env2 (strFromInt (rxVarId e)) rhsTy
+  inferExpr (rxBody e) env2
+
+export inferStmt e env = do
+  let outer = effCurrent ()
+  let f = effPush ()
+  let rhsTy = inferExpr (rxRhs e) env
+  effPop ()
+  let row = effFrameToRow f
+  effMergeInto outer f
+  checkDiscardStmt rhsTy row
+  inferExpr (rxBody e) env
+
+export inferRBind e env = do
+  let rhsTy = inferExpr (rxRhs e) env
+  let elemTy = tyFreshVar ()
+  let env2 = mapCopy env
+  inferPat (rxPat e) elemTy env2
+  checkBlockPatternExhaustive (rxPat e) elemTy
+  let bodyFrame = effPush ()
+  let bodyTy = inferExpr (rxBody e) env2
+  effPop ()
+  let row = effFrameToRow bodyFrame
+  inferMonadBindType rhsTy elemTy bodyTy row
+
+export checkBlockPatternExhaustive pat ty =
+  case pat of
+    RPVar _ _ => 0
+    RPWild => 0
+    _ => checkCaseExhaustive (arrayOf (RAlt (pat) ((RImpossibleE)))) ty
+
+export inferMonadBindType rhsTy elemTy bodyTy bodyRow = do
+  let contTy = tyArrowChainEff (arrayOf1 elemTy) bodyTy bodyRow 0
+  let meth = findClassMethodByRole "role.monad.bind"
+  let fty = tyInstantiate (schemeBoxGet (miRawBoxOf meth)) 0
+  applyMethodTypes fty (arrayOf2 rhsTy contTy) 0 2
+
+export inferBlock e env = inferBlockStmts (rxStmts e) 0 (arrayLength (rxStmts e)) (rxResult e) env
+
+export inferBlockStmts stmts i n result env =
+  if i >= n then inferExpr result env
+  else
+    let st = arrayGet stmts i in
+    if st.sk == CsLet then do
+      let rhsTy = inferExpr st.rhs env
+      let env2 = mapCopy env
+      inferPat st.pat rhsTy env2
+      checkBlockPatternExhaustive st.pat rhsTy
+      inferBlockStmts stmts (i + 1) n result env2
+    else if st.sk == CsExpr then do
+      let outer = effCurrent ()
+      let f = effPush ()
+      let rhsTy = inferExpr st.rhs env
+      effPop ()
+      let row = effFrameToRow f
+      effMergeInto outer f
+      checkDiscardStmt rhsTy row
+      inferBlockStmts stmts (i + 1) n result env
+    else if st.sk == CsBind then do
+      let rhsTy = inferExpr st.rhs env
+      let elemTy = tyFreshVar ()
+      let env2 = mapCopy env
+      inferPat st.pat elemTy env2
+      checkBlockPatternExhaustive st.pat elemTy
+      let bodyFrame = effPush ()
+      let bodyTy = inferBlockStmts stmts (i + 1) n result env2
+      effPop ()
+      let row = effFrameToRow bodyFrame
+      inferMonadBindType rhsTy elemTy bodyTy row
+    else rFail "internal: unknown core block statement"
+
+export rowHasAnyEffect rowId =
+  let f = rowFlatten rowId in
+  if arrayLength (mapKeys f.frLabels) > 0 then 1
+  else if arrayLength f.frTails > 0 then 1
+  else 0
+
+export checkDiscardStmt ty row =
+  let r = tyResolve ty in
+  if tyKind r == TyAny then 0
+  else if tyIsCoreType "core.unit" r then 0
+  else if rowHasAnyEffect row == 1 then 0
+  else rFail ("type error: statement discards a pure value of type " ++ tyToString r ++ "; expected Unit or an effectful expression")
+
+export inferIf e env = do
+  let cty = inferExpr (rxCond e) env
+  tyUnify cty (primBool ())
+  let outer = effCurrent ()
+  let tf = effPush ()
+  let tty = inferExpr (rxThenE e) env
+  effPop ()
+  effMergeInto outer tf
+  let ef = effPush ()
+  let ety = inferExpr (rxElseE e) env
+  effPop ()
+  effMergeInto outer ef
+  tyUnify tty ety
+  tty
+
+export inferHandle e env = do
+  let compF = effPush ()
+  let compTy = inferExpr (rxBody (rxCompLam e)) env
+  effPop ()
+  let compRow = effFrameToRow compF
+  let outer = effCurrent ()
+  let retLam = rxRetLam e
+  let retPid = arrayGet (rxParamIds retLam) 0
+  let envRet = mapCopy env
+  mapSet envRet (strFromInt retPid) compTy
+  let retF = effPush ()
+  let bTy = inferExpr (rxBody retLam) envRet
+  effPop ()
+  effMergeInto outer retF
+  let seenOps = mapNew ()
+  let effects = arrayNew ()
+  let clauses = rxClauses e
+  inferHandleClauses clauses 0 (arrayLength clauses) env bTy seenOps effects outer
+  checkHandledEffectsComplete effects seenOps 0 (arrayLength effects)
+  let handled = mapNew ()
+  markHandledEffects effects 0 (arrayLength effects) handled
+  let residual = rowRemoveLabels compRow handled
+  effAddRow residual
+  bTy
+
+export inferHandleClauses clauses i n env bTy seenOps effects outer =
+  if i >= n then 0
+  else do
+    let cl = arrayGet clauses i
+    let op = cl.hcOp
+    let cty = tyInstantiate (schemeBoxGet op.opSchemeBox) 0
+    let parts = tySplitArrows cty
+    let argTys = parts.saArgs
+    let nargs = arrayLength argTys
+    let lam = cl.hcLambda
+    let pids = rxParamIds lam
+    let env2 = mapCopy env
+    bindHandleArgs pids argTys 0 nargs env2
+    let expectedTy =
+      if cl.hcKind == HkFun then parts.saRet
+      else if cl.hcKind == HkCtl || cl.hcKind == HkLinearCtl then do
+        let kPid = arrayGet pids nargs
+        let kTy = tyMakeFunEff parts.saRet (tyEmptyRowId ()) bTy
+        mapSet env2 (strFromInt kPid) kTy
+        bTy
+      else bTy
+    let cf = effPush ()
+    let lamBody = rxBody lam
+    let bodyTy = inferExpr lamBody env2
+    effPop ()
+    effMergeInto outer cf
+    tySubsume bodyTy expectedTy
+    if cl.hcKind == HkLinearCtl then
+      let kPid = arrayGet pids nargs in
+      let range = useRangeExpr kPid lamBody in
+      if range.urMin == 1 && range.urMax == 1 then 0
+      else if range.urMin == range.urMax then
+        rFail ("type error: linear continuation used " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+      else
+        rFail ("type error: linear continuation used between " ++ strFromInt range.urMin ++ " and " ++ strFromInt range.urMax ++ " times (expected exactly once)")
+    else 0
+    mapSet seenOps op.opName 1
+    addEffectInfo effects op.opEffectInfo
+    inferHandleClauses clauses (i + 1) n env bTy seenOps effects outer
+
+export bindHandleArgs pids argTys i n env =
+  if i >= n then 0
+  else do
+    let pid = arrayGet pids i
+    mapSet env (strFromInt pid) (arrayGet argTys i)
+    bindHandleArgs pids argTys (i + 1) n env
+
+export addEffectInfo effects ef =
+  if effectInfoIn effects ef == 1 then 0
+  else arrayPush effects ef
+
+export effectInfoIn effects ef =
+  effectInfoInGo effects ef 0 (arrayLength effects)
+
+export effectInfoInGo effects ef i n =
+  if i >= n then 0
+  else if efNameOf (arrayGet effects i) == efNameOf ef then 1
+  else effectInfoInGo effects ef (i + 1) n
+
+export checkHandledEffectsComplete effects seenOps i n =
+  if i >= n then 0
+  else do
+    let ef = arrayGet effects i
+    let ops = efOpsOf ef
+    checkHandledEffectOps ef seenOps ops 0 (arrayLength ops)
+    checkHandledEffectsComplete effects seenOps (i + 1) n
+
+export checkHandledEffectOps ef seenOps ops i n =
+  if i >= n then 0
+  else do
+    let op = arrayGet ops i
+    if mapHas seenOps op.opName then 0 else
+      rFail ("handler for effect '" ++ efNameOf ef ++ "' is missing operation '" ++ op.opName ++ "'")
+    checkHandledEffectOps ef seenOps ops (i + 1) n
+
+export markHandledEffects effects i n out =
+  if i >= n then 0
+  else do
+    mapSet out (efLabelOf (arrayGet effects i)) (effLabelPayload (arrayNew ()))
+    markHandledEffects effects (i + 1) n out
+
+export rowRemoveLabels rowId removed = do
+  let f = rowFlatten rowId
+  let keys = mapKeys f.frLabels
+  let out = mapNew ()
+  rowCopyLabelsExcept keys 0 (arrayLength keys) f.frLabels removed out
+  tyRowId out (arrayCopy f.frTails)
+
+export rowCopyLabelsExcept keys i n src removed out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if mapHas removed k then 0 else mapSet out k (mapGet src k 0)
+    rowCopyLabelsExcept keys (i + 1) n src removed out
+
+export inferCase e env = do
+  let scrutTy = inferExpr (rxScrut e) env
+  let result = tyFreshVar ()
+  let alts = rxAlts e
+  let n = arrayLength alts
+  let outer = effCurrent ()
+  inferCaseAlts alts scrutTy result 0 n env outer
+  checkCaseExhaustive alts scrutTy
+  result
+
+export scrutTupleVarItems ty =
+  let r = tyResolve ty in
+  if tyKind r == TyTuple then
+    let items = nodeTupleItems (tyNode r) in
+    if allTyVarItems items 0 (arrayLength items) == 1 then 1 else 0
+  else 0
+
+export allTyVarItems items i n =
+  if i >= n then 1
+  else
+    let r = tyResolve (arrayGet items i) in
+    if tyKind r == TyVar then allTyVarItems items (i + 1) n else 0
+
+export copyResolvedTyItems items out i n =
+  if i >= n then 0
+  else do
+    arrayPush out (tyResolve (arrayGet items i))
+    copyResolvedTyItems items out (i + 1) n
+
+export unifyTyItems originals refined i n =
+  if i >= n then 0
+  else do
+    tyUnify (arrayGet originals i) (arrayGet refined i)
+    unifyTyItems originals refined (i + 1) n
+
+export inferCaseAlts alts scrutTy result i n env outer =
+  if i >= n then 0
+  else
+    let alt = arrayGet alts i in
+    if rxKind alt.rbody == RImpossible then do
+      if patCanMatch alt.rpat scrutTy == 1 then rFail "impossible case branch is reachable" else 0
+      inferCaseAlts alts scrutTy result (i + 1) n env outer
+    else do
+      let env2 = mapCopy env
+      let wasVar = if tyKind (tyResolve scrutTy) == TyVar then 1 else 0
+      let wasTupleVars = if wasVar == 0 && scrutTupleVarItems scrutTy == 1 then 1 else 0
+      let tupleItems =
+        if wasTupleVars == 1 then nodeTupleItems (tyNode (tyResolve scrutTy)) else arrayNew ()
+      let snap = tyTrailBegin ()
+      inferPat alt.rpat scrutTy env2
+      let refined = if wasVar == 1 then tyResolve scrutTy else 0
+      let refinedItems = arrayNew ()
+      if wasTupleVars == 1 then
+        copyResolvedTyItems tupleItems refinedItems 0 (arrayLength tupleItems)
+      else 0
+      let bf = effPush ()
+      let bt = inferExpr alt.rbody env2
+      effPop ()
+      effMergeInto outer bf
+      tyTrailEnd snap
+      if wasVar == 1 && tyKind (tyResolve refined) != TyVar then tyUnify scrutTy refined else 0
+      if wasTupleVars == 1 then
+        unifyTyItems tupleItems refinedItems 0 (arrayLength tupleItems)
+      else 0
+      tyUnify result bt
+      inferCaseAlts alts scrutTy result (i + 1) n env outer
+
+-- Shared pattern feasibility probe used by `impossible` branches. It runs the
+-- same pattern inference/unification as reachable bodies on a fresh type clone,
+-- so nested patterns and dependent indices are judged by the real unifier.
+export patCanMatch pat expected = do
+  let t = tyCloneFresh expected
+  let snap = tyProbeBegin ()
+  inferPat pat t (mapNew ())
+  tyProbeEnd snap
+
+export inferRecord e env = do
+  let fields = rxFields e
+  let fmap = mapNew ()
+  inferRecordFields fields 0 (arrayLength fields) env fmap
+  tyRecordId fmap 0
+
+export inferRecordFields fields i n env fmap =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    let vt = inferExpr f.val env
+    mapSet fmap f.label vt
+    inferRecordFields fields (i + 1) n env fmap
+
+export inferRecordUpdate e env = do
+  let baseTy = inferExpr (rxBase e) env
+  let fields = rxFields e
+  inferUpdateFields fields 0 (arrayLength fields) env baseTy
+  baseTy
+
+export inferUpdateFields fields i n env baseTy =
+  if i >= n then 0
+  else do
+    let f = arrayGet fields i
+    let vt = inferExpr f.val env
+    constrainUpdateField baseTy f.label vt
+    inferUpdateFields fields (i + 1) n env baseTy
+
+export constrainUpdateField baseTy label vt =
+  let r = tyResolve baseTy in
+  let k = tyKind r in
+  if k == TyAny then 0
+  else if k == TyVar then do
+    let fmap = mapNew ()
+    mapSet fmap label vt
+    tyUnify r (tyRecordId fmap 1)
+  else if k == TyRecord then
+    let node = tyNode r in
+    let fields = nodeRecordFields node in
+    if mapHas fields label then tyUnify (mapGet fields label 0) vt
+    else if nodeRecordOpen node == 1 then do
+      mapSet fields label vt
+      0
+    else rFail ("type error: unknown record field '" ++ label ++ "' in update")
+  else rFail ("type error: record update requires a record, got " ++ tyToString r)
+
+export inferTuple e env = do
+  let items = rxItems e
+  let out = arrayNew ()
+  inferTupleItems items 0 (arrayLength items) env out
+  tyTupleId out
+
+export inferTupleItems items i n env out =
+  if i >= n then 0
+  else do
+    arrayPush out (inferExpr (arrayGet items i) env)
+    inferTupleItems items (i + 1) n env out
+
+export inferBinOp e env =
+  let op = rxBinOp e in
+  if op == binOpBind then
+    let lt = inferExpr (rxLhs e) env in
+    let rt = inferExpr (rxRhs e) env in
+    let meth = findClassMethodByRole "role.monad.bind" in
+    let fty = tyInstantiate (schemeBoxGet (miRawBoxOf meth)) 0 in
+    applyMethodTypes fty (arrayOf2 lt rt) 0 2
+  else
+    let lt = inferExpr (rxLhs e) env in
+    let rt = inferExpr (rxRhs e) env in
+    if op == binOpMod then do
+      tyUnify lt (primInt ())
+      tyUnify rt (primInt ())
+      primInt ()
+    else if op == binOpAdd || op == binOpSub || op == binOpMul || op == binOpDiv then
+      inferNumericBinOp e op lt rt
+    else if op == binOpConcat then do
+      tyUnify lt (primString ())
+      tyUnify rt (primString ())
+      primString ()
+    else if op == binOpAnd || op == binOpOr then do
+      tyUnify lt (primBool ())
+      tyUnify rt (primBool ())
+      primBool ()
+    else if op == binOpEq || op == binOpNe then do
+      tyUnify lt rt
+      primBool ()
+    else if op == binOpLt || op == binOpLe || op == binOpGt || op == binOpGe then do
+      tyUnify lt rt
+      let ty = tyResolve lt
+      if tySatisfiesConstraintClass ty (roleClassName "role.class.ord") == 1 || tyHasInstanceByKey (roleClassName "role.class.ord") ty == 1 then
+        primBool ()
+      else do
+        tyRequireOrdered ty
+        primBool ()
+    else rFail ("unsupported operator '" ++ op ++ "'")
+
+
+export inferNumericBinOp e op lt rt = do
+  tyUnify lt rt
+  let ty = tyResolve lt
+  let k = tyKind ty
+  if tySatisfiesConstraintClass ty (roleClassName "role.class.num") == 1 then ty
+  else if tyHasInstanceByKey (roleClassName "role.class.num") ty == 1 then ty
+  else if k == TyAny || k == TyVar then ty
+  else if tyIsFloat ty then ty
+  else if tyIsPrimName "Int" ty then ty
+  else if tyIsPrimName "Float" ty then ty
+  else do
+    tyUnify ty (primInt ())
+    primInt ()
+
+export inferUnOp e env =
+  let t = inferExpr (rxOperand e) env in
+  if tyIsFloat t then do
+    tyUnify t (primFloat ())
+    primFloat ()
+  else do
+    tyUnify t (primInt ())
+    primInt ()
+
+
+export useRangeExpr id e =
+  let k = rxKind e in
+  if k == RVar then
+    if rxVarId e == id then rangeOne () else rangeZero ()
+  else if k == RInterp then useRangeInterp id (rxParts e) 0 (arrayLength (rxParts e))
+  else if k == RApp then
+    rangeAdd (useRangeExpr id (rxFnExpr e)) (useRangeArray id (rxArgs e) 0 (arrayLength (rxArgs e)))
+  else if k == RLet then
+    let a = useRangeExpr id (rxRhs e) in
+    if rxVarId e == id then a else rangeAdd a (useRangeExpr id (rxBody e))
+  else if k == RStmt then
+    rangeAdd (useRangeExpr id (rxRhs e)) (useRangeExpr id (rxBody e))
+  else if k == RBind then
+    rangeAdd (useRangeExpr id (rxRhs e)) (useRangeExpr id (rxBody e))
+  else if k == RBlock then
+    rangeAdd (useRangeStmts id (rxStmts e) 0 (arrayLength (rxStmts e))) (useRangeExpr id (rxResult e))
+  else if k == RIf then
+    rangeAdd (useRangeExpr id (rxCond e))
+      (rangeUnion (useRangeExpr id (rxThenE e)) (useRangeExpr id (rxElseE e)))
+  else if k == RCase then
+    rangeAdd (useRangeExpr id (rxScrut e)) (useRangeAlts id (rxAlts e) 0 (arrayLength (rxAlts e)))
+  else if k == RLam then useRangeExpr id (rxBody e)
+  else if k == RRecord then useRangeFields id (rxFields e) 0 (arrayLength (rxFields e))
+  else if k == RRecordUpdate then
+    rangeAdd (useRangeExpr id (rxBase e)) (useRangeFields id (rxFields e) 0 (arrayLength (rxFields e)))
+  else if k == RProj then useRangeExpr id (rxBase e)
+  else if k == RTuple then useRangeArray id (rxItems e) 0 (arrayLength (rxItems e))
+  else if k == RBinOp then
+    rangeAdd (useRangeExpr id (rxLhs e)) (useRangeExpr id (rxRhs e))
+  else if k == RUnOp then useRangeExpr id (rxOperand e)
+  else if k == RAnnot then useRangeExpr id (rxAnnotExpr e)
+  else if k == RImpossible then rangeZero ()
+  else if k == RHandle then
+    rangeAdd (rangeAdd (useRangeExpr id (rxCompLam e)) (useRangeExpr id (rxRetLam e)))
+      (useRangeHandleClauses id (rxClauses e) 0 (arrayLength (rxClauses e)))
+  else rangeZero ()
+
+export useRangeStmts id stmts i n =
+  if i >= n then rangeZero ()
+  else
+    rangeAdd (useRangeExpr id (arrayGet stmts i).rhs)
+      (useRangeStmts id stmts (i + 1) n)
+
+export useRangeInterp id parts i n =
+  if i >= n then rangeZero ()
+  else
+    let p = arrayGet parts i in
+    let r =
+      case p of
+        RIPExpr e => useRangeExpr id e
+        RIPText _ => rangeZero ()
+    in
+    rangeAdd r (useRangeInterp id parts (i + 1) n)
+
+export useRangeArray id arr i n =
+  if i >= n then rangeZero ()
+  else
+    rangeAdd (useRangeExpr id (arrayGet arr i))
+      (useRangeArray id arr (i + 1) n)
+
+export useRangeAlts id alts i n =
+  if i >= n then rangeZero ()
+  else if i + 1 >= n then useRangeExpr id (arrayGet alts i).rbody
+  else
+    rangeUnion (useRangeExpr id (arrayGet alts i).rbody)
+      (useRangeAlts id alts (i + 1) n)
+
+export useRangeFields id fields i n =
+  if i >= n then rangeZero ()
+  else
+    rangeAdd (useRangeExpr id (arrayGet fields i).val)
+      (useRangeFields id fields (i + 1) n)
+
+export useRangeHandleClauses id cls i n =
+  if i >= n then rangeZero ()
+  else
+    rangeAdd (useRangeExpr id (arrayGet cls i).hcLambda)
+      (useRangeHandleClauses id cls (i + 1) n)

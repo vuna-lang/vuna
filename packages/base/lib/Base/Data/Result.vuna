@@ -1,0 +1,10 @@
+import Base.Prim
+import Base.Basic
+
+export mapResult : (a -> b) -> Result a e -> Result b e
+mapResult _ (Err e) = Err e
+mapResult f (Ok x) = Ok (f x)
+
+export bindResult : (a -> Result b e) -> Result a e -> Result b e
+bindResult _ (Err e) = Err e
+bindResult f (Ok x) = f x

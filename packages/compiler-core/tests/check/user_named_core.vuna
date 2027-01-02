@@ -1,0 +1,35 @@
+import Base.Prim
+import Base.IO
+
+data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+data Bool(..) : Type where
+  True : Bool
+  False : Bool
+
+data Plus(..) : Type where
+  MkPlus : Nat -> Nat -> Plus
+
+class Eq a where
+  eq : a -> a -> Bool
+
+instance Eq Nat where
+  eq _ _ = True
+
+useNat : Nat -> Nat
+useNat n = Succ n
+
+useEq : Nat -> Bool
+useEq n = eq n Zero
+
+usePlus : Plus
+usePlus = MkPlus Zero Zero
+
+main : () ->{io} ()
+main () = do
+  let n = useNat Zero
+  let b = useEq Zero
+  let p = usePlus
+  println "ok"

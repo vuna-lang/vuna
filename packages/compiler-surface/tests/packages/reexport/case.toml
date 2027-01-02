@@ -1,0 +1,8 @@
+[executors]
+surface-check = "Tests.Executors.check"
+
+[case]
+name = "surface/packages/reexport"
+executor = "surface-check"
+entry = "apps/Main.vuna"
+timeout = 30

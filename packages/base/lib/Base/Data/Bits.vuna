@@ -1,76 +1,44 @@
--- | 位运算：命名入口 + 32-bit 固定宽度包装。`Int` 是 64 位二进制补码；移位计数 `n < 0 || n >= 64` 时结果为 0，`shr` 是逻辑右移（高位补 0）。宽度策略留在库里、不进原语：SHA-256 / 编码 / 校验和这类算法用 `mask32` / `add32` / `rotr32` 表达固定 32-bit 算术。
-
-
--- | 按位与（64-bit）。
+import Base.Prim
 export band : Int -> Int -> Int
 band a b = bitAnd a b
 
--- | 按位或（64-bit）。
 export bor : Int -> Int -> Int
 bor a b = bitOr a b
 
--- | 按位异或（64-bit）。
 export bxor : Int -> Int -> Int
 bxor a b = bitXor a b
 
--- | 按位取反（64-bit）：`bnot x = -x - 1`。
 export bnot : Int -> Int
 bnot a = bitNot a
 
--- | 左移（64-bit，低位补 0）；计数越界返回 0。
 export shl : Int -> Int -> Int
-shl a n = bitShl a n
+shl a b = bitShl a b
 
--- | 逻辑右移（64-bit，高位补 0）；计数越界返回 0。
 export shr : Int -> Int -> Int
-shr a n = bitShr a n
+shr a b = bitShr a b
 
--- | 取低 32 位。
 export mask32 : Int -> Int
 mask32 x = band x 4294967295
 
--- | 取低 8 位（一个字节）。
 export mask8 : Int -> Int
 mask8 x = band x 255
 
--- `x < 2^32` 时 `x << 31` 会越过 bit 31，由随后的 `mask32` 截回低 32 位。
--- | 32-bit 左移（先移位再取低 32 位）。
-export shl32 : Int -> Int -> Int
-shl32 x n = mask32 (shl x n)
+-- Intrinsic bindings.
 
--- | 32-bit 逻辑右移（输入按低 32 位处理，结果 < 2^32）。
-export shr32 : Int -> Int -> Int
-shr32 x n = shr (mask32 x) n
+@builtin("bit.and")
+export axiom bitAnd : Int -> Int -> Int
 
--- | 32-bit 加法（模 2^32）。
-export add32 : Int -> Int -> Int
-add32 a b = mask32 (a + b)
+@builtin("bit.or")
+export axiom bitOr : Int -> Int -> Int
 
--- | 32-bit 循环右移；`n` 先对 32 取模（按非负计数使用）。
-export rotr32 : Int -> Int -> Int
-rotr32 x n =
-  let
-    m = n - n / 32 * 32
-    low = band x (shl 1 m - 1)
-  in bor (shr32 x m) (shl low (32 - m))
+@builtin("bit.xor")
+export axiom bitXor : Int -> Int -> Int
 
--- | 32-bit 循环左移；`n` 先对 32 取模。
-export rol32 : Int -> Int -> Int
-rol32 x n =
-  let
-    m = n - n / 32 * 32
-    low = shl32 x m
-    high = shr32 x (32 - m)
-  in bor low high
+@builtin("bit.not")
+export axiom bitNot : Int -> Int
 
--- | 低 32 位的置位数（0..32）；高位忽略。SWAR 实现，不依赖原语。
-export popcount32 : Int -> Int
-popcount32 x =
-  let
-    y0 = band x 4294967295
-    y1 = y0 - band (shr y0 1) 1431655765
-    y2 = band y1 858993459 + band (shr y1 2) 858993459
-    y3 = band (y2 + shr y2 4) 252645135
-    y4 = y3 + shr y3 8
-    y5 = y4 + shr y4 16
-  in band y5 63
+@builtin("bit.shl")
+export axiom bitShl : Int -> Int -> Int
+
+@builtin("bit.shr")
+export axiom bitShr : Int -> Int -> Int

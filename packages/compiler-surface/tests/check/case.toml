@@ -1,0 +1,11 @@
+[executors]
+surface-check = "Tests.Executors.check"
+
+[case]
+name = "surface/check"
+
+[family]
+executor = "surface-check"
+entry = "${case_name}.vuna"
+root = "../.."
+timeout = 30

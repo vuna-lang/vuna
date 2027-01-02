@@ -1,5 +1,0 @@
-import Base
-import Compiler.Target.Native.Model
-
-bad : Scale -> Int
-bad Scale1 = 1

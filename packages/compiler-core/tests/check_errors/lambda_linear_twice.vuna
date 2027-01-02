@@ -1,0 +1,7 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+main : () ->{io} ()
+main () = println (strFromInt ((\(1 x : Int) => x + x) 1))

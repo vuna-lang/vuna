@@ -1,3 +1,0 @@
--- | 公开路径：`Result` 与常用函数。
-import Prelude.Internal.Result
-export module Prelude.Internal.Result

@@ -1,0 +1,22 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+{- outer block comment
+   {- nested comment -}
+   still inside the outer comment
+-}
+prime' : Int -> Int
+prime' x = x + 1
+
+multiline : String
+multiline = """line one
+line two ${strFromInt (prime' 1)}"""
+
+quoted : String
+quoted = """before "quoted" ${multiline} after"""
+
+main : () ->{io} ()
+main () =
+  let {- inline comment before a binding -} n = prime' 40
+  in println (strFromInt n ++ "|" ++ multiline ++ "|" ++ quoted)

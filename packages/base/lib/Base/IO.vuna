@@ -1,0 +1,58 @@
+-- | Low-level IO intrinsics.
+
+import Base.Prim
+import Base.Basic
+
+@builtin("io.print")
+export axiom print : String ->{io} Unit
+
+@builtin("io.println")
+export axiom println : String ->{io} Unit
+
+@builtin("io.eprint")
+export axiom eprint : String ->{io} Unit
+
+@builtin("io.eprintln")
+export axiom eprintln : String ->{io} Unit
+
+@builtin("io.readFile")
+export axiom readFile : String ->{io} String
+
+@builtin("io.writeFile")
+export axiom writeFile : String -> String ->{io} Unit
+
+@builtin("io.fileExists")
+export axiom fileExists : String ->{io} Bool
+
+@builtin("io.system")
+export axiom system : String ->{io} Int
+
+@builtin("io.exit")
+export axiom exit : Int ->{io} Unit
+
+@builtin("io.argCount")
+export axiom argCount : Unit ->{io} Int
+
+@builtin("io.argAt")
+export axiom argAt : Int ->{io} String
+
+@builtin("io.spawnProcess")
+export axiom spawnProcess : Array String -> String -> String -> String ->{io} Int
+
+@builtin("io.waitProcessAny")
+export axiom waitProcessAny : Unit ->{io} (Int, Int)
+
+@builtin("io.selfExe")
+export axiom selfExe : Unit ->{io} String
+
+@builtin("io.cpuCount")
+export axiom cpuCount : Unit ->{io} Int
+
+@builtin("io.now")
+export axiom now : Unit ->{io} Int
+
+@builtin("io.getEnv")
+export axiom getEnv : String ->{io} String
+
+@builtin("io.removeFile")
+export axiom removeFile : String ->{io} Int

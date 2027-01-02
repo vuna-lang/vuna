@@ -1,0 +1,20 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+effect state a
+  fun get : () -> a
+  fun put : a -> ()
+
+getBool : () ->{state Bool} Bool
+getBool () = get ()
+
+useInt : (() ->{state Int} Int) -> Int
+useInt comp = handle (comp ())
+  return x -> x
+  fun get -> 1
+  fun put x -> ()
+
+main : () ->{io} ()
+main () = println (strFromInt (useInt (\u => get ())))

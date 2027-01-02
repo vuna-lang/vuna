@@ -1,0 +1,17 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+proof : Int = Int
+proof = refl ()
+
+cast : {a : Type} -> {b : Type} -> (a = b) -> a -> b
+cast p x = transport p x
+
+main : () ->{io} ()
+main () =
+  let
+    a = cast proof 40
+    b = transport (eqSym proof) 2
+  in println (strFromInt (a + b))

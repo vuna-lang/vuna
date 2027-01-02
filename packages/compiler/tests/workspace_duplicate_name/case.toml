@@ -1,0 +1,9 @@
+[executors]
+compiler-workspace-check-error = "Tests.Executors.workspaceCheckError"
+
+[case]
+name = "compiler/workspace_duplicate_name"
+executor = "compiler-workspace-check-error"
+entry = "."
+expected = "expected.err"
+timeout = 30

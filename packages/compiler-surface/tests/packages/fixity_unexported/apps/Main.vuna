@@ -1,0 +1,7 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Ops
+main : () ->{io} ()
+main () = println (1 <+> 2 <+> "x")

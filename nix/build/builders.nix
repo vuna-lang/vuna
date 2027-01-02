@@ -41,48 +41,4 @@ in
 {
   inherit stripBins;
   inherit mkStage;
-
-  # 单个库包派生：用自举锚点把某个 workspace 包 build 成包状态 store。
-  mkLib =
-    {
-      name,
-      pkg,
-      dir,
-      deps,
-      stores ? [ ],
-      description,
-      srcFor,
-      pkgPathOf,
-      installVersionModule,
-      compiler,
-    }:
-    pkgs.runCommand name
-      {
-        nativeBuildInputs = [
-          pkgs.stdenv.cc
-          pkgs.binutils
-        ];
-        meta = {
-          inherit description;
-          license = lib.licenses.mit;
-        };
-      }
-      ''
-        mkdir -p "$out"
-        cp -r ${srcFor pkg deps}/packages packages
-        chmod -R u+w packages
-        ${installVersionModule}
-        ${budgetEnv}
-        export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        export VUNA_ELAB_FULL=1
-        mkdir -p "$VUNA_PKG_STATE"
-        ${lib.concatMapStringsSep "\n" (
-          s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
-        ) stores}
-        chmod -R u+w "$VUNA_PKG_STATE"
-        ${compiler}/bin/vuna elab "${pkgPathOf dir}"
-        cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        ${home.copyIdentity "${compiler}" "cache-tag"}
-        ${home.copyIdentity "${compiler}" "build-id"}
-      '';
 }

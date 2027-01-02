@@ -1,0 +1,13 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+addN : Nat -> Nat -> Nat
+addN a b = natAdd a b
+
+data Tag : Nat -> Type where
+  MkTag : Tag (addN 1)
+
+main : () ->{io} ()
+main () = println "x"

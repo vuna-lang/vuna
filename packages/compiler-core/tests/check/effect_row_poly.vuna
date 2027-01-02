@@ -1,0 +1,30 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+effect ask
+  ctl ask : Int -> Int
+
+effect extra
+  ctl extra : Int -> Int
+
+withAsk : (() ->{ask | r} Int) -> (() ->{r} Int)
+withAsk comp =
+  \u => handle (comp u)
+    return x -> x
+    ctl ask n k -> k (n + 42)
+
+runExtra : (() ->{extra} Int) -> Int
+runExtra comp = handle (comp ())
+  return x -> x
+  ctl extra n k -> k (n * 2)
+
+main : () ->{io} ()
+main () =
+  let
+    a = withAsk (\u => ask 8) ()
+    b = withAsk (\u => 5) ()
+    c = runExtra (withAsk (\u =>
+      let x = ask 1
+      in extra (x + 2)))
+  in println (strFromInt a ++ "," ++ strFromInt b ++ "," ++ strFromInt c)

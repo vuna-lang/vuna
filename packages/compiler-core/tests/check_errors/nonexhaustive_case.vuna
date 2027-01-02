@@ -1,0 +1,12 @@
+import Base.IO
+import Base.Prim
+import Base.Prelude
+data Color(..) : Type where
+  Red : Color
+  Green : Color
+
+main : () ->{io} ()
+main () =
+  let s = case Red of
+    Red => "r"
+  in println s

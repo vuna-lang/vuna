@@ -1,0 +1,19 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+
+type OpenRow r = { x : Int | r }
+
+record Point where
+  x : Int
+  y : Int
+
+sameRow : OpenRow r -> OpenRow r -> Int
+sameRow a b = a.x + b.x
+
+direct : { x : Int | r } -> Int
+direct p = p.x
+
+main : () ->{io} ()
+main () = println (strFromInt (sameRow { x = 1, y = 2 } { x = 3, y = 4 } + direct { x = 5, y = 6 }))

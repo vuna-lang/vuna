@@ -1,0 +1,5 @@
+import Base.Prim
+@role("role.class.functor")
+export class Functor f where
+  @role("role.functor.fmap")
+  fmap : (a -> b) -> f a -> f b

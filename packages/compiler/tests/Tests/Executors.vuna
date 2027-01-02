@@ -1,0 +1,61 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+import Test.Types
+import Test.Process
+
+compilerOpt ctx = optStr ctx.ecOpts "compiler" ""
+stdlibOpt ctx = optStr ctx.ecOpts "stdlib" "packages/base/lib"
+runtimeOpt ctx = optStr ctx.ecOpts "runtime" "runtime"
+ccOpt ctx = optStr ctx.ecOpts "cc" "clang"
+runtimeObjOpt ctx = optStr ctx.ecOpts "runtimeObj" ""
+
+checkCmd spec ctx =
+  compilerOpt ctx ++ " check " ++ shellQuote spec.tsEntry ++ " --root " ++ shellQuote spec.tsRoot ++ " --stdlib " ++ shellQuote (stdlibOpt ctx)
+
+export workspaceCheck spec ctx =
+  let res = captureRun (checkCmd spec ctx) "" spec.tsTimeout (ctx.ecWorkDir ++ "/check.out") (ctx.ecWorkDir ++ "/check.err") in
+  if res.ttimeout then ExecOutcome False "workspace check timed out"
+  else if res.trc == 0 then ExecOutcome True ""
+  else ExecOutcome False ("workspace check failed (exit " ++ strFromInt res.trc ++ ")\n" ++ trimText res.terr)
+
+export workspaceCheckError spec ctx =
+  let res = captureRun (checkCmd spec ctx) "" spec.tsTimeout (ctx.ecWorkDir ++ "/check.out") (ctx.ecWorkDir ++ "/check.err") in
+  if res.ttimeout then ExecOutcome False "workspace check timed out"
+  else if res.trc == 0 then ExecOutcome False "expected workspace check failure, but succeeded"
+  else
+    let want = trimText (readFile spec.tsExpected) in
+    if want == "" || containsText res.terr want then ExecOutcome True ""
+    else ExecOutcome False ("workspace error mismatch\nexpected: " ++ want ++ "\nactual:\n" ++ res.terr)
+
+buildCommand spec ctx exePath =
+  let rtPart = if runtimeObjOpt ctx == "" then "" else " --runtime-obj " ++ shellQuote (runtimeObjOpt ctx) in
+  let backend = optStr ctx.ecOpts "backend" "llvm" in
+  let backendPart = if backend == "llvm" then "" else " --backend " ++ shellQuote backend in
+  compilerOpt ctx ++ " build " ++ shellQuote spec.tsEntry ++ " -o " ++ shellQuote exePath ++ " --root " ++ shellQuote spec.tsRoot ++ " --stdlib " ++ shellQuote (stdlibOpt ctx) ++ " --runtime " ++ shellQuote (runtimeOpt ctx) ++ " --cc " ++ shellQuote (ccOpt ctx) ++ rtPart ++ backendPart
+
+export package spec ctx =
+  let exePath = ctx.ecWorkDir ++ "/prog" in
+  let build = captureRun (buildCommand spec ctx exePath) "" spec.tsTimeout (ctx.ecWorkDir ++ "/build.out") (ctx.ecWorkDir ++ "/build.err") in
+  if build.ttimeout then ExecOutcome False "build timed out"
+  else if build.trc != 0 then ExecOutcome False ("build failed (exit " ++ strFromInt build.trc ++ ")\n" ++ trimText build.terr)
+  else
+    let runCmd = shellQuote exePath in
+    let run = captureRun runCmd ctx.ecWorkDir spec.tsTimeout (ctx.ecWorkDir ++ "/run.out") (ctx.ecWorkDir ++ "/run.err") in
+    if run.ttimeout then ExecOutcome False "run timed out"
+    else if run.trc != 0 then ExecOutcome False ("run exit " ++ strFromInt run.trc ++ "\n" ++ trimText run.terr)
+    else
+      let want = if spec.tsExpected == "" then "" else readFile spec.tsExpected in
+      if want == "" || run.tout == want then ExecOutcome True ""
+      else ExecOutcome False ("stdout mismatch\ngot:\n" ++ run.tout ++ "\nexpected:\n" ++ want)
+
+export buildError spec ctx =
+  let exePath = ctx.ecWorkDir ++ "/prog" in
+  let build = captureRun (buildCommand spec ctx exePath) "" spec.tsTimeout (ctx.ecWorkDir ++ "/build.out") (ctx.ecWorkDir ++ "/build.err") in
+  if build.ttimeout then ExecOutcome False "build timed out"
+  else if build.trc == 0 then ExecOutcome False "expected build failure, but build succeeded"
+  else
+    let want = trimText (readFile spec.tsExpected) in
+    if want == "" || containsText build.terr want then ExecOutcome True ""
+    else ExecOutcome False ("build error mismatch\nexpected: " ++ want ++ "\nactual:\n" ++ build.terr)

@@ -1,0 +1,11 @@
+import Base.Prim
+import Base.Class.Functor
+
+@role("role.class.applicative")
+export class Functor f => Applicative f where
+  @role("role.applicative.pure")
+  pure : a -> f a
+  @role("role.applicative.ap")
+  ap : f (a -> b) -> f a -> f b
+  @role("role.applicative.liftA2")
+  liftA2 : (a -> b -> c) -> f a -> f b -> f c

@@ -1,0 +1,18 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+classify : Float -> Int
+classify x =
+  case x of
+    0.0 => 0
+    1.5 => 1
+    _ => 2
+
+main : () ->{io} ()
+main () =
+  let
+    a = strToFloat "2.5"
+    b = classify 1.5
+    c = classify 9.0
+  in println (strFromFloat a ++ "," ++ strFromInt b ++ "," ++ strFromInt c)

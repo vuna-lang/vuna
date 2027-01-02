@@ -1,0 +1,100 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- Indexed pattern matching: branch/clause refinement is scoped per branch and
+-- powers body checking, impossible branches, exhaustiveness and specialization.
+
+data Nat2(..) : Type where
+  Z2 : Nat2
+  S2 : Nat2 -> Nat2
+
+data Vec2(..) : Nat2 -> Type -> Type where
+  VNil2 : {a : Type} -> Vec2 Z2 a
+  VCons2 : {n : Nat2} -> {a : Type} -> a -> Vec2 n a -> Vec2 (S2 n) a
+
+vecCase : {n : Nat2} -> {a : Type} -> Vec2 n a -> Int
+vecCase v = case v of
+  VNil2 => 0
+  VCons2 x xs => 1
+
+onlyZero : Vec2 Z2 Int -> Int
+onlyZero _ = 0
+
+headSucc : {n : Nat2} -> Vec2 (S2 n) Int -> Int
+headSucc _ = 1
+
+-- Branch-local refinement: VNil2 refines the scrutinee index to Z2 inside the
+-- first branch, while VCons2 refines it to S2 n inside the second branch.
+refineBranch : {n : Nat2} -> Vec2 n Int -> Int
+refineBranch v =
+  case v of
+    VNil2 => onlyZero v
+    VCons2 x xs => headSucc v
+
+vecTailCase : {n : Nat2} -> Vec2 (S2 n) Int -> Vec2 n Int
+vecTailCase v =
+  case v of
+    VCons2 x xs => xs
+
+-- The same refinement applies to function-clause as-patterns.
+refineClause : {n : Nat2} -> Vec2 n Int -> Int
+refineClause v@VNil2 = onlyZero v
+refineClause v@(VCons2 x xs) = headSucc v
+
+-- Impossible clauses use the shared pattern/refinement probe: a later pattern
+-- may contradict an index refined by an earlier parameter pattern.
+zipImpossible : {n : Nat2} -> Vec2 n Int -> Vec2 n Int -> Int
+zipImpossible VNil2 (VCons2 x xs) = impossible
+zipImpossible VNil2 VNil2 = 0
+zipImpossible (VCons2 x xs) (VCons2 y ys) = 1
+
+-- Explicit dependent binders are refined by the argument pattern in coverage
+-- checking as well as in clause bodies.
+explicitDependent : (n : Nat2) -> Vec2 n Int -> Int
+explicitDependent Z2 (VCons2 x xs) = impossible
+explicitDependent Z2 VNil2 = 0
+explicitDependent (S2 m) (VCons2 x xs) = 1
+
+-- Nested pattern contradictions are also detected, in clauses and cases.
+nestedImpossible : Vec2 (S2 Z2) Int -> Int
+nestedImpossible (VCons2 x (VCons2 y ys)) = impossible
+nestedImpossible (VCons2 x VNil2) = x
+
+nestedCase : Vec2 (S2 Z2) Int -> Int
+nestedCase v =
+  case v of
+    VCons2 x (VCons2 y ys) => impossible
+    VCons2 x VNil2 => x
+
+-- Lambda and let patterns are desugared through the same scoped refinement.
+lambdaVec : Vec2 (S2 Z2) Int -> Int
+lambdaVec = \(VCons2 x VNil2) => x
+
+letVec : Vec2 (S2 Z2) Int -> Int
+letVec v =
+  let (VCons2 x VNil2) = v
+  in x
+
+doVec : Vec2 (S2 Z2) Int -> () -> Int
+doVec v () = do
+  let (VCons2 x VNil2) = v
+  x
+
+main : () ->{io} ()
+main () =
+  let
+    a = vecCase VNil2
+    b = vecCase (VCons2 7 VNil2)
+    c = refineBranch VNil2
+    d = refineBranch (VCons2 7 VNil2)
+    e = vecTailCase (VCons2 7 VNil2)
+    f = refineClause VNil2 + refineClause (VCons2 7 VNil2)
+    g = zipImpossible VNil2 VNil2 + zipImpossible (VCons2 7 VNil2) (VCons2 8 VNil2)
+    g2 = explicitDependent Z2 VNil2 + explicitDependent (S2 Z2) (VCons2 1 VNil2)
+    h = nestedImpossible (VCons2 7 VNil2)
+    i = nestedCase (VCons2 8 VNil2)
+    j = lambdaVec (VCons2 2 VNil2)
+    k = letVec (VCons2 3 VNil2)
+    l = doVec (VCons2 4 VNil2) ()
+  in println (strFromInt (a + b + c + d + vecCase e + f + g + g2 + h + i + j + k + l))

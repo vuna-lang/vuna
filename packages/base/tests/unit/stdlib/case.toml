@@ -1,0 +1,6 @@
+[executors]
+base-stdlib = "Tests.Executors.stdlibUnit"
+
+[case]
+name = "base/stdlib"
+executor = "base-stdlib"

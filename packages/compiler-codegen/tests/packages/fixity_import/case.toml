@@ -1,0 +1,9 @@
+[executors]
+codegen-run = "Tests.Executors.run"
+
+[case]
+name = "codegen/packages/fixity_import"
+executor = "codegen-run"
+entry = "apps/Main.vuna"
+expected = "apps/Main.out"
+timeout = 30

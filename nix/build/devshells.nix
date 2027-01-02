@@ -28,6 +28,7 @@ let
       . "$root/scripts/ci/budgets.sh"
     fi
     export VUNA_STAGE0="${stage0Vuna}/bin/stage0-vuna"
+    export VUNA_COMPILER="${stage0Vuna}/bin/stage0-vuna"
     export VUNA_TREEFMT="${treefmt}/bin/treefmt"
   '';
 in

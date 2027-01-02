@@ -1,0 +1,1270 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+-- ---------------------------------------------------------------
+-- Type checker (B2)
+-- ---------------------------------------------------------------
+
+export makeBox0 : () -> Array Int
+export makeBox0 () = do
+  let a = arrayNew ()
+  arrayPush a 0
+  a
+
+export makeTyStore () = do
+  let a = arrayNew ()
+  arrayPush a 0
+  a
+
+export makePrimSlots : () -> Array Int
+export makePrimSlots () = do
+  let a = arrayNew ()
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  arrayPush a 0
+  a
+
+export gTyNodes = makeTyStore ()
+export gTyTrailIds = arrayNew ()
+export gTyTrailOld = arrayNew ()
+export gTyTrailTop = arrayOf1 0
+export gTyTrailDepth = arrayOf1 0
+export gTyProbeDepth = arrayOf1 0
+export gTyProbeFail = arrayOf1 0
+export gTyPrims = makePrimSlots ()
+export gBuiltinSchemes : Map String Scheme
+export gBuiltinSchemes = mapNew ()
+export gTyCtors : Map String (Array CtorInfo)
+export gTyCtors = mapNew ()
+export gEffStack : Array EffFrame
+export gEffStack = arrayNew ()
+export gEffTopBox : Array Int
+export gEffTopBox = arrayOf1 0
+export gTcTermVarMap = mapNew ()
+export gTcCtxBox = arrayOf1 (arrayNew ())
+export gTermSccMap = mapNew ()
+export gInfLitVars = arrayNew ()
+export gInfLitSetBox = arrayOf1 (mapNew ())
+
+export isInferLitVar : Int -> Int
+export isInferLitVar ty =
+  if mapHas (arrayGet gInfLitSetBox 0) (strFromInt ty) then 1 else 0
+
+export newInferLit : () -> Int
+export newInferLit () = do
+  let tv = tyFreshVar ()
+  arrayPush gInfLitVars tv
+  mapSet (arrayGet gInfLitSetBox 0) (strFromInt tv) 1
+  tv
+
+export litTypeAllowed : Int -> Int
+export litTypeAllowed ty =
+  let r = tyNormalize ty in
+  let k = tyKind r in
+  if k == TyAny then 1
+  else if k == TyVar then 1
+  else if k == TyCon then
+    let n = tyConShortName r in
+    if n == "Int" || n == "Float" || tyIsCoreType "core.nat" r then 1
+    else if tyHasInstanceByKey (roleClassName "role.class.fromInt") r == 1 then 1
+    else 0
+  else if k == TyRigid then
+    if tySatisfiesConstraintClass r (roleClassName "role.class.fromInt") == 1 then 1 else 0
+  else 0
+
+export checkLitBind : Int -> Int -> Int
+export checkLitBind litVar target =
+  if isInferLitVar litVar == 0 then 0
+  else
+    let tr = tyResolve target in
+    if tyKind tr == TyVar then do
+      mapSet (arrayGet gInfLitSetBox 0) (strFromInt tr) 1
+      0
+    else if litTypeAllowed tr == 1 then 0
+    else tyUnifyFail (primInt ()) tr
+
+export defaultInferredLits : () -> Unit
+export defaultInferredLits () = do
+  defaultInferredLitsGo 0 (arrayLength gInfLitVars)
+  arrayClear gInfLitVars
+  arraySet gInfLitSetBox 0 (mapNew ())
+
+export defaultInferredLitsGo i n =
+  if i >= n then 0
+  else do
+    let tv = arrayGet gInfLitVars i
+    let r = tyResolve tv
+    if tyKind r == TyVar then tyUnify r (primInt ()) else 0
+    defaultInferredLitsGo (i + 1) n
+
+export tcCtxGet : () -> Array Constraint
+export tcCtxGet () = arrayGet gTcCtxBox 0
+export tcCtxSet : Array Constraint -> Unit
+export tcCtxSet x = arraySet gTcCtxBox 0 x
+
+export tyNode : Int -> TyNode
+export tyNode id = arrayGet gTyNodes id
+
+-- Scoped unification trail: records mutations to type nodes that existed
+-- before a branch scope so branch-local index refinement can be rolled back.
+export tyStoreSet : Int -> TyNode -> Unit
+export tyStoreSet id node = do
+  if arrayGet gTyTrailDepth 0 > 0 then do
+    let top = arrayGet gTyTrailTop 0
+    arrayEnsureSet gTyTrailIds top id
+    arrayEnsureSet gTyTrailOld top (arrayGet gTyNodes id)
+    arraySet gTyTrailTop 0 (top + 1)
+  else Unit
+  arraySet gTyNodes id node
+
+export tyTrailBegin : () -> Array Int
+export tyTrailBegin () = do
+  arraySet gTyTrailDepth 0 (arrayGet gTyTrailDepth 0 + 1)
+  let snap = arrayNew ()
+  arrayPush snap (arrayGet gTyTrailTop 0)
+  arrayPush snap (arrayLength gTyNodes)
+  snap
+
+export tyTrailEnd : Array Int -> Unit
+export tyTrailEnd snap = do
+  let markTop = arrayGet snap 0
+  let markNodes = arrayGet snap 1
+  let top = arrayGet gTyTrailTop 0
+  tyTrailRestore top markTop markNodes
+  arraySet gTyTrailTop 0 markTop
+  arraySet gTyTrailDepth 0 (arrayGet gTyTrailDepth 0 - 1)
+
+export tyTrailRestore top markTop markNodes =
+  if top <= markTop then 0
+  else do
+    let idx = top - 1
+    let id = arrayGet gTyTrailIds idx
+    if id < markNodes then
+      arraySet gTyNodes id (arrayGet gTyTrailOld idx)
+    else 0
+    tyTrailRestore idx markTop markNodes
+
+-- Trial unification probe: runs the real unifier on freshly cloned types while
+-- recording failures instead of aborting. The trail rolls back all mutations.
+export tyProbing : () -> Int
+export tyProbing () = if arrayGet gTyProbeDepth 0 > 0 then 1 else 0
+
+export tyProbeFailed : () -> Int
+export tyProbeFailed () = if arrayGet gTyProbeFail 0 == 1 then 1 else 0
+
+export tyFail : String -> Int
+export tyFail msg =
+  if tyProbing () == 1 then do
+    arraySet gTyProbeFail 0 1
+    0
+  else rFail msg
+
+export tyProbeBegin () = do
+  let snap = arrayNew ()
+  arrayPush snap (tyTrailBegin ())
+  let prev =
+    if arrayGet gTyProbeDepth 0 > 0 then arrayGet gTyProbeFail 0 else 0
+  arrayPush snap prev
+  arraySet gTyProbeDepth 0 (arrayGet gTyProbeDepth 0 + 1)
+  arraySet gTyProbeFail 0 0
+  snap
+
+export tyProbeEnd snap = do
+  let ok = if arrayGet gTyProbeFail 0 == 0 then 1 else 0
+  tyTrailEnd (arrayGet snap 0)
+  arraySet gTyProbeDepth 0 (arrayGet gTyProbeDepth 0 - 1)
+  let prev = arrayGet snap 1
+  if prev == 1 then arraySet gTyProbeFail 0 1 else arraySet gTyProbeFail 0 0
+  if prev == 1 then 0 else ok
+
+export tyKind : Int -> InternalTypeKind
+export tyKind id =
+  case tyNode id of
+    NTyVar _ _ => TyVar
+    NTyCon _ _ => TyCon
+    NTyFun _ _ _ _ _ => TyFun
+    NTyTuple _ => TyTuple
+    NTyRecord _ _ _ => TyRecord
+    NTyAny => TyAny
+    NTyRigid _ => TyRigid
+    NTyRow _ _ => TyRow
+    NTyTermCon _ _ => TyTermCon
+    NTyApp _ _ => TyApp
+
+export nodeVarLink : TyNode -> Int
+export nodeVarLink n =
+  case n of
+    NTyVar link _ => link
+    _ => 0 - 1
+
+export nodeVarFlag : TyNode -> Int
+export nodeVarFlag n =
+  case n of
+    NTyVar _ flag => flag
+    _ => 0
+
+export nodeConName : TyNode -> String
+export nodeConName n =
+  case n of
+    NTyCon name _ => name
+    _ => ""
+
+export nodeConArgs : TyNode -> Array Int
+export nodeConArgs n =
+  case n of
+    NTyCon _ args => args
+    _ => arrayNew ()
+
+export nodeFunArg : TyNode -> Int
+export nodeFunArg n =
+  case n of
+    NTyFun arg _ _ _ _ => arg
+    _ => 0
+
+export nodeFunRet : TyNode -> Int
+export nodeFunRet n =
+  case n of
+    NTyFun _ ret _ _ _ => ret
+    _ => 0
+
+export nodeFunRow : TyNode -> Int
+export nodeFunRow n =
+  case n of
+    NTyFun _ _ row _ _ => row
+    _ => 0
+
+export nodeFunMult : TyNode -> Int
+export nodeFunMult n =
+  case n of
+    NTyFun _ _ _ mult _ => mult
+    _ => 2
+
+export nodeFunBinder : TyNode -> Int
+export nodeFunBinder n =
+  case n of
+    NTyFun _ _ _ _ binder => binder
+    _ => 0 - 1
+
+export nodeTupleItems : TyNode -> Array Int
+export nodeTupleItems n =
+  case n of
+    NTyTuple items => items
+    _ => arrayNew ()
+
+export nodeRecordFields : TyNode -> Map String Int
+export nodeRecordFields n =
+  case n of
+    NTyRecord fields _ _ => fields
+    _ => mapNew ()
+
+export nodeRecordOpen : TyNode -> Int
+export nodeRecordOpen n =
+  case n of
+    NTyRecord _ openFlag _ => openFlag
+    _ => 0
+
+export nodeRecordTail : TyNode -> Int
+export nodeRecordTail n =
+  case n of
+    NTyRecord _ _ tailId => tailId
+    _ => 0 - 1
+
+export nodeRigidName : TyNode -> String
+export nodeRigidName n =
+  case n of
+    NTyRigid name => name
+    _ => ""
+
+export nodeRowLabels : TyNode -> Map String Int
+export nodeRowLabels n =
+  case n of
+    NTyRow labels _ => labels
+    _ => mapNew ()
+
+export nodeRowTails : TyNode -> Array Int
+export nodeRowTails n =
+  case n of
+    NTyRow _ tails => tails
+    _ => arrayNew ()
+
+export nodeTermConName : TyNode -> String
+export nodeTermConName n =
+  case n of
+    NTyTermCon name _ => name
+    _ => ""
+
+export nodeTermConArgs : TyNode -> Array Int
+export nodeTermConArgs n =
+  case n of
+    NTyTermCon _ args => args
+    _ => arrayNew ()
+
+export nodeAppFn : TyNode -> Int
+export nodeAppFn n =
+  case n of
+    NTyApp fn _ => fn
+    _ => 0
+
+export nodeAppArg : TyNode -> Int
+export nodeAppArg n =
+  case n of
+    NTyApp _ arg => arg
+    _ => 0
+
+export tyNewNode : TyNode -> Int
+export tyNewNode node = do
+  arrayPush gTyNodes node
+  arrayLength gTyNodes - 1
+
+export tyFreshVar : () -> Int
+export tyFreshVar () = tyFreshVarFlag 0
+
+export tyFreshVarFlag : Int -> Int
+export tyFreshVarFlag flag = tyNewNode (NTyVar (0 - 1) flag)
+
+export tyFreshRigid : String -> Int
+export tyFreshRigid name = tyNewNode (NTyRigid name)
+
+export tyConId : String -> Array Int -> Int
+export tyConId name args = tyNewNode (NTyCon name args)
+
+export tyFunId : Int -> Int -> Int
+export tyFunId arg ret =
+  tyMakeFunEff arg (tyEmptyRowId ()) ret
+
+export tyMakeFunEff : Int -> Int -> Int -> Int
+export tyMakeFunEff arg row ret =
+  tyMakePiEff arg row ret 2 (0 - 1)
+
+export tyMakePiEff : Int -> Int -> Int -> Int -> Int -> Int
+export tyMakePiEff arg row ret mult binderId =
+  tyNewNode (NTyFun arg ret row mult binderId)
+
+export tyTermConId : String -> Array Int -> Int
+export tyTermConId name args = tyNewNode (NTyTermCon name args)
+
+export tyAppId : Int -> Int -> Int
+export tyAppId fn arg = tyNewNode (NTyApp fn arg)
+
+export tyTupleId : Array Int -> Int
+export tyTupleId items = tyNewNode (NTyTuple items)
+
+export tyRecordId : Map String Int -> Int -> Int
+export tyRecordId fields open = tyRecordIdTail fields open (0 - 1)
+
+export tyRecordIdTail : Map String Int -> Int -> Int -> Int
+export tyRecordIdTail fields open tailId = tyNewNode (NTyRecord fields open tailId)
+
+export tyRowId : Map String Int -> Array Int -> Int
+export tyRowId labels tails = tyNewNode (NTyRow labels tails)
+
+export tyEmptyRowId : () -> Int
+export tyEmptyRowId () = tyRowId (mapNew ()) (arrayNew ())
+
+export effLabelPayload : Array Int -> Int
+export effLabelPayload args = tyTermConId "__eff_label" args
+
+export canonicalTypeName : String -> String -> String
+export canonicalTypeName label fallback =
+  if mapHas (rScopeT ()) label then (mapGet (rScopeT ()) label noTypeInfo).tiCanonical
+  else fallback
+
+export primAny : () -> Int
+export primAny () =
+  let cached = arrayGet gTyPrims 6 in
+  if cached != 0 then cached
+  else do
+    let id = tyNewNode NTyAny
+    arraySet gTyPrims 6 id
+    id
+
+export primCon : Int -> String -> String -> Int
+export primCon idx label fallback =
+  let cached = arrayGet gTyPrims idx in
+  if cached != 0 then cached
+  else do
+    let name = if idx == 0 || idx == 1 || idx == 4 || idx == 5 || idx == 7 || idx == 8 then fallback else canonicalTypeName label fallback
+    let id = tyConId name (arrayNew ())
+    arraySet gTyPrims idx id
+    id
+
+export primInt : () -> Int
+export primInt () = primCon 0 "Int" "Int"
+export primString : () -> Int
+export primString () = primCon 1 "String" "String"
+export roleTypeCanonical : String -> String -> String
+export roleTypeCanonical role fallback =
+  if mapHas gRoleTypes role then mapGet gRoleTypes role fallback else fallback
+
+export roleCtorCanonical : String -> String -> String
+export roleCtorCanonical role fallback =
+  let id = roleCtorId role in
+  if id >= 0 && id < arrayLength gCtors then
+    let ci = arrayGet gCtors id in
+    ci.ciModule ++ "." ++ ci.ciName
+  else fallback
+
+export tyHeadConName : Int -> String
+export tyHeadConName ty =
+  let r = tyResolve ty in
+  let k = tyKind r in
+  if k == TyCon then nodeConName (tyNode r)
+  else if k == TyTermCon then nodeTermConName (tyNode r)
+  else ""
+
+export tyIsRoleType : String -> Int -> Bool
+export tyIsRoleType role ty =
+  let name = tyHeadConName ty in
+  name != "" && name == roleTypeCanonical role ""
+
+export tyIsCoreType : String -> Int -> Bool
+export tyIsCoreType role ty = tyIsRoleType role ty
+
+export tyIsPrimName : String -> Int -> Bool
+export tyIsPrimName name ty =
+  let r = tyResolve ty in
+  if tyKind r == TyCon then nodeConName (tyNode r) == name else False
+
+export primBool : () -> Int
+export primBool () = primCon 2 "Bool" (roleTypeCanonical "core.bool" "core.bool")
+export primUnit : () -> Int
+export primUnit () = primCon 3 "Unit" (roleTypeCanonical "core.unit" "core.unit")
+export primArray : () -> Int
+export primArray () = primCon 4 "Array" "Array"
+export primMap : () -> Int
+export primMap () = primCon 5 "Map" "Map"
+export primFloat : () -> Int
+export primFloat () = primCon 7 "Float" "Float"
+export primChar : () -> Int
+export primChar () = primCon 8 "Char" "Char"
+
+export tyResolve : Int -> Int
+export tyResolve id =
+  let n = tyNode id in
+  case n of
+    NTyVar b flag =>
+      if b < 0 then id
+      else do
+        let r = tyResolve b
+        tyStoreSet id (NTyVar r flag)
+        r
+    _ => id
+
+export tyToString id =
+  let r = tyResolve id in
+  let n = tyNode r in
+  let k = tyKind r in
+  if k == TyVar then "t" ++ strFromInt r
+  else if k == TyRigid then nodeRigidName n
+  else if k == TyAny then "Any"
+  else if k == TyCon then tyConToString (nodeConName n) (nodeConArgs n)
+  else if k == TyApp then "(" ++ tyToString (nodeAppFn n) ++ " " ++ tyToString (nodeAppArg n) ++ ")"
+  else if k == TyFun then tyFunToString n
+  else if k == TyTuple then tyTupleToString (nodeTupleItems n)
+  else if k == TyRecord then tyRecordToString n
+  else if k == TyTermCon then tyTermConToString n
+  else "?"
+
+export tyTermConToString : TyNode -> String
+export tyTermConToString n =
+  let name = lastDottedSegment (nodeTermConName n) in
+  let args = nodeTermConArgs n in
+  if arrayLength args == 0 then name
+  else do
+    let parts = arrayNew ()
+    tyArgStrings args 0 (arrayLength args) parts
+    "(" ++ name ++ " " ++ cat (joinWith parts " ") ++ ")"
+
+export tyConToString : String -> Array Int -> String
+export tyConToString name args =
+  let short = lastDottedSegment name in
+  if arrayLength args == 0 then short
+  else do
+    let parts = arrayNew ()
+    tyArgStrings args 0 (arrayLength args) parts
+    "(" ++ short ++ " " ++ cat (joinWith parts " ") ++ ")"
+
+export tyArgStrings args i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (tyToString (arrayGet args i))
+    tyArgStrings args (i + 1) n out
+
+export tyFunToString : TyNode -> String
+export tyFunToString n =
+  let a = nodeFunArg n in
+  let r = nodeFunRet n in
+  let ar = tyResolve a in
+  let astr = tyToString a in
+  let argStr = if tyKind ar == TyFun then "(" ++ astr ++ ")" else astr in
+  let rowStr = tyRowToString (nodeFunRow n) in
+  if rowStr == "" then argStr ++ " -> " ++ tyToString r
+  else argStr ++ " ->{" ++ rowStr ++ "} " ++ tyToString r
+
+export tyRowToString : Int -> String
+export tyRowToString rowId = do
+  let f = rowFlatten rowId
+  let keys = mapKeys f.frLabels
+  let parts = arrayNew ()
+  tyRowLabelStrings keys f.frLabels 0 (arrayLength keys) parts
+  tyRowTailStrings f.frTails 0 (arrayLength f.frTails) parts
+  if arrayLength parts == 0 then "" else cat (joinWith parts ", ")
+
+export tyRowLabelStrings keys labels i n out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    arrayPush out (tyEffLabelToString k (mapGet labels k 0))
+    tyRowLabelStrings keys labels (i + 1) n out
+
+export tyEffLabelToString : String -> Int -> String
+export tyEffLabelToString name payload =
+  let r = tyResolve payload in
+  if tyKind r == TyTermCon && nodeTermConName (tyNode r) == "__eff_label" then
+    let args = nodeTermConArgs (tyNode r) in
+    if arrayLength args == 0 then name
+    else do
+      let parts = arrayNew ()
+      tyArgStrings args 0 (arrayLength args) parts
+      name ++ " " ++ cat (joinWith parts " ")
+  else name ++ " " ++ tyToString r
+
+export tyRowTailStrings tails i n out =
+  if i >= n then 0
+  else do
+    arrayPush out ("r" ++ strFromInt (arrayGet tails i))
+    tyRowTailStrings tails (i + 1) n out
+
+export lookupEffectLabel : String -> Int
+export lookupEffectLabel name =
+  if name == "io" then 1
+  else if mapHas (rScopeEff ()) name then 1
+  else 0
+
+export effectLabelArity : String -> Int
+export effectLabelArity name =
+  if name == "io" then 0
+  else if mapHas (rScopeEff ()) name then
+    let ef = mapGet (rScopeEff ()) name noEffectInfo in
+    arrayLength (efParamsOf ef)
+  else 0 - 1
+
+export tyTupleToString : Array Int -> String
+export tyTupleToString items = do
+  let parts = arrayNew ()
+  tyArgStrings items 0 (arrayLength items) parts
+  "(" ++ cat (joinWith parts ", ") ++ ")"
+
+export tyRecordToString : TyNode -> String
+export tyRecordToString n = do
+  let fields = nodeRecordFields n
+  let keys = mapKeys fields
+  let parts = arrayNew ()
+  tyRecordFieldStrings keys 0 (arrayLength keys) fields parts
+  let openFlag = nodeRecordOpen n
+  let tailId = nodeRecordTail n
+  let body = cat (joinWith parts ", ")
+  if tailId >= 0 then "{ " ++ body ++ " | " ++ tyToString tailId ++ " }"
+  else if openFlag == 1 then "{ " ++ body ++ " | .. }" else "{ " ++ body ++ " }"
+
+export tyRecordFieldStrings keys i n fields out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    arrayPush out (k ++ " : " ++ tyToString (mapGet fields k 0))
+    tyRecordFieldStrings keys (i + 1) n fields out
+
+export tyUnifyFail : Int -> Int -> Int
+export tyUnifyFail a b =
+  tyFail ("type error: cannot unify " ++ tyToString a ++ " with " ++ tyToString b)
+
+export tyOccurs : Int -> Int -> Int
+export tyOccurs v t =
+  let vv = tyResolve v in
+  let tt = tyResolve t in
+  if vv == tt then 1
+  else
+    let n = tyNode tt in
+    case n of
+      NTyVar _ _ => 0
+      NTyRigid _ => 0
+      NTyAny => 0
+      NTyCon _ args => tyOccursList vv args
+      NTyApp fn arg =>
+        if tyOccurs vv fn == 1 then 1
+        else tyOccurs vv arg
+      NTyFun arg ret row _ bid =>
+        if tyOccurs vv arg == 1 then 1
+        else if tyOccurs vv ret == 1 then 1
+        else if tyOccurs vv row == 1 then 1
+        else if bid >= 0 then tyOccurs vv bid else 0
+      NTyTuple items => tyOccursList vv items
+      NTyTermCon _ args => tyOccursList vv args
+      NTyRecord fields _ tailId =>
+        if tyOccursRecord vv fields == 1 then 1
+        else if tailId >= 0 then tyOccurs vv tailId
+        else 0
+      NTyRow labels tails =>
+        if tyOccursMapKeys vv labels (mapKeys labels) 0 (arrayLength (mapKeys labels)) == 1 then 1
+        else tyOccursList vv tails
+
+export tyOccursList : Int -> Array Int -> Int
+export tyOccursList v arr =
+  tyOccursListGo v arr 0 (arrayLength arr)
+
+export tyOccursListGo v arr i n =
+  if i >= n then 0
+  else if tyOccurs v (arrayGet arr i) == 1 then 1
+  else tyOccursListGo v arr (i + 1) n
+
+export tyOccursRecord : Int -> Map String Int -> Int
+export tyOccursRecord v fields =
+  let keys = mapKeys fields in
+  tyOccursMapKeys v fields keys 0 (arrayLength keys)
+
+export tyOccursMapKeys v fields keys i n =
+  if i >= n then 0
+  else
+    let k = arrayGet keys i in
+    if tyOccurs v (mapGet fields k 0) == 1 then 1
+    else tyOccursMapKeys v fields keys (i + 1) n
+
+export rowFlatten : Int -> FlatRow
+export rowFlatten rowId = do
+  let labels = mapNew ()
+  let tails = arrayNew ()
+  let seen = mapNew ()
+  let u = rowFlattenInto rowId labels tails seen
+  FlatRow labels tails
+
+export rowFlattenInto : Int -> Map String Int -> Array Int -> Map String Int -> Int
+export rowFlattenInto rowId labels tails seen =
+  let r = tyResolve rowId in
+  let key = strFromInt r in
+  if mapHas seen key then 0
+  else do
+    mapSet seen key 1
+    let k = tyKind r
+    if k == TyRow then do
+      let n = tyNode r
+      let lm = nodeRowLabels n
+      let keys = mapKeys lm
+      rowCopyLabels keys 0 (arrayLength keys) lm labels
+      let ts = nodeRowTails n
+      rowFlattenTails ts 0 (arrayLength ts) labels tails seen
+      0
+    else if k == TyVar || k == TyRigid then
+      if rowArrayHasId tails r == 1 then 0 else do
+        arrayPush tails r
+        0
+    else if k == TyAny then 0
+    else tyFail ("type error: invalid effect row " ++ tyToString r)
+
+export rowCopyLabels keys i n src labels =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet labels k (mapGet src k 0)
+    rowCopyLabels keys (i + 1) n src labels
+
+export rowFlattenTails ts i n labels tails seen =
+  if i >= n then 0
+  else do
+    rowFlattenInto (arrayGet ts i) labels tails seen
+    rowFlattenTails ts (i + 1) n labels tails seen
+
+export rowArrayHasId : Array Int -> Int -> Int
+export rowArrayHasId arr id =
+  rowArrayHasIdGo arr id 0 (arrayLength arr)
+
+export rowArrayHasIdGo arr id i n =
+  if i >= n then 0
+  else if arrayGet arr i == id then 1
+  else rowArrayHasIdGo arr id (i + 1) n
+
+export rowSubsume : Int -> Int -> Int
+export rowSubsume actual expected = do
+  let a = rowFlatten actual
+  let e = rowFlatten expected
+  let extraLabels = arrayNew ()
+  let akeys = mapKeys a.frLabels
+  rowCollectExtraLabels akeys 0 (arrayLength akeys) a.frLabels e.frLabels extraLabels
+  let extraTails = arrayNew ()
+  let u = rowCollectExtraTails a.frTails 0 (arrayLength a.frTails) e.frTails extraTails
+  if arrayLength extraLabels == 0 && arrayLength extraTails == 0 then 1
+  else
+    let absorber = rowFindFlexTail e.frTails 0 (arrayLength e.frTails) in
+    if absorber < 0 then 0
+    else do
+      let lm = mapNew ()
+      rowMarkLabels extraLabels a.frLabels 0 (arrayLength extraLabels) lm
+      let row = tyRowId lm extraTails
+      tyUnify absorber row
+      1
+
+export rowCollectExtraLabels keys i n alabels elabels out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if mapHas elabels k then tyUnify (mapGet alabels k 0) (mapGet elabels k 0)
+    else arrayPush out k
+    rowCollectExtraLabels keys (i + 1) n alabels elabels out
+
+export rowCollectExtraTails tails i n etails out =
+  if i >= n then 0
+  else do
+    let t = tyResolve (arrayGet tails i)
+    if rowArrayHasId etails t == 1 then 0
+    else if tyKind t == TyVar then do
+      tyUnify t (tyEmptyRowId ())
+      0
+    else arrayPush out t
+    rowCollectExtraTails tails (i + 1) n etails out
+
+export rowMarkLabels labels src i n lm =
+  if i >= n then 0
+  else do
+    let k = arrayGet labels i
+    mapSet lm k (mapGet src k 0)
+    rowMarkLabels labels src (i + 1) n lm
+
+export rowFindFlexTail tails i n =
+  if i >= n then (0 - 1)
+  else
+    let t = tyResolve (arrayGet tails i) in
+    if tyKind t == TyVar then t
+    else rowFindFlexTail tails (i + 1) n
+
+export tyUnifyRows : Int -> Int -> Int
+export tyUnifyRows a b =
+  if rowSubsume a b == 1 then rowSubsume b a else 0
+
+export tyPlusType a b =
+  let na = tyNormalize a in
+  let zeroName = roleCtorCanonical "core.nat.zero" "core.nat.zero" in
+  let succName = roleCtorCanonical "core.nat.succ" "core.nat.succ" in
+  let plusName = roleTypeCanonical "core.type.nat.plus" "core.type.nat.plus" in
+  if tyKind na == TyTermCon then
+    let node = tyNode na in
+    let name = nodeTermConName node in
+    let args = nodeTermConArgs node in
+    if name == zeroName then tyNormalize b
+    else if name == succName && arrayLength args == 1 then
+      tyTermConId name (arrayOf1 (tyPlusType (arrayGet args 0) b))
+    else tyTermConId plusName (arrayOf2 na (tyNormalize b))
+  else tyTermConId plusName (arrayOf2 na (tyNormalize b))
+
+export tyNormalize ty =
+  let r = tyResolve ty in
+  let k = tyKind r in
+  if k == TyApp then
+    let n = tyNode r in
+    let fn = tyNormalize (nodeAppFn n) in
+    let arg = tyNormalize (nodeAppArg n) in
+    if tyKind fn == TyCon then do
+      let fnNode = tyNode fn
+      let oldArgs = nodeConArgs fnNode
+      let newArgs = arrayNew ()
+      copyArrayRange oldArgs 0 (arrayLength oldArgs) newArgs
+      arrayPush newArgs arg
+      tyConId (nodeConName fnNode) newArgs
+    else
+      let kf = tyKind fn in
+      if kf == TyVar || kf == TyRigid then do
+        tyStoreSet r (NTyApp fn arg)
+        r
+      else tyAppId fn arg
+  else if k == TyTermCon then
+    let node = tyNode r in
+    let name = nodeTermConName node in
+    let args = nodeTermConArgs node in
+    if name == roleTypeCanonical "core.type.nat.plus" "core.type.nat.plus" && arrayLength args == 2 then
+      tyPlusType (tyNormalize (arrayGet args 0)) (tyNormalize (arrayGet args 1))
+    else r
+  else r
+
+export isIntNatTyCon : Int -> Int -> Int
+export isIntNatTyCon ra rb =
+  if (tyIsPrimName "Int" ra && tyIsRoleType "core.nat" rb) || (tyIsPrimName "Int" rb && tyIsRoleType "core.nat" ra) then 1 else 0
+
+export isListVecTyCon : Int -> Int -> Int
+export isListVecTyCon ra rb =
+  if (tyIsRoleType "core.list" ra && tyIsRoleType "core.vec" rb) || (tyIsRoleType "core.vec" ra && tyIsRoleType "core.list" rb) then 1 else 0
+
+export tySubsume actual expected =
+  let ra = tyNormalize actual in
+  let rb = tyNormalize expected in
+  if ra == rb then 0
+  else
+    let ka = tyKind ra in
+    let kb = tyKind rb in
+    if ka == TyAny || kb == TyAny then 0
+    else if isIntNatTyCon ra rb == 1 then 0
+    else if isListVecTyCon ra rb == 1 then 0
+    else if ka == TyFun && kb == TyFun then do
+      let na = tyNode ra
+      let nb = tyNode rb
+      tySubsume (nodeFunArg na) (nodeFunArg nb)
+      tySubsume (nodeFunRet na) (nodeFunRet nb)
+      let i = rowSubsume (nodeFunRow na) (nodeFunRow nb)
+      if i == 1 then 0 else tyUnifyFail ra rb
+    else tyUnify ra rb
+
+export tyUnify a b =
+  if tyProbing () == 1 && tyProbeFailed () == 1 then 0
+  else
+    let ra = tyNormalize a in
+    let rb = tyNormalize b in
+    if ra == rb then 0
+    else
+      let na = tyNode ra in
+      let nb = tyNode rb in
+      let ka = tyKind ra in
+      let kb = tyKind rb in
+      if ka == TyAny || kb == TyAny then 0
+      else if isIntNatTyCon ra rb == 1 then 0
+      else if isListVecTyCon ra rb == 1 then 0
+      else if ka == TyVar then
+        if tyOccurs ra rb == 1 then
+          tyFail ("type error: infinite type " ++ tyToString ra ++ " ~ " ++ tyToString rb)
+        else do
+          checkLitBind ra rb
+          transferSpecLitMark ra rb
+          tyStoreSet ra (NTyVar rb (nodeVarFlag na))
+      else if kb == TyVar then
+        if tyOccurs rb ra == 1 then
+          tyFail ("type error: infinite type " ++ tyToString rb ++ " ~ " ++ tyToString ra)
+        else do
+          checkLitBind rb ra
+          transferSpecLitMark rb ra
+          tyStoreSet rb (NTyVar ra (nodeVarFlag nb))
+      else if ka == TyApp && kb == TyApp then do
+        tyUnify (nodeAppFn na) (nodeAppFn nb)
+        tyUnify (nodeAppArg na) (nodeAppArg nb)
+      else if ka == TyApp && kb == TyCon then
+        unifyTyAppTyCon ra na rb nb
+      else if ka == TyCon && kb == TyApp then
+        unifyTyAppTyCon rb nb ra na
+      else if ka != kb then tyUnifyFail ra rb
+      else if ka == TyRigid then tyUnifyFail ra rb
+      else if ka == TyCon && kb == TyCon then
+        let naName = nodeConName na in
+        let nbName = nodeConName nb in
+        if naName != nbName then tyUnifyFail ra rb
+        else
+          let aa = nodeConArgs na in
+          let ab = nodeConArgs nb in
+          if arrayLength aa == 0 || arrayLength ab == 0 then 0
+          else if arrayLength aa != arrayLength ab then tyUnifyFail ra rb
+          else tyUnifyLists aa ab 0 (arrayLength aa)
+      else if ka == TyCon then
+        let naName = nodeConName na in
+        let nbName = nodeConName nb in
+        if naName != nbName then tyUnifyFail ra rb
+        else tyUnifyLists (nodeConArgs na) (nodeConArgs nb) 0 (arrayLength (nodeConArgs na))
+      else if ka == TyTermCon then
+        let naName = nodeTermConName na in
+        let nbName = nodeTermConName nb in
+        if naName != nbName then tyUnifyFail ra rb
+        else if arrayLength (nodeTermConArgs na) != arrayLength (nodeTermConArgs nb) then tyUnifyFail ra rb
+        else tyUnifyLists (nodeTermConArgs na) (nodeTermConArgs nb) 0 (arrayLength (nodeTermConArgs na))
+      else if ka == TyFun then do
+        tyUnify (nodeFunArg na) (nodeFunArg nb)
+        tyUnify (nodeFunRet na) (nodeFunRet nb)
+        tyUnifyRows (nodeFunRow na) (nodeFunRow nb)
+      else if ka == TyTuple then
+        let ia = nodeTupleItems na in
+        let ib = nodeTupleItems nb in
+        if arrayLength ia != arrayLength ib then tyUnifyFail ra rb
+        else tyUnifyLists ia ib 0 (arrayLength ia)
+      else if ka == TyRecord then tyUnifyRecord ra na rb nb
+      else 0
+
+export transferSpecLitMark : Int -> Int -> Int
+export transferSpecLitMark fromTy toTy =
+  let key = strFromInt fromTy in
+  if mapHas gSpecLitVars key then
+    let tr = tyResolve toTy in
+    if tyKind tr == TyVar then do
+      mapSet gSpecLitVars (strFromInt tr) 1
+      0
+    else 0
+  else 0
+
+export tyUnifyLists a b i n =
+  if i >= n then 0
+  else do
+    tyUnify (arrayGet a i) (arrayGet b i)
+    tyUnifyLists a b (i + 1) n
+
+export unifyTyAppTyCon : Int -> TyNode -> Int -> TyNode -> Int
+export unifyTyAppTyCon appTy appNode conTy conNode =
+  let fn = tyResolve (nodeAppFn appNode) in
+  let appArg = nodeAppArg appNode in
+  let conArgs = nodeConArgs conNode in
+  let n = arrayLength conArgs in
+  if tyKind fn != TyVar then
+    tyFail ("type error: cannot unify " ++ tyToString appTy ++ " with " ++ tyToString conTy)
+  else if n < 1 then
+    tyFail ("type error: cannot unify " ++ tyToString appTy ++ " with " ++ tyToString conTy)
+  else do
+    let prefix = arrayNew ()
+    copyArrayRange conArgs 0 (n - 1) prefix
+    let conName = nodeConName conNode
+    let ctor = tyConId conName prefix
+    if tyOccurs fn conTy == 1 then
+      tyFail ("type error: infinite type " ++ tyToString appTy ++ " ~ " ++ tyToString conTy)
+    else do
+      tyUnify fn ctor
+      tyUnify appArg (arrayGet conArgs (n - 1))
+
+export record FlatRecord where
+  flrFields : Map String Int
+  flrOpen : Int
+  flrTail : Int
+
+export tyFlattenRecord fields open tailId =
+  if tailId < 0 then FlatRecord fields open tailId
+  else
+    let tr = tyResolve tailId in
+    if tyKind tr == TyRecord then do
+      let node = tyNode tr
+      let tf = nodeRecordFields node
+      let keys = mapKeys tf
+      tyMergeRecordFields keys 0 (arrayLength keys) tf fields
+      let newOpen = if open == 1 && nodeRecordOpen node == 1 then 1 else 0
+      tyFlattenRecord fields newOpen (nodeRecordTail node)
+    else FlatRecord fields open tailId
+
+export tyMergeRecordFields keys i n src dst =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if mapHas dst k then tyUnify (mapGet dst k 0) (mapGet src k 0)
+    else mapSet dst k (mapGet src k 0)
+    tyMergeRecordFields keys (i + 1) n src dst
+
+export tyCopyRecordExtraFields keys src dst i n =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet dst k (mapGet src k 0)
+    tyCopyRecordExtraFields keys src dst (i + 1) n
+
+export tyRecordMapOfKeys keys src i n out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet out k (mapGet src k 0)
+    tyRecordMapOfKeys keys src (i + 1) n out
+
+export tyBindTailRecord : Int -> Array String -> Map String Int -> Int -> Int -> Int
+export tyBindTailRecord tailVar keys src openFlag extraTail =
+  if tailVar < 0 then 0
+  else do
+    let m = mapNew ()
+    let u = tyRecordMapOfKeys keys src 0 (arrayLength keys) m
+    let flag = if extraTail >= 0 then 1 else openFlag
+    let u2 = tyUnify tailVar (tyRecordIdTail m flag extraTail)
+    0
+
+export tyUnifyRecord : Int -> TyNode -> Int -> TyNode -> Int
+export tyUnifyRecord ra na rb nb = do
+  let flatA = tyFlattenRecord (mapCopy (nodeRecordFields na)) (nodeRecordOpen na) (nodeRecordTail na)
+  let flatB = tyFlattenRecord (mapCopy (nodeRecordFields nb)) (nodeRecordOpen nb) (nodeRecordTail nb)
+  let fa = flatA.flrFields
+  let fb = flatB.flrFields
+  let openA = flatA.flrOpen
+  let openB = flatB.flrOpen
+  let tailA = flatA.flrTail
+  let tailB = flatB.flrTail
+  let ka = mapKeys fa
+  let kb = mapKeys fb
+  let onlyA = arrayNew ()
+  let onlyB = arrayNew ()
+  tyUnifyCommonFields ka 0 (arrayLength ka) fa fb
+  tyCollectExtraKeys ka 0 (arrayLength ka) fb onlyA
+  tyCollectExtraKeys kb 0 (arrayLength kb) fa onlyB
+  let hasA = arrayLength onlyA > 0
+  let hasB = arrayLength onlyB > 0
+  let unified =
+    if hasA && hasB then
+      if tailA >= 0 && tailB >= 0 then do
+        let fresh = tyFreshVarFlag 1
+        tyCopyRecordExtraFields onlyA fa fb 0 (arrayLength onlyA)
+        tyCopyRecordExtraFields onlyB fb fa 0 (arrayLength onlyB)
+        let u1 = tyBindTailRecord tailB onlyA fa 1 fresh
+        let u2 = tyBindTailRecord tailA onlyB fb 1 fresh
+        u2
+      else if tailA >= 0 && openB == 1 then do
+        tyCopyRecordExtraFields onlyA fa fb 0 (arrayLength onlyA)
+        tyCopyRecordExtraFields onlyB fb fa 0 (arrayLength onlyB)
+        let u1 = tyBindTailRecord tailA onlyB fb openB (0 - 1)
+        u1
+      else if tailB >= 0 && openA == 1 then do
+        tyCopyRecordExtraFields onlyA fa fb 0 (arrayLength onlyA)
+        tyCopyRecordExtraFields onlyB fb fa 0 (arrayLength onlyB)
+        let u1 = tyBindTailRecord tailB onlyA fa openA (0 - 1)
+        u1
+      else tyUnifyFail ra rb
+    else if hasA then
+      if openB == 1 || tailB >= 0 then do
+        tyCopyRecordExtraFields onlyA fa fb 0 (arrayLength onlyA)
+        if tailB >= 0 then tyBindTailRecord tailB onlyA fa openA tailA else 0
+      else tyUnifyFail ra rb
+    else if hasB then
+      if openA == 1 || tailA >= 0 then do
+        tyCopyRecordExtraFields onlyB fb fa 0 (arrayLength onlyB)
+        if tailA >= 0 then tyBindTailRecord tailA onlyB fb openB tailB else 0
+      else tyUnifyFail ra rb
+    else do
+      if tailA >= 0 && tailB >= 0 then tyUnify tailA tailB
+      else if tailA >= 0 && openB == 0 then tyUnify tailA (tyRecordIdTail (mapNew ()) 0 (0 - 1))
+      else if tailB >= 0 && openA == 0 then tyUnify tailB (tyRecordIdTail (mapNew ()) 0 (0 - 1))
+      else 0
+  let newOpen = if openA == 1 && openB == 1 then 1 else 0
+  tyStoreSet ra (NTyRecord fa newOpen tailA)
+  tyStoreSet rb (NTyRecord fb newOpen tailB)
+  0
+
+export tyUnifyCommonFields keys i n fa fb =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if mapHas fb k then tyUnify (mapGet fa k 0) (mapGet fb k 0) else 0
+    tyUnifyCommonFields keys (i + 1) n fa fb
+
+export tyCollectExtraKeys keys i n other out =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if mapHas other k then 0 else arrayPush out k
+    tyCollectExtraKeys keys (i + 1) n other out
+
+export tyAddExtraFields : Array String -> Map String Int -> Map String Int -> Int -> Int -> Int -> Int
+export tyAddExtraFields keys src dst openFlag ra rb =
+  if arrayLength keys == 0 then 0
+  else if openFlag == 0 then tyUnifyFail ra rb
+  else do
+    tyAddExtraFieldsGo keys src dst 0 (arrayLength keys)
+    0
+
+export tyAddExtraFieldsGo keys src dst i n =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    mapSet dst k (mapGet src k 0)
+    tyAddExtraFieldsGo keys src dst (i + 1) n
+
+export tyMakeFun : Int -> Int -> Int
+export tyMakeFun arg ret = tyMakeFunEff arg (tyEmptyRowId ()) ret
+
+export tyApplyTypeInfo : Int -> Int -> AppliedType
+export tyApplyTypeInfo fnTy argTy =
+  let r = tyResolve fnTy in
+  let k = tyKind r in
+  if k == TyAny then AppliedType (primAny ()) (tyEmptyRowId ())
+  else if k == TyFun then do
+    let n = tyNode r
+    tySubsume argTy (nodeFunArg n)
+    AppliedType (nodeFunRet n) (nodeFunRow n)
+  else if k == TyVar then do
+    let ret = tyFreshVar ()
+    let row = tyRowId (mapNew ()) (arrayOf1 (tyFreshVar ()))
+    tyUnify r (tyMakeFunEff argTy row ret)
+    AppliedType ret row
+  else
+    rFail ("type error: expected a function, got " ++ tyToString r)
+
+
+export tyIsFloat : Int -> Bool
+export tyIsFloat ty = tyIsPrimName "Float" ty
+
+export tyIsConNamed : Int -> String -> Bool
+export tyIsConNamed ty n =
+  let r = tyResolve ty in
+  if tyKind r == TyCon then lastDottedSegment (nodeConName (tyNode r)) == n else False
+
+export classIsSubclassOf : ClassInfo -> ClassInfo -> Int
+export classIsSubclassOf cl target =
+  if ciNameOf cl == ciNameOf target then 1
+  else do
+    let ps = ciParentsOf cl
+    classIsSubclassOfList ps target 0 (arrayLength ps)
+    classSubclassFound ps target 0 (arrayLength ps)
+
+export classSubclassFound ps target i n =
+  if i >= n then 0
+  else
+    let p = arrayGet ps i in
+    if classIsSubclassOf p target == 1 then 1
+    else classSubclassFound ps target (i + 1) n
+
+export classIsSubclassOfList ps target i n =
+  if i >= n then 0
+  else do
+    let p = arrayGet ps i
+    classIsSubclassOf p target
+    classIsSubclassOfList ps target (i + 1) n
+
+export lookupClassClass : String -> ClassInfo
+export lookupClassClass simpleName =
+  if mapHas gClasses simpleName then mapGet gClasses simpleName noClassInfo
+  else rFail ("unknown class '" ++ simpleName ++ "'")
+
+export tySatisfiesConstraintClass : Int -> String -> Int
+export tySatisfiesConstraintClass ty className =
+  if mapHas gClasses className then
+    let target = lookupClassClass className in
+    let r = tyResolve ty in
+    let cs = tcCtxGet () in
+    tySatisfiesConstraintList r target cs 0 (arrayLength cs)
+  else 0
+
+export tySatisfiesConstraintList r target cs i n =
+  if i >= n then 0
+  else
+    let c = arrayGet cs i in
+    let cr = tyResolve c.csArg in
+    if cr == r && classIsSubclassOf (lookupClassClass c.csClass) target == 1 then 1
+    else tySatisfiesConstraintList r target cs (i + 1) n
+
+export roleCtorId : String -> Int
+export roleCtorId role =
+  if mapHas gRoleCtors role then mapGet gRoleCtors role (0 - 1) else (0 - 1)
+
+export roleClassName : String -> String
+export roleClassName role =
+  if mapHas gRoleClasses role then mapGet gRoleClasses role ""
+  else rFail ("missing core role '" ++ role ++ "' (import Base.Basic/Base.Class.*)")
+
+export roleMethodName : String -> String
+export roleMethodName role =
+  if mapHas gRoleMethodName role then mapGet gRoleMethodName role ""
+  else rFail ("missing method role '" ++ role ++ "' (import Base.Class.*)")
+
+export roleMethodNameSafe : String -> String
+export roleMethodNameSafe role =
+  if mapHas gRoleMethodName role then mapGet gRoleMethodName role "" else ""
+
+export roleMethodClass : String -> String
+export roleMethodClass role =
+  if mapHas gRoleMethodClass role then mapGet gRoleMethodClass role ""
+  else rFail ("missing method role '" ++ role ++ "' (import Base.Class.*)")
+
+export findClassMethodByRole role =
+  findClassMethodByName (roleMethodClass role) (roleMethodName role)
+
+export findClassMethodByRoleNoFail role =
+  let mc = if mapHas gRoleMethodClass role then mapGet gRoleMethodClass role "" else "" in
+  if mc == "" then 0
+  else do
+    let mn = mapGet gRoleMethodName role ""
+    if mapHas gClasses mc then
+      let ms = ciMethodsOf (lookupClassClass mc) in
+      findClassMethodLoop ms mn 0 (arrayLength ms)
+    else 0
+
+
+export findClassMethodByName simpleClass methodName =
+  let cl = lookupClassClass simpleClass in
+  let ms = ciMethodsOf cl in
+  let out = findClassMethodLoop ms methodName 0 (arrayLength ms) in
+  if out == 0 then rFail ("class '" ++ simpleClass ++ "' has no method '" ++ methodName ++ "'") else out
+
+export findClassMethodLoop ms methodName i n =
+  if i >= n then 0
+  else
+    let m = arrayGet ms i in
+    if miNameOf m == methodName then m else findClassMethodLoop ms methodName (i + 1) n
+
+export isIntLitExpr : RExpr -> Bool
+export isIntLitExpr e = rxKind e == RInt
+
+export tyHasInstanceByKey : String -> Int -> Int
+export tyHasInstanceByKey className ty =
+  let r = tyNormalize ty in
+  let key = typeKeyOf r in
+  let full = className ++ "|" ++ key in
+  if mapHas gInstances full then 1
+  else if tyKind r == TyCon then
+    let name = nodeConName (tyNode r) in
+    if mapHas gInstances (className ++ "|" ++ name) then 1 else 0
+  else 0
+
+
+export tyConShortName : Int -> String
+export tyConShortName ty =
+  let r = tyNormalize ty in
+  if tyKind r == TyCon then lastDottedSegment (nodeConName (tyNode r)) else ""
+
+export tySplitArrows ty =
+  let args = arrayNew () in
+  let r = tySplitArrowsGo ty args in
+  SplitArrows args r
+
+export tySplitArrowsGo ty args =
+  let r = tyResolve ty in
+  if tyKind r == TyFun then do
+    let node = tyNode r
+    arrayPush args (nodeFunArg node)
+    tySplitArrowsGo (nodeFunRet node) args
+  else r
+
+
+export lookupClassInfo : String -> ClassInfo
+export lookupClassInfo name =
+  let simple = lastDottedSegment name in
+  if mapHas gClasses simple then mapGet gClasses simple noClassInfo
+  else rFail ("unknown class '" ++ name ++ "'")
+
+export typeKeyOf ty =
+  let r = tyResolve ty in
+  let k = tyKind r in
+  if k == TyCon then
+    let name = nodeConName (tyNode r) in
+    let args = nodeConArgs (tyNode r) in
+    if arrayLength args == 0 then name
+    else do
+      let parts = arrayNew ()
+      typeKeyArgs args 0 (arrayLength args) parts
+      name ++ "(" ++ cat (joinWith parts ",") ++ ")"
+  else if k == TyTuple then do
+    let items = nodeTupleItems (tyNode r)
+    let parts = arrayNew ()
+    typeKeyArgs items 0 (arrayLength items) parts
+    "Tuple(" ++ cat (joinWith parts ",") ++ ")"
+  else if k == TyTermCon then do
+    let name = nodeTermConName (tyNode r)
+    let args = nodeTermConArgs (tyNode r)
+    let parts = arrayNew ()
+    typeKeyArgs args 0 (arrayLength args) parts
+    if arrayLength args == 0 then name else name ++ "(" ++ cat (joinWith parts ",") ++ ")"
+  else if k == TyApp then
+    typeKeyOf (nodeAppFn (tyNode r)) ++ "(" ++ typeKeyOf (nodeAppArg (tyNode r)) ++ ")"
+  else if k == TyRecord then
+    let fields = nodeRecordFields (tyNode r) in
+    let keys = mapKeys fields in
+    "Record(" ++ cat (joinWith keys ",") ++ ")"
+  else if k == TyAny then "Any"
+  else "?"
+
+export typeKeyArgs args i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (typeKeyOf (arrayGet args i))
+    typeKeyArgs args (i + 1) n out
+
+
+export gSpecLitVars = mapNew ()

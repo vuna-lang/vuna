@@ -1,0 +1,33 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Tuple
+import Base.Prim
+import Base.Prelude
+apply : (a -> b) -> a -> b
+apply f x = f x
+
+add : Int -> Int -> Int
+add x y = x + y
+
+compose : (b -> c) -> (a -> b) -> a -> c
+compose f g x = f (g x)
+
+main : () ->{io} ()
+main () = do
+  let inc = \x => x + 1
+  let add10 = add 10
+  let twice = \f x => f (f x)
+  let xs = [1, 2, 3, 4]
+  let ys = map inc xs
+  let zs = filter (\x => x > 2) ys
+  let sum = foldl (\acc x => acc + x) 0 zs
+  let yes = if sum == 12 then "ok" else "bad"
+  let pair = (sum, yes)
+  println yes
+  println (strFromInt (firstOf pair))
+  println (secondOf pair)
+  println (strFromInt (apply add10 5))
+  println (strFromInt (twice inc 10))
+  println (strFromInt (compose inc inc 1))
+  let localFun = \a b => a * b
+  println (strFromInt (localFun 6 7))

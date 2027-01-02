@@ -1,0 +1,9 @@
+import Base.Prelude
+
+infixl 5 %%%
+infixr 5 ^^^
+
+main : () ->{io} ()
+main () =
+  let z = 1 %%% 2 ^^^ 3
+  in println "x"

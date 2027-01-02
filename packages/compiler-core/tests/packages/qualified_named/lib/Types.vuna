@@ -1,0 +1,9 @@
+import Base.Data.String
+import Base.Prelude
+
+export data Item(..) where
+  Box@{ label : String, count : Int } : Item
+
+export record Point where
+  x : Int
+  y : Int

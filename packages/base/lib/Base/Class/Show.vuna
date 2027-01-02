@@ -1,0 +1,8 @@
+import Base.Prim
+@role("role.class.show")
+export class Show a where
+  @role("role.show.show")
+  show : a -> String
+
+@builtin("show.value")
+export axiom showValue : a -> String

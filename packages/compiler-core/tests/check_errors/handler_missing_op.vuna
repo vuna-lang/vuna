@@ -1,0 +1,15 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+effect state
+  ctl get : () -> Int
+  ctl put : Int -> ()
+
+run : (() ->{state} Int) -> Int
+run comp = handle (comp ())
+  return x -> x
+  ctl get () k -> k 0
+
+main : () ->{io} ()
+main () = println (strFromInt (run (\u => 1)))

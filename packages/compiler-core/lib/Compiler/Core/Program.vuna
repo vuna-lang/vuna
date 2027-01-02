@@ -1,0 +1,106 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.ModuleResolve
+import Compiler.Core.Resolve.Names
+import Compiler.Core.Schemes
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+import Compiler.Core.Types
+import Compiler.Surface.Loader
+-- ---------------------------------------------------------------
+-- Program finalize
+-- ---------------------------------------------------------------
+
+-- Program metadata (typed record instead of magic-indexed array).
+export record ProgMeta where
+  pmMain : ValueRef
+  pmTrueId : Int
+  pmFalseId : Int
+  pmUnitId : Int
+  pmPrintMain : Int
+  pmMainValueIsFn : Int
+
+export gProgMeta = arrayOf1 (ProgMeta (VrFn (FuncInfo 0 "" "" 0 (arrayNew ()) (arrayNew ()) 0 "")) (0 - 1) (0 - 1) (0 - 1) 0 0)
+
+export checkMainRowLabels keys i n =
+  if i >= n then 0
+  else do
+    let k = arrayGet keys i
+    if k == "io" then 0 else fail ("unhandled effect at main: " ++ k)
+    checkMainRowLabels keys (i + 1) n
+
+export checkMainProgramEffects w =
+  case w of
+    VrFn fi =>
+      if schemeBoxHas fi.fiSchemeBox == 1 then
+        let sc = schemeBoxGet fi.fiSchemeBox in
+        let ty = tyResolve sc.scType in
+        if tyKind ty == TyAny then 0
+        else if tyKind ty == TyFun then do
+          let row = nodeFunRow (tyNode ty)
+          let f = rowFlatten row
+          let keys = mapKeys f.frLabels
+          checkMainRowLabels keys 0 (arrayLength keys)
+          if arrayLength f.frTails > 0 then fail "main has unresolved effect row" else 0
+        else 0
+      else 0
+    _ => 0
+
+export mainValueFnFlag w =
+  case w of
+    VrVal vi =>
+      if schemeBoxHas vi.viSchemeBox == 1 then
+        let sc = schemeBoxGet vi.viSchemeBox in
+        let r = tyResolve sc.scType in
+        if tyKind r == TyFun then 1 else 0
+      else 0
+    _ => 0
+
+export mainPrintFlag w =
+  case w of
+    VrFn fi => if schemeBoxHas fi.fiSchemeBox == 1 then mainSchemePrintsInt (schemeBoxGet fi.fiSchemeBox) else 0
+    VrVal vi => if schemeBoxHas vi.viSchemeBox == 1 then mainSchemePrintsInt (schemeBoxGet vi.viSchemeBox) else 0
+    _ => 0
+
+export mainSchemePrintsInt sc =
+  let r = tyResolve sc.scType in
+  if tyKind r == TyCon then
+    if lastDottedSegment (nodeConName (tyNode r)) == "Int" then 1 else 0
+  else if tyKind r == TyFun then
+    let ret = tyResolve (nodeFunRet (tyNode r)) in
+    if tyKind ret == TyCon then
+      if lastDottedSegment (nodeConName (tyNode ret)) == "Int" then 1 else 0
+    else 0
+  else 0
+
+export finalizeProgram () = do
+  let entryInfo =
+    if mapHas gModulesInfo (entryModuleName ()) then mapGet gModulesInfo (entryModuleName ()) 0
+    else fail "entry module not resolved"
+  if mapHas (miLocalValOf entryInfo) "main" then 0 else fail "entry module has no 'main'"
+  let w = mapGet (miLocalValOf entryInfo) "main" 0
+  checkMainProgramEffects w
+  let trueId = roleCtorId "core.bool.true"
+  let falseId = roleCtorId "core.bool.false"
+  let unitId = roleCtorId "core.unit.unit"
+  if trueId < 0 || falseId < 0 || unitId < 0 then fail "Base.Basic must define Unit/Bool core roles" else 0
+  case w of
+    VrFn fi =>
+      if fi.fiArity > 1 then fail "main must be a value or unary function" else 0
+    VrVal _ => 0
+    VrMethod _ => fail "main cannot be a class method"
+    VrBuiltin _ => fail "main cannot be a builtin"
+  arraySet gProgMeta 0 (ProgMeta w trueId falseId unitId (mainPrintFlag w) (mainValueFnFlag w))
+
+export resolveProject () = do
+  resolveAllModules 0 (arrayLength gLoadOrder)
+  finalizeProgram ()
+
+export resolveAllModules i n =
+  if i >= n then 0
+  else do
+    resolveModule (arrayGet gLoadOrder i)
+    resolveAllModules (i + 1) n
+
+

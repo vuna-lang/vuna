@@ -1,0 +1,39 @@
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Schemes
+import Compiler.Core.Syntax
+import Compiler.Core.Types
+
+export tyArrowChain args ret i =
+  if i >= arrayLength args then ret
+  else tyMakeFun (arrayGet args i) (tyArrowChain args ret (i + 1))
+
+export tyArrowChainEff args ret row i =
+  let n = arrayLength args in
+  if i >= n then ret
+  else if i == n - 1 then tyMakeFunEff (arrayGet args i) row ret
+  else tyMakeFun (arrayGet args i) (tyArrowChainEff args ret row (i + 1))
+
+export mkScheme : Array Int -> Int -> Scheme
+export mkScheme args ret =
+  tyGeneralize (tyArrowChain args ret 0)
+
+export mkEffScheme : Array Int -> Int -> String -> Scheme
+export mkEffScheme args ret label = do
+  let lm = mapNew ()
+  mapSet lm label (effLabelPayload (arrayNew ()))
+  let row = tyRowId lm (arrayNew ())
+  tyGeneralize (tyArrowChainEff args ret row 0)
+
+export arrayTyOf : Int -> Int
+export arrayTyOf a = tyConId "Array" (arrayOf1 a)
+export mapTyOf : Int -> Int -> Int
+export mapTyOf k v = tyConId "Map" (arrayOf2 k v)
+
+-- | Builtin schemes come from @builtin declarations; no hardcoded source signature table.
+
+export builtinScheme : BuiltinInfo -> Scheme
+export builtinScheme info =
+  if schemeBoxHas info.biSchemeBox == 1 then schemeBoxGet info.biSchemeBox
+  else fail ("intrinsic '" ++ info.biName ++ "' has no type declaration")

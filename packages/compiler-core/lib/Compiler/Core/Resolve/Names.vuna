@@ -1,0 +1,109 @@
+import Base.Data.String
+import Base.Prim
+import Base.Prelude
+import Compiler.Common.Util
+import Compiler.Core.Resolve.Scope
+import Compiler.Core.Syntax
+import Compiler.Core.Tables
+-- ---------------- name helpers ----------------
+
+export stringContainsDot : String -> Bool
+export stringContainsDot s =
+  charInString s 46 == 1
+
+export splitDots : String -> Array String
+export splitDots s = do
+  let out = arrayNew ()
+  let start = arrayNew ()
+  arrayPush start 0
+  splitDotsGo s 0 (strLength s) start out
+  out
+
+export splitDotsGo s i n start out =
+  if i >= n then do
+    let st = arrayGet start 0
+    arrayPush out (strSubstring st (n - st) s)
+    0
+  else if strAt s i == 46 then do
+    let st = arrayGet start 0
+    arrayPush out (strSubstring st (i - st) s)
+    arraySet start 0 (i + 1)
+    splitDotsGo s (i + 1) n start out
+  else
+    splitDotsGo s (i + 1) n start out
+
+export joinSegs : Array String -> Int -> String
+export joinSegs segs count = do
+  let parts = arrayNew ()
+  joinSegsGo segs count 0 parts
+  cat (joinWith parts ".")
+
+export joinSegsGo segs count i parts =
+  if i >= count then 0
+  else do
+    arrayPush parts (arrayGet segs i)
+    joinSegsGo segs count (i + 1) parts
+
+export lastDottedSegment : String -> String
+export lastDottedSegment s =
+  let segs = splitDots s in
+  arrayGet segs (arrayLength segs - 1)
+
+export lookupScopeValue : String -> Map String Int -> { ok : Int, id : Int }
+export lookupScopeValue name scope =
+  if mapHas scope name then { ok = 1, id = mapGet scope name 0 }
+  else { ok = 0, id = 0 }
+
+export resolveCtorName : String -> CtorInfo
+export resolveCtorName name =
+  if stringContainsDot name then
+    let segs = splitDots name in
+    let m = arrayLength segs in
+    resolveQualifiedCtor segs m (m - 1)
+  else
+    if mapHas (rScopeC ()) name then mapGet (rScopeC ()) name noCtorInfo
+    else rFail ("unknown constructor '" ++ name ++ "'")
+
+export hasCtorName : String -> Int
+export hasCtorName name =
+  if stringContainsDot name then
+    let segs = splitDots name in
+    let m = arrayLength segs in
+    if m < 2 then 0
+    else
+      let qual = joinSegs segs (m - 1) in
+      let member = arrayGet segs (m - 1) in
+      if mapHas (rQuals ()) qual then
+        let minfo = mapGet (rQuals ()) qual noModuleInfo in
+        if mapHas (miExpCtorOf minfo) member then 1 else 0
+      else 0
+  else if mapHas (rScopeC ()) name then 1 else 0
+
+export resolveQualifiedCtor segs m k =
+  if k < 1 then rFail "unknown module qualifier in constructor"
+  else
+    let cand = joinSegs segs k in
+    if mapHas (rQuals ()) cand then
+      let minfo = mapGet (rQuals ()) cand 0 in
+      let member = arrayGet segs k in
+      lookupCtorExport minfo member
+    else resolveQualifiedCtor segs m (k - 1)
+
+export arraySliceFrom : Array a -> Int -> Array a
+export arraySliceFrom arr start = do
+  let out = arrayNew ()
+  copyArrayRange arr start (arrayLength arr) out
+  out
+
+export lookupCtorByRole : String -> CtorInfo
+export lookupCtorByRole role =
+  let id = if mapHas gRoleCtors role then mapGet gRoleCtors role (0 - 1) else (0 - 1) in
+  if id >= 0 && id < arrayLength gCtors then arrayGet gCtors id
+  else rFail ("missing core constructor role '" ++ role ++ "' (import Base.Basic/Base.Prelude)")
+
+export lookupConsCtor : () -> CtorInfo
+export lookupConsCtor () = lookupCtorByRole "core.list.cons"
+export lookupNilCtor : () -> CtorInfo
+export lookupNilCtor () = lookupCtorByRole "core.list.nil"
+export lookupUnitCtor : () -> CtorInfo
+export lookupUnitCtor () = lookupCtorByRole "core.unit.unit"

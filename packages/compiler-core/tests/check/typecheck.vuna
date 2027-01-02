@@ -1,0 +1,42 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Tuple
+import Base.Prim
+import Base.Prelude
+data Either a b(..) : Type where
+  Left : a -> Either a b
+  Right : b -> Either a b
+
+record Config where
+  name : String
+  retries : Int
+
+eitherMap : (a -> b) -> Either a c -> Either b c
+eitherMap f (Left x) = Left (f x)
+eitherMap f (Right y) = Right y
+
+pairMap : (a -> b) -> (a, a) -> (b, b)
+pairMap f (x, y) = (f x, f y)
+
+classify : Maybe (List Int) -> String
+classify m = case m of
+  Nothing => "none"
+  Just [] => "empty"
+  Just (_ :: _) => "some"
+
+updateConfig : Config -> Config
+updateConfig c = { c | retries = c.retries + 1 }
+
+main : () ->{io} ()
+main () =
+  let
+    e = eitherMap (\n => n * 2) (Left 21)
+    r = case e of
+      Left n => strFromInt n
+      Right s => s
+    p = pairMap (\n => n + 1) (1, 2)
+    c = updateConfig { name = "x", retries = 1 }
+    m1 = classify Nothing
+    m2 = classify (Just [])
+    m3 = classify (Just [3, 4])
+  in println (r ++ ":" ++ strFromInt (firstOf p) ++ ":" ++ c.name ++ strFromInt c.retries ++ ":" ++ m1 ++ ":" ++ m2 ++ ":" ++ m3)

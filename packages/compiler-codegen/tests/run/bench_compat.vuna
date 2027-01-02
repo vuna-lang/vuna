@@ -1,0 +1,39 @@
+import Base.Data.String
+import Base.IO
+import Base.Data.Nat
+import Base.Prim
+import Base.Prelude
+effect tick
+  fun tock : Int -> Int
+
+newtype Wrap = MkWrap Int
+
+loop : Nat -> Int ->{tick} Int
+loop 0 acc = acc
+loop (Succ m) acc =
+  let x = tock 1
+  in loop m (acc + x)
+
+even : Int -> Bool
+even n = if n <= 0 then True else odd (n - 1)
+
+odd : Int -> Bool
+odd n = if n <= 0 then False else even (n - 1)
+
+applyTwice : (Int -> Int) -> Int -> Int -> Int
+applyTwice f a b = f a + f b
+
+main : () ->{io} ()
+main () =
+  let
+    r = handle (loop (natFromInt 5) 0) {
+          fun tock n -> n + 2
+        }
+    w = case MkWrap 7 of
+          MkWrap x => x
+    v = applyTwice
+          (\x => x + 1)
+          10
+          20
+    b = if even 100 then 1 else 0
+  in println (strFromInt r ++ "," ++ strFromInt w ++ "," ++ strFromInt v ++ "," ++ strFromInt b)

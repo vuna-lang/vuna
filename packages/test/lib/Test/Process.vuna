@@ -1,0 +1,198 @@
+import Base.Data.String
+import Base.IO
+import Base.Prim
+import Base.Prelude
+-- | Process and temporary-file helpers for the test framework.
+
+import Base.Internal.Util
+
+export gTestCounter = arrayOf1 0
+
+export gTestRootBox = arrayOf1 ""
+
+export nextCounter () = do
+  let box = gTestCounter
+  let n = arrayGet box 0
+  arraySet box 0 (n + 1)
+  n
+
+export uniqueTag prefix =
+  prefix ++ "-" ++ strFromInt (now) ++ "-" ++ strFromInt (nextCounter ())
+
+export shellQuote s = do
+  let out = arrayNew ()
+  arrayPush out "'"
+  shellQuoteGo s 0 (strLength s) out
+  arrayPush out "'"
+  cat out
+
+export shellQuoteGo s i n out =
+  if i >= n then 0
+  else do
+    let ch = strAt s i
+    let piece = if ch == 39 then "'\\''" else strFromCode ch
+    arrayPush out piece
+    shellQuoteGo s (i + 1) n out
+
+export optStr opts key def =
+  if mapHas opts key then mapGet opts key def else def
+
+export optInt opts key def =
+  if mapHas opts key then
+    let raw = mapGet opts key "" in
+    if raw == "" then def else strToInt raw
+  else def
+
+export firstLine text =
+  let idx = findChar text 10 0 (strLength text) in
+  if idx < 0 then text else strSubstring 0 idx text
+
+export findChar text ch i n =
+  if i >= n then -1
+  else if strAt text i == ch then i
+  else findChar text ch (i + 1) n
+
+export trimText text =
+  let n = strLength text in
+  let lo = trimLeft text 0 n in
+  let hi = trimRight text (n - 1) in
+  if hi < lo then "" else strSubstring lo (hi - lo + 1) text
+
+export trimLeft text i n =
+  if i >= n then i
+  else
+    let ch = strAt text i in
+    if ch == 32 || ch == 9 || ch == 10 || ch == 13 then trimLeft text (i + 1) n
+    else i
+
+export trimRight text i =
+  if i < 0 then i
+  else
+    let ch = strAt text i in
+    if ch == 32 || ch == 9 || ch == 10 || ch == 13 then trimRight text (i - 1)
+    else i
+
+export containsText hay needle =
+  if strLength needle == 0 then True
+  else containsTextFrom hay needle 0 (strLength hay) (strLength needle)
+
+export containsTextFrom hay needle i n m =
+  if i + m > n then False
+  else if startsWithAt hay i needle == 1 then True
+  else containsTextFrom hay needle (i + 1) n m
+
+export splitLines text = do
+  let out = arrayNew ()
+  splitLinesGo text 0 0 (strLength text) out
+  out
+
+export splitLinesGo text start i n out =
+  if i >= n then do
+    if i > start then arrayPush out (strSubstring start (i - start) text) else 0
+    0
+  else if strAt text i == 10 then do
+    if i > start then arrayPush out (strSubstring start (i - start) text) else 0
+    splitLinesGo text (i + 1) (i + 1) n out
+  else
+    splitLinesGo text start (i + 1) n out
+
+export pathIsDir path =
+  system ("test -d " ++ shellQuote path) == 0
+
+export pathIsFile path =
+  system ("test -f " ++ shellQuote path) == 0
+
+export makeUniqueDirGo base prefix tries =
+  if tries > 100 then fail ("test: cannot create temporary directory under " ++ base)
+  else
+    let dir = base ++ "/" ++ uniqueTag prefix in
+    if system ("mkdir " ++ shellQuote dir) == 0 then dir
+    else makeUniqueDirGo base prefix (tries + 1)
+
+export testRoot () =
+  let box = gTestRootBox in
+  let existing = arrayGet box 0 in
+  if existing != "" then existing
+  else do
+    let base = getEnv "TMPDIR"
+    let root = if base == "" then "/tmp" else base
+    let dir = makeUniqueDirGo root "vuna-test" 0
+    arraySet box 0 dir
+    dir
+
+export makeTempDir prefix = do
+  let dir = testRoot () ++ "/" ++ prefix ++ "-" ++ strFromInt (nextCounter ())
+  system ("mkdir -p " ++ shellQuote dir)
+  dir
+
+export cleanupTestRoot () =
+  let root = arrayGet gTestRootBox 0 in
+  if root != "" && getEnv "VUNA_TEST_KEEP" == "" then system ("rm -rf " ++ shellQuote root) else 0
+
+export readLinesFromFind cmd target tmp = do
+  let full = "find " ++ shellQuote target ++ " " ++ cmd ++ " | LC_ALL=C sort > " ++ shellQuote tmp
+  let rc = system full
+  if rc != 0 then fail ("test: cannot scan directory: " ++ target) else 0
+  let text = if fileExists tmp then readFile tmp else ""
+  splitLines text
+
+export findCaseManifests target = do
+  let tmp = testRoot () ++ "/find-" ++ strFromInt (nextCounter ())
+  let files = readLinesFromFind "-type f -name case.toml -not -path '*/.*'" target tmp
+  if fileExists tmp then removeFile tmp else 0
+  files
+
+export findFamilyEntries dir = do
+  let tmp = testRoot () ++ "/family-" ++ strFromInt (nextCounter ())
+  let files = readLinesFromFind "-maxdepth 1 -type f -name '*.vuna'" dir tmp
+  if fileExists tmp then removeFile tmp else 0
+  files
+
+export basenameOf path =
+  let n = strLength path in
+  let idx = lastSlashIdx path 0 n (-1) in
+  if idx < 0 then path else strSubstring (idx + 1) (n - idx - 1) path
+
+export lastSlashIdx path i n last =
+  if i >= n then last
+  else if strAt path i == 47 then lastSlashIdx path (i + 1) n i
+  else lastSlashIdx path (i + 1) n last
+
+export stripVunaExt name =
+  let n = strLength name in
+  if n >= 5 then
+    if strSubstring (n - 5) 5 name == ".vuna" then strSubstring 0 (n - 5) name else name
+  else name
+
+
+export joinShellArgs args = do
+  let out = arrayNew ()
+  joinShellArgsGo args 0 (arrayLength args) out
+  cat out
+
+export joinShellArgsGo args i n out =
+  if i >= n then 0
+  else do
+    arrayPush out (shellQuote (arrayGet args i))
+    arrayPush out " "
+    joinShellArgsGo args (i + 1) n out
+
+export captureRun cmd cwd timeoutSecs outPath errPath =
+  let timed =
+    if timeoutSecs > 0 then
+      "timeout -s TERM -k 2 " ++ strFromInt timeoutSecs ++ " " ++ cmd
+    else cmd
+  in
+  let full = if cwd == "" then timed else "cd " ++ shellQuote cwd ++ " && " ++ timed in
+  let wrapped = "(" ++ full ++ ") > " ++ shellQuote outPath ++ " 2> " ++ shellQuote errPath in
+  let rc = system wrapped in
+  let out = if fileExists outPath then readFile outPath else "" in
+  let err = if fileExists errPath then readFile errPath else "" in
+  TimedResult rc out err (rc == 124 || rc == 137)
+
+export record TimedResult where
+  trc : Int
+  tout : String
+  terr : String
+  ttimeout : Bool
+

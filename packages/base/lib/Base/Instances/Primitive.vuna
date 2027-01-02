@@ -1,0 +1,70 @@
+import Base.Prim
+import Base.Basic
+import Base.Class.Eq
+import Base.Class.Ord
+import Base.Class.Num
+import Base.Class.FromInt
+import Base.Class.Show
+
+instance Eq Int where
+  eq x y = x == y
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Eq String where
+  eq x y = x == y
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Eq Bool where
+  eq x y = x == y
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Eq Unit where
+  eq x y = True
+  (==) x y = True
+  (/=) x y = False
+
+instance Ord Int where
+  (<) x y = x < y
+  (<=) x y = x <= y
+  (>) x y = x > y
+  (>=) x y = x >= y
+
+instance Num Int where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance FromInt Int where
+  fromInt x = x
+
+instance Show Int where
+  show x = showValue x
+
+instance Show String where
+  show x = showValue x
+
+instance Show Bool where
+  show x = showValue x
+
+instance Show Unit where
+  show x = showValue x
+
+instance Eq Char where
+  eq x y = x == y
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Eq Float where
+  eq x y = x == y
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Show Char where
+  show x = showValue x
+
+instance Show Float where
+  show x = showValue x

@@ -1,18 +1,10 @@
 name: release
 
-# 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
-# stage2 检查当前源码、跑 test --all 并通过旧锚点 vs stage2 的全量 obs 性能门禁，然后打包产物
-# 并创建 tag / Release。发布后 anchor job 自动把 bootstrap.lock 直推到这一版，不再另开 PR；
-# baseline job 在同一 workflow 内运行性能与零 GC 基线，把读数挂成 Release 资产，并把只含
-# 超过阈值变化的性能基线与编译器自身分配审计（上一版 stage2 → 本版 stage2；历史发布物不可用
-# 时只报告本版）摘要写进 Release 说明与 job summary（完整逐用例数据只在资产 JSON）。
+# 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；
+# 断言 stage2 == stage3，stage2 检查当前源码并跑整仓测试，然后打包产物并创建 tag / Release；
+# 发布后 anchor job 用 pin-anchor.sh 把 bootstrap.lock 直推到这一版。
 on:
   workflow_dispatch:
-    inputs:
-      force_baseline:
-        description: "已有完整基线时也重跑并覆盖（用于补历史基线）"
-        type: boolean
-        default: false
 
 concurrency:
   group: release
@@ -24,7 +16,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
@@ -32,6 +24,9 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: 读版本与构建版本
         id: v
@@ -44,14 +39,6 @@ jobs:
             echo "release 只能在 main 上触发（当前 $GITHUB_REF）" >&2
             exit 1
           fi
-          test -n "$PUSH_TOKEN" || {
-            echo "缺少 AUTOMERGE_TOKEN（组织级 secret，需要能 bypass main-pr-flow ruleset）" >&2
-            exit 1
-          }
-          GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login >/dev/null || {
-            echo "AUTOMERGE_TOKEN 不是可用的用户 token（没有 ruleset bypass）" >&2
-            exit 1
-          }
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' vuna.toml | head -1)
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -65,29 +52,29 @@ jobs:
             echo "$tag 已发布，跳过构建与发布"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
-            build_version=$(scripts/release/build-version.sh)
+            build_version=$(nix develop -c scripts/release/build-version.sh)
             echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 自举链与 stage2 检查/测试/性能
+      - name: 自举链与 stage2 检查/测试
         if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release
           VUNA_BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
-        run: sh scripts/release/bootstrap.sh bootstrap
+        run: nix develop -c sh scripts/release/bootstrap.sh bootstrap
 
       - name: 打包产物
         if: steps.v.outputs.published == 'false'
         env:
           VERSION: ${{ steps.v.outputs.version }}
           BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
-        run: sh scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
+        run: nix develop -c sh scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
 
       - name: 打包源码
         if: steps.v.outputs.published == 'false'
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: sh scripts/release/package-source.sh --version "$VERSION" --ref "$GITHUB_SHA" --out dist
+        run: nix develop -c sh scripts/release/package-source.sh --version "$VERSION" --ref "$GITHUB_SHA" --out dist
 
       - name: 摘要与发布
         if: steps.v.outputs.published == 'false'
@@ -151,87 +138,9 @@ jobs:
         with:
           push: false
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
       - name: 前进锚点（直推 main）
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           VERSION: ${{ needs.release.outputs.version }}
-        run: sh scripts/release/pin-anchor.sh "$VERSION"
-
-  baseline:
-    needs: release
-    if: always() && needs.release.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions:
-      contents: write
-    env:
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - name: 解析版本
-        id: v
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.release.outputs.version }}
-          INPUT_FORCE: ${{ inputs.force_baseline }}
-        run: |
-          version=${VERSION#v}
-          [ -n "$version" ] || {
-            echo "找不到要处理基线的版本" >&2
-            exit 1
-          }
-          force=${INPUT_FORCE:-false}
-          tag="v$version"
-          gh release view "$tag" >/dev/null 2>&1 || {
-            echo "Release $tag 不存在" >&2
-            exit 1
-          }
-          manifest="readings-$version-manifest.json"
-          if [ "$force" != "true" ] && {
-            gh release view "$tag" --json assets |
-              jq -e --arg n "$manifest" 'any(.assets[]; .name == $n)' >/dev/null ||
-              gh release view perf-baselines --json assets 2>/dev/null |
-                jq -e --arg n "$manifest" 'any(.assets[]; .name == $n)' >/dev/null
-          }; then
-            echo "$tag 已有完整性能 / 零 GC 基线，跳过（force_baseline 才重跑）"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          {
-            echo "version=$version"
-            echo "force=$force"
-            echo "run=true"
-          } >> "$GITHUB_OUTPUT"
-
-      # 工具链脚本用默认分支（含最新的 perf-baseline.sh）；benchmark 源码用发布 tag，
-      # 保证口径与发布物对应。
-      - uses: actions/checkout@v4
-        if: steps.v.outputs.run == 'true'
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.repository.default_branch }}
-      - uses: actions/checkout@v4
-        if: steps.v.outputs.run == 'true'
-        with:
-          fetch-depth: 0
-          ref: v${{ steps.v.outputs.version }}
-          path: src
-      - uses: ./.github/actions/setup-nix
-        if: steps.v.outputs.run == 'true'
-        with:
-          push: false
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
-      - name: 跑性能与零 GC 基线并更新 Release
-        if: steps.v.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.v.outputs.version }}
-          FORCE: ${{ steps.v.outputs.force }}
-        run: |
-          args=(--repo src --version "$VERSION")
-          if [ "$FORCE" = "true" ]; then
-            args+=(--force)
-          fi
-          nix develop -c bash scripts/release/perf-baseline.sh "${args[@]}"
+        run: nix develop -c sh scripts/release/pin-anchor.sh "$VERSION"
